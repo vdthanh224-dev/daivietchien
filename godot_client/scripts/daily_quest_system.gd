@@ -63,11 +63,11 @@ const QUEST_DEFS: Dictionary = {
 	"win": {
 		"id": "win",
 		"name": "Khải hoàn thắng trận",
-		"desc": "Giành chiến thắng 3 trận đấu bất kỳ.",
+		"desc": "Giành 3 chiến thắng trong Đấu Trường, Vương Triều hoặc Tập huấn.",
 		"target": 3,
 		"points": 25,
 		"icon": "🏆",
-		"nav_action": "battle"
+		"nav_action": "ranked"
 	}
 }
 
@@ -293,6 +293,7 @@ func get_quests_list() -> Array[Dictionary]:
 			"target": def["target"],
 			"points": def["points"],
 			"icon": def["icon"],
+			"nav_action": def["nav_action"],
 			"progress": state.get("progress", 0),
 			"claimed": state.get("claimed", false)
 		})

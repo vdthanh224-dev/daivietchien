@@ -201,7 +201,7 @@ export function buildAiTurnPlans(state, ai, rules) {
         }
       }
     }
-    if (heroHasSkill(ai, 'HUNG_SUC') && distance(ai, enemy) <= 1) {
+    if (heroHasSkill(ai, 'HUNG_SUC') && !used.HungSuc && distance(ai, enemy) <= 1) {
       const cost = [...hand, ...(ai.equipments || [])].filter((c) => c.subType === S.WEAPON).sort((a, b) => aiEquipmentValue(ai, a) - aiEquipmentValue(ai, b))[0];
       if (cost) skill('Hùng Sức', enemy, cost, attack + 15);
     }

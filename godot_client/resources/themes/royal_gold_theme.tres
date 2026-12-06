@@ -1,13 +1,25 @@
-[gd_resource type="Theme" load_steps=7 format=3 uid="uid://b05m7n22yifmf"]
+[gd_resource type="Theme" load_steps=8 format=3 uid="uid://b05m7n22yifmf"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_focus"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.86, 0.48, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_disabled"]
 content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
-bg_color = Color(0.82, 0.82, 0.82, 0.6)
+bg_color = Color(0.17, 0.16, 0.15, 0.9)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -23,7 +35,7 @@ content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
-bg_color = Color(1, 0.992157, 0.960784, 1)
+bg_color = Color(0.39, 0.19, 0.12, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -42,7 +54,7 @@ content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
-bg_color = Color(0.968627, 0.956863, 0.917647, 1)
+bg_color = Color(0.24, 0.12, 0.10, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -61,7 +73,7 @@ content_margin_left = 16.0
 content_margin_top = 10.0
 content_margin_right = 16.0
 content_margin_bottom = 6.0
-bg_color = Color(0.92549, 0.909804, 0.858824, 1)
+bg_color = Color(0.17, 0.09, 0.07, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -91,18 +103,18 @@ shadow_size = 8
 shadow_offset = Vector2(0, 5)
 
 [resource]
-Button/colors/font_color = Color(0.109804, 0.086275, 0.047059, 1)
-Button/colors/font_disabled_color = Color(0.24, 0.21, 0.16, 0.92)
-Button/colors/font_focus_color = Color(0.109804, 0.086275, 0.047059, 1)
-Button/colors/font_hover_color = Color(0.14902, 0.101961, 0.019608, 1)
-Button/colors/font_pressed_color = Color(0.078431, 0.058824, 0.019608, 1)
+Button/colors/font_color = Color(1, 0.92, 0.77, 1)
+Button/colors/font_disabled_color = Color(0.73, 0.71, 0.67, 1)
+Button/colors/font_focus_color = Color(1, 0.96, 0.82, 1)
+Button/colors/font_hover_color = Color(1, 0.96, 0.82, 1)
+Button/colors/font_pressed_color = Color(1, 0.90, 0.70, 1)
 Button/styles/disabled = SubResource("StyleBoxFlat_disabled")
-Button/styles/focus = SubResource("StyleBoxEmpty_focus")
+Button/styles/focus = SubResource("StyleBoxFlat_focus")
 Button/styles/hover = SubResource("StyleBoxFlat_hover")
 Button/styles/normal = SubResource("StyleBoxFlat_normal")
 Button/styles/pressed = SubResource("StyleBoxFlat_pressed")
 FlatButton/styles/disabled = SubResource("StyleBoxEmpty_focus")
-FlatButton/styles/focus = SubResource("StyleBoxEmpty_focus")
+FlatButton/styles/focus = SubResource("StyleBoxFlat_focus")
 FlatButton/styles/hover = SubResource("StyleBoxEmpty_focus")
 FlatButton/styles/normal = SubResource("StyleBoxEmpty_focus")
 FlatButton/styles/pressed = SubResource("StyleBoxEmpty_focus")

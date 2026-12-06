@@ -32,6 +32,7 @@ function createTestState(casterHeroId = "HERO_16") {
     subType: CARD_SUBTYPES.ATTACK_NORMAL
   }));
   state._discard = [];
+  state.actionHistory = [];
   return state;
 }
 
@@ -131,6 +132,22 @@ function createTestState(casterHeroId = "HERO_16") {
   const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
   assert.equal(lucDichAction, undefined);
   console.log("✅ Case 7: Non-Phùng-Hải hero draws standard 2 cards");
+}
+
+// 8. 2v2 Turn 1: Phùng Hải going first still gets Lực Địch draws (2+4-1 = 5 drawn -> 9 cards) and seat 4 starts with 5 cards
+{
+  const state = initGame("test-luc-dich-turn1-2v2", [
+    { seat: 1, heroId: "HERO_16", generalName: "Phùng Hải" },
+    { seat: 2, heroId: "HERO_1", generalName: "P2" },
+    { seat: 3, heroId: "HERO_2", generalName: "P3" },
+    { seat: 4, heroId: "HERO_3", generalName: "P4" }
+  ], "2v2");
+  assert.equal(state.players[0].hand.length, 9, "Phùng Hải đi đầu trong 2v2 rút 5 lá (4 khởi đầu + 5 rút = 9)");
+  assert.equal(state.players[0].turnsTaken, 1);
+  assert.equal(state.players[3].hand.length, 5, "Người đi cuối trong 2v2 có 5 lá khởi đầu");
+  const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
+  assert.ok(lucDichAction, "Phải ghi nhận LUC_DICH_DRAW ở lượt 1 của Phùng Hải");
+  console.log("✅ Case 8: 2v2 Turn 1 Phùng Hải draws 5 cards (9 total) & seat 4 starts with 5");
 }
 
 console.log("🎉 All Lực Địch (Phùng Hải) unit tests passed!");

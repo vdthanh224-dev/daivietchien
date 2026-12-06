@@ -284,6 +284,7 @@ func _render_messages() -> void:
 			"name": sender_raw,
 			"title": title_id,
 			"profile_bg": int(message.get("profileBg", message.get("profile_bg", 0))),
+			"profile_bg_skin": str(message.get("profileBgSkinId", message.get("profile_bg_skin", "default"))),
 			"level": int(message.get("level", 1)),
 			"exp": int(message.get("exp", 0)),
 			"rank_index": int(message.get("rankIndex", message.get("rank_index", 0))),

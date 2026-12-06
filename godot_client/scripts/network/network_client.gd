@@ -50,6 +50,10 @@ var my_seat: int = 1
 var seat_is_explicit: bool = false
 var active_mode_id: String = "2v2"
 var pending_offline_practice: bool = false
+var practice_lesson := ""
+var pending_draft_opening := false
+var return_battle_mode := ""
+var queue_next_match := false
 var last_state: Dictionary = {}
 var last_heartbeat_time: float = 0.0
 var last_processed_action_seq: int = -1
@@ -73,6 +77,7 @@ var _reconnect_timer: float = 0.0
 var _instance_lock_server: TCPServer = null
 var auto_instance_index: int = 1
 var custom_room_state: Dictionary = {}
+var screenshot_test_offline := "--screenshot-test-offline" in OS.get_cmdline_user_args()
 
 func _detect_instance_index() -> int:
 	var all_args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
@@ -105,6 +110,9 @@ func _ready() -> void:
 	print("[NetworkClient] Khởi động... Cửa sổ: Ghế %d (Tester %d)" % [my_seat, my_seat])
 	if OS.is_debug_build() or OS.has_feature("editor"):
 		DisplayServer.window_set_title("Đại Việt Chiến - [CỬA SỔ %d - GHẾ %d]" % [my_seat, my_seat])
+	if screenshot_test_offline:
+		set_process(false)
+		return
 	_load_server_config()
 	_load_lobby_chat_cache()
 	_start_priority_connection()
@@ -120,6 +128,8 @@ func get_ping_ms() -> int:
 	return current_ping
 
 func _start_priority_connection() -> void:
+	if screenshot_test_offline:
+		return
 	candidate_index = 0
 	_try_candidate(0)
 
@@ -504,13 +514,25 @@ func request_chat_history(channel: String) -> void:
 		payload["roomId"] = room_id
 	send_json(payload)
 
+func _get_equipped_skins_map() -> Dictionary:
+	if HeroDatabase and HeroDatabase.has_method("get_equipped_skins_map"):
+		return HeroDatabase.get_equipped_skins_map()
+	return {}
+
+func _get_hero_equipped_skin_id(hero_id: int) -> String:
+	if hero_id > 0 and HeroDatabase and HeroDatabase.has_method("get_equipped_skin_id"):
+		return HeroDatabase.get_equipped_skin_id(hero_id)
+	return "default"
+
 func _build_social_chat_profile() -> Dictionary:
 	var mil_pts: int = AuthManager.get_military_points() if AuthManager else 0
+	var bg_hid: int = (AuthManager.current_profile_bg if AuthManager.current_profile_bg > 0 else 47) if AuthManager else 47
 	return {
 		"userId": AuthManager.current_user_id if AuthManager else "",
 		"userName": AuthManager.current_user_name if AuthManager else "",
 		"title": AuthManager.current_title if AuthManager else "",
 		"profileBg": maxi(0, AuthManager.current_profile_bg) if AuthManager else 0,
+		"profileBgSkinId": _get_hero_equipped_skin_id(bg_hid),
 		"level": maxi(1, AuthManager.current_level) if AuthManager else 1,
 		"exp": maxi(0, AuthManager.current_exp) if AuthManager else 0,
 		"rankIndex": maxi(0, AuthManager.current_2v2_rank_index) if AuthManager else 0,
@@ -648,7 +670,8 @@ func send_join_draft(target_room: String, seat: int, user_id: String, user_name:
 		"isAdmin": AuthManager != null and AuthManager.is_admin(),
 		"title": AuthManager.current_title if AuthManager else "",
 		"profileBg": AuthManager.current_profile_bg if AuthManager else 0,
-		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {}
+		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {},
+		"equippedSkins": _get_equipped_skins_map()
 	}
 	if not slots_data.is_empty():
 		payload["slots"] = slots_data
@@ -680,6 +703,7 @@ func send_matchmaking_stop() -> void:
 
 func send_pick_hero(hero_id: int, hero_name: String = "") -> void:
 	var h_level: int = AuthManager.get_hero_level(hero_id) if (AuthManager and AuthManager.has_method("get_hero_level")) else 1
+	var h_skin_id: String = _get_hero_equipped_skin_id(hero_id)
 	send_json({
 		"action": "PICK_HERO",
 		"roomId": room_id,
@@ -687,7 +711,9 @@ func send_pick_hero(hero_id: int, hero_name: String = "") -> void:
 		"heroId": hero_id,
 		"heroName": hero_name,
 		"heroLevel": h_level,
-		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {}
+		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {},
+		"skinId": h_skin_id,
+		"equippedSkins": _get_equipped_skins_map()
 	})
 
 func send_hover_hero(hero_id: int, hero_name: String = "") -> void:
@@ -708,7 +734,7 @@ func update_debug_window_title(display_name: String = "") -> void:
 	DisplayServer.window_set_title("Đại Việt Chiến - [CỬA SỔ %d - GHẾ %d%s]" % [auto_instance_index, my_seat, name_part])
 
 func save_active_match(target_room: String, seat: int, mode_id: String = "2v2", draft_slots: Array = []) -> void:
-	if target_room.is_empty() or seat < 1:
+	if screenshot_test_offline or target_room.is_empty() or seat < 1:
 		return
 	var slots_to_save: Array = draft_slots
 	if slots_to_save.is_empty() and AppwriteMatchmaking != null:
@@ -730,7 +756,7 @@ func save_active_match(target_room: String, seat: int, mode_id: String = "2v2", 
 		print("[NetworkClient] 💾 Đã lưu thông tin trận đấu: Phòng %s, Ghế %d (%s)" % [target_room, seat, mode_id])
 
 func get_active_match() -> Dictionary:
-	if not FileAccess.file_exists(ACTIVE_MATCH_FILE):
+	if screenshot_test_offline or not FileAccess.file_exists(ACTIVE_MATCH_FILE):
 		return {}
 	var file = FileAccess.open(ACTIVE_MATCH_FILE, FileAccess.READ)
 	if not file:
@@ -756,6 +782,8 @@ func has_active_match() -> bool:
 	return not get_active_match().is_empty()
 
 func clear_active_match() -> void:
+	if screenshot_test_offline:
+		return
 	if FileAccess.file_exists(ACTIVE_MATCH_FILE):
 		var da = DirAccess.open("user://")
 		if da:

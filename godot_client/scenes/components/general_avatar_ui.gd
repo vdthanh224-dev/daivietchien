@@ -51,6 +51,8 @@ const BG_GUESS_NOI_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_blue.
 @onready var treasure_label = $Frame/EquipContainer/TreasureSlot/Label
 
 var general_id: String = "tran_hung_dao"
+var current_skin_id: String = "default"
+var current_hero_num_id: int = 0
 var current_hp: int = 4
 var max_hp: int = 4
 var has_initialized_hp: bool = false
@@ -70,11 +72,12 @@ var offensive_mount_equipped := false
 
 var is_turn_active: bool = false
 var displayed_turn_seconds: int = -1
+var turn_action := "Ra bài"
 var displayed_distance: int = -2
+var slash_range_cue := ""
+var compact_aim_active := false
 var is_near_death: bool = false
-var turn_border_timer: float = 0.0
-var turn_dots: Array = []
-var turn_dots_container: Control = null
+var turn_outline: ReferenceRect
 var turn_timer_badge: PanelContainer = null
 var turn_timer_label: Label = null
 var is_chained: bool = false
@@ -87,7 +90,6 @@ var defeated_overlay: ColorRect = null
 var defeated_label: Label = null
 var is_defeated: bool = false
 var distance_label: Label = null
-var bottom_info_container: VBoxContainer = null
 var bottom_info_panel: PanelContainer = null
 var player_name_label: Label = null
 var player_name: String = ""
@@ -131,7 +133,7 @@ func _ready() -> void:
 	if skill_button_stack:
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
-		skill_button_stack.z_index = 1000
+		skill_button_stack.z_index = 100
 		skill_button_stack.offset_left = -104.0
 		skill_button_stack.offset_right = -8.0
 		skill_button_stack.move_to_front()
@@ -140,6 +142,17 @@ func _ready() -> void:
 		click_btn.z_as_relative = false
 		click_btn.z_index = -10
 		click_btn.pressed.connect(_on_avatar_clicked)
+		var focus_outline := ReferenceRect.new()
+		focus_outline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		focus_outline.border_color = Color("#ffe29c")
+		focus_outline.border_width = 3
+		focus_outline.editor_only = false
+		focus_outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		focus_outline.z_index = 45
+		focus_outline.hide()
+		add_child(focus_outline)
+		click_btn.focus_entered.connect(focus_outline.show)
+		click_btn.focus_exited.connect(focus_outline.hide)
 		click_btn.mouse_entered.connect(_on_mouse_entered)
 		click_btn.mouse_exited.connect(_on_mouse_exited)
 
@@ -375,7 +388,7 @@ func set_revealed_role(role_code: String) -> void:
 func _update_defeated_role_label() -> void:
 	if not is_instance_valid(defeated_label):
 		return
-	defeated_label.text = "☠\nTỬ TRẬN" if revealed_role_display.is_empty() or revealed_role_display == "?" else "☠\nTỬ TRẬN\n%s" % revealed_role_display
+	defeated_label.text = "TỬ TRẬN" if revealed_role_display.is_empty() or revealed_role_display == "?" else "TỬ TRẬN\n%s" % revealed_role_display
 
 func _build_distance_label() -> void:
 	if is_instance_valid(bottom_info_panel):
@@ -383,69 +396,58 @@ func _build_distance_label() -> void:
 
 	bottom_info_panel = PanelContainer.new()
 	bottom_info_panel.name = "BottomInfoPanel"
-	bottom_info_panel.anchor_left = 0.5
-	bottom_info_panel.anchor_right = 0.5
+	bottom_info_panel.anchor_right = 1.0
 	bottom_info_panel.anchor_top = 1.0
 	bottom_info_panel.anchor_bottom = 1.0
-	bottom_info_panel.offset_left = -82.0
-	bottom_info_panel.offset_right = 82.0
-	bottom_info_panel.offset_top = 4.0
-	bottom_info_panel.offset_bottom = 36.0
+	bottom_info_panel.offset_left = 2.0
+	bottom_info_panel.offset_right = -2.0
+	bottom_info_panel.offset_top = -1.0
+	bottom_info_panel.offset_bottom = 21.0
 	bottom_info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_info_panel.z_index = 30
 
 	var plaque_style := StyleBoxFlat.new()
 	plaque_style.bg_color = Color(0.04, 0.06, 0.11, 0.90)
-	plaque_style.border_width_left = 1
-	plaque_style.border_width_top = 1
-	plaque_style.border_width_right = 1
-	plaque_style.border_width_bottom = 1
-	plaque_style.border_color = Color(0.85, 0.70, 0.28, 0.80)
-	plaque_style.corner_radius_top_left = 6
-	plaque_style.corner_radius_top_right = 6
-	plaque_style.corner_radius_bottom_right = 6
-	plaque_style.corner_radius_bottom_left = 6
+	plaque_style.corner_radius_bottom_right = 4
+	plaque_style.corner_radius_bottom_left = 4
 	plaque_style.content_margin_left = 6
 	plaque_style.content_margin_right = 6
 	plaque_style.content_margin_top = 2
 	plaque_style.content_margin_bottom = 2
-	plaque_style.shadow_color = Color(0, 0, 0, 0.55)
-	plaque_style.shadow_size = 4
-	plaque_style.shadow_offset = Vector2(0, 1)
 	bottom_info_panel.add_theme_stylebox_override("panel", plaque_style)
 	add_child(bottom_info_panel)
 
-	bottom_info_container = VBoxContainer.new()
+	var bottom_info_container := HBoxContainer.new()
 	bottom_info_container.name = "BottomInfoContainer"
 	bottom_info_container.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_info_container.add_theme_constant_override("separation", 1)
+	bottom_info_container.add_theme_constant_override("separation", 5)
 	bottom_info_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_info_panel.add_child(bottom_info_container)
 
 	distance_label = Label.new()
 	distance_label.name = "DistanceLabel"
 	distance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	distance_label.add_theme_font_size_override("font_size", 10)
+	distance_label.add_theme_font_size_override("font_size", 12)
 	distance_label.add_theme_color_override("font_color", Color(0.92, 0.84, 0.55, 1.0))
 	distance_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 1.0))
 	distance_label.add_theme_constant_override("outline_size", 2)
 	distance_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	distance_label.visible = false
-	bottom_info_container.add_child(distance_label)
 
 	player_name_label = Label.new()
 	player_name_label.name = "PlayerNameLabel"
 	player_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	player_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	player_name_label.clip_text = true
-	player_name_label.custom_minimum_size = Vector2(150, 0)
-	player_name_label.add_theme_font_size_override("font_size", 11)
+	player_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_name_label.add_theme_font_size_override("font_size", 12)
 	player_name_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 1.0))
 	player_name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 1.0))
 	player_name_label.add_theme_constant_override("outline_size", 2)
 	player_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	player_name_label.visible = false
 	bottom_info_container.add_child(player_name_label)
+	bottom_info_container.add_child(distance_label)
 	_update_bottom_info_visibility()
 
 func _update_bottom_info_visibility() -> void:
@@ -455,13 +457,41 @@ func _update_bottom_info_visibility() -> void:
 		or (player_name_label and player_name_label.visible and not player_name_label.text.is_empty())
 	bottom_info_panel.visible = has_content
 
-func set_distance_label(distance: int) -> void:
-	if displayed_distance == distance:
+func set_distance_label(distance: int, cue := "", compact_aim := false) -> void:
+	if displayed_distance == distance and slash_range_cue == cue and compact_aim_active == compact_aim:
 		return
 	displayed_distance = distance
+	slash_range_cue = cue
+	compact_aim_active = compact_aim
+	_refresh_distance_label()
+
+func _refresh_distance_label() -> void:
 	if distance_label:
-		distance_label.visible = distance > 0
-		distance_label.text = "🎯 Khoảng cách: %d" % distance if distance > 0 else ""
+		distance_label.visible = is_near_death or not slash_range_cue.is_empty() or (displayed_distance > 0 and displayed_distance < 999)
+		distance_label.text = "Cận tử" if is_near_death else ("Cự ly %d" % displayed_distance if distance_label.visible else "")
+		if not slash_range_cue.is_empty() and not is_near_death:
+			distance_label.text = slash_range_cue
+		var color := Color("#ebd68c")
+		if slash_range_cue in ["Trong tầm", "Có vũ khí", "Có thể chọn"]:
+			color = Color("#a5ecc8")
+		elif slash_range_cue in ["Ngoài tầm", "Dạ Trạch", "Miễn nhiễm", "Hết bài", "Tay không"]:
+			color = Color("#d3bab2")
+		elif slash_range_cue in ["Đã chọn", "Chủ vũ khí"]:
+			color = Color("#ffda79")
+		distance_label.add_theme_color_override("font_color", color)
+		if compact_aim_active:
+			var eligible := slash_range_cue in ["Trong tầm", "Có vũ khí", "Có thể chọn"]
+			var focused := slash_range_cue in ["Đã chọn", "Chủ vũ khí", "Đích Trảm", "Đang ngắm"]
+			distance_label.visible = is_near_death or focused or eligible
+			if eligible and not is_near_death:
+				distance_label.text = "◇"
+			elif focused and not is_near_death:
+				distance_label.add_theme_color_override("font_color", Color("#ffe594"))
+			portrait_rect.self_modulate = Color.WHITE if focused or eligible or is_turn_active or is_near_death else Color("#a9afb6")
+		else:
+			portrait_rect.self_modulate = Color.WHITE
+		player_name_label.visible = not compact_aim_active and not player_name.is_empty()
+		info_btn.self_modulate = Color("#abb4bd") if compact_aim_active else Color.WHITE
 	_update_bottom_info_visibility()
 
 func set_player_name(p_name: String, is_self: bool = false, is_ally: bool = false) -> void:
@@ -470,13 +500,14 @@ func set_player_name(p_name: String, is_self: bool = false, is_ally: bool = fals
 	is_ally_player = is_ally
 	if not is_instance_valid(player_name_label):
 		return
+	info_btn.tooltip_text = "Chi tiết tướng · %s" % player_name if not player_name.is_empty() else "Chi tiết tướng"
 	if player_name.is_empty():
 		player_name_label.visible = false
 		player_name_label.text = ""
 		_update_bottom_info_visibility()
 		return
 
-	player_name_label.visible = true
+	player_name_label.visible = not compact_aim_active
 	if is_self:
 		if not player_name.ends_with("(Bạn)") and player_name != "Bạn" and player_name != "Tôi":
 			player_name_label.text = "%s (Bạn)" % player_name
@@ -542,11 +573,11 @@ func _apply_team_presentation(p_role: String) -> void:
 		0.97
 	)
 
-	_apply_team_style(frame_panel, team_color, 3, 0.62)
+	_apply_team_style(frame_panel, team_color, 2, 0.24)
 	_apply_team_style(inner_rim, Color(team_color.r, team_color.g, team_color.b, 0.78), 1, 0.0)
 	_apply_team_style(top_banner, Color(team_color.r, team_color.g, team_color.b, 0.92), 1, 0.0, team_surface)
 	_apply_team_style(health_rail, Color(team_color.r, team_color.g, team_color.b, 0.98), 4, 0.0, team_surface)
-	_apply_team_style(depth_light_rim, Color(team_color.r, team_color.g, team_color.b, 0.82), 2, 0.0)
+	_apply_team_style(depth_light_rim, Color(team_color.r, team_color.g, team_color.b, 0.42), 1, 0.0)
 
 	# Nền đằng sau hình tướng: Rồng = xanh lá, Phượng = đỏ
 	if not is_instance_valid(background_rect):
@@ -607,43 +638,17 @@ func _apply_team_style(panel: Control, border_color: Color, border_width: int, s
 	panel.add_theme_stylebox_override("panel", style)
 
 func _build_turn_indicators() -> void:
-	# 1. Container cho 3 dấu chấm chạy quanh border
-	turn_dots_container = Control.new()
-	turn_dots_container.set_anchors_preset(PRESET_FULL_RECT)
-	turn_dots_container.mouse_filter = MOUSE_FILTER_IGNORE
-	turn_dots_container.z_index = 25
-	turn_dots_container.visible = false
-	add_child(turn_dots_container)
-
-	# 3 dấu chấm vàng hoàng gia rực rỡ (glowing royal gold dots)
-	for i in range(3):
-		var dot = Panel.new()
-		var d_size = 11.0
-		dot.custom_minimum_size = Vector2(d_size, d_size)
-		dot.size = Vector2(d_size, d_size)
-		dot.mouse_filter = MOUSE_FILTER_IGNORE
-
-		var dot_style = StyleBoxFlat.new()
-		dot_style.bg_color = Color(1.0, 0.96, 0.45, 1.0)
-		dot_style.border_width_left = 1
-		dot_style.border_width_top = 1
-		dot_style.border_width_right = 1
-		dot_style.border_width_bottom = 1
-		dot_style.border_color = Color(1.0, 1.0, 0.85, 1.0)
-		dot_style.corner_radius_top_left = 6
-		dot_style.corner_radius_top_right = 6
-		dot_style.corner_radius_bottom_right = 6
-		dot_style.corner_radius_bottom_left = 6
-		dot_style.shadow_color = Color(1.0, 0.85, 0.25, 0.95)
-		dot_style.shadow_size = 7
-		dot.add_theme_stylebox_override("panel", dot_style)
-
-		turn_dots_container.add_child(dot)
-		turn_dots.append(dot)
-
-	# 2. Đồng hồ đếm ngược đặt ngay trên đầu avatar
+	turn_outline = ReferenceRect.new()
+	turn_outline.editor_only = false
+	turn_outline.border_width = 3
+	turn_outline.border_color = Color("#a7f4df")
+	turn_outline.mouse_filter = MOUSE_FILTER_IGNORE
+	turn_outline.z_index = 25
+	add_child(turn_outline)
+	turn_outline.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	turn_outline.hide()
 	turn_timer_badge = PanelContainer.new()
-	turn_timer_badge.custom_minimum_size = Vector2(76, 24)
+	turn_timer_badge.custom_minimum_size = Vector2(116, 24)
 	turn_timer_badge.mouse_filter = MOUSE_FILTER_IGNORE
 	turn_timer_badge.z_index = 30
 	turn_timer_badge.visible = false
@@ -665,72 +670,44 @@ func _build_turn_indicators() -> void:
 	turn_timer_badge.add_theme_stylebox_override("panel", badge_style)
 
 	turn_timer_label = Label.new()
-	turn_timer_label.text = "⏳ 40s"
+	turn_timer_label.text = "Ra bài · 40s"
 	turn_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	turn_timer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	turn_timer_label.add_theme_font_size_override("font_size", 11)
+	turn_timer_label.add_theme_font_size_override("font_size", 14)
 	turn_timer_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4, 1.0))
 	turn_timer_badge.add_child(turn_timer_label)
 
-	turn_timer_badge.position = Vector2((size.x - 76) * 0.5, -28)
 	add_child(turn_timer_badge)
-
-func _process(delta: float) -> void:
-	if not is_turn_active:
-		return
-
-	if turn_timer_badge:
-		turn_timer_badge.position = Vector2((size.x - 76) * 0.5, -28)
-
-	turn_border_timer += delta * 0.75
-	var w = size.x
-	var h = size.y
-	var perimeter = 2.0 * (w + h)
-	var d_size = 11.0
-
-	for i in range(turn_dots.size()):
-		var dot = turn_dots[i]
-		var t = fposmod(turn_border_timer + float(i) / float(turn_dots.size()), 1.0)
-		var dist = t * perimeter
-		var px = 0.0
-		var py = 0.0
-
-		if dist < w:
-			# Cạnh trên: trái -> phải
-			px = dist
-			py = 0.0
-		elif dist < w + h:
-			# Cạnh phải: trên -> dưới
-			px = w
-			py = dist - w
-		elif dist < 2.0 * w + h:
-			# Cạnh dưới: phải -> trái
-			px = w - (dist - (w + h))
-			py = h
-		else:
-			# Cạnh trái: dưới -> trên
-			px = 0.0
-			py = h - (dist - (2.0 * w + h))
-
-		dot.position = Vector2(px - d_size * 0.5, py - d_size * 0.5)
+	turn_timer_badge.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+	turn_timer_badge.offset_left = -58
+	turn_timer_badge.offset_right = 58
+	turn_timer_badge.offset_top = -27
+	turn_timer_badge.offset_bottom = -3
 
 func set_turn_active(active: bool) -> void:
+	active = active and not is_defeated
 	if is_turn_active == active:
 		return
 	is_turn_active = active
-	if turn_dots_container:
-		turn_dots_container.visible = active
+	if compact_aim_active:
+		_refresh_distance_label()
+	if turn_outline:
+		turn_outline.visible = active
 	if turn_timer_badge:
 		turn_timer_badge.visible = active
 	_update_delayed_tricks_position()
 
-func update_turn_timer(seconds_left: int) -> void:
+func update_turn_timer(seconds_left: int, action: String = "") -> void:
 	var seconds: int = maxi(0, seconds_left)
-	if displayed_turn_seconds == seconds:
+	if displayed_turn_seconds == seconds and (action.is_empty() or action == turn_action):
 		return
+	if not action.is_empty():
+		turn_action = action
 	displayed_turn_seconds = seconds
+	if turn_outline:
+		turn_outline.border_color = Color("#ff9677") if seconds <= 5 else Color("#a7f4df")
 	if turn_timer_label:
-		turn_timer_label.text = "⏳ %ds" % seconds
+		turn_timer_label.text = "%s · %ds" % [turn_action, seconds]
 		if seconds <= 5:
 			turn_timer_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35, 1.0))
 		else:
@@ -770,11 +747,11 @@ func set_near_death(active: bool) -> void:
 	if is_near_death == active:
 		return
 	is_near_death = active
+	_refresh_distance_label()
 	if near_death_tween:
 		near_death_tween.kill()
 		near_death_tween = null
 	if active:
-		pivot_offset = size / 2.0
 		if not near_death_halo:
 			near_death_halo = ReferenceRect.new()
 			near_death_halo.name = "NearDeathHalo"
@@ -790,26 +767,22 @@ func set_near_death(active: bool) -> void:
 			near_death_halo.z_index = 28
 			add_child(near_death_halo)
 		near_death_halo.visible = true
-
-		near_death_tween = create_tween().set_loops()
-		# Nhấp nháy đỏ dồn dập + hiệu ứng nhịp tim
-		near_death_tween.tween_property(self, "modulate", Color(1.0, 0.35, 0.35, 1.0), 0.22)
-		near_death_tween.parallel().tween_property(self, "scale", Vector2(1.035, 1.035), 0.22).set_trans(Tween.TRANS_SINE)
-		near_death_tween.parallel().tween_property(near_death_halo, "border_color", Color(1.0, 0.1, 0.1, 1.0), 0.22)
-		near_death_tween.tween_property(self, "modulate", Color(1.0, 0.9, 0.9, 1.0), 0.22)
-		near_death_tween.parallel().tween_property(self, "scale", Vector2(1.0, 1.0), 0.22).set_trans(Tween.TRANS_SINE)
-		near_death_tween.parallel().tween_property(near_death_halo, "border_color", Color(1.0, 0.4, 0.4, 0.35), 0.22)
+		near_death_halo.border_color = Color("#ff775e")
+		if not AudioManager.reduced_motion:
+			near_death_tween = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			near_death_tween.tween_property(near_death_halo, "border_color:a", 0.55, 0.65)
+			near_death_tween.tween_property(near_death_halo, "border_color:a", 1.0, 0.65)
 	else:
 		if near_death_halo:
 			near_death_halo.visible = false
-		scale = Vector2.ONE
-		modulate = Color(0.72, 0.72, 0.78, 1.0) if is_defeated else Color.WHITE
 
 func set_defeated(defeated: bool) -> void:
 	if is_defeated == defeated and (not defeated or defeated_overlay != null):
 		return
 	is_defeated = defeated
 	if defeated:
+		skill_banner_queue.clear()
+		_remove_skill_banner()
 		# A defeated general no longer accepts guesses. Restore the real team
 		# background until the server sends the revealed role badge.
 		role_guess_enabled = false
@@ -823,7 +796,7 @@ func set_defeated(defeated: bool) -> void:
 		if not defeated_overlay:
 			defeated_overlay = ColorRect.new()
 			defeated_overlay.name = "DefeatedOverlay"
-			defeated_overlay.color = Color(0.03, 0.03, 0.04, 0.82)
+			defeated_overlay.color = Color(0.03, 0.03, 0.04, 0.72)
 			defeated_overlay.set_anchors_preset(PRESET_FULL_RECT)
 			defeated_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 			defeated_overlay.z_index = 70
@@ -831,17 +804,26 @@ func set_defeated(defeated: bool) -> void:
 
 			defeated_label = Label.new()
 			defeated_label.name = "DefeatedLabel"
-			defeated_label.text = "☠\nTỬ TRẬN"
-			defeated_label.set_anchors_preset(PRESET_FULL_RECT)
+			add_child(defeated_label)
+			defeated_label.set_anchors_and_offsets_preset(PRESET_CENTER)
+			defeated_label.offset_left = -69
+			defeated_label.offset_right = 69
+			defeated_label.offset_top = -30
+			defeated_label.offset_bottom = 30
+			defeated_label.pivot_offset = Vector2(69, 30)
+			defeated_label.rotation = deg_to_rad(-8)
+			var seal := StyleBoxFlat.new()
+			seal.bg_color = Color("#351b21")
+			seal.border_color = Color("#dd8878")
+			seal.set_border_width_all(2)
+			seal.set_corner_radius_all(3)
+			defeated_label.add_theme_stylebox_override("normal", seal)
 			defeated_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			defeated_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			defeated_label.add_theme_font_size_override("font_size", 23)
-			defeated_label.add_theme_color_override("font_color", Color(1.0, 0.2, 0.2, 1.0))
-			defeated_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
-			defeated_label.add_theme_constant_override("outline_size", 6)
+			defeated_label.add_theme_font_size_override("font_size", 17)
+			defeated_label.add_theme_color_override("font_color", Color("#ffe4d5"))
 			defeated_label.mouse_filter = MOUSE_FILTER_IGNORE
 			defeated_label.z_index = 71
-			add_child(defeated_label)
 		_update_defeated_role_label()
 		defeated_overlay.visible = true
 		defeated_label.visible = true
@@ -896,6 +878,7 @@ func set_ai_takeover(active: bool) -> void:
 
 func set_compact_table_layout(enabled: bool) -> void:
 	compact_table_layout = enabled
+	_ensure_hp_numeric_label().add_theme_font_size_override("font_size", 12 if enabled else 9)
 	if not enabled:
 		return
 	for label in [weapon_label, armor_label, treasure_label]:
@@ -1165,7 +1148,7 @@ func set_skill_buttons(button_specs: Array) -> void:
 	if is_instance_valid(skill_button_stack):
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
-		skill_button_stack.z_index = 1000
+		skill_button_stack.z_index = 100
 		skill_button_stack.offset_left = -104.0
 		skill_button_stack.offset_right = -8.0
 		skill_button_stack.move_to_front()
@@ -1212,7 +1195,6 @@ func _get_or_create_skill_button(button_index: int) -> Button:
 	var button = Button.new()
 	button.custom_minimum_size = Vector2(96, 28)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.focus_mode = Control.FOCUS_NONE
 	UIScaleManager.scale_node_font(button, 8)
 	button.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7, 1.0))
 	button.add_theme_stylebox_override("normal", skill_btn.get_theme_stylebox("normal"))
@@ -1385,6 +1367,8 @@ func play_damage_effect(damage_element: String = "NORMAL") -> void:
 	if damage_element == "LIGHTNING":
 		damage_element = "WATER"
 	last_damage_effect_time = float(Time.get_ticks_msec())
+	if AudioManager.reduced_motion:
+		return
 
 	# 1. Rung lắc chấn động mạnh trên Frame nội bộ
 	var frame_node = get_node_or_null("Frame")
@@ -1416,6 +1400,8 @@ func play_damage_effect(damage_element: String = "NORMAL") -> void:
 	_spawn_slash_cut_vfx(damage_element)
 
 func play_heal_effect() -> void:
+	if AudioManager.reduced_motion:
+		return
 	# 1. Hào quang ngọc bích / xanh lá tỏa sáng êm dịu trên chân dung tướng
 	var heal_color = Color(0.4, 2.8, 1.2, 1.0)
 	if portrait_rect and is_instance_valid(portrait_rect):
@@ -1747,10 +1733,12 @@ func spawn_damage_number(amount: int, damage_element: String = "NORMAL") -> void
 	lbl.custom_minimum_size = Vector2(size.x, 36)
 	lbl.position = Vector2(0, size.y * 0.42)
 	lbl.pivot_offset = Vector2(size.x * 0.5, 18)
-	lbl.scale = Vector2(1.7, 1.7)
 	lbl.z_index = 60
 	add_child(lbl)
-
+	if AudioManager.reduced_motion:
+		_fade_stationary_number(lbl)
+		return
+	lbl.scale = Vector2(1.7, 1.7)
 	var tw = create_tween()
 	tw.tween_property(lbl, "scale", Vector2(1.0, 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(lbl, "position:y", lbl.position.y - 10.0, 0.12)
@@ -1770,77 +1758,80 @@ func spawn_heal_number(amount: int) -> void:
 	lbl.custom_minimum_size = Vector2(size.x, 36)
 	lbl.position = Vector2(0, size.y * 0.42)
 	lbl.pivot_offset = Vector2(size.x * 0.5, 18)
-	lbl.scale = Vector2(1.5, 1.5)
 	lbl.z_index = 60
 	add_child(lbl)
-
+	if AudioManager.reduced_motion:
+		_fade_stationary_number(lbl)
+		return
+	lbl.scale = Vector2(1.5, 1.5)
 	var tw = create_tween()
 	tw.tween_property(lbl, "scale", Vector2(1.0, 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "position:y", lbl.position.y - 50.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.65).set_delay(0.15)
 	tw.chain().tween_callback(lbl.queue_free)
 
+func _fade_stationary_number(label: Label) -> void:
+	var fade := label.create_tween()
+	fade.tween_interval(0.7)
+	fade.tween_property(label, "modulate:a", 0.0, 0.15)
+	fade.tween_callback(label.queue_free)
+
 var skill_banner_queue: Array[Dictionary] = []
-var skill_banner_active: bool = false
+var skill_banner: Label
 
 func show_skill_banner(skill_name: String, duration: float = 2.0, play_voice: bool = false) -> void:
-	skill_banner_queue.append({"name": skill_name, "duration": duration, "play_voice": play_voice})
-	if not skill_banner_active:
+	if play_voice:
+		AudioManager.play_hero_quote(general_id)
+		AudioManager.play_skill()
+	skill_banner_queue.append({"name": skill_name, "duration": duration})
+	if not is_instance_valid(skill_banner):
 		_display_next_skill_banner()
 
+func _remove_skill_banner() -> void:
+	if is_instance_valid(skill_banner):
+		remove_child(skill_banner)
+		skill_banner.queue_free()
+		skill_banner = null
+
 func _display_next_skill_banner() -> void:
+	_remove_skill_banner()
 	if skill_banner_queue.is_empty():
-		skill_banner_active = false
 		return
-	skill_banner_active = true
 	var banner_data: Dictionary = skill_banner_queue.pop_front()
 	var skill_name := str(banner_data.get("name", "KỸ NĂNG"))
 	var duration := float(banner_data.get("duration", 2.0))
-	var previous = get_node_or_null("SkillActivationBanner")
-	if is_instance_valid(previous):
-		previous.queue_free()
-	var label = Label.new()
+	var label := Label.new()
+	skill_banner = label
 	label.name = "SkillActivationBanner"
 	label.text = skill_name
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.position = Vector2(-30.0, size.y * 0.18)
-	label.size = Vector2(size.x + 60.0, 42.0)
-	label.pivot_offset = label.size * 0.5
-	label.scale = Vector2(0.7, 0.7)
+	label.position = Vector2(26.0, 33.0 if is_defeated else size.y * 0.52)
+	label.size = Vector2(size.x - 29.0, 28.0 if is_defeated else 36.0)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.modulate.a = 0.0
-	label.z_index = 2200
+	label.z_index = 72 if is_defeated else 55
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_color_override("font_color", Color(0.4, 0.95, 1.0, 1.0))
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color("#e1fff5"))
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color("#132a29ea")
+	strip.border_color = Color("#8abcb1")
+	strip.border_width_bottom = 1
+	label.add_theme_stylebox_override("normal", strip)
 	label.add_theme_color_override("font_outline_color", Color(0.01, 0.08, 0.12, 1.0))
-	label.add_theme_constant_override("outline_size", 7)
+	label.add_theme_constant_override("outline_size", 2)
 	add_child(label)
-	if bool(banner_data.get("play_voice", false)):
-		var is_fem := false
-		var hero_db = get_node_or_null("/root/HeroDatabase")
-		if hero_db and hero_db.has_method("is_female_hero"):
-			if is_instance_valid(name_label) and not name_label.text.is_empty():
-				is_fem = hero_db.is_female_hero(name_label.text)
-			if not is_fem:
-				is_fem = hero_db.is_female_hero(general_id)
-		AudioManager.play_voice(skill_name, is_fem)
-		AudioManager.play_skill()
-	var tween = create_tween()
+	var tween := label.create_tween()
 	tween.tween_property(label, "modulate:a", 1.0, 0.12)
-	tween.parallel().tween_property(label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(max(0.0, duration - 0.42))
 	tween.tween_property(label, "modulate:a", 0.0, 0.3)
-	tween.parallel().tween_property(label, "position:y", label.position.y - 18.0, 0.3)
-	tween.tween_callback(func():
-		if is_instance_valid(label):
-			label.queue_free()
-		skill_banner_active = false
-		call_deferred("_display_next_skill_banner")
-	)
+	tween.tween_callback(_display_next_skill_banner)
 
-func setup_general(p_id: String, p_name: String, p_faction: String = "Trần", p_hp: int = 4, p_max_hp: int = 4, p_role: String = "", p_seat: int = 0, p_player_name: String = "", p_is_self: bool = false, p_is_ally: bool = false) -> void:
+func setup_general(p_id: String, p_name: String, p_faction: String = "Trần", p_hp: int = 4, p_max_hp: int = 4, p_role: String = "", p_seat: int = 0, p_player_name: String = "", p_is_self: bool = false, p_is_ally: bool = false, p_skin_id: String = "default", p_hero_num_id: int = 0) -> void:
 	general_id = p_id
+	current_skin_id = p_skin_id.strip_edges() if not p_skin_id.strip_edges().is_empty() else "default"
+	current_hero_num_id = p_hero_num_id
 	_refresh_mount_labels()
 	if is_instance_valid(name_label):
 		name_label.text = p_name
@@ -1898,18 +1889,49 @@ func setup_general(p_id: String, p_name: String, p_faction: String = "Trần", p
 
 	_apply_team_presentation(p_role)
 
-	# Tải ảnh chân dung tướng nếu có (ưu tiên bản tách nền trong suốt)
-	var trans_path = "res://assets/heroes_transparent/" + p_id + ".png"
-	var tex_path = "res://assets/ui/" + p_id + ".png"
-	if ResourceLoader.exists(trans_path) and is_instance_valid(portrait_rect):
-		portrait_rect.texture = load(trans_path)
-	elif ResourceLoader.exists(tex_path) and is_instance_valid(portrait_rect):
-		portrait_rect.texture = load(tex_path)
+	set_hero_portrait(p_id, current_skin_id, current_hero_num_id)
 
 	update_hp(current_hp, max_hp, true)
 	update_hand_count(hand_count)
 	if not p_player_name.is_empty():
 		set_player_name(p_player_name, p_is_self, p_is_ally)
+
+func set_hero_portrait(p_id: String, p_skin_id: String = "default", p_hero_num_id: int = 0) -> void:
+	var clean_id := p_id.strip_edges()
+	var clean_skin := p_skin_id.strip_edges()
+	if clean_skin.is_empty():
+		clean_skin = "default"
+	general_id = clean_id
+	current_skin_id = clean_skin
+	if p_hero_num_id > 0:
+		current_hero_num_id = p_hero_num_id
+
+	if not is_instance_valid(portrait_rect):
+		return
+
+	var hdb := get_node_or_null("/root/HeroDatabase")
+	var resolved_hid := p_hero_num_id if p_hero_num_id > 0 else current_hero_num_id
+	if resolved_hid <= 0 and hdb and not clean_id.is_empty() and hdb.has_method("get_hero_id_by_avatar_path"):
+		resolved_hid = int(hdb.get_hero_id_by_avatar_path(clean_id + ".png"))
+	if resolved_hid > 0:
+		current_hero_num_id = resolved_hid
+
+	if clean_skin != "default" and resolved_hid > 0 and hdb and hdb.has_method("get_skin_texture"):
+		var skin_tex: Texture2D = hdb.get_skin_texture(resolved_hid, clean_skin)
+		if skin_tex:
+			portrait_rect.texture = skin_tex
+			return
+
+	var trans_path = "res://assets/heroes_transparent/" + clean_id + ".png"
+	var tex_path = "res://assets/ui/" + clean_id + ".png"
+	if ResourceLoader.exists(trans_path):
+		portrait_rect.texture = load(trans_path)
+	elif ResourceLoader.exists(tex_path):
+		portrait_rect.texture = load(tex_path)
+	elif hdb and resolved_hid > 0 and hdb.has_method("get_avatar_texture_for_skin"):
+		var fallback_tex: Texture2D = hdb.get_avatar_texture_for_skin("", resolved_hid, "default")
+		if fallback_tex:
+			portrait_rect.texture = fallback_tex
 
 const LOTUS_FULL_TEX = preload("res://assets/ui/lotus_full.png")
 const LOTUS_EMPTY_TEX = preload("res://assets/ui/lotus_empty.png")

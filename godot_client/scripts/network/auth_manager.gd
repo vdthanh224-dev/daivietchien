@@ -39,6 +39,7 @@ const MAX_HERO_LEVEL: int = 2
 var current_generals: Array = ["ly_thuong_kiet"]
 var hero_shards: Dictionary = {}
 var hero_levels: Dictionary = {}
+var equipped_skins: Dictionary = {}
 var current_hero_tickets: int = 0
 var current_skin_tickets: int = 0
 var checkin_7day_claimed: Array = []
@@ -135,6 +136,9 @@ func _on_profile_save_timer_timeout() -> void:
 
 func _ready() -> void:
 	_init_profile_save_timer()
+	if NetworkClient.screenshot_test_offline:
+		disable_session_save = true
+		return
 	load_saved_session()
 	if is_logged_in:
 		fetch_account_info()
@@ -386,6 +390,60 @@ func _parse_hero_levels(raw_val) -> Dictionary:
 		if hid > 0 and lv >= 2:
 			cleaned[str(hid)] = clampi(lv, 2, MAX_HERO_LEVEL)
 	return cleaned
+
+func _parse_equipped_skins(raw_val) -> Dictionary:
+	var source: Dictionary = {}
+	if raw_val is String and raw_val.strip_edges() != "":
+		var parsed = JSON.parse_string(raw_val)
+		if parsed is Dictionary:
+			source = parsed
+	elif raw_val is Dictionary:
+		source = raw_val
+	var cleaned: Dictionary = {}
+	for k in source.keys():
+		var hid := int(str(k).strip_edges())
+		var sid := str(source[k]).strip_edges()
+		if hid > 0 and not sid.is_empty() and sid != "default":
+			cleaned[str(hid)] = sid
+	return cleaned
+
+func _sync_equipped_skins_to_db(clear_if_empty: bool = true) -> void:
+	var hdb := get_node_or_null("/root/HeroDatabase")
+	if not hdb:
+		return
+	if equipped_skins.is_empty() and not clear_if_empty and is_admin() and hdb.has_method("get_equipped_skins_map"):
+		var local_map: Dictionary = hdb.get_equipped_skins_map()
+		if not local_map.is_empty():
+			equipped_skins = _parse_equipped_skins(local_map)
+			return
+	if hdb.has_method("apply_equipped_skins_map"):
+		hdb.apply_equipped_skins_map(equipped_skins)
+
+func set_equipped_skin(hero_id: int, skin_id: String, persist_remote: bool = true) -> void:
+	if hero_id <= 0:
+		return
+	var clean_skin := skin_id.strip_edges()
+	var key := str(hero_id)
+	if clean_skin.is_empty() or clean_skin == "default":
+		equipped_skins.erase(key)
+	else:
+		equipped_skins[key] = clean_skin
+	save_session()
+	if persist_remote and is_logged_in:
+		save_profile_to_appwrite()
+	var bg_hid: int = current_profile_bg if current_profile_bg > 0 else 47
+	if hero_id == bg_hid:
+		var nc = get_node_or_null("/root/NetworkClient")
+		if nc and nc.has_method("register_social_profile"):
+			nc.register_social_profile()
+	profile_updated.emit()
+
+func _get_profile_bg_skin_id() -> String:
+	var bg_hid: int = current_profile_bg if current_profile_bg > 0 else 47
+	var hdb := get_node_or_null("/root/HeroDatabase")
+	if hdb and hdb.has_method("get_equipped_skin_id"):
+		return str(hdb.get_equipped_skin_id(bg_hid))
+	return str(equipped_skins.get(str(bg_hid), "default"))
 
 func get_hero_level(hero_id: int) -> int:
 	if hero_id <= 0:
@@ -1104,6 +1162,14 @@ func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
 						hero_levels = _parse_hero_levels(data["heroLevels"])
 					else:
 						hero_levels = {}
+					if data.has("equippedSkins"):
+						equipped_skins = _parse_equipped_skins(data["equippedSkins"])
+						_sync_equipped_skins_to_db(true)
+					elif is_admin():
+						_sync_equipped_skins_to_db(false)
+					else:
+						equipped_skins.clear()
+						_sync_equipped_skins_to_db(true)
 
 					if data.has("heroTickets"):
 						current_hero_tickets = int(data["heroTickets"])
@@ -1272,6 +1338,7 @@ func _execute_save_profile_to_appwrite() -> void:
 		"generals": ",".join(current_generals),
 		"heroShards": JSON.stringify(hero_shards),
 		"heroLevels": JSON.stringify(hero_levels),
+		"equippedSkins": JSON.stringify(equipped_skins),
 		"tutorialRewardClaimed": tutorial_reward_claimed,
 		"onboardingComplete": onboarding_completed or tutorial_reward_claimed,
 		"tutorialCompleted": onboarding_completed or tutorial_reward_claimed,
@@ -1341,6 +1408,7 @@ func get_leaderboard_player_data() -> Dictionary:
 		"losses": current_losses,
 		"title": current_title,
 		"profile_bg": current_profile_bg,
+		"profile_bg_skin": _get_profile_bg_skin_id(),
 		"updated_at": int(Time.get_unix_time_from_system())
 	}
 	if current_user_email == "vdthanh224@gmail.com" or current_user_name == "Thành Hydro" or is_admin():
@@ -1724,6 +1792,8 @@ func reset_to_defaults() -> void:
 	current_generals = ["ly_thuong_kiet"]
 	hero_shards.clear()
 	hero_levels.clear()
+	equipped_skins.clear()
+	_sync_equipped_skins_to_db(true)
 	current_2v2_points = 1200
 	current_2v2_rank_index = 0
 	current_2v2_stars = 0
@@ -2202,6 +2272,7 @@ func save_session() -> void:
 			"generals": current_generals,
 			"heroShards": hero_shards,
 			"heroLevels": hero_levels,
+			"equippedSkins": equipped_skins,
 			"rank2v2Points": current_2v2_points,
 			"rank2v2Index": current_2v2_rank_index,
 			"rank2v2Stars": current_2v2_stars,
@@ -2300,6 +2371,12 @@ func load_saved_session() -> void:
 						current_generals = ["ly_thuong_kiet"]
 					hero_shards = _parse_hero_shards(data.get("heroShards", {}))
 					hero_levels = _parse_hero_levels(data.get("heroLevels", {}))
+					if data.has("equippedSkins"):
+						equipped_skins = _parse_equipped_skins(data.get("equippedSkins", {}))
+						call_deferred("_sync_equipped_skins_to_db", true)
+					else:
+						equipped_skins.clear()
+						call_deferred("_sync_equipped_skins_to_db", false)
 					current_2v2_points = int(data.get("rank2v2Points", 1200))
 					current_2v2_rank_index = int(data.get("rank2v2Index", 0))
 					current_2v2_stars = int(data.get("rank2v2Stars", 0))

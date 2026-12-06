@@ -19,7 +19,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_cao_lo",
 			"name": "Kim Quy Thần Cơ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cánh cơ giới hoàng kim, Nỏ Thần hóa cỗ máy Thần Kim Quy bắn tia sét laser vàng chói lọi.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_cao_lo.png"
 		}
@@ -28,7 +28,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dao_han",
 			"name": "Ngọc Lôi Thần Xạ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đôi cánh đại bàng ngọc bích sải rộng sau lưng, thần cung bích ngọc phóng lôi tiễn.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dao_han.png"
 		}
@@ -37,7 +37,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_thi_sach",
 			"name": "Chu Diên Nghĩa Khí",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bạch Ngọc Long Kiếm phóng ra luồng kiếm quang chính khí rực rỡ xé tan bóng tối.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_thi_sach.png"
 		}
@@ -46,7 +46,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_chan",
 			"name": "Hải Tần Nữ Soái",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đứng giữa vòng xoáy sóng thần đại dương cuộn trào, song kiếm nước chém tan cuồng phong.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_chan.png"
 		}
@@ -55,7 +55,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_thanh_thien",
 			"name": "Tử Lôi Chiến Thần",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đôi cánh sấm sét tím ma mị sau lưng, cầu lôi điện tím và thương sét xé toạc không gian.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_thanh_thien.png"
 		}
@@ -64,7 +64,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_bat_nan",
 			"name": "Bạch Liên Kiếm Vũ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Lơ lửng trên đài sen hồng phát quang, múa song kiếm tạo bão hoa sen xoay tròn tuyệt mỹ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_bat_nan.png"
 		}
@@ -73,7 +73,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nang_noi",
 			"name": "Liệt Hỏa Tiên Phong",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cánh Phượng Hoàng rực cháy toàn thân, hỏa thương phóng luồng dung nham thiêng bùng nổ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nang_noi.png"
 		}
@@ -82,7 +82,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_trieu_quoc_dat",
 			"name": "Cửu Chân Hổ Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Linh ảnh Bạch Hổ/Hoàng Kim Hổ khổng lồ gầm thét sau lưng, đại đao lửa cuồng nộ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_trieu_quoc_dat.png"
 		}
@@ -91,7 +91,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ba_trieu",
 			"name": "Kình Hải Nữ Vương",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cưỡi Thần Tượng Bạch Mao một ngà bọc giáp vàng đạp trên đỉnh sóng thần, gươm vàng trảm ba đào.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ba_trieu.png"
 		}
@@ -100,7 +100,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_bi",
 			"name": "Vạn Xuân Khai Quốc",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thần Long Hoàng Kim 5 móng khổng lồ uốn lượn uy nghiêm, Khai Quốc Thần Kiếm và Ngọc Tỉ phát sáng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_bi.png"
 		}
@@ -109,7 +109,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_trieu_tuc",
 			"name": "Khai Quốc Nguyên Lão",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cắm thương tạo vết nứt địa chấn dung nham cùng trận đồ cổ tự hộ quốc chấn động mặt đất.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_trieu_tuc.png"
 		}
@@ -118,7 +118,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tinh_thieu",
 			"name": "Thái Phó Bát Quái",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bay lơ lửng trên Trận đồ Bát Quái 3D phát sáng, các thẻ tre bát quái quay vòng như đại trận.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tinh_thieu.png"
 		}
@@ -127,7 +127,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_pham_tu",
 			"name": "Trấn Quốc Hộ Pháp",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Titan Hộ Pháp hắc kim dung nham, rìu chiến khổng lồ giáng xuống phát ra sấm sét hoàng kim xé đất.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_pham_tu.png"
 		}
@@ -136,7 +136,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_trieu_quang_phuc",
 			"name": "Dạ Trạch Thần Long",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thức tỉnh Rồng Xanh lôi điện đầm Dạ Trạch khổng lồ bay lượn sau lưng, đao rồng chém sương mù.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_trieu_quang_phuc.png"
 		}
@@ -145,7 +145,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_phung_hung",
 			"name": "Bố Cái Hàng Hổ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Mũ đầu hổ dũng mãnh, đại chùy thiên thạch bốc cháy rừng rực cùng luồng hỏa diễm mãnh hổ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_phung_hung.png"
 		}
@@ -154,7 +154,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_phung_hai",
 			"name": "Bạt Sơn Khí Cái",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thân hình đồng đúc vác nguyên chiếc chiến thuyền bọc đồng trên vai, vung chùy xích kinh thiên.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_phung_hai.png"
 		}
@@ -163,7 +163,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_mai_thuc_loan",
 			"name": "Hắc Đế Sa Nam",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hắc bào hoàng kim, Hắc Long hộ thể cuộn trào lửa đỏ, Hắc Kim Trảm Long Đao rực cháy tàn tro ma mị.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_mai_thuc_loan.png"
 		}
@@ -172,7 +172,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_khuc_thua_du",
 			"name": "Khai Mở Giang Sơn",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Triều phục lam ngọc dát vàng, nâng cao Ngọc Ấn Tiết Độ Sứ phát ánh sáng giải phóng non sông thái bình.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_khuc_thua_du.png"
 		}
@@ -181,7 +181,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_khuc_hao",
 			"name": "Bình Đạo Khoan Nhân",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bạch bào thêu mây vàng thanh nhã, sớ tre hộ tịch bay bổng phóng cổ tự hoàng kim, quạt lông hạc lan tỏa linh khí.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_khuc_hao.png"
 		}
@@ -190,7 +190,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_duong_dinh_nghe",
 			"name": "Đại La Hộ Quốc",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp hổ phù bạc trắng rực rỡ, hồn thiêng 3.000 nghĩa tử trợ chiến, vung ngân thương chém tan xiềng xích đô hộ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_duong_dinh_nghe.png"
 		}
@@ -199,7 +199,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_kieu_cong_tien",
 			"name": "Phong Châu Kiêu Hùng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp lông quạ đen gai góc, loan đao trăng máu hắc ám cuộn xoáy khói đen tử khí ma mị.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_kieu_cong_tien.png"
 		}
@@ -208,7 +208,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ngo_quyen",
 			"name": "Tiền Ngô Vương Quyền",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Mão phượng hoàng kim, chiến bào đỏ thẫm viền vàng, đứng trên thuyền chiến gỗ chỉ huy bãi cọc nhọn bọc sắt chôn vùi vạn chiến thuyền Nam Hán.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ngo_quyen.png"
 		}
@@ -217,7 +217,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_duong_tam_kha",
 			"name": "Bình Vương Bá Đạo",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp hắc kim bá vương ngút trời, đại huyết kích giáng xuống bổ nứt mặt đất phun trào dung nham.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_duong_tam_kha.png"
 		}
@@ -226,7 +226,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ngo_xuong_ngap",
 			"name": "Thiên Sách Thần Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp thiên thanh viền bạc cao quý, Thiên Sách Thần Kiếm tỏa pháp trận ánh sáng vàng bảo hộ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ngo_xuong_ngap.png"
 		}
@@ -235,7 +235,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ngo_xuong_van",
 			"name": "Nam Tấn Trấn Quốc",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng kim chiến giáp sáng chói lọi, song kiếm rồng vàng tung hoành chém ra luồng nhật quang thái dương dẹp loạn.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ngo_xuong_van.png"
 		}
@@ -244,7 +244,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_do_canh_thac",
 			"name": "Đỗ Động Mãnh Hổ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Mũ nanh hổ hung hãn, giáp da hổ rực lửa, song chùy gai sắt nung đỏ rực bốc cháy hỏa diễm cuồng bạo.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_do_canh_thac.png"
 		}
@@ -253,7 +253,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_kieu_thuan",
 			"name": "Cương Thành Lệnh Công",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp đá thạch ngọc vững như bàn thạch, đại thuẫn cương nham khổng lồ phát hào quang hộ thành bất khả xâm phạm.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_kieu_thuan.png"
 		}
@@ -262,7 +262,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_sieu",
 			"name": "Tây Phù Liệt Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp đại bàng bạc ròng, vung đại đao lưỡi liềm bốc lửa chiến cuồng phong cuốn phăng sóng gió sông Hồng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_sieu.png"
 		}
@@ -271,7 +271,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_la_duong",
 			"name": "Tế Giang Du Kích",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thân pháp phi thân giữa bãi lau sậy phát sáng, thiết thương móc câu và phi tiêu sấm sét xuất quỷ nhập thần.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_la_duong.png"
 		}
@@ -280,7 +280,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dinh_bo_linh",
 			"name": "Vạn Thắng Minh Hoàng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào Rồng Vàng tối thượng, cờ lau hóa Thần Kiếm Vạn Thắng rực ánh thái dương, Kim Long hộ thể chầu ngọc tỉ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dinh_bo_linh.png"
 		}
@@ -289,7 +289,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dinh_lien",
 			"name": "Nam Việt Khai Triều",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng tử lam kim quý phái, giương Thần Cung Nam Việt phóng tiễn quang sao băng vàng rực rỡ xé toạc màn đêm.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dinh_lien.png"
 		}
@@ -298,7 +298,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dinh_dien",
 			"name": "Tận Trung Tiết Nghĩa",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thiết giáp Long Phù uy nghiêm, hai tay cắm đại kỳ Quốc Công thêu chữ vàng chấn hưng triều cương, khiên trung kiên bất diệt.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dinh_dien.png"
 		}
@@ -307,7 +307,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_bac",
 			"name": "Định Quốc Thần Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp hắc thiết long phù, đại kỳ Định Quốc tung bay, đại đao hắc thiết trảm sơn đoạn thạch.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_bac.png"
 		}
@@ -316,7 +316,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_pham_hap",
 			"name": "Bao Lăm Dũng Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến bào xám bạc đính ngọc lục bảo, ngân thương và thuẫn bạc hộ vệ phát quang phòng ngự kiên cường.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_pham_hap.png"
 		}
@@ -325,7 +325,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_hoan",
 			"name": "Phá Tống Bình Chiêm",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào đỏ son dát vàng rực lửa, Long Đao Thần Binh bốc hỏa hoàng kim thiêu rụi chiến thuyền giặc Tống.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_hoan.png"
 		}
@@ -334,7 +334,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_duong_van_nga",
 			"name": "Lưỡng Triều Hoàng Hậu",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Phượng bào ngũ sắc tuyệt mỹ, mũ phượng châu sa, tay nâng Long Bào Hoàng Kim tỏa vầng hào quang thiêng liêng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_duong_van_nga.png"
 		}
@@ -343,7 +343,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_long_dinh",
 			"name": "Khai Thiên Bạo Vương",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào hắc ám thêu long hỏa, mắt rực lửa cuồng nộ, trọng kiếm hắc diễm ma mị chém vỡ cự thạch sa trường.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_long_dinh.png"
 		}
@@ -352,7 +352,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dao_cam_moc",
 			"name": "Khai Quốc Tòng Long",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Triều phục tím tía thêu hạc tiên, ngọc hốt phát sáng cùng chiếu thư vàng mở ra điềm lành rồng bay ngũ sắc.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dao_cam_moc.png"
 		}
@@ -361,7 +361,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_cong_uan",
 			"name": "Thiên Đô Chiếu Sáng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Long bào vàng rực uy nghiêm, Chiếu Dời Đô tỏa ánh thái dương, Kim Long Thăng Long khổng lồ bay lượn giữa mây ngũ sắc.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_cong_uan.png"
 		}
@@ -370,7 +370,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_phat_ma",
 			"name": "Trấn Quốc Thân Chinh",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp vàng rực thêu rồng oai vệ, vung Trấn Quốc Bảo Kiếm tung hoành trận tiền dẹp loạn chư vương.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_phat_ma.png"
 		}
@@ -379,7 +379,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_nhat_ton",
 			"name": "Quốc Hiệu Đại Việt",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cẩm bào hoàng gia thêu chữ vàng ĐẠI VIỆT, Khuê Văn Các phát kim quang tri thức và thái bình thịnh trị.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_nhat_ton.png"
 		}
@@ -388,7 +388,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_dao_thanh",
 			"name": "Thái Sư Thiết Thạch",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Quan phục Thái sư lam thêu sen vàng, hốt ngọc và thước công lý tỏa ánh sáng thanh bạch xua tan tà khí.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_dao_thanh.png"
 		}
@@ -397,7 +397,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_y_lan",
 			"name": "Phù Quốc Thái Hậu",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng thái hậu ngự đài sen vàng phát quang, bình cam lộ và cành dương liễu ban phúc trạch cho muôn dân.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_y_lan.png"
 		}
@@ -406,7 +406,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tong_dan",
 			"name": "Thổ Binh Thần Dũng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thổ cẩm chỉ bạc và giáp nanh hổ dũng mãnh, nỏ thần phóng hỏa tiễn và đao cong sắc bén giữa vách núi mây ngàn.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tong_dan.png"
 		}
@@ -415,7 +415,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_than_canh_phuc",
 			"name": "Động Chủ Phục Kích",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến bào rằn ri thêu văn cổ, trường cung gỗ mun ngắm bắn tên linh khí giữa màn sương rừng đại ngàn đầy cạm bẫy.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_than_canh_phuc.png"
 		}
@@ -424,7 +424,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_to_hien_thanh",
 			"name": "Chính Trực Đệ Nhất",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo quan tím thêu vân long, sớ can gián và thanh kiếm chính trực chém tan cám dỗ vàng bạc của kẻ gian thần.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_to_hien_thanh.png"
 		}
@@ -433,7 +433,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ly_thuong_kiet",
 			"name": "Nam Quốc Sơn Hà",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bạch kim chiến bào dát vàng thêu phượng lửa, Nam Quốc Thần Kiếm chỉ trời cao, Thơ Thần bằng đồng khắc chữ vàng rực sáng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_thuong_kiet.png"
 		}
@@ -442,7 +442,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_canh",
 			"name": "Khai Sáng Đông A",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào vàng thêu chim Lạc, Khai Quốc Trấn Thần Kiếm tỏa hào quang mặt trời thái dương khai sáng triều đại.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_canh.png"
 		}
@@ -451,7 +451,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_thu_do",
 			"name": "Thiết Huyết Thái Sư",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Quan phục hắc kim dát vàng uy nghiêm, Thượng Phương Bảo Kiếm phát lôi điện tím, đại kỳ Định Quốc bốc khói đen uy áp tuyệt đối.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_thu_do.png"
 		}
@@ -460,7 +460,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_lieu",
 			"name": "An Sinh Hùng Vương",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp đồng cổ khảm ngọc bích, vung Trảm Mã Đao rực lửa đồng đỏ, áo choàng đỏ viền vàng uy phong gia tộc.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_lieu.png"
 		}
@@ -469,7 +469,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_hoang",
 			"name": "Diên Hồng Minh Đế",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Long bào đỏ son thêu rồng lửa, Lư Hương Diên Hồng tỏa khói vàng thiêng liêng, Hoàng Kim Kiếm bốc lửa ba quân rực cháy.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_hoang.png"
 		}
@@ -478,7 +478,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_kham",
 			"name": "Trúc Lâm Phật Hoàng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cà sa hoàng kim và lam ngọc lơ lửng trên đài sen bồ đề tỏa Phật quang vạn trượng, thiền trượng vàng xua tan bóng tối sa trường.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_kham.png"
 		}
@@ -487,7 +487,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_quoc_tuan",
 			"name": "Vạn Kiếp Thần Soái",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp bạc ròng viền vàng rực chói, Hịch Tướng Thần Kiếm chém ra lôi điện hoàng kim, Hịch Tướng Sĩ bằng đồng bốc lửa thiêng bất diệt.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_quoc_tuan.png"
 		}
@@ -496,7 +496,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_quang_khai",
 			"name": "Chương Dương Thần Uy",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp lam ngọc dát vàng, song giản thép phát ra lôi quang sấm sét giữa sóng thần Chương Dương cuộn trào ngút trời.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_quang_khai.png"
 		}
@@ -505,7 +505,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_nhat_duat",
 			"name": "Hàm Tử Tiêu Kỵ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp chiến viền lông đại bàng bạc cưỡi gió lướt sóng, đại đao lưỡi liềm phát hỏa diễm lam ngọc chém tan quân giặc Hàm Tử.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_nhat_duat.png"
 		}
@@ -514,7 +514,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_quoc_toan",
 			"name": "Lục Tự Kỳ Vương",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp đỏ tươi viền vàng, tay bóp Quả Cam Hoàng Kim bốc lửa hào quang, giương cao Đại Kỳ Thêu Sáu Chữ Vàng bay trong giông bão.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_quoc_toan.png"
 		}
@@ -523,7 +523,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_binh_trong",
 			"name": "Bất Tử Hùng Tâm",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Mắt rực sáng linh hồn bất khuất, linh hồn Chiến Thần Đại Việt gầm thét xé toạc mây đen phương Bắc, thà làm quỷ Nam không làm vương Bắc.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_binh_trong.png"
 		}
@@ -532,7 +532,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_khanh_du",
 			"name": "Vân Đồn Hải Soái",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo choàng vảy cá lam biếc, Thần Cung Thủy Lôi bắn 3 mũi tên băng sét xé nát đoàn thuyền lương giặc giữa biển đêm sóng gió.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_khanh_du.png"
 		}
@@ -541,7 +541,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_pham_ngu_lao",
 			"name": "Hoành Sóc Giang Sơn",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hùng tướng giáp đồng đen vạm vỡ, cự giáo Hoành Sóc bằng đồng nung đỏ cắm sâu xuống đất tạo khe nứt dung nham cuồng bạo.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_pham_ngu_lao.png"
 		}
@@ -550,7 +550,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_yet_kieu",
 			"name": "Thủy Quái Thần Tiềm",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp vảy rồng nước xanh ngọc rẽ sóng đại dương, song chùy đục thuyền bằng ngọc phát xoáy nước cuộn trào nhấn chìm tàu chiến.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_yet_kieu.png"
 		}
@@ -559,7 +559,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_da_tuong",
 			"name": "Thần Tượng Cuồng Nộ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Cưỡi Voi Chiến Thiết Giáp khổng lồ ngà bọc sắt cắm chông nhọn, vung thiết phủ bổ đôi sa trường hộ vệ chủ soái.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_da_tuong.png"
 		}
@@ -568,7 +568,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_do_khac_chung",
 			"name": "Can Đảm Sứ Thần",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo quan thiên thanh phong nhã, gậy sứ giả đính lông công và cuộn sớ phát kim quang an nhiên tự tại giữa vòng vây đao kiếm.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_do_khac_chung.png"
 		}
@@ -577,7 +577,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ha_dac",
 			"name": "Ma Lục Thần Binh",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Nỏ liên châu phát quang, triệu hồi các tượng gỗ chiến binh cơ giới du kích trong rừng trúc phát sáng kỳ bí Ma Lục.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ha_dac.png"
 		}
@@ -586,7 +586,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ha_chuong",
 			"name": "Lôi Động Sa Trường",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp da báo và ngọc phỉ thúy, song đoản đao rực tia sét xanh lam xé gió phi thân giữa vách đá thác nước sấm chớp cuồn cuộn.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ha_chuong.png"
 		}
@@ -595,7 +595,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_khoai",
 			"name": "Tiệp Bảo Thần Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp bạc ròng viền vàng rực rỡ, đại đao rồng vàng, chiến kỳ Tiệp Bảo thêu chữ vàng tung bay giữa sóng thần Bạch Đằng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_khoai.png"
 		}
@@ -604,7 +604,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_thi_kien",
 			"name": "Thiết Diện Thanh Liêm",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Quan phục Ngự sử lục lam thêu vân mây, Thước Công Lý bằng ngọc bích phát luồng chính khí thanh khiết xua tan mọi mua chuộc gian tà.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_thi_kien.png"
 		}
@@ -613,7 +613,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_chu_van_an",
 			"name": "Thất Trảm Sư Biểu",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bậc tiên sinh áo bào trắng thanh cao, sớ Thất Trảm phát kim quang chói lọi, 7 thanh kiếm ánh sáng uy nghiêm trừng trị gian thần.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_chu_van_an.png"
 		}
@@ -622,7 +622,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_truong_han_sieu",
 			"name": "Bạch Đằng Phú Hào",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo bào xanh thiên thanh thêu sóng bạc, Bút Lông Hoàng Kim viết ra những dòng thi phú chữ vàng bay lơ lửng trên dòng sông cuộn sóng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_truong_han_sieu.png"
 		}
@@ -631,7 +631,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_mac_dinh_chi",
 			"name": "Lưỡng Quốc Trạng Nguyên",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo trạng nguyên đỏ thắm mũ cánh chuồn hoa sen vàng, ngự trên đài sen ngọc bích phát quang thuần khiết, bút ngọc và cuộn thư vàng tỏa hương linh khí.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_mac_dinh_chi.png"
 		}
@@ -640,7 +640,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_doan_nhu_hai",
 			"name": "Thiếu Niên Sứ Thần",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo gấm tím thêu loan phượng phong nhã, gậy sứ thần đính lông công vàng và chiếu thư hoàng gia tỏa hào quang hòa bình.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_doan_nhu_hai.png"
 		}
@@ -649,7 +649,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_nghe_tong",
 			"name": "Trung Hưng Hoàng Đế",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Long bào tím hoàng gia thêu rồng uốn lượn, Ngọc Tỉ Hoàng Đế phát ra kim quang tái sinh xã tắc giữa hào khí cung đình cổ kính.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_nghe_tong.png"
 		}
@@ -658,7 +658,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_due_tong",
 			"name": "Thân Chinh Dũng Đế",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp hoàng kim thêu rồng lửa rực rỡ, áo choàng đỏ thẫm tung bay, Vương Kiếm rực lửa xông pha giữa trận tiền khói lửa sa trường.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_due_tong.png"
 		}
@@ -667,7 +667,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_khat_chan",
 			"name": "Thần Hỏa Hải Triều",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp đỏ lửa viền đồng, Cỗ Pháo Thần Công Hoàng Kim khai hỏa bắn cầu lửa sáng rực xé toạc màn đêm sóng nước.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_khat_chan.png"
 		}
@@ -676,7 +676,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_do_tu_binh",
 			"name": "Chấn Quân Thiết Vệ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo giáp thiết giáp xám chì nặng nề kiên cố, trường thương sắt và đại thuẫn hộ vệ dũng cảm trấn giữ yếu đạo.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_do_tu_binh.png"
 		}
@@ -685,7 +685,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_su_te",
 			"name": "Trấn Ải Tướng Quân",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp hộ tâm phiến bằng đồng đỏ uy phong, đại đao sắc bén chém tan quân xâm lược bảo vệ biên cương.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_su_te.png"
 		}
@@ -694,7 +694,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ho_quy_ly",
 			"name": "Tây Đô Cải Chế",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Vương bào đen tuyền dát vàng quyền lực trước cổng Thành Đá khổng lồ, phiến đá thạch anh phát pháp trận cải chế non sông.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ho_quy_ly.png"
 		}
@@ -703,7 +703,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ho_han_thuong",
 			"name": "Tiền Giấy Khai Nguyên",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào vàng nhạt thêu rồng mây, Tiền Giấy Cổ Thông Bảo Hội Sao thêu hoa văn chim phượng bay lượn phát hào quang thịnh vượng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ho_han_thuong.png"
 		}
@@ -712,7 +712,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_ho_nguyen_trung",
 			"name": "Thần Cơ Pháo Tổ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Giáp kỹ sư cơ giới bằng đồng và da thuộc, Đại Bác Thần Cơ Hỏa Khí phát ra sấm sét và ngọn lửa công nghệ rực rỡ.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ho_nguyen_trung.png"
 		}
@@ -721,7 +721,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_ngoi",
 			"name": "Bô Cô Phá Địch",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp rồng bạc viền huyết ngọc, trảm đao Bô Cô phát ánh quang tráng liệt, cờ nghĩa Hậu Trần bay phần phật trong bão lửa quật khởi.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_ngoi.png"
 		}
@@ -730,7 +730,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_quy_khoang",
 			"name": "Kế Nghiệp Trùng Quang",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Hoàng bào huyết ngọc viền vàng rực rỡ, Trùng Quang Thần Kiếm triệu hồi linh hồn chân long quật khởi phục hưng cơ nghiệp.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_quy_khoang.png"
 		}
@@ -739,7 +739,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dang_dung",
 			"name": "Thuật Hoài Mài Kiếm",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Tướng quân đầu bạc mài gươm dưới bóng trăng vằng vặc, hàn khí bạch ngân từ trường kiếm xé toạc màn đêm u tối.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dang_dung.png"
 		}
@@ -748,7 +748,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dang_tat",
 			"name": "Đại Phong Trận Pháp",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Quốc công uy nghiêm cầm cờ lệnh Bát Quái, lốc xoáy bão cát hoàng kim và cổ tự trận đồ cuộn trào nghiền nát quân giặc.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dang_tat.png"
 		}
@@ -757,7 +757,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_canh_chan",
 			"name": "Thủy Binh Tráng Sĩ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp lam ngọc viền đồng thau, tam xoa kích rẽ sóng đại dương tung bọt sóng trắng xóa nhấn chìm chiến thuyền xâm lược.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_canh_chan.png"
 		}
@@ -766,7 +766,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_canh_di",
 			"name": "Kỵ Chiến Xung Phong",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thiết kỵ mãnh tướng cưỡi chiến mã bọc thép phi nước đại, ngọn giáo thép bốc lửa xé gió tạo sóng xung kích phá vây quân thù.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_canh_di.png"
 		}
@@ -775,7 +775,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_bieu",
 			"name": "Trinh Tiết Nghĩa Sĩ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bậc sứ thần áo lam ngọc chính khí ngút trời, cột sáng bạch kim thuần khiết và đóa hoa sen thanh cao bảo vệ linh hồn bất khuất.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_bieu.png"
 		}
@@ -784,7 +784,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_loi",
 			"name": "Thuận Thiên Khởi Nghĩa",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Minh quân Bình Định Vương áo bào rồng vàng Lam Sơn, tay cầm Thuận Thiên Kiếm chói lọi nhật quang thái dương, Kim Quy linh thiêng hộ giá khai sáng triều đại.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_loi.png"
 		}
@@ -793,7 +793,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_trai",
 			"name": "Bình Ngô Đại Cáo",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Bậc đại danh nhân áo lụa thiên thanh phiêu dật, Bút Lông Hoàng Kim viết thiên cổ hùng văn chữ vàng rực sáng hào khí thái bình muôn thuở.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_trai.png"
 		}
@@ -802,7 +802,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_lai",
 			"name": "Liều Thân Cứu Chúa",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Mặc long bào liều thân cứu chúa, đại đao bốc lửa đỏ rực trung dũng xông pha chém tan trùng trùng vòng vây Chí Linh.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_lai.png"
 		}
@@ -811,7 +811,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_tran_nguyen_han",
 			"name": "Thần Võ Đại Đô Đốc",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đại tướng thủy quân Lam Sơn trên chiến thuyền bọc đồng sấm sét, song đao phóng lôi điện xanh ngắt hô mưa gọi gió.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_tran_nguyen_han.png"
 		}
@@ -820,7 +820,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_luu_nhan_chu",
 			"name": "Đại Tư Mã Tráng Tiết",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Chiến giáp sắt thiên thạch viền bạc oai dũng, vung cự chùy sắt giáng xuống mặt đất tạo sóng xung kích chấn động non sông.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_luu_nhan_chu.png"
 		}
@@ -829,7 +829,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_dinh_liet",
 			"name": "Thiết Kỵ Tiên Phong",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thiết giáp dũng tướng cưỡi chiến mã giáp sắt xung trận, ngọn mâu đỏ rực xé toạc chiến tuyến quân giặc như chẻ tre.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_dinh_liet.png"
 		}
@@ -838,7 +838,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_pham_van_xao",
 			"name": "Trấn Tây Bình Ngô",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp đá hoa cương kiên cố phi thường, đại thuẫn cắm chốt phong tỏa ải hiểm tạo tường thành hộ vệ bất khả xâm phạm.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_pham_van_xao.png"
 		}
@@ -847,7 +847,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_sat",
 			"name": "Huyết Chiến Dũng Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đại tướng dũng mãnh giáp đỏ viền vàng, song phủ răng cưa rực huyết hỏa cuồng nộ xông xáo giữa trận tiền.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_sat.png"
 		}
@@ -856,7 +856,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_ngan",
 			"name": "Mật Vũ Tướng Quân",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Đô đốc khoác dạ y tím thẫm vảy bạc lướt trên mặt nước sương mờ bí ẩn, song đoản đao bóng đêm xuất quỷ nhập thần.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_ngan.png"
 		}
@@ -865,7 +865,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_xi",
 			"name": "Khuyển Đội Thần Dũng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Thủ lĩnh khuyển binh giáp da hổ uy dũng, cùng bầy linh khuyển mắt sáng rực lao như tên bắn cắn xé quân thù kinh hồn bạt vía.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_xi.png"
 		}
@@ -874,7 +874,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_trinh_kha",
 			"name": "Bình Định Thần Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp hắc ngân uy vũ viền vàng, thanh trường kiếm sắc lạnh chém đứt xiềng xích đô hộ lập nên công đầu Bình Định.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_trinh_kha.png"
 		}
@@ -883,7 +883,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_chich",
 			"name": "Xích Bồ Thần Cơ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Áo bào rừng xanh thanh thoát, đàn bồ câu đưa thư phát hào quang linh thiêng truyền tin tình báo thần tốc muôn dặm non sông.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_chich.png"
 		}
@@ -892,7 +892,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_bui_bi",
 			"name": "Vạn Năng Dũng Tướng",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Dũng tướng giáp đồng đỏ vạm vỡ, song chùy gai sắt rực hỏa diễm cuồng bạo xông pha phá tan thành trì Đông Quan.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_bui_bi.png"
 		}
@@ -901,7 +901,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_le_khoi",
 			"name": "Khai Biên Thần Võ",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Vương tướng giáp rồng hoàng kim tráng lệ, đại đao tỏa nhật quang thái dương mở mang bờ cõi đất phương Nam.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_le_khoi.png"
 		}
@@ -910,7 +910,7 @@ const HERO_SKINS_DATA: Dictionary = {
 		{
 			"id": "skin_nguyen_nhu_lam",
 			"name": "Bách Chiến Bất Bại",
-			"tier": "Hiếm",
+			"tier": "thường",
 			"desc": "Khôi giáp thạch anh ngọc bích vững như bàn thạch, trường thương trấn ải cắm sâu đỉnh đèo với pháp trận kim quang xua tan mọi cạm bẫy.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_nguyen_nhu_lam.png"
 		}
@@ -921,24 +921,72 @@ func _ready() -> void:
 	_load_equipped_skins()
 	_init_all_heroes()
 
+func _get_equipped_skins_save_path() -> String:
+	var inst := 1
+	var root := Engine.get_main_loop() as SceneTree
+	if root and root.root:
+		var net := root.root.get_node_or_null("NetworkClient")
+		if net and "auto_instance_index" in net:
+			inst = int(net.auto_instance_index)
+	if inst == 1:
+		for arg in (OS.get_cmdline_args() + OS.get_cmdline_user_args()):
+			if arg.begins_with("--seat=") or arg.begins_with("--tester="):
+				var val := arg.split("=")[1].to_int()
+				if val >= 1 and val <= 8:
+					inst = val
+					break
+	if inst > 1:
+		return "user://equipped_skins_%d.json" % inst
+	return EQUIPPED_SKINS_SAVE_PATH
+
 func _load_equipped_skins() -> void:
 	equipped_skins.clear()
-	if FileAccess.file_exists(EQUIPPED_SKINS_SAVE_PATH):
-		var file = FileAccess.open(EQUIPPED_SKINS_SAVE_PATH, FileAccess.READ)
+	var save_path := _get_equipped_skins_save_path()
+	if FileAccess.file_exists(save_path):
+		var file = FileAccess.open(save_path, FileAccess.READ)
 		if file:
 			var txt = file.get_as_text()
 			var json = JSON.new()
 			if json.parse(txt) == OK and json.data is Dictionary:
 				for k in json.data.keys():
-					equipped_skins[int(k)] = str(json.data[k])
+					var hid := int(str(k).strip_edges())
+					var sid := str(json.data[k]).strip_edges()
+					if hid > 0 and not sid.is_empty() and sid != "default":
+						equipped_skins[hid] = sid
 
 func _save_equipped_skins() -> void:
-	var file = FileAccess.open(EQUIPPED_SKINS_SAVE_PATH, FileAccess.WRITE)
+	var file = FileAccess.open(_get_equipped_skins_save_path(), FileAccess.WRITE)
 	if file:
 		var save_dict = {}
 		for k in equipped_skins.keys():
-			save_dict[str(k)] = equipped_skins[k]
+			var sid := str(equipped_skins[k]).strip_edges()
+			if int(k) > 0 and not sid.is_empty() and sid != "default":
+				save_dict[str(k)] = sid
 		file.store_string(JSON.stringify(save_dict))
+
+func apply_equipped_skins_map(raw_map: Dictionary) -> void:
+	equipped_skins.clear()
+	for k in raw_map.keys():
+		var hid := int(str(k).strip_edges())
+		var sid := str(raw_map[k]).strip_edges()
+		if hid > 0 and not sid.is_empty() and sid != "default":
+			equipped_skins[hid] = sid
+	_save_equipped_skins()
+
+func clear_equipped_skins() -> void:
+	equipped_skins.clear()
+	_save_equipped_skins()
+
+func get_equipped_skins_map() -> Dictionary:
+	var result: Dictionary = {}
+	for k in equipped_skins.keys():
+		var hid := int(k)
+		if hid <= 0:
+			continue
+		var sid := get_equipped_skin_id(hid)
+		if sid != "" and sid != "default":
+			result[str(hid)] = sid
+	return result
 
 func get_hero_skins(hero_id: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -952,7 +1000,7 @@ func get_hero_skins(hero_id: int) -> Array[Dictionary]:
 	result.append({
 		"id": "default",
 		"name": "Trang Phục Mặc Định",
-		"tier": "Cơ Bản",
+		"tier": "thường",
 		"desc": "Ngoại trang anh hào nguyên bản của %s." % str(hero.get("name", "danh tướng")),
 		"texture_path": default_tex_path
 	})
@@ -981,11 +1029,29 @@ func get_equipped_skin_id(hero_id: int) -> String:
 	return s_id
 
 func equip_skin(hero_id: int, skin_id: String) -> void:
-	if not is_skin_owned(hero_id, skin_id):
+	var clean_skin := skin_id.strip_edges()
+	if clean_skin.is_empty():
+		clean_skin = "default"
+	if not is_skin_owned(hero_id, clean_skin):
 		return
-	equipped_skins[hero_id] = skin_id
+	if clean_skin == "default":
+		equipped_skins.erase(hero_id)
+	else:
+		var valid := false
+		for sk in HERO_SKINS_DATA.get(hero_id, []):
+			if str(sk.get("id", "")) == clean_skin:
+				valid = true
+				break
+		if not valid:
+			return
+		equipped_skins[hero_id] = clean_skin
 	_save_equipped_skins()
-	skin_equipped.emit(hero_id, skin_id)
+	var root = Engine.get_main_loop() as SceneTree
+	if root and root.root:
+		var auth = root.root.get_node_or_null("AuthManager")
+		if auth and auth.has_method("set_equipped_skin"):
+			auth.set_equipped_skin(hero_id, clean_skin)
+	skin_equipped.emit(hero_id, clean_skin)
 
 func get_skin_texture(hero_id: int, skin_id: String) -> Texture2D:
 	if skin_id == "default" or skin_id == "":
@@ -1188,17 +1254,16 @@ func get_hero_quotes(hero_id: int) -> Array[String]:
 		out.append("Giữ vững chính khí, quyết không lùi bước trước quân thù!")
 	return out
 
-func get_avatar_texture(avatar_path: String, hero_id: int = 0) -> Texture2D:
+func get_avatar_texture_for_skin(avatar_path: String, hero_id: int = 0, skin_id: String = "default") -> Texture2D:
 	var hid = hero_id
 	if hid <= 0 and avatar_path != "":
 		hid = get_hero_id_by_avatar_path(avatar_path)
 
-	if hid > 0:
-		var eq_skin_id = get_equipped_skin_id(hid)
-		if eq_skin_id != "" and eq_skin_id != "default":
-			var skin_tex = get_skin_texture(hid, eq_skin_id)
-			if skin_tex:
-				return skin_tex
+	var clean_skin := skin_id.strip_edges()
+	if hid > 0 and clean_skin != "" and clean_skin != "default":
+		var skin_tex = get_skin_texture(hid, clean_skin)
+		if skin_tex:
+			return skin_tex
 
 	if avatar_path != "":
 		var base_name = avatar_path.get_file()
@@ -1211,6 +1276,11 @@ func get_avatar_texture(avatar_path: String, hero_id: int = 0) -> Texture2D:
 			var tex = load(avatar_path) as Texture2D
 			if tex:
 				return tex
+	elif hid > 0:
+		var hero = get_hero(hid)
+		var hero_av = str(hero.get("avatarPath", ""))
+		if hero_av != "":
+			return get_avatar_texture_for_skin(hero_av, hid, "default")
 	var def_path = "res://assets/ui/ly_thuong_kiet.png"
 	if ResourceLoader.exists(def_path):
 		var def_tex = load(def_path) as Texture2D
@@ -1220,6 +1290,14 @@ func get_avatar_texture(avatar_path: String, hero_id: int = 0) -> Texture2D:
 	if ResourceLoader.exists(alt_path):
 		return load(alt_path) as Texture2D
 	return null
+
+func get_avatar_texture(avatar_path: String, hero_id: int = 0) -> Texture2D:
+	var hid = hero_id
+	if hid <= 0 and avatar_path != "":
+		hid = get_hero_id_by_avatar_path(avatar_path)
+
+	var eq_skin_id := get_equipped_skin_id(hid) if hid > 0 else "default"
+	return get_avatar_texture_for_skin(avatar_path, hid, eq_skin_id)
 
 func _init_all_heroes() -> void:
 	hero_dict.clear()
@@ -1243,15 +1321,15 @@ func _init_all_heroes() -> void:
 	_add_hero(17, "Mai Thúc Loan", "Hồng Bàng", 4, "Vạn An", "Giới hạn mỗi lượt 2 lần, bạn có thể dùng 2 lá bài bất kỳ trên tay để xem như sử dụng lá Cẩm Nang Bãi Cọc Bạch Đằng. Lần đầu sử dụng trong lượt, rút 1 lá bài.", "res://assets/ui/mai_thuc_loan.png", "mai_thuc_loan")
 	_add_hero(18, "Khúc Thừa Dụ", "Hồng Bàng", 3, "Khoan Giản", "Sau giai đoạn Bỏ bài, bạn được rút X lá, giới hạn trữ bài +X (X là một nửa số trang bị bạn đang mang, làm tròn lên).", "res://assets/ui/khuc_thua_du.png", "khuc_thua_du")
 	_add_hero(19, "Khúc Hạo", "Hồng Bàng", 3, "Khoan Hòa", "Cuối lượt của bạn, bạn rút 1 lá bài, sau đó bạn chọn tối đa 2 người chơi khác, mỗi người trong số họ rút 1 lá bài.", "res://assets/ui/khuc_hao.png", "khuc_hao")
-	_add_hero(20, "Dương Đình Nghệ", "Hồng Bàng", 4, "Nghĩa Tử", "Khi một người chơi khác nhận sát thương, bạn có thể bỏ 1 lá trên tay để chịu thay họ 1 sát thương, sau đó rút 2 lá bài.", "res://assets/ui/duong_dinh_nghe.png", "duong_dinh_nghe")
+	_add_hero(20, "Dương Đình Nghệ", "Hồng Bàng", 4, "Nghĩa Tử", "Khi một người chơi khác nhận sát thương, bạn có thể bỏ 1 lá trên tay để chịu thay họ 1 sát thương, sau đó rút 3 lá bài.", "res://assets/ui/duong_dinh_nghe.png", "duong_dinh_nghe")
 	_add_hero(21, "Kiều Công Tiễn", "Hồng Bàng", 3, "Nghịch Ý", "Khi trở thành mục tiêu của đòn Trảm, bạn có thể bỏ 1 lá bài trên tay để chuyển mục tiêu của đòn Trảm đó sang 1 người chơi khác trong tầm đánh của bạn.", "res://assets/ui/kieu_cong_tien.png", "kieu_cong_tien")
 	_add_hero(22, "Ngô Quyền", "Hồng Bàng", 3, "Thủy Chiến", "Bạn có thể dùng bất kỳ lá bài Trắng hoặc bài Vàng như một lá Bãi Cọc Bạch Đằng; bạn không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng.", "res://assets/ui/ngo_quyen.png", "ngo_quyen")
 	_add_hero(23, "Dương Tam Kha", "Thăng Long", 4, "Đoạt Vị", "Khi có người chơi bị tiêu diệt, bạn thu lấy toàn bộ số bài trên tay và vùng trang bị của nạn nhân.", "res://assets/ui/duong_tam_kha.png", "duong_tam_kha")
 	_add_hero(24, "Ngô Xương Ngập", "Thăng Long", 3, "Thiên Cảm", "Khi lượng Máu hiện tại của bạn từ 1 trở xuống, bạn không thể bị đặt các lá Cẩm Nang Trì Hoãn, các lá Cẩm Nang Trì Hoãn đang trên người bạn đi vào xấp bài bỏ. Bạn có thể đổi lá Cẩm Nang Trì Hoãn trên tay thành 2 lá mới.", "res://assets/ui/ngo_xuong_ngap.png", "ngo_xuong_ngap")
 	_add_hero(25, "Ngô Xương Văn", "Thăng Long", 4, "Nam Tấn", "Khi bạn sử dụng Trảm, rút 1 lá.", "res://assets/ui/ngo_xuong_van.png", "ngo_xuong_van")
-	_add_hero(26, "Đỗ Cảnh Thạc", "Thăng Long", 4, "Cát Cứ", "Mỗi khi có người sử dụng Vườn Không Nhà Trống hoặc Đột Kích Trộm Lương, bạn rút 1 lá bài.", "res://assets/ui/do_canh_thac.png", "do_canh_thac")
+	_add_hero(26, "Đỗ Cảnh Thạc", "Thăng Long", 4, "Cát Cứ", "Mỗi khi người khác sử dụng cẩm nang không trì hoãn và đơn mục tiêu, bạn rút 1 lá bài.", "res://assets/ui/do_canh_thac.png", "do_canh_thac")
 	_add_hero(27, "Kiều Thuận", "Thăng Long", 4, "Hồi Hồ", "Nếu trong lượt của mình bạn không sử dụng lá Trảm nào, sát thương đầu tiên bạn nhận cho tới lượt kế tiếp của bạn được giảm đi 1 điểm.", "res://assets/ui/kieu_thuan.png", "kieu_thuan")
-	_add_hero(28, "Nguyễn Siêu", "Thăng Long", 4, "Liệt Chiến", "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu.", "res://assets/ui/nguyen_sieu.png", "nguyen_sieu")
+	_add_hero(28, "Nguyễn Siêu", "Thăng Long", 4, "Liệt Chiến", "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu. Nếu không thắng, rút 1 lá.", "res://assets/ui/nguyen_sieu.png", "nguyen_sieu")
 	_add_hero(29, "Lã Đường", "Thăng Long", 4, "Tế Giang", "Khi dùng Trảm nhắm vào mục tiêu không trang bị lá Chiến Mã, Tầm đánh của bạn tính là không giới hạn khoảng cách.", "res://assets/ui/la_duong.png", "la_duong")
 	_add_hero(30, "Đinh Bộ Lĩnh", "Thăng Long", 4, "Thu Phục", "Hai lần mỗi lượt, Khi bạn sử dụng lá bài Cẩm Nang thành công, bạn có thể chỉ định 1 người chơi có số Máu không ít hơn bạn phải đưa cho bạn 1 lá bài ngẫu nhiên trên tay.", "res://assets/ui/dinh_bo_linh.png", "dinh_bo_linh")
 	_add_hero(31, "Đinh Liễn", "Thăng Long", 4, "Trữ Quân", "Đầu Giai đoạn Rút bài, bạn có thể tự giảm 1 Máu để được rút thêm 2 lá bài.", "res://assets/ui/dinh_lien.png", "dinh_lien")
@@ -1404,7 +1482,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 	elif id == 16:
 		skills = [
 			{"id": "luc_dich", "name": "Lực Địch", "desc": "Bạn có thể trang bị tối đa 2 lá Vũ Khí cùng lúc trên vùng trang bị của mình, tầm đánh và kỹ năng trang bị được cộng dồn. Giai đoạn Rút bài, bạn được rút thêm X lá (X là số ô Trang bị bạn chưa mang, tối đa 4)."},
-			{"id": "hung_suc", "name": "Hùng Sức", "desc": "Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá Vũ Khí để gây 1 sát thương lên 1 mục tiêu trong Tầm đánh 1, sau đó rút 1 lá."}
+			{"id": "hung_suc", "name": "Hùng Sức", "desc": "Giai đoạn ra bài, giới hạn 1 lần, bạn có thể bỏ 1 lá Vũ Khí để gây 1 sát thương lên 1 mục tiêu trong Tầm đánh 1, sau đó rút 1 lá."}
 		]
 	elif id == 17:
 		skills = [
@@ -1423,7 +1501,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 20:
 		skills = [
-			{"id": "nghia_tu", "name": "Nghĩa Tử", "desc": "Khi một người chơi khác nhận sát thương, bạn có thể bỏ 1 lá trên tay để chịu thay họ 1 sát thương, sau đó rút 2 lá bài."},
+			{"id": "nghia_tu", "name": "Nghĩa Tử", "desc": "Khi một người chơi khác nhận sát thương, bạn có thể bỏ 1 lá trên tay để chịu thay họ 1 sát thương, sau đó rút 3 lá bài."},
 			{"id": "duong_binh", "name": "Dưỡng Binh", "desc": "Cuối lượt của mỗi nhân vật khác, nếu không ai nhận sát thương, bạn rút 2 lá."}
 		]
 	elif id == 21:
@@ -1453,17 +1531,17 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 26:
 		skills = [
-			{"id": "cat_cu", "name": "Cát Cứ", "desc": "Mỗi khi có người sử dụng Vườn Không Nhà Trống hoặc Đột Kích Trộm Lương, bạn rút 1 lá bài."},
+			{"id": "cat_cu", "name": "Cát Cứ", "desc": "Mỗi khi người khác sử dụng cẩm nang không trì hoãn và đơn mục tiêu, bạn rút 1 lá bài."},
 			{"id": "co_thu", "name": "Cố Thủ", "desc": "Khi bạn có trang bị trên ô Áo Giáp, khoảng cách phòng thủ của bạn đối với tất cả người chơi khác +1."}
 		]
 	elif id == 27:
 		skills = [
 			{"id": "hoi_ho", "name": "Hồi Hồ", "desc": "Nếu trong lượt của mình bạn không sử dụng lá Trảm nào, sát thương đầu tiên bạn nhận cho tới lượt kế tiếp của bạn được giảm đi 1 điểm."},
-			{"id": "phong_duyen", "name": "Phòng Duyện", "desc": "Cuối lượt của bạn, bạn được lấy lại 1 lá bài Đen từ xấp bài bỏ đưa về tay nếu vòng vừa rồi bạn không nhận sát thương."}
+			{"id": "phong_duyen", "name": "Phòng Duyện", "desc": "Nếu đang mất máu, cuối lượt bạn lật xem 6 lá trên cùng và chọn lấy những lá khác màu nhau."}
 		]
 	elif id == 28:
 		skills = [
-			{"id": "liet_chien", "name": "Liệt Chiến", "desc": "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu."},
+			{"id": "liet_chien", "name": "Liệt Chiến", "desc": "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu. Nếu không thắng, rút 1 lá."},
 			{"id": "tay_phu", "name": "Tây Phu", "desc": "Bạn có thể dùng 2 lá trên tay để xem như sử dụng 1 lá Cẩm Nang Huyết Chiến nhắm vào mục tiêu bất kỳ."}
 		]
 	elif id == 29:

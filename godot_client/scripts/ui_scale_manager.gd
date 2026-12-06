@@ -11,7 +11,7 @@ const MIN_FONT_SIZE_MOBILE: int = 12
 
 func _ready() -> void:
 	# Cho phép thiết bị di động xoay ngang tự do cả 2 phía (Landscape & Reverse Landscape)
-	if DisplayServer.has_method("screen_set_orientation"):
+	if OS.get_name() in ["Android", "iOS"]:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	_init_scale()
 	get_tree().node_added.connect(_on_node_added)
@@ -76,21 +76,24 @@ func style_transparent_button(btn: Button, keep_pointer_cursor: bool = true) -> 
 	if not is_instance_valid(btn):
 		return btn
 	btn.flat = true
-	btn.focus_mode = Control.FOCUS_NONE
 	if keep_pointer_cursor:
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var empty_sb = get_empty_stylebox()
 	btn.add_theme_stylebox_override("normal", empty_sb)
 	btn.add_theme_stylebox_override("hover", empty_sb)
 	btn.add_theme_stylebox_override("pressed", empty_sb)
-	btn.add_theme_stylebox_override("focus", empty_sb)
+	btn.remove_theme_stylebox_override("focus")
 	btn.add_theme_stylebox_override("disabled", empty_sb)
 	return btn
 
 ## Lắng nghe khi có node mới thêm vào scene tree
 func _on_node_added(node: Node) -> void:
 	if node is Control:
-		Callable(self, "_apply_scale_to_control").call_deferred(node)
+		_apply_scale_by_id.call_deferred(node.get_instance_id())
+
+func _apply_scale_by_id(id: int) -> void:
+	if is_instance_id_valid(id):
+		_apply_scale_to_control(instance_from_id(id) as Control)
 
 ## Áp dụng scale cho một Control
 func _apply_scale_to_control(ctrl: Control) -> void:
@@ -127,13 +130,9 @@ func _apply_scale_to_control(ctrl: Control) -> void:
 					ctrl.set_meta(meta_k, base_size)
 				ctrl.add_theme_font_size_override(prop, scale_font(base_size))
 
-	# Tự động bảo vệ tất cả các nút dạng flat trong toàn bộ game:
-	# Tắt focus và gán StyleBoxEmpty cho focus/pressed/hover để không bao giờ bị phủ trắng khi nhấp hoặc chọn
+	# Nút trong suốt giữ viền focus của theme khi điều khiển bằng bàn phím.
 	if ctrl is Button and ctrl.flat:
-		ctrl.focus_mode = Control.FOCUS_NONE
 		var empty_sb = get_empty_stylebox()
-		if not ctrl.has_theme_stylebox_override("focus"):
-			ctrl.add_theme_stylebox_override("focus", empty_sb)
 		if not ctrl.has_theme_stylebox_override("pressed"):
 			ctrl.add_theme_stylebox_override("pressed", empty_sb)
 		if not ctrl.has_theme_stylebox_override("hover"):

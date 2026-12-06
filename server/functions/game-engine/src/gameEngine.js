@@ -1,11 +1,17 @@
 import { createDeck, createDeck150, createFullDeck104, isSlash, isDodge, isPeach, isWine, CARD_CATEGORIES, CARD_SUBTYPES } from './deck.js';
 import { getHeroById, heroHasSkill, normalizeHeroId, isTwelveWarlords } from './heroes.js';
-import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook } from './cardRegistry.js';
+import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans } from "./aiPolicy.js";
 
 // Give every AI-controlled action the same deliberate thinking window.
 export const AI_THINK_DELAY_MS = 2500;
+
+export function normalizeHeroSkinId(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed || trimmed.toLowerCase() === "default") return "default";
+  return /^[a-zA-Z0-9_-]{1,64}$/.test(trimmed) ? trimmed : "default";
+}
 
 // Cache bộ bài chuẩn để tra cứu subType theo ID
 let _deckCache = null;
@@ -325,6 +331,7 @@ export function hydrateGameState(rawState, roomId = "") {
       generalName: hero?.name || rawPlayer.generalName || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
+      skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id),
       maxHp: Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 4,
       // Keep negative HP during the rescue window so repeated rescues have the right cost.
       hp: Number.isFinite(hp) ? Math.min(hp, maxHp) : 0,
@@ -340,6 +347,8 @@ export function hydrateGameState(rawState, roomId = "") {
         ? rawPlayer.anTichCards.map(hydrateCard).filter(Boolean)
         : (hydrateCard(rawPlayer.anTichCard) ? [hydrateCard(rawPlayer.anTichCard)] : []),
       turnsTaken: Math.max(0, Number(rawPlayer.turnsTaken) || 0),
+      usedSlashInOwnTurn: Boolean(rawPlayer.usedSlashInOwnTurn),
+      hoiHoShieldActive: Boolean(rawPlayer.hoiHoShieldActive),
       sucSoiTurnsRemaining: Math.max(0, Number(rawPlayer.sucSoiTurnsRemaining) || 0),
       namQuocSonHaRangeBuff: Math.max(0, Number(rawPlayer.namQuocSonHaRangeBuff) || 0),
       aoBaoCharges: Number.isFinite(Number(rawPlayer.aoBaoCharges))
@@ -416,6 +425,12 @@ export function hydrateGameState(rawState, roomId = "") {
     : null;
   state.pendingAfterUatKhi = state.pendingAfterUatKhi && typeof state.pendingAfterUatKhi === "object"
     ? { ...state.pendingAfterUatKhi }
+    : null;
+  state.pendingPhongDuyen = state.pendingPhongDuyen && typeof state.pendingPhongDuyen === "object"
+    ? {
+      casterSeat: Number(state.pendingPhongDuyen.casterSeat) || 0,
+      cards: hydrateCardList(state.pendingPhongDuyen.cards)
+    }
     : null;
   state.hoPhuTransfers = Array.isArray(state.hoPhuTransfers)
     ? state.hoPhuTransfers.map((transfer) => ({
@@ -639,8 +654,10 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       : ((hero?.maxHp || 4) + levelHpBonus);
     const maxHp = baseMaxHp;
     const rawHeroStart = (Number.isFinite(Number(hero?.startingHp)) && Number(hero?.startingHp) > 0) ? (Number(hero.startingHp) + levelHpBonus) : null;
+    const isLastSeatIn2v2 = modeRules.id === "2v2" && index === normalizedInputs.length - 1;
+    const initialHandCount = isLastSeatIn2v2 ? 5 : 4;
     const hand = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < initialHandCount; i++) {
       if (deck.length > 0) hand.push(deck.pop());
     }
     return {
@@ -648,6 +665,7 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       userId: p.userId || `user_${index + 1}`,
       heroId,
       heroLevel,
+      skinId: normalizeHeroSkinId(p.skinId ?? p.skin_id),
       generalName: hero?.name || p.generalName || `Tướng Ghế ${index + 1}`,
       maxHp,
       startingHp: (Number.isFinite(Number(p.startingHp)) && Number(p.startingHp) > 0)
@@ -670,6 +688,8 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       wineUsedThisTurn: false,
       anTichCards: [],
       turnsTaken: 0,
+      usedSlashInOwnTurn: false,
+      hoiHoShieldActive: false,
       sucSoiTurnsRemaining: 0,
       namQuocSonHaRangeBuff: 0,
       aoBaoCharges: 2,
@@ -753,8 +773,16 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
 
   const firstPlayer = initialState.players.find((player) => player.seat === initialState.turnSeat);
   if (firstPlayer) {
+    const is2v2Mode = modeRules.id === "2v2";
     const initialDrawCount = String(initialState.modeId || "").startsWith("dynasty_") ? 2 : 1;
+    const gameStartAction = initialState.actionHistory[0];
+    const lastSeat = initialState.players[initialState.players.length - 1]?.seat || 4;
     if (heroHasSkill(firstPlayer, "DUNG_NUOC") || heroHasSkill(firstPlayer, "DAI_VIET")) {
+      if (is2v2Mode && gameStartAction) {
+        const desc = `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} bắt đầu lượt (lượt đầu rút ít đi 1 lá).`;
+        gameStartAction.description = desc;
+        if (initialState.lastAction?.type === "GAME_START") initialState.lastAction.description = desc;
+      }
       initialState.turnStart = {
         seat: firstPlayer.seat,
         judgementCards: [],
@@ -768,22 +796,27 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       };
       continueTurnStart(initialState);
     } else {
-      drawCards(initialState, firstPlayer.seat, initialDrawCount);
-      firstPlayer.turnsTaken = 1;
-      if (heroHasSkill(firstPlayer, "TIEN_PHONG")) {
-        drawCards(initialState, firstPlayer.seat, 2);
-        const activation = { name: "Tiên Phong", seat: firstPlayer.seat };
-        initialState.lastAction.skillActivations = [activation];
-        initialState.actionHistory[0].skillActivations = [activation];
+      const drawResult = executeDrawPhaseDraws(initialState, firstPlayer, initialDrawCount, {
+        skipDraw: false,
+        allowInteractivePrompts: false
+      });
+      const lastIsGameStart = initialState.lastAction?.type === "GAME_START";
+      if (drawResult.turnStartActivations.length > 0 && gameStartAction) {
+        if (!gameStartAction.skillActivations) gameStartAction.skillActivations = [];
+        gameStartAction.skillActivations.push(...drawResult.turnStartActivations);
+        if (lastIsGameStart && initialState.lastAction) {
+          if (!initialState.lastAction.skillActivations) initialState.lastAction.skillActivations = [];
+          initialState.lastAction.skillActivations.push(...drawResult.turnStartActivations);
+        }
       }
-      if (heroHasSkill(firstPlayer, "THAI_BINH_LY_CONG_UAN")) {
-        drawCards(initialState, firstPlayer.seat, 2);
-        firstPlayer.thaiBinhBuff = 2;
-        const activation = { name: "Thái Bình", seat: firstPlayer.seat };
-        if (!initialState.lastAction.skillActivations) initialState.lastAction.skillActivations = [];
-        initialState.lastAction.skillActivations.push(activation);
-        if (!initialState.actionHistory[0].skillActivations) initialState.actionHistory[0].skillActivations = [];
-        initialState.actionHistory[0].skillActivations.push(activation);
+      if (gameStartAction) {
+        const desc = is2v2Mode
+          ? `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} rút ${drawResult.totalDrawn} lá (lượt đầu rút ít đi 1 lá) và bắt đầu lượt.`
+          : `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${firstPlayer.seat} được rút thêm ${drawResult.totalDrawn} lá và bắt đầu lượt.`;
+        gameStartAction.description = desc;
+        if (lastIsGameStart && initialState.lastAction) {
+          initialState.lastAction.description = desc;
+        }
       }
     }
   }
@@ -1796,6 +1829,9 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   if (countsTowardTurnSlashLimit) state.slashesUsedThisTurn++;
   caster.usedSkills = caster.usedSkills || {};
   caster.usedSkills.TramUsedThisTurn = true;
+  if (state.turnSeat === caster.seat) {
+    caster.usedSlashInOwnTurn = true;
+  }
 
   if (heroHasSkill(caster, "TIEN_PHONG") && isTienPhongFirstTurn(caster) && state.turnSeat === caster.seat && isSlash(slashCard) && !slashCard._tienPhongEvaluated) {
     slashCard._tienPhongEvaluated = true;
@@ -2705,29 +2741,61 @@ export function handlePlayCard(state, casterSeat, cardId, targetSeat = 0, payloa
   return result;
 }
 
+const SINGLE_TARGET_INSTANT_SCROLL_SUBTYPES = new Set([
+  CARD_SUBTYPES.FLAWLESS_DEFENSE,
+  CARD_SUBTYPES.DISMANTLE,
+  CARD_SUBTYPES.SNATCH,
+  CARD_SUBTYPES.EX_NIHILO,
+  CARD_SUBTYPES.DUEL,
+  CARD_SUBTYPES.BLOOD_BATTLE,
+  CARD_SUBTYPES.THUY_TRIEU_RUT,
+  CARD_SUBTYPES.MUON_GUOM_DIET_DICH,
+  CARD_SUBTYPES.HICH_TUONG_SI,
+  CARD_SUBTYPES.KHO_NHUC_KE,
+  CARD_SUBTYPES.TAU_VI_THUONG_SACH,
+  CARD_SUBTYPES.PHU_DE_TRUU_TAN,
+]);
+
+function isSingleTargetInstantScroll(state, card, targetSeat = 0) {
+  if (!card || card._catCuTriggered) return false;
+  if (card.recast === true && !card.isReplay) return false;
+  if (card.category === CARD_CATEGORIES.DELAYED_SCROLL) return false;
+  if (getCardRule(card).family === "DELAYED") return false;
+  if (card.subType === CARD_SUBTYPES.IRON_CHAIN) {
+    const chain = collectIronChainTargets(state, card, targetSeat);
+    return !chain.error && !chain.recast && chain.seats.length === 1;
+  }
+  return SINGLE_TARGET_INSTANT_SCROLL_SUBTYPES.has(card.subType);
+}
+
+function triggerCatCuForInstantSingleScroll(state, card, casterSeat, targetSeat = 0) {
+  if (!isSingleTargetInstantScroll(state, card, targetSeat)) return;
+  card._catCuTriggered = true;
+  for (const s of getSeatsAfter(state, casterSeat, false)) {
+    const catCuOwner = state.players.find((p) => p.seat === s);
+    if (isLivingPlayer(catCuOwner) && catCuOwner.seat !== Number(casterSeat) && heroHasSkill(catCuOwner, "CAT_CU")) {
+      drawCards(state, catCuOwner.seat, 1);
+      recordAction(state, {
+        type: "CAT_CU_DRAW",
+        casterSeat: catCuOwner.seat,
+        targetSeat: catCuOwner.seat,
+        cardId: card.id,
+        cardName: card.name,
+        skillActivations: [{ name: "Cát Cứ", seat: catCuOwner.seat }],
+        description: `🏯 <b>${catCuOwner.generalName}</b> kích hoạt [Cát Cứ], có người khác sử dụng [${card.name || "Cẩm Nang"}] nên rút 1 lá!`
+      });
+    }
+  }
+}
+
 /**
  * Khởi động chuỗi hỏi Diệu Kế Phá Mưu (AWAIT_NULLIFY) theo vòng 4 ghế
  */
 export function startNullifyChain(state, card, casterSeat, targetSeat = 0, continuation = null) {
   const caster = state.players.find(x => x.seat === casterSeat);
   const target = state.players.find(x => x.seat === targetSeat);
-  if (!continuation && card && !card._catCuTriggered && [CARD_SUBTYPES.SNATCH, CARD_SUBTYPES.DISMANTLE].includes(card.subType)) {
-    card._catCuTriggered = true;
-    for (const s of getSeatsAfter(state, casterSeat, true)) {
-      const catCuOwner = state.players.find((p) => p.seat === s);
-      if (isLivingPlayer(catCuOwner) && heroHasSkill(catCuOwner, "CAT_CU")) {
-        drawCards(state, catCuOwner.seat, 1);
-        recordAction(state, {
-          type: "CAT_CU_DRAW",
-          casterSeat: catCuOwner.seat,
-          targetSeat: catCuOwner.seat,
-          cardId: card.id,
-          cardName: card.name,
-          skillActivations: [{ name: "Cát Cứ", seat: catCuOwner.seat }],
-          description: `🏯 <b>${catCuOwner.generalName}</b> kích hoạt [Cát Cứ], có người sử dụng [${card.name || "Cẩm Nang"}] nên rút 1 lá!`
-        });
-      }
-    }
+  if (!continuation) {
+    triggerCatCuForInstantSingleScroll(state, card, casterSeat, targetSeat);
   }
   const firstSeat = Number.isInteger(Number(state.turnSeat)) && Number(state.turnSeat) >= 1
     ? Number(state.turnSeat)
@@ -3512,37 +3580,93 @@ function triggerTanTrung(state, participantSeats) {
   }
 }
 
-function triggerLietChien(state, winnerSeat) {
-  const winner = state.players.find((player) => player.seat === Number(winnerSeat));
-  if (!winner || !heroHasSkill(winner, "LIET_CHIEN")) return;
-  const before = winner.hp;
-  winner.hp = Math.min(winner.maxHp, winner.hp + 1);
-  if (winner.hp > before) {
-    triggerBaoLam(state, winner.seat); triggerKhuyenNong(state, winner.seat);
-    recordAction(state, {
-      type: "LIET_CHIEN_HEAL",
-      casterSeat: winner.seat,
-      skillActivations: [{ name: "Liệt Chiến", seat: winner.seat }],
-      description: `⚔️ ${winner.generalName} kích hoạt [Liệt Chiến], thắng Huyết Chiến nên hồi 1 Máu.`
-    });
+function triggerLietChien(state, winnerSeat, participantSeats = []) {
+  const rawSeats = Array.isArray(participantSeats) && participantSeats.length > 0
+    ? participantSeats
+    : [winnerSeat];
+  const seats = [...new Set(rawSeats.map((seat) => Number(seat)).filter((seat) => seat > 0))];
+  for (const seat of seats) {
+    const participant = state.players.find((player) => player.seat === seat);
+    if (!participant || !isLivingPlayer(participant) || !heroHasSkill(participant, "LIET_CHIEN")) continue;
+    if (seat === Number(winnerSeat)) {
+      const before = participant.hp;
+      participant.hp = Math.min(participant.maxHp, participant.hp + 1);
+      if (participant.hp > before) {
+        triggerBaoLam(state, participant.seat);
+        triggerKhuyenNong(state, participant.seat);
+        recordAction(state, {
+          type: "LIET_CHIEN_HEAL",
+          casterSeat: participant.seat,
+          skillActivations: [{ name: "Liệt Chiến", seat: participant.seat }],
+          description: `⚔️ ${participant.generalName} kích hoạt [Liệt Chiến], thắng Huyết Chiến nên hồi 1 Máu.`
+        });
+      }
+    } else {
+      drawCards(state, participant.seat, 1);
+      recordAction(state, {
+        type: "LIET_CHIEN_DRAW",
+        casterSeat: participant.seat,
+        skillActivations: [{ name: "Liệt Chiến", seat: participant.seat }],
+        description: `⚔️ ${participant.generalName} kích hoạt [Liệt Chiến], không thắng Huyết Chiến nên rút 1 lá bài.`
+      });
+    }
   }
 }
 
-function triggerPhongDuyen(state, player) {
-  if (!player || !heroHasSkill(player, "PHONG_DUYEN") || player.damageReceivedThisTurn) return;
-  const index = (state._discard || []).findIndex((card) => cardColor(card.suit) === "BLACK");
-  if (index < 0) return;
-  const recovered = state._discard.splice(index, 1)[0];
-  player.hand.push(recovered);
-  state.discardCount = state._discard.length;
-  recordAction(state, {
-    type: "PHONG_DUYEN_RECOVER",
+function phongDuyenColorKey(card) {
+  const color = cardColor(card?.suit);
+  return color || `SUIT:${String(card?.suit || "").trim().toLowerCase()}`;
+}
+
+function pickPhongDuyenDistinctColorIds(state, player, revealedCards = []) {
+  const bestByColor = new Map();
+  for (const card of revealedCards) {
+    if (!card) continue;
+    const colorKey = phongDuyenColorKey(card);
+    const value = aiCardKeepValue(player, card, state);
+    const prev = bestByColor.get(colorKey);
+    if (!prev || value > prev.value) {
+      bestByColor.set(colorKey, { card, value });
+    }
+  }
+  return [...bestByColor.values()].map((entry) => entry.card.id);
+}
+
+/**
+ * Start Phòng Duyện (Kiều Thuận) at end of turn when injured: flip up to 6 top
+ * cards and let the player pick any subset with distinct 4-color suits.
+ */
+function tryStartPhongDuyenEndTurn(state, player) {
+  if (!player || !isLivingPlayer(player) || !heroHasSkill(player, "PHONG_DUYEN")) return false;
+  if (player.hp >= player.maxHp || player.usedSkills?.PhongDuyenResolved) return false;
+  player.usedSkills = player.usedSkills || {};
+  player.usedSkills.PhongDuyenResolved = true;
+
+  const revealed = [];
+  for (let i = 0; i < 6; i++) {
+    ensureDrawPile(state);
+    if (state._deck.length === 0) break;
+    revealed.push(state._deck.pop());
+  }
+  if (revealed.length === 0) return false;
+
+  state.pendingPhongDuyen = {
     casterSeat: player.seat,
-    cardId: recovered.id,
-    cardName: recovered.name,
+    cards: revealed
+  };
+  state.phase = "AWAIT_PHONG_DUYEN";
+  state.waitingTargetSeat = player.seat;
+  state.waitingReactionType = "PHONG_DUYEN";
+  state.waitingTimer = 40;
+  state.timerStartAt = Date.now();
+  recordAction(state, {
+    type: "PHONG_DUYEN_PROMPT",
+    casterSeat: player.seat,
+    cards: revealed.map(cardSummary),
     skillActivations: [{ name: "Phòng Duyện", seat: player.seat }],
-    description: `🛡️ ${player.generalName} kích hoạt [Phòng Duyện], lấy 1 lá bài Đen từ xấp bài bỏ về tay.`
+    description: `🛡️ <b>${player.generalName}</b> đang mất máu (${player.hp}/${player.maxHp}), cuối lượt kích hoạt [Phòng Duyện] lật xem ${revealed.length} lá bài trên cùng.`
   });
+  return true;
 }
 
 export function triggerDuongBinh(state, previousSeat) {
@@ -5627,6 +5751,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       if (idx >= 0) {
         const slashCard = respondent.hand.splice(idx, 1)[0];
         discardCard(state, slashCard);
+        recordSeatMatchStat(state, respondentSeat, "cardsPlayed", 1);
         recordAction(state, {
           type: "CHUYEN_CHE_SLASH_SUCCESS",
           casterSeat: respondentSeat,
@@ -5816,14 +5941,14 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
         attackerSeat: Number(pending.attackerSeat) || Number(state.activeCard?.casterSeat) || Number(state.turnSeat) || 0,
         skipNghiaTu: true
       });
-      drawCards(state, respondentSeat, 2, true);
+      drawCards(state, respondentSeat, 3, true);
       const skillActivations = [{ name: "Nghĩa Tử", seat: respondentSeat }];
       recordAction(state, {
         type: "NGHIA_TU_TRIGGERED",
         casterSeat: respondentSeat,
         targetSeat: pending.targetSeat,
         skillActivations,
-        description: `🛡️ ${respondent.generalName} bỏ 1 lá kích hoạt [Nghĩa Tử], chịu thay 1 sát thương cho ${state.players.find((p) => p.seat === pending.targetSeat)?.generalName || "đồng đội"} và rút 2 lá bài.`
+        description: `🛡️ ${respondent.generalName} bỏ 1 lá kích hoạt [Nghĩa Tử], chịu thay 1 sát thương cho ${state.players.find((p) => p.seat === pending.targetSeat)?.generalName || "đồng đội"} và rút 3 lá bài.`
       });
       if (helperDamage.enteredNearDeath || state.phase === "AWAIT_TRUNG_KIEN") {
         state.pendingAfterNearDeath = { type: "NGHIA_TU_RESUME", pending };
@@ -6003,6 +6128,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
         duelSlashesUsed: 0
       };
       recordAction(state, { type: "AN_DAN_DUEL", casterSeat: respondentSeat, targetSeat: target.seat, skillActivations: [{ name: "An Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} tiếp tục [An Dân], xem như sử dụng [Huyết Chiến] lên ${target.generalName}.` });
+      triggerCatCuForInstantSingleScroll(state, { id: "AN_DAN_DUEL", name: "Huyết Chiến", subType: CARD_SUBTYPES.DUEL, category: CARD_CATEGORIES.INSTANT_SCROLL }, respondentSeat, target.seat);
       return { success: true, state };
     }
     return continueTurnStart(state);
@@ -6350,6 +6476,79 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     delete state.pendingMuuDinh;
     refreshLastDelta(state);
     return { success: true, state };
+  }
+
+  if (state.phase === "AWAIT_PHONG_DUYEN") {
+    const pending = state.pendingPhongDuyen;
+    if (!pending || pending.casterSeat !== respondentSeat || !heroHasSkill(respondent, "PHONG_DUYEN")) {
+      return { error: "Phòng Duyện không còn hiệu lực" };
+    }
+    const revealed = Array.isArray(pending.cards) ? pending.cards : [];
+    const rawIds = Array.isArray(cardIds) && cardIds.length > 0
+      ? cardIds
+      : (typeof cardId === "string" && cardId.length > 0 ? String(cardId).split("|") : []);
+    const chosenIds = [...new Set(rawIds.map((id) => String(id).trim()).filter(Boolean))];
+
+    if (!accepted) {
+      for (const card of revealed) {
+        discardCard(state, card, true);
+      }
+      delete state.pendingPhongDuyen;
+      recordAction(state, {
+        type: "PHONG_DUYEN_DECLINED",
+        casterSeat: respondentSeat,
+        skillActivations: [{ name: "Phòng Duyện", seat: respondentSeat }],
+        description: `🛡️ ${respondent.generalName} không chọn lấy lá nào từ [Phòng Duyện], đưa ${revealed.length} lá vào xấp bài bỏ.`
+      });
+      resetWaitingState(state);
+      state.phase = "PLAY";
+      return finishTurnEndSkills(state, respondent);
+    }
+
+    if (chosenIds.length === 0) {
+      return { error: "Hãy chọn ít nhất 1 lá khác màu nhau hoặc bấm Bỏ qua" };
+    }
+
+    const chosenCards = [];
+    const seenColors = new Set();
+    for (const chosenId of chosenIds) {
+      const found = revealed.find((c) => String(c.id) === chosenId);
+      if (!found) {
+        return { error: "Lá bài chọn cho Phòng Duyện không nằm trong số lá đã lật" };
+      }
+      const colorKey = phongDuyenColorKey(found);
+      if (seenColors.has(colorKey)) {
+        return { error: "Phòng Duyện chỉ được lấy các lá khác màu nhau (Đỏ / Trắng / Vàng / Đen)" };
+      }
+      seenColors.add(colorKey);
+      chosenCards.push(found);
+    }
+
+    const chosenSet = new Set(chosenCards);
+    respondent.hand = respondent.hand || [];
+    for (const card of chosenCards) {
+      respondent.hand.push(card);
+    }
+    const discardedCards = revealed.filter((card) => !chosenSet.has(card));
+    for (const card of discardedCards) {
+      discardCard(state, card, true);
+    }
+    delete state.pendingPhongDuyen;
+
+    recordAction(state, {
+      type: "PHONG_DUYEN_TRIGGERED",
+      casterSeat: respondentSeat,
+      cards: chosenCards.map(cardSummary),
+      revealedCards: revealed.map(cardSummary),
+      cardId: chosenCards[0]?.id || "",
+      cardName: chosenCards[0]?.name || "",
+      skillActivations: [{ name: "Phòng Duyện", seat: respondentSeat }],
+      description: `🛡️ <b>${respondent.generalName}</b> kích hoạt [Phòng Duyện], lấy ${chosenCards.length} lá khác màu (${chosenCards.map(formatCardText).join(", ")}) và đưa ${discardedCards.length} lá còn lại vào xấp bài bỏ.`
+    });
+
+    resetWaitingState(state);
+    state.phase = "PLAY";
+    return finishTurnEndSkills(state, respondent);
   }
 
   if (state.phase === "AWAIT_NHIEP_CHINH") {
@@ -7067,6 +7266,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       {
         const nullifyCard = respondent.hand.splice(idx, 1)[0];
         discardCard(state, nullifyCard);
+        triggerCatCuForInstantSingleScroll(state, nullifyCard, respondentSeat, 0);
 
         chain.isCanceled = !chain.isCanceled;
         chain.whoUsedLast = respondentSeat;
@@ -8031,7 +8231,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
 
     // Không ra Trảm -> Nhận thua Huyết Chiến và mất 1 Máu
     const duelWinnerSeat = respondentSeat === state.duelCasterSeat ? state.duelTargetSeat : state.duelCasterSeat;
-    triggerLietChien(state, duelWinnerSeat);
+    triggerLietChien(state, duelWinnerSeat, [state.duelCasterSeat, state.duelTargetSeat]);
     triggerTanTrung(state, [state.duelCasterSeat, state.duelTargetSeat]);
     applyDamageToPlayer(state, respondentSeat, 1, "Huyết Chiến", "NORMAL", false, {
       // The player who refuses/loses the duel is the victim; the other
@@ -8399,10 +8599,9 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
   if (attackerHasQuyNam || Boolean(options?.ignoreArmor || state.activeCard?.ignoreArmor)) {
     options.ignoreArmor = true;
   }
-  if (finalDamage > 0 && heroHasSkill(target, "HOI_HO") && !attackerHasQuyNam && !target.usedSkills?.HoiHoConsumed && !target.usedSkills?.TramUsedThisTurn) {
+  if (finalDamage > 0 && heroHasSkill(target, "HOI_HO") && !attackerHasQuyNam && target.hoiHoShieldActive) {
     finalDamage = Math.max(0, finalDamage - 1);
-    target.usedSkills = target.usedSkills || {};
-    target.usedSkills.HoiHoConsumed = true;
+    target.hoiHoShieldActive = false;
     recordAction(state, {
       type: "HOI_HO_REDUCED",
       casterSeat: attackerSeat,
@@ -8877,6 +9076,7 @@ export function handleEndTurn(state, casterSeat) {
     }
   }
   if (isPlayPhase && startThuPhap(state, caster)) return { success: true, state };
+  if (isPlayPhase && tryStartPhongDuyenEndTurn(state, caster)) return { success: true, state };
 
   if (isPlayPhase && heroHasSkill(caster, "BON_PHAN") && !caster.usedSkills?.BonPhanResolved && (caster.hand || []).some((c) => isSlash(c))) {
     caster.usedSkills = caster.usedSkills || {};
@@ -9068,6 +9268,11 @@ export function finishTurnEndSkills(state, p) {
 
   // Thủ Pháp là kỹ năng cuối lượt: chỉ kích hoạt sau khi đã bỏ hết bài thừa.
   if (startThuPhap(state, p)) {
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
+
+  if (tryStartPhongDuyenEndTurn(state, p)) {
     refreshLastDelta(state);
     return { success: true, state };
   }
@@ -9381,67 +9586,18 @@ export function continueTurnStart(state) {
   state.turnStart = null;
   if (continueLienChau(state)) return;
   resetWaitingState(state);
-  const firstTienPhongTurn = heroHasSkill(player, "TIEN_PHONG") && Math.max(0, Number(player.turnsTaken) || 0) === 0;
-  player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
-  const drawCount = Math.max(0, Number(turnStart.drawCount) || 2);
-  const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
-  const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
-  const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);
-  let extraThaiBinh = 0;
-  if (!skipDraw) {
-    if (heroHasSkill(player, "DA_TRACH") && (player.hand || []).length === 0) {
-      drawCards(state, player.seat, 1);
-      recordAction(state, { type: "DA_TRACH_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Dạ Trạch", seat: player.seat }], description: `🌙 ${player.generalName} kích hoạt [Dạ Trạch], không có bài trên tay nên rút thêm 1 lá.` });
-    }
-    if (heroHasSkill(player, "THAI_BINH_LY_CONG_UAN")) {
-      const noOneLost2Hp = livingPlayers.every((candidate) => ((candidate.maxHp || 4) - candidate.hp) < 2);
-      if (noOneLost2Hp) {
-        extraThaiBinh = 2;
-        player.thaiBinhBuff = 2;
-        recordAction(state, {
-          type: "THAI_BINH_TRIGGERED",
-          casterSeat: player.seat,
-          skillActivations: [{ name: "Thái Bình", seat: player.seat }],
-          description: `🕊️ ${player.generalName} kích hoạt [Thái Bình], không ai mất từ 2 Máu trở lên nên rút thêm 2 lá và giới hạn giữ bài +2 lượt này.`
-        });
-      }
-    }
-    // HERO_43_48_EXTRA_DRAW
-    player.namQuocSonHaRangeBuff = 0;
-    let extraDraw43to48 = 0;
-    if (heroHasSkill(player, "NHIEP_CHINH_Y_LAN")) extraDraw43to48 += 1;
-    if (heroHasSkill(player, "CUONG_KY") && getEquippedWeapon(player) && getEquippedArmor(player)) extraDraw43to48 += 1;
-    let extraLucDich = 0;
-    if (heroHasSkill(player, "LUC_DICH")) {
-      extraLucDich = Math.min(4, Math.max(0, 4 - (player.equipments || []).length));
-      if (extraLucDich > 0) {
-        recordAction(state, {
-          type: "LUC_DICH_DRAW",
-          casterSeat: player.seat,
-          skillActivations: [{ name: "Lực Địch", seat: player.seat }],
-          description: `💪 <b>${player.generalName}</b> kích hoạt [Lực Địch], chưa mang ${extraLucDich} ô Trang bị nên rút thêm ${extraLucDich} lá bài.`
-        });
-      }
-    }
-    drawCards(state, player.seat, (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraThaiBinh + extraDraw43to48 + extraLucDich);
+  const rawTurnDrawCount = turnStart.drawCount;
+  const drawCount = (rawTurnDrawCount !== undefined && rawTurnDrawCount !== null && Number.isFinite(Number(rawTurnDrawCount)))
+    ? Math.max(0, Number(rawTurnDrawCount))
+    : 2;
+  const drawResult = executeDrawPhaseDraws(state, player, drawCount, {
+    skipDraw,
+    allowInteractivePrompts: true
+  });
+  if (drawResult.interrupted) {
+    return { success: true, state };
   }
-  if (!skipDraw && heroHasSkill(player, "XUNG_VUONG") && mostCards) {
-    drawCards(state, player.seat, 1);
-    recordAction(state, { type: "XUNG_VUONG_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], rút thêm 1 lá vì đang có nhiều bài nhất.` });
-  }
-  if (!skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
-    const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
-    if (eligible) {
-      state.xungVuongPending = { ownerSeat: player.seat, targets: [] };
-      state.phase = "AWAIT_XUNG_VUONG_TARGET";
-      state.waitingTargetSeat = player.seat;
-      state.waitingReactionType = "XUNG_VUONG_TARGET";
-      state.waitingTimer = 40;
-      state.timerStartAt = Date.now();
-      recordAction(state, { type: "XUNG_VUONG_TARGET_PROMPT", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], chọn tối đa 2 người yêu cầu bỏ 1 lá.` });
-      return { success: true, state };
-    }
-  }
+  const { firstTienPhongTurn, extraThaiBinh, totalDrawn } = drawResult;
 
   if (skipPlay) {
     const excess = player.hand.length - getHandLimit(player);
@@ -9459,6 +9615,10 @@ export function continueTurnStart(state) {
       });
       return { success: true, state };
     }
+    if (tryStartPhongDuyenEndTurn(state, player)) {
+      refreshLastDelta(state);
+      return { success: true, state };
+    }
     return advanceTurn(state);
   }
 
@@ -9470,10 +9630,97 @@ export function continueTurnStart(state) {
     type: "TURN_START",
     turnSeat: player.seat,
     skillActivations: turnStartActivations,
-    description: `👉 Lượt của <b>${player.generalName}</b>! ${skipDraw ? '🌾 Bị Cắt Đường Lương tước quyền rút bài' : (extraThaiBinh > 0 ? `Kích hoạt [Thái Bình], đã rút ${drawCount + extraThaiBinh} lá bài và giới hạn giữ bài +2` : `Đã rút ${drawCount} lá bài`)} (40s).`
+    description: `👉 Lượt của <b>${player.generalName}</b>! ${skipDraw ? '🌾 Bị Cắt Đường Lương tước quyền rút bài' : (extraThaiBinh > 0 ? `Kích hoạt [Thái Bình], đã rút ${totalDrawn} lá bài và giới hạn giữ bài +2` : `Đã rút ${totalDrawn} lá bài`)} (40s).`
   });
   checkGameOver(state);
   return { success: true, state };
+}
+
+/**
+ * Resolve Draw-Phase card draws (base draw + Draw-Phase hero bonuses) for both
+ * normal turns and seat 1's opening turn so multi-draw heroes keep bonus draws.
+ */
+function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
+  const skipDraw = Boolean(options.skipDraw);
+  const allowInteractivePrompts = options.allowInteractivePrompts !== false;
+  const firstTienPhongTurn = heroHasSkill(player, "TIEN_PHONG") && Math.max(0, Number(player.turnsTaken) || 0) === 0;
+  player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
+  const drawCount = Math.max(0, Number(rawDrawCount) || 0);
+  const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
+  const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
+  const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);
+  let extraDaTrach = 0;
+  let extraThaiBinh = 0;
+  let extraDraw43to48 = 0;
+  let extraLucDich = 0;
+  let extraXungVuong = 0;
+  const initActivations = [];
+
+  if (!skipDraw) {
+    if (heroHasSkill(player, "DA_TRACH") && (player.hand || []).length === 0) {
+      extraDaTrach = 1;
+      drawCards(state, player.seat, 1);
+      recordAction(state, { type: "DA_TRACH_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Dạ Trạch", seat: player.seat }], description: `🌙 ${player.generalName} kích hoạt [Dạ Trạch], không có bài trên tay nên rút thêm 1 lá.` });
+    }
+    if (heroHasSkill(player, "THAI_BINH_LY_CONG_UAN")) {
+      const noOneLost2Hp = livingPlayers.every((candidate) => ((candidate.maxHp || 4) - candidate.hp) < 2);
+      if (noOneLost2Hp) {
+        extraThaiBinh = 2;
+        player.thaiBinhBuff = 2;
+        initActivations.push({ name: "Thái Bình", seat: player.seat });
+        recordAction(state, {
+          type: "THAI_BINH_TRIGGERED",
+          casterSeat: player.seat,
+          skillActivations: [{ name: "Thái Bình", seat: player.seat }],
+          description: `🕊️ ${player.generalName} kích hoạt [Thái Bình], không ai mất từ 2 Máu trở lên nên rút thêm 2 lá và giới hạn giữ bài +2 lượt này.`
+        });
+      }
+    }
+    // HERO_43_48_EXTRA_DRAW
+    player.namQuocSonHaRangeBuff = 0;
+    if (heroHasSkill(player, "NHIEP_CHINH_Y_LAN")) extraDraw43to48 += 1;
+    if (heroHasSkill(player, "CUONG_KY") && getEquippedWeapon(player) && getEquippedArmor(player)) extraDraw43to48 += 1;
+    if (heroHasSkill(player, "LUC_DICH")) {
+      extraLucDich = Math.min(4, Math.max(0, 4 - (player.equipments || []).length));
+      if (extraLucDich > 0) {
+        initActivations.push({ name: "Lực Địch", seat: player.seat });
+        recordAction(state, {
+          type: "LUC_DICH_DRAW",
+          casterSeat: player.seat,
+          skillActivations: [{ name: "Lực Địch", seat: player.seat }],
+          description: `💪 <b>${player.generalName}</b> kích hoạt [Lực Địch], chưa mang ${extraLucDich} ô Trang bị nên rút thêm ${extraLucDich} lá bài.`
+        });
+      }
+    }
+    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraThaiBinh + extraDraw43to48 + extraLucDich;
+    drawCards(state, player.seat, coreDraw);
+    if (firstTienPhongTurn) {
+      initActivations.push({ name: "Tiên Phong", seat: player.seat });
+    }
+  }
+  if (!skipDraw && heroHasSkill(player, "XUNG_VUONG") && mostCards) {
+    extraXungVuong = 1;
+    drawCards(state, player.seat, 1);
+    initActivations.push({ name: "Xưng Vương", seat: player.seat });
+    recordAction(state, { type: "XUNG_VUONG_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], rút thêm 1 lá vì đang có nhiều bài nhất.` });
+  }
+  const totalDrawn = skipDraw
+    ? 0
+    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong;
+  if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
+    const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
+    if (eligible) {
+      state.xungVuongPending = { ownerSeat: player.seat, targets: [] };
+      state.phase = "AWAIT_XUNG_VUONG_TARGET";
+      state.waitingTargetSeat = player.seat;
+      state.waitingReactionType = "XUNG_VUONG_TARGET";
+      state.waitingTimer = 40;
+      state.timerStartAt = Date.now();
+      recordAction(state, { type: "XUNG_VUONG_TARGET_PROMPT", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], chọn tối đa 2 người yêu cầu bỏ 1 lá.` });
+      return { interrupted: true, firstTienPhongTurn, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
+    }
+  }
+  return { interrupted: false, firstTienPhongTurn, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
 }
 
 function continueLienChau(state) {
@@ -9523,11 +9770,12 @@ function advanceTurn(state) {
   triggerDuongBinh(state, previousSeat);
   const previousPlayer = state.players.find((player) => player.seat === previousSeat);
   if (previousPlayer) {
-    triggerPhongDuyen(state, previousPlayer);
     previousPlayer.damageReceivedThisTurn = false;
     previousPlayer.isWineBuffActive = false;
     previousPlayer.wineUsedThisTurn = false;
     previousPlayer.extraSlashLimit = 0;
+    previousPlayer.hoiHoShieldActive = heroHasSkill(previousPlayer, "HOI_HO") && !previousPlayer.usedSlashInOwnTurn;
+    previousPlayer.usedSlashInOwnTurn = false;
     previousPlayer.usedSkills = {};
     if (previousPlayer.sucSoiTurnsRemaining > 0) previousPlayer.sucSoiTurnsRemaining--;
     if (previousPlayer.activeSkills && previousPlayer.activeSkills["Chế Nỏ"]) {
@@ -9552,6 +9800,7 @@ function advanceTurn(state) {
     if (player.usedSkills) delete player.usedSkills.ThangMocTurnResolved;
   }
   state.pendingAfterNearDeath = null;
+  delete state.pendingPhongDuyen;
   if (state.drumReveal?.targetSeat === previousSeat) state.drumReveal = null;
   if (state.chinhThongReveal?.viewerSeat === previousSeat) state.chinhThongReveal = null;
   resetWaitingState(state);
@@ -9562,6 +9811,8 @@ function advanceTurn(state) {
     refreshLastDelta(state);
     return { success: true, state };
   }
+  nextPlayer.hoiHoShieldActive = false;
+  nextPlayer.usedSlashInOwnTurn = false;
   state.turnStart = {
     seat: nextSeat,
     judgementCards: [...(nextPlayer.judgements || [])]
@@ -10127,6 +10378,15 @@ export function handleAIReaction(state, aiSeat) {
     return handleRespondAction(state, aiSeat, true, bestCard ? bestCard.id : null, null, null, ally.seat);
   }
 
+  if (state.phase === "AWAIT_PHONG_DUYEN" && state.waitingTargetSeat === aiSeat) {
+    const revealed = state.pendingPhongDuyen?.cards || [];
+    const pickedIds = pickPhongDuyenDistinctColorIds(state, ai, revealed);
+    if (pickedIds.length > 0) {
+      return handleRespondAction(state, aiSeat, true, pickedIds[0], null, pickedIds);
+    }
+    return handleRespondAction(state, aiSeat, false, null);
+  }
+
   if (state.phase === "AWAIT_NHIEP_CHINH_DUEL_OPPONENT" && state.waitingTargetSeat === aiSeat) {
     const card = [...(ai.hand || [])].sort((a, b) => (b.rank || 0) - (a.rank || 0))[0] || (ai.hand || [])[0];
     return handleRespondAction(state, aiSeat, true, card ? card.id : null);
@@ -10342,6 +10602,8 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     const card = waitingPlayer?.hand?.[0];
     return card ? handleDiscardCards(state, waitingSeat, [card.id]) : { error: "Không còn lá để bỏ theo Thủ Pháp" };
   } else if (state.phase === "AWAIT_KHUYEN_NONG") {
+    return handleAIReaction(state, waitingSeat);
+  } else if (state.phase === "AWAIT_PHONG_DUYEN") {
     return handleAIReaction(state, waitingSeat);
   } else if (state.phase === "AWAIT_TARGET_CARD") {
     const selection = state.targetCardSelection;
@@ -10767,6 +11029,12 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
           cards: (state.pendingMuuDinh?.cards || []).map(cardSummary)
         }
       : null,
+    pendingPhongDuyen: (state.phase === "AWAIT_PHONG_DUYEN" && state.pendingPhongDuyen)
+      ? {
+          casterSeat: state.pendingPhongDuyen.casterSeat,
+          cards: (state.pendingPhongDuyen.cards || []).map(cardSummary)
+        }
+      : null,
     pendingTraoBao: (state.phase === "AWAIT_TRAO_BAO_EQUIP")
       ? {
           casterSeat: state.pendingTraoBao?.casterSeat,
@@ -10813,6 +11081,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       userName: p.userName || "",
       heroId: p.heroId,
       heroLevel: Math.max(1, Math.min(2, Number(p.heroLevel) || 1)),
+      skinId: normalizeHeroSkinId(p.skinId),
       generalName: isDynastyMode && p.isAlive === false && dynastyRoleLabel(p.role)
         ? `${p.generalName} · ${dynastyRoleLabel(p.role)}`
         : p.generalName,
@@ -11370,6 +11639,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
     state.duelCasterSeat = seat; state.duelTargetSeat = target.seat; state.waitingTargetSeat = target.seat; state.waitingReactionType = "SLASH"; state.waitingTimer = 40; state.timerStartAt = Date.now();
     state.activeCard = { cardId: duel.id, cardName: duel.name, casterSeat: seat, targetSeat: target.seat, duelRequiredSlashes: getDuelRequiredSlashCount(state, target.seat), duelSlashesUsed: 0 };
     recordAction(state, { type: "TAY_PHU_TRIGGERED", casterSeat: seat, targetSeat: target.seat, skillActivations: [{ name: "Tây Phu", seat }], description: `⚔️ ${player.generalName} bỏ 2 lá kích hoạt [Tây Phu], xem như sử dụng Huyết Chiến lên ${target.generalName}.` });
+    triggerCatCuForInstantSingleScroll(state, duel, seat, target.seat);
     return { success: true, state };
   }
 
@@ -11634,7 +11904,9 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
   }
 
   if (norm.includes("hùng sức") || norm.includes("hung suc")) {
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Hùng Sức chỉ dùng trong Giai đoạn ra bài của bạn" };
     if (!heroHasSkill(player, "HUNG_SUC")) return { error: "Chỉ Phùng Hải mới có thể dùng Hùng Sức" };
+    if (player.usedSkills?.HungSuc) return { error: "Hùng Sức chỉ dùng 1 lần trong Giai đoạn ra bài" };
     const target = state.players.find((candidate) => candidate.seat === Number(targetSeat));
     if (!target || !isLivingPlayer(target) || target.seat === seat || getDistance(state, seat, target.seat) > 1) {
       return { error: "Hùng Sức cần chọn 1 mục tiêu khác trong Tầm 1" };
@@ -11644,6 +11916,8 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
     const equipmentWeaponIndex = player.equipments.findIndex((card) => card.id === cardId
       && card.category === CARD_CATEGORIES.EQUIPMENT && card.subType === CARD_SUBTYPES.WEAPON);
     if (handWeaponIndex < 0 && equipmentWeaponIndex < 0) return { error: "Hùng Sức cần chọn 1 lá Vũ Khí trên tay hoặc đang trang bị" };
+    if (!player.usedSkills) player.usedSkills = {};
+    player.usedSkills.HungSuc = true;
     const weaponSource = handWeaponIndex >= 0 ? "HAND" : "EQUIPMENT";
     const weapon = handWeaponIndex >= 0 ? player.hand.splice(handWeaponIndex, 1)[0] : player.equipments.splice(equipmentWeaponIndex, 1)[0];
     discardCard(state, weapon);
@@ -11837,6 +12111,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
     if (index < 0) return { error: "Trác Lạc cần 1 lá bài Đen trên tay" };
     const sourceCard = player.hand.splice(index, 1)[0];
     discardCard(state, sourceCard);
+    recordSeatMatchStat(state, seat, "cardsPlayed", 1);
     player.isWineBuffActive = true;
     player.wineUsedThisTurn = true;
     if (heroHasSkill(player, "BAO_NO")) {

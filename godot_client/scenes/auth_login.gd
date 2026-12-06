@@ -22,7 +22,7 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 # Background & VFX
 @onready var background_img: TextureRect = $BackgroundLayer/BackgroundImage
 @onready var embers_particles: CPUParticles2D = $BackgroundLayer/EmbersParticles
-@onready var crest_icon: TextureRect = $CenterAuthCard/VBox/DrumHeader/DrumEmblem
+@onready var crest_icon: TextureRect = $CenterAuthCard/FormScroll/VBox/DrumHeader/DrumEmblem
 
 # Top Bar Utilities
 @onready var ping_label: Label = $TopBarUtilities/LeftGroup/PingBadge/Label
@@ -34,21 +34,21 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 # Center Auth Card & Mobile Input
 @onready var title_brand_center: VBoxContainer = $TitleBrandCenter
 @onready var center_auth_card: PanelContainer = $CenterAuthCard
-@onready var drum_header: VBoxContainer = $CenterAuthCard/VBox/DrumHeader
-@onready var tab_track: PanelContainer = $CenterAuthCard/VBox/TabTrack
-@onready var tab_highlight: Panel = $CenterAuthCard/VBox/TabTrack/TabHighlight
-@onready var tab_login_btn: Button = $CenterAuthCard/VBox/TabTrack/TabBar/TabLoginBtn
-@onready var tab_register_btn: Button = $CenterAuthCard/VBox/TabTrack/TabBar/TabRegisterBtn
-@onready var name_group: VBoxContainer = $CenterAuthCard/VBox/Form/NameGroup
-@onready var name_input: LineEdit = $CenterAuthCard/VBox/Form/NameGroup/Box/HBox/NameInput
-@onready var email_input: LineEdit = $CenterAuthCard/VBox/Form/EmailGroup/Box/HBox/EmailInput
-@onready var pass_input: LineEdit = $CenterAuthCard/VBox/Form/PassGroup/Box/HBox/PassInput
-@onready var toggle_pass_btn: Button = $CenterAuthCard/VBox/Form/PassGroup/Box/HBox/TogglePassBtn
-@onready var options_hbox: HBoxContainer = $CenterAuthCard/VBox/Form/OptionsHBox
-@onready var remember_check: CheckBox = $CenterAuthCard/VBox/Form/OptionsHBox/RememberCheck
-@onready var forgot_pass_btn: Button = $CenterAuthCard/VBox/Form/OptionsHBox/ForgotPassBtn
-@onready var status_lbl: Label = $CenterAuthCard/VBox/StatusLabel
-@onready var submit_btn: Button = $CenterAuthCard/VBox/SubmitBtn
+@onready var drum_header: VBoxContainer = $CenterAuthCard/FormScroll/VBox/DrumHeader
+@onready var tab_track: PanelContainer = $CenterAuthCard/FormScroll/VBox/TabTrack
+@onready var tab_highlight: Panel = $CenterAuthCard/FormScroll/VBox/TabTrack/TabHighlight
+@onready var tab_login_btn: Button = $CenterAuthCard/FormScroll/VBox/TabTrack/TabBar/TabLoginBtn
+@onready var tab_register_btn: Button = $CenterAuthCard/FormScroll/VBox/TabTrack/TabBar/TabRegisterBtn
+@onready var name_group: VBoxContainer = $CenterAuthCard/FormScroll/VBox/Form/NameGroup
+@onready var name_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/NameGroup/Box/HBox/NameInput
+@onready var email_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/EmailGroup/Box/HBox/EmailInput
+@onready var pass_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/PassGroup/Box/HBox/PassInput
+@onready var toggle_pass_btn: Button = $CenterAuthCard/FormScroll/VBox/Form/PassGroup/Box/HBox/TogglePassBtn
+@onready var options_hbox: HBoxContainer = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox
+@onready var remember_check: CheckBox = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox/RememberCheck
+@onready var forgot_pass_btn: Button = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox/ForgotPassBtn
+@onready var status_lbl: Label = $CenterAuthCard/FormScroll/VBox/StatusLabel
+@onready var submit_btn: Button = $CenterAuthCard/FormScroll/VBox/SubmitBtn
 
 # Modals Layer
 @onready var modals_layer: Control = $ModalsLayer
@@ -62,30 +62,33 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 
 # Forgot Password Modal
 @onready var forgot_pass_modal: PanelContainer = $ModalsLayer/ForgotPassModal
-@onready var close_forgot_btn: Button = $ModalsLayer/ForgotPassModal/VBox/Header/CloseForgotBtn
-@onready var request_view: VBoxContainer = $ModalsLayer/ForgotPassModal/VBox/RequestView
-@onready var forgot_email_input: LineEdit = $ModalsLayer/ForgotPassModal/VBox/RequestView/EmailBox/HBox/ForgotEmailInput
-@onready var forgot_status_lbl: Label = $ModalsLayer/ForgotPassModal/VBox/RequestView/Status
-@onready var forgot_cancel_btn: Button = $ModalsLayer/ForgotPassModal/VBox/RequestView/Actions/ForgotCancelBtn
-@onready var send_recovery_btn: Button = $ModalsLayer/ForgotPassModal/VBox/RequestView/Actions/SendRecoveryBtn
-@onready var switch_to_reset_btn: Button = $ModalsLayer/ForgotPassModal/VBox/RequestView/SwitchToResetBtn
+@onready var close_forgot_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/Header/CloseForgotBtn
+@onready var request_view: VBoxContainer = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView
+@onready var forgot_email_input: LineEdit = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/EmailBox/HBox/ForgotEmailInput
+@onready var forgot_status_lbl: Label = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/Status
+@onready var forgot_cancel_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/Actions/ForgotCancelBtn
+@onready var send_recovery_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/Actions/SendRecoveryBtn
+@onready var switch_to_reset_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/SwitchToResetBtn
 
-@onready var reset_view: VBoxContainer = $ModalsLayer/ForgotPassModal/VBox/ResetView
-@onready var token_input: LineEdit = $ModalsLayer/ForgotPassModal/VBox/ResetView/TokenBox/HBox/TokenInput
-@onready var new_pass_input: LineEdit = $ModalsLayer/ForgotPassModal/VBox/ResetView/NewPassBox/HBox/NewPassInput
-@onready var confirm_pass_input: LineEdit = $ModalsLayer/ForgotPassModal/VBox/ResetView/ConfirmPassBox/HBox/ConfirmPassInput
-@onready var reset_status_lbl: Label = $ModalsLayer/ForgotPassModal/VBox/ResetView/ResetStatus
-@onready var back_to_request_btn: Button = $ModalsLayer/ForgotPassModal/VBox/ResetView/ResetActions/BackToRequestBtn
-@onready var confirm_reset_btn: Button = $ModalsLayer/ForgotPassModal/VBox/ResetView/ResetActions/ConfirmResetBtn
+@onready var reset_view: VBoxContainer = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView
+@onready var token_input: LineEdit = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/TokenBox/HBox/TokenInput
+@onready var new_pass_input: LineEdit = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/NewPassBox/HBox/NewPassInput
+@onready var confirm_pass_input: LineEdit = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/ConfirmPassBox/HBox/ConfirmPassInput
+@onready var reset_status_lbl: Label = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/ResetStatus
+@onready var back_to_request_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/ResetActions/BackToRequestBtn
+@onready var confirm_reset_btn: Button = $ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/ResetActions/ConfirmResetBtn
 
 var is_register_mode: bool = false
 var is_password_visible: bool = false
 var active_tester_index: int = 1
 var tab_tween: Tween = null
 var is_keyboard_mode: bool = false
-var card_tween: Tween = null
-var default_card_offset_top: float = -220.0
-var default_card_offset_bottom: float = 290.0
+@onready var login_scroll: ScrollContainer = $CenterAuthCard/FormScroll
+@onready var recovery_scroll: ScrollContainer = $ModalsLayer/ForgotPassModal/FormScroll
+var _keyboard_inset := 0.0
+var _unobstructed_window_height := 0.0
+var _keyboard_poll := 0.0
+var _layout_pending := false
 
 func _ready() -> void:
 	# 1. Ẩn tất cả modals lúc ban đầu
@@ -203,13 +206,15 @@ func _ready() -> void:
 	# 9. Đảm bảo toàn bộ cỡ chữ trong giao diện AuthLogin được scale chuẩn Mobile (135%)
 	if is_instance_valid(UIScaleManager):
 		UIScaleManager.apply_to_scene(self)
-	center_auth_card.minimum_size_changed.connect(_queue_auth_card_layout)
+	login_scroll.get_child(0).minimum_size_changed.connect(_queue_auth_card_layout)
+	recovery_scroll.get_child(0).minimum_size_changed.connect(_queue_auth_card_layout)
+	forgot_pass_modal.visibility_changed.connect(_queue_auth_card_layout)
 	get_viewport().size_changed.connect(_queue_auth_card_layout)
 	_queue_auth_card_layout()
 
 	# 10. Phát nhạc nền
 	if AudioManager:
-		AudioManager.call_deferred("play_bgm", "bgm_battle")
+		AudioManager.play_bgm("bgm_court")
 
 	# 11. Chụp màn hình tự động kiểm thử
 	if "--screenshot" in OS.get_cmdline_user_args() or "--screenshot" in OS.get_cmdline_args():
@@ -300,6 +305,8 @@ func _setup_micro_hover(btn: Button) -> void:
 # --- MODAL CONTROLLER ---
 
 func _hide_all_modals() -> void:
+	if is_instance_valid(forgot_pass_modal) and forgot_pass_modal.visible:
+		_dismiss_keyboard()
 	dim_backdrop.visible = false
 	notice_modal.visible = false
 	dev_tester_drawer.visible = false
@@ -339,6 +346,8 @@ func _open_forgot_modal() -> void:
 	forgot_email_input.grab_focus()
 
 func _on_send_recovery_pressed() -> void:
+	if send_recovery_btn.disabled:
+		return
 	var em = forgot_email_input.text.strip_edges()
 	if em == "" or not ("@" in em) or not ("." in em):
 		_set_forgot_status("⚠️ Vui lòng nhập địa chỉ Email hợp lệ!", Color("#F59E0B"))
@@ -346,6 +355,7 @@ func _on_send_recovery_pressed() -> void:
 		return
 	_set_forgot_status("⏳ Đang gửi yêu cầu khôi phục mật khẩu...", COLOR_GOLD_ACCENT)
 	send_recovery_btn.disabled = true
+	_dismiss_keyboard()
 	AuthManager.send_password_recovery(em)
 
 func _on_recovery_sent(msg: String) -> void:
@@ -380,6 +390,8 @@ func _set_reset_status(msg: String, col: Color) -> void:
 	reset_status_lbl.add_theme_color_override("font_color", col)
 
 func _on_confirm_reset_pressed() -> void:
+	if confirm_reset_btn.disabled:
+		return
 	var raw_token = token_input.text.strip_edges()
 	var new_pass = new_pass_input.text
 	var conf_pass = confirm_pass_input.text
@@ -416,6 +428,7 @@ func _on_confirm_reset_pressed() -> void:
 
 	_set_reset_status("⏳ Đang cập nhật mật thư mới lên hệ thống...", COLOR_GOLD_ACCENT)
 	confirm_reset_btn.disabled = true
+	_dismiss_keyboard()
 	AuthManager.complete_password_reset(user_id, secret, new_pass)
 
 func _on_reset_succeeded(msg: String) -> void:
@@ -483,37 +496,44 @@ func set_register_mode(register: bool) -> void:
 
 		var tw = create_tween()
 		tw.tween_property(name_group, "modulate:a", 0.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func(): name_group.visible = false)
+		tw.tween_callback(func(): name_group.visible = is_register_mode)
 		email_input.grab_focus()
-
-	if is_keyboard_mode:
-		var target_top: float = -304.0
-		var estimated_h: float = center_auth_card.get_combined_minimum_size().y
-		if card_tween and card_tween.is_valid():
-			card_tween.kill()
-		card_tween = create_tween()
-		card_tween.tween_property(center_auth_card, "offset_bottom", target_top + estimated_h, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	if AudioManager:
 		AudioManager.play_sfx("sfx_card_select", -5.0)
 	_queue_auth_card_layout()
 
 func _queue_auth_card_layout() -> void:
-	call_deferred("_update_auth_card_layout")
+	if not _layout_pending:
+		_layout_pending = true
+		_update_auth_card_layout.call_deferred()
 
 func _update_auth_card_layout() -> void:
-	if is_keyboard_mode or not is_instance_valid(center_auth_card):
+	_layout_pending = false
+	if not is_node_ready():
 		return
-	# Chừa riêng vùng tiêu đề và chân trang sau khi cỡ chữ 135% đã được tính.
-	var viewport_height: float = get_viewport_rect().size.y
-	var top_limit: float = title_brand_center.get_rect().end.y + 12.0
-	var bottom_limit: float = viewport_height - 50.0
-	var card_height: float = center_auth_card.get_combined_minimum_size().y
-	var card_top: float = maxf(top_limit, (top_limit + bottom_limit - card_height) * 0.5)
-	center_auth_card.offset_top = card_top - viewport_height * 0.5
-	center_auth_card.offset_bottom = center_auth_card.offset_top + card_height
-	default_card_offset_top = center_auth_card.offset_top
-	default_card_offset_bottom = center_auth_card.offset_bottom
+	var viewport_height := get_viewport_rect().size.y
+	var bottom := maxf(1.0, viewport_height - _keyboard_inset)
+	var compact := is_keyboard_mode
+	drum_header.visible = not compact and not is_register_mode
+	title_brand_center.visible = not compact
+	var top := 6.0 if compact else title_brand_center.get_rect().end.y + 12.0
+	_fit_form(center_auth_card, login_scroll, top, bottom - (6.0 if compact else 40.0))
+	if forgot_pass_modal.visible:
+		_fit_form(forgot_pass_modal, recovery_scroll, 6.0, bottom - 6.0)
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if compact and is_instance_valid(field) and field.is_visible_in_tree():
+		var active_scroll := recovery_scroll if recovery_scroll.is_ancestor_of(field) else login_scroll
+		if active_scroll.is_ancestor_of(field):
+			active_scroll.ensure_control_visible.call_deferred(field)
+
+func _fit_form(panel: PanelContainer, scroll: ScrollContainer, top: float, bottom: float) -> void:
+	var content := scroll.get_child(0) as Control
+	var natural := content.get_combined_minimum_size().y + panel.get_theme_stylebox("panel").get_minimum_size().y
+	var height := minf(natural, maxf(1.0, bottom - top))
+	var start := top + (bottom - top - height) * 0.5 - get_viewport_rect().size.y * 0.5
+	panel.offset_top = start
+	panel.offset_bottom = start + height
 
 func _init_tab_highlight() -> void:
 	await get_tree().process_frame
@@ -559,6 +579,8 @@ func _on_toggle_password() -> void:
 # --- USER ACTIONS & NETWORKING ---
 
 func _on_submit_pressed() -> void:
+	if submit_btn.disabled:
+		return
 	var email = email_input.text.strip_edges()
 	var password = pass_input.text
 
@@ -586,6 +608,7 @@ func _on_submit_pressed() -> void:
 			return
 		_set_status("⏳ Đang lập danh xưng chiến tướng...", Color("#FFD700"))
 		submit_btn.disabled = true
+		_dismiss_keyboard()
 		AuthManager.register_email(email, password, n)
 	else:
 		if email.is_empty():
@@ -598,6 +621,7 @@ func _on_submit_pressed() -> void:
 			return
 		_set_status("⏳ Đang xác thực thông tin chiến tướng...", Color("#FFD700"))
 		submit_btn.disabled = true
+		_dismiss_keyboard()
 		AuthManager.login_email(email, password)
 
 	if AudioManager:
@@ -711,8 +735,7 @@ func _apply_node_font(ctrl: Control, base_size: int, prop: String = "font_size")
 # --- MOBILE KEYBOARD & INPUT ADAPTIVE SHIFT ---
 
 func _setup_mobile_keyboard_handling() -> void:
-	default_card_offset_top = center_auth_card.offset_top
-	default_card_offset_bottom = center_auth_card.offset_bottom
+	_unobstructed_window_height = get_window().size.y
 
 	# Thiết lập kiểu bàn phím ảo chuyên dụng cho di động
 	name_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
@@ -737,14 +760,11 @@ func _setup_mobile_keyboard_handling() -> void:
 		confirm_pass_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
 		confirm_pass_input.text_submitted.connect(func(_new_text): _on_confirm_reset_pressed())
 
-	# Lắng nghe sự kiện lấy nét để dịch chuyển khung giao diện lên cao, không bị bàn phím che
-	name_input.focus_entered.connect(_on_input_focus_entered)
-	email_input.focus_entered.connect(_on_input_focus_entered)
-	pass_input.focus_entered.connect(_on_input_focus_entered)
-
-	name_input.focus_exited.connect(_on_input_focus_exited)
-	email_input.focus_exited.connect(_on_input_focus_exited)
-	pass_input.focus_exited.connect(_on_input_focus_exited)
+	for field: LineEdit in [name_input, email_input, pass_input, forgot_email_input, token_input, new_pass_input, confirm_pass_input]:
+		field.focus_entered.connect(_on_input_focus_entered)
+		field.focus_exited.connect(_sync_input_focus.call_deferred)
+	if UIScaleManager.is_mobile_device():
+		toggle_pass_btn.focus_mode = FOCUS_NONE
 
 func _get_virtual_keyboard_height() -> int:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
@@ -752,70 +772,53 @@ func _get_virtual_keyboard_height() -> int:
 	return 0
 
 func _has_any_input_focus() -> bool:
-	return (is_instance_valid(name_input) and name_input.has_focus()) or \
-		   (is_instance_valid(email_input) and email_input.has_focus()) or \
-		   (is_instance_valid(pass_input) and pass_input.has_focus()) or \
-		   (is_instance_valid(forgot_email_input) and forgot_email_input.has_focus()) or \
-		   (is_instance_valid(token_input) and token_input.has_focus()) or \
-		   (is_instance_valid(new_pass_input) and new_pass_input.has_focus()) or \
-		   (is_instance_valid(confirm_pass_input) and confirm_pass_input.has_focus())
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	return is_instance_valid(field) and field.is_visible_in_tree() and is_ancestor_of(field)
 
 func _on_input_focus_entered() -> void:
-	if UIScaleManager.is_mobile_mode() or _get_virtual_keyboard_height() > 0 or UIScaleManager.is_mobile_device():
+	if not is_keyboard_mode:
+		_unobstructed_window_height = get_window().size.y
+	if UIScaleManager.is_mobile_mode() or _get_virtual_keyboard_height() > 0:
 		_apply_keyboard_focus_shift(true)
-
-func _on_input_focus_exited() -> void:
-	call_deferred("_check_focus_after_exit")
-
-func _check_focus_after_exit() -> void:
-	if not is_instance_valid(self) or not is_inside_tree():
-		return
-	if _has_any_input_focus():
-		return
-	_apply_keyboard_focus_shift(false)
-
-func _apply_keyboard_focus_shift(enable: bool) -> void:
-	if is_keyboard_mode == enable:
-		return
-	is_keyboard_mode = enable
-
-	if card_tween and card_tween.is_valid():
-		card_tween.kill()
-	card_tween = create_tween().set_parallel(true)
-
-	if enable:
-		# 1. Ẩn biểu tượng trống đồng to và nút Chơi khách để thu gọn chiều dọc
-		if is_instance_valid(drum_header):
-			drum_header.visible = false
-
-		# 2. Làm mờ tiêu đề game trên cùng để card trượt lên không bị đè chữ
-		if is_instance_valid(title_brand_center):
-			card_tween.tween_property(title_brand_center, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC)
-
-		# 3. Trượt khung nhập lên sát phía trên (ngay dưới thanh TopBar tại Y=56px)
-		# Viewport cao 720, tâm Y=360 => offset_top = 56 - 360 = -304px
-		var target_top: float = -304.0
-		var estimated_h: float = center_auth_card.get_combined_minimum_size().y
-		var target_bottom: float = target_top + estimated_h
-
-		card_tween.tween_property(center_auth_card, "offset_top", target_top, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		card_tween.tween_property(center_auth_card, "offset_bottom", target_bottom, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		# Phục hồi hiển thị đầy đủ khi ẩn bàn phím
-		if is_instance_valid(drum_header):
-			drum_header.visible = true
-
-		if is_instance_valid(title_brand_center):
-			card_tween.tween_property(title_brand_center, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
-
 		_queue_auth_card_layout()
 
-func _process(_delta: float) -> void:
-	var kb_h = _get_virtual_keyboard_height()
-	if kb_h > 0 and not is_keyboard_mode:
-		_apply_keyboard_focus_shift(true)
-	elif kb_h == 0 and is_keyboard_mode and not _has_any_input_focus() and not UIScaleManager.is_mobile_device():
+func _sync_input_focus() -> void:
+	if not _has_any_input_focus():
 		_apply_keyboard_focus_shift(false)
+
+func _apply_keyboard_focus_shift(enable: bool) -> void:
+	is_keyboard_mode = enable
+	if not enable:
+		_keyboard_inset = 0.0
+	_queue_auth_card_layout()
+
+func _visible_keyboard_inset() -> float:
+	var viewport_h := get_viewport_rect().size.y
+	if OS.has_feature("web"):
+		var fraction = JavaScriptBridge.eval("(function(){const v=window.visualViewport,c=document.querySelector('canvas');if(!v||!c)return 0;const r=c.getBoundingClientRect();return r.height?Math.max(0,r.bottom-v.offsetTop-v.height)/r.height:0;})()")
+		if fraction is float or fraction is int:
+			return clampf(float(fraction), 0.0, 1.0) * viewport_h
+	var window_h := maxf(1.0, get_window().size.y)
+	var resized_by := maxf(0.0, _unobstructed_window_height - window_h)
+	return clampf((_get_virtual_keyboard_height() - resized_by) / window_h, 0.0, 1.0) * viewport_h
+
+func _process(delta: float) -> void:
+	if not is_keyboard_mode:
+		return
+	_keyboard_poll -= delta
+	if _keyboard_poll > 0.0:
+		return
+	_keyboard_poll = 0.075
+	var inset := _visible_keyboard_inset()
+	if not is_equal_approx(inset, _keyboard_inset):
+		_keyboard_inset = inset
+		_queue_auth_card_layout()
+
+func _dismiss_keyboard() -> void:
+	get_viewport().gui_release_focus()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
+	_apply_keyboard_focus_shift(false)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -826,12 +829,9 @@ func _input(event: InputEvent) -> void:
 func _handle_outside_tap(pos: Vector2) -> void:
 	if not _has_any_input_focus():
 		return
-	if is_instance_valid(center_auth_card):
-		var rect = center_auth_card.get_global_rect()
-		if not rect.has_point(pos):
-			get_viewport().gui_release_focus()
-			DisplayServer.virtual_keyboard_hide()
-			_apply_keyboard_focus_shift(false)
+	var active_form := forgot_pass_modal if forgot_pass_modal.visible else center_auth_card
+	if not active_form.get_global_rect().has_point(pos):
+		_dismiss_keyboard()
 
 # --- DEV HELPERS ---
 
@@ -850,7 +850,7 @@ func is_dev_machine() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_dev_machine():
 		return
-	if email_input.has_focus() or pass_input.has_focus() or name_input.has_focus():
+	if _has_any_input_focus():
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1183,7 +1183,7 @@ func _apply_royal_home_styling() -> void:
 		center_auth_card.add_theme_stylebox_override("panel", card_s)
 
 	# 6. Drum Emblem Ring / Frame
-	var drum_hdr = get_node_or_null("CenterAuthCard/VBox/DrumHeader")
+	var drum_hdr = get_node_or_null("CenterAuthCard/FormScroll/VBox/DrumHeader")
 	if drum_hdr and crest_icon:
 		var existing_frame = crest_icon.get_parent()
 		if existing_frame.name != "EmblemFrame":
@@ -1267,8 +1267,8 @@ func _apply_royal_home_styling() -> void:
 
 	# 8. Form Inputs (Name, Email, Pass)
 	_setup_form_input_styling(name_group, name_input)
-	_setup_form_input_styling(get_node_or_null("CenterAuthCard/VBox/Form/EmailGroup"), email_input)
-	_setup_form_input_styling(get_node_or_null("CenterAuthCard/VBox/Form/PassGroup"), pass_input)
+	_setup_form_input_styling(get_node_or_null("CenterAuthCard/FormScroll/VBox/Form/EmailGroup"), email_input)
+	_setup_form_input_styling(get_node_or_null("CenterAuthCard/FormScroll/VBox/Form/PassGroup"), pass_input)
 
 	if toggle_pass_btn:
 		_style_white_gold_button(toggle_pass_btn, 4, 2, Vector2(0, 1))
@@ -1378,10 +1378,10 @@ func _apply_royal_home_styling() -> void:
 	if is_instance_valid(confirm_reset_btn):
 		_style_bronze_drum_cta(confirm_reset_btn)
 
-	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/VBox/RequestView/EmailBox"), forgot_email_input)
-	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/VBox/ResetView/TokenBox"), token_input)
-	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/VBox/ResetView/NewPassBox"), new_pass_input)
-	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/VBox/ResetView/ConfirmPassBox"), confirm_pass_input)
+	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/FormScroll/VBox/RequestView/EmailBox"), forgot_email_input)
+	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/TokenBox"), token_input)
+	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/NewPassBox"), new_pass_input)
+	_setup_form_input_styling(get_node_or_null("ModalsLayer/ForgotPassModal/FormScroll/VBox/ResetView/ConfirmPassBox"), confirm_pass_input)
 
 	if dev_tester_drawer:
 		var dds = StyleBoxFlat.new()

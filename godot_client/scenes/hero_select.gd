@@ -1,5 +1,7 @@
 extends Control
 
+const VietnameseSearch = preload("res://scripts/ui/vietnamese_search.gd")
+
 const DynastyRoleInfo = preload("res://scripts/dynasty_roles.gd")
 
 # Màn Chọn Tướng 2v2 (Draft Phase) - Chuẩn Unity Battle2v2UI.cs
@@ -49,11 +51,8 @@ var hero_card_nodes: Dictionary = {} # hero_id -> card Node
 var right_inspect_panel: Control
 var hero_grid_scroll: ScrollContainer = null
 var hero_wait_lbl: Label = null
-var hero_swipe_active: bool = false
-var hero_swipe_is_dragging: bool = false
-var hero_swipe_start_pos: Vector2 = Vector2.ZERO
-var hero_swipe_last_y: float = 0.0
-var hero_swipe_drag_finished_msec: int = 0
+var _scroll_gesture := preload("res://scripts/ui/scroll_gesture.gd").new()
+var _draft_skill_scroll: ScrollContainer
 var inspect_title_lbl: Label
 var inspect_sub_lbl: Label
 var inspect_avatar_rect: TextureRect
@@ -62,6 +61,7 @@ var inspect_skill_title_lbl: Label
 var inspect_skill_desc_lbl: RichTextLabel
 var lock_in_btn: Button
 var draft_filter_faction: String = "Tất cả"
+var draft_empty_hint: Button
 var draft_search_query: String = ""
 var draft_faction_buttons: Dictionary = {}
 var draft_pool_title_lbl: Label = null
@@ -76,6 +76,8 @@ var king_hero_skill_label: Label
 var dynasty_seat_label: Label
 
 func _ready() -> void:
+	AudioManager.play_bgm("bgm_court")
+	AudioManager.play_sfx("sfx_match", -3.0)
 	var current_room = AppwriteMatchmaking.current_room if AppwriteMatchmaking else {}
 	current_room_id = current_room.get("roomId", "")
 	current_mode_id = str(current_room.get("modeId", "2v2"))
@@ -149,6 +151,8 @@ func _ready() -> void:
 		_inspect_hero(available_heroes[0])
 
 	_connect_network_draft()
+	if NetworkClient.screenshot_test_offline and "--screenshot-hero-select" not in args:
+		return
 
 	# Kiểm tra kết nối máy chủ WebSocket Render Cloud (chịu cold-start tới 32s)
 	if "--screenshot-hero-select" in args:
@@ -408,18 +412,18 @@ func _hero_matches_draft_filter(hero: Dictionary) -> bool:
 		var fac := str(hero.get("faction", "")).strip_edges()
 		if fac != draft_filter_faction:
 			return false
-	var q := draft_search_query.strip_edges().to_lower()
-	if not q.is_empty():
-		var hid := int(hero.get("id", 0))
-		var hname := str(hero.get("name", "")).to_lower()
-		var fac_l := str(hero.get("faction", "")).to_lower()
-		var sname := HeroDatabase.get_skill_summary(hid).to_lower() if HeroDatabase else ""
-		var sdesc := HeroDatabase.get_skill_details(hid).to_lower() if HeroDatabase else ""
-		if not (q in hname or q in fac_l or q in sname or q in sdesc):
-			return false
-	return true
+	var q := draft_search_query.strip_edges()
+	if q.is_empty():
+		return true
+	var hid := int(hero.get("id", 0))
+	if q.is_valid_int():
+		return q.to_int() == hid
+	var text := "%s %s %s" % [hero.get("name", ""), hero.get("faction", ""), HeroDatabase.get_skill_details(hid)]
+	return VietnameseSearch.matches(text, q)
 
 func _apply_hero_grid_filters() -> void:
+	var has_candidate := false
+	var has_match := false
 	for hid_key in hero_card_nodes.keys():
 		var card := hero_card_nodes[hid_key] as Control
 		if not is_instance_valid(card):
@@ -429,14 +433,14 @@ func _apply_hero_grid_filters() -> void:
 			card.visible = false
 			card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			continue
-		var hero_dict: Dictionary = {}
-		for h in available_heroes:
-			if int(h.get("id", 0)) == hid_val:
-				hero_dict = h
-				break
-		var matched := hero_dict.is_empty() or _hero_matches_draft_filter(hero_dict)
+		has_candidate = true
+		var matched := _hero_matches_draft_filter(HeroDatabase.get_hero(hid_val))
+		has_match = has_match or matched
 		card.visible = matched
 		card.mouse_filter = Control.MOUSE_FILTER_STOP if matched else Control.MOUSE_FILTER_IGNORE
+
+	if is_instance_valid(draft_empty_hint):
+		draft_empty_hint.visible = has_candidate and not has_match
 
 func _rebuild_hero_grid(heroes_to_show: Array[Dictionary]) -> void:
 	available_heroes = heroes_to_show
@@ -665,7 +669,16 @@ func _update_dynasty_draft_ui() -> void:
 		if king_locked and hero is Dictionary and not hero.is_empty():
 			king_hero_name_label.text = str(hero.get("name", ""))
 			king_hero_name_label.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-			king_hero_portrait.texture = HeroDatabase.get_avatar_texture(hero.get("avatarPath", "")) if HeroDatabase else null
+			var king_hid := int(hero.get("id", 0))
+			var king_skin_id := str(king_slot.get("skinId", king_slot.get("skin_id", "default"))).strip_edges()
+			if king_skin_id.is_empty():
+				king_skin_id = "default"
+			if HeroDatabase and HeroDatabase.has_method("get_avatar_texture_for_skin"):
+				king_hero_portrait.texture = HeroDatabase.get_avatar_texture_for_skin(hero.get("avatarPath", ""), king_hid, king_skin_id)
+			elif HeroDatabase:
+				king_hero_portrait.texture = HeroDatabase.get_avatar_texture(hero.get("avatarPath", ""))
+			else:
+				king_hero_portrait.texture = null
 			if is_instance_valid(king_hero_skill_label):
 				var hero_id := int(hero.get("id", 0))
 				var skill_summary := HeroDatabase.get_skill_summary(hero_id) if HeroDatabase and hero_id > 0 else "Kỹ năng chưa có dữ liệu"
@@ -940,7 +953,7 @@ func _build_center_grid_column() -> Control:
 	col.add_child(filter_row)
 
 	var search_edit := LineEdit.new()
-	search_edit.placeholder_text = "🔍 Tìm tên tướng / kỹ năng..."
+	search_edit.placeholder_text = "Tìm tướng, kỹ năng, phe hoặc ID"
 	search_edit.clear_button_enabled = true
 	search_edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	search_edit.custom_minimum_size = Vector2(150, 28)
@@ -956,7 +969,6 @@ func _build_center_grid_column() -> Control:
 		var fbtn := Button.new()
 		fbtn.text = fac_name
 		fbtn.custom_minimum_size = Vector2(68, 28)
-		fbtn.focus_mode = Control.FOCUS_NONE
 		fbtn.add_theme_font_size_override("font_size", 11)
 		var f_str: String = fac_name
 		var _apply_pill_style := func(b: Button, active: bool) -> void:
@@ -982,6 +994,18 @@ func _build_center_grid_column() -> Control:
 		draft_faction_buttons[fac_name] = fbtn
 		filter_row.add_child(fbtn)
 
+	draft_empty_hint = Button.new()
+	draft_empty_hint.text = "Không có tướng phù hợp · Xóa bộ lọc"
+	draft_empty_hint.size_flags_horizontal = SIZE_SHRINK_CENTER
+	draft_empty_hint.hide()
+	draft_empty_hint.pressed.connect(func():
+		search_edit.clear()
+		draft_search_query = ""
+		draft_faction_buttons["Tất cả"].pressed.emit()
+		search_edit.grab_focus()
+	)
+	col.add_child(draft_empty_hint)
+
 	var scroll = ScrollContainer.new()
 	hero_grid_scroll = scroll
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -1004,59 +1028,14 @@ func _build_center_grid_column() -> Control:
 	return col
 
 func _input(event: InputEvent) -> void:
-	if not is_instance_valid(hero_grid_scroll) or not hero_grid_scroll.is_visible_in_tree():
-		return
-
-	if event is InputEventScreenTouch:
-		if event.index != 0:
-			return
-		if event.pressed:
-			if hero_grid_scroll.get_global_rect().has_point(event.position):
-				hero_swipe_active = true
-				hero_swipe_is_dragging = false
-				hero_swipe_start_pos = event.position
-				hero_swipe_last_y = event.position.y
-		else:
-			if hero_swipe_active:
-				if hero_swipe_is_dragging:
-					hero_swipe_drag_finished_msec = Time.get_ticks_msec()
-					get_viewport().set_input_as_handled()
-				hero_swipe_active = false
-				hero_swipe_is_dragging = false
-		return
-
-	if event is InputEventScreenDrag and hero_swipe_active:
-		var delta_y: float = event.position.y - hero_swipe_last_y
-		hero_swipe_last_y = event.position.y
-		if abs(event.position.y - hero_swipe_start_pos.y) > 8.0:
-			hero_swipe_is_dragging = true
-		if hero_swipe_is_dragging and abs(delta_y) >= 0.5:
-			hero_grid_scroll.scroll_vertical = maxi(0, int(hero_grid_scroll.scroll_vertical - delta_y))
-		return
-
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			if hero_grid_scroll.get_global_rect().has_point(event.position):
-				hero_swipe_active = true
-				hero_swipe_is_dragging = false
-				hero_swipe_start_pos = event.position
-				hero_swipe_last_y = event.position.y
-		else:
-			if hero_swipe_active:
-				if hero_swipe_is_dragging:
-					hero_swipe_drag_finished_msec = Time.get_ticks_msec()
-					get_viewport().set_input_as_handled()
-				hero_swipe_active = false
-				hero_swipe_is_dragging = false
-		return
-
-	if event is InputEventMouseMotion and hero_swipe_active:
-		var delta_y: float = event.position.y - hero_swipe_last_y
-		hero_swipe_last_y = event.position.y
-		if abs(event.position.y - hero_swipe_start_pos.y) > 8.0:
-			hero_swipe_is_dragging = true
-		if hero_swipe_is_dragging and abs(delta_y) >= 0.5:
-			hero_grid_scroll.scroll_vertical = maxi(0, int(hero_grid_scroll.scroll_vertical - delta_y))
+	var target: ScrollContainer
+	if (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) and event.pressed:
+		for candidate in [hero_grid_scroll, _draft_skill_scroll]:
+			if is_instance_valid(candidate) and candidate.is_visible_in_tree() and candidate.get_global_rect().has_point(event.position):
+				target = candidate
+				break
+	if _scroll_gesture.update(event, target):
+		get_viewport().set_input_as_handled()
 
 func _create_hero_grid_card(hero: Dictionary) -> Control:
 	var hid = int(hero.get("id", 1))
@@ -1257,7 +1236,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 
 	# Sự kiện bấm chọn soi tướng
 	card_btn.pressed.connect(func():
-		if hero_swipe_is_dragging or (Time.get_ticks_msec() - hero_swipe_drag_finished_msec < 180):
+		if _scroll_gesture.dragging or (Time.get_ticks_msec() - _scroll_gesture.finished_msec < 180):
 			return
 		AudioManager.play_card_select()
 		var tween = card_btn.create_tween()
@@ -1395,6 +1374,7 @@ func _build_right_inspect_column() -> Control:
 	sp_vbox.add_theme_constant_override("separation", 6)
 	sp_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	var skill_scroll = ScrollContainer.new()
+	_draft_skill_scroll = skill_scroll
 	skill_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	skill_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	skill_scroll.add_child(sp_vbox)
@@ -1417,12 +1397,19 @@ func _build_right_inspect_column() -> Control:
 	inspect_skill_desc_lbl.add_theme_color_override("default_color", Color(0.92, 0.95, 1.0, 0.95))
 	inspect_skill_desc_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	inspect_skill_desc_lbl.size_flags_vertical = SIZE_EXPAND_FILL
+	var details_toggle := Button.new()
+	details_toggle.text = "Chi tiết kỹ năng"
+	details_toggle.toggle_mode = true
+	details_toggle.button_pressed = get_viewport_rect().size.x > 1400
+	inspect_skill_desc_lbl.visible = details_toggle.button_pressed
+	details_toggle.toggled.connect(inspect_skill_desc_lbl.set_visible)
+	sp_vbox.add_child(details_toggle)
 	sp_vbox.add_child(inspect_skill_desc_lbl)
 
 	# 6. Nút Khóa Tướng Lớn
 	lock_in_btn = Button.new()
 	lock_in_btn.custom_minimum_size = Vector2(0, 48)
-	lock_in_btn.focus_mode = Control.FOCUS_NONE
+	lock_in_btn.focus_mode = Control.FOCUS_ALL
 	lock_in_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	lock_in_btn.text = "👑 XÁC NHẬN CHỌN TƯỚNG"
 	lock_in_btn.add_theme_font_size_override("font_size", 14)
@@ -1486,6 +1473,8 @@ func _inspect_hero(hero: Dictionary) -> void:
 
 	inspect_skill_title_lbl.text = "⚡ TUYỆT KỸ: [%s]" % HeroDatabase.get_skill_summary(int(hero.get("id", 0))).to_upper()
 	inspect_skill_desc_lbl.text = _format_skill_bbcode(HeroDatabase.get_skill_details(int(hero.get("id", 0))))
+	if hname == "Cao Lỗ":
+		inspect_skill_desc_lbl.text = "[b]Dùng lá đen như Nỏ Thần Kim Quy.[/b]\n\n" + inspect_skill_desc_lbl.text
 
 	if _is_my_turn() and not is_player_locked and NetworkClient and NetworkClient.is_connected_to_server:
 		NetworkClient.send_hover_hero(hid, hname)
@@ -1547,12 +1536,15 @@ func _update_lock_in_button_state() -> void:
 			_set_lock_in_text("✅ BẠN ĐÃ KHÓA TƯỚNG")
 		else:
 			var hid = int(inspecting_hero.get("id", 0))
-			if hid in selected_hero_ids:
+			if hid <= 0:
+				lock_in_btn.disabled = true
+				_set_lock_in_text("Chọn tướng để xem trước")
+			elif hid in selected_hero_ids:
 				lock_in_btn.disabled = true
 				_set_lock_in_text("⚠️ TƯỚNG NÀY ĐÃ ĐƯỢC CHỌN")
 			else:
 				lock_in_btn.disabled = false
-				_set_lock_in_text("👑 XÁC NHẬN CHỌN TƯỚNG")
+				_set_lock_in_text("Khóa %s" % inspecting_hero.name)
 	else:
 		lock_in_btn.disabled = true
 		if is_player_locked:
@@ -1561,7 +1553,7 @@ func _update_lock_in_button_state() -> void:
 			_set_lock_in_text("⏳ Đang chờ người khác chọn tướng...")
 
 # --- Luồng Chọn Tướng Theo Lượt (Turn-based Draft Sequence chuẩn Unity) ---
-func _show_no_server_modal(message: String = "") -> void:
+func _show_no_server_modal(message: String = "", title_text := "⚠️ KHÔNG TÌM THẤY MÁY CHỦ TRẬN ĐẤU") -> void:
 	is_draft_active = false
 	var dim = ColorRect.new()
 	dim.set_anchors_preset(PRESET_FULL_RECT)
@@ -1600,7 +1592,7 @@ func _show_no_server_modal(message: String = "") -> void:
 	margin.add_child(vbox)
 
 	var title_lbl = Label.new()
-	title_lbl.text = "⚠️ KHÔNG TÌM THẤY MÁY CHỦ TRẬN ĐẤU"
+	title_lbl.text = title_text
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
@@ -1811,6 +1803,10 @@ func _lock_hero_for_slot(slot: Dictionary, hero: Dictionary) -> void:
 	if slot_lv <= 0:
 		slot_lv = HeroDatabase.get_hero_level(hid) if (bool(slot.get("isPlayer", false)) and HeroDatabase and HeroDatabase.has_method("get_hero_level")) else 1
 	slot["heroLevel"] = slot_lv
+	var slot_skin_id := str(slot.get("skinId", slot.get("skin_id", ""))).strip_edges()
+	if slot_skin_id.is_empty():
+		slot_skin_id = HeroDatabase.get_equipped_skin_id(hid) if (bool(slot.get("isPlayer", false)) and HeroDatabase and HeroDatabase.has_method("get_equipped_skin_id")) else "default"
+	slot["skinId"] = slot_skin_id
 	if not slot.has("maxHp") and HeroDatabase and HeroDatabase.has_method("get_hero_hp_stats"):
 		var hp_st: Dictionary = HeroDatabase.get_hero_hp_stats(hid, slot_lv)
 		var slot_max := int(hp_st.get("max_hp", int(hero.get("maxHp", 4)))) + (1 if str(slot.get("role", "")) == "KING" else 0)
@@ -1852,7 +1848,12 @@ func _lock_hero_for_slot(slot: Dictionary, hero: Dictionary) -> void:
 			var hname_l: Label = node["hero_name"]
 			var status_l: Label = node["status"]
 
-			var tex = HeroDatabase.get_avatar_texture(hero.get("avatarPath", "")) if HeroDatabase else null
+			var tex: Texture2D = null
+			if HeroDatabase:
+				if HeroDatabase.has_method("get_avatar_texture_for_skin"):
+					tex = HeroDatabase.get_avatar_texture_for_skin(hero.get("avatarPath", ""), hid, slot_skin_id)
+				else:
+					tex = HeroDatabase.get_avatar_texture(hero.get("avatarPath", ""))
 			if tex: av.texture = tex
 			av.modulate = Color.WHITE
 
@@ -2118,6 +2119,7 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 			var was_locked = bool(local_s.get("isLocked", false))
 			var old_hero = local_s.get("chosenHero", {})
 			var old_hid = int(old_hero.get("id", 0)) if old_hero is Dictionary else 0
+			var old_skin_id := str(local_s.get("skinId", "default"))
 			local_s["userId"] = s_info.get("userId", local_s.get("userId", ""))
 			local_s["userName"] = s_info.get("userName", local_s.get("userName", ""))
 			local_s["isDragon"] = bool(s_info.get("isDragon", local_s.get("isDragon", false)))
@@ -2151,6 +2153,11 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 				local_s["isLocked"] = true
 				if s_info.has("heroLevel"):
 					local_s["heroLevel"] = int(s_info.get("heroLevel", 1))
+				if s_info.has("skinId") or s_info.has("skin_id"):
+					var incoming_skin := str(s_info.get("skinId", s_info.get("skin_id", "default"))).strip_edges()
+					local_s["skinId"] = incoming_skin if not incoming_skin.is_empty() else "default"
+				elif not reveal_for_battle and not is_own_slot and str(local_s.get("role", "")) != "KING":
+					local_s["skinId"] = "default"
 				local_s["maxHp"] = int(s_info.get("maxHp", locked_hero.get("maxHp", 4)))
 				if s_info.has("startingHp"):
 					local_s["startingHp"] = int(s_info.get("startingHp", local_s["maxHp"]))
@@ -2158,7 +2165,7 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 					local_s["hp"] = int(s_info.get("hp", local_s.get("startingHp", local_s["maxHp"])))
 				local_s["hoverHeroId"] = 0
 				local_s["hoverHeroName"] = ""
-				if not was_locked or old_hid != hid:
+				if not was_locked or old_hid != hid or old_skin_id != str(local_s.get("skinId", "default")):
 					if not locked_hero.is_empty():
 						_lock_hero_for_slot(local_s, locked_hero)
 				if is_own_slot and not locked_hero.is_empty():
@@ -2465,8 +2472,21 @@ func _on_draft_completed() -> void:
 			AppwriteMatchmaking.current_room["draft_slots"] = draft_slots
 		AppwriteMatchmaking.draft_slots = draft_slots
 
-	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
+	draft_status_lbl.text = "Đang mở bàn đấu…"
+	var scene_path := "res://scenes/battle_2v2.tscn"
+	var err := ResourceLoader.load_threaded_request(scene_path)
+	if err != OK:
+		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể tải bàn đấu")
+		return
+	while ResourceLoader.load_threaded_get_status(scene_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(scene_path) != ResourceLoader.THREAD_LOAD_LOADED:
+		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể tải bàn đấu")
+		return
+	NetworkClient.pending_draft_opening = true
+	if get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(scene_path)) != OK:
+		NetworkClient.pending_draft_opening = false
+		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể mở bàn đấu")
 
 func _show_battle_launch_dialog() -> void:
 	var overlay = ColorRect.new()
@@ -2709,6 +2729,8 @@ func _run_automated_screenshot() -> void:
 		var img = tex.get_image()
 		if img:
 			var path = "res://hero_select_screenshot.png"
+			if OS.has_environment("DVC_SCREENSHOT_DIR"):
+				path = OS.get_environment("DVC_SCREENSHOT_DIR").path_join(path.get_file())
 			var err = img.save_png(path)
 			if err == OK:
 				print("[HeroSelect] Đã lưu ảnh chụp Chọn Tướng tại: ", path)

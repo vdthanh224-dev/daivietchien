@@ -67,11 +67,11 @@ function game(heroIds) {
 
 {
   const state = game(["HERO_13", "HERO_1", "HERO_2", "HERO_3"]);
-  const giacToi = { id: "giac", name: "Giặc Tới", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.GIAC_TOI };
+  const giacToi = { id: "giac", name: "Giặc Tới", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BARBARIAN_INVASION };
   executeCardEffect(state, giacToi, 4);
   assert.equal(state.players[0].hp, 4);
-  assert.equal(state.actionHistory.some((action) => action.type === "TRAN_NAM_IMMUNE"), true, "Trấn Nam phải miễn nhiễm Giặc Tới");
-  assert.notEqual(state.waitingTargetSeat, 1, "Giặc Tới không được chờ Phạm Tu phản ứng");
+  assert.equal(state.phase, "AWAIT_AOE");
+  assert.equal(state.waitingTargetSeat, 1, "Giặc Tới phải chờ Phạm Tu phản ứng");
 }
 
 {
@@ -79,9 +79,8 @@ function game(heroIds) {
   state.players[0].hand = [slash("black")];
   state.players[1].equipments = [armor()];
   assert.equal(handlePlayCard(state, 1, "black", 2).success, true);
-  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE", "Trảm thường Đen của Phạm Tu phải xuyên Giáp Đồng Sơn Vi");
-  handleRespondAction(state, 2, false, null);
-  assert.equal(state.players[1].hp, 3);
+  assert.equal(state.lastAction.type, "SLASH_BLOCKED_BY_ARMOR");
+  assert.equal(state.players[1].hp, state.players[1].maxHp);
 }
 
 {
@@ -193,13 +192,19 @@ function game(heroIds) {
 }
 
 {
-  const state = game(["HERO_16", "HERO_1", "HERO_2", "HERO_3"]);
-  state.players[0].hand = [weapon("hung-suc", "Vũ Khí Hiến", 2)];
+  const state = game(["HERO_16", "HERO_1", "HERO_2", "HERO_14"]);
+  state.players[0].hand = [weapon("hung-suc", "Vũ Khí Hiến", 2), weapon("hung-suc-2", "Vũ Khí Dự Phòng", 2)];
+  state._deck = [slash("hung-suc-draw")];
   assert.equal(handleUseSkill(state, 1, "Hùng Sức", 2, "hung-suc").success, true);
-  assert.equal(state.players[0].hand.length, 1, "Hùng Sức phải rút 1 lá sau khi gây sát thương");
   assert.equal(state.players[1].hp, 3);
-  assert.equal(state.players[0].hand.length, 1, "Hùng Sức phải rút 1 lá sau khi gây sát thương");
+  assert.deepEqual(state.players[0].hand.map(card => card.id), ["hung-suc-2", "hung-suc-draw"]);
   assert.equal(state.lastAction.type, "HUNG_SUC_TRIGGERED", "Bản tin Hùng Sức phải là sự kiện cuối để client hiện hiệu ứng kích hoạt");
+  assert.match(handleUseSkill(state, 1, "Hùng Sức", 2, "hung-suc-2").error, /giới hạn 1 lần|1 lần/);
+
+  const wrongPhase = game(["HERO_16", "HERO_1", "HERO_2", "HERO_3"]);
+  wrongPhase.phase = "DISCARD";
+  wrongPhase.players[0].hand = [weapon("hung-suc-phase", "Vũ Khí Hiến", 2)];
+  assert.match(handleUseSkill(wrongPhase, 1, "Hùng Sức", 2, "hung-suc-phase").error, /trong lượt của bạn/);
 
   const tooFar = game(["HERO_16", "HERO_1", "HERO_2", "HERO_3"]);
   tooFar.players[0].hand = [weapon("hung-suc-far", "Vũ Khí Hiến", 2)];

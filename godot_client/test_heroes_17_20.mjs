@@ -200,7 +200,7 @@ for (const [id, skills] of [
   handleRespondAction(state, 3, true, "", null, ["cost-1"]);
   assert.equal(state.players[1].hp, state.players[1].maxHp, "Nghĩa Tử phải đỡ 1 sát thương cho mục tiêu");
   assert.equal(state.players[2].hp, state.players[2].maxHp - 1);
-  assert.equal(state.players[2].hand.length, 2, "Dưỡng Binh phải rút 2 lá");
+  assert.equal(state.players[2].hand.length, 3, "Nghĩa Tử phải rút 3 lá");
 }
 
 {

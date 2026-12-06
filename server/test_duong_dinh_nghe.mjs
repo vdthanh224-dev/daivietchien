@@ -35,7 +35,7 @@ function createFreshState() {
 
 console.log('--- Testing Dương Đình Nghệ: Nghĩa Tử & Dưỡng Binh ---');
 
-// Test 1: Nghĩa Tử - Chịu thay 1 sát thương và rút 2 lá
+// Test 1: Nghĩa Tử - Chịu thay 1 sát thương và rút 3 lá
 {
   const state = createFreshState();
   const ddn = state.players[0]; // seat 1
@@ -60,17 +60,17 @@ console.log('--- Testing Dương Đình Nghệ: Nghĩa Tử & Dưỡng Binh ---'
   assert.equal(target.hp, 4, 'Target should not have lost HP');
   // Dương Đình Nghệ took 1 damage
   assert.equal(ddn.hp, 3, 'Dương Đình Nghệ should have lost 1 HP');
-  // Dương Đình Nghệ discarded 1 card and drew 2 cards -> hand has 2 cards
-  assert.equal(ddn.hand.length, 2, 'Dương Đình Nghệ should have drawn 2 cards from Nghĩa Tử');
+  // Dương Đình Nghệ discarded 1 card and drew 3 cards -> hand has 3 cards
+  assert.equal(ddn.hand.length, 3, 'Dương Đình Nghệ should have drawn 3 cards from Nghĩa Tử');
 
   // Verify action history recorded NGHIA_TU_TRIGGERED
   const lastAction = state.actionHistory[state.actionHistory.length - 1];
   assert.equal(lastAction.type, 'NGHIA_TU_TRIGGERED');
   assert.equal(lastAction.casterSeat, 1);
   assert.equal(lastAction.skillActivations[0].name, 'Nghĩa Tử');
-  assert(lastAction.description.includes('rút 2 lá bài'), 'Description should mention drawing 2 cards');
+  assert(lastAction.description.includes('rút 3 lá bài'), 'Description should mention drawing 3 cards');
 
-  console.log('✅ Case 1: Nghĩa Tử (discard 1 card, take 1 damage, draw 2 cards) passed');
+  console.log('✅ Case 1: Nghĩa Tử (discard 1 card, take 1 damage, draw 3 cards) passed');
 }
 
 // Test 2: Nghĩa Tử - Từ chối

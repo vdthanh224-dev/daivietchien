@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   applyDamageToPlayer,
+  continueTurnStart,
+  executeFallbackReactionForSeat,
   handleDiscardCards,
   handleEndTurn,
   handleAIReaction,
@@ -18,7 +20,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { CARD_CATEGORIES, CARD_SUBTYPES, createDeck, createDeck80, createDeck150 } from "./functions/game-engine/src/deck.js";
 import { getCardRule } from "./functions/game-engine/src/cardRegistry.js";
-import { HEROES, HERO_MAX_HP } from "./functions/game-engine/src/heroes.js";
+import { HEROES, HERO_MAX_HP, SKILLS } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 
 const players = [1, 2, 3, 4].map((seat) => ({
@@ -1704,8 +1706,8 @@ for (const [subType, name] of [
   assert.equal(res.success, true);
   // Player 1 took 1 damage (4 -> 3)
   assert.equal(state.players[0].hp, 3);
-  // Player 1 drew 2 cards from Nghĩa Tử
-  assert.equal(state.players[0].hand.length, 2);
+  // Player 1 drew 3 cards from Nghĩa Tử
+  assert.equal(state.players[0].hand.length, 3);
 }
 
 {
@@ -2465,6 +2467,675 @@ for (const [subType, name] of [
   assert.ok(!p3Pool.includes(mockDraft.slots[1].heroId));
   assert.ok(!p4Pool.includes(mockDraft.slots[0].heroId));
   assert.ok(!p4Pool.includes(mockDraft.slots[1].heroId));
+}
+
+{
+  // Test: 2v2 Turn-1 draw reduces total Draw-Phase draw by 1 (instead of capping at 1)
+  // and last player (seat 4) receives +1 starting card (5 total).
+  const stateNormal = initGame("2v2-draw-normal", [
+    { seat: 1, heroId: "HERO_1" },
+    { seat: 2, heroId: "HERO_2" },
+    { seat: 3, heroId: "HERO_3" },
+    { seat: 4, heroId: "HERO_4" },
+  ], "2v2");
+  assert.equal(stateNormal.players[0].hand.length, 5, "2v2 seat 1 normal hero starts with 4 + 1 (2-1) = 5 cards");
+  assert.equal(stateNormal.players[1].hand.length, 4, "2v2 seat 2 starts with 4 cards");
+  assert.equal(stateNormal.players[2].hand.length, 4, "2v2 seat 3 starts with 4 cards");
+  assert.equal(stateNormal.players[3].hand.length, 5, "2v2 last seat (seat 4) starts with 5 cards");
+
+  const statePhungHai = initGame("2v2-draw-luc-dich", [
+    { seat: 1, heroId: "HERO_16" },
+    { seat: 2, heroId: "HERO_2" },
+    { seat: 3, heroId: "HERO_3" },
+    { seat: 4, heroId: "HERO_4" },
+  ], "2v2");
+  assert.equal(statePhungHai.players[0].hand.length, 9, "2v2 seat 1 Phùng Hải draws (2+4)-1 = 5 -> 9 cards");
+  assert.equal(statePhungHai.players[3].hand.length, 5, "2v2 seat 4 still starts with 5 cards");
+
+  const stateYLan = initGame("2v2-draw-nhiep-chinh", [
+    { seat: 1, heroId: "HERO_43" },
+    { seat: 2, heroId: "HERO_2" },
+    { seat: 3, heroId: "HERO_3" },
+    { seat: 4, heroId: "HERO_4" },
+  ], "2v2");
+  assert.equal(stateYLan.players[0].hand.length, 6, "2v2 seat 1 Ỷ Lan draws (2+1)-1 = 2 -> 6 cards");
+
+  const stateThaiBinh = initGame("2v2-draw-thai-binh", [
+    { seat: 1, heroId: "HERO_39" },
+    { seat: 2, heroId: "HERO_1" },
+    { seat: 3, heroId: "HERO_2" },
+    { seat: 4, heroId: "HERO_4" },
+  ], "2v2");
+  assert.equal(stateThaiBinh.players[0].hand.length, 7, "2v2 seat 1 Lý Công Uẩn draws (2+2)-1 = 3 -> 7 cards when nobody lost >= 2 HP");
+  assert.equal(stateThaiBinh.players[0].thaiBinhBuff, 2);
+
+  // When Thi Sách (HERO_3) starts at 2/4 HP, Thái Bình condition is not met -> draws only 1 -> 5 cards
+  const stateThaiBinhBlocked = initGame("2v2-draw-thai-binh-blocked", [
+    { seat: 1, heroId: "HERO_39" },
+    { seat: 2, heroId: "HERO_2" },
+    { seat: 3, heroId: "HERO_3" },
+    { seat: 4, heroId: "HERO_4" },
+  ], "2v2");
+  assert.equal(stateThaiBinhBlocked.players[0].hand.length, 5, "Lý Công Uẩn does not trigger Thái Bình when Thi Sách starts with 2 missing HP");
+
+  // Explicit drawCount=0 must clamp to 0 instead of falling back to 2
+  const stateZeroDraw = freshState();
+  stateZeroDraw.players[0].heroId = "HERO_1";
+  stateZeroDraw.players[0].hand = [];
+  stateZeroDraw.turnStart = { seat: 1, drawCount: 0 };
+  continueTurnStart(stateZeroDraw);
+  assert.equal(stateZeroDraw.players[0].hand.length, 0, "Explicit drawCount 0 draws 0 cards");
+
+  // Dynasty mode stays unchanged: 4 starting cards for last seat, 2 base draw for seat 1
+  const stateDynasty = initGame("dynasty-5-unchanged", [
+    { seat: 1, heroId: "HERO_16", role: "KING" },
+    { seat: 2, heroId: "HERO_2", role: "REBEL" },
+    { seat: 3, heroId: "HERO_3", role: "REBEL" },
+    { seat: 4, heroId: "HERO_4", role: "LOYALIST" },
+    { seat: 5, heroId: "HERO_5", role: "SPY" },
+  ], "dynasty_5");
+  assert.equal(stateDynasty.players[0].hand.length, 10, "dynasty_5 seat 1 Phùng Hải draws full 2+4 = 6 -> 10 cards");
+  assert.equal(stateDynasty.players[4].hand.length, 4, "dynasty_5 last seat stays at 4 starting cards");
+}
+
+{
+  // Test: Đỗ Cảnh Thạc (Cát Cứ) draws 1 when another player uses any non-delayed single-target scroll,
+  // and does NOT draw on own scrolls, delayed scrolls, AOE/multi-target scrolls, or recasts.
+  assert.equal(
+    SKILLS.CAT_CU.description,
+    "Mỗi khi người khác sử dụng cẩm nang không trì hoãn và đơn mục tiêu, bạn rút 1 lá bài."
+  );
+
+  const setupCatCuState = (casterHeroId = "HERO_1") => {
+    const s = freshState();
+    s.players[0].heroId = casterHeroId; // seat 1 (caster)
+    s.players[1].heroId = "HERO_26";    // seat 2 (Đỗ Cảnh Thạc - Cát Cứ)
+    s.players[2].heroId = "HERO_2";     // seat 3
+    s.players[3].heroId = "HERO_4";     // seat 4
+    s._deck = Array.from({ length: 40 }, (_, i) => card(`DECK_CC_${i}`, "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+    return s;
+  };
+
+  // Single-target instant scrolls by another player trigger +1 draw
+  const singleCases = [
+    ["DISMANTLE", () => {
+      const s = setupCatCuState();
+      put(s, 3, card("TGT3", "Đỡ", CARD_SUBTYPES.DODGE));
+      put(s, 1, card("SC", "Vườn Không Nhà Trống", CARD_SUBTYPES.DISMANTLE, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3).success, true);
+      return s;
+    }],
+    ["SNATCH", () => {
+      const s = setupCatCuState();
+      put(s, 4, card("TGT4", "Đỡ", CARD_SUBTYPES.DODGE));
+      put(s, 1, card("SC", "Đột Kích Trộm Lương", CARD_SUBTYPES.SNATCH, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 4).success, true);
+      return s;
+    }],
+    ["EX_NIHILO", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("SC", "Dụng Binh Như Thần", CARD_SUBTYPES.EX_NIHILO, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 1).success, true);
+      return s;
+    }],
+    ["DUEL", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("SC", "Huyết Chiến", CARD_SUBTYPES.DUEL, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3).success, true);
+      return s;
+    }],
+    ["THUY_TRIEU_RUT", () => {
+      const s = setupCatCuState();
+      put(s, 3, card("TGT3", "Đỡ", CARD_SUBTYPES.DODGE));
+      put(s, 1, card("SC", "Thủy Triều Rút", CARD_SUBTYPES.THUY_TRIEU_RUT, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3).success, true);
+      return s;
+    }],
+    ["PHU_DE_TRUU_TAN", () => {
+      const s = setupCatCuState();
+      s.players[2].equipments.push(card("EQ3", "Kiếm Thuận Thiên", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT));
+      put(s, 1, card("SC", "Phủ Để Trừu Tân", CARD_SUBTYPES.PHU_DE_TRUU_TAN, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3).success, true);
+      return s;
+    }],
+    ["MUON_GUOM_DIET_DICH", () => {
+      const s = setupCatCuState();
+      s.players[2].equipments.push({ ...card("EQ3", "Kiếm Thuận Thiên", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT), range: 2 });
+      put(s, 1, card("SC", "Mượn Gươm Diệt Địch", CARD_SUBTYPES.MUON_GUOM_DIET_DICH, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3, { targetSeat2: 4 }).success, true);
+      return s;
+    }],
+    ["HICH_TUONG_SI_1_TARGET", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("SC", "Hịch Tướng Sĩ", CARD_SUBTYPES.HICH_TUONG_SI, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3).success, true);
+      return s;
+    }],
+    ["KHO_NHUC_KE", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("SC", "Khổ Nhục Kế", CARD_SUBTYPES.KHO_NHUC_KE, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 0).success, true);
+      return s;
+    }],
+    ["TAU_VI_THUONG_SACH", () => {
+      const s = setupCatCuState();
+      s.players[0].equipments.push(card("EQ1", "Áo Bào Hoàng Tộc", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT));
+      put(s, 1, card("SC", "Tẩu Vi Thượng Sách", CARD_SUBTYPES.TAU_VI_THUONG_SACH, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 0).success, true);
+      return s;
+    }],
+    ["IRON_CHAIN_1_TARGET", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("SC", "Xích Tâm Tỏa", CARD_SUBTYPES.IRON_CHAIN, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "SC", 3, { targetSeats: [3] }).success, true);
+      return s;
+    }],
+    ["TAY_PHU_DUEL", () => {
+      const s = setupCatCuState("HERO_28");
+      put(s, 1, card("C1", "Đỡ", CARD_SUBTYPES.DODGE));
+      put(s, 1, card("C2", "Đỡ", CARD_SUBTYPES.DODGE));
+      assert.equal(handleUseSkill(s, 1, "Tây Phu", 3, "C1|C2").success, true);
+      return s;
+    }],
+    ["DINH_QUOC_DUEL", () => {
+      const s = setupCatCuState("HERO_33");
+      put(s, 1, { ...card("BLK1", "Đỡ", CARD_SUBTYPES.DODGE), suit: "Spade" });
+      assert.equal(handleUseSkill(s, 1, "Định Quốc", 3, "BLK1").success, true);
+      return s;
+    }],
+  ];
+
+  for (const [label, run] of singleCases) {
+    const s = run();
+    assert.equal(s.players[1].hand.length, 1, `Cát Cứ must draw 1 card on ${label}`);
+    assert.equal(s.actionHistory.some((a) => a.type === "CAT_CU_DRAW" && a.casterSeat === 2), true, `CAT_CU_DRAW action missing for ${label}`);
+  }
+
+  // Diệu Kế Phá Mưu by another seat (seat 3) triggers Cát Cứ (seat 2);
+  // playing Diệu Kế Phá Mưu by Đỗ Cảnh Thạc himself does NOT trigger Cát Cứ.
+  {
+    const s = setupCatCuState();
+    put(s, 3, card("NULL_3", "Diệu Kế Phá Mưu", CARD_SUBTYPES.FLAWLESS_DEFENSE, CARD_CATEGORIES.INSTANT_SCROLL));
+    put(s, 1, card("AOE_1", "Giặc Tới", CARD_SUBTYPES.BARBARIAN_INVASION, CARD_CATEGORIES.INSTANT_SCROLL));
+    assert.equal(handlePlayCard(s, 1, "AOE_1", 0).success, true);
+    assert.equal(s.players[1].hand.length, 0, "Giặc Tới (AOE) must not trigger Cát Cứ before Diệu Kế");
+    assert.equal(s.phase, "AWAIT_NULLIFY");
+    assert.equal(handleRespondAction(s, 3, true, "NULL_3").success, true);
+    assert.equal(s.players[1].hand.length, 1, "Diệu Kế Phá Mưu played by seat 3 must trigger Cát Cứ for seat 2");
+  }
+  {
+    const s = setupCatCuState();
+    put(s, 2, card("NULL_2", "Diệu Kế Phá Mưu", CARD_SUBTYPES.FLAWLESS_DEFENSE, CARD_CATEGORIES.INSTANT_SCROLL));
+    put(s, 1, card("AOE_1", "Mưa Tên Liên Châu", CARD_SUBTYPES.ARROW_RAIN, CARD_CATEGORIES.INSTANT_SCROLL));
+    assert.equal(handlePlayCard(s, 1, "AOE_1", 0).success, true);
+    assert.equal(s.phase, "AWAIT_NULLIFY");
+    assert.equal(handleRespondAction(s, 2, true, "NULL_2").success, true);
+    assert.equal(s.players[1].hand.length, 0, "Self Diệu Kế Phá Mưu must not trigger Cát Cứ");
+  }
+
+  // Excluded cases: own casts, delayed scrolls, AOE scrolls, multi-target Xích Tâm Tỏa, recasts -> 0 draws
+  const nonTriggerCases = [
+    ["SELF_EX_NIHILO", () => {
+      const s = setupCatCuState();
+      s.turnSeat = 2;
+      put(s, 2, card("SELF_DB", "Dụng Binh Như Thần", CARD_SUBTYPES.EX_NIHILO, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 2, "SELF_DB", 2).success, true);
+      // Drew 2 from Dụng Binh Như Thần only (0 from Cát Cứ)
+      assert.equal(s.players[1].hand.length, 2, "Self-cast must only draw from scroll itself, not Cát Cứ");
+      assert.equal(s.actionHistory.some((a) => a.type === "CAT_CU_DRAW"), false);
+      return null;
+    }],
+    ["DELAYED_SUPPLY_SHORTAGE", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("DEL_CL", "Cắt Đường Lương", CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_CATEGORIES.DELAYED_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "DEL_CL", 4).success, true);
+      return s;
+    }],
+    ["DELAYED_ACEDIA", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("DEL_TA", "Trầm Ảo Sa Bẫy", CARD_SUBTYPES.ACEDIA, CARD_CATEGORIES.DELAYED_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "DEL_TA", 3).success, true);
+      return s;
+    }],
+    ["DELAYED_BAI_COC", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("DEL_BC", "Bãi Cọc Bạch Đằng", CARD_SUBTYPES.BAI_COC_BACH_DANG, CARD_CATEGORIES.DELAYED_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "DEL_BC", 3).success, true);
+      return s;
+    }],
+    ["DELAYED_DAI_HONG_THUY", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("DEL_DH", "Đại Hồng Thủy", CARD_SUBTYPES.DAI_HONG_THUY, CARD_CATEGORIES.DELAYED_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "DEL_DH", 1).success, true);
+      return s;
+    }],
+    ["AOE_HARVEST", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("AOE_MK", "Mở Kho Cứu Tế", CARD_SUBTYPES.HARVEST, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "AOE_MK", 0).success, true);
+      return s;
+    }],
+    ["AOE_MO_YEN_TIEC", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("AOE_MY", "Mở Yến Tiệc", CARD_SUBTYPES.MO_YEN_TIEC, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "AOE_MY", 0).success, true);
+      return s;
+    }],
+    ["MULTI_IRON_CHAIN_2_TARGETS", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("IC_2", "Xích Tâm Tỏa", CARD_SUBTYPES.IRON_CHAIN, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "IC_2", 3, { targetSeats: [3, 4] }).success, true);
+      return s;
+    }],
+    ["RECAST_IRON_CHAIN", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("IC_R", "Xích Tâm Tỏa", CARD_SUBTYPES.IRON_CHAIN, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "IC_R", 0, { recast: true }).success, true);
+      return s;
+    }],
+    ["RECAST_HICH_TUONG_SI", () => {
+      const s = setupCatCuState();
+      put(s, 1, card("HC_R", "Hịch Tướng Sĩ", CARD_SUBTYPES.HICH_TUONG_SI, CARD_CATEGORIES.INSTANT_SCROLL));
+      assert.equal(handlePlayCard(s, 1, "HC_R", 0, { recast: true }).success, true);
+      return s;
+    }],
+  ];
+
+  for (const [label, run] of nonTriggerCases) {
+    const s = run();
+    if (s) {
+      assert.equal(s.players[1].hand.length, 0, `Cát Cứ must NOT trigger on ${label}`);
+      assert.equal(s.actionHistory.some((a) => a.type === "CAT_CU_DRAW"), false, `Unexpected CAT_CU_DRAW on ${label}`);
+    }
+  }
+}
+
+// Kiều Thuận (HERO_27) — Phòng Duyện:
+// "Nếu đang mất máu, cuối lượt bạn lật xem 6 lá trên cùng và chọn lấy những lá khác màu nhau."
+// Lưu ý 4 màu: Heart=Đỏ, Diamond=Trắng, Club=Vàng, Spade=Đen.
+{
+  assert.equal(
+    SKILLS.PHONG_DUYEN.description,
+    "Nếu đang mất máu, cuối lượt bạn lật xem 6 lá trên cùng và chọn lấy những lá khác màu nhau."
+  );
+
+  function setupPhongDuyenState({ hp = 4, deckCards = null, discardCards = null, hand = [] } = {}) {
+    const s = freshState();
+    const kt = s.players.find((p) => p.seat === 1);
+    kt.heroId = "HERO_27";
+    kt.generalName = "Kiều Thuận";
+    kt.skills = ["HOI_HO", "PHONG_DUYEN"];
+    kt.maxHp = 4;
+    kt.hp = hp;
+    kt.hand = hand;
+    kt.usedSkills = {};
+    if (deckCards) s._deck = deckCards;
+    if (discardCards) s._discard = discardCards;
+    s.deckCount = s._deck.length;
+    s.discardCount = s._discard.length;
+    return s;
+  }
+
+  function suitedCard(id, suit, rank = 5, name = `Lá ${id}`, subType = CARD_SUBTYPES.SLASH, category = CARD_CATEGORIES.BASIC) {
+    return { id, name, suit, rank, category, subType, desc: "test" };
+  }
+
+  // 1. Đầy máu (hp === maxHp) -> không kích hoạt khi kết thúc lượt (không dư bài lẫn dư bài)
+  {
+    const sFullNoDiscard = setupPhongDuyenState({ hp: 4, hand: [suitedCard("KT_KEEP", "Heart", 2)] });
+    assert.equal(handleEndTurn(sFullNoDiscard, 1).success, true);
+    assert.notEqual(sFullNoDiscard.phase, "AWAIT_PHONG_DUYEN");
+    assert.equal(sFullNoDiscard.pendingPhongDuyen, undefined);
+    assert.equal(sFullNoDiscard.turnSeat, 2);
+
+    const sFullWithDiscard = setupPhongDuyenState({
+      hp: 4,
+      hand: [1, 2, 3, 4, 5].map((n) => suitedCard(`KT_FULL_${n}`, "Spade", n)),
+    });
+    assert.equal(handleEndTurn(sFullWithDiscard, 1).success, true);
+    assert.equal(sFullWithDiscard.phase, "DISCARD");
+    assert.equal(handleDiscardCards(sFullWithDiscard, 1, ["KT_FULL_1"]).success, true);
+    assert.notEqual(sFullWithDiscard.phase, "AWAIT_PHONG_DUYEN");
+    assert.equal(sFullWithDiscard.turnSeat, 2);
+  }
+
+  // 2. Mất máu -> lật 6 lá trên cùng, từ chối chọn trùng trong BẤT KỲ cặp cùng màu nào (4 màu) và cho phép chọn tối đa 4 lá khác màu
+  {
+    const top6RedWhite = [
+      suitedCard("PD_D2", "Diamond", 3), // top 6th
+      suitedCard("PD_H2", "Heart", 4),
+      suitedCard("PD_S1", "Spade", 9, "Đào S1", CARD_SUBTYPES.PEACH, CARD_CATEGORIES.BASIC),
+      suitedCard("PD_C1", "Club", 8),
+      suitedCard("PD_D1", "Diamond", 10),
+      suitedCard("PD_H1", "Heart", 11, "Hồng H1", CARD_SUBTYPES.WU_ZHONG, CARD_CATEGORIES.INSTANT_SCROLL), // top 1st
+    ];
+    const s = setupPhongDuyenState({
+      hp: 2,
+      deckCards: [
+        suitedCard("DECK_B1", "Club", 1),
+        suitedCard("DECK_B2", "Spade", 2),
+        suitedCard("DECK_B3", "Heart", 3),
+        suitedCard("DECK_B4", "Diamond", 4),
+        ...top6RedWhite,
+      ],
+      discardCards: [],
+      hand: [],
+    });
+
+    assert.equal(handleEndTurn(s, 1).success, true);
+    assert.equal(s.phase, "AWAIT_PHONG_DUYEN");
+    assert.equal(s.waitingTargetSeat, 1);
+    assert.equal(s.waitingReactionType, "PHONG_DUYEN");
+    assert.equal(s.pendingPhongDuyen.cards.length, 6);
+
+    const viewSelf = sanitizeGameStateForClient(s, 1);
+    const viewOther = sanitizeGameStateForClient(s, 2);
+    assert.equal(viewSelf.pendingPhongDuyen.casterSeat, 1);
+    assert.equal(viewSelf.pendingPhongDuyen.cards.length, 6);
+    assert.equal(viewOther.pendingPhongDuyen.cards.length, 6);
+
+    // Không được chọn 2 lá Đỏ (Heart + Heart) hay 2 lá Trắng (Diamond + Diamond)
+    assert.ok(handleRespondAction(s, 1, true, null, null, ["PD_H1", "PD_H2"]).error);
+    assert.ok(handleRespondAction(s, 1, true, null, null, ["PD_D1", "PD_D2"]).error);
+    assert.equal(s.phase, "AWAIT_PHONG_DUYEN");
+
+    // Chọn đủ 4 lá thuộc 4 màu (Heart Đỏ, Diamond Trắng, Club Vàng, Spade Đen) -> thành công!
+    const ok = handleRespondAction(s, 1, true, null, null, ["PD_H1", "PD_D1", "PD_C1", "PD_S1"]);
+    assert.equal(ok.success, true);
+    assert.equal(s.pendingPhongDuyen, undefined);
+    const kt = s.players.find((p) => p.seat === 1);
+    assert.deepEqual(kt.hand.map((c) => c.id).sort(), ["PD_C1", "PD_D1", "PD_H1", "PD_S1"].sort());
+    assert.equal(s._discard.some((c) => c.id === "PD_H2"), true);
+    assert.equal(s._discard.some((c) => c.id === "PD_D2"), true);
+    assert.equal(s.actionHistory.some((a) => a.type === "PHONG_DUYEN_TRIGGERED" && a.cards?.length === 4), true);
+    assert.equal(s.turnSeat, 2);
+  }
+
+  // 3. Từ chối trùng màu cho Club (Vàng) và Spade (Đen) + từ chối nhận (0 lá -> tất cả vào discard)
+  {
+    const top6YellowBlack = [
+      suitedCard("PD2_S2", "Spade", 2),
+      suitedCard("PD2_C2", "Club", 3),
+      suitedCard("PD2_H1", "Heart", 5),
+      suitedCard("PD2_D1", "Diamond", 6),
+      suitedCard("PD2_C1", "Club", 9),
+      suitedCard("PD2_S1", "Spade", 10),
+    ];
+    const s = setupPhongDuyenState({
+      hp: 3,
+      deckCards: [
+        suitedCard("PD2_B1", "Heart", 1),
+        suitedCard("PD2_B2", "Diamond", 2),
+        suitedCard("PD2_B3", "Club", 3),
+        suitedCard("PD2_B4", "Spade", 4),
+        ...top6YellowBlack,
+      ],
+      discardCards: [],
+      hand: [],
+    });
+
+    assert.equal(handleEndTurn(s, 1).success, true);
+    assert.equal(s.phase, "AWAIT_PHONG_DUYEN");
+    assert.ok(handleRespondAction(s, 1, true, null, null, ["PD2_C1", "PD2_C2"]).error);
+    assert.ok(handleRespondAction(s, 1, true, null, null, ["PD2_S1", "PD2_S2"]).error);
+
+    const declined = handleRespondAction(s, 1, false, null, null, []);
+    assert.equal(declined.success, true);
+    const kt = s.players.find((p) => p.seat === 1);
+    assert.equal(kt.hand.length, 0);
+    assert.equal(s._discard.length, 6);
+    assert.equal(s.actionHistory.some((a) => a.type === "PHONG_DUYEN_DECLINED"), true);
+    assert.equal(s.turnSeat, 2);
+  }
+
+  // 4. Sau DISCARD + bài úp còn < 6 lá (tự xào lại discard để đủ 6 lá) + snapshot hydrate mid-AWAIT_PHONG_DUYEN
+  {
+    const s = setupPhongDuyenState({
+      hp: 1,
+      hand: [1, 2].map((n) => suitedCard(`KT_EXCESS_${n}`, "Heart", n)),
+      deckCards: [suitedCard("D_A", "Heart", 7), suitedCard("D_B", "Diamond", 8)],
+      discardCards: [
+        suitedCard("DIS_1", "Club", 4),
+        suitedCard("DIS_2", "Spade", 5),
+        suitedCard("DIS_3", "Heart", 6),
+        suitedCard("DIS_4", "Diamond", 9),
+      ],
+    });
+
+    assert.equal(handleEndTurn(s, 1).success, true);
+    assert.equal(s.phase, "DISCARD");
+    assert.equal(handleDiscardCards(s, 1, ["KT_EXCESS_1"]).success, true);
+    assert.equal(s.phase, "AWAIT_PHONG_DUYEN");
+    // 2 lá deck + (1 lá vừa bỏ + 4 lá discard = 5) -> đủ 6 lá lật lên, còn lại 1 lá trong deck
+    assert.equal(s.pendingPhongDuyen.cards.length, 6);
+
+    const snapshot = JSON.parse(JSON.stringify(s));
+    const rehydrated = hydrateGameState(snapshot);
+    assert.equal(rehydrated.phase, "AWAIT_PHONG_DUYEN");
+    assert.equal(rehydrated.pendingPhongDuyen.casterSeat, 1);
+    assert.equal(rehydrated.pendingPhongDuyen.cards.length, 6);
+    assert.equal(handleRespondAction(rehydrated, 1, true, null, null, [rehydrated.pendingPhongDuyen.cards[0].id]).success, true);
+    assert.equal(rehydrated.turnSeat, 2);
+  }
+
+  // 5. AI & Fallback tự động lấy tối đa 4 lá thuộc 4 màu (ưu tiên giá trị cao nhất mỗi màu)
+  {
+    const aiDeck = [
+      suitedCard("AI_D_LOW", "Diamond", 2),
+      suitedCard("AI_H_LOW", "Heart", 3),
+      suitedCard("AI_S_BEST", "Spade", 9, "Đào Đen", CARD_SUBTYPES.PEACH, CARD_CATEGORIES.BASIC),
+      suitedCard("AI_C_BEST", "Club", 11, "Vô Trung", CARD_SUBTYPES.WU_ZHONG, CARD_CATEGORIES.INSTANT_SCROLL),
+      suitedCard("AI_D_BEST", "Diamond", 12, "Né Trắng", CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC),
+      suitedCard("AI_H_BEST", "Heart", 13, "Trảm Đỏ", CARD_SUBTYPES.SLASH, CARD_CATEGORIES.BASIC),
+    ];
+
+    const sAi = setupPhongDuyenState({ hp: 2, deckCards: [...aiDeck], discardCards: [], hand: [] });
+    sAi.players[0].isAI = true;
+    assert.equal(handleEndTurn(sAi, 1).success, true);
+    assert.equal(sAi.phase, "AWAIT_PHONG_DUYEN");
+    assert.equal(handleAIReaction(sAi, 1).success, true);
+    assert.deepEqual(
+      sAi.players[0].hand.map((c) => c.id).sort(),
+      ["AI_C_BEST", "AI_D_BEST", "AI_H_BEST", "AI_S_BEST"].sort()
+    );
+    assert.equal(sAi.turnSeat, 2);
+
+    const sFallback = setupPhongDuyenState({
+      hp: 2,
+      deckCards: aiDeck.map((c) => ({ ...c, id: `FB_${c.id}` })),
+      discardCards: [],
+      hand: [],
+    });
+    assert.equal(handleEndTurn(sFallback, 1).success, true);
+    assert.equal(sFallback.phase, "AWAIT_PHONG_DUYEN");
+    const fbRes = executeFallbackReactionForSeat(sFallback, 1, sFallback.players[0]);
+    assert.equal(fbRes.success, true);
+    assert.equal(sFallback.players[0].hand.length, 4);
+    assert.equal(sFallback.turnSeat, 2);
+  }
+}
+
+// Nguyễn Siêu (HERO_28) — Liệt Chiến:
+// "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu. Nếu không thắng, rút 1 lá."
+{
+  assert.equal(
+    SKILLS.LIET_CHIEN.description,
+    "Khi tham gia vào lá Huyết Chiến, nếu bạn là người chiến thắng, hồi 1 Máu. Nếu không thắng, rút 1 lá."
+  );
+
+  function setupLietChienState({ seat = 1, hp = 4, turnSeat = 1 } = {}) {
+    const s = freshState();
+    s.turnSeat = turnSeat;
+    const ns = s.players.find((p) => p.seat === seat);
+    ns.heroId = "HERO_28";
+    ns.generalName = "Nguyễn Siêu";
+    ns.skills = ["LIET_CHIEN", "TAY_PHU"];
+    ns.maxHp = 4;
+    ns.hp = hp;
+    return s;
+  }
+
+  // 1a. Thắng Huyết Chiến khi đang mất máu -> hồi 1 Máu, KHÔNG rút thêm bài
+  {
+    const s = setupLietChienState({ seat: 1, hp: 2, turnSeat: 1 });
+    const ns = s.players.find((p) => p.seat === 1);
+    const foe = s.players.find((p) => p.seat === 2);
+    ns.hand = [card("LC_DUEL_WIN", "Huyết Chiến", CARD_SUBTYPES.BLOOD_BATTLE, CARD_CATEGORIES.INSTANT_SCROLL)];
+    foe.hand = [];
+    s._deck.push(card("LC_NOT_DRAWN_WIN", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC));
+
+    assert.equal(handlePlayCard(s, 1, "LC_DUEL_WIN", 2).success, true);
+    assert.equal(s.phase, "AWAIT_DUEL");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(ns.hp, 3);
+    assert.equal(ns.hand.length, 0);
+    assert.equal(foe.hp, 3);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_HEAL" && a.casterSeat === 1), true);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_DRAW"), false);
+  }
+
+  // 1b. Thắng Huyết Chiến khi đang đầy máu -> giữ 4/4 Máu, KHÔNG rút bài
+  {
+    const s = setupLietChienState({ seat: 1, hp: 4, turnSeat: 1 });
+    const ns = s.players.find((p) => p.seat === 1);
+    ns.hand = [card("LC_DUEL_FULL", "Huyết Chiến", CARD_SUBTYPES.BLOOD_BATTLE, CARD_CATEGORIES.INSTANT_SCROLL)];
+    assert.equal(handlePlayCard(s, 1, "LC_DUEL_FULL", 2).success, true);
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(ns.hp, 4);
+    assert.equal(ns.hand.length, 0);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_DRAW"), false);
+  }
+
+  // 2. Bị Huyết Chiến và thua (không thắng) -> rút 1 lá bài và mất 1 Máu (không hồi)
+  {
+    const s = setupLietChienState({ seat: 2, hp: 3, turnSeat: 1 });
+    const foe = s.players.find((p) => p.seat === 1);
+    const ns = s.players.find((p) => p.seat === 2);
+    foe.hand = [card("LC_FOE_DUEL", "Huyết Chiến", CARD_SUBTYPES.BLOOD_BATTLE, CARD_CATEGORIES.INSTANT_SCROLL)];
+    ns.hand = [];
+    s._deck.push(card("LC_LOSE_DRAW_CARD", "Né", CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC));
+
+    assert.equal(handlePlayCard(s, 1, "LC_FOE_DUEL", 2).success, true);
+    assert.equal(s.phase, "AWAIT_DUEL");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(ns.hp, 2);
+    assert.deepEqual(ns.hand.map((c) => c.id), ["LC_LOSE_DRAW_CARD"]);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_DRAW" && a.casterSeat === 2), true);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_HEAL"), false);
+  }
+
+  // 3. Chủ động dùng Tây Phu (Huyết Chiến) nhưng thua -> vẫn tính không thắng và rút 1 lá bài
+  {
+    const s = setupLietChienState({ seat: 1, hp: 3, turnSeat: 1 });
+    const ns = s.players.find((p) => p.seat === 1);
+    const foe = s.players.find((p) => p.seat === 2);
+    ns.hand = [
+      card("TP_COST_1", "Né", CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC),
+      card("TP_COST_2", "Bánh Chưng", CARD_SUBTYPES.PEACH, CARD_CATEGORIES.BASIC),
+    ];
+    foe.hand = [card("FOE_SLASH_COUNTER", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC)];
+    s._deck.push(card("LC_TAY_PHU_LOSE_DRAW", "Vô Trung Sinh Hữu", CARD_SUBTYPES.EX_NIHILO, CARD_CATEGORIES.INSTANT_SCROLL));
+
+    assert.equal(handleUseSkill(s, 1, "Tây Phu", 2, "TP_COST_1|TP_COST_2").success, true);
+    assert.equal(s.phase, "AWAIT_DUEL");
+    assert.equal(s.waitingTargetSeat, 2);
+    assert.equal(handleRespondAction(s, 2, true, "FOE_SLASH_COUNTER").success, true);
+    assert.equal(s.waitingTargetSeat, 1);
+    assert.equal(handleRespondAction(s, 1, false, null).success, true);
+    assert.equal(ns.hp, 2);
+    assert.deepEqual(ns.hand.map((c) => c.id), ["LC_TAY_PHU_LOSE_DRAW"]);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_DRAW" && a.casterSeat === 1), true);
+  }
+
+  // 4. Đang còn 1 Máu mà thua Huyết Chiến -> rút 1 lá trước khi vào Cận Tử (có thể bốc trúng Bánh Chưng để tự cứu)
+  {
+    const s = setupLietChienState({ seat: 2, hp: 1, turnSeat: 1 });
+    const foe = s.players.find((p) => p.seat === 1);
+    const ns = s.players.find((p) => p.seat === 2);
+    foe.hand = [card("LC_NEAR_DEATH_DUEL", "Huyết Chiến", CARD_SUBTYPES.BLOOD_BATTLE, CARD_CATEGORIES.INSTANT_SCROLL)];
+    ns.hand = [];
+    s._deck.push(card("LC_CLUTCH_PEACH", "Bánh Chưng", CARD_SUBTYPES.PEACH, CARD_CATEGORIES.BASIC));
+
+    assert.equal(handlePlayCard(s, 1, "LC_NEAR_DEATH_DUEL", 2).success, true);
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(ns.hp, 0);
+    assert.equal(s.phase, "AWAIT_NEAR_DEATH");
+    assert.deepEqual(ns.hand.map((c) => c.id), ["LC_CLUTCH_PEACH"]);
+    assert.equal(s.actionHistory.some((a) => a.type === "LIET_CHIEN_DRAW" && a.casterSeat === 2), true);
+  }
+}
+
+// Kiều Thuận (HERO_27) — Hồi Hồ:
+// "Nếu trong lượt của mình bạn không sử dụng lá Trảm nào, sát thương đầu tiên bạn nhận cho tới lượt kế tiếp của bạn được giảm đi 1 điểm."
+{
+  function setupHoiHoState({ seat = 1, hp = 4, turnSeat = 1 } = {}) {
+    const s = freshState();
+    s.turnSeat = turnSeat;
+    const kt = s.players.find((p) => p.seat === seat);
+    kt.heroId = "HERO_27";
+    kt.generalName = "Kiều Thuận";
+    kt.skills = ["HOI_HO", "PHONG_DUYEN"];
+    kt.maxHp = 4;
+    kt.hp = hp;
+    kt.usedSlashInOwnTurn = false;
+    kt.hoiHoShieldActive = false;
+    return s;
+  }
+
+  // 1. Dùng Trảm trong lượt của mình (dù bị Đỡ) -> kết thúc lượt KHÔNG được kích hoạt Hồi Hồ
+  {
+    const s = setupHoiHoState({ seat: 1, hp: 4, turnSeat: 1 });
+    const kt = s.players.find((p) => p.seat === 1);
+    const foe = s.players.find((p) => p.seat === 2);
+    kt.hand = [card("KT_SLASH", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC)];
+    foe.hand = [card("FOE_DODGE", "Đỡ", CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC)];
+
+    assert.equal(handlePlayCard(s, 1, "KT_SLASH", 2).success, true);
+    assert.equal(kt.usedSlashInOwnTurn, true);
+    assert.equal(handleRespondAction(s, 2, true, "FOE_DODGE").success, true);
+    assert.equal(handleEndTurn(s, 1).success, true);
+    assert.equal(s.turnSeat, 2);
+    assert.equal(kt.hoiHoShieldActive, false);
+
+    applyDamageToPlayer(s, 1, 2, "Trảm Hỏa", "FIRE", false, { attackerSeat: 2 });
+    assert.equal(kt.hp, 2, "Used Trảm in own turn -> Hồi Hồ must NOT reduce damage");
+    assert.equal(s.actionHistory.some((a) => a.type === "HOI_HO_REDUCED"), false);
+  }
+
+  // 2. KHÔNG dùng Trảm trong lượt -> sát thương đầu tiên giảm 1, sát thương thứ 2 giữ nguyên
+  {
+    const s = setupHoiHoState({ seat: 1, hp: 4, turnSeat: 1 });
+    const kt = s.players.find((p) => p.seat === 1);
+    assert.equal(handleEndTurn(s, 1).success, true);
+    assert.equal(s.turnSeat, 2);
+    assert.equal(kt.hoiHoShieldActive, true);
+
+    const snap = hydrateGameState(JSON.parse(JSON.stringify(s)));
+    const snapKt = snap.players.find((p) => p.seat === 1);
+    assert.equal(snapKt.hoiHoShieldActive, true);
+
+    applyDamageToPlayer(snap, 1, 2, "Huyết Chiến", "NORMAL", false, { attackerSeat: 2 });
+    assert.equal(snapKt.hp, 3, "First damage reduced from 2 to 1 by Hồi Hồ");
+    assert.equal(snapKt.hoiHoShieldActive, false);
+    assert.equal(snap.actionHistory.some((a) => a.type === "HOI_HO_REDUCED" && a.targetSeat === 1), true);
+
+    applyDamageToPlayer(snap, 1, 2, "Sát thương thứ 2", "NORMAL", false, { attackerSeat: 3 });
+    assert.equal(snapKt.hp, 1, "Second damage before next turn must NOT be reduced");
+  }
+
+  // 3. Hồi Hồ hết hạn khi bước vào lượt kế tiếp của chính Kiều Thuận
+  {
+    const s = setupHoiHoState({ seat: 1, hp: 4, turnSeat: 1 });
+    const kt = s.players.find((p) => p.seat === 1);
+    for (const seat of [1, 2, 3, 4]) {
+      const turnRes = handleEndTurn(s, seat);
+      assert.equal(turnRes.success, true);
+      if (seat === 1) assert.equal(kt.hoiHoShieldActive, true);
+    }
+    assert.equal(s.turnSeat, 1);
+    assert.equal(kt.hoiHoShieldActive, false, "Hồi Hồ expires once Kiều Thuận's next turn starts");
+    assert.equal(kt.usedSlashInOwnTurn, false);
+  }
 }
 
 console.log("2v2 regression tests: PASS");

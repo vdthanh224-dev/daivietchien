@@ -6,6 +6,7 @@ signal card_selected_state_changed(card_ui: Control, is_selected: bool)
 signal card_drag_started(card_ui: Control, global_pos: Vector2)
 signal card_drag_moved(card_ui: Control, global_pos: Vector2)
 signal card_drag_released(card_ui: Control, global_pos: Vector2)
+signal card_drag_canceled(card_ui: Control)
 signal card_hold_inspect(card_ui: Control, active: bool)
 
 const CardResourceScript = preload("res://scripts/resources/card_resource.gd")
@@ -23,6 +24,7 @@ const CardDatabaseScript = preload("res://scripts/resources/card_database.gd")
 @onready var click_button: Button = $ClickButton
 
 var is_selected: bool = false
+var lift_on_interaction := true
 var is_hovered: bool = false
 var original_y: float = 0.0
 var tween: Tween
@@ -141,10 +143,11 @@ func update_card(data: Resource) -> void:
 		return
 
 	var rank_str = data.get_rank_string()
-	# The card background already communicates the suit color; show only its point value.
-	suit_rank_lbl.text = rank_str
-	suit_rank_lbl.custom_minimum_size = Vector2(18, 0)
-	suit_rank_lbl.add_theme_font_size_override("font_size", 11)
+	var suit_name: String = data.get_suit_name()
+	var badge: String = {"Đỏ": "●", "Trắng": "□", "Vàng": "△", "Đen": "◆"}.get(suit_name, "")
+	suit_rank_lbl.text = ("%s %s" % [badge, rank_str]).strip_edges()
+	suit_rank_lbl.custom_minimum_size = Vector2(30, 0)
+	suit_rank_lbl.add_theme_font_size_override("font_size", 15)
 
 	_apply_card_theme(data)
 
@@ -152,12 +155,10 @@ func update_card(data: Resource) -> void:
 	cat_lbl.clip_text = false
 	cat_lbl.add_theme_font_size_override("font_size", 10)
 	name_lbl.text = data.card_name
-	var base_card_font: int = 12
-	if data.card_name.length() >= 14:
-		base_card_font = 9
-	elif data.card_name.length() >= 10:
-		base_card_font = 10
-	name_lbl.add_theme_font_size_override("font_size", base_card_font)
+	var font := name_lbl.get_theme_font("font")
+	var long_name := font.get_string_size(data.card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 98
+	name_lbl.add_theme_font_size_override("font_size", 13 if long_name else 16)
+	name_lbl.custom_minimum_size.y = ceilf(font.get_height(13)) * 2 if long_name else ceilf(font.get_height(16))
 
 	# Tải hình minh họa lá bài (Artwork)
 	if artwork_rect:
@@ -172,7 +173,7 @@ func update_card(data: Resource) -> void:
 
 	if click_button:
 		var d_text = data.description if "description" in data and data.description != "" else data.card_name
-		var full_suit_text = rank_str
+		var full_suit_text = ("%s %s" % [suit_name, rank_str]).strip_edges()
 		click_button.tooltip_text = "[%s] %s\n%s" % [full_suit_text, data.card_name, d_text]
 
 func _apply_card_theme(data: Resource) -> void:
@@ -262,6 +263,17 @@ func _on_card_mouse_exited() -> void:
 		_animate_elevation(0.0, Vector2(1.0, 1.0))
 
 func _on_click_button_gui_input(event: InputEvent) -> void:
+	if event.is_canceled() and _press_active:
+		_press_active = false
+		_hold_token += 1
+		_suppress_next_press = true
+		if _is_hold_inspecting:
+			_is_hold_inspecting = false
+			card_hold_inspect.emit(self, false)
+		if _is_dragging_card:
+			_is_dragging_card = false
+			card_drag_canceled.emit(self)
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_start_pointer_interaction(event.global_position)
@@ -270,12 +282,13 @@ func _on_click_button_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _press_active:
 		_update_pointer_interaction(event.global_position)
 	elif event is InputEventScreenTouch and event.index == 0:
+		var gpos: Vector2 = click_button.get_global_transform() * event.position
 		if event.pressed:
-			_start_pointer_interaction(event.position)
+			_start_pointer_interaction(gpos)
 		else:
-			_end_pointer_interaction(event.position)
+			_end_pointer_interaction(gpos)
 	elif event is InputEventScreenDrag and _press_active and event.index == 0:
-		_update_pointer_interaction(event.position)
+		_update_pointer_interaction(click_button.get_global_transform() * event.position)
 
 func _start_pointer_interaction(gpos: Vector2) -> void:
 	_press_active = true
@@ -365,6 +378,8 @@ func set_equipped_badge(visible: bool) -> void:
 		equipped_badge.visible = visible
 
 func _animate_elevation(target_y: float, target_scale: Vector2) -> void:
+	if not lift_on_interaction:
+		return
 	if tween and tween.is_valid():
 		tween.kill()
 	tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

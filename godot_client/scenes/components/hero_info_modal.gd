@@ -24,14 +24,14 @@ signal closed()
 @onready var status_badges_container: HBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/StatsPanel/Margin/VBox/StatusRow
 
 # Right Column (Skills & Equipment)
-@onready var skills_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsSection/Scroll/SkillsList
-@onready var skills_scroll: ScrollContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsSection/Scroll
-@onready var eq_weapon_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotWeapon/Margin/RichText
-@onready var eq_armor_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotArmor/Margin/RichText
-@onready var eq_off_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotOffHorse/Margin/RichText
-@onready var eq_def_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotDefHorse/Margin/RichText
-@onready var eq_treasure_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotTreasure/Margin/RichText
-@onready var judgment_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/JudgmentSection/JudgmentList
+@onready var skills_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsPage/SkillsList
+@onready var skills_scroll: ScrollContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsPage
+@onready var eq_weapon_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotWeapon/Margin/RichText
+@onready var eq_armor_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotArmor/Margin/RichText
+@onready var eq_off_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotOffHorse/Margin/RichText
+@onready var eq_def_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotDefHorse/Margin/RichText
+@onready var eq_treasure_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotTreasure/Margin/RichText
+@onready var judgment_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/JudgmentSection/JudgmentList
 
 @onready var close_modal_btn: Button = $Dim/Box/Margin/VBox/FooterHBox/CloseModalBtn
 
@@ -39,13 +39,34 @@ const BG_DRAGON_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_green.pn
 const BG_PHOENIX_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_red.png")
 
 var is_animating := false
-var skill_touch_active := false
-var skill_touch_dragging := false
-var skill_touch_last_y := 0.0
-var skill_touch_start_y := 0.0
+@onready var pages: TabContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol
+@onready var loadout_scroll: ScrollContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage
+var swipe_index := -1
+var swipe_origin_y := 0.0
+var initial_scroll := 0
+var swipe_view: ScrollContainer
 
 func _ready() -> void:
 	visible = false
+	pages.set_tab_title(0, "Kỹ năng")
+	pages.set_tab_title(1, "Trang bị và phán xét")
+	var bar := pages.get_tab_bar()
+	bar.add_theme_font_size_override("font_size", 20)
+	for state in ["tab_selected", "tab_unselected", "tab_hovered"]:
+		var tab_style := bar.get_theme_stylebox(state).duplicate() as StyleBox
+		tab_style.content_margin_top = 10
+		tab_style.content_margin_bottom = 10
+		bar.add_theme_stylebox_override(state, tab_style)
+	var page_style := pages.get_theme_stylebox("panel").duplicate() as StyleBox
+	page_style.content_margin_top = 14
+	page_style.content_margin_left = 14
+	page_style.content_margin_right = 12
+	page_style.content_margin_bottom = 12
+	pages.add_theme_stylebox_override("panel", page_style)
+	pages.tab_changed.connect(func(_tab: int): swipe_index = -1)
+	visibility_changed.connect(func(): swipe_index = -1)
+	resized.connect(_fit_panel)
+	_fit_panel()
 	if is_instance_valid(skills_scroll):
 		skills_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		skills_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -62,28 +83,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		close_modal()
 
+func _fit_panel() -> void:
+	modal_box.custom_minimum_size = Vector2(minf(1120, size.x * 0.94), minf(620, size.y * 0.91))
+
 func _input(event: InputEvent) -> void:
-	# Handle finger drags at the modal level because skill cards contain labels
-	# that can otherwise consume the touch before ScrollContainer sees it.
-	if not visible or not is_instance_valid(skills_scroll):
+	if not is_visible_in_tree():
 		return
+	var page := skills_scroll if pages.current_tab == 0 else loadout_scroll
 	if event is InputEventScreenTouch:
-		if event.pressed and skills_scroll.get_global_rect().has_point(event.position):
-			skill_touch_active = true
-			skill_touch_dragging = false
-			skill_touch_start_y = event.position.y
-			skill_touch_last_y = event.position.y
-		elif not event.pressed and skill_touch_active:
-			skill_touch_active = false
-			skill_touch_dragging = false
-	elif event is InputEventScreenDrag and skill_touch_active:
-		var delta_y: float = event.position.y - skill_touch_last_y
-		skill_touch_last_y = event.position.y
-		if absf(event.position.y - skill_touch_start_y) > 8.0:
-			skill_touch_dragging = true
-		if skill_touch_dragging and absf(delta_y) >= 0.5:
-			skills_scroll.scroll_vertical = maxi(0, int(skills_scroll.scroll_vertical - delta_y))
+		if event.pressed and swipe_index == -1 and page.get_global_rect().has_point(event.position):
+			swipe_index = event.index
+			swipe_view = page
+			swipe_origin_y = event.position.y
+			initial_scroll = page.scroll_vertical
 			get_viewport().set_input_as_handled()
+		elif not event.pressed and event.index == swipe_index:
+			swipe_index = -1
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == swipe_index and swipe_view == page:
+		page.scroll_vertical = initial_scroll + roundi(swipe_origin_y - event.position.y)
+		get_viewport().set_input_as_handled()
 
 func _on_dark_mask_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -188,16 +207,22 @@ func display_general(g: Dictionary, my_seat: int = 1) -> void:
 	if is_instance_valid(card_background):
 		card_background.texture = BG_DRAGON_TEX if is_dragon else BG_PHOENIX_TEX
 
-	# Hero Portrait (Prioritize transparent cutout)
+	# Hero Portrait (Ưu tiên trang phục đã trang bị -> bản tách nền trong suốt)
+	var skin_id := str(g.get("skin_id", g.get("skinId", "default"))).strip_edges()
 	var trans_path = "res://assets/heroes_transparent/" + slug + ".png"
 	var standard_path = "res://assets/ui/" + slug + ".png"
 	if is_instance_valid(hero_portrait):
-		if ResourceLoader.exists(trans_path):
+		var skin_tex: Texture2D = null
+		if skin_id != "" and skin_id != "default" and hero_db and hero_db.has_method("get_skin_texture"):
+			skin_tex = hero_db.get_skin_texture(hero_id, skin_id)
+		if skin_tex:
+			hero_portrait.texture = skin_tex
+		elif ResourceLoader.exists(trans_path):
 			hero_portrait.texture = load(trans_path)
 		elif ResourceLoader.exists(standard_path):
 			hero_portrait.texture = load(standard_path)
-		elif hero_db and hero_db.has_method("get_avatar_texture"):
-			hero_portrait.texture = hero_db.get_avatar_texture("")
+		elif hero_db and hero_db.has_method("get_avatar_texture_for_skin"):
+			hero_portrait.texture = hero_db.get_avatar_texture_for_skin("", hero_id, "default")
 
 	# Dynasty & Hero Name
 	if is_instance_valid(dynasty_label):
@@ -217,6 +242,9 @@ func display_general(g: Dictionary, my_seat: int = 1) -> void:
 	_update_status_badges(is_alive, current_hp, max_hp, is_chained)
 
 	# 3. Right Column: Skills
+	pages.current_tab = 0
+	skills_scroll.scroll_vertical = 0
+	loadout_scroll.scroll_vertical = 0
 	_populate_skills(hero_id, g)
 
 	# 4. Right Column: Equipment
@@ -337,126 +365,39 @@ func _populate_skills(hero_id: int, g: Dictionary) -> void:
 			continue
 		var s_name = str(skill.get("name", "Kỹ năng"))
 		var s_desc = str(skill.get("desc", ""))
-		var s_type = _determine_skill_type(s_name, s_desc, skill)
+		var s_type := str(skill.get("type", "")).strip_edges()
 
 		var card = _create_skill_card_ui(s_name, s_desc, s_type)
 		skills_container.add_child(card)
 
-func _determine_skill_type(s_name: String, s_desc: String, skill: Dictionary) -> String:
-	if skill.has("type") and str(skill.get("type", "")).strip_edges() != "":
-		return str(skill.get("type")).to_upper()
-	var lower = (s_name + " " + s_desc).to_lower()
-	if "bật:" in lower or "trong giai đoạn" in lower or "một lần mỗi lượt" in lower or "có thể dùng" in lower or "chủ động" in lower:
-		return "CHỦ ĐỘNG"
-	elif "khóa:" in lower or "vô hiệu hóa" in lower or "miễn nhiễm" in lower:
-		return "KHÓA / MIỄN"
-	elif "khi rơi vào" in lower or "khi mất máu" in lower or "khi bị" in lower or "sau khi" in lower or "khi dùng trảm" in lower:
-		return "PHẢN ỨNG / BỊ ĐỘNG"
-	return "BỊ ĐỘNG"
-
 func _create_skill_card_ui(s_name: String, s_desc: String, s_type: String) -> Control:
-	var panel = PanelContainer.new()
-	panel.size_flags_horizontal = SIZE_EXPAND_FILL
-
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.065, 0.09, 0.15, 0.95)
-	style.border_color = Color(0.85, 0.72, 0.32, 0.6)
-	style.border_width_left = 2
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_right = 8
-	style.corner_radius_bottom_left = 8
-	style.content_margin_left = 8
-	style.content_margin_top = 6
-	style.content_margin_right = 8
-	style.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", style)
-
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	panel.add_child(vbox)
-
-	# Header: Type Tag + Skill Name
-	var header = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
-	vbox.add_child(header)
-
-	var tag_panel = PanelContainer.new()
-	var tag_style = StyleBoxFlat.new()
-	var tag_text_color = Color(1, 1, 1)
-	match s_type:
-		"CHỦ ĐỘNG":
-			tag_style.bg_color = Color(0.08, 0.28, 0.45, 0.95)
-			tag_style.border_color = Color(0.3, 0.75, 1.0, 0.9)
-			tag_text_color = Color(0.7, 0.92, 1.0)
-		"KHÓA / MIỄN":
-			tag_style.bg_color = Color(0.32, 0.1, 0.4, 0.95)
-			tag_style.border_color = Color(0.85, 0.4, 0.95, 0.9)
-			tag_text_color = Color(0.95, 0.75, 1.0)
-		_:
-			tag_style.bg_color = Color(0.38, 0.24, 0.05, 0.95)
-			tag_style.border_color = Color(1.0, 0.78, 0.25, 0.9)
-			tag_text_color = Color(1.0, 0.92, 0.65)
-	tag_style.border_width_left = 1
-	tag_style.border_width_top = 1
-	tag_style.border_width_right = 1
-	tag_style.border_width_bottom = 1
-	tag_style.corner_radius_top_left = 6
-	tag_style.corner_radius_top_right = 6
-	tag_style.corner_radius_bottom_right = 6
-	tag_style.corner_radius_bottom_left = 6
-	tag_style.content_margin_left = 6
-	tag_style.content_margin_right = 6
-	tag_style.content_margin_top = 1
-	tag_style.content_margin_bottom = 1
-	tag_panel.add_theme_stylebox_override("panel", tag_style)
-
-	var tag_lbl = Label.new()
-	tag_lbl.text = s_type
-	tag_lbl.add_theme_font_size_override("font_size", 9)
-	tag_lbl.add_theme_color_override("font_color", tag_text_color)
-	tag_panel.add_child(tag_lbl)
-	header.add_child(tag_panel)
-
-	var name_lbl = Label.new()
-	name_lbl.text = s_name
-	name_lbl.add_theme_font_size_override("font_size", 13)
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45, 1.0))
-	header.add_child(name_lbl)
-
-	# Description RichTextLabel
-	var desc_lbl = RichTextLabel.new()
-	desc_lbl.bbcode_enabled = true
-	desc_lbl.text = _format_bbcode_keywords(s_desc)
-	desc_lbl.fit_content = true
-	desc_lbl.scroll_active = false
-	desc_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-	desc_lbl.add_theme_font_size_override("normal_font_size", 11)
-	desc_lbl.add_theme_color_override("default_color", Color(0.88, 0.91, 0.95, 1.0))
-	vbox.add_child(desc_lbl)
-
-	return panel
-
-func _format_bbcode_keywords(text: String) -> String:
-	var result = text
-	# Highlight Card Names
-	var card_keywords = ["Trảm", "Trảm - Hỏa", "Trảm - Lôi", "Trảm - Thủy", "Đỡ", "Hủ Rượu", "Bánh Chưng", "Đào", "Vô Trung Sinh Hữu", "Vườn Không Nhà Trống", "Mưa Tên Liên Châu", "Giặc Tới", "Diệu Kế Phá Mưu", "Xích Tâm Tỏa", "Thuận Thủ Khiên Dương", "Quá Hà Táp Kiều", "Lạc Bất Tư Thục"]
-	for kw in card_keywords:
-		result = result.replace("[%s]" % kw, "[b][color=#FFB74D][%s][/color][/b]" % kw)
-		result = result.replace("lá %s" % kw, "lá [b][color=#FFB74D]%s[/color][/b]" % kw)
-		result = result.replace("chiêu %s" % kw, "chiêu [b][color=#FFB74D]%s[/color][/b]" % kw)
-
-	# Highlight Game terms
-	result = result.replace("Máu", "[color=#EF5350][b]Máu[/b][/color]")
-	result = result.replace("sát thương", "[color=#EF5350][b]sát thương[/b][/color]")
-	result = result.replace("Cận Tử", "[color=#E53935][b]Cận Tử[/b][/color]")
-	result = result.replace("Phán xét", "[color=#FFD54F][b]Phán xét[/b][/color]")
-	result = result.replace("trang bị", "[color=#81D4FA][b]trang bị[/b][/color]")
-	result = result.replace("rút", "[color=#A5D6A7][b]rút[/b][/color]")
-	return result
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 6)
+	section.mouse_filter = MOUSE_FILTER_PASS
+	var heading := HBoxContainer.new()
+	section.add_child(heading)
+	var title := Label.new()
+	title.text = s_name
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color("#ffdf91"))
+	heading.add_child(title)
+	if not s_type.is_empty():
+		var kind := Label.new()
+		kind.text = s_type
+		kind.add_theme_font_size_override("font_size", 15)
+		kind.add_theme_color_override("font_color", Color("#b8d9e9"))
+		heading.add_child(kind)
+	var description := Label.new()
+	description.text = s_desc
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_font_size_override("font_size", 21)
+	description.add_theme_constant_override("line_spacing", 5)
+	description.add_theme_color_override("font_color", Color("#f0ede5"))
+	section.add_child(description)
+	section.add_child(HSeparator.new())
+	return section
 
 func _populate_equipments(g: Dictionary) -> void:
 	var w = str(g.get("equipped_weapon", ""))
@@ -486,7 +427,7 @@ func _format_slot(label: RichTextLabel, icon: String, slot_title: String, item_s
 		return
 	var clean: String = item_str.strip_edges()
 	if clean.is_empty() or clean == "(Chưa trang bị)":
-		label.text = "[b][color=#6E7D8F]%s %s:[/color][/b] [color=#525E6B](Trống)[/color]" % [icon, slot_title]
+		label.text = "[color=#cad4dd]%s %s · Trống[/color]" % [icon, slot_title]
 		return
 
 	var parts = clean.split(" ", false, 1)
@@ -601,11 +542,11 @@ func _populate_judgments(g: Dictionary) -> void:
 
 		var empty_lbl = RichTextLabel.new()
 		empty_lbl.bbcode_enabled = true
-		empty_lbl.text = "[b][color=#78909C]⚖️ Vùng Phán Xét:[/color][/b] [color=#90A4AE](Trống - Hiện danh tướng không bị cẩm nang phán xét nào tác động)[/color]\n[color=#546E7A]↳ Vùng phán xét là nơi lưu giữ cẩm nang trì hoãn: Đại Hồng Thủy, Cắt Lương, Trầm Ảo hoặc bẫy Bãi Cọc khi bị đặt vào.[/color]"
+		empty_lbl.text = "Chưa có lá phán xét trên tướng này."
 		empty_lbl.fit_content = true
 		empty_lbl.scroll_active = false
 		empty_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		empty_lbl.add_theme_font_size_override("normal_font_size", 10)
+		empty_lbl.add_theme_font_size_override("normal_font_size", 17)
 		empty_panel.add_child(empty_lbl)
 		judgment_container.add_child(empty_panel)
 		return
@@ -675,7 +616,7 @@ func _create_judgment_card_ui(key: String) -> Control:
 
 	var header_lbl = Label.new()
 	header_lbl.text = "⚠️ " + tag_title + " (ĐANG ĐẶT TRÊN TƯỚNG)"
-	header_lbl.add_theme_font_size_override("font_size", 11)
+	header_lbl.add_theme_font_size_override("font_size", 17)
 	header_lbl.add_theme_color_override("font_color", tag_text_col)
 	vbox.add_child(header_lbl)
 
@@ -685,7 +626,7 @@ func _create_judgment_card_ui(key: String) -> Control:
 	desc_lbl.fit_content = true
 	desc_lbl.scroll_active = false
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	desc_lbl.add_theme_font_size_override("normal_font_size", 10)
+	desc_lbl.add_theme_font_size_override("normal_font_size", 18)
 	vbox.add_child(desc_lbl)
 
 	return panel

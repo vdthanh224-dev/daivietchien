@@ -131,7 +131,7 @@ func _format_rank(value: Variant) -> String:
 
 func _ready() -> void:
 	# Bắt đầu phát nhạc nền chiến trận hào hùng
-	AudioManager.play_bgm("bgm_battle")
+	AudioManager.play_bgm("bgm_field")
 
 	# 1. Khởi tạo Tướng Lý Thường Kiệt (Người chơi - Góc dưới phải)
 	var my_tut_name = AuthManager.current_user_name if AuthManager and not AuthManager.current_user_name.is_empty() else "Bạn"
@@ -149,6 +149,7 @@ func _ready() -> void:
 	# 3. Kết nối các nút
 	start_tutorial_btn.pressed.connect(_on_close_health_spotlight)
 	action_btn.pressed.connect(_on_action_btn_clicked)
+	$TableTop/HistoryToggle.toggled.connect($TableTop/LogPanel.set_visible)
 	card_play_btn.pressed.connect(_on_card_play_btn_clicked)
 	end_turn_btn.pressed.connect(_on_end_turn_btn_clicked)
 	claim_reward_btn.pressed.connect(_on_claim_reward_clicked)
@@ -198,6 +199,23 @@ func _ready() -> void:
 	var cmd_args = OS.get_cmdline_user_args()
 	if cmd_args.is_empty():
 		cmd_args = OS.get_cmdline_args()
+	if "--test-tutorial-skill-quote" in cmd_args:
+		AudioManager.is_muted = false
+		AudioManager.voice_volume = 1.0
+		_start_step_4_5_skill()
+		player_avatar.skill_clicked.emit()
+		var stream := AudioManager.voice_player.stream
+		var passed: bool = stream and stream.resource_path.ends_with("/ly_thuong_kiet.ogg") and current_step == 41 and player_avatar.skill_banner.text == "TIẾN THOÁI"
+		AudioManager.stop_battle_voice()
+		AudioManager.stop_bgm()
+		await get_tree().create_timer(0.8).timeout
+		if passed:
+			print("[TEST PASS] Tutorial Tiến Thoái quote")
+			get_tree().quit(0)
+		else:
+			push_error("[TEST FAIL] Tutorial Tiến Thoái quote")
+			get_tree().quit(1)
+		return
 	if "--screenshot-reward" in cmd_args:
 		spotlight_overlay.visible = false
 		_show_reward_modal()
@@ -221,7 +239,12 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var img = get_viewport().get_texture().get_image()
-		img.save_png("res://tutorial_gameplay_screenshot.png")
+		var capture_dir := OS.get_environment("DVC_SCREENSHOT_DIR")
+		var capture_path := "res://tutorial_gameplay_screenshot.png" if capture_dir.is_empty() else capture_dir.path_join("tutorial_gameplay_screenshot.png")
+		if img.save_png(capture_path) != OK:
+			push_error("Không lưu được ảnh hướng dẫn: %s" % capture_path)
+			get_tree().quit(1)
+			return
 		print("[Screenshot] Đã lưu tutorial_gameplay_screenshot.png!")
 		get_tree().quit()
 	elif "--screenshot-target" in OS.get_cmdline_user_args():
@@ -555,8 +578,8 @@ func _handle_card_selected(c_ui: Control) -> void:
 
 	if current_step == 3:
 		if "Trảm" in c_ui.card_name:
-			banner_desc.text = "🎯 Hãy chạm chọn THỦ LĨNH SƠN TẶC trên bàn đấu làm mục tiêu tấn công!"
-			_show_arrow(boss_avatar.global_position + Vector2(-15, 115), "CHỌN MỤC TIÊU")
+			banner_desc.text = "Đã chọn Trảm."
+			_show_arrow(boss_avatar.global_position + Vector2(-15, 115), "Chạm Sơn Tặc")
 			card_play_btn.visible = true
 			card_play_btn.disabled = true
 			card_play_btn.text = "🎯 CHỌN MỤC TIÊU SƠN TẶC"
@@ -685,13 +708,14 @@ func _start_step_3_slash() -> void:
 	current_step = 3
 	boss_targeted = false
 	banner_title.text = "⚔️ GIAI ĐOẠN 2: RA BÀI (DÙNG TRẢM)"
-	banner_desc.text = "Hãy chạm chọn lá bài [TRẢM THƯỜNG] đang có trên tay!"
+	banner_desc.text = "Dùng Trảm tấn công Sơn Tặc."
 	action_btn.visible = false
 	card_play_btn.visible = false
 
-	if hand_container.get_child_count() > 0:
-		var first_card = hand_container.get_child(0)
-		_show_arrow(first_card.global_position + Vector2(-15, 80), "CHỌN TRẢM")
+	for card in hand_container.get_children():
+		if "Trảm" in card.card_name:
+			_show_arrow(card.global_position + Vector2(-15, 80), "Chạm lá Trảm")
+			break
 
 func _execute_slash() -> void:
 	boss_avatar.set_target_highlight(false)
@@ -701,7 +725,6 @@ func _execute_slash() -> void:
 	# Âm thanh: Voice "Trảm" + Tiếng vung kiếm chém + Tiếng sát thương trúng đích
 	AudioManager.play_voice("Trảm")
 	AudioManager.play_slash()
-	AudioManager.play_damage()
 
 	# Hiệu ứng bài bay lên giữa bàn
 	if selected_card_ui:
@@ -712,8 +735,13 @@ func _execute_slash() -> void:
 	_play_slash_effect(boss_avatar.global_position + Vector2(87, 119))
 
 	# Phản ứng mục tiêu (chớp đỏ + rung giật + số sát thương)
-	boss_avatar.play_damage_effect()
-	boss_avatar.spawn_damage_number(1)
+	var hit := create_tween()
+	hit.tween_interval(0.18)
+	hit.tween_callback(func():
+		AudioManager.play_damage()
+		boss_avatar.play_damage_effect()
+		boss_avatar.spawn_damage_number(1)
+	)
 
 	boss_hp -= 1
 	boss_avatar.update_hp(boss_hp, 3)
@@ -741,10 +769,11 @@ func _start_step_4_5_skill() -> void:
 		target_pos = Vector2(btn.global_position.x - 16, btn.global_position.y + btn.size.y * 0.5)
 	_show_arrow(target_pos, "BẤM TIẾN THOÁI")
 
+func _exit_tree() -> void:
+	AudioManager.stop_battle_voice()
+
 func _on_player_skill_clicked() -> void:
-	# Âm thanh: Voice "Tiến Thoái" + SFX Skill ngân vang
-	AudioManager.play_voice("Tiến Thoái")
-	AudioManager.play_skill()
+	player_avatar.show_skill_banner("TIẾN THOÁI", 2.0, true)
 
 	var count_tram = 0
 	var count_do = 0
@@ -1726,6 +1755,8 @@ func _show_center_card(c_name: String, source: String, c_rank: String = "1", c_s
 	showcase_card_slot.add_child(card_instance)
 	card_instance.setup_card_data("center_" + c_name, c_name, c_rank, c_suit, c_cat, _get_tutorial_card_description(c_name, c_desc))
 	if card_instance.click_button:
+		card_instance.click_button.disabled = true
+		card_instance.click_button.focus_mode = Control.FOCUS_NONE
 		card_instance.click_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# 3. Đặt nội dung biển hiệu

@@ -105,6 +105,7 @@ grow_vertical = 2
 color = Color(0.015, 0.025, 0.045, 0.85)
 
 [node name="Dim" type="CenterContainer" parent="."]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -159,7 +160,7 @@ theme_override_font_sizes/font_size = 13
 text = "🐉 PHE RỒNG • GHẾ 1 (BẠN)"
 
 [node name="CloseXBtn" type="Button" parent="Dim/Box/Margin/VBox/HeaderHBox"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(58, 52)
 layout_mode = 2
 focus_mode = 0
 theme_override_colors/font_color = Color(1, 0.9, 0.6, 1)
@@ -292,163 +293,162 @@ text = "🎴 Bài trên tay: 4 lá"
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="RightCol" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox"]
+[node name="RightCol" type="TabContainer" parent="Dim/Box/Margin/VBox/ContentHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+use_hidden_tabs_for_min_size = false
 
-[node name="SkillsSection" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol"]
+[node name="SkillsPage" type="ScrollContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol"]
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 4
-
-[node name="Title" type="Label" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsSection"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
-theme_override_font_sizes/font_size = 13
-text = "⚡ TUYỆT KỸ CHIẾN TRẬN"
-
-[node name="Scroll" type="ScrollContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsSection"]
-custom_minimum_size = Vector2(0, 124)
-layout_mode = 2
-size_flags_vertical = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
+scroll_deadzone = 8
 
-[node name="SkillsList" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsSection/Scroll"]
+[node name="SkillsList" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsPage"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 5
+theme_override_constants/separation = 14
 
-[node name="EquipSection" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol"]
+[node name="LoadoutPage" type="ScrollContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol"]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+scroll_deadzone = 8
+
+[node name="Sections" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="EquipSection" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Title" type="Label" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection"]
+[node name="Title" type="Label" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
-theme_override_font_sizes/font_size = 12
-text = "⚔️ VÕ BỊ & THẦN KHÍ (TRANG BỊ ĐANG MANG)"
+theme_override_font_sizes/font_size = 18
+text = "Trang bị đang mang"
 
-[node name="EquipGrid" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection"]
+[node name="EquipGrid" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="SlotWeapon" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid"]
+[node name="SlotWeapon" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_equip_slot")
 
-[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotWeapon"]
+[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotWeapon"]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 3
 
-[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotWeapon/Margin"]
+[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotWeapon/Margin"]
 layout_mode = 2
 bbcode_enabled = true
 text = "🗡️ Vũ Khí: (Trống)"
 fit_content = true
 scroll_active = false
 mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 10
+theme_override_font_sizes/normal_font_size = 17
 
-[node name="SlotArmor" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid"]
+[node name="SlotArmor" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_equip_slot")
 
-[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotArmor"]
+[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotArmor"]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 3
 
-[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotArmor/Margin"]
+[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotArmor/Margin"]
 layout_mode = 2
 bbcode_enabled = true
 text = "🛡️ Phòng Cụ: (Trống)"
 fit_content = true
 scroll_active = false
 mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 10
+theme_override_font_sizes/normal_font_size = 17
 
-[node name="SlotOffHorse" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid"]
+[node name="SlotOffHorse" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_equip_slot")
 
-[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotOffHorse"]
+[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotOffHorse"]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 3
 
-[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotOffHorse/Margin"]
+[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotOffHorse/Margin"]
 layout_mode = 2
 bbcode_enabled = true
 text = "🐎 Ngựa Công: (Trống)"
 fit_content = true
 scroll_active = false
 mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 10
+theme_override_font_sizes/normal_font_size = 17
 
-[node name="SlotDefHorse" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid"]
+[node name="SlotDefHorse" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_equip_slot")
 
-[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotDefHorse"]
+[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotDefHorse"]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 3
 
-[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotDefHorse/Margin"]
+[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotDefHorse/Margin"]
 layout_mode = 2
 bbcode_enabled = true
 text = "🐘 Ngựa Thủ: (Trống)"
 fit_content = true
 scroll_active = false
 mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 10
+theme_override_font_sizes/normal_font_size = 17
 
-[node name="SlotTreasure" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid"]
+[node name="SlotTreasure" type="PanelContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_equip_slot")
 
-[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotTreasure"]
+[node name="Margin" type="MarginContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotTreasure"]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 3
 
-[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/EquipSection/EquipGrid/SlotTreasure/Margin"]
+[node name="RichText" type="RichTextLabel" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotTreasure/Margin"]
 layout_mode = 2
 bbcode_enabled = true
 text = "👑 Thần Khí: (Trống)"
 fit_content = true
 scroll_active = false
 mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 10
+theme_override_font_sizes/normal_font_size = 17
 
-[node name="JudgmentSection" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol"]
+[node name="JudgmentSection" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Title" type="Label" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/JudgmentSection"]
+[node name="Title" type="Label" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/JudgmentSection"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
-theme_override_font_sizes/font_size = 12
-text = "⚖️ VÙNG PHÁN XÉT (CẨM NANG TRÌ HOÃN)"
+theme_override_font_sizes/font_size = 18
+text = "Vùng phán xét"
 
-[node name="JudgmentList" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/JudgmentSection"]
+[node name="JudgmentList" type="VBoxContainer" parent="Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/JudgmentSection"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
 [node name="FooterHBox" type="HBoxContainer" parent="Dim/Box/Margin/VBox"]
+visible = false
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 

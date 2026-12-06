@@ -223,4 +223,24 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
   for (let i = 0; i < 100 && state.status !== 'FINISHED'; i++) assert.equal(tickGameState(state, []).changed, true);
   assert.equal(state.status, 'FINISHED');
 }
+
+// Phùng Hải AI must use Hùng Sức at most once per Play phase even with multiple weapons or weapon draws.
+{
+  const state = board(16);
+  state.players[1].maxHp = 5;
+  state.players[1].hp = 5;
+  const wp = (id) => ({ id, name: 'Kiếm Thuận Thiên', category: C.EQUIPMENT, subType: S.WEAPON, range: 2, suit: 'Spade', rank: 6 });
+  state.players[0].hand = [wp('w1'), wp('w2'), wp('w3')];
+  state.players[0].equipments = [wp('w4')];
+  state._deck.push(wp('w-drawn-1'), wp('w-drawn-2'));
+  state.players[1].hand = [];
+  for (let step = 0; step < 12 && state.turnSeat === 1; step++) {
+    state.timerStartAt = Date.now() - 3000;
+    tickGameState(state, []);
+  }
+  const hungSucCount = state.actionHistory.filter((a) => a.type === 'HUNG_SUC_TRIGGERED' && a.casterSeat === 1).length;
+  assert.equal(hungSucCount, 1, `Phùng Hải AI must only trigger Hùng Sức once per turn, got ${hungSucCount}`);
+  assert.notEqual(state.turnSeat, 1, 'Phùng Hải AI should end turn cleanly after using Hùng Sức once');
+}
+
 console.log('PASS: 50-hero survival, friendly fire, costs, nullification, rescue and all-bot progress');

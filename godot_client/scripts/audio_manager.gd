@@ -6,6 +6,8 @@ var voice_player: AudioStreamPlayer
 
 var clips: Dictionary = {}
 var voice_cache: Dictionary = {}
+var _hero_quote_active := false
+var _pending_quotes: Array[Dictionary] = []
 
 const AUDIO_SETTINGS_PATH := "user://audio_settings.cfg"
 
@@ -13,6 +15,8 @@ var bgm_volume: float = 0.80
 var sfx_volume: float = 0.90
 var voice_volume: float = 0.95
 var is_muted: bool = false
+var reduced_motion := false
+var _reaction_cue_until := 0
 
 signal audio_settings_changed
 
@@ -61,7 +65,47 @@ const SKILL_VOICE_KEYS := {
 	"thủy chiến": "thuy_chien",
 	"định quốc": "dinh_quoc",
 	"định triều": "dinh_trieu",
-	"chuyên chế": "chuyen_che"
+	"chuyên chế": "chuyen_che",
+	"vạn an": "van_an",
+	"đế nghiệp": "de_nghiep",
+	"khoan giản": "khoan_gian",
+	"chính thống": "chinh_thong",
+	"khoan hòa": "khoan_hoa",
+	"nam tấn": "nam_tan",
+	"cát cứ": "cat_cu",
+	"cố thủ": "co_thu",
+	"hồi hồ": "hoi_ho",
+	"phòng duyện": "phong_duyen",
+	"liệt chiến": "liet_chien",
+	"nghĩa tử": "nghia_tu",
+	"dưỡng binh": "duong_binh",
+	"tế giang": "te_giang",
+	"ưu thiếp": "uu_thiep",
+	"cờ lau": "co_lau",
+	"thu phục": "thu_phuc",
+	"vạn thắng": "van_thang",
+	"trữ quân": "tru_quan",
+	"cột kinh": "cot_kinh",
+	"trung tiết": "trung_tiet",
+	"cận vệ": "can_ve",
+	"tận trung": "tan_trung",
+	"bao lăm": "bao_lam",
+	"trấn thủ": "tran_thu",
+	"phá tống": "pha_tong",
+	"thân chinh": "than_chinh",
+	"bạo nộ": "bao_no",
+	"ngọa triều": "ngoa_trieu",
+	"phò tá": "pho_ta",
+	"mưu định": "muu_dinh",
+	"dời đô": "doi_do",
+	"thái bình": "thai_binh",
+	"phạt chăm": "phat_cham",
+	"thang mộc": "thang_moc",
+	"giải ách": "giai_ach",
+	"nam quốc sơn hà": "nam_quoc_son_ha",
+	"đoạt vị": "doat_vi",
+	"xưng vương": "xung_vuong",
+	"nghịch ý": "nghich_y"
 }
 
 const FEMALE_SKILL_VOICE_KEYS := {
@@ -99,10 +143,10 @@ func _ready() -> void:
 	voice_player.bus = "Master"
 	voice_player.volume_db = 2.0
 	add_child(voice_player)
+	voice_player.finished.connect(_on_voice_finished)
 
 	_load_audio_settings()
 	_preload_audio()
-	call_deferred("play_bgm", "bgm_battle")
 
 func _load_audio_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -111,6 +155,7 @@ func _load_audio_settings() -> void:
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.90)), 0.0, 1.0)
 		voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", 0.95)), 0.0, 1.0)
 		is_muted = bool(cfg.get_value("audio", "is_muted", false))
+		reduced_motion = bool(cfg.get_value("display", "reduced_motion", false))
 	_apply_bgm_volume()
 
 func _save_audio_settings() -> void:
@@ -119,7 +164,12 @@ func _save_audio_settings() -> void:
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("audio", "is_muted", is_muted)
+	cfg.set_value("display", "reduced_motion", reduced_motion)
 	cfg.save(AUDIO_SETTINGS_PATH)
+
+func set_reduced_motion(enabled: bool) -> void:
+	reduced_motion = enabled
+	_save_audio_settings()
 
 func _effective_volume_db(base_db: float, level_01: float) -> float:
 	if is_muted or level_01 <= 0.001:
@@ -128,7 +178,8 @@ func _effective_volume_db(base_db: float, level_01: float) -> float:
 
 func _apply_bgm_volume() -> void:
 	if bgm_player:
-		bgm_player.volume_db = _effective_volume_db(-8.0, bgm_volume)
+		var duck_db := -6.0 if voice_player and voice_player.playing else 0.0
+		bgm_player.volume_db = _effective_volume_db(-8.0 + duck_db, bgm_volume)
 		bgm_player.stream_paused = is_muted or bgm_volume <= 0.001
 
 func _update_active_channel_players(channel: String, base_db: float, level_01: float) -> void:
@@ -138,6 +189,7 @@ func _update_active_channel_players(channel: String, base_db: float, level_01: f
 			child.volume_db = target_db
 			if is_muted or level_01 <= 0.001:
 				child.stop()
+				child.queue_free()
 
 func set_bgm_volume(level_01: float) -> void:
 	bgm_volume = clampf(level_01, 0.0, 1.0)
@@ -153,15 +205,20 @@ func set_sfx_volume(level_01: float) -> void:
 
 func set_voice_volume(level_01: float) -> void:
 	voice_volume = clampf(level_01, 0.0, 1.0)
-	_update_active_channel_players("voice", 2.0, voice_volume)
+	voice_player.volume_db = _effective_volume_db(2.0, voice_volume)
+	if voice_volume <= 0.001:
+		stop_battle_voice()
+	_apply_bgm_volume()
 	_save_audio_settings()
 	audio_settings_changed.emit()
 
 func set_muted(muted: bool) -> void:
 	is_muted = muted
+	if is_muted:
+		stop_battle_voice()
 	_apply_bgm_volume()
 	_update_active_channel_players("sfx", 0.0, sfx_volume)
-	_update_active_channel_players("voice", 2.0, voice_volume)
+	voice_player.volume_db = _effective_volume_db(2.0, voice_volume)
 	_save_audio_settings()
 	audio_settings_changed.emit()
 
@@ -182,6 +239,13 @@ func _preload_audio() -> void:
 			if name == "bgm_battle" and stream is AudioStreamWAV:
 				stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			clips[name] = stream
+	for cue in ["bgm_court", "bgm_field", "sfx_cancel", "sfx_defeat", "sfx_opening", "sfx_match", "sfx_chain"]:
+		var path := "res://assets/audio/%s.ogg" % cue
+		if ResourceLoader.exists(path):
+			var stream := load(path) as AudioStreamOggVorbis
+			if stream:
+				stream.loop = str(cue).begins_with("bgm_")
+				clips[cue] = stream
 
 func play_bgm(music_name: String = "bgm_battle") -> void:
 	if clips.has(music_name) and bgm_player:
@@ -195,16 +259,14 @@ func stop_bgm() -> void:
 		bgm_player.stop()
 
 func play_sfx(name: String, vol_db: float = 0.0) -> void:
+	play_sfx_with_pitch(name, 1.0, vol_db)
+
+func play_reaction_cue() -> void:
 	if is_muted or sfx_volume <= 0.001:
 		return
-	if clips.has(name) and sfx_player:
-		var p = AudioStreamPlayer.new()
-		p.set_meta("audio_channel", "sfx")
-		p.stream = clips[name]
-		p.volume_db = _effective_volume_db(vol_db, sfx_volume)
-		add_child(p)
-		p.play()
-		p.finished.connect(p.queue_free)
+	stop_lobby_quote()
+	_reaction_cue_until = Time.get_ticks_msec() + 320
+	play_sfx_with_pitch("sfx_exp_tick", 1.25, -2.0)
 
 func play_slash() -> void:
 	play_sfx("sfx_slash", 2.0)
@@ -216,7 +278,7 @@ func play_hurt() -> void:
 	play_damage()
 
 func play_defeat() -> void:
-	play_sfx("sfx_damage", 2.0)
+	play_sfx("sfx_defeat")
 
 func play_parry() -> void:
 	play_sfx("sfx_parry", 2.0)
@@ -231,7 +293,7 @@ func play_card_select() -> void:
 	play_sfx("sfx_card_select", -3.0)
 
 func play_card_cancel() -> void:
-	play_sfx("sfx_parry", 1.0)
+	play_sfx("sfx_cancel", -3.0)
 
 func play_card_sound(card_name: String, is_female: bool = false) -> void:
 	play_voice(card_name, is_female)
@@ -247,6 +309,8 @@ func play_sfx_with_pitch(name: String, pitch: float = 1.0, vol_db: float = 0.0) 
 		p.set_meta("audio_channel", "sfx")
 		p.stream = clips[name]
 		p.pitch_scale = pitch
+		if name != "sfx_exp_tick" and Time.get_ticks_msec() < _reaction_cue_until:
+			vol_db -= 8.0
 		p.volume_db = _effective_volume_db(vol_db, sfx_volume)
 		add_child(p)
 		p.play()
@@ -262,49 +326,78 @@ func play_levelup(vol_db: float = 2.0) -> void:
 	play_sfx("sfx_levelup", vol_db)
 
 func play_voice(card_or_skill_name: String, is_female: bool = false) -> void:
-	var key = _normalize_voice_key(card_or_skill_name)
-	if key == "":
+	if _hero_quote_active:
 		return
-
+	var key = _normalize_voice_key(card_or_skill_name)
 	var raw_lower = card_or_skill_name.to_lower().strip_edges()
 	var effective_female = is_female or FEMALE_SKILL_VOICE_KEYS.has(raw_lower) or FEMALE_SKILL_VOICE_KEYS.has(key)
+	var path := _voice_path(key, effective_female)
+	if path.is_empty():
+		return
+	if not voice_cache.has(path):
+		voice_cache[path] = load(path)
+	_play_voice_stream(voice_cache[path])
 
-	var female_key = key + "_female"
-	var chosen_stream: AudioStream = null
+func play_lobby_quote(hero_id: int, quote_index: int) -> float:
+	if _hero_quote_active or hero_id not in [1, 47, 53]:
+		return 0.0
+	var path := "res://assets/audio/Voice/lobby_%d_%d.wav" % [hero_id, quote_index]
+	if not ResourceLoader.exists(path):
+		return 0.0
+	return _play_voice_stream(load(path) as AudioStream)
 
-	if effective_female:
-		if not voice_cache.has(female_key):
-			var female_path = "res://assets/audio/Voice/%s.wav" % female_key
-			if not ResourceLoader.exists(female_path):
-				female_path = "res://assets/audio/voice/%s.wav" % female_key
-			if ResourceLoader.exists(female_path):
-				voice_cache[female_key] = load(female_path)
-			else:
-				voice_cache[female_key] = null
-		if voice_cache.get(female_key, null) != null:
-			chosen_stream = voice_cache[female_key]
-
-	if chosen_stream == null:
-		if not voice_cache.has(key):
-			var path = "res://assets/audio/Voice/%s.wav" % key
-			if not ResourceLoader.exists(path):
-				path = "res://assets/audio/voice/%s.wav" % key
-			if ResourceLoader.exists(path):
-				voice_cache[key] = load(path)
-		if voice_cache.has(key):
-			chosen_stream = voice_cache[key]
-
-	if chosen_stream != null:
-		if is_muted or voice_volume <= 0.001:
+func play_hero_quote(identifier: String) -> void:
+	if is_muted or voice_volume <= 0.001:
+		return
+	var key := identifier.to_lower().trim_prefix("hero_")
+	var id := key.to_int() if key.is_valid_int() else HeroDatabase.get_hero_id_by_avatar_path(key)
+	if not HeroDatabase.hero_dict.has(id):
+		return
+	var path := "res://assets/audio/hero_quotes/%s.ogg" % HeroDatabase.hero_dict[id]["slug"]
+	if not ResourceLoader.exists(path):
+		return
+	if _hero_quote_active and voice_player.playing:
+		# During a combo, each general gets one callout while their skill names keep appearing.
+		if voice_player.stream.resource_path == path:
 			return
-		var p = AudioStreamPlayer.new()
-		p.set_meta("audio_channel", "voice")
-		p.stream = chosen_stream
-		p.pitch_scale = 1.0
-		p.volume_db = _effective_volume_db(2.0, voice_volume)
-		add_child(p)
-		p.play()
-		p.finished.connect(p.queue_free)
+		for pending in _pending_quotes:
+			if pending.path == path:
+				return
+		if _pending_quotes.size() >= 2:
+			_pending_quotes.pop_front()
+		_pending_quotes.append({"path": path, "expires": Time.get_ticks_msec() + 4000})
+	else:
+		_hero_quote_active = _play_voice_stream(load(path)) > 0.0
+
+func _on_voice_finished() -> void:
+	_hero_quote_active = false
+	while not _pending_quotes.is_empty():
+		var pending: Dictionary = _pending_quotes.pop_front()
+		if Time.get_ticks_msec() <= pending.expires:
+			_hero_quote_active = _play_voice_stream(load(pending.path)) > 0.0
+			if _hero_quote_active:
+				return
+	_apply_bgm_volume()
+
+func stop_battle_voice() -> void:
+	_pending_quotes.clear()
+	_hero_quote_active = false
+	voice_player.stop()
+	_apply_bgm_volume()
+
+func _play_voice_stream(stream: AudioStream) -> float:
+	if not stream or is_muted or voice_volume <= 0.001:
+		return 0.0
+	voice_player.stream = stream
+	voice_player.volume_db = _effective_volume_db(2.0, voice_volume)
+	voice_player.play()
+	_apply_bgm_volume()
+	return stream.get_length()
+
+func stop_lobby_quote() -> void:
+	if voice_player.playing and voice_player.stream.resource_path.get_file().begins_with("lobby_"):
+		voice_player.stop()
+		_apply_bgm_volume()
 
 func play_voice_for_hero(card_or_skill_name: String, hero_identifier) -> void:
 	var is_fem := false
@@ -314,8 +407,18 @@ func play_voice_for_hero(card_or_skill_name: String, hero_identifier) -> void:
 	play_voice(card_or_skill_name, is_fem)
 
 func has_voice(card_or_skill_name: String) -> bool:
-	var key = _normalize_voice_key(card_or_skill_name)
-	return not key.is_empty() and (ResourceLoader.exists("res://assets/audio/Voice/%s.wav" % key) or ResourceLoader.exists("res://assets/audio/voice/%s.wav" % key))
+	return not _voice_path(_normalize_voice_key(card_or_skill_name)).is_empty()
+
+func _voice_path(key: String, prefer_female: bool = false) -> String:
+	if key.is_empty():
+		return ""
+	var variants := [key + "_female", key] if prefer_female else [key, key + "_female"]
+	for variant in variants:
+		for folder in ["Voice", "voice"]:
+			var path := "res://assets/audio/%s/%s.wav" % [folder, variant]
+			if ResourceLoader.exists(path):
+				return path
+	return ""
 
 func _normalize_voice_key(raw_name: String) -> String:
 	var n = raw_name.to_lower().strip_edges()

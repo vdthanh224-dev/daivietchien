@@ -18,6 +18,7 @@ import {
   ensureMutationVersion,
   recordAction,
   fastForwardMatchForDeadPlayer,
+  normalizeHeroSkinId,
   AI_THINK_DELAY_MS,
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
@@ -611,6 +612,9 @@ async function syncSocialProfilesFromAppwrite() {
               if (parsed.exp !== undefined) existing.exp = Number(parsed.exp);
               if (parsed.title !== undefined) existing.title = String(parsed.title);
               if (parsed.profile_bg !== undefined) existing.profileBg = Number(parsed.profile_bg);
+              if (parsed.profile_bg_skin !== undefined || parsed.profileBgSkinId !== undefined) {
+                existing.profileBgSkinId = normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId);
+              }
               if (parsed.rank_index !== undefined) existing.rankIndex = Number(parsed.rank_index);
               if (parsed.rank_stars !== undefined) existing.rankStars = Number(parsed.rank_stars);
               if (parsed.rank_acc !== undefined) existing.rankAcc = Number(parsed.rank_acc);
@@ -626,6 +630,7 @@ async function syncSocialProfilesFromAppwrite() {
                 exp: Number(parsed.exp || 0),
                 title: String(parsed.title || ""),
                 profileBg: Number(parsed.profile_bg || 0),
+                profileBgSkinId: normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId),
                 rankIndex: Number(parsed.rank_index || 0),
                 rankStars: Number(parsed.rank_stars || 0),
                 rankAcc: Number(parsed.rank_acc || 0),
@@ -795,6 +800,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     }
     if (payload.title !== undefined) profile.title = String(payload.title);
     if (payload.profileBg !== undefined) profile.profileBg = Number(payload.profileBg);
+    if (payload.profileBgSkinId !== undefined) profile.profileBgSkinId = normalizeHeroSkinId(payload.profileBgSkinId);
     if (payload.level !== undefined) profile.level = Math.max(1, Number(payload.level));
     if (payload.exp !== undefined) profile.exp = Number(payload.exp);
     if (payload.rankIndex !== undefined) profile.rankIndex = Number(payload.rankIndex);
@@ -810,6 +816,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userName: profile.userName,
       title: profile.title || "",
       profileBg: profile.profileBg || 0,
+      profileBgSkinId: profile.profileBgSkinId || "default",
       level: profile.level || 1,
       exp: profile.exp || 0,
       rankIndex: profile.rankIndex || 0,
@@ -835,6 +842,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
       title: payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""),
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
+      profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (profile?.profileBgSkinId || "default"),
       level: payload.level !== undefined ? Number(payload.level) : (player?.level || profile?.level || 1),
       exp: payload.exp !== undefined ? Number(payload.exp) : (player?.exp || profile?.exp || 0),
       rankIndex: payload.rankIndex !== undefined ? Number(payload.rankIndex) : (player?.rankIndex || profile?.rankIndex || 0),
@@ -1217,7 +1225,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
   const dynasty = String(modeId || "").startsWith("dynasty_");
   const slots = (message.slots || []).map((slot) => {
     const { role, heroId, heroName, hoverHeroId, hoverHeroName,
-      candidateHeroIds, availableHeroIds, heroLevels, heroLevel, maxHp, startingHp, hp, ...publicSlot } = slot;
+      candidateHeroIds, availableHeroIds, heroLevels, heroLevel, equippedSkins, skinId, maxHp, startingHp, hp, ...publicSlot } = slot;
     const own = Number(slot.seat) === Number(seat);
     const publicKing = dynasty && role === "KING" && slot.isLocked;
     const revealHero = completed || own || publicKing;
@@ -1227,6 +1235,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
       heroId: revealHero ? heroId || 0 : 0,
       heroName: revealHero ? heroName || "" : "",
       heroLevel: revealHero ? normalizeHeroLevel(heroLevel) : undefined,
+      skinId: revealHero ? normalizeHeroSkinId(skinId) : undefined,
       maxHp: revealHero ? maxHp : undefined,
       startingHp: revealHero ? startingHp : undefined,
       hp: revealHero ? hp : undefined,
@@ -1533,7 +1542,20 @@ function sanitizeHeroLevelsMap(raw) {
   return clean;
 }
 
-function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null) {
+function sanitizeEquippedSkinsMap(raw) {
+  const clean = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
+  for (const [rawKey, rawVal] of Object.entries(raw)) {
+    const hid = Number(rawKey);
+    const skinId = normalizeHeroSkinId(rawVal);
+    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default") {
+      clean[String(hid)] = skinId;
+    }
+  }
+  return clean;
+}
+
+function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSkinId = null) {
   const hid = Number(heroId || slot?.heroId || 0);
   if (!slot || !hid) return;
   const resolvedLv = normalizeHeroLevel(
@@ -1541,11 +1563,19 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null) {
       ? explicitLevel
       : (slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? slot.heroLevel ?? 1)
   );
+  const resolvedSkin = slot.isAI
+    ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
+    : normalizeHeroSkinId(
+      explicitSkinId !== null && explicitSkinId !== undefined
+        ? explicitSkinId
+        : (slot.equippedSkins?.[String(hid)] ?? slot.equippedSkins?.[hid] ?? slot.skinId ?? "default")
+    );
   const levelBonus = resolvedLv >= 2 ? 1 : 0;
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = (HERO_MAX_HP[hid] || 4) + levelBonus;
   const rawStartingHp = Number(heroInfo?.startingHp);
   slot.heroLevel = resolvedLv;
+  slot.skinId = resolvedSkin;
   slot.maxHp = baseMaxHp + (slot.role === "KING" ? 1 : 0);
   slot.startingHp = (Number.isFinite(rawStartingHp) && rawStartingHp > 0)
     ? (rawStartingHp + levelBonus)
@@ -1566,6 +1596,8 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const heroId = Number(matched.heroId || matched.hero_id || 0);
     const slotLevels = sanitizeHeroLevelsMap(matched.heroLevels);
     const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
+    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins);
+    const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
     const bonusHp = slotHeroLevel >= 2 ? 1 : 0;
     const baseMaxHp = (HERO_MAX_HP[heroId] || 4) + bonusHp;
     const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
@@ -1580,6 +1612,8 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number) : [],
       heroLevels: slotLevels,
       heroLevel: slotHeroLevel,
+      equippedSkins: slotSkins,
+      skinId: slotSkinId,
       role: "",
       heroId,
       heroName: String(matched.heroName || ""),
@@ -1646,6 +1680,7 @@ function finishDraftAndStartBattle(roomId, room) {
     userName: slot.userName || "",
     heroId: `HERO_${slot.heroId}`,
     heroLevel: normalizeHeroLevel(slot.heroLevel),
+    skinId: normalizeHeroSkinId(slot.skinId),
     generalName: slot.heroName || getHeroName(slot.heroId),
     maxHp: slot.maxHp,
     startingHp: slot.startingHp || slot.maxHp,
@@ -1961,6 +1996,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
               exp: payload.exp !== undefined ? Number(payload.exp) : (previous?.exp || 0),
               title: String(payload.title !== undefined ? payload.title : (previous?.title || "")),
               profileBg: Number(payload.profileBg !== undefined ? payload.profileBg : (previous?.profileBg || 0)),
+              profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (previous?.profileBgSkinId || "default"),
               rankIndex: payload.rankIndex !== undefined ? Number(payload.rankIndex) : (previous?.rankIndex || 0),
               rankStars: payload.rankStars !== undefined ? Number(payload.rankStars) : (previous?.rankStars || 0),
               rankAcc: payload.rankAcc !== undefined ? Number(payload.rankAcc) : (previous?.rankAcc || 0),
@@ -2103,6 +2139,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
             rankPoints: Number(payload.rankPoints) || 0,
             title: String(payload.title || ""),
             profileBg: Number(payload.profileBg) || 0,
+            profileBgSkinId: normalizeHeroSkinId(payload.profileBgSkinId ?? payload.profile_bg_skin),
             socket,
           };
 
@@ -2272,6 +2309,9 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           if (payload.heroLevels && typeof payload.heroLevels === "object") {
             slot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
           }
+          if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
+            slot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
+          }
           if (wasAdmin !== slot.isAdmin && !slot.isLocked) slot.candidateHeroIds = [];
           if (Array.isArray(payload.availableHeroIds)) {
             slot.availableHeroIds = Array.from(new Set(payload.availableHeroIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)));
@@ -2334,12 +2374,18 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           if (payload.heroLevels && typeof payload.heroLevels === "object") {
             pickedSlot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
           }
+          if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
+            pickedSlot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
+          }
           const explicitHeroLevel = payload.heroLevel !== undefined ? normalizeHeroLevel(payload.heroLevel) : null;
+          const explicitSkinId = (payload.skinId !== undefined || payload.skin_id !== undefined)
+            ? normalizeHeroSkinId(payload.skinId ?? payload.skin_id)
+            : null;
           pickedSlot.heroId = heroId;
           pickedSlot.heroName = String(payload.heroName || getHeroName(heroId));
           pickedSlot.hoverHeroId = 0;
           pickedSlot.hoverHeroName = "";
-          applyDraftSlotHeroStats(pickedSlot, heroId, explicitHeroLevel);
+          applyDraftSlotHeroStats(pickedSlot, heroId, explicitHeroLevel, explicitSkinId);
           pickedSlot.isLocked = true;
 
           if (is2v2) {

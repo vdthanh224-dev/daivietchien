@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   executeCardEffect,
+  handleDiscardCards,
   handleEndTurn,
   handlePlayCard,
   applyDamageToPlayer,
@@ -60,9 +61,17 @@ for (const [heroId, skillName, prepare] of [
 {
   const state = game(["HERO_13", "HERO_1", "HERO_2", "HERO_3"]);
   state.players[0].hand = [slash("tran-nam")];
-  state.players[1].equipments = [{ id: "armor", name: "Giáp Đồng Sơn Vi", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }];
   handlePlayCard(state, 1, "tran-nam", 2);
-  assert.equal(hasActivation(state.lastAction, "Trấn Nam", 1), true);
+  assert.ok(state.actionHistory.some(action => hasActivation(action, "Trấn Nam", 1)));
+}
+
+{
+  const state = game(["HERO_13", "HERO_1", "HERO_2", "HERO_3"]);
+  state.players[0].hand = [slash("blocked")];
+  state.players[1].equipments = [{ id: "armor", name: "Giáp Đồng Sơn Vi", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }];
+  handlePlayCard(state, 1, "blocked", 2);
+  assert.ok(hasActivation(state.lastAction, "Giáp Đồng Sơn Vi", 2));
+  assert.ok(!hasActivation(state.lastAction, "Trấn Nam", 1));
 }
 
 {
@@ -90,6 +99,8 @@ for (const [heroId, skillName, prepare] of [
   const state = game(["HERO_10", "HERO_1", "HERO_2", "HERO_3"]);
   state.players[0].hand = Array.from({ length: 5 }, (_, index) => ({ id: `c${index}`, name: "Đỡ", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }));
   handleEndTurn(state, 1);
+  assert.equal(state.phase, "DISCARD");
+  assert.equal(handleDiscardCards(state, 1, ["c0"]).success, true);
   assert.equal(state.actionHistory.some((action) => action.type === "XUNG_DE_TRIGGERED" && hasActivation(action, "Xưng Đế", 1)), true);
 }
 

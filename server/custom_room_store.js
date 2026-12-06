@@ -46,6 +46,7 @@ function cleanMember(raw = {}) {
     rankPoints: Math.max(0, Number(raw.rankPoints) || 0),
     title: String(raw.title || "").slice(0, 64),
     profileBg: Math.max(0, Number(raw.profileBg) || 0),
+    profileBgSkinId: String(raw.profileBgSkinId || raw.profile_bg_skin || "default").trim().slice(0, 64) || "default",
     socket: raw.socket || null,
   };
 }
@@ -64,6 +65,7 @@ function makeEmptySlot(slotNumber, is2v2) {
     rankPoints: 0,
     title: "",
     profileBg: 0,
+    profileBgSkinId: "default",
     socket: null,
   };
 }
@@ -82,6 +84,7 @@ function makeFilledSlot(slotNumber, member, isHost, is2v2) {
     rankPoints: member.rankPoints,
     title: member.title,
     profileBg: member.profileBg,
+    profileBgSkinId: member.profileBgSkinId || "default",
     socket: member.socket || null,
   };
 }
@@ -282,6 +285,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
         rankPoints: slot.rankPoints,
         title: slot.title,
         profileBg: slot.profileBg,
+        profileBgSkinId: slot.profileBgSkinId || "default",
       })),
     };
   }
