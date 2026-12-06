@@ -520,6 +520,14 @@ export function hydrateGameState(rawState, roomId = "") {
       cardId: String(state.targetCardSelection.cardId || ""),
       cardName: String(state.targetCardSelection.cardName || ""),
       selectionId: String(state.targetCardSelection.selectionId || ""),
+      uuThiepSlash: state.targetCardSelection.uuThiepSlash && typeof state.targetCardSelection.uuThiepSlash === "object"
+        ? {
+          ...state.targetCardSelection.uuThiepSlash,
+          slashCard: state.targetCardSelection.uuThiepSlash.slashCard
+            ? hydrateCard(state.targetCardSelection.uuThiepSlash.slashCard)
+            : null
+        }
+        : null,
       options: Array.isArray(state.targetCardSelection.options)
         ? state.targetCardSelection.options.map((option) => ({
           ...option,
@@ -1825,66 +1833,91 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     return { error: "Mục tiêu Trảm không còn hợp lệ" };
   }
 
-  if (options.discardSlash !== false) discardCard(state, slashCard);
-  if (countsTowardTurnSlashLimit) state.slashesUsedThisTurn++;
-  caster.usedSkills = caster.usedSkills || {};
-  caster.usedSkills.TramUsedThisTurn = true;
-  if (state.turnSeat === caster.seat) {
-    caster.usedSlashInOwnTurn = true;
-  }
+  const isSlashResumingAfterPreTrigger = options.skipSlashInit === true;
+  if (!isSlashResumingAfterPreTrigger) {
+    if (options.discardSlash !== false) discardCard(state, slashCard);
+    if (countsTowardTurnSlashLimit) state.slashesUsedThisTurn++;
+    caster.usedSkills = caster.usedSkills || {};
+    caster.usedSkills.TramUsedThisTurn = true;
+    if (state.turnSeat === caster.seat) {
+      caster.usedSlashInOwnTurn = true;
+    }
 
-  if (heroHasSkill(caster, "TIEN_PHONG") && isTienPhongFirstTurn(caster) && state.turnSeat === caster.seat && isSlash(slashCard) && !slashCard._tienPhongEvaluated) {
-    slashCard._tienPhongEvaluated = true;
-    const slashesInHand = (caster.hand || []).filter(isSlash).length + (options.isFromHand !== false ? 1 : 0);
-    if (slashesInHand >= 3) {
-      drawCards(state, casterSeat, 1);
+    if (heroHasSkill(caster, "TIEN_PHONG") && isTienPhongFirstTurn(caster) && state.turnSeat === caster.seat && isSlash(slashCard) && !slashCard._tienPhongEvaluated) {
+      slashCard._tienPhongEvaluated = true;
+      const slashesInHand = (caster.hand || []).filter(isSlash).length + (options.isFromHand !== false ? 1 : 0);
+      if (slashesInHand >= 3) {
+        drawCards(state, casterSeat, 1);
+        recordAction(state, {
+          type: "TIEN_PHONG_DRAW",
+          casterSeat,
+          cardId: slashCard.id,
+          cardName: slashCard.name,
+          skillActivations: [{ name: "Tiên Phong", seat: casterSeat }],
+          description: `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiên Phong] (có ≥ 3 lá Trảm), rút 1 lá bài!`
+        });
+      } else {
+        slashCard.tienPhongUnavoidable = true;
+      }
+    }
+
+    if (heroHasSkill(caster, "PHU_TRAN") && !getEquippedWeapon(caster)) {
+      drawCards(state, casterSeat, 3);
       recordAction(state, {
-        type: "TIEN_PHONG_DRAW",
+        type: "PHU_TRAN_DRAW",
         casterSeat,
         cardId: slashCard.id,
         cardName: slashCard.name,
-        skillActivations: [{ name: "Tiên Phong", seat: casterSeat }],
-        description: `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiên Phong] (có ≥ 3 lá Trảm), rút 1 lá bài!`
+        skillActivations: [{ name: "Phù Trấn", seat: casterSeat }],
+        description: `🏹 ${caster.generalName} kích hoạt [Phù Trấn], rút 3 lá vì dùng Trảm khi không đeo vũ khí.`
       });
-    } else {
-      slashCard.tienPhongUnavoidable = true;
+    }
+
+    if (heroHasSkill(caster, "NAM_TAN") && options.discardSlash !== false && !slashCard._namTanEvaluated) {
+      slashCard._namTanEvaluated = true;
+      drawCards(state, casterSeat, 1);
+      recordAction(state, {
+        type: "NAM_TAN_DRAW",
+        casterSeat,
+        targetSeat,
+        cardId: slashCard.id,
+        cardName: slashCard.name,
+        skillActivations: [{ name: "Nam Tấn", seat: casterSeat }],
+        description: `⚔️ ${caster.generalName} kích hoạt [Nam Tấn], khi sử dụng Trảm rút 1 lá bài!`
+      });
     }
   }
 
-  if (heroHasSkill(caster, "PHU_TRAN") && !getEquippedWeapon(caster)) {
-    drawCards(state, casterSeat, 3);
-    recordAction(state, {
-      type: "PHU_TRAN_DRAW",
-      casterSeat,
-      cardId: slashCard.id,
-      cardName: slashCard.name,
-      skillActivations: [{ name: "Phù Trấn", seat: casterSeat }],
-      description: `🏹 ${caster.generalName} kích hoạt [Phù Trấn], rút 3 lá vì dùng Trảm khi không đeo vũ khí.`
-    });
-  }
-
-  if (heroHasSkill(caster, "NAM_TAN") && options.discardSlash !== false && !slashCard._namTanEvaluated) {
-    slashCard._namTanEvaluated = true;
-    drawCards(state, casterSeat, 1);
-    recordAction(state, {
-      type: "NAM_TAN_DRAW",
-      casterSeat,
-      targetSeat,
-      cardId: slashCard.id,
-      cardName: slashCard.name,
-      skillActivations: [{ name: "Nam Tấn", seat: casterSeat }],
-      description: `⚔️ ${caster.generalName} kích hoạt [Nam Tấn], khi sử dụng Trảm rút 1 lá bài!`
-    });
-  }
-
   const isCurrentTurnActor = casterSeat === state.turnSeat;
-  const isWine = !!caster.isWineBuffActive || (isCurrentTurnActor && state.isWineBuffActive);
-  const wineBonus = heroHasSkill(caster, "BAO_NO") ? (caster.wineBonusDamage || (isWine ? 1 : 0)) : (isWine ? 1 : 0);
+  const isWine = isSlashResumingAfterPreTrigger
+    ? Boolean(options.precomputedWineBuff)
+    : (!!caster.isWineBuffActive || (isCurrentTurnActor && state.isWineBuffActive));
+  const wineBonus = isSlashResumingAfterPreTrigger
+    ? (Number(options.precomputedWineBonus) || 0)
+    : (heroHasSkill(caster, "BAO_NO") ? (caster.wineBonusDamage || (isWine ? 1 : 0)) : (isWine ? 1 : 0));
   const chienTuongBonus = heroHasSkill(caster, "CHIEN_TUONG") && hasHorse(caster) ? 1 : 0;
   const damage = 1 + wineBonus + chienTuongBonus;
-  caster.isWineBuffActive = false;
-  caster.wineBonusDamage = 0;
-  if (isCurrentTurnActor) state.isWineBuffActive = false;
+  if (!isSlashResumingAfterPreTrigger) {
+    caster.isWineBuffActive = false;
+    caster.wineBonusDamage = 0;
+    if (isCurrentTurnActor) state.isWineBuffActive = false;
+  }
+
+  if (!options.skipUuThiep && heroHasSkill(caster, "UU_THIEP") && caster.seat !== target.seat) {
+    const promptResult = triggerUuThiep(state, caster.seat, target.seat, {
+      slashCard: { ...slashCard },
+      casterSeat: caster.seat,
+      targetSeat: target.seat,
+      options: {
+        ...options,
+        skipUuThiep: true,
+        skipSlashInit: true,
+        precomputedWineBuff: isWine,
+        precomputedWineBonus: wineBonus
+      }
+    });
+    if (promptResult) return promptResult;
+  }
 
   const ignoreArmor = Boolean(options.ignoreArmor || slashCard.ignoreArmor);
   const hasThuanThien = getEquippedWeapon(caster, "Thuận Thiên") || ignoreArmor;
@@ -3321,7 +3354,9 @@ function buildTargetCardOptions(state, targetSeat, allowDelayed = true, includeH
         token: `HAND:${index}`,
         zone: "HAND",
         label: "TRÊN TAY",
-        card: null
+        card: null,
+        ownerSeat: targetSeat,
+        targetSeat
       });
     }
   }
@@ -3330,7 +3365,9 @@ function buildTargetCardOptions(state, targetSeat, allowDelayed = true, includeH
       token: `EQUIPMENT:${equipment.id}`,
       zone: "EQUIPMENT",
       label: "TRANG BỊ",
-      card: equipment
+      card: equipment,
+      ownerSeat: targetSeat,
+      targetSeat
     });
   }
   if (allowDelayed) {
@@ -3339,7 +3376,9 @@ function buildTargetCardOptions(state, targetSeat, allowDelayed = true, includeH
         token: `JUDGEMENT:${judgement.id}`,
         zone: "JUDGEMENT",
         label: "TRÌ HOÃN",
-        card: judgement
+        card: judgement,
+        ownerSeat: targetSeat,
+        targetSeat
       });
     }
   }
@@ -3349,6 +3388,18 @@ function buildTargetCardOptions(state, targetSeat, allowDelayed = true, includeH
 function resetTargetCardSelection(state) {
   state.targetCardSelection = null;
   resetWaitingState(state);
+}
+
+function resumePendingSlash(state, slashCard, casterSeat, targetSeat, slashOptions = {}) {
+  resetTargetCardSelection(state);
+  checkGameOver(state);
+  if (state.gameOver) return { success: true, state };
+  const targetPlayer = state.players.find((p) => p.seat === Number(targetSeat));
+  if (!targetPlayer || !isLivingPlayer(targetPlayer)) {
+    continueLienChauAfterSkippedSlash(state, slashCard, casterSeat, slashOptions);
+    return { success: true, state };
+  }
+  return startSlashResolution(state, slashCard, casterSeat, Number(targetSeat), slashOptions);
 }
 
 function startTargetCardSelection(state, card, casterSeat, targetSeat, selectionOptions = {}) {
@@ -3385,6 +3436,7 @@ function startTargetCardSelection(state, card, casterSeat, targetSeat, selection
     options,
     effectType: selectionOptions.effectType || "TARGET_CARD",
     batNaSlash: selectionOptions.batNaSlash || null,
+    uuThiepSlash: selectionOptions.uuThiepSlash || null,
     title: selectionOptions.title || "",
     description: selectionOptions.description || "",
     remainingCount: Math.max(1, Number(selectionOptions.remainingCount) || 1)
@@ -4048,7 +4100,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     desc = `🎋 <b>${caster ? caster.generalName : 'Đinh Bộ Lĩnh'}</b> kích hoạt [Cờ Lau], phá hủy trang bị [${publicTargetName}] của <b>${target.generalName}</b>!`;
   }
   if (selection.effectType === "UU_THIEP") {
-    desc = `🐎 <b>${caster ? caster.generalName : 'Lã Đường'}</b> kích hoạt [Ưu Thiếp], cướp lá Trang bị [${publicTargetName}] của <b>${target.generalName}</b>!`;
+    desc = `🐎 <b>${caster ? caster.generalName : 'Lã Đường'}</b> kích hoạt [Ưu Thiếp], cướp [${publicTargetName}] của <b>${target.generalName}</b> trước khi Trảm!`;
   }
   if (selection.effectType === "BAT_NA") {
     desc = `🎭 <b>${caster ? caster.generalName : 'Vũ Thị Thục'}</b> kích hoạt [Bát Nạ], hủy [${publicTargetName}] của <b>${target.generalName}</b> trước khi Trảm!`;
@@ -4110,12 +4162,11 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
   }
   if (selection.effectType === "BAT_NA" && selection.batNaSlash) {
     const { slash, casterSeat, targetSeat: batNaTargetSeat, options: slashOptions } = selection.batNaSlash;
-    resetTargetCardSelection(state);
-    checkGameOver(state);
-    if (state.gameOver) return { success: true, state };
-    const targetPlayer = state.players.find((p) => p.seat === batNaTargetSeat);
-    if (!targetPlayer || !isLivingPlayer(targetPlayer)) return { success: true, state };
-    return startSlashResolution(state, slash, casterSeat, batNaTargetSeat, slashOptions);
+    return resumePendingSlash(state, slash, casterSeat, batNaTargetSeat, slashOptions);
+  }
+  if (selection.effectType === "UU_THIEP" && selection.uuThiepSlash) {
+    const { slashCard, casterSeat, targetSeat: uuThiepTargetSeat, options: slashOptions } = selection.uuThiepSlash;
+    return resumePendingSlash(state, slashCard, casterSeat, uuThiepTargetSeat, slashOptions);
   }
   resetTargetCardSelection(state);
   checkGameOver(state);
@@ -4784,64 +4835,36 @@ function resolveSlashDamageAfterDefense(state, targetSeat) {
   return continueSlashDamageAfterUatKhi(state, targetSeat, damageResult?.finalDamage || 0, activeCard.casterSeat || state.turnSeat);
 }
 
-function triggerUuThiep(state, casterSeat, targetSeat) {
+function triggerUuThiep(state, casterSeat, targetSeat, uuThiepSlash = null) {
   const caster = state.players.find((p) => p.seat === Number(casterSeat));
-  if (!isLivingPlayer(caster)) return null;
+  const target = state.players.find((p) => p.seat === Number(targetSeat));
+  if (!isLivingPlayer(caster) || !isLivingPlayer(target) || caster.seat === target.seat) return null;
 
-  const candidateTargets = state.players.filter(
-    (p) => isLivingPlayer(p) && p.seat !== caster.seat && (p.equipments || []).length > 0
-  );
-  if (candidateTargets.length === 0) {
+  const targetOptions = buildTargetCardOptions(state, target.seat, true, true, false);
+  if (targetOptions.length === 0) {
     recordAction(state, {
-      type: "UU_THIEP_NO_EQUIPMENT",
+      type: "UU_THIEP_NO_CARDS",
       casterSeat: caster.seat,
-      targetSeat: Number(targetSeat),
-      skillActivations: [{ name: "Ưu Thiếp", seat: caster.seat }],
-      description: `🐎 <b>${caster.generalName}</b> kích hoạt [Ưu Thiếp], nhưng không có mục tiêu nào có trang bị để cướp.`
+      targetSeat: target.seat,
+      description: `🐎 <b>${caster.generalName}</b> dùng Trảm, nhưng <b>${target.generalName}</b> không có bài để cướp theo [Ưu Thiếp].`
     });
     return null;
   }
 
-  const options = [];
-  for (const cand of candidateTargets) {
-    for (const eq of (cand.equipments || [])) {
-      options.push({
-        token: `EQUIPMENT:${eq.id}:${cand.seat}`,
-        zone: "EQUIPMENT",
-        label: `TRANG BỊ (${cand.generalName})`,
-        card: eq,
-        ownerSeat: cand.seat,
-        targetSeat: cand.seat
-      });
-    }
-  }
-
-  const defaultTarget = candidateTargets.find((p) => p.seat === Number(targetSeat)) || candidateTargets[0];
-  state.targetCardSelection = {
-    chooserSeat: caster.seat,
-    targetSeat: defaultTarget.seat,
+  return startTargetCardSelection(state, {
+    id: uuThiepSlash?.slashCard?.id || "UU_THIEP",
+    name: "Ưu Thiếp",
+    subType: CARD_SUBTYPES.SNATCH
+  }, caster.seat, target.seat, {
+    allowDelayed: true,
+    includeHand: true,
     operation: "STEAL",
-    cardId: "UU_THIEP",
-    cardName: "Ưu Thiếp",
-    options: options,
     effectType: "UU_THIEP",
-    remainingCount: 1
-  };
-  state.phase = "AWAIT_TARGET_CARD";
-  state.waitingTargetSeat = caster.seat;
-  state.waitingReactionType = "TARGET_CARD";
-  state.waitingTimer = 40;
-  state.timerStartAt = Date.now();
-  recordAction(state, {
-    type: "TARGET_CARD_PROMPT",
-    casterSeat: caster.seat,
-    targetSeat: defaultTarget.seat,
-    cardId: "UU_THIEP",
-    cardName: "Ưu Thiếp",
-    skillActivations: [{ name: "Ưu Thiếp", seat: caster.seat }],
-    description: `🐎 ${caster.generalName} kích hoạt [Ưu Thiếp], chọn cướp 1 lá Trang bị.`
+    skillName: "Ưu Thiếp",
+    uuThiepSlash,
+    title: "🐎 [ƯU THIẾP] CHỌN 1 LÁ CỦA MỤC TIÊU ĐỂ CƯỚP",
+    description: `🐎 [Ưu Thiếp] Có thể cướp 1 lá của ${target.generalName} trước khi Trảm có tác dụng`
   });
-  return { success: true, state };
 }
 
 function triggerCoLau(state, casterSeat, targetSeat) {
@@ -4939,14 +4962,6 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
       if (target?.hp > 0) return startTargetCardSelection(state, thuongNgau, caster.seat, targetSeat, {
         allowDelayed: false, includeHand: true, operation: "DESTROY", effectType: "THUONG_NGAU"
       });
-    }
-  }
-  if (finalDamage > 0 && heroHasSkill(caster, "UU_THIEP") && target && target.seat !== caster.seat) {
-    if (state.phase === "AWAIT_NEAR_DEATH") {
-      state.pendingAfterNearDeath = { type: "UU_THIEP", casterSeat: caster.seat, targetSeat };
-    } else {
-      const res = triggerUuThiep(state, caster.seat, targetSeat);
-      if (res && state.phase === "AWAIT_TARGET_CARD") return res;
     }
   }
   if (finalDamage > 0 && isLivingPlayer(caster) && heroHasSkill(caster, "THAN_CHINH_LY_PHAT_MA")) {
@@ -5098,10 +5113,6 @@ function resolveNearDeathResume(state) {
               operation: "DESTROY",
               effectType: "THUONG_NGAU"
             });
-        }
-        if (pending.type === "UU_THIEP") {
-          const res = triggerUuThiep(state, pending.casterSeat, pending.targetSeat);
-          if (res) return res;
         }
         if (pending.type === "CO_LAU" && target && target.hp > 0) {
           const res = triggerCoLau(state, pending.casterSeat, pending.targetSeat);
@@ -7580,12 +7591,23 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     if (!accepted) {
       if (state.targetCardSelection?.effectType === "UU_THIEP") {
         const chooser = state.players.find((p) => p.seat === respondentSeat);
+        const uuThiepSlash = state.targetCardSelection.uuThiepSlash || null;
         recordAction(state, {
           type: "UU_THIEP_SKIPPED",
           casterSeat: respondentSeat,
+          targetSeat: uuThiepSlash?.targetSeat || state.targetCardSelection.targetSeat || 0,
           skillActivations: [{ name: "Ưu Thiếp", seat: respondentSeat }],
           description: `🐎 <b>${chooser ? chooser.generalName : "Lã Đường"}</b> không kích hoạt [Ưu Thiếp].`
         });
+        if (uuThiepSlash?.slashCard) {
+          return resumePendingSlash(
+            state,
+            uuThiepSlash.slashCard,
+            uuThiepSlash.casterSeat,
+            uuThiepSlash.targetSeat,
+            uuThiepSlash.options || { skipUuThiep: true, skipSlashInit: true }
+          );
+        }
         resetTargetCardSelection(state);
         return { success: true, state };
       }
@@ -10533,6 +10555,9 @@ export function handleAIReaction(state, aiSeat) {
       return friendly ? -200 - value : value;
     };
     let chosenOption = [...(selection?.options || [])].sort((a, b) => optionValue(b) - optionValue(a))[0];
+    if (selection?.effectType === "UU_THIEP" && (!chosenOption || optionValue(chosenOption) < 0)) {
+      return handleRespondAction(state, aiSeat, false, null);
+    }
     if (selection?.effectType === "DAI_VIET_COLOR") {
       const colors = ["RED", "WHITE", "YELLOW", "BLACK"];
       const colorValue = (color) => (ai.hand || []).filter((card) => cardColor(card.suit) === color)
@@ -10607,6 +10632,9 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     return handleAIReaction(state, waitingSeat);
   } else if (state.phase === "AWAIT_TARGET_CARD") {
     const selection = state.targetCardSelection;
+    if (selection?.effectType === "UU_THIEP") {
+      return handleRespondAction(state, waitingSeat, false, null);
+    }
     const token = selection?.options?.[0]?.token || null;
     const res = token ? handleRespondAction(state, waitingSeat, true, null, token) : null;
     if (!res || res.error) {

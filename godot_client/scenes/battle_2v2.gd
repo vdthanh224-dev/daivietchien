@@ -75,6 +75,7 @@ const HERO_SKILL_ACTIONS := {
 	"NGHIA_TU_TRIGGERED": {"name": "Nghĩa Tử"},
 	"DUONG_BINH_DRAW": {"name": "Dưỡng Binh"},
 	"UU_THIEP_STEAL": {"name": "Ưu Thiếp"},
+	"UU_THIEP_NO_CARDS": {"name": "Ưu Thiếp"},
 	"UU_THIEP_NO_EQUIPMENT": {"name": "Ưu Thiếp"},
 	"UU_THIEP_TRIGGERED": {"name": "Ưu Thiếp"},
 	"UU_THIEP_SKIPPED": {"name": "Ưu Thiếp"},
@@ -488,7 +489,7 @@ var card_pick_source_card_id: String = ""
 var card_pick_source_card_name: String = ""
 var card_pick_effect_type: String = ""
 var pending_pha_tong_data: Dictionary = {}
-var pending_local_uu_thiep: Dictionary = {}
+var local_card_pick_completed: bool = true
 var card_pick_submission_pending: bool = false
 var card_pick_submitted_selection_id: String = ""
 var card_pick_current_selection: Dictionary = {}
@@ -1268,7 +1269,7 @@ func _ready() -> void:
 	card_pick_submission_pending = false
 	card_pick_submitted_selection_id = ""
 	card_pick_current_selection.clear()
-	pending_local_uu_thiep.clear()
+	local_card_pick_completed = true
 	center_showcase.visible = false
 	card_play_btn.visible = false
 	hich_recast_btn.visible = false
@@ -11331,10 +11332,10 @@ func _on_network_action_received(delta: Dictionary) -> void:
 	if is_visible_target_card_action:
 		var target_card = delta.get("targetCard", {})
 		var target_zone = str(delta.get("targetCardZone", ""))
+		var actor_name = generals_data[caster_seat].get("name", "Ghế %d" % caster_seat) if generals_data.has(caster_seat) else "Ghế %d" % caster_seat
+		var target_owner_name = generals_data[target_seat].get("name", "Ghế %d" % target_seat) if generals_data.has(target_seat) else "Ghế %d" % target_seat
 		if target_zone != "HAND" and target_card is Dictionary and not target_card.is_empty():
 			var target_name = _get_card_display_name(target_card)
-			var actor_name = generals_data[caster_seat].get("name", "Ghế %d" % caster_seat) if generals_data.has(caster_seat) else "Ghế %d" % caster_seat
-			var target_owner_name = generals_data[target_seat].get("name", "Ghế %d" % target_seat) if generals_data.has(target_seat) else "Ghế %d" % target_seat
 			var action_verb = "cướp" if act_type in ["PLAY_SNATCH", "UU_THIEP_STEAL"] else "phá hủy"
 			if act_type == "BINH_SAN_DESTROY":
 				action_verb = "dùng Bình Sạn phá hủy"
@@ -11344,6 +11345,8 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				action_verb = "dùng Ưu Thiếp cướp"
 			var display_duration = 2.0 if card_name == "Vườn Không Nhà Trống" and action_verb == "phá hủy" else -1.0
 			_animate_showcase_card(target_name, "%s %s [%s] của %s!" % [actor_name, action_verb, target_name, target_owner_name], target_card, display_duration)
+		elif act_type == "UU_THIEP_STEAL":
+			_animate_showcase_card("Ưu Thiếp", "%s dùng Ưu Thiếp cướp 1 lá trên tay của %s!" % [actor_name, target_owner_name], {}, 1.6)
 		if act_type in ["BINH_SAN_DESTROY", "CO_LAU_DESTROY", "UU_THIEP_STEAL"]:
 			AudioManager.play_skill()
 	elif act_type == "RECAST_IRON_CHAIN":
@@ -11630,6 +11633,10 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			is_using_trac_lac = false
 			_update_action_btn()
 			_refresh_local_skill_buttons(my_seat)
+	elif act_type == "UU_THIEP_NO_CARDS":
+		var c_name = generals_data.get(caster_seat, {}).get("name", "Lã Đường")
+		var t_name = generals_data.get(target_seat, {}).get("name", "mục tiêu")
+		_add_log("🐎 [ƯU THIẾP] %s dùng Trảm, nhưng %s không có bài để cướp." % [c_name, t_name])
 	elif act_type == "UU_THIEP_NO_EQUIPMENT":
 		AudioManager.play_skill()
 		var c_name = generals_data.get(caster_seat, {}).get("name", "Lã Đường")
@@ -11637,7 +11644,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		_add_log("🐎 [ƯU THIẾP] %s kích hoạt Ưu Thiếp thành công, nhưng không ai có Trang bị để cướp." % c_name)
 	elif act_type == "UU_THIEP_SKIPPED":
 		var c_name = generals_data.get(caster_seat, {}).get("name", "Lã Đường")
-		_add_log("🐎 [ƯU THIẾP] %s đã bỏ qua cướp Trang bị từ Ưu Thiếp." % c_name)
+		_add_log("🐎 [ƯU THIẾP] %s đã bỏ qua kích hoạt Ưu Thiếp." % c_name)
 	elif act_type == "GIAI_ACH_DRAW":
 		_animate_showcase_card("Giải Ách", str(delta.get("description", "Giải Ách: Thoát khỏi cẩm nang trì hoãn, rút 1 lá bài!")))
 		AudioManager.play_skill()
@@ -12269,6 +12276,8 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 		return
 
 	atk["last_slash_suit"] = slash_card_suit
+	if not is_network_mode:
+		await _trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
 	var has_thuan_thien = _has_equipped_weapon_name(atk, "Kiếm Thuận Thiên")
 
 	# Trong chế độ cục bộ (Local): Đếm 40s trên đầu người bị trảm, tạm tắt trên đầu người đánh
@@ -12311,7 +12320,6 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 		_apply_damage_to_general(target_seat, damage_amount, attacker_seat, damage_element)
 		if not is_network_mode:
 			_trigger_local_than_chinh_if_applicable(attacker_seat)
-			_trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
 			_restore_turn_timer_to_attacker(attacker_seat, target_seat)
 		return
 
@@ -12408,7 +12416,6 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 		_apply_damage_to_general(target_seat, damage_amount, attacker_seat, damage_element)
 		if not is_network_mode:
 			_trigger_local_than_chinh_if_applicable(attacker_seat)
-			_trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
 		_restore_turn_timer_to_attacker(attacker_seat, target_seat)
 
 func _get_effect_damage(card_data: Dictionary, fallback: int = 1) -> int:
@@ -13073,7 +13080,6 @@ func _on_dodge_passed() -> void:
 	if not is_network_mode:
 		_apply_damage_to_general(my_seat, incoming_slash_damage, dodge_attacker_seat, incoming_slash_element)
 		_trigger_local_than_chinh_if_applicable(dodge_attacker_seat)
-		_trigger_local_uu_thiep_if_applicable(dodge_attacker_seat, my_seat)
 	else:
 		_add_log("💥 Bạn chấp nhận Chịu Đòn! Đang chờ Server tính sát thương...")
 
@@ -13956,12 +13962,6 @@ func _check_victory_condition() -> void:
 			pending_match_result = {"matchId": "local:%d" % get_instance_id(), "isWinner": player_won, "winnerLabel": local_winner_label}
 		_show_victory_defeat_modal(player_won)
 		return
-
-	if not pending_local_uu_thiep.is_empty():
-		var u_atk = int(pending_local_uu_thiep.get("attacker_seat", 0))
-		var u_tgt = int(pending_local_uu_thiep.get("target_seat", 0))
-		pending_local_uu_thiep.clear()
-		_trigger_local_uu_thiep_if_applicable(u_atk, u_tgt)
 
 func _apply_match_entry_stake() -> void:
 	# Trừ ngầm tối đa 1 sao ngay khi trận xếp hạng bắt đầu.
@@ -18557,10 +18557,10 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 		card_pick_confirm_btn.text = "🌫️ DÙNG LÁ NÀY ĐỠ"
 		card_pick_desc.text = "💡 Chọn 1 lá Ẩn để dùng như Đỡ cho đòn Trảm."
 	elif effect_type == "UU_THIEP":
-		card_pick_title.text = "🐎 ƯU THIẾP: CƯỚP 1 LÁ TRANG BỊ"
+		card_pick_title.text = "🐎 ƯU THIẾP: CƯỚP 1 LÁ CỦA %s" % tgt["name"].to_upper()
 		card_pick_confirm_btn.text = "🐎 XÁC NHẬN CƯỚP"
 		card_pick_cancel_btn.text = "BỎ QUA"
-		card_pick_desc.text = "💡 Chọn 1 lá Trang bị của một mục tiêu để cướp về tay bạn (hoặc Bỏ qua):"
+		card_pick_desc.text = "💡 Chọn 1 lá của %s để cướp trước khi Trảm có tác dụng (hoặc Bỏ qua):" % tgt["name"]
 	elif effect_type == "CO_LAU":
 		card_pick_title.text = "🎋 CỜ LAU: PHÁ HỦY TRANG BỊ CỦA %s" % tgt["name"].to_upper()
 		card_pick_confirm_btn.text = "🎋 XÁC NHẬN PHÁ HỦY"
@@ -19014,7 +19014,7 @@ func _on_card_pick_confirmed() -> void:
 			card_pick_modal.visible = false
 			return
 
-		if selected_card_ui and is_instance_valid(selected_card_ui):
+		if card_pick_effect_type != "UU_THIEP" and selected_card_ui and is_instance_valid(selected_card_ui):
 			_discard_player_card(selected_card_ui)
 			selected_card_ui = null
 		card_play_btn.visible = false
@@ -19022,8 +19022,8 @@ func _on_card_pick_confirmed() -> void:
 		if opt_type == "hand":
 			var card_idx = opt.get("index", 0)
 			var stolen_card = {}
-			if tgt["isAI"] and not tgt["hand_cards"].is_empty():
-				if card_idx < tgt["hand_cards"].size():
+			if not tgt.get("hand_cards", []).is_empty():
+				if card_idx >= 0 and card_idx < tgt["hand_cards"].size():
 					stolen_card = tgt["hand_cards"][card_idx]
 					tgt["hand_cards"].remove_at(card_idx)
 				else:
@@ -19035,7 +19035,12 @@ func _on_card_pick_confirmed() -> void:
 			tgt["avatar_node"].update_hand_count(tgt["hand_count"])
 
 			var c_name = stolen_card.get("name", "Bài")
-			if card_pick_is_steal:
+			if card_pick_effect_type == "UU_THIEP":
+				_add_card_to_player_hand(stolen_card)
+				AudioManager.play_skill()
+				_animate_showcase_card("Ưu Thiếp", "Cướp lá trên tay [%s] từ %s!" % [c_name, tgt["name"]], stolen_card)
+				_add_log("🐎 [ƯU THIẾP] Bạn cướp lá trên tay #%d của %s (%s) trước khi Trảm!" % [card_idx + 1, tgt["name"], c_name])
+			elif card_pick_is_steal:
 				_add_card_to_player_hand(stolen_card)
 				AudioManager.play_voice("Đột Kích Trộm Lương")
 				AudioManager.play_skill()
@@ -19162,6 +19167,7 @@ func _on_card_pick_confirmed() -> void:
 	selected_card_pick_option.clear()
 	card_pick_target_seat = -1
 	card_pick_effect_type = ""
+	local_card_pick_completed = true
 	_reset_player_turn_timer()
 
 func _hide_card_pick_modal() -> void:
@@ -19211,6 +19217,7 @@ func _hide_card_pick_modal() -> void:
 	elif not is_network_mode and card_pick_effect_type == "UU_THIEP":
 		_add_log("🐎 [ƯU THIẾP] Bạn đã bỏ qua kích hoạt Ưu Thiếp.")
 		_reset_player_turn_timer()
+	local_card_pick_completed = true
 	card_pick_modal.visible = false
 	card_pick_confirm_btn.visible = true
 	card_pick_cancel_btn.visible = true
@@ -19821,7 +19828,6 @@ func _resolve_local_song_cung_if_applicable(attacker_seat: int, target_seat: int
 			_add_log("🏹 [Song Cung Mường Nhạ] của bạn bỏ 2 lá, bỏ qua Đỡ: Trảm gây %d sát thương lên %s!" % [damage_amount, tgt.get("name", "Ghế %d" % target_seat)])
 			AudioManager.play_skill()
 			_apply_damage_to_general(target_seat, damage_amount, attacker_seat, damage_element)
-			_trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
 
 	# Case 2: Attacker is an AI bot
 	else:
@@ -19841,31 +19847,46 @@ func _resolve_local_song_cung_if_applicable(attacker_seat: int, target_seat: int
 				_add_log("🏹 [Song Cung Mường Nhạ] của <b>%s</b> bỏ 2 lá, bỏ qua Đỡ: Trảm gây %d sát thương lên <b>%s</b>!" % [atk.get("name", "AI"), damage_amount, tgt.get("name", "Ghế %d" % target_seat)])
 				AudioManager.play_skill()
 				_apply_damage_to_general(target_seat, damage_amount, attacker_seat, damage_element)
-				_trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
+
+func _give_local_stolen_card(receiver_seat: int, stolen_card: Dictionary) -> void:
+	if not generals_data.has(receiver_seat):
+		return
+	if receiver_seat == my_seat:
+		_add_card_to_player_hand(stolen_card)
+		return
+	var receiver: Dictionary = generals_data[receiver_seat]
+	var r_cards: Array = receiver.get("hand_cards", [])
+	r_cards.append(stolen_card)
+	receiver["hand_cards"] = r_cards
+	receiver["hand_count"] = r_cards.size()
+	if receiver.has("avatar_node") and is_instance_valid(receiver["avatar_node"]):
+		receiver["avatar_node"].update_hand_count(receiver["hand_count"])
 
 func _trigger_local_uu_thiep_if_applicable(attacker_seat: int, target_seat: int) -> void:
-	if is_network_mode:
+	if is_network_mode or attacker_seat == target_seat:
 		return
-	if not generals_data.has(attacker_seat):
+	if not generals_data.has(attacker_seat) or not generals_data.has(target_seat):
 		return
 	var atk = generals_data[attacker_seat]
-	if not atk.get("is_alive", false) or not _hero_has_skill(atk, "uu_thiep"):
+	var tgt = generals_data[target_seat]
+	if not atk.get("is_alive", false) or not tgt.get("is_alive", false) or not _hero_has_skill(atk, "uu_thiep"):
 		return
 
-	# Nếu mục tiêu hoặc ai đó đang rơi vào Cận Tử thì hoãn lại sau khi cứu xong
-	if near_death_victim_seat > 0:
-		pending_local_uu_thiep = {
-			"attacker_seat": attacker_seat,
-			"target_seat": target_seat
-		}
-		return
-
-	var avatar = atk.get("avatar_node")
-	if is_instance_valid(avatar) and avatar.has_method("show_skill_banner"):
-		avatar.show_skill_banner("ƯU THIẾP", 2.0, true)
-
-	# Thu thập tất cả trang bị của các tướng còn sống khác (loại trừ người phát động)
+	var tgt_name := str(tgt.get("name", "Ghế %d" % target_seat))
+	var atk_name := str(atk.get("name", "Lã Đường"))
 	var options: Array = []
+
+	var tgt_hand_count: int = hand_container.get_child_count() if target_seat == my_seat else int(tgt.get("hand_count", tgt.get("hand_cards", []).size()))
+	for idx in range(tgt_hand_count):
+		options.append({
+			"token": "HAND:%d" % idx,
+			"zone": "HAND",
+			"label": "TRÊN TAY",
+			"card": {},
+			"ownerSeat": target_seat,
+			"targetSeat": target_seat
+		})
+
 	var equip_slots = [
 		["equipped_weapon", "VŨ KHÍ"],
 		["equipped_armor", "ÁO GIÁP"],
@@ -19873,84 +19894,164 @@ func _trigger_local_uu_thiep_if_applicable(attacker_seat: int, target_seat: int)
 		["equipped_off_horse", "NGỰA CÔNG"],
 		["equipped_treasure", "BẢO VẬT"]
 	]
+	for slot in equip_slots:
+		var item_name: String = str(tgt.get(slot[0], ""))
+		if not item_name.is_empty():
+			var c_dict = _find_general_equipment_card(tgt, item_name)
+			if not (c_dict is Dictionary) or c_dict.is_empty():
+				c_dict = _find_card_dict_by_name(item_name)
+			var eq_id := str(c_dict.get("id", item_name))
+			options.append({
+				"token": "EQUIPMENT:%s" % eq_id,
+				"zone": "EQUIPMENT",
+				"label": "%s (%s)" % [slot[1], tgt_name],
+				"card": c_dict,
+				"ownerSeat": target_seat,
+				"targetSeat": target_seat
+			})
 
-	for seat in range(1, battle_seat_count + 1):
-		if seat == attacker_seat or not generals_data.has(seat):
-			continue
-		var g = generals_data[seat]
-		if not g.get("is_alive", false):
-			continue
-		for slot in equip_slots:
-			var item_name: String = str(g.get(slot[0], ""))
-			if not item_name.is_empty():
-				var c_dict = _find_card_dict_by_name(item_name)
-				options.append({
-					"token": "EQUIPMENT:%s:%d" % [item_name, seat],
-					"zone": "EQUIPMENT",
-					"label": "%s (%s)" % [slot[1], g.get("name", "Ghế %d" % seat)],
-					"card": c_dict,
-					"ownerSeat": seat,
-					"targetSeat": seat
-				})
+	var local_judgements = [
+		["has_dai_hong_thuy", "Đại Hồng Thủy", "dai_hong_thuy"],
+		["has_cat_luong", "Cắt Đường Lương", "cat_luong"],
+		["has_tram_ao", "Trầm Ảo Sa Bẫy", "tram_ao"],
+		["has_bai_coc", "Bãi Cọc Bạch Đằng", "bai_coc"]
+	]
+	for judgement in local_judgements:
+		if tgt.get(judgement[0], false):
+			options.append({
+				"token": "JUDGEMENT:%s" % judgement[2],
+				"zone": "JUDGEMENT",
+				"label": "TRÌ HOÃN (%s)" % tgt_name,
+				"card": _find_card_dict_by_name(judgement[1]),
+				"ownerSeat": target_seat,
+				"targetSeat": target_seat
+			})
 
 	if options.is_empty():
-		_animate_showcase_card("Ưu Thiếp", "🐎 %s kích hoạt [Ưu Thiếp], nhưng không có mục tiêu nào mang Trang bị để cướp!" % atk.get("name", "Lã Đường"), {}, 2.0)
-		_add_log("🐎 [ƯU THIẾP] %s kích hoạt Ưu Thiếp thành công, nhưng không có mục tiêu nào có trang bị để cướp." % atk.get("name", "Lã Đường"))
+		_add_log("🐎 [ƯU THIẾP] %s dùng Trảm, nhưng %s không có bài để cướp." % [atk_name, tgt_name])
 		return
 
-	if attacker_seat == my_seat:
+	var avatar = atk.get("avatar_node")
+	if is_instance_valid(avatar) and avatar.has_method("show_skill_banner"):
+		avatar.show_skill_banner("ƯU THIẾP", 2.0, true)
+
+	if attacker_seat == my_seat and not ai_fast_forward_active:
+		local_card_pick_completed = false
 		_show_card_pick_modal(true, target_seat, {
 			"effectType": "UU_THIEP",
 			"options": options,
 			"chooserSeat": attacker_seat,
 			"targetSeat": target_seat
 		})
-	else:
-		# Bot AI Lã Đường: chọn ngẫu nhiên một trang bị của đối thủ (hoặc người khác) để cướp
-		var enemy_opts: Array = []
-		var atk_dragon: bool = atk.get("isDragon", false)
-		for opt in options:
-			var owner_seat: int = int(opt.get("ownerSeat", 0))
-			var is_enemy = false
-			if generals_data.has(owner_seat):
-				is_enemy = _ai_is_enemy_seat(attacker_seat, owner_seat)
-			if is_enemy:
-				enemy_opts.append(opt)
-		var pool = enemy_opts if not enemy_opts.is_empty() else options
-		var chosen = pool[randi() % pool.size()]
-		var stolen_card = chosen.get("card", {})
-		var owner_seat = int(chosen.get("ownerSeat", 0))
-		var owner_gen = generals_data[owner_seat]
-		var item_name = str(stolen_card.get("name", chosen.get("token", "").split(":")[1]))
+		while not local_card_pick_completed and card_pick_modal != null and is_instance_valid(card_pick_modal) and card_pick_modal.visible and not is_game_over and not ai_fast_forward_active:
+			await get_tree().create_timer(0.1).timeout
+		return
 
-		# Gỡ trang bị từ nạn nhân
-		if owner_gen.get("equipped_weapon", "") == item_name:
-			owner_gen["equipped_weapon"] = ""
-			owner_gen["avatar_node"].set_equipment("weapon", "", "")
-		elif owner_gen.get("equipped_armor", "") == item_name:
-			owner_gen["equipped_armor"] = ""
-			owner_gen["avatar_node"].set_equipment("armor", "", "")
-		elif owner_gen.get("equipped_def_horse", "") == item_name:
-			owner_gen["equipped_def_horse"] = ""
-			owner_gen["avatar_node"].set_equipment("def_horse", "", "")
-		elif owner_gen.get("equipped_off_horse", "") == item_name:
-			owner_gen["equipped_off_horse"] = ""
-			owner_gen["avatar_node"].set_equipment("off_horse", "", "")
-		elif owner_gen.get("equipped_treasure", "") == item_name:
-			owner_gen["equipped_treasure"] = ""
-			owner_gen["avatar_node"].set_equipment("treasure", "", "")
-			owner_gen["avatar_node"].set_skill("")
+	# AI Lã Đường (hoặc khi tua nhanh): ưu tiên cướp Trang bị (nhất là Áo Giáp), sau đó lá trên tay; tránh cướp Trì Hoãn của địch
+	var is_enemy: bool = _ai_is_enemy_seat(attacker_seat, target_seat)
+	var candidate_pool: Array = []
+	for opt in options:
+		var z: String = str(opt.get("zone", ""))
+		if z == "JUDGEMENT" and is_enemy:
+			continue
+		if z != "JUDGEMENT" and not is_enemy:
+			continue
+		candidate_pool.append(opt)
+	if candidate_pool.is_empty():
+		_add_log("🐎 [ƯU THIẾP] %s bỏ qua kích hoạt Ưu Thiếp." % atk_name)
+		return
 
-		# Trao bài về tay AI
-		if not (stolen_card is Dictionary) or stolen_card.is_empty():
-			stolen_card = _find_card_dict_by_name(item_name)
-		atk["hand_cards"].append(stolen_card)
-		atk["hand_count"] = atk["hand_cards"].size()
-		if atk.has("avatar_node") and is_instance_valid(atk["avatar_node"]):
-			atk["avatar_node"].update_hand_count(atk["hand_count"])
+	var chosen: Dictionary = {}
+	for opt in candidate_pool:
+		if str(opt.get("zone", "")) == "EQUIPMENT":
+			var eq_c: Dictionary = opt.get("card", {})
+			var eq_n: String = str(eq_c.get("name", ""))
+			if eq_n == tgt.get("equipped_armor", ""):
+				chosen = opt
+				break
+			if chosen.is_empty():
+				chosen = opt
+	if chosen.is_empty():
+		chosen = candidate_pool[randi() % candidate_pool.size()]
+
+	var chosen_zone: String = str(chosen.get("zone", ""))
+	if chosen_zone == "HAND":
+		var stolen_hand: Dictionary = {}
+		if target_seat == my_seat and hand_container.get_child_count() > 0:
+			var r_idx: int = randi() % hand_container.get_child_count()
+			var card_ui := hand_container.get_child(r_idx)
+			stolen_hand = _get_card_info_from_ui(card_ui)
+			if card_ui == selected_card_ui:
+				selected_card_ui = null
+			hand_container.remove_child(card_ui)
+			card_ui.queue_free()
+			tgt["hand_count"] = max(0, hand_container.get_child_count())
+			if tgt.has("avatar_node") and is_instance_valid(tgt["avatar_node"]):
+				tgt["avatar_node"].update_hand_count(tgt["hand_count"])
+			_relayout_hand_cards()
+		else:
+			var tgt_cards: Array = tgt.get("hand_cards", [])
+			if not tgt_cards.is_empty():
+				var r_idx2: int = randi() % tgt_cards.size()
+				stolen_hand = tgt_cards[r_idx2]
+				tgt_cards.remove_at(r_idx2)
+				tgt["hand_cards"] = tgt_cards
+				tgt["hand_count"] = tgt_cards.size()
+			else:
+				stolen_hand = _draw_card_from_pile()
+				tgt["hand_count"] = max(0, int(tgt.get("hand_count", 1)) - 1)
+			if tgt.has("avatar_node") and is_instance_valid(tgt["avatar_node"]):
+				tgt["avatar_node"].update_hand_count(tgt["hand_count"])
+		_give_local_stolen_card(attacker_seat, stolen_hand)
 		AudioManager.play_skill()
-		_animate_showcase_card(item_name, "%s dùng Ưu Thiếp cướp [%s] từ %s!" % [atk.get("name", "Lã Đường"), item_name, owner_gen.get("name", "Ghế %d" % owner_seat)], stolen_card)
-		_add_log("🐎 [ƯU THIẾP] <b>%s</b> cướp trang bị [%s] của <b>%s</b>!" % [atk.get("name", "Lã Đường"), item_name, owner_gen.get("name", "Ghế %d" % owner_seat)])
+		_animate_showcase_card("Ưu Thiếp", "%s dùng Ưu Thiếp cướp 1 lá trên tay từ %s!" % [atk_name, tgt_name], {}, 1.6)
+		_add_log("🐎 [ƯU THIẾP] <b>%s</b> cướp 1 lá trên tay của <b>%s</b> trước khi Trảm!" % [atk_name, tgt_name])
+		return
+
+	var stolen_card = chosen.get("card", {})
+	var item_name: String = str(stolen_card.get("name", ""))
+	var tgt_avatar = tgt.get("avatar_node")
+	if chosen_zone == "EQUIPMENT":
+		if tgt.get("equipped_weapon", "") == item_name:
+			tgt["equipped_weapon"] = ""
+			if is_instance_valid(tgt_avatar): tgt_avatar.set_equipment("weapon", "", "")
+		elif tgt.get("equipped_armor", "") == item_name:
+			tgt["equipped_armor"] = ""
+			if is_instance_valid(tgt_avatar): tgt_avatar.set_equipment("armor", "", "")
+		elif tgt.get("equipped_def_horse", "") == item_name:
+			tgt["equipped_def_horse"] = ""
+			if is_instance_valid(tgt_avatar): tgt_avatar.set_equipment("def_horse", "", "")
+		elif tgt.get("equipped_off_horse", "") == item_name:
+			tgt["equipped_off_horse"] = ""
+			if is_instance_valid(tgt_avatar): tgt_avatar.set_equipment("off_horse", "", "")
+		elif tgt.get("equipped_treasure", "") == item_name:
+			tgt["equipped_treasure"] = ""
+			if is_instance_valid(tgt_avatar):
+				tgt_avatar.set_equipment("treasure", "", "")
+				tgt_avatar.set_skill("")
+	elif chosen_zone == "JUDGEMENT":
+		match item_name:
+			"Đại Hồng Thủy":
+				tgt["has_dai_hong_thuy"] = false
+				tgt["has_lightning"] = false
+				if is_instance_valid(tgt_avatar): tgt_avatar.set_delayed_trick("dai_hong_thuy", false)
+			"Cắt Đường Lương":
+				tgt["has_cat_luong"] = false
+				if is_instance_valid(tgt_avatar): tgt_avatar.set_delayed_trick("cat_luong", false)
+			"Trầm Ảo Sa Bẫy":
+				tgt["has_tram_ao"] = false
+				if is_instance_valid(tgt_avatar): tgt_avatar.set_delayed_trick("tram_ao", false)
+			"Bãi Cọc Bạch Đằng":
+				tgt["has_bai_coc"] = false
+				if is_instance_valid(tgt_avatar): tgt_avatar.set_delayed_trick("bai_coc", false)
+		_trigger_local_giai_ach(tgt, item_name)
+
+	if not (stolen_card is Dictionary) or stolen_card.is_empty():
+		stolen_card = _find_card_dict_by_name(item_name)
+	_give_local_stolen_card(attacker_seat, stolen_card)
+	AudioManager.play_skill()
+	_animate_showcase_card(item_name, "%s dùng Ưu Thiếp cướp [%s] từ %s!" % [atk_name, item_name, tgt_name], stolen_card)
+	_add_log("🐎 [ƯU THIẾP] <b>%s</b> cướp [%s] của <b>%s</b> trước khi Trảm!" % [atk_name, item_name, tgt_name])
 
 
 # ==========================================================

@@ -245,7 +245,7 @@ export const SKILLS = {
     id: 'UU_THIEP',
     name: 'Ưu Thiếp',
     type: 'TRIGGERED',
-    description: 'Khi bạn Trảm gây sát thương, bạn có thể cướp 1 lá Trang bị của một mục tiêu.'
+    description: 'Khi bạn sử dụng Trảm, có thể cướp 1 lá của mục tiêu trước khi nó có tác dụng.'
   },
   CO_LAU: {
     id: 'CO_LAU',

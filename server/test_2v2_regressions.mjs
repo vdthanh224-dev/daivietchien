@@ -1807,13 +1807,13 @@ for (const [subType, name] of [
 }
 
 {
-  // Hero 29: Lã Đường - Tế Giang & Ưu Thiếp
+  // Hero 29: Lã Đường - Tế Giang & Ưu Thiếp (cướp 1 lá của mục tiêu trước khi Trảm có tác dụng)
   const state = freshState();
   state.players[0].heroId = "HERO_29"; // Lã Đường (seat 1)
   state.players[1].heroId = "HERO_1";  // seat 2
   state.players[2].heroId = "HERO_2";  // seat 3 (cách 2)
 
-  // Mục tiêu seat 3 không có ngựa -> Tế Giang không giới hạn tầm đánh
+  // Mục tiêu seat 3 không có ngựa và không có bài -> Tế Giang không giới hạn tầm đánh, vào thẳng AWAIT_SLASH_DEFENSE
   put(state, 1, card("SLASH_TG_1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   const resSlash = handlePlayCard(state, 1, "SLASH_TG_1", 3);
   assert.equal(resSlash.success, true);
@@ -1829,46 +1829,43 @@ for (const [subType, name] of [
   const resBlocked = handlePlayCard(state, 1, "SLASH_TG_2", 3);
   assert.match(resBlocked.error, /Mục tiêu ngoài tầm đánh/);
 
-  // Seat 2 (trong tầm 1) có ngựa, seat 3 có ngựa. Lã Đường Trảm trúng seat 2 -> Ưu Thiếp mở chọn cướp trang bị của mục tiêu bất kỳ
+  // Seat 2 (trong tầm 1) có ngựa + 1 lá tay, seat 3 có ngựa.
+  // Lã Đường dùng Trảm lên seat 2 -> Ưu Thiếp mở TRƯỚC KHI Trảm có tác dụng và CHỈ chọn được bài của mục tiêu (seat 2).
   const horseOff = card("HORSE_OFF", "Ngựa Công", CARD_SUBTYPES.OFFENSIVE_HORSE, CARD_CATEGORIES.EQUIPMENT);
   state.players[1].equipments.push(horseOff);
+  put(state, 2, card("TARGET_HAND_1", "Đỡ", CARD_SUBTYPES.DODGE));
   put(state, 1, card("SLASH_UT", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   assert.equal(handlePlayCard(state, 1, "SLASH_UT", 2).success, true);
-  handleRespondAction(state, 2, false, null); // chịu đòn
   assert.equal(state.phase, "AWAIT_TARGET_CARD");
   assert.equal(state.targetCardSelection.effectType, "UU_THIEP");
-  assert.equal(state.targetCardSelection.options.length, 2); // HORSE_OFF (seat 2) và HORSE_DEF (seat 3)
+  assert.equal(state.targetCardSelection.targetSeat, 2);
+  assert.equal(state.targetCardSelection.options.length, 2); // HAND:0 (seat 2) và HORSE_OFF (seat 2), KHÔNG gồm HORSE_DEF (seat 3)
+  assert.equal(state.targetCardSelection.options.some((opt) => opt.card?.id === "HORSE_DEF"), false);
+  assert.equal(sanitizeGameStateForClient(state, 1).targetCardSelection.options.every((opt) => opt.ownerSeat === 2), true);
 
-  // Lã Đường chọn cướp HORSE_DEF của seat 3 (mục tiêu khác không phải nạn nhân bị trảm)
-  const resStealSeat3 = handleRespondAction(state, 1, true, null, "EQUIPMENT:HORSE_DEF:3");
-  assert.equal(resStealSeat3.success, true);
-  assert.equal(state.players[2].equipments.some((e) => e.id === "HORSE_DEF"), false);
-  assert.equal(state.players[0].hand.some((c) => c.id === "HORSE_DEF"), true);
+  // Lã Đường chọn cướp HORSE_OFF của seat 2 trước khi Trảm có tác dụng -> sau đó vào AWAIT_SLASH_DEFENSE
+  const resStealSeat2 = handleRespondAction(state, 1, true, null, "EQUIPMENT:HORSE_OFF:2");
+  assert.equal(resStealSeat2.success, true);
+  assert.equal(state.players[1].equipments.some((e) => e.id === "HORSE_OFF"), false);
+  assert.equal(state.players[2].equipments.some((e) => e.id === "HORSE_DEF"), true);
+  assert.equal(state.players[0].hand.some((c) => c.id === "HORSE_OFF"), true);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  handleRespondAction(state, 2, false, null); // seat 2 chịu đòn
+  assert.equal(state.phase, "PLAY");
 
-  // Thử cướp trang bị vũ khí của nạn nhân (seat 2)
+  // Thử bỏ qua không cướp (skip) trước khi Trảm có tác dụng -> Trảm vẫn tiếp tục bình thường
   const weaponEq = card("WEAPON_TEST", "Thanh Kiếm", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT);
   state.players[1].equipments.push(weaponEq);
   state.phase = "PLAY";
   state.slashesUsedThisTurn = 0;
-  put(state, 1, card("SLASH_UT_2", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
-  assert.equal(handlePlayCard(state, 1, "SLASH_UT_2", 2).success, true);
-  handleRespondAction(state, 2, false, null); // chịu đòn
-  assert.equal(state.phase, "AWAIT_TARGET_CARD");
-  // Cướp vũ khí của seat 2
-  handleRespondAction(state, 1, true, null, "EQUIPMENT:WEAPON_TEST:2");
-  assert.equal(state.players[1].equipments.some((e) => e.id === "WEAPON_TEST"), false);
-  assert.equal(state.players[0].hand.some((c) => c.id === "WEAPON_TEST"), true);
-
-  // Thử bỏ qua không cướp (skip)
-  state.phase = "PLAY";
-  state.slashesUsedThisTurn = 0;
   put(state, 1, card("SLASH_UT_3", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   assert.equal(handlePlayCard(state, 1, "SLASH_UT_3", 2).success, true);
-  handleRespondAction(state, 2, false, null); // chịu đòn
   assert.equal(state.phase, "AWAIT_TARGET_CARD");
   const resSkip = handleRespondAction(state, 1, false, null); // từ chối cướp
   assert.equal(resSkip.success, true);
-  assert.equal(state.players[1].equipments.some((e) => e.id === "HORSE_OFF"), true); // ngựa của seat 2 vẫn còn
+  assert.equal(state.players[1].equipments.some((e) => e.id === "WEAPON_TEST"), true);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  handleRespondAction(state, 2, false, null); // chịu đòn
   assert.equal(state.phase, "PLAY");
 }
 
@@ -2168,7 +2165,7 @@ for (const [subType, name] of [
 }
 
 {
-  // Cột Kinh kích hoạt từ đòn Trảm của Lã Đường lên Đinh Liễn
+  // Cột Kinh kích hoạt từ đòn Trảm của Lã Đường lên Đinh Liễn (sau khi bỏ qua Ưu Thiếp trước Trảm)
   const state = freshState();
   state.players[0].heroId = "HERO_29"; // Lã Đường (seat 1)
   state.players[0].generalName = "Lã Đường";
@@ -2179,9 +2176,12 @@ for (const [subType, name] of [
   put(state, 1, card("DISCARD_LD", "Lá Bỏ", CARD_SUBTYPES.ATTACK_NORMAL));
   put(state, 2, card("HAND_DL", "Lá ĐL", CARD_SUBTYPES.ATTACK_NORMAL));
 
-  // Lã Đường Trảm Đinh Liễn
+  // Lã Đường Trảm Đinh Liễn -> Ưu Thiếp mở trước khi Trảm có tác dụng
   const playRes = handlePlayCard(state, 1, "SLASH_LD", 2);
   assert.equal(playRes.success, true);
+  assert.equal(state.phase, "AWAIT_TARGET_CARD");
+  assert.equal(state.targetCardSelection.effectType, "UU_THIEP");
+  assert.equal(handleRespondAction(state, 1, false, null).success, true);
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(state.waitingTargetSeat, 2);
 
@@ -2207,11 +2207,11 @@ for (const [subType, name] of [
   assert.equal(state.activeCard, null);
   assert.equal(state.targetCardSelection, null);
   assert.equal(state.players[0].hand.length, 0);
-  assert.ok(state.actionHistory?.some((a) => a.type === "UU_THIEP_NO_EQUIPMENT"));
+  assert.ok(state.actionHistory?.some((a) => a.type === "UU_THIEP_SKIPPED"));
 }
 
 {
-  // Lã Đường Trảm Đinh Liễn (Đinh Liễn có Cột Kinh và có trang bị): sau khi Cột Kinh xong, Ưu Thiếp phải kích hoạt
+  // Lã Đường Trảm Đinh Liễn (Đinh Liễn có Cột Kinh và Giáp): Ưu Thiếp cướp Giáp TRƯỚC KHI Trảm gây sát thương, rồi Cột Kinh kết thúc về PLAY
   const state = freshState();
   state.players[0].heroId = "HERO_29"; // Lã Đường (seat 1)
   state.players[0].generalName = "Lã Đường";
@@ -2224,9 +2224,19 @@ for (const [subType, name] of [
   put(state, 1, card("DISCARD_LD_2", "Lá Bỏ", CARD_SUBTYPES.ATTACK_NORMAL));
   put(state, 2, card("HAND_DL_2", "Lá ĐL", CARD_SUBTYPES.ATTACK_NORMAL));
 
-  // Lã Đường Trảm Đinh Liễn
+  // Lã Đường Trảm Đinh Liễn -> Ưu Thiếp kích hoạt trước khi Trảm có tác dụng
   const playRes = handlePlayCard(state, 1, "SLASH_LD_2", 2);
   assert.equal(playRes.success, true);
+  assert.equal(state.phase, "AWAIT_TARGET_CARD");
+  assert.equal(state.targetCardSelection.effectType, "UU_THIEP");
+  assert.equal(state.waitingTargetSeat, 1);
+
+  // Lã Đường chọn cướp Giáp của Đinh Liễn trước khi Trảm có tác dụng
+  const stealRes = handleRespondAction(state, 1, true, null, "EQUIPMENT:ARMOR_DL:2");
+  assert.equal(stealRes.success, true);
+  assert.equal(state.players[1].equipments.length, 0);
+  assert.equal(state.players[0].hand.some((c) => c.id === "ARMOR_DL"), true);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
 
   // Đinh Liễn chịu đòn -> Cột Kinh
   handleRespondAction(state, 2, false, null);
@@ -2239,23 +2249,12 @@ for (const [subType, name] of [
 
   // Lã Đường bỏ 1 lá theo Cột Kinh
   handleRespondAction(state, 1, true, null, "HAND:0");
-
-  // NGAY SAU ĐÓ: Ưu Thiếp của Lã Đường phải kích hoạt vì có trang bị để cướp!
-  assert.equal(state.phase, "AWAIT_TARGET_CARD");
-  assert.equal(state.targetCardSelection.effectType, "UU_THIEP");
-  assert.equal(state.waitingTargetSeat, 1);
-
-  // Lã Đường chọn cướp Giáp của Đinh Liễn
-  const stealRes = handleRespondAction(state, 1, true, null, "EQUIPMENT:ARMOR_DL:2");
-  assert.equal(stealRes.success, true);
-  assert.equal(state.players[1].equipments.length, 0);
-  assert.equal(state.players[0].hand.some((c) => c.id === "ARMOR_DL"), true);
   assert.equal(state.phase, "PLAY");
   assert.equal(state.turnSeat, 1);
 }
 
 {
-  // Test Lã Đường: Ưu Thiếp fallback token match, sanitizer ownerSeat/targetSeat, and skip option
+  // Test Lã Đường: Ưu Thiếp fallback token match, sanitizer ownerSeat/targetSeat, and skip option before Trảm resolves
   const state = freshState();
   state.players[0].heroId = "HERO_29";
   state.players[0].generalName = "Lã Đường";
@@ -2266,7 +2265,6 @@ for (const [subType, name] of [
 
   put(state, 1, card("SLASH_UT_TOKEN", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   assert.equal(handlePlayCard(state, 1, "SLASH_UT_TOKEN", 2).success, true);
-  handleRespondAction(state, 2, false, null);
 
   assert.equal(state.phase, "AWAIT_TARGET_CARD");
   assert.equal(state.targetCardSelection.effectType, "UU_THIEP");
@@ -2277,11 +2275,13 @@ for (const [subType, name] of [
   assert.equal(sanitized.targetCardSelection.options[0].targetSeat, 2);
   assert.equal(sanitized.targetCardSelection.remainingCount, 1);
 
-  // Client sends EQUIPMENT:Nỏ Thần Kim Quy (name token fallback)
+  // Client sends EQUIPMENT:Nỏ Thần Kim Quy (name token fallback) -> sau đó Trảm vào AWAIT_SLASH_DEFENSE
   const stealByName = handleRespondAction(state, 1, true, null, "EQUIPMENT:Nỏ Thần Kim Quy");
   assert.equal(stealByName.success, true);
   assert.equal(state.players[1].equipments.length, 0);
   assert.equal(state.players[0].hand.some((c) => c.name === "Nỏ Thần Kim Quy"), true);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  handleRespondAction(state, 2, false, null);
   assert.equal(state.phase, "PLAY");
 
   // Skip Ưu Thiếp test
@@ -2293,12 +2293,13 @@ for (const [subType, name] of [
   state2.players[1].equipments.push(noThan);
   put(state2, 1, card("SLASH_UT_SKIP", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   handlePlayCard(state2, 1, "SLASH_UT_SKIP", 2);
-  handleRespondAction(state2, 2, false, null);
   assert.equal(state2.phase, "AWAIT_TARGET_CARD");
   const skipRes = handleRespondAction(state2, 1, false);
   assert.equal(skipRes.success, true);
-  assert.equal(state2.phase, "PLAY");
+  assert.equal(state2.phase, "AWAIT_SLASH_DEFENSE");
   assert.ok(state2.actionHistory?.some((a) => a.type === "UU_THIEP_SKIPPED"));
+  handleRespondAction(state2, 2, false, null);
+  assert.equal(state2.phase, "PLAY");
 }
 
 {
@@ -3135,6 +3136,133 @@ for (const [subType, name] of [
     assert.equal(s.turnSeat, 1);
     assert.equal(kt.hoiHoShieldActive, false, "Hồi Hồ expires once Kiều Thuận's next turn starts");
     assert.equal(kt.usedSlashInOwnTurn, false);
+  }
+}
+
+{
+  // Lã Đường (HERO_29) - Ưu Thiếp rework: cướp 1 lá (tay / trang bị / phán xét) của mục tiêu trước khi Trảm có tác dụng
+  assert.equal(
+    SKILLS.UU_THIEP.description,
+    "Khi bạn sử dụng Trảm, có thể cướp 1 lá của mục tiêu trước khi nó có tác dụng."
+  );
+
+  // 1. Cướp Giáp Đồng Sơn Vi trước khi Trảm Thường kiểm tra Giáp -> Trảm KHÔNG bị chặn và gây sát thương
+  {
+    const s = freshState();
+    s.players[0].heroId = "HERO_29";
+    s.players[0].generalName = "Lã Đường";
+    s.players[1].heroId = "HERO_1";
+    s.players[1].equipments.push(card("GDSV_1", "Giáp Đồng Sơn Vi", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT));
+    put(s, 1, card("SLASH_GDSV", "Trảm Thường", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC, "Heart", 7));
+    const discardBefore = s._discard.length;
+
+    assert.equal(handlePlayCard(s, 1, "SLASH_GDSV", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+    assert.equal(s.targetCardSelection.effectType, "UU_THIEP");
+    assert.equal(s.slashesUsedThisTurn, 1);
+    assert.equal(s._discard.length, discardBefore + 1);
+
+    // Round-trip hydrate giữa lúc chờ Ưu Thiếp
+    const snap = hydrateGameState(JSON.parse(JSON.stringify(s)));
+    assert.equal(snap.phase, "AWAIT_TARGET_CARD");
+    assert.ok(snap.targetCardSelection.uuThiepSlash?.slashCard);
+
+    assert.equal(handleRespondAction(snap, 1, true, null, "EQUIPMENT:GDSV_1:2").success, true);
+    assert.equal(snap.players[0].hand.some((c) => c.id === "GDSV_1"), true);
+    assert.equal(snap.players[1].equipments.length, 0);
+    assert.equal(snap.slashesUsedThisTurn, 1, "Không được tính đúp lượt Trảm sau Ưu Thiếp");
+    assert.equal(snap._discard.length, discardBefore + 1, "Không được bỏ đúp lá Trảm sau Ưu Thiếp");
+    assert.equal(snap.phase, "AWAIT_SLASH_DEFENSE", "Mất Giáp Đồng Sơn Vi nên Trảm Thường phải đi tiếp vào đỡ đòn");
+
+    assert.equal(handleRespondAction(snap, 2, false, null).success, true);
+    assert.equal(snap.players[1].hp, 3);
+    assert.equal(snap.phase, "PLAY");
+  }
+
+  // 2. Cướp Giáp Tây Sơn trước Trảm Đen + bảo toàn hiệu ứng Hủ Rượu (+1 sát thương)
+  {
+    const s = freshState();
+    s.players[0].heroId = "HERO_29";
+    s.players[1].heroId = "HERO_1";
+    s.players[1].equipments.push(card("GTS_1", "Giáp Tây Sơn", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT));
+    put(s, 1, card("WINE_UT", "Hủ Rượu", CARD_SUBTYPES.WINE, CARD_CATEGORIES.BASIC, "Spade", 3));
+    put(s, 1, card("SLASH_BLACK", "Trảm Thường", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC, "Spade", 9));
+
+    assert.equal(handlePlayCard(s, 1, "WINE_UT", 1).success, true);
+    assert.equal(handlePlayCard(s, 1, "SLASH_BLACK", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+
+    assert.equal(handleRespondAction(s, 1, true, null, "EQUIPMENT:GTS_1:2").success, true);
+    assert.equal(s.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(s.activeCard.damage, 2, "Hủ Rượu +1 sát thương phải còn nguyên sau Ưu Thiếp");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(s.players[1].hp, 2);
+  }
+
+  // 3. Cướp lá Đỡ duy nhất trên tay mục tiêu trước khi phòng thủ + bảo toàn ẩn danh lá trên tay trong sanitizer
+  {
+    const s = freshState();
+    s.players[0].heroId = "HERO_29";
+    s.players[1].heroId = "HERO_1";
+    put(s, 2, card("SECRET_DODGE", "Đỡ", CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC, "Diamond", 2));
+    put(s, 1, card("SLASH_STEAL_DODGE", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC, "Heart", 5));
+
+    assert.equal(handlePlayCard(s, 1, "SLASH_STEAL_DODGE", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+    const casterView = sanitizeGameStateForClient(s, 1);
+    assert.equal(casterView.targetCardSelection.options[0].zone, "HAND");
+    assert.equal(casterView.targetCardSelection.options[0].card, null, "Không được lộ tên lá trên tay mục tiêu");
+
+    assert.equal(handleRespondAction(s, 1, true, null, "HAND:0").success, true);
+    assert.equal(s.players[0].hand.some((c) => c.id === "SECRET_DODGE"), true);
+    assert.equal(s.players[1].hand.length, 0);
+    assert.equal(s.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(s.players[1].hp, 3);
+  }
+
+  // 4. Cướp lá Cẩm Nang Trì Hoãn (JUDGEMENT) của mục tiêu trước khi Trảm có tác dụng
+  {
+    const s = freshState();
+    s.players[0].heroId = "HERO_29";
+    s.players[1].heroId = "HERO_1";
+    s.players[1].judgements.push(card("TRAM_AO_1", "Trầm Ảo Sa Bẫy", CARD_SUBTYPES.ACEDIA, CARD_CATEGORIES.DELAYED_SCROLL));
+    put(s, 1, card("SLASH_JDG", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+
+    assert.equal(handlePlayCard(s, 1, "SLASH_JDG", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+    assert.equal(handleRespondAction(s, 1, true, null, "JUDGEMENT:TRAM_AO_1:2").success, true);
+    assert.equal(s.players[0].hand.some((c) => c.id === "TRAM_AO_1"), true);
+    assert.equal(s.players[1].judgements.length, 0);
+    assert.equal(s.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+  }
+
+  // 5. AI & fallback hết giờ: AI cướp trang bị địch, nhưng từ chối nếu địch chỉ có Cẩm Nang Trì Hoãn; hết giờ cũng bỏ qua sạch
+  {
+    const s = freshState();
+    s.players[0].heroId = "HERO_29";
+    s.players[1].heroId = "HERO_1";
+    s.players[1].judgements.push(card("CAT_LUONG_ONLY", "Cắt Đường Lương", CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_CATEGORIES.DELAYED_SCROLL));
+    put(s, 1, card("SLASH_AI_SKIP", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+
+    assert.equal(handlePlayCard(s, 1, "SLASH_AI_SKIP", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+    assert.equal(handleAIReaction(s, 1).success, true);
+    assert.equal(s.players[1].judgements.length, 1, "AI không nên tự cướp Cắt Đường Lương bất lợi từ địch");
+    assert.equal(s.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(s.phase, "PLAY");
+
+    // Hết giờ (fallback) cũng bỏ qua an toàn và tiếp tục Trảm
+    s.slashesUsedThisTurn = 0;
+    put(s, 1, card("SLASH_TIMEOUT", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+    assert.equal(handlePlayCard(s, 1, "SLASH_TIMEOUT", 2).success, true);
+    assert.equal(s.phase, "AWAIT_TARGET_CARD");
+    assert.equal(executeFallbackReactionForSeat(s, 1, s.players[0]).success, true);
+    assert.equal(s.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(handleRespondAction(s, 2, false, null).success, true);
+    assert.equal(s.phase, "PLAY");
   }
 }
 
