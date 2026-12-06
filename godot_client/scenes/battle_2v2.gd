@@ -582,6 +582,7 @@ var rescue_card_to_use: Control = null
 var near_death_victim_seat: int = -1
 var near_death_attacker_seat: int = -1
 var near_death_asker_queue: Array = []
+var local_trung_tiet_helper_seats: Array[int] = []
 var harvest_modal: Control = null
 var harvest_panel: PanelContainer
 var harvest_cards_box: HBoxContainer = null
@@ -1270,6 +1271,7 @@ func _ready() -> void:
 	card_pick_submitted_selection_id = ""
 	card_pick_current_selection.clear()
 	local_card_pick_completed = true
+	local_trung_tiet_helper_seats.clear()
 	center_showcase.visible = false
 	card_play_btn.visible = false
 	hich_recast_btn.visible = false
@@ -9102,9 +9104,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				turn_indicator.text = "🏛️ CỘT KINH: CHỌN NGƯỜI CHƠI BỎ BÀI (%ds)" % server_waiting_timer
 				desc_text.text = "🏛️ [Cột Kinh]: Bạn vừa mất máu! Hãy chọn 1 người chơi khác để bắt người đó phải bỏ 1 lá bài trên tay (hoặc bấm [Từ Chối] để bỏ qua)."
 			elif server_phase == "AWAIT_TRUNG_TIET":
-				card_play_btn.text = "🛡️ MẤT 1 MÁU RÚT 3 LÁ"
-				turn_indicator.text = "🛡️ TRUNG TIẾT: CỨU NẠN NHÂN (%ds)" % server_waiting_timer
-				desc_text.text = "Tự mất 1 Máu để rút 3 lá (nếu nạn nhân sống sót, bạn rút thêm 1 lá)."
+				card_play_btn.text = "🛡️ RÚT 3 LÁ (TRUNG TIẾT)"
+				turn_indicator.text = "🛡️ TRUNG TIẾT: RÚT 3 LÁ BÀI? (%ds)" % server_waiting_timer
+				desc_text.text = "Có người vào trạng thái Cận Tử: rút 3 lá bài (nếu nạn nhân sống sót, bạn rút thêm 1 lá)."
 			elif server_phase == "AWAIT_CAN_VE":
 				card_play_btn.text = "🛡️ RÚT 2 LÁ & ĐỠ THAY"
 				turn_indicator.text = "🛡️ CẬN VỆ: RÚT 2 LÁ & ĐỔI MỤC TIÊU (%ds)" % server_waiting_timer
@@ -11665,7 +11667,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				_play_smart_card_rays("Nam Quốc Sơn Hà", c_seat, target_int_seats)
 		_animate_showcase_card("Nam Quốc Sơn Hà", str(delta.get("description", "%s kích hoạt [Nam Quốc Sơn Hà] tăng 1 tầm đánh!" % c_name)))
 		AudioManager.play_skill()
-	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED"]:
+	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW"]:
 		var skill_effect_names = {
 			"OAI_NHUOC_DISCARD": "Oai Nhược",
 			"DUNG_NUOC_TRIGGERED": "Dựng Nước",
@@ -11677,7 +11679,9 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			"LUC_DICH_DRAW": "Lực Địch",
 			"DUONG_BINH_DRAW": "Dưỡng Binh",
 			"NGHIA_TU_TRIGGERED": "Nghĩa Tử",
-			"CAN_VE_TRIGGERED": "Cận Vệ"
+			"CAN_VE_TRIGGERED": "Cận Vệ",
+			"TRUNG_TIET_TRIGGERED": "Trung Tiết",
+			"TRUNG_TIET_BONUS_DRAW": "Trung Tiết"
 		}
 		_animate_showcase_card(str(skill_effect_names.get(act_type, "Kỹ năng")), str(delta.get("description", "Kỹ năng được kích hoạt.")))
 	elif act_type in ["DAI_HONG_THUY_HIT", "DAI_HONG_THUY_PASSED", "LIGHTNING_HIT", "LIGHTNING_PASSED", "SUPPLY_SHORTAGE_TRIGGERED", "SUPPLY_SHORTAGE_PASSED", "ACEDIA_TRIGGERED", "ACEDIA_PASSED", "KHIEN_MAY_SUCCESS", "KHIEN_MAY_FAILED", "BAI_COC_BACH_DANG_SAFE", "BAI_COC_BACH_DANG_TRIGGERED"]:
@@ -13493,6 +13497,57 @@ func _prompt_near_death_check(victim_seat: int) -> void:
 	_add_log("🚨 CẬN TỬ: %s đang cận tử (%d Máu)! Hỏi cứu lần lượt từng ghế." % [victim["name"], victim["hp"]])
 	if victim.has("avatar_node") and is_instance_valid(victim["avatar_node"]):
 		victim["avatar_node"].set_near_death(true)
+	local_trung_tiet_helper_seats.clear()
+	_trigger_local_trung_tiet_before_rescue(victim_seat)
+
+func _grant_local_trung_tiet_draw(helper_seat: int, victim_seat: int, card_count: int, is_bonus: bool = false) -> void:
+	if not generals_data.has(helper_seat):
+		return
+	var helper: Dictionary = generals_data[helper_seat]
+	if not helper.get("is_alive", false) or not _hero_has_skill(helper, "trung_tiet"):
+		return
+	for _i in range(card_count):
+		_give_local_stolen_card(helper_seat, _draw_card_from_pile())
+	_animate_draw_to_seat(helper_seat, card_count)
+	_show_hero_skill(helper_seat, "Trung Tiết")
+	var helper_name := str(helper.get("name", "Đinh Điền"))
+	var msg := "%s nhận thêm 1 lá bài từ [Trung Tiết] do nạn nhân đã sống sót!" % helper_name if is_bonus else "%s kích hoạt [Trung Tiết], rút 3 lá bài!" % helper_name
+	_animate_showcase_card("Trung Tiết", msg)
+	_add_log("🛡️ [TRUNG TIẾT] <b>%s</b>" % msg)
+	if not is_bonus and not local_trung_tiet_helper_seats.has(helper_seat):
+		local_trung_tiet_helper_seats.append(helper_seat)
+
+func _resolve_local_trung_tiet_survived(_victim_seat: int) -> void:
+	if local_trung_tiet_helper_seats.is_empty():
+		return
+	var helpers := local_trung_tiet_helper_seats.duplicate()
+	local_trung_tiet_helper_seats.clear()
+	for h_seat in helpers:
+		_grant_local_trung_tiet_draw(int(h_seat), _victim_seat, 1, true)
+
+func _trigger_local_trung_tiet_before_rescue(victim_seat: int) -> void:
+	var victim_name := str(generals_data.get(victim_seat, {}).get("name", "Ghế %d" % victim_seat))
+	var helper_seats: Array[int] = []
+	for seat in range(1, battle_seat_count + 1):
+		if seat == victim_seat or not generals_data.has(seat):
+			continue
+		var candidate: Dictionary = generals_data[seat]
+		if candidate.get("is_alive", false) and int(candidate.get("hp", 0)) > 0 and _hero_has_skill(candidate, "trung_tiet"):
+			helper_seats.append(seat)
+
+	for helper_seat in helper_seats:
+		if helper_seat == my_seat and not ai_fast_forward_active:
+			var accepted: bool = await _prompt_custom_reaction_async(
+				"🛡️ TRUNG TIẾT (ĐINH ĐIỀN)",
+				"Khi %s vào trạng thái Cận Tử: bạn có thể rút 3 lá bài (nếu người Cận Tử sống sót, rút thêm 1 lá)." % victim_name,
+				"NONE",
+				"BỎ QUA",
+				"🛡️ RÚT 3 LÁ (TRUNG TIẾT)"
+			)
+			if accepted:
+				_grant_local_trung_tiet_draw(helper_seat, victim_seat, 3, false)
+		else:
+			_grant_local_trung_tiet_draw(helper_seat, victim_seat, 3, false)
 	_advance_near_death_rescue()
 
 func _advance_near_death_rescue() -> void:
@@ -13507,6 +13562,7 @@ func _advance_near_death_rescue() -> void:
 		near_death_victim_seat = -1
 		if victim.has("avatar_node") and is_instance_valid(victim["avatar_node"]):
 			victim["avatar_node"].set_near_death(false)
+		_resolve_local_trung_tiet_survived(victim_seat)
 		_check_victory_condition()
 		return
 
@@ -13514,6 +13570,7 @@ func _advance_near_death_rescue() -> void:
 		if victim.has("avatar_node") and is_instance_valid(victim["avatar_node"]):
 			victim["avatar_node"].set_near_death(false)
 		near_death_victim_seat = -1
+		local_trung_tiet_helper_seats.clear()
 		_handle_general_death(victim_seat)
 		near_death_attacker_seat = -1
 		_check_victory_condition()
@@ -13569,6 +13626,7 @@ func _advance_near_death_rescue() -> void:
 		near_death_victim_seat = -1
 		if victim.has("avatar_node") and is_instance_valid(victim["avatar_node"]):
 			victim["avatar_node"].set_near_death(false)
+		_resolve_local_trung_tiet_survived(victim_seat)
 		_check_victory_condition()
 		return
 
@@ -13621,6 +13679,7 @@ func _on_rescue_confirmed() -> void:
 	if victim["hp"] <= 0:
 		_advance_near_death_rescue()
 	else:
+		_resolve_local_trung_tiet_survived(victim_seat)
 		_check_victory_condition()
 
 func _on_rescue_passed() -> void:

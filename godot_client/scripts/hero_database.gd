@@ -1333,7 +1333,7 @@ func _init_all_heroes() -> void:
 	_add_hero(29, "Lã Đường", "Thăng Long", 4, "Tế Giang", "Khi dùng Trảm nhắm vào mục tiêu không trang bị lá Chiến Mã, Tầm đánh của bạn tính là không giới hạn khoảng cách.", "res://assets/ui/la_duong.png", "la_duong")
 	_add_hero(30, "Đinh Bộ Lĩnh", "Thăng Long", 4, "Thu Phục", "Hai lần mỗi lượt, Khi bạn sử dụng lá bài Cẩm Nang thành công, bạn có thể chỉ định 1 người chơi có số Máu không ít hơn bạn phải đưa cho bạn 1 lá bài ngẫu nhiên trên tay.", "res://assets/ui/dinh_bo_linh.png", "dinh_bo_linh")
 	_add_hero(31, "Đinh Liễn", "Thăng Long", 4, "Trữ Quân", "Đầu Giai đoạn Rút bài, bạn có thể tự giảm 1 Máu để được rút thêm 2 lá bài.", "res://assets/ui/dinh_lien.png", "dinh_lien")
-	_add_hero(32, "Đinh Điền", "Thăng Long", 4, "Trung Tiết", "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể tự mất 1 Máu để rút 3 lá, nếu người Cận Tử sống sót, bạn rút thêm 1 lá.", "res://assets/ui/dinh_dien.png", "dinh_dien")
+	_add_hero(32, "Đinh Điền", "Thăng Long", 4, "Trung Tiết", "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá.", "res://assets/ui/dinh_dien.png", "dinh_dien")
 	_add_hero(33, "Nguyễn Bặc", "Thăng Long", 4, "Định Quốc", "Bạn có thể dùng bất kỳ lá bài màu đen như lá Huyết Chiến.", "res://assets/ui/nguyen_bac.png", "nguyen_bac")
 	_add_hero(34, "Phạm Hạp", "Thăng Long", 4, "Bao Lăm", "Mỗi khi có người chơi khác hồi máu, bạn rút 1 lá.", "res://assets/ui/pham_hap.png", "pham_hap")
 	_add_hero(35, "Lê Hoàn", "Thăng Long", 4, "Phá Tống", "Khi đánh ra lá Trảm, bạn có thể bỏ thêm 1 lá bài ít điểm hơn trên tay để đòn Trảm đó không thể bị đối phương dùng Đỡ triệt tiêu.", "res://assets/ui/le_hoan.png", "le_hoan")
@@ -1561,7 +1561,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 32:
 		skills = [
-			{"id": "trung_tiet", "name": "Trung Tiết", "desc": "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể tự mất 1 Máu để rút 3 lá, nếu người Cận Tử sống sót, bạn rút thêm 1 lá."},
+			{"id": "trung_tiet", "name": "Trung Tiết", "desc": "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá."},
 			{"id": "can_ve", "name": "Cận Vệ", "desc": "Khi có người bị tấn công bởi Trảm, bạn có thể rút 2 lá bài, nếu bạn làm vậy, mục tiêu bị Trảm thay đổi thành bạn."}
 		]
 	elif id == 33:

@@ -6870,8 +6870,6 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     }
     state.trungTietQueue.shift();
     if (accepted) {
-      respondent.hp -= 1;
-      triggerHichNghiaHpLoss(state, respondent.seat);
       drawCards(state, respondent.seat, 3);
       state.trungTietHelpers = state.trungTietHelpers || [];
       state.trungTietHelpers.push({ helperSeat: respondent.seat, victimSeat: target.seat });
@@ -6880,24 +6878,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
         casterSeat: respondent.seat,
         targetSeat: target.seat,
         skillActivations: [{ name: "Trung Tiết", seat: respondent.seat }],
-        description: `🛡️ <b>${respondent.generalName}</b> kích hoạt [Trung Tiết], tự mất 1 Máu (${respondent.hp}/${respondent.maxHp}) và rút 3 lá bài!`
+        description: `🛡️ <b>${respondent.generalName}</b> kích hoạt [Trung Tiết], rút 3 lá bài!`
       });
-      if (respondent.hp <= 0) {
-        if (startNearDeathRescue(state, respondent, 0, 1)) return { success: true, state };
-        respondent.hp = 0;
-        const deathSummary = finalizePlayerDeath(state, respondent);
-        recordAction(state, {
-          type: "PLAYER_DIED",
-          casterSeat: 0,
-          targetSeat: respondent.seat,
-          description: `☠️ <b>${respondent.generalName}</b> hy sinh sau khi kích hoạt [Trung Tiết]!${deathSummary}`
-        });
-        checkGameOver(state);
-        if (state.status !== "FINISHED") {
-          const uatKhiRes = triggerUatKhiDeath(state, respondent.seat);
-          if (uatKhiRes) return uatKhiRes;
-        }
-      }
     }
     const nextSeat = state.trungTietQueue[0];
     if (nextSeat) {
@@ -8515,7 +8497,7 @@ function startTrungKienPrompt(state, target, context) {
 
 function startTrungTietPrompt(state, target, context) {
   state.trungTietQueue = state.players
-    .filter((player) => player.seat !== target.seat && isLivingPlayer(player) && heroHasSkill(player, "TRUNG_TIET") && player.hp >= 1)
+    .filter((player) => player.seat !== target.seat && isLivingPlayer(player) && heroHasSkill(player, "TRUNG_TIET"))
     .map((player) => player.seat);
   if (state.trungTietQueue.length === 0) return false;
   state.pendingNearDeath = { ...context, targetSeat: target.seat };
@@ -8531,7 +8513,7 @@ function startTrungTietPrompt(state, target, context) {
     casterSeat: helperSeat,
     targetSeat: target.seat,
     skillActivations: [{ name: "Trung Tiết", seat: helperSeat }],
-    description: `🛡️ ${helper?.generalName || "Đinh Điền"} có thể tự mất 1 Máu kích hoạt [Trung Tiết], rút 3 lá (rút thêm 1 lá nếu ${target.generalName} sống sót).`
+    description: `🛡️ ${helper?.generalName || "Đinh Điền"} có thể kích hoạt [Trung Tiết], rút 3 lá bài (rút thêm 1 lá nếu ${target.generalName} sống sót).`
   });
   return true;
 }
@@ -10317,10 +10299,7 @@ export function handleAIReaction(state, aiSeat) {
   }
 
   if (state.phase === "AWAIT_TRUNG_TIET" && state.waitingTargetSeat === aiSeat) {
-    const victimSeat = Number(state.pendingNearDeath?.targetSeat) || 0;
-    const isAlly = areTeammatesInState(state, aiSeat, victimSeat);
-    const shouldHelp = isAlly && ai.hp >= 2;
-    return handleRespondAction(state, aiSeat, shouldHelp, null);
+    return handleRespondAction(state, aiSeat, true, null);
   }
 
   if (state.phase === "AWAIT_NGHICH_Y" && state.waitingTargetSeat === aiSeat) {
