@@ -281,7 +281,7 @@ export const SKILLS = {
     id: 'CAN_VE',
     name: 'Cận Vệ',
     type: 'OPTIONAL',
-    description: 'Khi người chơi trong Tầm đánh 1 của bạn bị tấn công bởi Trảm, bạn có thể thay đổi mục tiêu bị Trảm thành bản thân.'
+    description: 'Khi có người bị tấn công bởi Trảm, bạn có thể rút 2 lá bài, nếu bạn làm vậy, mục tiêu bị Trảm thay đổi thành bạn.'
   },
   THU_PHUC: {
     id: 'THU_PHUC',

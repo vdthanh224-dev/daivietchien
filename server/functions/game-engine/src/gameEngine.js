@@ -1824,6 +1824,38 @@ function collectIronChainTargets(state, card, targetSeat, payload = {}) {
   return { seats, recast: false };
 }
 
+function findCanVeGuard(state, casterSeat, targetSeat) {
+  return state.players.find((candidate) =>
+    isLivingPlayer(candidate)
+    && candidate.seat !== Number(targetSeat)
+    && candidate.seat !== Number(casterSeat)
+    && heroHasSkill(candidate, "CAN_VE")
+  ) || null;
+}
+
+function enterCanVePrompt(state, canVeGuard, targetPlayer, activeCardOverride = null) {
+  state.phase = "AWAIT_CAN_VE";
+  state.waitingTargetSeat = canVeGuard.seat;
+  state.waitingReactionType = "CAN_VE";
+  state.waitingTimer = 40;
+  state.timerStartAt = Date.now();
+  if (activeCardOverride && typeof activeCardOverride === "object") {
+    state.activeCard = activeCardOverride;
+  } else if (state.activeCard && typeof state.activeCard === "object") {
+    state.activeCard.canVeGuardSeat = canVeGuard.seat;
+    state.activeCard.canVeOriginalTargetSeat = targetPlayer.seat;
+  }
+  recordAction(state, {
+    type: "CAN_VE_PROMPT",
+    casterSeat: canVeGuard.seat,
+    targetSeat: targetPlayer.seat,
+    guardianSeat: canVeGuard.seat,
+    skillActivations: [{ name: "Cận Vệ", seat: canVeGuard.seat }],
+    description: `🛡️ ${canVeGuard.generalName} có thể kích hoạt [Cận Vệ], rút 2 lá bài và thay đổi mục tiêu bị Trảm (${targetPlayer.generalName}) thành bản thân.`
+  });
+  return { success: true, state };
+}
+
 function startSlashResolution(state, slashCard, casterSeat, targetSeat, options = {}) {
   const caster = state.players.find((player) => player.seat === casterSeat);
   const target = state.players.find((player) => player.seat === targetSeat);
@@ -1993,17 +2025,9 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     return { success: true, state };
   }
 
-  const canVeGuard = !options.skipCanVe && state.players.find((candidate) =>
-    isLivingPlayer(candidate) && candidate.seat !== target.seat && candidate.seat !== casterSeat
-    && heroHasSkill(candidate, "CAN_VE") && getDistance(state, candidate.seat, target.seat) <= 1
-  );
+  const canVeGuard = !options.skipCanVe ? findCanVeGuard(state, casterSeat, target.seat) : null;
   if (canVeGuard) {
-    state.phase = "AWAIT_CAN_VE";
-    state.waitingTargetSeat = canVeGuard.seat;
-    state.waitingReactionType = "CAN_VE";
-    state.waitingTimer = 40;
-    state.timerStartAt = Date.now();
-    state.activeCard = {
+    return enterCanVePrompt(state, canVeGuard, target, {
       ...(options.inheritedActiveCard || {}),
       cardId: slashCard.id,
       cardName: slashCard.name,
@@ -2024,15 +2048,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       chienTuongBonus,
       cocNgamBonus,
       options
-    };
-    recordAction(state, {
-      type: "CAN_VE_PROMPT",
-      casterSeat: canVeGuard.seat,
-      targetSeat: target.seat,
-      skillActivations: [{ name: "Cận Vệ", seat: canVeGuard.seat }],
-      description: `🛡️ ${canVeGuard.generalName} có thể kích hoạt [Cận Vệ], thay đổi mục tiêu bị Trảm (${target.generalName}) thành bản thân.`
     });
-    return { success: true, state };
   }
   const isPhaTong = Boolean(slashCard.phaTongActive || options.inheritedActiveCard?.phaTongActive);
   const isTienPhongUnavoidable = Boolean(slashCard.tienPhongUnavoidable);
@@ -5983,25 +5999,9 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     const active = state.activeCard || {};
     const originalTarget = state.players.find(p => p.seat === Number(active.targetSeat));
     const slashCasterSeat = active.casterSeat || state.turnSeat;
-    const canVeGuard = originalTarget && state.players.find((candidate) =>
-      isLivingPlayer(candidate) && candidate.seat !== originalTarget.seat && candidate.seat !== slashCasterSeat
-      && heroHasSkill(candidate, "CAN_VE") && getDistance(state, candidate.seat, originalTarget.seat) <= 1
-    );
+    const canVeGuard = originalTarget ? findCanVeGuard(state, slashCasterSeat, originalTarget.seat) : null;
     if (canVeGuard) {
-      state.phase = "AWAIT_CAN_VE";
-      state.waitingTargetSeat = canVeGuard.seat;
-      state.waitingReactionType = "CAN_VE";
-      state.waitingTimer = 40;
-      state.timerStartAt = Date.now();
-      recordAction(state, {
-        type: "CAN_VE_PROMPT",
-        casterSeat: slashCasterSeat,
-        targetSeat: originalTarget.seat,
-        guardianSeat: canVeGuard.seat,
-        skillActivations: [{ name: "Cận Vệ", seat: canVeGuard.seat }],
-        description: `🛡️ ${canVeGuard.generalName} có thể kích hoạt [Cận Vệ] để gánh đòn Trảm thay cho ${originalTarget.generalName}.`
-      });
-      return { success: true, state };
+      return enterCanVePrompt(state, canVeGuard, originalTarget);
     }
     const oaiNhuocRequired = !!active.oaiNhuocRequired;
     state.phase = oaiNhuocRequired ? "AWAIT_OAI_NHUOC" : "AWAIT_SLASH_DEFENSE";
@@ -6937,6 +6937,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     const caster = state.players.find((p) => p.seat === active.casterSeat);
     let effectiveTarget = originalTarget;
     if (accepted) {
+      drawCards(state, guard.seat, 2);
       effectiveTarget = guard;
       active.targetSeat = guard.seat;
       recordAction(state, {
@@ -6944,20 +6945,40 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
         casterSeat: guard.seat,
         targetSeat: originalTargetSeat,
         skillActivations: [{ name: "Cận Vệ", seat: guard.seat }],
-        description: `🛡️ <b>${guard.generalName}</b> kích hoạt [Cận Vệ], đỡ đòn thay cho <b>${originalTarget ? originalTarget.generalName : 'đồng đội'}</b>, trở thành mục tiêu mới của Trảm!`
+        description: `🛡️ <b>${guard.generalName}</b> kích hoạt [Cận Vệ], rút 2 lá bài và thay đổi mục tiêu bị Trảm của <b>${originalTarget ? originalTarget.generalName : 'người chơi'}</b> thành bản thân!`
       });
-      if (!active.tranNamBypass && !getEquippedWeapon(caster, "Thuận Thiên")
-          && active.damageElement === "NORMAL"
-          && (guard.equipments || []).some((equipment) => equipment.subType === CARD_SUBTYPES.ARMOR && equipment.name?.includes("Giáp Đồng"))) {
+      const slashShape = { subType: active.subType, suit: active.suit };
+      const hasThuanThien = Boolean(active.ignoreArmor || getEquippedWeapon(caster, "Thuận Thiên"));
+      const giapTaySonBlock = !hasThuanThien && firstEquipmentHook(guard, "blockSlash", { slash: slashShape });
+      const giapDongBlock = !hasThuanThien && active.damageElement === "NORMAL"
+        && (guard.equipments || []).some((equipment) => equipment.subType === CARD_SUBTYPES.ARMOR && equipment.name?.includes("Giáp Đồng"));
+      if (giapTaySonBlock || giapDongBlock) {
+        const queuedLienChau = active.lienChauTargets?.length ? [...active.lienChauTargets] : [];
+        const queuedIsVanKiep = Boolean(active.isVanKiep);
+        const queuedCardMeta = {
+          cardId: active.cardId,
+          cardName: active.cardName,
+          subType: active.subType,
+          category: active.category,
+          suit: active.suit,
+          casterSeat: active.casterSeat
+        };
         resetWaitingState(state);
         recordAction(state, {
-          type: "SLASH_BLOCKED_BY_ARMOR",
+          type: giapTaySonBlock ? "SLASH_BLOCKED_BY_GIAP_TAY_SON" : "SLASH_BLOCKED_BY_ARMOR",
           casterSeat: active.casterSeat,
           targetSeat: guard.seat,
           cardId: active.cardId,
           cardName: active.cardName,
-          description: `🛡️ [Giáp Đồng Sơn Vi] của ${guard.generalName} đã vô hiệu hóa đòn Trảm sau khi [Cận Vệ].`
+          skillActivations: [{ name: giapTaySonBlock ? "Giáp Tây Sơn" : "Giáp Đồng Sơn Vi", seat: guard.seat }],
+          description: giapTaySonBlock
+            ? `🛡️ [Giáp Tây Sơn] của ${guard.generalName} đã vô hiệu hóa đòn Trảm sau khi [Cận Vệ].`
+            : `🛡️ [Giáp Đồng Sơn Vi] của ${guard.generalName} đã vô hiệu hóa đòn Trảm sau khi [Cận Vệ].`
         });
+        if (queuedLienChau.length > 0) {
+          state.activeCard = { ...queuedCardMeta, lienChauTargets: queuedLienChau, isVanKiep: queuedIsVanKiep };
+          continueLienChau(state);
+        }
         return { success: true, state };
       }
     }
@@ -10323,10 +10344,21 @@ export function handleAIReaction(state, aiSeat) {
   if (state.phase === "AWAIT_CAN_VE" && state.waitingTargetSeat === aiSeat) {
     const active = state.activeCard || {};
     const originalTargetSeat = active.canVeOriginalTargetSeat || active.targetSeat;
+    const casterSeat = active.casterSeat || 0;
+    const caster = state.players.find((p) => p.seat === casterSeat);
     const isAlly = areTeammatesInState(state, aiSeat, originalTargetSeat);
-    const originalTarget = state.players.find(p => p.seat === originalTargetSeat);
-    const hasDodge = (ai.hand || []).some(c => canUseCardAsDodge(ai, c)) || (ai.anTichCards || []).length > 0;
-    const shouldGuard = isAlly && ((originalTarget && originalTarget.hp <= 1) || hasDodge || (originalTarget && ai.hp > originalTarget.hp));
+    const casterIsAlly = casterSeat > 0 && areTeammatesInState(state, aiSeat, casterSeat);
+    const originalTarget = state.players.find((p) => p.seat === originalTargetSeat);
+    const slashShape = { subType: active.subType, suit: active.suit };
+    const hasThuanThien = Boolean(active.ignoreArmor || getEquippedWeapon(caster, "Thuận Thiên"));
+    const armorBlocks = !hasThuanThien && (
+      Boolean(firstEquipmentHook(ai, "blockSlash", { slash: slashShape }))
+      || (active.damageElement === "NORMAL" && (ai.equipments || []).some((e) => e.subType === CARD_SUBTYPES.ARMOR && e.name?.includes("Giáp Đồng")))
+    );
+    const hasDodge = (ai.hand || []).some((c) => canUseCardAsDodge(ai, c)) || (ai.anTichCards || []).length > 0;
+    const shouldGuard = !casterIsAlly && (isAlly
+      ? (armorBlocks || hasDodge || ai.hp > 1 || (originalTarget && originalTarget.hp <= 1))
+      : (armorBlocks || hasDodge));
     return handleRespondAction(state, aiSeat, shouldGuard, null);
   }
 
@@ -11587,24 +11619,9 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
     const slashCaster = state.players.find(p => p.seat === slashCasterSeat);
     active.thoBinhActive = Boolean(slashCaster && heroHasSkill(slashCaster, "THO_BINH") && getDistance(state, slashCasterSeat, target.seat) <= 2);
 
-    const canVeGuard = state.players.find((candidate) =>
-      isLivingPlayer(candidate) && candidate.seat !== target.seat && candidate.seat !== slashCasterSeat
-      && heroHasSkill(candidate, "CAN_VE") && getDistance(state, candidate.seat, target.seat) <= 1
-    );
+    const canVeGuard = findCanVeGuard(state, slashCasterSeat, target.seat);
     if (canVeGuard) {
-      state.phase = "AWAIT_CAN_VE";
-      state.waitingTargetSeat = canVeGuard.seat;
-      state.waitingReactionType = "CAN_VE";
-      state.waitingTimer = 40;
-      state.timerStartAt = Date.now();
-      recordAction(state, {
-        type: "CAN_VE_PROMPT",
-        casterSeat: slashCasterSeat,
-        targetSeat: target.seat,
-        guardianSeat: canVeGuard.seat,
-        skillActivations: [{ name: "Cận Vệ", seat: canVeGuard.seat }],
-        description: `🛡️ ${canVeGuard.generalName} có thể kích hoạt [Cận Vệ] để gánh đòn Trảm thay cho ${target.generalName}.`
-      });
+      enterCanVePrompt(state, canVeGuard, target);
     } else {
       const oaiNhuocRequired = !!active.oaiNhuocRequired;
       state.phase = oaiNhuocRequired ? "AWAIT_OAI_NHUOC" : "AWAIT_SLASH_DEFENSE";
@@ -11848,7 +11865,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
     if (state.phase === "AWAIT_CAN_VE" && state.waitingTargetSeat === seat && heroHasSkill(player, "CAN_VE")) {
       return handleRespondAction(state, seat, true, null);
     }
-    return { error: "Cận Vệ chỉ phát động khi người trong Tầm 1 bị Trảm" };
+    return { error: "Cận Vệ chỉ phát động khi có người bị tấn công bởi Trảm" };
   }
   if (norm.includes("văn sách") || norm.includes("van sach")) {
     if (state.phase === "AWAIT_VAN_SACH" && state.waitingTargetSeat === seat) {

@@ -9106,9 +9106,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				turn_indicator.text = "🛡️ TRUNG TIẾT: CỨU NẠN NHÂN (%ds)" % server_waiting_timer
 				desc_text.text = "Tự mất 1 Máu để rút 3 lá (nếu nạn nhân sống sót, bạn rút thêm 1 lá)."
 			elif server_phase == "AWAIT_CAN_VE":
-				card_play_btn.text = "🛡️ ĐỠ TRẢM THAY ĐỒNG ĐỘI"
-				turn_indicator.text = "🛡️ CẬN VỆ: CHUYỂN TRẢM SANG BẢN THÂN (%ds)" % server_waiting_timer
-				desc_text.text = "Thay đổi mục tiêu bị Trảm của người trong Tầm 1 thành bản thân."
+				card_play_btn.text = "🛡️ RÚT 2 LÁ & ĐỠ THAY"
+				turn_indicator.text = "🛡️ CẬN VỆ: RÚT 2 LÁ & ĐỔI MỤC TIÊU (%ds)" % server_waiting_timer
+				desc_text.text = "Khi có người bị tấn công bởi Trảm: bạn có thể rút 2 lá bài và thay đổi mục tiêu bị Trảm thành bản thân."
 			elif server_phase == "AWAIT_THU_PHUC":
 				card_play_btn.text = "👑 CHỌN MỤC TIÊU THU PHỤC"
 				turn_indicator.text = "👑 THU PHỤC: LẤY 1 LÁ BÀI TỪ TAY (%ds)" % server_waiting_timer
@@ -11665,7 +11665,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				_play_smart_card_rays("Nam Quốc Sơn Hà", c_seat, target_int_seats)
 		_animate_showcase_card("Nam Quốc Sơn Hà", str(delta.get("description", "%s kích hoạt [Nam Quốc Sơn Hà] tăng 1 tầm đánh!" % c_name)))
 		AudioManager.play_skill()
-	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED"]:
+	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED"]:
 		var skill_effect_names = {
 			"OAI_NHUOC_DISCARD": "Oai Nhược",
 			"DUNG_NUOC_TRIGGERED": "Dựng Nước",
@@ -11676,7 +11676,8 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			"TRUNG_KIEN_TRIGGERED": "Trung Kiên",
 			"LUC_DICH_DRAW": "Lực Địch",
 			"DUONG_BINH_DRAW": "Dưỡng Binh",
-			"NGHIA_TU_TRIGGERED": "Nghĩa Tử"
+			"NGHIA_TU_TRIGGERED": "Nghĩa Tử",
+			"CAN_VE_TRIGGERED": "Cận Vệ"
 		}
 		_animate_showcase_card(str(skill_effect_names.get(act_type, "Kỹ năng")), str(delta.get("description", "Kỹ năng được kích hoạt.")))
 	elif act_type in ["DAI_HONG_THUY_HIT", "DAI_HONG_THUY_PASSED", "LIGHTNING_HIT", "LIGHTNING_PASSED", "SUPPLY_SHORTAGE_TRIGGERED", "SUPPLY_SHORTAGE_PASSED", "ACEDIA_TRIGGERED", "ACEDIA_PASSED", "KHIEN_MAY_SUCCESS", "KHIEN_MAY_FAILED", "BAI_COC_BACH_DANG_SAFE", "BAI_COC_BACH_DANG_TRIGGERED"]:
@@ -12278,6 +12279,10 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 	atk["last_slash_suit"] = slash_card_suit
 	if not is_network_mode:
 		await _trigger_local_uu_thiep_if_applicable(attacker_seat, target_seat)
+		var redirected_can_ve_seat: int = await _trigger_local_can_ve_if_applicable(attacker_seat, target_seat, damage_element, slash_card_suit)
+		if redirected_can_ve_seat > 0 and redirected_can_ve_seat != target_seat and generals_data.has(redirected_can_ve_seat):
+			target_seat = redirected_can_ve_seat
+			tgt = generals_data[target_seat]
 	var has_thuan_thien = _has_equipped_weapon_name(atk, "Kiếm Thuận Thiên")
 
 	# Trong chế độ cục bộ (Local): Đếm 40s trên đầu người bị trảm, tạm tắt trên đầu người đánh
@@ -13099,8 +13104,9 @@ func _prompt_custom_reaction_async(title_text: String, desc_text_msg: String, re
 	dodge_pass_btn.text = pass_text
 	dodge_pass_btn.visible = true
 	dodge_pass_btn.disabled = false
+	var is_choice_only: bool = required_type.strip_edges().to_upper() == "NONE"
 	dodge_confirm_btn.text = confirm_text
-	dodge_confirm_btn.disabled = true
+	dodge_confirm_btn.disabled = not is_choice_only
 	dodge_confirm_btn.modulate = Color.WHITE
 	current_reaction_pass_text = pass_text
 	current_reaction_confirm_prefix = ""
@@ -13116,10 +13122,14 @@ func _prompt_custom_reaction_async(title_text: String, desc_text_msg: String, re
 
 	var my_gen = generals_data.get(my_seat, {})
 	dodge_card_selector_scroll.visible = false
-	_set_reaction_hand_focus(true, required_type, 0, current_reaction_allow_dodge_as_slash, false)
-	_select_dodge_card(null)
+	if is_choice_only:
+		_set_reaction_hand_focus(false)
+		dodge_confirm_btn.disabled = false
+	else:
+		_set_reaction_hand_focus(true, required_type, 0, current_reaction_allow_dodge_as_slash, false)
+		_select_dodge_card(null)
 	# Keep the confirm button visibly inactive until a valid reaction card is selected.
-	if required_type == "Đỡ" and _get_valid_dodge_cards(0, false).is_empty():
+	if not is_choice_only and required_type == "Đỡ" and _get_valid_dodge_cards(0, false).is_empty():
 		dodge_confirm_btn.disabled = true
 		dodge_confirm_btn.modulate = Color.WHITE
 
@@ -15471,7 +15481,7 @@ func _execute_ai_turn(ai_seat: int) -> void:
 						ai_gen["is_wine_buff_active"] = false
 					await _handle_slash_attack(ai_seat, chosen_tgt_seat, ai_slash_damage, elem, ai_slash_suit)
 
-					if chosen_tgt_seat == my_seat:
+					if is_waiting_dodge or chosen_tgt_seat == my_seat:
 						while is_waiting_dodge and not is_game_over:
 							if ai_fast_forward_active:
 								_on_dodge_passed()
@@ -19861,6 +19871,72 @@ func _give_local_stolen_card(receiver_seat: int, stolen_card: Dictionary) -> voi
 	receiver["hand_count"] = r_cards.size()
 	if receiver.has("avatar_node") and is_instance_valid(receiver["avatar_node"]):
 		receiver["avatar_node"].update_hand_count(receiver["hand_count"])
+
+func _trigger_local_can_ve_if_applicable(attacker_seat: int, target_seat: int, damage_element: String = "NORMAL", slash_card_suit: String = "") -> int:
+	if is_network_mode:
+		return target_seat
+	if not generals_data.has(attacker_seat) or not generals_data.has(target_seat):
+		return target_seat
+
+	var guard_seat := -1
+	for seat in range(1, battle_seat_count + 1):
+		if seat == attacker_seat or seat == target_seat or not generals_data.has(seat):
+			continue
+		var candidate: Dictionary = generals_data[seat]
+		if candidate.get("is_alive", false) and int(candidate.get("hp", 0)) > 0 and _hero_has_skill(candidate, "can_ve"):
+			guard_seat = seat
+			break
+	if guard_seat <= 0:
+		return target_seat
+
+	var guard: Dictionary = generals_data[guard_seat]
+	var tgt: Dictionary = generals_data[target_seat]
+	var atk: Dictionary = generals_data[attacker_seat]
+	var guard_name := str(guard.get("name", "Đinh Điền"))
+	var tgt_name := str(tgt.get("name", "Ghế %d" % target_seat))
+	var accepted := false
+
+	if guard_seat == my_seat and not ai_fast_forward_active:
+		accepted = await _prompt_custom_reaction_async(
+			"🛡️ CẬN VỆ (ĐINH ĐIỀN)",
+			"Khi %s bị tấn công bởi Trảm: bạn có thể rút 2 lá bài, nếu làm vậy, mục tiêu bị Trảm thay đổi thành bạn." % tgt_name,
+			"NONE",
+			"BỎ QUA",
+			"🛡️ RÚT 2 LÁ & ĐỠ THAY"
+		)
+	else:
+		var caster_is_ally := not _ai_is_enemy_seat(guard_seat, attacker_seat)
+		var target_is_ally := not _ai_is_enemy_seat(guard_seat, target_seat)
+		var has_thuan_thien := _has_equipped_weapon_name(atk, "Kiếm Thuận Thiên")
+		var armor_name := str(guard.get("equipped_armor", ""))
+		var armor_blocks := not has_thuan_thien and (
+			(damage_element == "NORMAL" and "Giáp Đồng" in armor_name)
+			or (_get_card_color(slash_card_suit) in ["BLACK", "YELLOW"] and "Giáp Tây Sơn" in armor_name)
+		)
+		var has_dodge := false
+		if guard_seat == my_seat:
+			has_dodge = not _get_valid_dodge_cards(attacker_seat, true).is_empty()
+		else:
+			for c in guard.get("hand_cards", []):
+				if c is Dictionary and str(c.get("name", "")) == "Đỡ":
+					has_dodge = true
+					break
+		accepted = not caster_is_ally and (
+			(armor_blocks or has_dodge or int(guard.get("hp", 0)) > 1 or int(tgt.get("hp", 0)) <= 1) if target_is_ally
+			else (armor_blocks or has_dodge)
+		)
+
+	if not accepted:
+		_add_log("🛡️ [CẬN VỆ] %s từ chối kích hoạt Cận Vệ." % guard_name)
+		return target_seat
+
+	for _i in range(2):
+		_give_local_stolen_card(guard_seat, _draw_card_from_pile())
+	_animate_draw_to_seat(guard_seat, 2)
+	_show_hero_skill(guard_seat, "Cận Vệ")
+	_animate_showcase_card("Cận Vệ", "%s rút 2 lá bài và thay đổi mục tiêu bị Trảm thay cho %s!" % [guard_name, tgt_name])
+	_add_log("🛡️ [CẬN VỆ] <b>%s</b> rút 2 lá bài và thay đổi mục tiêu bị Trảm thay cho <b>%s</b>!" % [guard_name, tgt_name])
+	return guard_seat
 
 func _trigger_local_uu_thiep_if_applicable(attacker_seat: int, target_seat: int) -> void:
 	if is_network_mode or attacker_seat == target_seat:

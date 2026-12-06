@@ -1562,7 +1562,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 	elif id == 32:
 		skills = [
 			{"id": "trung_tiet", "name": "Trung Tiết", "desc": "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể tự mất 1 Máu để rút 3 lá, nếu người Cận Tử sống sót, bạn rút thêm 1 lá."},
-			{"id": "can_ve", "name": "Cận Vệ", "desc": "Khi người chơi trong Tầm đánh 1 của bạn bị tấn công bởi Trảm, bạn có thể thay đổi mục tiêu bị Trảm thành bản thân."}
+			{"id": "can_ve", "name": "Cận Vệ", "desc": "Khi có người bị tấn công bởi Trảm, bạn có thể rút 2 lá bài, nếu bạn làm vậy, mục tiêu bị Trảm thay đổi thành bạn."}
 		]
 	elif id == 33:
 		skills = [

@@ -65,8 +65,8 @@ function freshState() {
   return state;
 }
 
-function card(id, name, subType, category = CARD_CATEGORIES.BASIC) {
-  return { id, name, suit: "Heart", rank: 1, category, subType, desc: "test" };
+function card(id, name, subType, category = CARD_CATEGORIES.BASIC, suit = "Heart", rank = 1) {
+  return { id, name, suit, rank, category, subType, desc: "test" };
 }
 
 function put(state, seat, value) {
@@ -1985,27 +1985,103 @@ for (const [subType, name] of [
 }
 
 {
-  // Hero 32: Đinh Điền - Trung Tiết & Cận Vệ
+  // Hero 32: Đinh Điền - Trung Tiết & Cận Vệ (bất kỳ cự ly: rút 2 lá và đổi mục tiêu Trảm thành bản thân)
+  assert.equal(
+    SKILLS.CAN_VE.description,
+    "Khi có người bị tấn công bởi Trảm, bạn có thể rút 2 lá bài, nếu bạn làm vậy, mục tiêu bị Trảm thay đổi thành bạn."
+  );
+
   const state = freshState();
   state.players[0].heroId = "HERO_1";  // seat 1
   state.players[1].heroId = "HERO_32"; // Đinh Điền (seat 2)
   state.players[2].heroId = "HERO_2";  // seat 3
   state.players[3].heroId = "HERO_3";  // seat 4
 
-  // Cận Vệ: Seat 1 Trảm seat 3 (Đinh Điền seat 2 cách seat 3 tầm 1)
+  // Cận Vệ: Seat 1 Trảm seat 4 (có Ngựa Thủ -> Đinh Điền seat 2 cách seat 4 cự ly 3 > 1, vẫn kích hoạt được Cận Vệ)
   const bow = card("BOW_CV", "Cung", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT);
-  bow.range = 3;
+  bow.range = 4;
   state.players[0].equipments.push(bow);
+  const horseS4 = card("HORSE_CV_4", "Voi Chiến", CARD_SUBTYPES.DEFENSIVE_HORSE, CARD_CATEGORIES.EQUIPMENT);
+  state.players[3].equipments.push(horseS4);
+  const ddHandBefore = state.players[1].hand.length;
   put(state, 1, card("SLASH_CAN_VE", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
-  assert.equal(handlePlayCard(state, 1, "SLASH_CAN_VE", 3).success, true);
+  assert.equal(handlePlayCard(state, 1, "SLASH_CAN_VE", 4).success, true);
   assert.equal(state.phase, "AWAIT_CAN_VE");
   assert.equal(state.waitingTargetSeat, 2);
 
-  // Đinh Điền đỡ đòn thay
-  handleRespondAction(state, 2, true, null);
+  // Đinh Điền kích hoạt Cận Vệ -> rút 2 lá bài và trở thành mục tiêu bị Trảm
+  assert.equal(handleRespondAction(state, 2, true, null).success, true);
+  assert.equal(state.players[1].hand.length, ddHandBefore + 2, "Cận Vệ phải rút 2 lá bài");
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(state.waitingTargetSeat, 2);
+  assert.equal(state.activeCard.targetSeat, 2);
+  assert.equal(state.players[3].hp, 4, "Mục tiêu ban đầu không bị Trảm nữa");
   handleRespondAction(state, 2, false, null); // Đinh Điền nhận sát thương
+  assert.equal(state.players[1].hp, 3);
+
+  // Từ chối Cận Vệ -> không rút bài, mục tiêu ban đầu phải đỡ
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.slashesUsedThisTurn = 0;
+  const ddHandDeclineBefore = state.players[1].hand.length;
+  put(state, 1, card("SLASH_CV_DECLINE", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+  assert.equal(handlePlayCard(state, 1, "SLASH_CV_DECLINE", 3).success, true);
+  assert.equal(state.phase, "AWAIT_CAN_VE");
+  assert.equal(handleRespondAction(state, 2, false, null).success, true);
+  assert.equal(state.players[1].hand.length, ddHandDeclineBefore, "Từ chối Cận Vệ không được rút bài");
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  assert.equal(state.waitingTargetSeat, 3);
+  handleRespondAction(state, 3, false, null);
+  assert.equal(state.players[2].hp, 3);
+
+  // Đinh Điền mặc Giáp Tây Sơn kích hoạt Cận Vệ trước Trảm Đen -> rút 2 lá VÀ Giáp Tây Sơn vô hiệu hóa Trảm
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.slashesUsedThisTurn = 0;
+  state.players[1].equipments.push(card("GTS_CV", "Giáp Tây Sơn", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT));
+  const ddHandArmorBefore = state.players[1].hand.length;
+  put(state, 1, card("SLASH_CV_BLACK", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL, CARD_CATEGORIES.BASIC, "Spade", 9));
+  assert.equal(handlePlayCard(state, 1, "SLASH_CV_BLACK", 3).success, true);
+  assert.equal(state.phase, "AWAIT_CAN_VE");
+  assert.equal(handleRespondAction(state, 2, true, null).success, true);
+  assert.equal(state.players[1].hand.length, ddHandArmorBefore + 2);
+  assert.equal(state.phase, "PLAY", "Giáp Tây Sơn của Đinh Điền phải chặn Trảm Đen sau khi Cận Vệ");
+  assert.equal(state.players[1].hp, 3);
+  state.players[1].equipments = [];
+
+  // AI Đinh Điền (team 2: seat 2 & seat 4): bảo vệ đồng đội seat 4 (rút 2 lá + nhận Trảm), nhưng KHÔNG cướp Trảm của đồng đội đang chém địch seat 3
+  {
+    const aiState = freshState();
+    aiState.players[0].heroId = "HERO_1";  // team 1
+    aiState.players[1].heroId = "HERO_32"; // Đinh Điền team 2 (seat 2)
+    aiState.players[2].heroId = "HERO_2";  // team 1
+    aiState.players[3].heroId = "HERO_3";  // team 2
+    aiState.turnSeat = 1;
+    aiState.players[0].equipments.push(card("BOW_CV_AI", "Cung", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT));
+    aiState.players[0].equipments[0].range = 4;
+    const beforeAiHand = aiState.players[1].hand.length;
+    put(aiState, 1, card("SLASH_AI_ALLY", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+    assert.equal(handlePlayCard(aiState, 1, "SLASH_AI_ALLY", 4).success, true);
+    assert.equal(aiState.phase, "AWAIT_CAN_VE");
+    assert.equal(handleAIReaction(aiState, 2).success, true);
+    assert.equal(aiState.players[1].hand.length, beforeAiHand + 2);
+    assert.equal(aiState.phase, "AWAIT_SLASH_DEFENSE");
+    assert.equal(aiState.waitingTargetSeat, 2, "AI Đinh Điền bảo vệ đồng đội seat 4 và rút 2 lá");
+    handleRespondAction(aiState, 2, false, null);
+
+    // Đồng đội seat 4 Trảm địch seat 3 -> AI Đinh Điền không phá đòn của đồng đội
+    aiState.phase = "PLAY";
+    aiState.turnSeat = 4;
+    aiState.slashesUsedThisTurn = 0;
+    const beforeNoSabotage = aiState.players[1].hand.length;
+    put(aiState, 4, card("SLASH_ALLY_TO_ENEMY", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+    assert.equal(handlePlayCard(aiState, 4, "SLASH_ALLY_TO_ENEMY", 3).success, true);
+    assert.equal(aiState.phase, "AWAIT_CAN_VE");
+    assert.equal(handleAIReaction(aiState, 2).success, true);
+    assert.equal(aiState.players[1].hand.length, beforeNoSabotage, "AI Đinh Điền không kích hoạt Cận Vệ để cản đồng đội Trảm địch");
+    assert.equal(aiState.waitingTargetSeat, 3);
+    handleRespondAction(aiState, 3, false, null);
+  }
 
   // Trung Tiết: Seat 3 bị cận tử
   state.players[2].hp = 1;
