@@ -305,7 +305,7 @@ export const SKILLS = {
     id: 'BAO_LAM',
     name: 'Bao Lăm',
     type: 'TRIGGERED',
-    description: 'Mỗi khi có người chơi khác hồi máu, bạn rút 1 lá.'
+    description: 'Mỗi khi có người hồi máu, bạn rút 1 lá cho mỗi máu được hồi.'
   },
   TRAN_THU: {
     id: 'TRAN_THU',

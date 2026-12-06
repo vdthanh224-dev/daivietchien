@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   applyDamageToPlayer,
+  applyHichNghiaRevive,
   continueTurnStart,
   executeFallbackReactionForSeat,
   handleDiscardCards,
@@ -2194,18 +2195,57 @@ for (const [subType, name] of [
 }
 
 {
-  // Hero 34: Phạm Hạp - Bao Lăm (rút 1 lá khi người khác hồi máu) & Trấn Thủ (bỏ trang bị thay Đỡ)
+  // Hero 34: Phạm Hạp - Bao Lăm (mỗi khi có người hồi máu, kể cả bản thân, rút 1 lá cho mỗi máu được hồi) & Trấn Thủ (bỏ trang bị thay Đỡ)
   const state = freshState();
   state.players[0].heroId = "HERO_1";  // seat 1
   state.players[1].heroId = "HERO_34"; // Phạm Hạp (seat 2)
   state.players[0].hp = 2;
-  const handBeforePhamHap = state.players[1].hand.length;
-  // Seat 1 dùng Bánh Chưng (Peach) để hồi máu
+  const handBeforePhamHap1 = state.players[1].hand.length;
+  // 1) Seat 1 dùng Bánh Chưng (Peach) hồi 1 máu -> Phạm Hạp rút 1 lá
   put(state, 1, card("PEACH_1", "Bánh Chưng", CARD_SUBTYPES.PEACH));
   handlePlayCard(state, 1, "PEACH_1", 1);
   assert.equal(state.players[0].hp, 3);
-  // Phạm Hạp được rút 1 lá nhờ Bao Lăm
-  assert.equal(state.players[1].hand.length, handBeforePhamHap + 1);
+  assert.equal(state.players[1].hand.length, handBeforePhamHap1 + 1);
+
+  // 2) Phạm Hạp tự dùng Bánh Chưng hồi 1 máu cho chính mình -> Phạm Hạp cũng rút 1 lá (net -1 dùng bài +1 rút = không đổi)
+  state.turnSeat = 2;
+  state.players[1].hp = 2;
+  put(state, 2, card("PEACH_SELF", "Bánh Chưng", CARD_SUBTYPES.PEACH));
+  const phHandBeforeSelfHeal = state.players[1].hand.length;
+  const selfHealRes = handlePlayCard(state, 2, "PEACH_SELF", 2);
+  assert.equal(selfHealRes.success, true);
+  assert.equal(state.players[1].hp, 3);
+  assert.equal(state.players[1].hand.length, phHandBeforeSelfHeal);
+  const selfBaoLamAction = [...(state.actionHistory || [])].reverse().find((a) => a.type === "BAO_LAM_DRAW");
+  assert.equal(selfBaoLamAction?.casterSeat, 2);
+  assert.equal(selfBaoLamAction?.targetSeat, 2);
+  assert.equal(selfBaoLamAction?.healedAmount, 1);
+
+  // 3) Hồi nhiều máu cùng lúc (Hịch Nghĩa 0 -> 4 máu) -> Phạm Hạp rút 4 lá tương ứng 4 máu được hồi
+  const hichNghiaHero = Object.values(HEROES).find((h) => h.skills.includes("HICH_NGHIA"));
+  assert.ok(hichNghiaHero, "Must find a hero with HICH_NGHIA");
+  state.players[2].heroId = hichNghiaHero.id;
+  state.players[2].hp = 0;
+  state.players[2].maxHp = 4;
+  const phHandBeforeMultiHeal = state.players[1].hand.length;
+  applyHichNghiaRevive(state, state.players[2]);
+  assert.equal(state.players[2].hp, 4);
+  assert.equal(state.players[1].hand.length, phHandBeforeMultiHeal + 4);
+  const multiBaoLamAction = [...(state.actionHistory || [])].reverse().find((a) => a.type === "BAO_LAM_DRAW");
+  assert.equal(multiBaoLamAction?.healedAmount, 4);
+
+  // 4) Mở Yến Tiệc hồi máu cho những người đang mất máu; người đã đầy máu (0 máu hồi) không cho rút thêm
+  state.turnSeat = 1;
+  state.players[0].hp = 3; // mất 1 (maxHp = 4)
+  state.players[1].hp = 3; // mất 1 (maxHp = 4)
+  state.players[2].hp = 4; // đầy máu (0 máu hồi)
+  state.players[3].hp = 4; // đầy máu (0 máu hồi)
+  const phHandBeforeFeast = state.players[1].hand.length;
+  put(state, 1, card("FEAST_1", "Mở Yến Tiệc", CARD_SUBTYPES.MO_YEN_TIEC, CARD_CATEGORIES.TRICK));
+  handlePlayCard(state, 1, "FEAST_1", 0);
+  assert.equal(state.players[0].hp, 4);
+  assert.equal(state.players[1].hp, 4);
+  assert.equal(state.players[1].hand.length, phHandBeforeFeast + 2);
 
   // Trấn Thủ: Phạm Hạp bị Trảm, dùng 1 trang bị trên tay hoặc đang đeo thay Đỡ
   const eqHand = card("EQ_HAND", "Kiếm Test", CARD_SUBTYPES.WEAPON, CARD_CATEGORIES.EQUIPMENT);

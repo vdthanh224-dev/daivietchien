@@ -2660,9 +2660,8 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       return { error: "Máu đã đầy, không thể dùng Bánh Chưng" };
     }
     discardCard(state, card);
-    if (caster.hp < caster.maxHp) {
-      caster.hp++;
-      triggerBaoLam(state, caster.seat); triggerKhuyenNong(state, caster.seat);
+    if (healPlayerHp(state, caster, 1) > 0) {
+      triggerKhuyenNong(state, caster.seat);
     }
     recordAction(state, {
       type: "PLAY_PEACH",
@@ -2719,10 +2718,8 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       if (!caster.usedSkills?.KhaiSang) {
         caster.usedSkills = caster.usedSkills || {};
         caster.usedSkills.KhaiSang = true;
-        const beforeHp = caster.hp;
-        caster.hp = Math.min(caster.maxHp, caster.hp + 1);
-        if (caster.hp > beforeHp) {
-          triggerBaoLam(state, caster.seat); triggerKhuyenNong(state, caster.seat);
+        if (healPlayerHp(state, caster, 1) > 0) {
+          triggerKhuyenNong(state, caster.seat);
         }
         recordAction(state, {
           type: "KHAI_SANG_HEAL",
@@ -3614,19 +3611,44 @@ function resolveKhuyenNong(state, accepted, respondentSeat) {
   return true;
 }
 
-function triggerBaoLam(state, healedSeat) {
+/**
+ * Kích hoạt kỹ năng Bao Lăm (Phạm Hạp): mỗi khi có người hồi máu, rút 1 lá cho mỗi máu được hồi.
+ */
+function triggerBaoLam(state, healedSeat, healedAmount = 1) {
+  const draws = Math.max(0, Math.floor(Number(healedAmount) || 0));
+  if (draws <= 0) return;
   for (const p of state.players) {
-    if (isLivingPlayer(p) && p.seat !== Number(healedSeat) && heroHasSkill(p, "BAO_LAM")) {
-      drawCards(state, p.seat, 1);
+    const canActivate = p && p.isAlive !== false && (p.hp > 0 || p.seat === Number(healedSeat));
+    if (canActivate && heroHasSkill(p, "BAO_LAM")) {
+      drawCards(state, p.seat, draws);
       recordAction(state, {
         type: "BAO_LAM_DRAW",
         casterSeat: p.seat,
         targetSeat: Number(healedSeat),
+        healedAmount: draws,
+        drawCount: draws,
         skillActivations: [{ name: "Bao Lăm", seat: p.seat }],
-        description: `🌿 ${p.generalName} kích hoạt [Bao Lăm], rút 1 lá khi có người chơi khác hồi máu.`
+        description: `🌿 ${p.generalName} kích hoạt [Bao Lăm], rút ${draws} lá khi ${p.seat === Number(healedSeat) ? "bản thân" : "có người"} hồi ${draws} máu.`
       });
     }
   }
+}
+
+/**
+ * Hồi máu an toàn không vượt quá maxHp và tự động kích hoạt Bao Lăm theo số máu thực tế được hồi.
+ */
+function healPlayerHp(state, player, amount = 1) {
+  if (!player) return 0;
+  const maxHp = Number(player.maxHp || 4);
+  const beforeHp = Number(player.hp ?? 0);
+  const delta = Math.max(0, Math.floor(Number(amount) || 0));
+  const nextHp = Math.min(maxHp, beforeHp + delta);
+  const healedAmount = Math.max(0, nextHp - beforeHp);
+  player.hp = nextHp;
+  if (healedAmount > 0) {
+    triggerBaoLam(state, player.seat, healedAmount);
+  }
+  return healedAmount;
 }
 
 function triggerTanTrung(state, participantSeats) {
@@ -3657,10 +3679,7 @@ function triggerLietChien(state, winnerSeat, participantSeats = []) {
     const participant = state.players.find((player) => player.seat === seat);
     if (!participant || !isLivingPlayer(participant) || !heroHasSkill(participant, "LIET_CHIEN")) continue;
     if (seat === Number(winnerSeat)) {
-      const before = participant.hp;
-      participant.hp = Math.min(participant.maxHp, participant.hp + 1);
-      if (participant.hp > before) {
-        triggerBaoLam(state, participant.seat);
+      if (healPlayerHp(state, participant, 1) > 0) {
         triggerKhuyenNong(state, participant.seat);
         recordAction(state, {
           type: "LIET_CHIEN_HEAL",
@@ -4039,9 +4058,8 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     if (!resolvedEquipment || resolvedEquipment.option.zone !== "EQUIPMENT") return { error: "Trang bị Hóa Dân không còn hợp lệ" };
     const caster = state.players.find((player) => player.seat === chooserSeat);
     resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
-    const beforeHp = caster.hp;
-    caster.hp = Math.min(caster.maxHp, caster.hp + 1);
-    if (caster.hp > beforeHp) triggerBaoLam(state, caster.seat); triggerKhuyenNong(state, caster.seat);
+    healPlayerHp(state, caster, 1);
+    triggerKhuyenNong(state, caster.seat);
     recordAction(state, {
       type: "HOA_DAN_TRIGGERED",
       casterSeat: chooserSeat,
@@ -4496,8 +4514,7 @@ export function executeCardEffect(state, card, casterSeat, targetSeat = 0, paylo
     discardCard(state, card);
     const healed = [];
     for (const player of state.players) {
-      if (isLivingPlayer(player) && player.hp < player.maxHp) {
-        player.hp++;
+      if (isLivingPlayer(player) && healPlayerHp(state, player, 1) > 0) {
         healed.push(player.generalName);
       }
     }
@@ -4998,9 +5015,8 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
     caster.playPhaseDamageDealt = (caster.playPhaseDamageDealt || 0) + finalDamage;
     if (caster.playPhaseDamageDealt >= 2 && !caster.usedSkills.phatChamTriggered) {
       caster.usedSkills.phatChamTriggered = true;
-      if (caster.hp < caster.maxHp) {
-        caster.hp += 1;
-        triggerBaoLam(state, caster.seat); triggerKhuyenNong(state, caster.seat);
+      if (healPlayerHp(state, caster, 1) > 0) {
+        triggerKhuyenNong(state, caster.seat);
         recordAction(state, {
           type: "PHAT_CHAM_HEAL",
           casterSeat: caster.seat,
@@ -5467,8 +5483,7 @@ function triggerVanThang(state, killerSeat, victimSeat) {
   drawCards(state, killer.seat, 2);
   const isWarlord = isTwelveWarlords(victim);
   let healText = "";
-  if (isWarlord && killer.hp < killer.maxHp) {
-    killer.hp += 1;
+  if (isWarlord && healPlayerHp(state, killer, 1) > 0) {
     healText = ` và hồi 1 Máu (${killer.hp}/${killer.maxHp}) vì hạ gục một trong 12 Sứ Quân (${victim?.generalName || "Sứ Quân"})`;
   }
   recordAction(state, {
@@ -6183,7 +6198,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     }
     if (accepted) {
       state.turnStart.skipDraw = true;
-      respondent.hp = Math.min(respondent.maxHp, respondent.hp + 1);
+      healPlayerHp(state, respondent, 1);
       const heart = takeRandomCard(state._discard, (card) => card.suit === "Heart");
       if (heart) respondent.hand.push(heart);
       state.discardCount = state._discard.length;
@@ -6422,9 +6437,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       receiver.hand.push(eqCard);
     }
 
-    const beforeHp = receiver.hp;
-    receiver.hp = Math.min(receiver.maxHp, receiver.hp + 1);
-    if (receiver.hp > beforeHp) triggerBaoLam(state, receiver.seat); triggerKhuyenNong(state, receiver.seat);
+    healPlayerHp(state, receiver, 1);
+    triggerKhuyenNong(state, receiver.seat);
     drawCards(state, pending.casterSeat, 1);
 
     const choiceText = accepted ? "chọn <b>ĐEO NGAY</b>" : "chọn <b>GIỮ TRÊN TAY</b>";
@@ -6694,9 +6708,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
 
     if (injuredPlayers.length === 1) {
       const healTarget = injuredPlayers[0];
-      const beforeHp = healTarget.hp;
-      healTarget.hp = Math.min(healTarget.maxHp, healTarget.hp + 1);
-      if (healTarget.hp > beforeHp) triggerBaoLam(state, healTarget.seat); triggerKhuyenNong(state, healTarget.seat);
+      healPlayerHp(state, healTarget, 1);
+      triggerKhuyenNong(state, healTarget.seat);
       recordAction(state, {
         type: "NHIEP_CHINH_HEALED",
         casterSeat: pending.dvnSeat,
@@ -6738,9 +6751,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       healTarget = state.players.filter(p => isLivingPlayer(p) && p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0];
     }
     if (healTarget) {
-      const beforeHp = healTarget.hp;
-      healTarget.hp = Math.min(healTarget.maxHp, healTarget.hp + 1);
-      if (healTarget.hp > beforeHp) triggerBaoLam(state, healTarget.seat); triggerKhuyenNong(state, healTarget.seat);
+      healPlayerHp(state, healTarget, 1);
+      triggerKhuyenNong(state, healTarget.seat);
       recordAction(state, {
         type: "NHIEP_CHINH_HEALED",
         casterSeat: respondentSeat,
@@ -6803,7 +6815,11 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       triggerHichNghiaHpLoss(state, respondent.seat);
       const beforeHp = target.hp;
       target.hp = 1;
-      if (target.hp > beforeHp) triggerBaoLam(state, target.seat); triggerKhuyenNong(state, target.seat);
+      const healedAmount = Math.max(0, target.hp - beforeHp);
+      if (healedAmount > 0) {
+        triggerBaoLam(state, target.seat, healedAmount);
+      }
+      triggerKhuyenNong(state, target.seat);
       drawCards(state, respondent.seat, 3, true);
       state.pendingNearDeath = null;
       state.trungKienQueue = [];
@@ -7631,12 +7647,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     const killer = state.players.find((p) => p.seat === pending.killerSeat);
     const chooseHeal = Boolean(accepted && cardId !== "DRAW" && cardId !== "DRAW_2");
     if (chooseHeal) {
-      const beforeHp = killer.hp;
-      killer.hp = Math.min(killer.maxHp, killer.hp + 1);
-      if (killer.hp > beforeHp) {
-        triggerBaoLam(state, killer.seat);
-        triggerKhuyenNong(state, killer.seat);
-      }
+      healPlayerHp(state, killer, 1);
+      triggerKhuyenNong(state, killer.seat);
       recordAction(state, {
         type: "TRAN_TIEN_HEAL",
         casterSeat: killer.seat,
@@ -7697,9 +7709,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       const target = state.players.find((p) => p.seat === seat);
       if (!target || !isLivingPlayer(target) || target.seat === respondentSeat) continue;
 
-      const beforeHp = target.hp;
-      target.hp = Math.min(target.maxHp, target.hp + 1);
-      if (target.hp > beforeHp) triggerBaoLam(state, target.seat); triggerKhuyenNong(state, target.seat);
+      healPlayerHp(state, target, 1);
+      triggerKhuyenNong(state, target.seat);
       drawCards(state, target.seat, 2);
       pending.targets.push(target.seat);
       recordAction(state, {
@@ -8314,9 +8325,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
           discarded.push(respondent.hand.splice(0, 1)[0]);
         }
         for (const dc of discarded) discardCard(state, dc);
-        const beforeHp = victim.hp;
-        victim.hp = Math.min(victim.maxHp, victim.hp + 1);
-        if (victim.hp > beforeHp) { triggerBaoLam(state, victim.seat); triggerKhuyenNong(state, victim.seat); }
+        healPlayerHp(state, victim, 1);
+        triggerKhuyenNong(state, victim.seat);
 
         if (victim.hp > 0) {
           state.phase = "PLAY";
@@ -8355,9 +8365,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       recordSeatMatchStat(state, respondentSeat, "cardsPlayed", 1);
       const isTracLacUsed = canTracLacWine && isBlackCardSuit(rescueCard.suit) && !isWine(rescueCard);
 
-      const beforeHp = victim.hp;
-      victim.hp = Math.min(victim.maxHp, victim.hp + 1);
-      if (victim.hp > beforeHp) triggerBaoLam(state, victim.seat); triggerKhuyenNong(state, victim.seat);
+      healPlayerHp(state, victim, 1);
+      triggerKhuyenNong(state, victim.seat);
 
       if (victim.hp > 0) {
         state.phase = "PLAY";
@@ -8519,7 +8528,10 @@ function startTrungTietPrompt(state, target, context) {
 }
 export function applyHichNghiaRevive(state, target) {
   if (!target) return;
-  target.hp = Math.min(target.maxHp || 4, 4);
+  const targetHp = Math.min(target.maxHp || 4, 4);
+  const beforeHp = Math.max(0, Number(target.hp || 0));
+  target.hp = targetHp;
+  const healedAmount = Math.max(0, target.hp - beforeHp);
   target.hichNghiaLost = true;
   target.hichNghiaRevived = true;
   target.lostSkills = Array.isArray(target.lostSkills) ? target.lostSkills : [];
@@ -8528,6 +8540,9 @@ export function applyHichNghiaRevive(state, target) {
   target.permanentHandLimit = 4;
   target.usedSkills = target.usedSkills || {};
   target.usedSkills.HichNghiaLost = true;
+  if (healedAmount > 0) {
+    triggerBaoLam(state, target.seat, healedAmount);
+  }
   recordAction(state, {
     type: "HICH_NGHIA_REVIVE",
     casterSeat: target.seat,

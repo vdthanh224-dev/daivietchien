@@ -1335,7 +1335,7 @@ func _init_all_heroes() -> void:
 	_add_hero(31, "Đinh Liễn", "Thăng Long", 4, "Trữ Quân", "Đầu Giai đoạn Rút bài, bạn có thể tự giảm 1 Máu để được rút thêm 2 lá bài.", "res://assets/ui/dinh_lien.png", "dinh_lien")
 	_add_hero(32, "Đinh Điền", "Thăng Long", 4, "Trung Tiết", "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá.", "res://assets/ui/dinh_dien.png", "dinh_dien")
 	_add_hero(33, "Nguyễn Bặc", "Thăng Long", 4, "Định Quốc", "Bạn có thể dùng bất kỳ lá bài màu đen như lá Huyết Chiến.", "res://assets/ui/nguyen_bac.png", "nguyen_bac")
-	_add_hero(34, "Phạm Hạp", "Thăng Long", 4, "Bao Lăm", "Mỗi khi có người chơi khác hồi máu, bạn rút 1 lá.", "res://assets/ui/pham_hap.png", "pham_hap")
+	_add_hero(34, "Phạm Hạp", "Thăng Long", 4, "Bao Lăm", "Mỗi khi có người hồi máu, bạn rút 1 lá cho mỗi máu được hồi.", "res://assets/ui/pham_hap.png", "pham_hap")
 	_add_hero(35, "Lê Hoàn", "Thăng Long", 4, "Phá Tống", "Khi đánh ra lá Trảm, bạn có thể bỏ thêm 1 lá bài ít điểm hơn trên tay để đòn Trảm đó không thể bị đối phương dùng Đỡ triệt tiêu.", "res://assets/ui/le_hoan.png", "le_hoan")
 	_add_hero(36, "Dương Vân Nga", "Thăng Long", 3, "Trao Bào", "Trong Giai đoạn Ra bài, bạn có thể chuyển 1 lá bài trang bị từ tay hoặc vùng trang bị của mình cho người chơi khác, người đó có thể chọn có muốn đeo nó ngay hay không. Sau đó, người đó hồi 1 Máu và bạn được rút 1 lá.", "res://assets/ui/duong_van_nga.png", "duong_van_nga")
 	_add_hero(37, "Lê Long Đĩnh", "Thăng Long", 4, "Bạo Nộ", "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn không phải là một trong những người ít máu nhất, bạn phải tự mất 1 Máu.", "res://assets/ui/le_long_dinh.png", "le_long_dinh")
@@ -1571,7 +1571,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 34:
 		skills = [
-			{"id": "bao_lam", "name": "Bao Lăm", "desc": "Mỗi khi có người chơi khác hồi máu, bạn rút 1 lá."},
+			{"id": "bao_lam", "name": "Bao Lăm", "desc": "Mỗi khi có người hồi máu, bạn rút 1 lá cho mỗi máu được hồi."},
 			{"id": "tran_thu", "name": "Trấn Thủ", "desc": "Khi bạn bị đánh bởi Trảm, bạn có thể bỏ 1 lá bài trang bị để xem như vừa ra 1 lá Đỡ."}
 		]
 	elif id == 35:

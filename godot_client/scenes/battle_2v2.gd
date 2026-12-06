@@ -6872,10 +6872,7 @@ func _on_card_play_btn_clicked() -> void:
 			card_play_btn.disabled = true
 			NetworkClient.send_respond_action(true, str(uat_khi_target_seat))
 		else:
-			var max_hp = int(uat_target.get("max_hp", 3))
-			uat_target["hp"] = min(max_hp, int(uat_target.get("hp", 1)) + 1)
-			if uat_target.has("avatar_node") and is_instance_valid(uat_target["avatar_node"]):
-				uat_target["avatar_node"].update_hp(uat_target["hp"], max_hp)
+			_apply_local_heal(uat_khi_target_seat, 1)
 			for _d in range(2):
 				var drawn_card = _draw_card_from_pile()
 				if uat_khi_target_seat == my_seat:
@@ -7090,9 +7087,7 @@ func _on_card_play_btn_clicked() -> void:
 		_reset_player_turn_timer()
 		AudioManager.play_voice(c_name)
 		AudioManager.play_skill()
-		p_gen["hp"] = min(p_gen["max_hp"], p_gen["hp"] + 1)
-		if p_gen.has("avatar_node") and is_instance_valid(p_gen["avatar_node"]):
-			p_gen["avatar_node"].update_hp(p_gen["hp"], p_gen["max_hp"])
+		_apply_local_heal(my_seat, 1)
 		_broadcast_player_battle_action("PLAY_CARD", c_id, my_seat)
 		_animate_showcase_card(c_name, "Bạn ăn Bánh Chưng hồi 1 Máu!", c_info)
 		_add_log("🍲 Bạn hồi phục 1 Máu bằng [Bánh Chưng] (%d/%d)." % [p_gen["hp"], p_gen["max_hp"]])
@@ -11667,7 +11662,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				_play_smart_card_rays("Nam Quốc Sơn Hà", c_seat, target_int_seats)
 		_animate_showcase_card("Nam Quốc Sơn Hà", str(delta.get("description", "%s kích hoạt [Nam Quốc Sơn Hà] tăng 1 tầm đánh!" % c_name)))
 		AudioManager.play_skill()
-	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW"]:
+	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW", "BAO_LAM_DRAW"]:
 		var skill_effect_names = {
 			"OAI_NHUOC_DISCARD": "Oai Nhược",
 			"DUNG_NUOC_TRIGGERED": "Dựng Nước",
@@ -11681,7 +11676,8 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			"NGHIA_TU_TRIGGERED": "Nghĩa Tử",
 			"CAN_VE_TRIGGERED": "Cận Vệ",
 			"TRUNG_TIET_TRIGGERED": "Trung Tiết",
-			"TRUNG_TIET_BONUS_DRAW": "Trung Tiết"
+			"TRUNG_TIET_BONUS_DRAW": "Trung Tiết",
+			"BAO_LAM_DRAW": "Bao Lăm"
 		}
 		_animate_showcase_card(str(skill_effect_names.get(act_type, "Kỹ năng")), str(delta.get("description", "Kỹ năng được kích hoạt.")))
 	elif act_type in ["DAI_HONG_THUY_HIT", "DAI_HONG_THUY_PASSED", "LIGHTNING_HIT", "LIGHTNING_PASSED", "SUPPLY_SHORTAGE_TRIGGERED", "SUPPLY_SHORTAGE_PASSED", "ACEDIA_TRIGGERED", "ACEDIA_PASSED", "KHIEN_MAY_SUCCESS", "KHIEN_MAY_FAILED", "BAI_COC_BACH_DANG_SAFE", "BAI_COC_BACH_DANG_TRIGGERED"]:
@@ -13616,8 +13612,7 @@ func _advance_near_death_rescue() -> void:
 		var rescue_card = asker["hand_cards"].pop_at(rescue_idx)
 		asker["hand_count"] = asker["hand_cards"].size()
 		asker["avatar_node"].update_hand_count(asker["hand_count"])
-		victim["hp"] = min(victim["max_hp"], victim["hp"] + 1)
-		victim["avatar_node"].update_hp(victim["hp"], victim["max_hp"])
+		_apply_local_heal(victim_seat, 1)
 		_animate_showcase_card(rescue_name, "%s dùng [%s] cứu sống %s!" % [asker["name"], rescue_name, victim["name"]], rescue_card)
 		_add_log("💮 %s đã dùng [%s] cứu sống %s thoát khỏi Cận Tử (%d/%d Máu)!" % [asker["name"], rescue_name, victim["name"], victim["hp"], victim["max_hp"]])
 		AudioManager.play_voice(rescue_name)
@@ -13668,9 +13663,7 @@ func _on_rescue_confirmed() -> void:
 	else:
 		AudioManager.play_voice(c_name)
 		AudioManager.play_skill()
-	victim["hp"] = min(victim["max_hp"], victim["hp"] + 1)
-	if victim.has("avatar_node") and is_instance_valid(victim["avatar_node"]):
-		victim["avatar_node"].update_hp(victim["hp"], victim["max_hp"])
+	_apply_local_heal(victim_seat, 1)
 	if is_network_mode:
 		return
 	near_death_asker_queue.clear()
@@ -13786,10 +13779,7 @@ func _handle_general_death(seat_num: int) -> void:
 			for c_seat in chosen_seats:
 				if generals_data.has(c_seat):
 					var c_gen = generals_data[c_seat]
-					var max_hp = int(c_gen.get("max_hp", 3))
-					c_gen["hp"] = min(max_hp, int(c_gen.get("hp", 1)) + 1)
-					if c_gen.has("avatar_node") and is_instance_valid(c_gen["avatar_node"]):
-						c_gen["avatar_node"].update_hp(c_gen["hp"], max_hp)
+					_apply_local_heal(c_seat, 1)
 					for _d in range(2):
 						var drawn = _draw_card_from_pile()
 						if c_seat == my_seat:
@@ -14769,8 +14759,7 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 	if card_name == "Bánh Chưng":
 		recent_heal_seats[caster_seat] = Time.get_ticks_msec()
 		if not is_network_mode:
-			caster["hp"] = min(caster["max_hp"], caster["hp"] + 1)
-			caster["avatar_node"].update_hp(caster["hp"], caster["max_hp"])
+			_apply_local_heal(caster_seat, 1)
 		_play_card_voice(card_name, caster_seat)
 		_animate_showcase_card(card_name, "%s dùng [Bánh Chưng] hồi 1 Máu!" % caster["name"], used_card)
 		_add_log("🍲 %s dùng [Bánh Chưng] hồi 1 Máu." % caster["name"])
@@ -15118,8 +15107,7 @@ func _execute_ai_turn(ai_seat: int) -> void:
 			ai_gen["hand_cards"].remove_at(bc_idx)
 			ai_gen["hand_count"] = ai_gen["hand_cards"].size()
 			ai_gen["avatar_node"].update_hand_count(ai_gen["hand_count"])
-			ai_gen["hp"] = min(ai_gen["max_hp"], ai_gen["hp"] + 1)
-			ai_gen["avatar_node"].update_hp(ai_gen["hp"], ai_gen["max_hp"])
+			_apply_local_heal(ai_seat, 1)
 			AudioManager.play_voice("Bánh Chưng")
 			AudioManager.play_skill()
 			_animate_showcase_card("Bánh Chưng", "%s dùng [Bánh Chưng] hồi 1 Máu!" % ai_gen["name"], used_bc)
@@ -19917,6 +19905,42 @@ func _resolve_local_song_cung_if_applicable(attacker_seat: int, target_seat: int
 				AudioManager.play_skill()
 				_apply_damage_to_general(target_seat, damage_amount, attacker_seat, damage_element)
 
+# Kích hoạt Bao Lăm local khi có người hồi máu (kể cả bản thân), rút 1 lá mỗi máu được hồi.
+func _trigger_local_bao_lam(healed_seat: int, healed_amount: int = 1) -> void:
+	if is_network_mode or healed_amount <= 0:
+		return
+	var draws: int = maxi(0, healed_amount)
+	if draws <= 0:
+		return
+	for seat in range(1, battle_seat_count + 1):
+		if not generals_data.has(seat):
+			continue
+		var p: Dictionary = generals_data[seat]
+		var can_activate := bool(p.get("is_alive", false)) and (int(p.get("hp", 0)) > 0 or seat == healed_seat)
+		if can_activate and _hero_has_skill(p, "bao_lam"):
+			for _i in range(draws):
+				_give_local_stolen_card(seat, _draw_card_from_pile())
+			_animate_draw_to_seat(seat, draws)
+			_show_hero_skill(seat, "Bao Lăm")
+			var healer_label := "bản thân" if seat == healed_seat else str(generals_data.get(healed_seat, {}).get("name", "có người"))
+			_add_log("🌿 <b>%s</b> kích hoạt [Bao Lăm], rút %d lá khi %s hồi %d máu!" % [p.get("name", "Phạm Hạp"), draws, healer_label, draws])
+
+# Hồi máu local an toàn không vượt max_hp và tự động kích hoạt Bao Lăm theo lượng máu thực tế hồi được.
+func _apply_local_heal(target_seat: int, amount: int = 1) -> int:
+	if not generals_data.has(target_seat) or amount <= 0:
+		return 0
+	var target: Dictionary = generals_data[target_seat]
+	var max_hp: int = int(target.get("max_hp", 3))
+	var before_hp: int = int(target.get("hp", 0))
+	var new_hp: int = mini(max_hp, before_hp + amount)
+	var healed: int = maxi(0, new_hp - before_hp)
+	target["hp"] = new_hp
+	if target.has("avatar_node") and is_instance_valid(target["avatar_node"]):
+		target["avatar_node"].update_hp(new_hp, max_hp)
+	if not is_network_mode and healed > 0:
+		_trigger_local_bao_lam(target_seat, healed)
+	return healed
+
 func _give_local_stolen_card(receiver_seat: int, stolen_card: Dictionary) -> void:
 	if not generals_data.has(receiver_seat):
 		return
@@ -20494,10 +20518,7 @@ func _execute_local_trao_bao(target_seat: int, card_ui_node: Control, card_info:
 		if card_ui_node != null and is_instance_valid(card_ui_node):
 			_discard_player_card(card_ui_node)
 	var target = generals_data[target_seat]
-	var max_hp = int(target.get("max_hp", 3))
-	target["hp"] = min(max_hp, int(target.get("hp", 1)) + 1)
-	if target.has("avatar_node") and is_instance_valid(target["avatar_node"]):
-		target["avatar_node"].update_hp(target["hp"], max_hp)
+	_apply_local_heal(target_seat, 1)
 	var drawn_card = _draw_card_from_pile()
 	_add_card_to_player_hand(drawn_card)
 	_animate_showcase_card("Trao Bào", "Trao trang bị [%s] cho %s!" % [card_info.get("name", "Trang Bị"), target.get("name", "Đồng đội")])
