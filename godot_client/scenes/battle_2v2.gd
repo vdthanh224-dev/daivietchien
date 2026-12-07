@@ -3119,7 +3119,9 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 		if not drum_used:
 			buttons.append({"id": "treasure_drum", "text": "🥁 ĐIỂM TRỐNG"})
 	elif seat == my_seat and treasure == "Hổ Phù Trần Triều":
-		buttons.append({"id": "treasure_ho_phu", "text": "🐯 HỔ PHÙ"})
+		var ho_phu_used := bool(g.get("ho_phu_used", false)) or ("HoPhu" in (g.get("used_skills_keys", []) as Array))
+		if not ho_phu_used:
+			buttons.append({"id": "treasure_ho_phu", "text": "🐯 HỔ PHÙ"})
 	avatar.set_skill_buttons(buttons)
 	if avatar.has_method("set_skill_button_selected"):
 		avatar.set_skill_button_selected("phu_tran", is_targeting_phu_tran)
@@ -3535,7 +3537,17 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
-	if s_num == my_seat and "hổ phù" in str(g.get("equipped_treasure", "")).to_lower():
+	var equipped_treasure_lower := str(g.get("equipped_treasure", "")).to_lower()
+	if s_num == my_seat and (skill_key == "treasure_ho_phu" or (skill_key in ["", "primary"] and "hổ phù" in equipped_treasure_lower and not ("trống đồng" in equipped_treasure_lower))):
+		if not ("hổ phù" in equipped_treasure_lower):
+			desc_text.text = "⚠️ Bạn chưa trang bị Hổ Phù Trần Triều."
+			return
+		if bool(g.get("ho_phu_used", false)) or ("HoPhu" in (g.get("used_skills_keys", []) as Array)):
+			desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
+			return
+		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
+			desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
 		if is_targeting_ho_phu_skill:
 			_clear_treasure_targeting()
 			desc_text.text = "🐯 Đã hủy kích hoạt Hổ Phù."
@@ -3549,7 +3561,10 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		AudioManager.play_card_select()
 		_update_action_btn()
 		return
-	if s_num == my_seat and "trống đồng" in str(g.get("equipped_treasure", "")).to_lower():
+	if s_num == my_seat and (skill_key == "treasure_drum" or (skill_key in ["", "primary"] and "trống đồng" in equipped_treasure_lower and not ("hổ phù" in equipped_treasure_lower))):
+		if not ("trống đồng" in equipped_treasure_lower):
+			desc_text.text = "⚠️ Bạn chưa trang bị Trống Đồng Đông Sơn."
+			return
 		if is_targeting_drum_skill:
 			_clear_treasure_targeting()
 			desc_text.text = "🥁 Đã hủy kích hoạt Trống Đồng Đông Sơn."
@@ -6423,7 +6438,9 @@ func _on_card_play_btn_clicked() -> void:
 						var slot_type := "treasure" if slot == "equipped_treasure" else ("armor" if slot == "equipped_armor" else ("def_horse" if slot == "equipped_def_horse" else ("off_horse" if slot == "equipped_off_horse" else "weapon")))
 						if local_owner.has("avatar_node") and is_instance_valid(local_owner["avatar_node"]):
 							local_owner["avatar_node"].set_equipment(slot_type, "", "")
-							if slot == "equipped_treasure": local_owner["avatar_node"].set_skill("")
+							if slot == "equipped_treasure":
+								_clear_treasure_targeting()
+								_refresh_local_skill_buttons(my_seat)
 						break
 				var eq_cards = local_owner.get("equipment_cards", [])
 				for eq_i in range(eq_cards.size() - 1, -1, -1):
@@ -6481,7 +6498,9 @@ func _on_card_play_btn_clicked() -> void:
 						local_owner[slot] = ""
 						var slot_type := "treasure" if slot == "equipped_treasure" else ("armor" if slot == "equipped_armor" else ("def_horse" if slot == "equipped_def_horse" else ("off_horse" if slot == "equipped_off_horse" else "weapon")))
 						local_owner["avatar_node"].set_equipment(slot_type, "", "")
-						if slot == "equipped_treasure": local_owner["avatar_node"].set_skill("")
+						if slot == "equipped_treasure":
+							_clear_treasure_targeting()
+							_refresh_local_skill_buttons(my_seat)
 						break
 				_clear_tau_vi_equipped_previews()
 			else:
@@ -7406,11 +7425,15 @@ func _on_card_play_btn_clicked() -> void:
 
 	elif c_name in ["Trống Đồng Đông Sơn", "Hổ Phù Trần Triều"]:
 		var drum_gen = generals_data[my_seat]
+		_clear_treasure_targeting()
 		drum_gen["equipped_treasure"] = c_name
 		_record_local_equipment_card(c_info)
+		var treasure_sr := (_get_suit_icon(str(c_info.get("suit", ""))) + _format_rank(c_info.get("rank", 0))).strip_edges()
+		if treasure_sr.is_empty():
+			treasure_sr = "♥2" if c_name == "Hổ Phù Trần Triều" else "♠9"
 		if drum_gen.has("avatar_node") and is_instance_valid(drum_gen["avatar_node"]):
-			drum_gen["avatar_node"].set_equipment("treasure", c_name, "K Đen")
-			drum_gen["avatar_node"].set_skill("🥁 ĐIỂM TRỐNG" if c_name == "Trống Đồng Đông Sơn" else "🐯 HỔ PHÙ")
+			drum_gen["avatar_node"].set_equipment("treasure", c_name, treasure_sr)
+		_refresh_local_skill_buttons(my_seat)
 		_discard_player_card(selected_card_ui)
 		selected_card_ui = null
 		card_play_btn.visible = false
@@ -7418,8 +7441,9 @@ func _on_card_play_btn_clicked() -> void:
 		_broadcast_player_battle_action("PLAY_CARD", c_id, my_seat)
 		AudioManager.play_voice(c_name)
 		AudioManager.play_skill()
-		_animate_showcase_card(c_name, "Bạn trang bị [Trống Đồng Đông Sơn]!", c_info)
-		_add_log("🥁 Bạn trang bị [Trống Đồng Đông Sơn].")
+		var equip_icon := "🐯" if c_name == "Hổ Phù Trần Triều" else "🥁"
+		_animate_showcase_card(c_name, "Bạn trang bị [%s]!" % c_name, c_info)
+		_add_log("%s Bạn trang bị [%s]." % [equip_icon, c_name])
 
 	elif c_name == "Mở Kho Cứu Tế":
 		_play_smart_card_rays(c_name, my_seat, _get_aoe_ray_targets(my_seat), selected_card_ui)
@@ -8509,6 +8533,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			wine_used_this_turn = g["wine_used_this_turn"]
 			if current_server_phase == "PLAY" and current_turn_seat == my_seat:
 				g["diem_trong_used"] = "DiemTrong" in (g.get("used_skills_keys", []) as Array)
+				g["ho_phu_used"] = "HoPhu" in (g.get("used_skills_keys", []) as Array)
 		if g.get("is_alive", true) and not server_is_alive:
 			if not g.get("hp_synced", false):
 				set_meta("first_fall_seen", true)
@@ -8579,8 +8604,6 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					var cur_portrait_missing: bool = (not is_instance_valid(g["avatar_node"].portrait_rect)) or g["avatar_node"].portrait_rect.texture == null
 					if hero_id_changed or skin_changed or g["avatar_node"].general_id != slug or g["avatar_node"].current_skin_id != resolved_skin_id or cur_portrait_missing:
 						g["avatar_node"].set_hero_portrait(slug, resolved_skin_id, int(g["hero_id"]))
-				var synced_treasure = str(g.get("equipped_treasure", ""))
-				g["avatar_node"].set_skill("🥁 ĐIỂM TRỐNG" if (synced_treasure == "Trống Đồng Đông Sơn" and seat == my_seat) else ("🐯 HỔ PHÙ" if (synced_treasure == "Hổ Phù Trần Triều" and seat == my_seat) else ""))
 				if seat == my_seat and g["avatar_node"].has_method("set_treasure_skill_selected"):
 					g["avatar_node"].set_treasure_skill_selected(is_targeting_drum_skill or is_targeting_ho_phu_skill)
 		elif not s_hero_name.is_empty():
@@ -8847,6 +8870,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				muu_dinh_used_this_turn = false
 				if generals_data.has(my_seat):
 					generals_data[my_seat]["diem_trong_used"] = false
+					generals_data[my_seat]["ho_phu_used"] = false
 				is_using_trac_lac = false
 			is_player_turn = true
 			is_discard_phase = false
@@ -14845,17 +14869,21 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 		AudioManager.play_skill()
 		_animate_showcase_card(card_name, "%s phát [Hịch Tướng Sĩ]!" % caster["name"], used_card)
 		_add_log("📣 %s phát [Hịch Tướng Sĩ]." % caster["name"])
-	elif card_name == "Trống Đồng Đông Sơn":
+	elif card_name in ["Trống Đồng Đông Sơn", "Hổ Phù Trần Triều"]:
 		caster["equipped_treasure"] = card_name
 		if caster.has("avatar_node") and is_instance_valid(caster["avatar_node"]):
 			var drum_suit = _get_suit_icon(str(used_card.get("suit", "")))
 			var drum_rank = _format_rank(used_card.get("rank", 0)) if int(used_card.get("rank", 0)) > 0 else ""
 			caster["avatar_node"].set_equipment("treasure", card_name, (drum_suit + drum_rank).strip_edges())
-			caster["avatar_node"].set_skill("🥁 ĐIỂM TRỐNG" if caster_seat == my_seat else "")
-		_play_card_voice("Trống Đồng Đông Sơn", caster_seat)
+			if caster_seat == my_seat:
+				_refresh_local_skill_buttons(caster_seat)
+			else:
+				caster["avatar_node"].set_skill("")
+		_play_card_voice(card_name, caster_seat)
 		AudioManager.play_skill()
-		_animate_showcase_card(card_name, "%s trang bị [Trống Đồng Đông Sơn]!" % caster["name"], used_card)
-		_add_log("🥁 %s trang bị [Trống Đồng Đông Sơn]." % caster["name"])
+		var tr_icon := "🐯" if card_name == "Hổ Phù Trần Triều" else "🥁"
+		_animate_showcase_card(card_name, "%s trang bị [%s]!" % [caster["name"], card_name], used_card)
+		_add_log("%s %s trang bị [%s]." % [tr_icon, caster["name"], card_name])
 	elif card_name == "Dụng Binh Như Thần":
 		if not is_network_mode:
 			var draw_num = 3 if caster.get("hero_id", 0) == 68 else 2
@@ -18767,7 +18795,8 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 			has_options = true
 			var eq_info = _find_general_equipment_card(tgt, tgt["equipped_treasure"])
 			var eq_id = str(eq_info.get("id", tgt["equipped_treasure"]))
-			_add_visible_card_pick_option("🥁 BẢO VẬT", tgt["equipped_treasure"], "treasure", "EQUIPMENT:%s" % eq_id, eq_info)
+			var treasure_slot_title := "🐯 BẢO VẬT" if "hổ phù" in str(tgt["equipped_treasure"]).to_lower() else "🥁 BẢO VẬT"
+			_add_visible_card_pick_option(treasure_slot_title, tgt["equipped_treasure"], "treasure", "EQUIPMENT:%s" % eq_id, eq_info)
 
 		var local_judgements = [
 			["has_dai_hong_thuy", "Đại Hồng Thủy", "dai_hong_thuy"],
@@ -19151,7 +19180,11 @@ func _on_card_pick_confirmed() -> void:
 				"treasure":
 					tgt["equipped_treasure"] = ""
 					tgt["avatar_node"].set_equipment("treasure", "", "")
-					tgt["avatar_node"].set_skill("")
+					if int(tgt.get("seat", card_pick_target_seat)) == my_seat:
+						_clear_treasure_targeting()
+						_refresh_local_skill_buttons(my_seat)
+					else:
+						tgt["avatar_node"].set_skill("")
 				"equipment":
 					if tgt.get("equipped_weapon", "") == item_name:
 						tgt["equipped_weapon"] = ""
@@ -19168,7 +19201,11 @@ func _on_card_pick_confirmed() -> void:
 					elif tgt.get("equipped_treasure", "") == item_name:
 						tgt["equipped_treasure"] = ""
 						tgt["avatar_node"].set_equipment("treasure", "", "")
-						tgt["avatar_node"].set_skill("")
+						if int(tgt.get("seat", card_pick_target_seat)) == my_seat:
+							_clear_treasure_targeting()
+							_refresh_local_skill_buttons(my_seat)
+						else:
+							tgt["avatar_node"].set_skill("")
 				"judgement":
 					match item_name:
 						"Đại Hồng Thủy":
@@ -19310,6 +19347,15 @@ func _find_card_dict_by_name(c_name: String) -> Dictionary:
 # 🥁 TRỐNG ĐỒNG ĐÔNG SƠN: ĐIỂM TRỐNG
 # ==========================================================
 func _activate_ho_phu_skill() -> void:
+	var owner_data = generals_data.get(my_seat, {})
+	if not ("hổ phù" in str(owner_data.get("equipped_treasure", "")).to_lower()):
+		desc_text.text = "⚠️ Bạn chưa trang bị Hổ Phù Trần Triều."
+		_clear_treasure_targeting()
+		return
+	if bool(owner_data.get("ho_phu_used", false)) or ("HoPhu" in (owner_data.get("used_skills_keys", []) as Array)):
+		desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
+		_clear_treasure_targeting()
+		return
 	if selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat) or not generals_data[selected_target_seat].get("is_alive", false):
 		desc_text.text = "⚠️ Hổ Phù cần chọn 1 tướng khác còn sống."
 		return
@@ -19325,6 +19371,7 @@ func _activate_ho_phu_skill() -> void:
 
 	var target = generals_data[selected_target_seat]
 	_play_smart_card_rays("Hổ Phù Trần Triều", my_seat, [selected_target_seat], selected_card_ui)
+	owner_data["ho_phu_used"] = true
 	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		NetworkClient.send_use_skill("Hổ Phù Trần Triều", selected_target_seat, given_id)
 	else:
@@ -19342,6 +19389,7 @@ func _activate_ho_phu_skill() -> void:
 	selected_target_seat = -1
 	is_targeting_ho_phu_skill = false
 	_set_treasure_skill_selected(false)
+	_refresh_local_skill_buttons(my_seat)
 	card_play_btn.visible = false
 	AudioManager.play_skill()
 	_animate_showcase_card("Hổ Phù Trần Triều", "Đưa [%s] cho %s." % [given_card.get("name", "Bài"), target["name"]], given_card)
@@ -19350,6 +19398,10 @@ func _activate_ho_phu_skill() -> void:
 func _activate_drum_skill(target_seat: int) -> void:
 	var tgt = generals_data.get(target_seat, {})
 	var owner_data = generals_data.get(my_seat, {})
+	if not ("trống đồng" in str(owner_data.get("equipped_treasure", "")).to_lower()):
+		desc_text.text = "⚠️ Bạn chưa trang bị Trống Đồng Đông Sơn."
+		_clear_treasure_targeting()
+		return
 	if bool(owner_data.get("diem_trong_used", false)) or ("DiemTrong" in (owner_data.get("used_skills_keys", []) as Array)):
 		desc_text.text = "⚠️ [ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
 		_clear_treasure_targeting()
@@ -20200,7 +20252,11 @@ func _trigger_local_uu_thiep_if_applicable(attacker_seat: int, target_seat: int)
 			tgt["equipped_treasure"] = ""
 			if is_instance_valid(tgt_avatar):
 				tgt_avatar.set_equipment("treasure", "", "")
-				tgt_avatar.set_skill("")
+				if target_seat == my_seat:
+					_clear_treasure_targeting()
+					_refresh_local_skill_buttons(my_seat)
+				else:
+					tgt_avatar.set_skill("")
 	elif chosen_zone == "JUDGEMENT":
 		match item_name:
 			"Đại Hồng Thủy":

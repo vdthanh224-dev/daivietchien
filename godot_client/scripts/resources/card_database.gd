@@ -609,6 +609,11 @@ static func create_card_from_id(id: String) -> Resource:
 		c.category = CardResourceScript.CardCategory.CAM_NANG
 		c.sub_type = CardResourceScript.CardSubType.HICH_TUONG_SI
 		c.description = "Bạn và 1 người khác bạn chọn, bỏ 1 lá để nhận Sục Sôi: 1 vòng không giới hạn Trảm, tầm đánh +1. Có thể đổi lá để rút lá khác."
+	elif id.contains("HoPhu"):
+		c.card_name = "Hổ Phù Trần Triều"
+		c.category = CardResourceScript.CardCategory.TRANG_BI
+		c.sub_type = CardResourceScript.CardSubType.BRONZE_DRUM
+		c.description = "Mỗi lượt đưa 1 lá tay cho người khác. Nếu họ dùng lá đó trước lượt kế tiếp của bạn, bạn rút 1 lá"
 	elif id.contains("TrongDong"):
 		c.card_name = "Trống Đồng Đông Sơn"
 		c.category = CardResourceScript.CardCategory.TRANG_BI

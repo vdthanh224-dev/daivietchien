@@ -1400,6 +1400,17 @@ function getEquippedKhienMay(player) {
   ) || null;
 }
 
+function isHoPhuEquipment(equipment) {
+  if (!equipment || equipment.subType !== CARD_SUBTYPES.BRONZE_DRUM) return false;
+  const name = String(equipment.name || "");
+  const id = String(equipment.id || "");
+  return name.includes("Hổ Phù") || id.includes("HoPhu");
+}
+
+function isBronzeDrumEquipment(equipment) {
+  return Boolean(equipment && equipment.subType === CARD_SUBTYPES.BRONZE_DRUM && !isHoPhuEquipment(equipment));
+}
+
 function isDamageCard(card) {
   if (!card) return false;
   if (isSlash(card)) return true;
@@ -2325,7 +2336,11 @@ export function resolveCardInHand(hand, cardIdOrName) {
     if (idx >= 0) return idx;
   }
   if (targetLower.includes("trongdong") || targetLower.includes("trống đồng")) {
-    idx = hand.findIndex(c => c && ((c.id && c.id.includes("BronzeDrum")) || c.name === "Trống Đồng Đông Sơn"));
+    idx = hand.findIndex(c => c && ((c.id && (c.id.includes("BronzeDrum") || c.id.includes("TrongDong"))) || c.name === "Trống Đồng Đông Sơn"));
+    if (idx >= 0) return idx;
+  }
+  if (targetLower.includes("hophu") || targetLower.includes("hổ phù")) {
+    idx = hand.findIndex(c => c && ((c.id && c.id.includes("HoPhu")) || c.name === "Hổ Phù Trần Triều"));
     if (idx >= 0) return idx;
   }
 
@@ -12106,8 +12121,8 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
   }
 
   if (norm.includes("hổ phù") || norm.includes("ho phu")) {
-    const hoPhu = player.equipments?.find((equipment) =>
-      equipment.subType === CARD_SUBTYPES.BRONZE_DRUM && equipment.name?.includes("Hổ Phù"));
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Hổ Phù Trần Triều chỉ dùng trong Giai đoạn ra bài của bạn" };
+    const hoPhu = player.equipments?.find(isHoPhuEquipment);
     const target = state.players.find((candidate) => candidate.seat === Number(targetSeat));
     if (!hoPhu) return { error: "Bạn chưa trang bị Hổ Phù Trần Triều" };
     if (player.usedSkills?.HoPhu) return { error: "Hổ Phù Trần Triều chỉ dùng 1 lần mỗi lượt" };
@@ -12126,7 +12141,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
       targetSeat: target.seat,
       cardId: givenCard.id,
       cardName: givenCard.name,
-      skillActivations: [{ name: "Hộ Phù", seat }],
+      skillActivations: [{ name: "Hổ Phù", seat }],
       description: `🐯 ${player.generalName} dùng [Hổ Phù Trần Triều] đưa 1 lá cho ${target.generalName}.`
     });
     refreshLastDelta(state);
@@ -12494,7 +12509,8 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
   }
 
   if (norm.includes("điểm trống") || norm.includes("diem trong") || norm.includes("trống đồng") || norm.includes("trong dong")) {
-    const hasDrum = player.equipments?.some((equipment) => equipment.subType === CARD_SUBTYPES.BRONZE_DRUM);
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Điểm Trống chỉ dùng trong Giai đoạn ra bài của bạn" };
+    const hasDrum = player.equipments?.some(isBronzeDrumEquipment);
     if (!hasDrum) return { error: "Bạn chưa trang bị Trống Đồng Đông Sơn" };
     if (player.usedSkills?.DiemTrong) return { error: "Điểm Trống chỉ dùng 1 lần mỗi lượt" };
     const target = state.players.find((candidate) => candidate.seat === Number(targetSeat));

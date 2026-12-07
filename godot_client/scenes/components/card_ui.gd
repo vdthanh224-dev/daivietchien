@@ -98,7 +98,7 @@ static func _infer_sub_type_from_name(p_name: String) -> int:
 	if "thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "liêm đao" in n or "đoản đao" in n: return CardResourceScript.CardSubType.VU_KHI
 	if "ngựa trắng" in n: return CardResourceScript.CardSubType.NGUA_CONG
 	if "voi chiến" in n: return CardResourceScript.CardSubType.NGUA_THU
-	if "trống đồng" in n or "bảo vật" in n: return CardResourceScript.CardSubType.BRONZE_DRUM
+	if "trống đồng" in n or "hổ phù" in n or "bảo vật" in n: return CardResourceScript.CardSubType.BRONZE_DRUM
 	if "diệu kế" in n: return CardResourceScript.CardSubType.DIEU_KE
 	if "vườn không" in n: return CardResourceScript.CardSubType.VUON_KHONG
 	if "đột kích" in n: return CardResourceScript.CardSubType.DOT_KICH

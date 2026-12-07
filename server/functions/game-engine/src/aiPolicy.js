@@ -271,6 +271,9 @@ export function buildAiTurnPlans(state, ai, rules) {
       if (cost) skill('Nhiếp Chính', ally, cost, isPeach(cost) && ally.hp <= 1 ? 200 : 34);
     }
   }
-  if (foe && ai.equipments?.some((c) => c.subType === S.BRONZE_DRUM) && !used.DiemTrong && foe.hand.length) skill('Điểm Trống', foe, null, 25);
+  const isBronzeDrum = (c) => c?.subType === S.BRONZE_DRUM
+    && !String(c?.name || '').includes('Hổ Phù')
+    && !String(c?.id || '').includes('HoPhu');
+  if (foe && ai.equipments?.some(isBronzeDrum) && !used.DiemTrong && foe.hand.length) skill('Điểm Trống', foe, null, 25);
   return plans.sort((a, b) => b.score - a.score);
 }

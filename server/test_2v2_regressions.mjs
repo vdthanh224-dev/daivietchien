@@ -3426,4 +3426,45 @@ for (const [subType, name] of [
   }
 }
 
+{
+  // Đeo Hổ Phù Trần Triều KHÔNG được phép kích hoạt kỹ năng Điểm Trống (Trống Đồng Đông Sơn)
+  const s = freshState();
+  s.players[0].equipments.push(card("D80_BV_H4_HoPhu", "Hổ Phù Trần Triều", CARD_SUBTYPES.BRONZE_DRUM, CARD_CATEGORIES.EQUIPMENT, "Heart", 2));
+  put(s, 1, card("HO_PHU_GIFT", "Đỡ", CARD_SUBTYPES.DODGE));
+  put(s, 2, card("FOE_HAND_1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
+  put(s, 3, card("ALLY_HAND_1", "Bánh Chưng", CARD_SUBTYPES.PEACH));
+
+  const drumAttempt = handleUseSkill(s, 1, "Điểm Trống", 2);
+  assert.match(drumAttempt.error, /chưa trang bị Trống Đồng/);
+  assert.equal(s.phase, "PLAY");
+  assert.equal(s.drumSelection, null);
+
+  // AI đeo Hổ Phù Trần Triều không tự kích hoạt Điểm Trống
+  s.players[0].isBot = true;
+  for (let step = 0; step < 5 && s.turnSeat === 1 && s.phase === "PLAY"; step++) {
+    const aiStep = handleAIStep(s, 1);
+    assert.notEqual(s.phase, "AWAIT_DRUM_CHOICE", "AI đeo Hổ Phù không được kích hoạt Điểm Trống");
+    assert.equal(aiStep?.state?.lastDelta?.type === "DRUM_PROMPT", false);
+  }
+  s.players[0].isBot = false;
+
+  // Khi đeo Hổ Phù Trần Triều hợp lệ thì vẫn giao bài bình thường (1 lần/lượt) và rút 1 lá khi đồng đội dùng lá đó
+  const s2 = freshState();
+  s2.players[0].equipments.push(card("D80_BV_H4_HoPhu", "Hổ Phù Trần Triều", CARD_SUBTYPES.BRONZE_DRUM, CARD_CATEGORIES.EQUIPMENT, "Heart", 2));
+  put(s2, 1, card("HO_PHU_WINE", "Hủ Rượu", CARD_SUBTYPES.WINE));
+  s2._deck.unshift(card("HO_PHU_REWARD_CARD", "Đỡ", CARD_SUBTYPES.DODGE));
+  const giveRes = handleUseSkill(s2, 1, "Hổ Phù Trần Triều", 3, "HO_PHU_WINE");
+  assert.equal(giveRes.success, true);
+  assert.equal(s2.players[2].hand.some((c) => c.id === "HO_PHU_WINE"), true);
+  const secondGive = handleUseSkill(s2, 1, "Hổ Phù Trần Triều", 3, "HO_PHU_WINE");
+  assert.match(secondGive.error, /1 lần mỗi lượt/);
+
+  assert.equal(handleEndTurn(s2, 1).success, true);
+  assert.equal(handleEndTurn(s2, 2).success, true);
+  assert.equal(s2.turnSeat, 3);
+  const beforeHandCount = s2.players[0].hand.length;
+  assert.equal(handlePlayCard(s2, 3, "HO_PHU_WINE", 0).success, true);
+  assert.equal(s2.players[0].hand.length, beforeHandCount + 1);
+}
+
 console.log("2v2 regression tests: PASS");
