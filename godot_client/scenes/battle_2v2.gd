@@ -308,9 +308,9 @@ func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 	# Eight players need separate slots around the table instead of sharing
 	# the smaller ellipse. Reserve the lower middle area for the local hand.
 	var four_player_positions: Array[Vector2] = [
-		Vector2(seats_root.size.x * 0.69 - 78.5, 48.0),
-		Vector2(seats_root.size.x * 0.48 - 78.5, 44.0),
-		Vector2(60.0, seats_root.size.y * 0.27)
+		Vector2(seats_root.size.x * 0.61 - 63.0, 36.0),
+		Vector2(seats_root.size.x * 0.42 - 63.0, 36.0),
+		Vector2(20.0, seats_root.size.y * 0.25)
 	]
 	# Place seats from the local player toward the right, then continue around
 	# the table counter-clockwise; after the last seat, wrap back to seat 1.
@@ -328,7 +328,7 @@ func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 			holder = Control.new()
 			holder.name = "DynastySeat%d" % (offset + 1)
 			holder.set_meta("dynamic_battle_seat", true)
-			holder.custom_minimum_size = Vector2(157, 214) if seat_count == 8 else Vector2(170, 230)
+			holder.custom_minimum_size = Vector2(114, 158) if seat_count == 8 else Vector2(126, 174)
 			seats_root.add_child(holder)
 			avatar = GeneralAvatarScene.instantiate()
 			holder.add_child(avatar)
@@ -350,29 +350,29 @@ func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 		if seat_count == 8:
 			var side_seat := other_index == 0 or other_index == 6
 			var anchor_x := lerpf(0.78, 0.22, (other_index - 1) / 4.0)
-			var inset := -78.5
+			var inset := -57.0
 			if side_seat:
 				anchor_x = 1.0 if other_index == 0 else 0.0
-				inset = -177.0 if other_index == 0 else 20.0
+				inset = -132.0 if other_index == 0 else 16.0
 			holder.anchor_left = anchor_x
 			holder.anchor_right = anchor_x
 			holder.anchor_top = 0.23 if side_seat else 0.0
 			holder.anchor_bottom = holder.anchor_top
 			holder.offset_left = inset
-			holder.offset_top = 0.0 if side_seat else 38.0 + 8.0 * absi(other_index - 3)
-			holder.size = Vector2(157, 214)
+			holder.offset_top = 0.0 if side_seat else 34.0 + 6.0 * absi(other_index - 3)
+			holder.size = Vector2(114, 158)
 		elif seat_count == 4 and other_index < four_player_positions.size():
-			var horizontal_anchor: float = [0.69, 0.48, 0.0][other_index]
+			var horizontal_anchor: float = [0.61, 0.42, 0.0][other_index]
 			holder.anchor_left = horizontal_anchor
 			holder.anchor_right = horizontal_anchor
 			if other_index == 2:
-				holder.anchor_top = 0.27
-				holder.anchor_bottom = 0.27
+				holder.anchor_top = 0.25
+				holder.anchor_bottom = 0.25
 			holder.position = four_player_positions[other_index]
-			holder.size = Vector2(157, 214)
+			holder.size = Vector2(126, 174)
 		else:
-			holder.position = center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y) - Vector2(85, 115)
-			holder.size = Vector2(170, 230)
+			holder.position = center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y) - Vector2(63, 87)
+			holder.size = Vector2(126, 174)
 		var seat_number := other_seat_order[other_index]
 		map[seat_number] = avatar
 		battle_seat_nodes[seat_number] = avatar
@@ -1297,7 +1297,7 @@ func _ready() -> void:
 
 	var is_screenshot_test = false
 	for a in cmd_args:
-		if a.begins_with("--screenshot"):
+		if a.begins_with("--screenshot") or a.begins_with("--test"):
 			is_screenshot_test = true
 			break
 	var is_forced_practice := (NetworkClient != null and NetworkClient.pending_offline_practice)
@@ -1935,6 +1935,7 @@ func _ready() -> void:
 			and drum_avatar.skill_btn.mouse_filter == Control.MOUSE_FILTER_STOP \
 			and drum_avatar.skill_button_stack.get_index() > drum_avatar.click_btn.get_index()
 		drum_avatar.set_skill("🥁 ĐIỂM TRỐNG")
+		await get_tree().process_frame
 		is_player_turn = true
 		current_server_phase = "PLAY"
 		# Đi qua luồng input thật để phát hiện lớp ClickBtn che nút kỹ năng.
@@ -4425,12 +4426,12 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 	hbox.add_theme_constant_override("separation", 18)
 	box.add_child(hbox)
 	var card_holder := Control.new()
-	card_holder.custom_minimum_size = Vector2(200, 286)
+	card_holder.custom_minimum_size = Vector2(148, 212)
 	card_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(card_holder)
 	var preview := CardUIScene.instantiate()
 	_make_card_display_only(preview)
-	preview.scale = Vector2(1.7, 1.7)
+	preview.scale = Vector2(1.45, 1.45)
 	card_holder.add_child(preview)
 	preview.setup_card_data(str(info.get("id", "")), str(info.get("name", "Bài")), info.get("rank", 0), str(info.get("suit", "Spade")), int(info.get("cat", 0)), str(info.get("desc", "")), int(info.get("subType", -1)), true)
 	var txt_col := VBoxContainer.new()
@@ -5403,23 +5404,23 @@ func _ensure_action_buttons_bar() -> void:
 		action_btn_box = HBoxContainer.new()
 		action_btn_box.name = "ActionButtonsBar"
 		action_btn_box.alignment = BoxContainer.ALIGNMENT_END
-		action_btn_box.add_theme_constant_override("separation", 12)
+		action_btn_box.add_theme_constant_override("separation", 8)
 		action_btn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		action_btn_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		action_btn_box.offset_left = 478.0
-		action_btn_box.offset_right = 1050.0
-		action_btn_box.offset_top = 428.0
-		action_btn_box.offset_bottom = 472.0
-		action_btn_box.custom_minimum_size = Vector2(572, 44)
+		action_btn_box.offset_left = 640.0
+		action_btn_box.offset_right = 1110.0
+		action_btn_box.offset_top = 524.0
+		action_btn_box.offset_bottom = 556.0
+		action_btn_box.custom_minimum_size = Vector2(460, 32)
 		$TableTop.add_child(action_btn_box)
 	else:
 		action_btn_box.alignment = BoxContainer.ALIGNMENT_END
-		action_btn_box.add_theme_constant_override("separation", 12)
+		action_btn_box.add_theme_constant_override("separation", 8)
 		action_btn_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		action_btn_box.offset_left = 478.0
-		action_btn_box.offset_right = 1050.0
-		action_btn_box.offset_top = 428.0
-		action_btn_box.offset_bottom = 472.0
+		action_btn_box.offset_left = 640.0
+		action_btn_box.offset_right = 1110.0
+		action_btn_box.offset_top = 524.0
+		action_btn_box.offset_bottom = 556.0
 	action_btn_box.z_as_relative = false
 	action_btn_box.z_index = 171 # Above flying cards, below reaction panels.
 	if card_play_btn and is_instance_valid(card_play_btn) and card_play_btn.get_parent() != action_btn_box:
@@ -5554,21 +5555,21 @@ func _apply_action_buttons_layout(is_van_sach: bool = false) -> void:
 		return
 	_ensure_action_buttons_bar()
 	if is_van_sach:
-		card_play_btn.custom_minimum_size = Vector2(200.0, 42.0)
-		hich_recast_btn.custom_minimum_size = Vector2(210.0, 42.0)
-		end_turn_btn.custom_minimum_size = Vector2(110.0, 42.0)
+		card_play_btn.custom_minimum_size = Vector2(156.0, 32.0)
+		hich_recast_btn.custom_minimum_size = Vector2(166.0, 32.0)
+		end_turn_btn.custom_minimum_size = Vector2(96.0, 32.0)
 	else:
 		if card_play_btn.visible:
-			card_play_btn.custom_minimum_size = Vector2(200.0, 42.0)
-			end_turn_btn.custom_minimum_size = Vector2(145.0, 42.0)
+			card_play_btn.custom_minimum_size = Vector2(156.0, 32.0)
+			end_turn_btn.custom_minimum_size = Vector2(118.0, 32.0)
 			if hich_recast_btn.visible:
-				hich_recast_btn.custom_minimum_size = Vector2(120.0, 42.0)
+				hich_recast_btn.custom_minimum_size = Vector2(106.0, 32.0)
 		else:
 			if hich_recast_btn.visible:
-				hich_recast_btn.custom_minimum_size = Vector2(130.0, 42.0)
-				end_turn_btn.custom_minimum_size = Vector2(150.0, 42.0)
+				hich_recast_btn.custom_minimum_size = Vector2(112.0, 32.0)
+				end_turn_btn.custom_minimum_size = Vector2(122.0, 32.0)
 			else:
-				end_turn_btn.custom_minimum_size = Vector2(160.0, 42.0)
+				end_turn_btn.custom_minimum_size = Vector2(128.0, 32.0)
 	if action_btn_box and is_instance_valid(action_btn_box):
 		action_btn_box.queue_sort()
 
@@ -10372,9 +10373,9 @@ func _test_card_aim() -> bool:
 		await get_tree().create_timer(0.24).timeout
 		var label: Label = middle.name_lbl
 		checks["title_%d" % count] = label.text == BORROW_SWORD and label.get_visible_line_count() == 2 and label.get_line_count() == 2
-		checks["hand_%d" % count] = hand_container.get_child_count() == count and hand_container.get_child(-1).position.x + 118 <= hand_container.size.x + 1
-		if count > 2 and hand_container.size.x >= 236 + (count - 2) * 36:
-			checks["selected_width_%d" % count] = hand_container.get_child(2).position.x - middle.position.x >= 117
+		checks["hand_%d" % count] = hand_container.get_child_count() == count and hand_container.get_child(-1).position.x + 102 <= hand_container.size.x + 1
+		if count > 2 and hand_container.size.x >= 204 + (count - 2) * 36:
+			checks["selected_width_%d" % count] = hand_container.get_child(2).position.x - middle.position.x >= 101
 		if count == 12 and OS.has_environment("DVC_SCREENSHOT_DIR"):
 			_save_viewport_screenshot("res://tay-12-la-%d-ghe.png" % battle_seat_count)
 		hand_container.get_child(-1).click_button.pressed.emit()
@@ -11816,7 +11817,7 @@ func _relayout_hand_cards() -> void:
 	if not is_inside_tree() or not is_instance_valid(hand_container) or not hand_container.is_inside_tree():
 		return
 	var count = hand_container.get_child_count()
-	var card_width := 118.0
+	var card_width := 102.0
 	var normal_step := card_width - 10.0
 	var viewport_size := get_viewport_rect().size
 	var left_limit := 18.0
@@ -11860,11 +11861,13 @@ func _relayout_hand_cards() -> void:
 	hand_container.size.x = available_width
 	var card_desc_bar := get_node_or_null("TableTop/CardDescBar") as Control
 	if is_instance_valid(card_desc_bar):
-		card_desc_bar.custom_minimum_size.x = available_width
-		card_desc_bar.offset_left = left_local
-		card_desc_bar.offset_right = right_local
-		card_desc_bar.offset_top = hand_container.offset_top - 40.0
-		card_desc_bar.offset_bottom = hand_container.offset_top - 2.0
+		var desc_width := minf(available_width, 540.0)
+		var desc_left := left_local + maxf(0.0, (available_width - desc_width) * 0.5)
+		card_desc_bar.custom_minimum_size.x = desc_width
+		card_desc_bar.offset_left = desc_left
+		card_desc_bar.offset_right = desc_left + desc_width
+		card_desc_bar.offset_top = hand_container.offset_top - 80.0
+		card_desc_bar.offset_bottom = hand_container.offset_top - 44.0
 	if count == 0:
 		return
 
@@ -14237,22 +14240,22 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 	victory_defeat_modal.z_index = 1000
 	victory_defeat_modal.show()
 	var box := victory_defeat_modal.get_node("Dim/Box") as PanelContainer
-	box.custom_minimum_size = Vector2(650, 440)
+	box.custom_minimum_size = Vector2(520, 320)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.068, 0.12, 0.98)
 	style.border_color = Color("#edcb64") if is_win else Color("#e57676")
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(16)
+	style.set_corner_radius_all(12)
 	style.shadow_color = Color(style.border_color.r, style.border_color.g, style.border_color.b, 0.38)
-	style.shadow_size = 24
+	style.shadow_size = 18
 	box.add_theme_stylebox_override("panel", style)
 	var content := victory_defeat_modal.get_node("Dim/Box/Margin/VBox") as VBoxContainer
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
-	content.add_theme_constant_override("separation", 10)
+	content.add_theme_constant_override("separation", 6)
 
-	_result_label(content, "👑 CHIẾN THẮNG!" if is_win else "⚔️ THẤT BẠI", 26, style.border_color)
+	_result_label(content, "👑 CHIẾN THẮNG!" if is_win else "⚔️ THẤT BẠI", 20, style.border_color)
 	var seat_stats: Dictionary = pending_match_result.get("statsBySeat", {})
 	var leaders := _damage_leaders(seat_stats)
 	if not leaders.is_empty():
@@ -14265,13 +14268,13 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		var leader := leaders[0]
 		if leaders.size() == 1:
 			var picture := TextureRect.new()
-			picture.custom_minimum_size = Vector2(60, 60)
+			picture.custom_minimum_size = Vector2(46, 46)
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			picture.texture = generals_data[leader].avatar_node.portrait_rect.texture
 			honour.add_child(picture)
 		var damage: int = seat_stats.get(str(leader), seat_stats.get(leader, {})).damageDealt
-		var credit := _result_label(honour, "%s · %d sát thương\n%s" % ["Gây nhiều sát thương nhất" if leaders.size() == 1 else "Đồng hạng sát thương", damage, ", ".join(names)], 15, Color("#f1d799"))
+		var credit := _result_label(honour, "%s · %d sát thương\n%s" % ["Gây nhiều sát thương nhất" if leaders.size() == 1 else "Đồng hạng sát thương", damage, ", ".join(names)], 13, Color("#f1d799"))
 		if leaders.size() == 1:
 			credit.custom_minimum_size.x = 250
 		else:
@@ -14323,7 +14326,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		rank_card.add_child(rc_hbox)
 
 		var emblem := TextureRect.new()
-		emblem.custom_minimum_size = Vector2(62, 62)
+		emblem.custom_minimum_size = Vector2(46, 46)
 		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var icon_path := str(rank_info.get("icon_path", ""))
@@ -14333,37 +14336,37 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 
 		var r_vbox := VBoxContainer.new()
 		r_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r_vbox.add_theme_constant_override("separation", 4)
+		r_vbox.add_theme_constant_override("separation", 3)
 		rc_hbox.add_child(r_vbox)
 
 		var title_row := HBoxContainer.new()
-		title_row.add_theme_constant_override("separation", 8)
+		title_row.add_theme_constant_override("separation", 6)
 		var rank_lbl := Label.new()
 		rank_lbl.text = "%s • %s" % [str(rank_info.get("name", "")), rank_change]
-		rank_lbl.add_theme_font_size_override("font_size", 15)
+		rank_lbl.add_theme_font_size_override("font_size", 13)
 		rank_lbl.add_theme_color_override("font_color", rank_info.get("color", Color("#b9d9ff")))
 		title_row.add_child(rank_lbl)
 		if bool(rank_result.get("promoted", false)):
 			var promo := Label.new()
 			promo.text = "🎉 THĂNG HẠNG!"
-			promo.add_theme_font_size_override("font_size", 13)
+			promo.add_theme_font_size_override("font_size", 12)
 			promo.add_theme_color_override("font_color", Color("#ffd86b"))
 			title_row.add_child(promo)
 		elif bool(rank_result.get("demoted", false)):
 			var demo := Label.new()
 			demo.text = "⬇ XUỐNG HẠNG"
-			demo.add_theme_font_size_override("font_size", 12)
+			demo.add_theme_font_size_override("font_size", 11)
 			demo.add_theme_color_override("font_color", Color("#ff8a8a"))
 			title_row.add_child(demo)
 		r_vbox.add_child(title_row)
 
 		var stars_row := HBoxContainer.new()
-		stars_row.add_theme_constant_override("separation", 5)
+		stars_row.add_theme_constant_override("separation", 4)
 		var cur_stars := int(rank_result.stars)
 		for st_idx in range(RankSystem.STARS_PER_TIER):
 			var st := Label.new()
 			st.text = "★" if st_idx < cur_stars else "☆"
-			st.add_theme_font_size_override("font_size", 16)
+			st.add_theme_font_size_override("font_size", 14)
 			st.add_theme_color_override("font_color", Color(1.0, 0.84, 0.22, 1.0) if st_idx < cur_stars else Color(0.42, 0.48, 0.58, 0.85))
 			stars_row.add_child(st)
 		var star_note := Label.new()
@@ -14374,14 +14377,14 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 			note_parts.append("+1 sao thưởng đủ 100đ")
 		if not note_parts.is_empty():
 			star_note.text = "  (" + " • ".join(note_parts) + ")"
-		star_note.add_theme_font_size_override("font_size", 11)
+		star_note.add_theme_font_size_override("font_size", 10)
 		star_note.add_theme_color_override("font_color", Color("#ffd875"))
 		stars_row.add_child(star_note)
 		r_vbox.add_child(stars_row)
 
 		var acc_delta := RankSystem.WIN_ACCUMULATION_POINTS if is_win else RankSystem.LOSE_ACCUMULATION_POINTS
 		var acc_bar := ProgressBar.new()
-		acc_bar.custom_minimum_size = Vector2(0, 14)
+		acc_bar.custom_minimum_size = Vector2(0, 10)
 		acc_bar.max_value = RankSystem.MAX_ACCUMULATION_POINTS
 		acc_bar.value = int(rank_result.accumulation_points)
 		acc_bar.show_percentage = false
@@ -16263,15 +16266,15 @@ func _next_turn() -> void:
 func _showcase_band() -> Vector2:
 	var hand_top := hand_container.get_global_rect().position.y
 	var middle_x := get_global_rect().get_center().x
-	var upper := hand_top * 0.5
+	var upper := hand_top * 0.43
 	for avatar in battle_seat_nodes.values():
 		var plaque := (avatar as Control).get_node_or_null("BottomInfoPanel") as Control
 		if not is_instance_valid(plaque) or not plaque.is_visible_in_tree():
 			continue
 		var rect := plaque.get_global_rect()
-		if rect.end.x >= middle_x - 185.0 and rect.position.x <= middle_x + 185.0 and rect.end.y < hand_top - 70.0:
+		if rect.end.x >= middle_x - 185.0 and rect.position.x <= middle_x + 185.0 and rect.end.y < hand_top - 78.0:
 			upper = maxf(upper, rect.end.y)
-	return Vector2(upper + 5.0, hand_top - 44.0)
+	return Vector2(upper + 6.0, hand_top - 78.0)
 
 func _update_showcase_layout() -> void:
 	if not showcase_center or not is_instance_valid(showcase_center):
@@ -16396,17 +16399,17 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 
 	var info = _get_showcase_card_info(c_name, card_info)
 	var entry = VBoxContainer.new()
-	entry.custom_minimum_size = Vector2(172, 0)
+	entry.custom_minimum_size = Vector2(128, 0)
 	entry.alignment = BoxContainer.ALIGNMENT_CENTER
 	entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	entry.pivot_offset = Vector2(69, 102)
+	entry.pivot_offset = Vector2(64, 84)
 	entry.modulate.a = 0.0
 
 	var band := _showcase_band()
-	var target_s := clampf((band.y - band.x - 44.0) / 168.0, 0.5, 0.85)
+	var target_s := clampf((band.y - band.x - 36.0) / 146.0, 0.56, 0.80)
 	var target_scale = Vector2(target_s, target_s)
 	var art_slot := Control.new()
-	art_slot.custom_minimum_size = Vector2(172, 168 * target_s)
+	art_slot.custom_minimum_size = Vector2(128, 146 * target_s)
 	art_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	entry.add_child(art_slot)
 
@@ -16427,7 +16430,7 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	)
 
 	var banner_panel = PanelContainer.new()
-	banner_panel.custom_minimum_size = Vector2(172, 38)
+	banner_panel.custom_minimum_size = Vector2(138, 28)
 	banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var banner_style = StyleBoxFlat.new()
 	banner_style.bg_color = Color(0.05, 0.07, 0.12, 0.94)
@@ -16436,12 +16439,12 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	banner_style.border_width_right = 1
 	banner_style.border_width_bottom = 1
 	banner_style.border_color = Color(0.90, 0.78, 0.35, 0.85)
-	banner_style.corner_radius_top_left = 6
-	banner_style.corner_radius_top_right = 6
-	banner_style.corner_radius_bottom_right = 6
-	banner_style.corner_radius_bottom_left = 6
-	banner_style.content_margin_left = 6
-	banner_style.content_margin_right = 6
+	banner_style.corner_radius_top_left = 5
+	banner_style.corner_radius_top_right = 5
+	banner_style.corner_radius_bottom_right = 5
+	banner_style.corner_radius_bottom_left = 5
+	banner_style.content_margin_left = 5
+	banner_style.content_margin_right = 5
 	banner_style.content_margin_top = 2
 	banner_style.content_margin_bottom = 2
 	banner_panel.add_theme_stylebox_override("panel", banner_style)
@@ -16453,8 +16456,8 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	banner.custom_minimum_size.y = 32.0
-	banner.add_theme_font_size_override("font_size", 14)
+	banner.custom_minimum_size.y = 24.0
+	banner.add_theme_font_size_override("font_size", 11)
 	banner.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner_panel.add_child(banner)
@@ -16767,22 +16770,26 @@ func _setup_battle_utility_bar() -> void:
 	battle_util_bar.offset_left = -268.0
 	battle_util_bar.offset_top = 10.0
 	battle_util_bar.offset_right = -90.0
-	battle_util_bar.offset_bottom = 38.0
+	battle_util_bar.offset_bottom = 34.0
 	battle_util_bar.alignment = BoxContainer.ALIGNMENT_END
-	battle_util_bar.add_theme_constant_override("separation", 6)
+	battle_util_bar.add_theme_constant_override("separation", 5)
 
 	var make_util_btn := func(label_text: String, tip: String, min_w: float, accent: Color) -> Button:
 		var b := Button.new()
 		b.text = label_text
 		b.tooltip_text = tip
-		b.custom_minimum_size = Vector2(min_w, 28)
+		b.custom_minimum_size = Vector2(min_w, 24)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 10)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.055, 0.09, 0.15, 0.94)
 		sb.border_color = accent
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(6)
+		sb.set_corner_radius_all(5)
+		sb.content_margin_left = 6.0
+		sb.content_margin_right = 6.0
+		sb.content_margin_top = 2.0
+		sb.content_margin_bottom = 2.0
 		var hb := sb.duplicate() as StyleBoxFlat
 		hb.bg_color = Color(0.12, 0.17, 0.26, 0.98)
 		hb.border_color = Color(1.0, 0.88, 0.45, 1.0)
@@ -16793,15 +16800,15 @@ func _setup_battle_utility_bar() -> void:
 		b.add_theme_color_override("font_hover_color", Color.WHITE)
 		return b
 
-	battle_util_audio_btn = make_util_btn.call("🔇" if (AudioManager and AudioManager.is_muted) else "🔊", "Cài đặt âm lượng trận đấu", 34.0, Color(0.42, 0.78, 0.96, 0.85))
+	battle_util_audio_btn = make_util_btn.call("🔇" if (AudioManager and AudioManager.is_muted) else "🔊", "Cài đặt âm lượng trận đấu", 28.0, Color(0.42, 0.78, 0.96, 0.85))
 	battle_util_audio_btn.pressed.connect(_show_battle_audio_popup)
 	battle_util_bar.add_child(battle_util_audio_btn)
 
-	var guide_btn: Button = make_util_btn.call("📖 Luật", "Hướng dẫn luật chơi, loại bài & cự ly", 64.0, Color(0.92, 0.72, 0.28, 0.85))
+	var guide_btn: Button = make_util_btn.call("📖 Luật", "Hướng dẫn luật chơi, loại bài & cự ly", 54.0, Color(0.92, 0.72, 0.28, 0.85))
 	guide_btn.pressed.connect(_show_battle_rules_popup)
 	battle_util_bar.add_child(guide_btn)
 
-	var leave_btn: Button = make_util_btn.call("🏳️ Thoát", "Rời trận đấu hoặc đầu hàng", 66.0, Color(0.88, 0.36, 0.36, 0.85))
+	var leave_btn: Button = make_util_btn.call("🏳️ Thoát", "Rời trận đấu hoặc đầu hàng", 56.0, Color(0.88, 0.36, 0.36, 0.85))
 	leave_btn.pressed.connect(_show_battle_leave_confirm_popup)
 	battle_util_bar.add_child(leave_btn)
 
@@ -17066,31 +17073,35 @@ func _setup_history_ui() -> void:
 	history_button.name = "HistoryButton"
 	history_button.text = "📜  NHẬT KÝ"
 	history_button.tooltip_text = "Mở nhật ký diễn biến trận đấu"
-	history_button.custom_minimum_size = Vector2(124, 28)
-	history_button.size = Vector2(124, 28)
+	history_button.custom_minimum_size = Vector2(98, 24)
+	history_button.size = Vector2(98, 24)
 	history_button.set_anchors_preset(PRESET_TOP_LEFT)
 	history_button.position = Vector2(12, 10)
 	history_button.z_index = 40
 	var button_style = StyleBoxFlat.new()
 	button_style.bg_color = Color(0.055, 0.09, 0.15, 0.97)
-	button_style.border_width_left = 2
-	button_style.border_width_top = 2
-	button_style.border_width_right = 2
-	button_style.border_width_bottom = 2
+	button_style.border_width_left = 1
+	button_style.border_width_top = 1
+	button_style.border_width_right = 1
+	button_style.border_width_bottom = 1
 	button_style.border_color = Color(0.92, 0.69, 0.24, 0.95)
-	button_style.corner_radius_top_left = 6
-	button_style.corner_radius_top_right = 6
-	button_style.corner_radius_bottom_left = 6
-	button_style.corner_radius_bottom_right = 6
+	button_style.corner_radius_top_left = 5
+	button_style.corner_radius_top_right = 5
+	button_style.corner_radius_bottom_left = 5
+	button_style.corner_radius_bottom_right = 5
+	button_style.content_margin_left = 6.0
+	button_style.content_margin_right = 6.0
+	button_style.content_margin_top = 2.0
+	button_style.content_margin_bottom = 2.0
 	button_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	button_style.shadow_size = 6
+	button_style.shadow_size = 4
 	history_button.add_theme_stylebox_override("normal", button_style)
 	var hover_style = button_style.duplicate()
 	hover_style.bg_color = Color(0.12, 0.18, 0.26, 1.0)
 	hover_style.border_color = Color(1.0, 0.84, 0.40, 1.0)
 	history_button.add_theme_stylebox_override("hover", hover_style)
 	history_button.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45, 1.0))
-	history_button.add_theme_font_size_override("font_size", 12)
+	history_button.add_theme_font_size_override("font_size", 10)
 	history_button.pressed.connect(_show_history_popup)
 	add_child(history_button)
 
@@ -18178,7 +18189,7 @@ func _show_harvest_modal(pool: Array, local_mode: bool, picked_ids: Array[String
 	selected_harvest_card_ui = null
 	selected_harvest_card_id = ""
 	harvest_waiting_seat = my_seat if local_mode else waiting_seat
-	harvest_panel.custom_minimum_size.x = clampi(50 + pool.size() * 130, 320, 742)
+	harvest_panel.custom_minimum_size.x = clampi(44 + pool.size() * 114, 280, 620)
 	for child in harvest_cards_box.get_children():
 		harvest_cards_box.remove_child(child)
 		child.queue_free()
@@ -18274,64 +18285,66 @@ func _show_iron_chain_modal() -> void:
 			continue
 
 		var item_box = PanelContainer.new()
-		item_box.custom_minimum_size = Vector2(150, 125)
+		item_box.custom_minimum_size = Vector2(118, 98)
 		var style = StyleBoxFlat.new()
 		style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
-		style.border_width_left = 2
-		style.border_width_top = 2
-		style.border_width_right = 2
-		style.border_width_bottom = 2
+		style.border_width_left = 1
+		style.border_width_top = 1
+		style.border_width_right = 1
+		style.border_width_bottom = 1
 		style.border_color = Color(1.0, 0.4, 0.4, 1.0) if g.get("is_chained", false) else Color(0.83, 0.68, 0.22, 0.8)
-		style.corner_radius_top_left = 8
-		style.corner_radius_top_right = 8
-		style.corner_radius_bottom_right = 8
-		style.corner_radius_bottom_left = 8
+		style.corner_radius_top_left = 6
+		style.corner_radius_top_right = 6
+		style.corner_radius_bottom_right = 6
+		style.corner_radius_bottom_left = 6
 		item_box.add_theme_stylebox_override("panel", style)
 
 		var margin = MarginContainer.new()
-		margin.add_theme_constant_override("margin_left", 8)
-		margin.add_theme_constant_override("margin_top", 8)
-		margin.add_theme_constant_override("margin_right", 8)
-		margin.add_theme_constant_override("margin_bottom", 8)
+		margin.add_theme_constant_override("margin_left", 5)
+		margin.add_theme_constant_override("margin_top", 5)
+		margin.add_theme_constant_override("margin_right", 5)
+		margin.add_theme_constant_override("margin_bottom", 5)
 		item_box.add_child(margin)
 
 		var vbox = VBoxContainer.new()
-		vbox.add_theme_constant_override("separation", 4)
+		vbox.add_theme_constant_override("separation", 2)
 		margin.add_child(vbox)
 
 		# Role label
 		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if g["isDragon"] == my_team_is_dragon else "(Đối Thủ)")
 		var name_lbl = Label.new()
 		name_lbl.text = "[%d] %s" % [s, g["name"]]
-		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_lbl.add_theme_font_size_override("font_size", 11)
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5, 1.0))
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(name_lbl)
 
 		var role_lbl = Label.new()
 		role_lbl.text = role_tag
-		role_lbl.add_theme_font_size_override("font_size", 10)
+		role_lbl.add_theme_font_size_override("font_size", 9)
 		role_lbl.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0, 1.0) if g["isDragon"] == my_team_is_dragon else Color(1.0, 0.5, 0.5, 1.0))
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(role_lbl)
 
 		var hp_lbl = Label.new()
 		hp_lbl.text = "❤️ %d/%d Máu" % [g["hp"], g["max_hp"]]
-		hp_lbl.add_theme_font_size_override("font_size", 10)
+		hp_lbl.add_theme_font_size_override("font_size", 9)
 		hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(hp_lbl)
 
 		var chain_lbl = Label.new()
 		chain_lbl.text = "⛓️ Đang Xích" if g.get("is_chained", false) else "○ Chưa xích"
-		chain_lbl.add_theme_font_size_override("font_size", 10)
+		chain_lbl.add_theme_font_size_override("font_size", 9)
 		chain_lbl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0) if g.get("is_chained", false) else Color(0.75, 0.88, 0.95, 1.0))
 		chain_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(chain_lbl)
 
 		var check_btn = Button.new()
 		check_btn.text = "☐ CHỌN"
-		check_btn.custom_minimum_size = Vector2(0, 26)
-		check_btn.add_theme_font_size_override("font_size", 11)
+		check_btn.custom_minimum_size = Vector2(0, 22)
+		check_btn.add_theme_font_size_override("font_size", 10)
 		vbox.add_child(check_btn)
 
 		var s_target = s
@@ -18842,7 +18855,7 @@ func _add_hidden_card_pick_option(index: int, token: String) -> void:
 func _add_visible_card_pick_option(slot_title: String, item_name: String, option_type: String, token: String, card_info: Dictionary = {}, owner_seat: int = 0) -> void:
 	var info = _get_showcase_card_info(item_name, card_info)
 	var card_ui = CardUIScene.instantiate()
-	card_ui.custom_minimum_size = Vector2(118, 168)
+	card_ui.custom_minimum_size = Vector2(102, 146)
 	card_ui.lift_on_interaction = false
 	card_ui.setup_card_data(
 		str(info.get("id", "target_card")),
@@ -21287,7 +21300,7 @@ func _show_phong_duyen_modal(cards: Array, can_choose: bool, local_mode: bool, w
 		phong_duyen_submission_pending = false
 
 	var view_w := get_viewport_rect().size.x if get_viewport() else 1280.0
-	phong_duyen_panel.custom_minimum_size.x = clampf(72.0 + cards.size() * 142.0, 360.0, maxf(400.0, view_w * 0.94))
+	phong_duyen_panel.custom_minimum_size.x = clampf(60.0 + cards.size() * 116.0, 320.0, maxf(360.0, view_w * 0.86))
 
 	for child in phong_duyen_cards_box.get_children():
 		phong_duyen_cards_box.remove_child(child)

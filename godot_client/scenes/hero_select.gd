@@ -543,16 +543,16 @@ func _build_ui() -> void:
 	# 3. Thân chọn tướng: Vương Triều dùng khu riêng, không hiển thị ghế khác.
 	var body_hbox = HBoxContainer.new()
 	body_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	body_hbox.offset_left = 16
-	body_hbox.offset_right = -16
-	body_hbox.offset_top = 64
-	body_hbox.offset_bottom = -12
-	body_hbox.add_theme_constant_override("separation", 14)
+	body_hbox.offset_left = 14
+	body_hbox.offset_right = -14
+	body_hbox.offset_top = 52
+	body_hbox.offset_bottom = -10
+	body_hbox.add_theme_constant_override("separation", 10)
 	add_child(body_hbox)
 
 	if not current_mode_id.begins_with("dynasty_"):
 		var left_col = _build_left_slots_column()
-		left_col.custom_minimum_size = Vector2(250, 0)
+		left_col.custom_minimum_size = Vector2(204, 0)
 		body_hbox.add_child(left_col)
 	elif current_mode_id.begins_with("dynasty_"):
 		body_hbox.add_child(_build_dynasty_role_column())
@@ -561,17 +561,17 @@ func _build_ui() -> void:
 	center_col.size_flags_horizontal = SIZE_EXPAND_FILL
 	body_hbox.add_child(center_col)
 
-	# Cột Phải: Soi Tuyệt Kỹ & Khóa Tướng (width: 320px)
+	# Cột Phải: Soi Tuyệt Kỹ & Khóa Tướng (width: 256px)
 	var right_col = _build_right_inspect_column()
 	right_inspect_panel = right_col
-	right_col.custom_minimum_size = Vector2(320, 0)
+	right_col.custom_minimum_size = Vector2(256, 0)
 	body_hbox.add_child(right_col)
 	_update_dynasty_draft_ui()
 
 func _build_dynasty_role_column() -> Control:
 	var col = VBoxContainer.new()
-	col.custom_minimum_size.x = 250
-	col.add_theme_constant_override("separation", 12)
+	col.custom_minimum_size.x = 204
+	col.add_theme_constant_override("separation", 8)
 	var title = Label.new()
 	title.text = "VAI TRÒ CỦA BẠN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -694,7 +694,7 @@ func _update_dynasty_draft_ui() -> void:
 func _build_header() -> void:
 	var header = PanelContainer.new()
 	header.set_anchors_preset(PRESET_TOP_WIDE)
-	header.offset_bottom = 56
+	header.offset_bottom = 44
 	var h_style = StyleBoxFlat.new()
 	h_style.bg_color = Color(0.03, 0.05, 0.10, 0.98)
 	h_style.border_width_bottom = 1
@@ -703,10 +703,10 @@ func _build_header() -> void:
 	add_child(header)
 
 	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_bottom", 4)
 	header.add_child(margin)
 
 	var hbox = HBoxContainer.new()
@@ -718,11 +718,11 @@ func _build_header() -> void:
 	title.text = "👑 ĐẠI VIỆT CHIẾN • CHỌN TƯỚNG %s" % ("VƯƠNG TRIỀU %d NGƯỜI" % draft_slots.size() if draft_slots.size() > 4 else "2v2 XẾP HẠNG")
 	if current_mode_id.begins_with("dynasty_"):
 		title.text = "👑 ĐẠI VIỆT CHIẾN • %d NGƯỜI" % draft_slots.size()
-	title.custom_minimum_size = Vector2(520, 0)
+	title.custom_minimum_size = Vector2(440, 0)
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.tooltip_text = title.text
-	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	hbox.add_child(title)
 
@@ -733,7 +733,7 @@ func _build_header() -> void:
 	# Trạng thái lượt chọn
 	draft_status_lbl = Label.new()
 	draft_status_lbl.text = "⏳ Đang chuẩn bị lượt chọn tướng 1..%d..." % draft_slots.size()
-	draft_status_lbl.add_theme_font_size_override("font_size", 14)
+	draft_status_lbl.add_theme_font_size_override("font_size", 12)
 	draft_status_lbl.add_theme_color_override("font_color", COLOR_DRAGON_CYAN)
 	draft_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	draft_status_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -747,7 +747,7 @@ func _build_header() -> void:
 
 	# Đồng hồ đếm ngược lượt chọn
 	var timer_box = PanelContainer.new()
-	timer_box.custom_minimum_size = Vector2(140, 36)
+	timer_box.custom_minimum_size = Vector2(96, 28)
 	var tb_style = StyleBoxFlat.new()
 	tb_style.bg_color = Color(0.08, 0.12, 0.22, 0.95)
 	tb_style.border_width_left = 1
@@ -768,17 +768,17 @@ func _build_header() -> void:
 
 	turn_timer_lbl = Label.new()
 	turn_timer_lbl.text = "⏳ 40s"
-	turn_timer_lbl.add_theme_font_size_override("font_size", 14)
+	turn_timer_lbl.add_theme_font_size_override("font_size", 12)
 	turn_timer_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	tb_hbox.add_child(turn_timer_lbl)
 
 	var exit_spacer := Control.new()
-	exit_spacer.custom_minimum_size = Vector2(14, 0)
+	exit_spacer.custom_minimum_size = Vector2(10, 0)
 	hbox.add_child(exit_spacer)
 
 	# Nút Rời Phòng / Hủy (tách khỏi đồng hồ + xác nhận trước khi thoát)
 	var exit_btn = Button.new()
-	exit_btn.custom_minimum_size = Vector2(46, 36)
+	exit_btn.custom_minimum_size = Vector2(58, 28)
 	exit_btn.text = "✕ Rời"
 	exit_btn.tooltip_text = "Rời phòng chọn tướng"
 	exit_btn.add_theme_font_size_override("font_size", 11)
@@ -788,11 +788,11 @@ func _build_header() -> void:
 
 func _build_left_slots_column() -> Control:
 	var col = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 
 	var title = Label.new()
 	title.text = "⚔️ THỨ TỰ CHỌN (#1 → #%d):" % draft_slots.size()
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	col.add_child(title)
 
@@ -800,7 +800,7 @@ func _build_left_slots_column() -> Control:
 	for i in range(draft_slots.size()):
 		var slot_data = draft_slots[i]
 		var slot_panel = PanelContainer.new()
-		slot_panel.custom_minimum_size = Vector2(0, 134)
+		slot_panel.custom_minimum_size = Vector2(0, 96 if draft_slots.size() <= 4 else 72)
 
 		var sp_style = StyleBoxFlat.new()
 		sp_style.bg_color = Color(0.06, 0.09, 0.16, 0.95)
@@ -817,14 +817,14 @@ func _build_left_slots_column() -> Control:
 		col.add_child(slot_panel)
 
 		var s_margin = MarginContainer.new()
-		s_margin.add_theme_constant_override("margin_left", 8)
-		s_margin.add_theme_constant_override("margin_right", 8)
-		s_margin.add_theme_constant_override("margin_top", 8)
-		s_margin.add_theme_constant_override("margin_bottom", 8)
+		s_margin.add_theme_constant_override("margin_left", 6)
+		s_margin.add_theme_constant_override("margin_right", 6)
+		s_margin.add_theme_constant_override("margin_top", 5)
+		s_margin.add_theme_constant_override("margin_bottom", 5)
 		slot_panel.add_child(s_margin)
 
 		var s_vbox = VBoxContainer.new()
-		s_vbox.add_theme_constant_override("separation", 4)
+		s_vbox.add_theme_constant_override("separation", 3)
 		s_margin.add_child(s_vbox)
 
 		# Row 1: Team tag + Seat + Player title
@@ -833,13 +833,13 @@ func _build_left_slots_column() -> Control:
 
 		var team_lbl = Label.new()
 		team_lbl.text = "VƯƠNG" if str(slot_data.get("role", "")) == "KING" else "?"
-		team_lbl.add_theme_font_size_override("font_size", 12)
+		team_lbl.add_theme_font_size_override("font_size", 11)
 		team_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT if str(slot_data.get("role", "")) == "KING" else COLOR_TEXT_MUTED)
 		r1_hbox.add_child(team_lbl)
 
 		var seat_lbl = Label.new()
 		seat_lbl.text = _get_anonymous_slot_name(i)
-		seat_lbl.add_theme_font_size_override("font_size", 12)
+		seat_lbl.add_theme_font_size_override("font_size", 11)
 		seat_lbl.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0, 1.0) if slot_data["isPlayer"] else Color.WHITE)
 		seat_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 		seat_lbl.clip_text = true
@@ -848,11 +848,11 @@ func _build_left_slots_column() -> Control:
 
 		# Row 2: Avatar + Hero Name + Status
 		var r2_hbox = HBoxContainer.new()
-		r2_hbox.add_theme_constant_override("separation", 8)
+		r2_hbox.add_theme_constant_override("separation", 6)
 		s_vbox.add_child(r2_hbox)
 
 		var av_panel = PanelContainer.new()
-		av_panel.custom_minimum_size = Vector2(56, 72)
+		av_panel.custom_minimum_size = Vector2(42, 54)
 		var av_style = StyleBoxFlat.new()
 		av_style.bg_color = Color(0, 0, 0, 0)
 		av_style.corner_radius_top_left = 6
@@ -1013,9 +1013,9 @@ func _build_center_grid_column() -> Control:
 	col.add_child(scroll)
 
 	var grid = GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(grid)
 
@@ -1042,8 +1042,8 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	var is_free = bool(hero.get("is_weekly_free", false))
 
 	var card_btn = Button.new()
-	card_btn.custom_minimum_size = Vector2(144, 196)
-	card_btn.pivot_offset = Vector2(72, 98)
+	card_btn.custom_minimum_size = Vector2(122, 158)
+	card_btn.pivot_offset = Vector2(61, 79)
 	card_btn.focus_mode = Control.FOCUS_NONE
 
 	# Base Panel Style
@@ -1065,7 +1065,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	hover_style.border_width_bottom = 2
 	hover_style.border_color = COLOR_GOLD_ACCENT
 	hover_style.shadow_color = Color(0.95, 0.75, 0.22, 0.35)
-	hover_style.shadow_size = 6
+	hover_style.shadow_size = 5
 	card_btn.add_theme_stylebox_override("normal", base_style)
 	card_btn.add_theme_stylebox_override("hover", hover_style)
 	card_btn.add_theme_stylebox_override("pressed", base_style)
@@ -1074,8 +1074,8 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	margin.set_anchors_preset(PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 4)
 	margin.add_theme_constant_override("margin_right", 4)
-	margin.add_theme_constant_override("margin_top", 4)
-	margin.add_theme_constant_override("margin_bottom", 4)
+	margin.add_theme_constant_override("margin_top", 3)
+	margin.add_theme_constant_override("margin_bottom", 3)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_btn.add_child(margin)
 
@@ -1094,7 +1094,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	name_lbl.clip_text = true
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lbl.tooltip_text = name_lbl.text
-	name_lbl.add_theme_font_size_override("font_size", 11)
+	name_lbl.add_theme_font_size_override("font_size", 10)
 	name_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	name_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	top_hbox.add_child(name_lbl)
@@ -1112,7 +1112,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	var lotus_empty_tex = load("res://assets/ui/lotus_empty.png") if ResourceLoader.exists("res://assets/ui/lotus_empty.png") else null
 	for i in range(max_hp):
 		var l_rect = TextureRect.new()
-		l_rect.custom_minimum_size = Vector2(11, 11)
+		l_rect.custom_minimum_size = Vector2(9, 9)
 		l_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		l_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if i < start_hp:
@@ -1124,7 +1124,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 
 	# 2. Avatar Container
 	var av_container = Control.new()
-	av_container.custom_minimum_size = Vector2(0, 115)
+	av_container.custom_minimum_size = Vector2(0, 88)
 	av_container.size_flags_vertical = SIZE_EXPAND_FILL
 	av_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	av_container.clip_contents = true
@@ -1152,7 +1152,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 		var free_badge = PanelContainer.new()
 		free_badge.offset_left = 2
 		free_badge.offset_top = 2
-		free_badge.custom_minimum_size = Vector2(44, 16)
+		free_badge.custom_minimum_size = Vector2(36, 14)
 		var fb_s = StyleBoxFlat.new()
 		fb_s.bg_color = Color(0.85, 0.65, 0.12, 0.95)
 		fb_s.corner_radius_top_left = 3
@@ -1269,21 +1269,21 @@ func _build_right_inspect_column() -> Control:
 	panel.add_theme_stylebox_override("panel", p_style)
 
 	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	panel.add_child(margin)
 
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 6)
 	margin.add_child(vbox)
 
 	# 1. Tên tướng lớn
 	inspect_title_lbl = Label.new()
 	inspect_title_lbl.text = "LÝ THƯỜNG KIỆT"
 	inspect_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	inspect_title_lbl.add_theme_font_size_override("font_size", 18)
+	inspect_title_lbl.add_theme_font_size_override("font_size", 16)
 	inspect_title_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	inspect_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(inspect_title_lbl)
@@ -1292,7 +1292,7 @@ func _build_right_inspect_column() -> Control:
 	inspect_sub_lbl = Label.new()
 	inspect_sub_lbl.text = "Thế Lực: Thời Lý • Máu: 4 đóa sen [ĐÃ SỞ HỮU]"
 	inspect_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	inspect_sub_lbl.add_theme_font_size_override("font_size", 12)
+	inspect_sub_lbl.add_theme_font_size_override("font_size", 11)
 	inspect_sub_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	inspect_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(inspect_sub_lbl)
@@ -1302,7 +1302,7 @@ func _build_right_inspect_column() -> Control:
 	vbox.add_child(av_center)
 
 	var av_frame = PanelContainer.new()
-	av_frame.custom_minimum_size = Vector2(130, 165)
+	av_frame.custom_minimum_size = Vector2(96, 124)
 	av_frame.clip_contents = true
 	var af_s = StyleBoxFlat.new()
 	af_s.bg_color = Color(0.02, 0.04, 0.08, 0.9)
@@ -1392,15 +1392,29 @@ func _build_right_inspect_column() -> Control:
 	inspect_skill_desc_lbl.fit_content = true
 	inspect_skill_desc_lbl.scroll_active = false
 	inspect_skill_desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inspect_skill_desc_lbl.add_theme_font_size_override("normal_font_size", 12)
-	inspect_skill_desc_lbl.add_theme_font_size_override("bold_font_size", 12)
+	inspect_skill_desc_lbl.add_theme_font_size_override("normal_font_size", 11)
+	inspect_skill_desc_lbl.add_theme_font_size_override("bold_font_size", 11)
 	inspect_skill_desc_lbl.add_theme_color_override("default_color", Color(0.92, 0.95, 1.0, 0.95))
 	inspect_skill_desc_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	inspect_skill_desc_lbl.size_flags_vertical = SIZE_EXPAND_FILL
 	var details_toggle := Button.new()
 	details_toggle.text = "Chi tiết kỹ năng"
+	details_toggle.custom_minimum_size = Vector2(0, 24)
+	details_toggle.focus_mode = Control.FOCUS_NONE
+	details_toggle.add_theme_font_size_override("font_size", 11)
+	var dt_sb := StyleBoxFlat.new()
+	dt_sb.bg_color = Color(0.08, 0.12, 0.20, 0.90)
+	dt_sb.border_color = Color(0.55, 0.65, 0.80, 0.45)
+	dt_sb.set_border_width_all(1)
+	dt_sb.set_corner_radius_all(5)
+	dt_sb.content_margin_top = 2
+	dt_sb.content_margin_bottom = 2
+	details_toggle.add_theme_stylebox_override("normal", dt_sb)
+	details_toggle.add_theme_stylebox_override("hover", dt_sb)
+	details_toggle.add_theme_stylebox_override("pressed", dt_sb)
+	details_toggle.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98, 0.95))
 	details_toggle.toggle_mode = true
-	details_toggle.button_pressed = get_viewport_rect().size.x > 1400
+	details_toggle.button_pressed = get_viewport_rect().size.x >= 1200
 	inspect_skill_desc_lbl.visible = details_toggle.button_pressed
 	details_toggle.toggled.connect(inspect_skill_desc_lbl.set_visible)
 	sp_vbox.add_child(details_toggle)
@@ -1408,11 +1422,11 @@ func _build_right_inspect_column() -> Control:
 
 	# 6. Nút Khóa Tướng Lớn
 	lock_in_btn = Button.new()
-	lock_in_btn.custom_minimum_size = Vector2(0, 48)
+	lock_in_btn.custom_minimum_size = Vector2(0, 38)
 	lock_in_btn.focus_mode = Control.FOCUS_ALL
 	lock_in_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	lock_in_btn.text = "👑 XÁC NHẬN CHỌN TƯỚNG"
-	lock_in_btn.add_theme_font_size_override("font_size", 14)
+	lock_in_btn.add_theme_font_size_override("font_size", 13)
 	lock_in_btn.add_theme_color_override("font_color", Color.WHITE)
 	lock_in_btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.9, 1.0))
 	lock_in_btn.add_theme_color_override("font_pressed_color", Color(0.9, 0.85, 0.7, 1.0))

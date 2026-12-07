@@ -264,9 +264,9 @@ func _build_ui() -> void:
 
 func _build_top_header() -> void:
 	var header_panel = Panel.new()
-	header_panel.custom_minimum_size = Vector2(1280, 68)
+	header_panel.custom_minimum_size = Vector2(1280, 50)
 	header_panel.set_anchors_preset(PRESET_TOP_WIDE)
-	header_panel.offset_bottom = 68
+	header_panel.offset_bottom = 50
 
 	var header_style = StyleBoxFlat.new()
 	header_style.bg_color = Color(0.04, 0.05, 0.09, 0.75)
@@ -277,16 +277,16 @@ func _build_top_header() -> void:
 
 	var header_hbox = HBoxContainer.new()
 	header_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	header_hbox.offset_left = 20
-	header_hbox.offset_right = -20
-	header_hbox.offset_top = 10
-	header_hbox.offset_bottom = -10
-	header_hbox.add_theme_constant_override("separation", 16)
+	header_hbox.offset_left = 16
+	header_hbox.offset_right = -16
+	header_hbox.offset_top = 6
+	header_hbox.offset_bottom = -6
+	header_hbox.add_theme_constant_override("separation", 10)
 	header_panel.add_child(header_hbox)
 
 	# 1. Game Logo ("ĐẠI VIỆT CHIẾN") + Disclaimer tag
 	var logo_panel = PanelContainer.new()
-	logo_panel.custom_minimum_size = Vector2(235, 46)
+	logo_panel.custom_minimum_size = Vector2(176, 36)
 	var lp_style = StyleBoxFlat.new()
 	lp_style.bg_color = Color("#321d1bec")
 	lp_style.border_width_left = 1
@@ -294,12 +294,12 @@ func _build_top_header() -> void:
 	lp_style.border_width_right = 1
 	lp_style.border_width_bottom = 1
 	lp_style.border_color = Color("#947749")
-	lp_style.corner_radius_top_left = 16
-	lp_style.corner_radius_top_right = 16
-	lp_style.corner_radius_bottom_right = 16
-	lp_style.corner_radius_bottom_left = 16
+	lp_style.corner_radius_top_left = 12
+	lp_style.corner_radius_top_right = 12
+	lp_style.corner_radius_bottom_right = 12
+	lp_style.corner_radius_bottom_left = 12
 	lp_style.shadow_color = Color("#20161255")
-	lp_style.shadow_size = 10
+	lp_style.shadow_size = 8
 	logo_panel.add_theme_stylebox_override("panel", lp_style)
 
 	var logo_vbox = VBoxContainer.new()
@@ -310,7 +310,7 @@ func _build_top_header() -> void:
 	logo_lbl.text = "👑 ĐẠI VIỆT CHIẾN"
 	logo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	logo_lbl.add_theme_font_size_override("font_size", 16)
+	logo_lbl.add_theme_font_size_override("font_size", 13)
 	logo_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45, 1.0))
 	logo_vbox.add_child(logo_lbl)
 
@@ -319,8 +319,8 @@ func _build_top_header() -> void:
 
 	# 2. Profile Capsule Pill
 	var profile_btn = Button.new()
-	profile_btn.custom_minimum_size = Vector2(330, 46)
-	_style_glass_action_button(profile_btn, 23, Color(0.25, 0.45, 0.70, 0.75))
+	profile_btn.custom_minimum_size = Vector2(268, 36)
+	_style_glass_action_button(profile_btn, 18, Color(0.25, 0.45, 0.70, 0.75))
 	profile_btn.pressed.connect(_on_profile_clicked)
 
 	var p_hbox = HBoxContainer.new()
@@ -329,13 +329,13 @@ func _build_top_header() -> void:
 	p_hbox.offset_right = -10
 	p_hbox.offset_top = 3
 	p_hbox.offset_bottom = -3
-	p_hbox.add_theme_constant_override("separation", 10)
+	p_hbox.add_theme_constant_override("separation", 8)
 	p_hbox.mouse_filter = MOUSE_FILTER_IGNORE
 	profile_btn.add_child(p_hbox)
 
 	# Circular Avatar
 	var avatar_frame = PanelContainer.new()
-	avatar_frame.custom_minimum_size = Vector2(40, 40)
+	avatar_frame.custom_minimum_size = Vector2(30, 30)
 	var af_style = StyleBoxFlat.new()
 	af_style.bg_color = Color(0.12, 0.16, 0.24, 1.0)
 	af_style.border_width_left = 1.5
@@ -343,10 +343,10 @@ func _build_top_header() -> void:
 	af_style.border_width_right = 1.5
 	af_style.border_width_bottom = 1.5
 	af_style.border_color = Color(0.2, 0.85, 1.0, 0.9)
-	af_style.corner_radius_top_left = 20
-	af_style.corner_radius_top_right = 20
-	af_style.corner_radius_bottom_right = 20
-	af_style.corner_radius_bottom_left = 20
+	af_style.corner_radius_top_left = 15
+	af_style.corner_radius_top_right = 15
+	af_style.corner_radius_bottom_right = 15
+	af_style.corner_radius_bottom_left = 15
 	avatar_frame.add_theme_stylebox_override("panel", af_style)
 	avatar_frame.clip_children = Control.CLIP_CHILDREN_ONLY
 
@@ -363,44 +363,44 @@ func _build_top_header() -> void:
 	var p_vbox = VBoxContainer.new()
 	p_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	p_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	p_vbox.add_theme_constant_override("separation", 2)
+	p_vbox.add_theme_constant_override("separation", 1)
 	p_vbox.mouse_filter = MOUSE_FILTER_IGNORE
 
 	player_name_label = Label.new()
 	player_name_label.text = "Người Chơi"
-	player_name_label.add_theme_font_size_override("font_size", 13)
+	player_name_label.add_theme_font_size_override("font_size", 12)
 	player_name_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	player_name_label.mouse_filter = MOUSE_FILTER_IGNORE
 	p_vbox.add_child(player_name_label)
 
 	var exp_row = HBoxContainer.new()
-	exp_row.add_theme_constant_override("separation", 6)
+	exp_row.add_theme_constant_override("separation", 5)
 	exp_row.mouse_filter = MOUSE_FILTER_IGNORE
 
 	level_badge_label = Label.new()
 	level_badge_label.text = "Lv.1"
-	level_badge_label.add_theme_font_size_override("font_size", 11)
+	level_badge_label.add_theme_font_size_override("font_size", 10)
 	level_badge_label.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
 	level_badge_label.mouse_filter = MOUSE_FILTER_IGNORE
 	exp_row.add_child(level_badge_label)
 
 	exp_bar = ProgressBar.new()
-	exp_bar.custom_minimum_size = Vector2(90, 8)
+	exp_bar.custom_minimum_size = Vector2(76, 6)
 	exp_bar.size_flags_vertical = SIZE_SHRINK_CENTER
 	exp_bar.value = 0
 	exp_bar.show_percentage = false
 	var exp_bg = StyleBoxFlat.new()
 	exp_bg.bg_color = Color(0.12, 0.15, 0.22, 1.0)
-	exp_bg.corner_radius_top_left = 4
-	exp_bg.corner_radius_top_right = 4
-	exp_bg.corner_radius_bottom_right = 4
-	exp_bg.corner_radius_bottom_left = 4
+	exp_bg.corner_radius_top_left = 3
+	exp_bg.corner_radius_top_right = 3
+	exp_bg.corner_radius_bottom_right = 3
+	exp_bg.corner_radius_bottom_left = 3
 	var exp_fill = StyleBoxFlat.new()
 	exp_fill.bg_color = Color(0.20, 0.82, 0.98, 1.0)
-	exp_fill.corner_radius_top_left = 4
-	exp_fill.corner_radius_top_right = 4
-	exp_fill.corner_radius_bottom_right = 4
-	exp_fill.corner_radius_bottom_left = 4
+	exp_fill.corner_radius_top_left = 3
+	exp_fill.corner_radius_top_right = 3
+	exp_fill.corner_radius_bottom_right = 3
+	exp_fill.corner_radius_bottom_left = 3
 	exp_bar.add_theme_stylebox_override("background", exp_bg)
 	exp_bar.add_theme_stylebox_override("fill", exp_fill)
 	exp_bar.mouse_filter = MOUSE_FILTER_IGNORE
@@ -408,7 +408,7 @@ func _build_top_header() -> void:
 
 	exp_text_label = Label.new()
 	exp_text_label.text = "0/20 EXP"
-	exp_text_label.add_theme_font_size_override("font_size", 10)
+	exp_text_label.add_theme_font_size_override("font_size", 9)
 	exp_text_label.add_theme_color_override("font_color", Color(0.65, 0.72, 0.85, 0.8))
 	exp_text_label.mouse_filter = MOUSE_FILTER_IGNORE
 	exp_row.add_child(exp_text_label)
@@ -425,21 +425,21 @@ func _build_top_header() -> void:
 	# 3. Currencies & Quick Action Icons
 	# Silver Capsule
 	var silver_btn = Button.new()
-	silver_btn.custom_minimum_size = Vector2(130, 42)
+	silver_btn.custom_minimum_size = Vector2(108, 34)
 	silver_btn.tooltip_text = "🪙 Bạc: %s" % _format_number(current_silver)
-	_style_glass_action_button(silver_btn, 21, Color(0.3, 0.45, 0.65, 0.7))
+	_style_glass_action_button(silver_btn, 17, Color(0.3, 0.45, 0.65, 0.7))
 	silver_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
 
 	var s_hbox = HBoxContainer.new()
 	s_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	s_hbox.offset_left = 10
-	s_hbox.offset_right = -10
+	s_hbox.offset_left = 8
+	s_hbox.offset_right = -8
 	s_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	s_hbox.add_theme_constant_override("separation", 6)
+	s_hbox.add_theme_constant_override("separation", 5)
 	s_hbox.mouse_filter = MOUSE_FILTER_IGNORE
 
 	var s_icon = TextureRect.new()
-	s_icon.custom_minimum_size = Vector2(20, 20)
+	s_icon.custom_minimum_size = Vector2(16, 16)
 	s_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	s_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var s_tex = load("res://assets/ui/icon_silver.png")
@@ -448,13 +448,13 @@ func _build_top_header() -> void:
 
 	silver_label = Label.new()
 	silver_label.text = _format_number(current_silver)
-	silver_label.add_theme_font_size_override("font_size", 13)
+	silver_label.add_theme_font_size_override("font_size", 12)
 	silver_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	s_hbox.add_child(silver_label)
 
 	var s_plus = Label.new()
 	s_plus.text = "＋"
-	s_plus.add_theme_font_size_override("font_size", 14)
+	s_plus.add_theme_font_size_override("font_size", 12)
 	s_plus.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
 	s_hbox.add_child(s_plus)
 
@@ -463,21 +463,21 @@ func _build_top_header() -> void:
 
 	# Diamond Capsule
 	var gold_btn = Button.new()
-	gold_btn.custom_minimum_size = Vector2(120, 42)
+	gold_btn.custom_minimum_size = Vector2(100, 34)
 	gold_btn.tooltip_text = "💎 Kim Cương: %s" % _format_number(current_gold)
-	_style_glass_action_button(gold_btn, 21, Color(0.3, 0.45, 0.65, 0.7))
+	_style_glass_action_button(gold_btn, 17, Color(0.3, 0.45, 0.65, 0.7))
 	gold_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
 
 	var g_hbox = HBoxContainer.new()
 	g_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	g_hbox.offset_left = 10
-	g_hbox.offset_right = -10
+	g_hbox.offset_left = 8
+	g_hbox.offset_right = -8
 	g_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	g_hbox.add_theme_constant_override("separation", 6)
+	g_hbox.add_theme_constant_override("separation", 5)
 	g_hbox.mouse_filter = MOUSE_FILTER_IGNORE
 
 	var g_icon = TextureRect.new()
-	g_icon.custom_minimum_size = Vector2(20, 20)
+	g_icon.custom_minimum_size = Vector2(16, 16)
 	g_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	g_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var g_tex = load("res://assets/ui/icon_diamond.png")
@@ -486,13 +486,13 @@ func _build_top_header() -> void:
 
 	gold_label = Label.new()
 	gold_label.text = _format_number(current_gold)
-	gold_label.add_theme_font_size_override("font_size", 13)
+	gold_label.add_theme_font_size_override("font_size", 12)
 	gold_label.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
 	g_hbox.add_child(gold_label)
 
 	var g_plus = Label.new()
 	g_plus.text = "＋"
-	g_plus.add_theme_font_size_override("font_size", 14)
+	g_plus.add_theme_font_size_override("font_size", 12)
 	g_plus.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
 	g_hbox.add_child(g_plus)
 
@@ -501,9 +501,9 @@ func _build_top_header() -> void:
 
 	# Friends Button (🤝)
 	var friend_btn = Button.new()
-	friend_btn.custom_minimum_size = Vector2(42, 42)
+	friend_btn.custom_minimum_size = Vector2(34, 34)
 	friend_btn.text = "🤝"
-	_style_round_icon_button(friend_btn, 14)
+	_style_round_icon_button(friend_btn, 12)
 	friend_btn.pressed.connect(func():
 		AudioManager.play_card_select()
 		_show_friends_modal()
@@ -513,23 +513,23 @@ func _build_top_header() -> void:
 
 	# Mail Button (✉️) with red dot badge
 	var mail_btn = Button.new()
-	mail_btn.custom_minimum_size = Vector2(42, 42)
+	mail_btn.custom_minimum_size = Vector2(34, 34)
 	mail_btn.text = "✉️"
-	_style_round_icon_button(mail_btn, 14)
+	_style_round_icon_button(mail_btn, 12)
 	mail_btn.pressed.connect(func():
 		AudioManager.play_card_select()
 		_open_mailbox_modal()
 	)
 
 	mail_badge = PanelContainer.new()
-	mail_badge.custom_minimum_size = Vector2(10, 10)
-	mail_badge.position = Vector2(28, 4)
+	mail_badge.custom_minimum_size = Vector2(8, 8)
+	mail_badge.position = Vector2(22, 3)
 	var m_dot_sb = StyleBoxFlat.new()
 	m_dot_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-	m_dot_sb.corner_radius_top_left = 5
-	m_dot_sb.corner_radius_top_right = 5
-	m_dot_sb.corner_radius_bottom_right = 5
-	m_dot_sb.corner_radius_bottom_left = 5
+	m_dot_sb.corner_radius_top_left = 4
+	m_dot_sb.corner_radius_top_right = 4
+	m_dot_sb.corner_radius_bottom_right = 4
+	m_dot_sb.corner_radius_bottom_left = 4
 	mail_badge.add_theme_stylebox_override("panel", m_dot_sb)
 	mail_badge.mouse_filter = MOUSE_FILTER_IGNORE
 	mail_btn.add_child(mail_badge)
@@ -538,9 +538,9 @@ func _build_top_header() -> void:
 
 	# Settings Button (⚙️)
 	var settings_btn = Button.new()
-	settings_btn.custom_minimum_size = Vector2(42, 42)
+	settings_btn.custom_minimum_size = Vector2(34, 34)
 	settings_btn.text = "⚙️"
-	_style_round_icon_button(settings_btn, 14)
+	_style_round_icon_button(settings_btn, 12)
 	settings_btn.pressed.connect(func(): _show_modal("THIẾT LẬP CHIẾN TRƯỜNG", _build_settings_content()))
 	header_hbox.add_child(settings_btn)
 
@@ -556,20 +556,20 @@ func _make_svg_icon_rect(icon_path: String, icon_size: Vector2) -> TextureRect:
 
 func _make_neon_left_button(label_text: String, icon_path: String, border_col: Color, callback: Callable) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(188, 52)
-	_style_glass_action_button(btn, 16, border_col)
+	btn.custom_minimum_size = Vector2(142, 38)
+	_style_glass_action_button(btn, 11, border_col)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(PRESET_FULL_RECT)
-	row.offset_left = 14
-	row.offset_right = -12
+	row.offset_left = 10
+	row.offset_right = -10
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_child(_make_svg_icon_rect(icon_path, Vector2(26, 26)))
+	row.add_child(_make_svg_icon_rect(icon_path, Vector2(18, 18)))
 	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", 11)
 	lbl.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0, 1.0))
 	lbl.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(lbl)
@@ -583,7 +583,7 @@ func _make_neon_left_button(label_text: String, icon_path: String, border_col: C
 func _build_hero_center_stage() -> void:
 	var stage := Control.new()
 	stage.name = "HeroCenterStage"
-	stage.position = Vector2(280, 72)
+	stage.position = Vector2(290, 56)
 	stage.size = Vector2(515, 616)
 	stage.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(stage)
@@ -618,11 +618,11 @@ func _build_hero_center_stage() -> void:
 	# Standing Hero Portrait
 	hero_sprite = TextureRect.new()
 	hero_sprite.name = "HeroStagePortrait"
-	hero_sprite.position = Vector2(57, 56)
-	hero_sprite.size = Vector2(400, 470)
+	hero_sprite.position = Vector2(68, 56)
+	hero_sprite.size = Vector2(380, 448)
 	hero_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero_sprite.pivot_offset = Vector2(200, 235)
+	hero_sprite.pivot_offset = Vector2(190, 224)
 	hero_sprite.mouse_filter = MOUSE_FILTER_IGNORE
 	stage.add_child(hero_sprite)
 
@@ -634,7 +634,7 @@ func _build_hero_center_stage() -> void:
 	# Clickable hitbox over Hero Stage -> quote/voice reaction
 	var tap_btn := Button.new()
 	tap_btn.position = Vector2(95, 72)
-	tap_btn.size = Vector2(325, 435)
+	tap_btn.size = Vector2(325, 420)
 	_style_transparent_button(tap_btn)
 	tap_btn.tooltip_text = "Chạm để xem thoại Danh Tướng"
 	tap_btn.pressed.connect(_trigger_hero_interaction)
@@ -643,7 +643,7 @@ func _build_hero_center_stage() -> void:
 	# Speech Dialogue Bubble
 	hero_dialogue_bubble = PanelContainer.new()
 	hero_dialogue_bubble.position = Vector2(276, 56)
-	hero_dialogue_bubble.custom_minimum_size = Vector2(236, 58)
+	hero_dialogue_bubble.custom_minimum_size = Vector2(216, 48)
 	hero_dialogue_bubble.visible = false
 	hero_dialogue_bubble.z_index = 12
 	hero_dialogue_bubble.mouse_filter = MOUSE_FILTER_IGNORE
@@ -651,20 +651,20 @@ func _build_hero_center_stage() -> void:
 	db_sb.bg_color = Color(0.06, 0.08, 0.16, 0.94)
 	db_sb.border_color = Color(0.20, 0.88, 1.0, 0.92)
 	db_sb.set_border_width_all(2)
-	db_sb.set_corner_radius_all(12)
-	db_sb.content_margin_left = 12
-	db_sb.content_margin_right = 12
-	db_sb.content_margin_top = 8
-	db_sb.content_margin_bottom = 8
+	db_sb.set_corner_radius_all(10)
+	db_sb.content_margin_left = 10
+	db_sb.content_margin_right = 10
+	db_sb.content_margin_top = 6
+	db_sb.content_margin_bottom = 6
 	db_sb.shadow_color = Color(0.15, 0.85, 1.0, 0.35)
-	db_sb.shadow_size = 12
+	db_sb.shadow_size = 10
 	hero_dialogue_bubble.add_theme_stylebox_override("panel", db_sb)
 	stage.add_child(hero_dialogue_bubble)
 
 	hero_dialogue_label = Label.new()
-	hero_dialogue_label.custom_minimum_size = Vector2(212, 0)
+	hero_dialogue_label.custom_minimum_size = Vector2(196, 0)
 	hero_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero_dialogue_label.add_theme_font_size_override("font_size", 12)
+	hero_dialogue_label.add_theme_font_size_override("font_size", 11)
 	hero_dialogue_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0, 1.0))
 	hero_dialogue_bubble.add_child(hero_dialogue_label)
 
@@ -678,9 +678,9 @@ func _build_left_character_column() -> void:
 	add_child(col)
 
 	var left_box = VBoxContainer.new()
-	left_box.position = Vector2(24, 90)
-	left_box.custom_minimum_size = Vector2(188, 220)
-	left_box.add_theme_constant_override("separation", 12)
+	left_box.position = Vector2(18, 66)
+	left_box.custom_minimum_size = Vector2(142, 220)
+	left_box.add_theme_constant_override("separation", 8)
 	col.add_child(left_box)
 
 	left_box.add_child(_make_neon_left_button("KHO TƯỚNG", "res://assets/ui/icons/icon_heroes.svg", Color(0.20, 0.85, 1.0, 0.92), _show_fullscreen_heroes))
@@ -688,13 +688,13 @@ func _build_left_character_column() -> void:
 
 	_checkin_nav_btn = _make_neon_left_button("ĐIỂM DANH", "res://assets/ui/icons/icon_event.svg", Color(0.32, 0.92, 0.64, 0.90), _show_monthly_checkin_modal)
 	var ci_dot = PanelContainer.new()
-	ci_dot.custom_minimum_size = Vector2(12, 12)
-	ci_dot.position = Vector2(164, 10)
+	ci_dot.custom_minimum_size = Vector2(10, 10)
+	ci_dot.position = Vector2(124, 6)
 	var ci_sb = StyleBoxFlat.new()
 	ci_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-	ci_sb.set_corner_radius_all(6)
+	ci_sb.set_corner_radius_all(5)
 	ci_sb.shadow_color = Color(1.0, 0.2, 0.2, 0.7)
-	ci_sb.shadow_size = 5
+	ci_sb.shadow_size = 4
 	ci_dot.add_theme_stylebox_override("panel", ci_sb)
 	ci_dot.mouse_filter = MOUSE_FILTER_IGNORE
 	_checkin_badge_dot = ci_dot
@@ -781,24 +781,24 @@ func _build_right_action_deck() -> void:
 
 	# Tìm trận.
 	var battle_card = Panel.new()
-	battle_card.position = Vector2(810, 90)
-	battle_card.custom_minimum_size = Vector2(446, 186)
-	battle_card.size = Vector2(446, 186)
+	battle_card.position = Vector2(936, 66)
+	battle_card.custom_minimum_size = Vector2(324, 122)
+	battle_card.size = Vector2(324, 122)
 
 	var bc_style = StyleBoxFlat.new()
 	bc_style.bg_color = Color("#592720f4")
-	bc_style.border_width_left = 3
-	bc_style.border_width_top = 3
-	bc_style.border_width_right = 3
-	bc_style.border_width_bottom = 3
+	bc_style.border_width_left = 2
+	bc_style.border_width_top = 2
+	bc_style.border_width_right = 2
+	bc_style.border_width_bottom = 2
 	bc_style.border_color = Color("#edc16e")
-	bc_style.corner_radius_top_left = 22
-	bc_style.corner_radius_top_right = 22
-	bc_style.corner_radius_bottom_right = 22
-	bc_style.corner_radius_bottom_left = 22
+	bc_style.corner_radius_top_left = 16
+	bc_style.corner_radius_top_right = 16
+	bc_style.corner_radius_bottom_right = 16
+	bc_style.corner_radius_bottom_left = 16
 	bc_style.shadow_color = Color("#2c171489")
-	bc_style.shadow_size = 18
-	bc_style.shadow_offset = Vector2(0, 4)
+	bc_style.shadow_size = 12
+	bc_style.shadow_offset = Vector2(0, 3)
 	battle_card.add_theme_stylebox_override("panel", bc_style)
 	deck.add_child(battle_card)
 
@@ -810,18 +810,18 @@ func _build_right_action_deck() -> void:
 
 	var bc_hbox = HBoxContainer.new()
 	bc_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	bc_hbox.offset_left = 24
-	bc_hbox.offset_right = -24
-	bc_hbox.offset_top = 16
-	bc_hbox.offset_bottom = -16
-	bc_hbox.add_theme_constant_override("separation", 20)
+	bc_hbox.offset_left = 16
+	bc_hbox.offset_right = -16
+	bc_hbox.offset_top = 10
+	bc_hbox.offset_bottom = -10
+	bc_hbox.add_theme_constant_override("separation", 12)
 	bc_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	bc_hbox.mouse_filter = MOUSE_FILTER_IGNORE
 	battle_card.add_child(bc_hbox)
 
 	var bc_icon_wrap := PanelContainer.new()
-	bc_icon_wrap.custom_minimum_size = Vector2(74, 74)
-	bc_icon_wrap.size = Vector2(74, 74)
+	bc_icon_wrap.custom_minimum_size = Vector2(52, 52)
+	bc_icon_wrap.size = Vector2(52, 52)
 	bc_icon_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bc_icon_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bc_icon_wrap.mouse_filter = MOUSE_FILTER_IGNORE
@@ -829,24 +829,24 @@ func _build_right_action_deck() -> void:
 	bi_sb.bg_color = Color("#38221bef")
 	bi_sb.border_color = Color("#b99357")
 	bi_sb.set_border_width_all(2)
-	bi_sb.set_corner_radius_all(37)
-	bi_sb.content_margin_left = 10
-	bi_sb.content_margin_right = 10
-	bi_sb.content_margin_top = 10
-	bi_sb.content_margin_bottom = 10
+	bi_sb.set_corner_radius_all(26)
+	bi_sb.content_margin_left = 8
+	bi_sb.content_margin_right = 8
+	bi_sb.content_margin_top = 8
+	bi_sb.content_margin_bottom = 8
 	bc_icon_wrap.add_theme_stylebox_override("panel", bi_sb)
-	bc_icon_wrap.add_child(_make_svg_icon_rect("res://assets/ui/icons/icon_match.svg", Vector2(50, 50)))
+	bc_icon_wrap.add_child(_make_svg_icon_rect("res://assets/ui/icons/icon_match.svg", Vector2(34, 34)))
 	bc_hbox.add_child(bc_icon_wrap)
 
 	var bc_vbox = VBoxContainer.new()
 	bc_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	bc_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	bc_vbox.add_theme_constant_override("separation", 8)
+	bc_vbox.add_theme_constant_override("separation", 6)
 	bc_vbox.mouse_filter = MOUSE_FILTER_IGNORE
 
 	_battle_card_title_lbl = Label.new()
 	_battle_card_title_lbl.text = "Tìm trận"
-	_battle_card_title_lbl.add_theme_font_size_override("font_size", 40)
+	_battle_card_title_lbl.add_theme_font_size_override("font_size", 26)
 	_battle_card_title_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_battle_card_title_lbl.add_theme_color_override("font_shadow_color", Color("#25120f"))
 	_battle_card_title_lbl.add_theme_constant_override("shadow_offset_x", 0)
@@ -855,14 +855,14 @@ func _build_right_action_deck() -> void:
 	bc_vbox.add_child(_battle_card_title_lbl)
 
 	mode_selector_btn = Button.new()
-	mode_selector_btn.custom_minimum_size = Vector2(210, 36)
+	mode_selector_btn.custom_minimum_size = Vector2(180, 28)
 	mode_selector_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var mode_btn_sb = StyleBoxFlat.new()
 	mode_btn_sb.bg_color = Color("#36241f")
-	mode_btn_sb.corner_radius_top_left = 14
-	mode_btn_sb.corner_radius_top_right = 14
-	mode_btn_sb.corner_radius_bottom_right = 14
-	mode_btn_sb.corner_radius_bottom_left = 14
+	mode_btn_sb.corner_radius_top_left = 10
+	mode_btn_sb.corner_radius_top_right = 10
+	mode_btn_sb.corner_radius_bottom_right = 10
+	mode_btn_sb.corner_radius_bottom_left = 10
 	mode_btn_sb.border_width_left = 1
 	mode_btn_sb.border_width_top = 1
 	mode_btn_sb.border_width_right = 1
@@ -882,7 +882,7 @@ func _build_right_action_deck() -> void:
 	mode_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mode_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mode_title_lbl.text = "Đấu Trường 2v2 ▾"
-	mode_title_lbl.add_theme_font_size_override("font_size", 13)
+	mode_title_lbl.add_theme_font_size_override("font_size", 11)
 	mode_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.96, 1.0))
 	mode_selector_btn.add_child(mode_title_lbl)
 	bc_vbox.add_child(mode_selector_btn)
@@ -891,11 +891,11 @@ func _build_right_action_deck() -> void:
 
 	# 2. 2x2 Feature Grid (Added BEFORE mode_drawer_panel so mode_drawer_panel renders ON TOP)
 	var grid = GridContainer.new()
-	grid.position = Vector2(810, 292)
-	grid.custom_minimum_size = Vector2(446, 388)
+	grid.position = Vector2(936, 200)
+	grid.custom_minimum_size = Vector2(324, 224)
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
 	deck.add_child(grid)
 
 	var cards_data = [
@@ -943,7 +943,7 @@ func _build_right_action_deck() -> void:
 
 	for c in cards_data:
 		var card_btn = Button.new()
-		card_btn.custom_minimum_size = Vector2(216, 186)
+		card_btn.custom_minimum_size = Vector2(157, 106)
 		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 		var card_sb = StyleBoxFlat.new()
@@ -953,21 +953,21 @@ func _build_right_action_deck() -> void:
 		card_sb.border_width_right = 2
 		card_sb.border_width_bottom = 2
 		card_sb.border_color = Color("#86704b")
-		card_sb.corner_radius_top_left = 18
-		card_sb.corner_radius_top_right = 18
-		card_sb.corner_radius_bottom_right = 18
-		card_sb.corner_radius_bottom_left = 18
+		card_sb.corner_radius_top_left = 12
+		card_sb.corner_radius_top_right = 12
+		card_sb.corner_radius_bottom_right = 12
+		card_sb.corner_radius_bottom_left = 12
 		card_sb.shadow_color = Color("#18161388")
-		card_sb.shadow_size = 4
-		card_sb.shadow_offset = Vector2(0, 3)
+		card_sb.shadow_size = 3
+		card_sb.shadow_offset = Vector2(0, 2)
 
 		var card_hover = card_sb.duplicate() as StyleBoxFlat
-		card_hover.shadow_size = 6
+		card_hover.shadow_size = 5
 		card_hover.shadow_color = Color("#45382188")
-		card_hover.border_width_left = 3
-		card_hover.border_width_top = 3
-		card_hover.border_width_right = 3
-		card_hover.border_width_bottom = 3
+		card_hover.border_width_left = 2
+		card_hover.border_width_top = 2
+		card_hover.border_width_right = 2
+		card_hover.border_width_bottom = 2
 
 		card_btn.add_theme_stylebox_override("normal", card_sb)
 		card_btn.add_theme_stylebox_override("hover", card_hover)
@@ -976,23 +976,23 @@ func _build_right_action_deck() -> void:
 
 		var c_vbox = VBoxContainer.new()
 		c_vbox.set_anchors_preset(PRESET_FULL_RECT)
-		c_vbox.offset_left = 14
-		c_vbox.offset_right = -14
-		c_vbox.offset_top = 14
-		c_vbox.offset_bottom = -14
+		c_vbox.offset_left = 8
+		c_vbox.offset_right = -8
+		c_vbox.offset_top = 8
+		c_vbox.offset_bottom = -8
 		c_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		c_vbox.add_theme_constant_override("separation", 6)
+		c_vbox.add_theme_constant_override("separation", 4)
 		c_vbox.mouse_filter = MOUSE_FILTER_IGNORE
 
 		var icon_center := CenterContainer.new()
 		icon_center.mouse_filter = MOUSE_FILTER_IGNORE
-		icon_center.add_child(_make_svg_icon_rect(str(c["icon_path"]), Vector2(46, 46)))
+		icon_center.add_child(_make_svg_icon_rect(str(c["icon_path"]), Vector2(32, 32)))
 		c_vbox.add_child(icon_center)
 
 		var title_lbl = Label.new()
 		title_lbl.text = c["title"]
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title_lbl.add_theme_font_size_override("font_size", 18)
+		title_lbl.add_theme_font_size_override("font_size", 14)
 		title_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 		title_lbl.mouse_filter = MOUSE_FILTER_IGNORE
 		c_vbox.add_child(title_lbl)
@@ -1001,7 +1001,7 @@ func _build_right_action_deck() -> void:
 			var sub_lbl = Label.new()
 			sub_lbl.text = c["sub"]
 			sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sub_lbl.add_theme_font_size_override("font_size", 11)
+			sub_lbl.add_theme_font_size_override("font_size", 10)
 			sub_lbl.add_theme_color_override("font_color", Color("#cfc3aa"))
 			sub_lbl.mouse_filter = MOUSE_FILTER_IGNORE
 			c_vbox.add_child(sub_lbl)
@@ -1011,16 +1011,16 @@ func _build_right_action_deck() -> void:
 		if c["id"] == "quests":
 			quest_nav_btn = card_btn
 			var badge = PanelContainer.new()
-			badge.custom_minimum_size = Vector2(16, 16)
-			badge.position = Vector2(184, 12)
+			badge.custom_minimum_size = Vector2(12, 12)
+			badge.position = Vector2(137, 8)
 			var b_sb = StyleBoxFlat.new()
 			b_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-			b_sb.corner_radius_top_left = 8
-			b_sb.corner_radius_top_right = 8
-			b_sb.corner_radius_bottom_right = 8
-			b_sb.corner_radius_bottom_left = 8
+			b_sb.corner_radius_top_left = 6
+			b_sb.corner_radius_top_right = 6
+			b_sb.corner_radius_bottom_right = 6
+			b_sb.corner_radius_bottom_left = 6
 			b_sb.shadow_color = Color(1.0, 0.2, 0.2, 0.7)
-			b_sb.shadow_size = 6
+			b_sb.shadow_size = 4
 			badge.add_theme_stylebox_override("panel", b_sb)
 			badge.mouse_filter = MOUSE_FILTER_IGNORE
 			_quest_badge_dot = badge
@@ -1036,8 +1036,8 @@ func _build_right_action_deck() -> void:
 
 	# 3. Popover Mode Drawer (Added AFTER grid with z_index=50 so it is NEVER covered)
 	mode_drawer_panel = PanelContainer.new()
-	mode_drawer_panel.custom_minimum_size = Vector2(446, 288)
-	mode_drawer_panel.position = Vector2(810, 280)
+	mode_drawer_panel.custom_minimum_size = Vector2(324, 256)
+	mode_drawer_panel.position = Vector2(936, 194)
 	mode_drawer_panel.visible = false
 	mode_drawer_panel.z_index = 50
 	var md_style = StyleBoxFlat.new()
@@ -1058,16 +1058,16 @@ func _build_right_action_deck() -> void:
 
 	var md_vbox = VBoxContainer.new()
 	md_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	md_vbox.offset_left = 12
-	md_vbox.offset_right = -12
-	md_vbox.offset_top = 10
-	md_vbox.offset_bottom = -10
-	md_vbox.add_theme_constant_override("separation", 6)
+	md_vbox.offset_left = 10
+	md_vbox.offset_right = -10
+	md_vbox.offset_top = 8
+	md_vbox.offset_bottom = -8
+	md_vbox.add_theme_constant_override("separation", 4)
 
 	var md_hdr = Label.new()
 	md_hdr.text = "CHỌN CHIẾN TRƯỜNG TRANH HÙNG"
 	md_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	md_hdr.add_theme_font_size_override("font_size", 12)
+	md_hdr.add_theme_font_size_override("font_size", 11)
 	md_hdr.add_theme_color_override("font_color", Color(0.98, 0.45, 0.75, 1.0))
 	md_vbox.add_child(md_hdr)
 
@@ -1081,10 +1081,11 @@ func _build_right_action_deck() -> void:
 
 	for m in modes_list:
 		var m_btn = Button.new()
-		m_btn.custom_minimum_size = Vector2(0, 36)
+		m_btn.custom_minimum_size = Vector2(0, 30)
 		m_btn.text = "%s  %s — %s" % [m["icon"], m["title"], m["sub"]]
 		m_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_style_secondary_mode_button(m_btn)
+		m_btn.add_theme_font_size_override("font_size", 11)
 		var mode_id = m["id"]
 		var m_title_str = m["title"]
 		m_btn.pressed.connect(func():
@@ -1095,10 +1096,11 @@ func _build_right_action_deck() -> void:
 		md_vbox.add_child(m_btn)
 
 	var custom_room_shortcut = Button.new()
-	custom_room_shortcut.custom_minimum_size = Vector2(0, 36)
+	custom_room_shortcut.custom_minimum_size = Vector2(0, 30)
 	custom_room_shortcut.text = "🏰  Tạo / Vào Phòng Bằng ID (6 Chữ Số)"
 	custom_room_shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_style_secondary_mode_button(custom_room_shortcut)
+	custom_room_shortcut.add_theme_font_size_override("font_size", 11)
 	custom_room_shortcut.pressed.connect(func():
 		AudioManager.play_card_select()
 		if is_instance_valid(mode_drawer_panel):

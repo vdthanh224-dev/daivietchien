@@ -134,8 +134,8 @@ func _ready() -> void:
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
 		skill_button_stack.z_index = 100
-		skill_button_stack.offset_left = -104.0
-		skill_button_stack.offset_right = -8.0
+		skill_button_stack.offset_left = -88.0
+		skill_button_stack.offset_right = -4.0
 		skill_button_stack.move_to_front()
 	if click_btn:
 		# Avatar click target must always stay below the equipment skill controls.
@@ -178,13 +178,13 @@ func _build_role_guess_button() -> void:
 	role_guess_button.name = "RoleGuessButton"
 	role_guess_button.position = Vector2(2, 2)
 	# Keep the role marker readable without covering a large part of the portrait.
-	role_guess_button.size = Vector2(38, 38)
-	role_guess_button.custom_minimum_size = Vector2(38, 38)
+	role_guess_button.size = Vector2(26, 26)
+	role_guess_button.custom_minimum_size = Vector2(26, 26)
 	role_guess_button.focus_mode = Control.FOCUS_NONE
 	role_guess_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	role_guess_button.z_index = 91
 	role_guess_button.visible = false
-	role_guess_button.add_theme_font_size_override("font_size", 23)
+	role_guess_button.add_theme_font_size_override("font_size", 15)
 	role_guess_button.add_theme_color_override("font_color", Color(1.0, 0.98, 0.86, 1.0))
 	role_guess_button.add_theme_color_override("font_hover_color", Color.WHITE)
 	role_guess_button.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -399,10 +399,10 @@ func _build_distance_label() -> void:
 	bottom_info_panel.anchor_right = 1.0
 	bottom_info_panel.anchor_top = 1.0
 	bottom_info_panel.anchor_bottom = 1.0
-	bottom_info_panel.offset_left = 2.0
-	bottom_info_panel.offset_right = -2.0
-	bottom_info_panel.offset_top = -1.0
-	bottom_info_panel.offset_bottom = 21.0
+	bottom_info_panel.offset_left = 1.0
+	bottom_info_panel.offset_right = -1.0
+	bottom_info_panel.offset_top = 0.0
+	bottom_info_panel.offset_bottom = 17.0
 	bottom_info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_info_panel.z_index = 30
 
@@ -410,24 +410,24 @@ func _build_distance_label() -> void:
 	plaque_style.bg_color = Color(0.04, 0.06, 0.11, 0.90)
 	plaque_style.corner_radius_bottom_right = 4
 	plaque_style.corner_radius_bottom_left = 4
-	plaque_style.content_margin_left = 6
-	plaque_style.content_margin_right = 6
-	plaque_style.content_margin_top = 2
-	plaque_style.content_margin_bottom = 2
+	plaque_style.content_margin_left = 4
+	plaque_style.content_margin_right = 4
+	plaque_style.content_margin_top = 1
+	plaque_style.content_margin_bottom = 1
 	bottom_info_panel.add_theme_stylebox_override("panel", plaque_style)
 	add_child(bottom_info_panel)
 
 	var bottom_info_container := HBoxContainer.new()
 	bottom_info_container.name = "BottomInfoContainer"
 	bottom_info_container.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_info_container.add_theme_constant_override("separation", 5)
+	bottom_info_container.add_theme_constant_override("separation", 4)
 	bottom_info_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_info_panel.add_child(bottom_info_container)
 
 	distance_label = Label.new()
 	distance_label.name = "DistanceLabel"
 	distance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	distance_label.add_theme_font_size_override("font_size", 12)
+	distance_label.add_theme_font_size_override("font_size", 10)
 	distance_label.add_theme_color_override("font_color", Color(0.92, 0.84, 0.55, 1.0))
 	distance_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 1.0))
 	distance_label.add_theme_constant_override("outline_size", 2)
@@ -440,7 +440,7 @@ func _build_distance_label() -> void:
 	player_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	player_name_label.clip_text = true
 	player_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	player_name_label.add_theme_font_size_override("font_size", 12)
+	player_name_label.add_theme_font_size_override("font_size", 10)
 	player_name_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 1.0))
 	player_name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 1.0))
 	player_name_label.add_theme_constant_override("outline_size", 2)
@@ -648,7 +648,7 @@ func _build_turn_indicators() -> void:
 	turn_outline.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	turn_outline.hide()
 	turn_timer_badge = PanelContainer.new()
-	turn_timer_badge.custom_minimum_size = Vector2(116, 24)
+	turn_timer_badge.custom_minimum_size = Vector2(96, 20)
 	turn_timer_badge.mouse_filter = MOUSE_FILTER_IGNORE
 	turn_timer_badge.z_index = 30
 	turn_timer_badge.visible = false
@@ -660,12 +660,12 @@ func _build_turn_indicators() -> void:
 	badge_style.border_width_right = 1
 	badge_style.border_width_bottom = 1
 	badge_style.border_color = Color(1.0, 0.85, 0.3, 1.0)
-	badge_style.corner_radius_top_left = 12
-	badge_style.corner_radius_top_right = 12
-	badge_style.corner_radius_bottom_right = 12
-	badge_style.corner_radius_bottom_left = 12
+	badge_style.corner_radius_top_left = 10
+	badge_style.corner_radius_top_right = 10
+	badge_style.corner_radius_bottom_right = 10
+	badge_style.corner_radius_bottom_left = 10
 	badge_style.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
-	badge_style.shadow_size = 5
+	badge_style.shadow_size = 4
 	badge_style.shadow_offset = Vector2(0, 2)
 	turn_timer_badge.add_theme_stylebox_override("panel", badge_style)
 
@@ -673,16 +673,16 @@ func _build_turn_indicators() -> void:
 	turn_timer_label.text = "Ra bài · 40s"
 	turn_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	turn_timer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	turn_timer_label.add_theme_font_size_override("font_size", 14)
+	turn_timer_label.add_theme_font_size_override("font_size", 11)
 	turn_timer_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4, 1.0))
 	turn_timer_badge.add_child(turn_timer_label)
 
 	add_child(turn_timer_badge)
 	turn_timer_badge.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	turn_timer_badge.offset_left = -58
-	turn_timer_badge.offset_right = 58
-	turn_timer_badge.offset_top = -27
-	turn_timer_badge.offset_bottom = -3
+	turn_timer_badge.offset_left = -48
+	turn_timer_badge.offset_right = 48
+	turn_timer_badge.offset_top = -22
+	turn_timer_badge.offset_bottom = -2
 
 func set_turn_active(active: bool) -> void:
 	active = active and not is_defeated
@@ -878,7 +878,7 @@ func set_ai_takeover(active: bool) -> void:
 
 func set_compact_table_layout(enabled: bool) -> void:
 	compact_table_layout = enabled
-	_ensure_hp_numeric_label().add_theme_font_size_override("font_size", 12 if enabled else 9)
+	_ensure_hp_numeric_label().add_theme_font_size_override("font_size", 9)
 	if not enabled:
 		return
 	for label in [weapon_label, armor_label, treasure_label]:
@@ -1050,31 +1050,31 @@ func _init_equipment_slots() -> void:
 	if is_instance_valid(weapon_slot):
 		weapon_slot.visible = (equipped_items.get("weapon", "") != "")
 		if is_instance_valid(weapon_label):
-			weapon_label.add_theme_font_size_override("font_size", 10)
+			weapon_label.add_theme_font_size_override("font_size", 9)
 			weapon_label.text = ""
 			weapon_label.modulate.a = 1.0
 	if is_instance_valid(armor_slot):
 		armor_slot.visible = (equipped_items.get("armor", "") != "")
 		if is_instance_valid(armor_label):
-			armor_label.add_theme_font_size_override("font_size", 10)
+			armor_label.add_theme_font_size_override("font_size", 9)
 			armor_label.text = ""
 			armor_label.modulate.a = 1.0
 	if is_instance_valid(defensive_mount_slot):
 		defensive_mount_slot.visible = defensive_mount_equipped
 		if is_instance_valid(defensive_mount_label):
-			defensive_mount_label.add_theme_font_size_override("font_size", 10)
+			defensive_mount_label.add_theme_font_size_override("font_size", 9)
 			defensive_mount_label.text = ""
 			defensive_mount_label.modulate.a = 1.0
 	if is_instance_valid(offensive_mount_slot):
 		offensive_mount_slot.visible = offensive_mount_equipped
 		if is_instance_valid(offensive_mount_label):
-			offensive_mount_label.add_theme_font_size_override("font_size", 10)
+			offensive_mount_label.add_theme_font_size_override("font_size", 9)
 			offensive_mount_label.text = ""
 			offensive_mount_label.modulate.a = 1.0
 	if is_instance_valid(treasure_slot):
 		treasure_slot.visible = (equipped_items.get("treasure", "") != "")
 		if is_instance_valid(treasure_label):
-			treasure_label.add_theme_font_size_override("font_size", 10)
+			treasure_label.add_theme_font_size_override("font_size", 9)
 			treasure_label.text = ""
 			treasure_label.modulate.a = 1.0
 	_refresh_mount_slots_visibility()
@@ -1134,7 +1134,7 @@ func set_skill_buttons(button_specs: Array) -> void:
 		button.visible = true
 		button.disabled = bool(spec.get("disabled", false))
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		button.custom_minimum_size = Vector2(96, 28)
+		button.custom_minimum_size = Vector2(82, 22)
 		UIScaleManager.scale_node_font(button, 8)
 		_set_skill_button_style(button, bool(spec.get("selected", false)))
 		visible_count += 1
@@ -1149,13 +1149,17 @@ func set_skill_buttons(button_specs: Array) -> void:
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
 		skill_button_stack.z_index = 100
-		skill_button_stack.offset_left = -104.0
-		skill_button_stack.offset_right = -8.0
+		skill_button_stack.offset_left = -88.0
+		skill_button_stack.offset_right = -4.0
 		skill_button_stack.move_to_front()
 		skill_button_stack.visible = visible_count > 0
-		var stack_height = max(28.0, float(visible_count * 28 + max(0, visible_count - 1) * 3))
+		var stack_height = max(22.0, float(visible_count * 22 + max(0, visible_count - 1) * 2))
+		skill_button_stack.custom_minimum_size = Vector2(84.0, stack_height if visible_count > 0 else 0.0)
 		skill_button_stack.offset_top = -stack_height * 0.5
 		skill_button_stack.offset_bottom = stack_height * 0.5
+		skill_button_stack.size = Vector2(84.0, stack_height if visible_count > 0 else 0.0)
+		skill_button_stack.position.y = size.y * 0.5 - stack_height * 0.5
+		skill_button_stack.queue_sort()
 	if visible_count > 0 and ("ĐIỂM TRỐNG" in skill_buttons[0].text or "HỔ PHÙ" in skill_buttons[0].text):
 		set_treasure_skill_selected(false)
 
@@ -1171,8 +1175,8 @@ func set_skill_button_selected(skill_key: String, selected: bool) -> void:
 			_set_skill_button_style(button, selected)
 
 func _set_skill_button_style(button: Button, selected: bool) -> void:
-	var background = Color(0.20, 0.72, 0.34, 1.0) if selected else Color(0.96, 0.98, 0.94, 1.0)
-	var border = Color(0.08, 0.38, 0.16, 1.0) if selected else Color(0.55, 0.61, 0.54, 1.0)
+	var background = Color(0.18, 0.55, 0.28, 1.0) if selected else Color(0.06, 0.10, 0.17, 0.96)
+	var border = Color(0.45, 0.95, 0.55, 1.0) if selected else Color(0.88, 0.70, 0.24, 0.92)
 	var style = StyleBoxFlat.new()
 	style.bg_color = background
 	style.border_width_left = 1
@@ -1180,20 +1184,24 @@ func _set_skill_button_style(button: Button, selected: bool) -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = border
-	style.corner_radius_top_left = 5
-	style.corner_radius_top_right = 5
-	style.corner_radius_bottom_left = 5
-	style.corner_radius_bottom_right = 5
+	style.corner_radius_top_left = 4
+	style.corner_radius_top_right = 4
+	style.corner_radius_bottom_left = 4
+	style.corner_radius_bottom_right = 4
+	style.content_margin_left = 4.0
+	style.content_margin_right = 4.0
+	style.content_margin_top = 1.0
+	style.content_margin_bottom = 1.0
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("hover", style)
 	button.add_theme_stylebox_override("pressed", style)
-	button.add_theme_color_override("font_color", Color(1, 1, 1, 1) if selected else Color(0.08, 0.14, 0.08, 1))
+	button.add_theme_color_override("font_color", Color(1, 1, 1, 1) if selected else Color(1.0, 0.94, 0.72, 1.0))
 
 func _get_or_create_skill_button(button_index: int) -> Button:
 	if button_index < skill_buttons.size() and is_instance_valid(skill_buttons[button_index]):
 		return skill_buttons[button_index]
 	var button = Button.new()
-	button.custom_minimum_size = Vector2(96, 28)
+	button.custom_minimum_size = Vector2(82, 22)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UIScaleManager.scale_node_font(button, 8)
 	button.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7, 1.0))
@@ -1837,11 +1845,11 @@ func setup_general(p_id: String, p_name: String, p_faction: String = "Trần", p
 		name_label.text = p_name
 		# Cân đối kích cỡ chữ để tên dài (như "Lý Thường Kiệt", "Trần Quốc Tuấn") không bị cắt thành dấu ba chấm
 		if p_name.length() > 11:
-			name_label.add_theme_font_size_override("font_size", 10)
+			name_label.add_theme_font_size_override("font_size", 9)
 		elif p_name.length() > 7:
-			name_label.add_theme_font_size_override("font_size", 11)
+			name_label.add_theme_font_size_override("font_size", 10)
 		else:
-			name_label.add_theme_font_size_override("font_size", 12)
+			name_label.add_theme_font_size_override("font_size", 11)
 		# Trong Vương Triều, dấu ? nằm sát mép trái của avatar. Căn phải tên
 		# để ký hiệu không che mất phần đầu tên tướng.
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if p_role in ["?", "VUA", "Trung Thần", "Phản Tặc", "Nội Gián"] else HORIZONTAL_ALIGNMENT_LEFT
@@ -1944,9 +1952,9 @@ func _ensure_hp_numeric_label() -> Label:
 	pill.name = "HPNumericPill"
 	pill.z_index = 42
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.position = Vector2(0, 28)
-	pill.custom_minimum_size = Vector2(24, 15)
-	pill.size = Vector2(24, 15)
+	pill.position = Vector2(0, 22)
+	pill.custom_minimum_size = Vector2(22, 14)
+	pill.size = Vector2(22, 14)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.06, 0.11, 0.88)
 	sb.border_color = Color(0.68, 0.54, 0.24, 0.72)
@@ -1997,7 +2005,7 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 	if is_instance_valid(lotus_container):
 		while lotus_container.get_child_count() < max_hp:
 			var tr = TextureRect.new()
-			tr.custom_minimum_size = Vector2(18, 18)
+			tr.custom_minimum_size = Vector2(14, 14)
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE

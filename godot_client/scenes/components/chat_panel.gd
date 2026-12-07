@@ -89,55 +89,55 @@ func _build_ui() -> void:
 	_style_button(toggle_button)
 	add_child(toggle_button)
 	if channel == "battle":
-		toggle_button.position = Vector2(142, 10)
-		toggle_button.size = Vector2(114, 28)
+		toggle_button.position = Vector2(118, 10)
+		toggle_button.size = Vector2(96, 26)
 	else:
 		toggle_button.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-		toggle_button.offset_left = 24
-		toggle_button.offset_right = 228
-		toggle_button.offset_top = -66
-		toggle_button.offset_bottom = -24
+		toggle_button.offset_left = 18
+		toggle_button.offset_right = 152
+		toggle_button.offset_top = -54
+		toggle_button.offset_bottom = -22
 	toggle_button.pressed.connect(func(): _set_open(not panel.visible))
 
 	panel = PanelContainer.new()
 	panel.name = "ChatWindow"
 	panel.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-	panel.offset_left = 18 if channel == "battle" else 20
-	panel.offset_right = 288 if channel == "battle" else 338
-	panel.offset_top = -238 if channel == "battle" else -226
-	panel.offset_bottom = -18 if channel == "battle" else -24
+	panel.offset_left = 14 if channel == "battle" else 18
+	panel.offset_right = 264 if channel == "battle" else 310
+	panel.offset_top = -202 if channel == "battle" else -166
+	panel.offset_bottom = -16 if channel == "battle" else -22
 	panel.add_theme_stylebox_override("panel", _style(Color(0.035, 0.045, 0.075, 0.96), Color(0.69, 0.55, 0.27, 0.9)))
 	add_child(panel)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
+	content.add_theme_constant_override("separation", 4)
 	panel.add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
 	var title := Label.new()
 	title.text = "CHAT TRẬN" if channel == "battle" else "TRÒ CHUYỆN · SẢNH CHUNG"
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.45))
 	header.add_child(title)
 	var collapse := Button.new()
 	collapse.text = "−"
 	collapse.tooltip_text = "Thu gọn trò chuyện"
-	collapse.custom_minimum_size = Vector2(36, 32)
+	collapse.custom_minimum_size = Vector2(28, 24)
 	_style_button(collapse)
 	header.add_child(collapse)
 	collapse.pressed.connect(func(): _set_open(false))
 	messages_view = RichTextLabel.new()
 	messages_view.name = "Messages"
 	messages_view.size_flags_vertical = SIZE_EXPAND_FILL
-	messages_view.custom_minimum_size = Vector2(0, 64)
+	messages_view.custom_minimum_size = Vector2(0, 38)
 	messages_view.bbcode_enabled = true
 	messages_view.scroll_following = true
 	messages_view.selection_enabled = true
-	messages_view.add_theme_font_size_override("normal_font_size", 12)
-	messages_view.add_theme_font_size_override("bold_font_size", 12)
-	messages_view.add_theme_font_size_override("italics_font_size", 12)
-	messages_view.add_theme_font_size_override("bold_italics_font_size", 12)
-	messages_view.add_theme_font_size_override("mono_font_size", 12)
+	messages_view.add_theme_font_size_override("normal_font_size", 11)
+	messages_view.add_theme_font_size_override("bold_font_size", 11)
+	messages_view.add_theme_font_size_override("italics_font_size", 11)
+	messages_view.add_theme_font_size_override("bold_italics_font_size", 11)
+	messages_view.add_theme_font_size_override("mono_font_size", 11)
 	messages_view.add_theme_color_override("default_color", Color(0.90, 0.92, 0.96))
 	messages_view.meta_clicked.connect(_on_meta_clicked)
 	content.add_child(messages_view)
@@ -148,20 +148,20 @@ func _build_ui() -> void:
 		status_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		status_label.clip_text = true
 		status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	status_label.add_theme_font_size_override("font_size", 10)
+	status_label.add_theme_font_size_override("font_size", 9)
 	status_label.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
 	content.add_child(status_label)
 	var composer := HBoxContainer.new()
-	composer.add_theme_constant_override("separation", 6)
+	composer.add_theme_constant_override("separation", 5)
 	content.add_child(composer)
 	input = LineEdit.new()
 	input.name = "ChatInput"
 	input.size_flags_horizontal = SIZE_EXPAND_FILL
-	input.custom_minimum_size = Vector2(0, 40)
+	input.custom_minimum_size = Vector2(0, 30)
 	input.max_length = 280
 	input.editable = true
 	input.placeholder_text = "Nhập tin nhắn..."
-	input.add_theme_font_size_override("font_size", 12)
+	input.add_theme_font_size_override("font_size", 11)
 	input.add_theme_stylebox_override("normal", _style(Color(0.02, 0.03, 0.05), Color(0.28, 0.34, 0.44)))
 	input.add_theme_stylebox_override("focus", _style(Color(0.04, 0.06, 0.09), Color(0.96, 0.80, 0.36)))
 	composer.add_child(input)
@@ -169,7 +169,7 @@ func _build_ui() -> void:
 	send_button = Button.new()
 	send_button.text = "Gửi"
 	send_button.disabled = true
-	send_button.custom_minimum_size = Vector2(48, 40)
+	send_button.custom_minimum_size = Vector2(44, 30)
 	_style_button(send_button)
 	composer.add_child(send_button)
 	send_button.pressed.connect(_send_message)
@@ -188,8 +188,8 @@ func _set_open(open: bool) -> void:
 
 func set_battle_seat_count(seat_count: int) -> void:
 	# Eight-player tables have an extra avatar at the bottom left.
-	panel.offset_left = 234 if seat_count >= 8 else 18
-	panel.offset_right = panel.offset_left + 270
+	panel.offset_left = 186 if seat_count >= 8 else 14
+	panel.offset_right = panel.offset_left + 250
 
 func _update_toggle() -> void:
 	toggle_button.text = "CHAT TRẬN" if channel == "battle" else "TRÒ CHUYỆN"

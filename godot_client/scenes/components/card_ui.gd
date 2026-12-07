@@ -146,19 +146,19 @@ func update_card(data: Resource) -> void:
 	var suit_name: String = data.get_suit_name()
 	var badge: String = {"Đỏ": "●", "Trắng": "□", "Vàng": "△", "Đen": "◆"}.get(suit_name, "")
 	suit_rank_lbl.text = ("%s %s" % [badge, rank_str]).strip_edges()
-	suit_rank_lbl.custom_minimum_size = Vector2(30, 0)
-	suit_rank_lbl.add_theme_font_size_override("font_size", 15)
+	suit_rank_lbl.custom_minimum_size = Vector2(24, 0)
+	suit_rank_lbl.add_theme_font_size_override("font_size", 12)
 
 	_apply_card_theme(data)
 
 	cat_lbl.text = data.get_category_name()
 	cat_lbl.clip_text = false
-	cat_lbl.add_theme_font_size_override("font_size", 10)
+	cat_lbl.add_theme_font_size_override("font_size", 9)
 	name_lbl.text = data.card_name
 	var font := name_lbl.get_theme_font("font")
-	var long_name := font.get_string_size(data.card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 98
-	name_lbl.add_theme_font_size_override("font_size", 13 if long_name else 16)
-	name_lbl.custom_minimum_size.y = ceilf(font.get_height(13)) * 2 if long_name else ceilf(font.get_height(16))
+	var long_name := font.get_string_size(data.card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 78
+	name_lbl.add_theme_font_size_override("font_size", 10 if long_name else 13)
+	name_lbl.custom_minimum_size.y = ceilf(font.get_height(10)) * 2 if long_name else ceilf(font.get_height(13))
 
 	# Tải hình minh họa lá bài (Artwork)
 	if artwork_rect:

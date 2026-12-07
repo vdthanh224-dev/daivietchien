@@ -147,10 +147,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -220.0
-offset_top = -286.0
-offset_right = -50.0
-offset_bottom = -56.0
+offset_left = -144.0
+offset_top = -196.0
+offset_right = -18.0
+offset_bottom = -22.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 1
@@ -161,10 +161,10 @@ layout_mode = 1
 [node name="SeatTopRight" type="Control" parent="TableTop/Seats"]
 layout_mode = 1
 anchors_preset = 0
-offset_left = 915.0
-offset_top = 55.0
-offset_right = 1085.0
-offset_bottom = 285.0
+offset_left = 740.0
+offset_top = 36.0
+offset_right = 866.0
+offset_bottom = 210.0
 mouse_filter = 1
 
 [node name="Enemy1Avatar" parent="TableTop/Seats/SeatTopRight" instance=ExtResource("4_avatar")]
@@ -173,10 +173,10 @@ layout_mode = 1
 [node name="SeatTopLeft" type="Control" parent="TableTop/Seats"]
 layout_mode = 1
 anchors_preset = 0
-offset_left = 475.0
-offset_top = 55.0
-offset_right = 645.0
-offset_bottom = 285.0
+offset_left = 510.0
+offset_top = 36.0
+offset_right = 636.0
+offset_bottom = 210.0
 mouse_filter = 1
 
 [node name="AllyAvatar" parent="TableTop/Seats/SeatTopLeft" instance=ExtResource("4_avatar")]
@@ -185,25 +185,25 @@ layout_mode = 1
 [node name="SeatMidLeft" type="Control" parent="TableTop/Seats"]
 layout_mode = 1
 anchors_preset = 0
-offset_left = 35.0
-offset_top = 265.0
-offset_right = 205.0
-offset_bottom = 495.0
+offset_left = 20.0
+offset_top = 180.0
+offset_right = 146.0
+offset_bottom = 354.0
 mouse_filter = 1
 
 [node name="Enemy2Avatar" parent="TableTop/Seats/SeatMidLeft" instance=ExtResource("4_avatar")]
 layout_mode = 1
 
 [node name="DeckHUD" type="PanelContainer" parent="TableTop"]
-custom_minimum_size = Vector2(50, 68)
+custom_minimum_size = Vector2(40, 56)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -78.0
-offset_top = 16.0
-offset_right = -28.0
-offset_bottom = 84.0
+offset_left = -58.0
+offset_top = 10.0
+offset_right = -18.0
+offset_bottom = 66.0
 grow_horizontal = 0
 
 [node name="CardBack" type="TextureRect" parent="TableTop/DeckHUD"]
@@ -213,7 +213,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="DeckPlaque" type="ColorRect" parent="TableTop/DeckHUD"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 15)
 layout_mode = 2
 size_flags_vertical = 8
 color = Color(0.04, 0.06, 0.1, 0.88)
@@ -227,7 +227,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "🎴 52"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -278,94 +278,97 @@ text = "• Bắt đầu trận chiến 2v2."
 scroll_following = true
 
 [node name="TurnInfoBar" type="PanelContainer" parent="TableTop"]
-custom_minimum_size = Vector2(228, 42)
+custom_minimum_size = Vector2(158, 28)
 layout_mode = 1
 anchors_preset = 0
-offset_left = 240.0
-offset_top = 430.0
-offset_right = 468.0
-offset_bottom = 472.0
+offset_left = 18.0
+offset_top = 524.0
+offset_right = 176.0
+offset_bottom = 552.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_turn_bar")
 
 [node name="TurnLabel" type="Label" parent="TableTop/TurnInfoBar"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "⏳ LƯỢT CỦA BẠN (40s)"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ActionButtonsBar" type="HBoxContainer" parent="TableTop"]
-custom_minimum_size = Vector2(572, 44)
+custom_minimum_size = Vector2(460, 32)
 layout_mode = 1
 anchors_preset = 0
-offset_left = 478.0
-offset_top = 428.0
-offset_right = 1050.0
-offset_bottom = 472.0
+offset_left = 640.0
+offset_top = 524.0
+offset_right = 1110.0
+offset_bottom = 556.0
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 alignment = 2
 
 [node name="CardPlayBtn" type="Button" parent="TableTop/ActionButtonsBar"]
-custom_minimum_size = Vector2(200, 42)
+custom_minimum_size = Vector2(156, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "⚔️ XUẤT BÀI → ĐỐI THỦ"
 
 [node name="HichRecastBtn" type="Button" parent="TableTop/ActionButtonsBar"]
 visible = false
-custom_minimum_size = Vector2(120, 42)
+custom_minimum_size = Vector2(106, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "🔄 ĐỔI LÁ\nRÚT 1"
 tooltip_text = "Bỏ Hịch Tướng Sĩ để rút 1 lá bài khác."
 
 [node name="EndTurnBtn" type="Button" parent="TableTop/ActionButtonsBar"]
-custom_minimum_size = Vector2(145, 42)
+custom_minimum_size = Vector2(118, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "⌛ KẾT THÚC LƯỢT"
 
 [node name="CardDescBar" type="PanelContainer" parent="TableTop"]
 visible = false
-custom_minimum_size = Vector2(810, 38)
+custom_minimum_size = Vector2(540, 36)
 layout_mode = 1
 anchors_preset = 0
-offset_left = 240.0
-offset_top = 485.0
-offset_right = 1050.0
-offset_bottom = 523.0
+offset_left = 220.0
+offset_top = 482.0
+offset_right = 760.0
+offset_bottom = 518.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_desc_bar")
 
 [node name="Margin" type="MarginContainer" parent="TableTop/CardDescBar"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_right = 14
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_bottom = 2
 
 [node name="Scroll" type="ScrollContainer" parent="TableTop/CardDescBar/Margin"]
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 horizontal_scroll_mode = 0
 
 [node name="DescText" type="Label" parent="TableTop/CardDescBar/Margin/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.94, 0.8, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 10
 vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="HandCards" type="Control" parent="TableTop"]
 layout_mode = 1
 anchors_preset = 0
-offset_left = 240.0
-offset_top = 535.0
-offset_right = 1050.0
-offset_bottom = 705.0
+offset_left = 18.0
+offset_top = 562.0
+offset_right = 1110.0
+offset_bottom = 708.0
 mouse_filter = 1
 
 [node name="CenterArea" type="Control" parent="."]
@@ -387,17 +390,17 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -59.0
-offset_top = -84.0
-offset_right = 59.0
-offset_bottom = 84.0
+offset_left = -51.0
+offset_top = -73.0
+offset_right = 51.0
+offset_bottom = 73.0
 grow_horizontal = 2
 grow_vertical = 2
-pivot_offset = Vector2(59, 84)
+pivot_offset = Vector2(51, 73)
 mouse_filter = 2
 
 [node name="CardSlot" type="Control" parent="CenterArea/CardShowcase"]
-custom_minimum_size = Vector2(118, 168)
+custom_minimum_size = Vector2(102, 146)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -407,17 +410,17 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="ActionBanner" type="PanelContainer" parent="CenterArea/CardShowcase"]
-custom_minimum_size = Vector2(280, 32)
+custom_minimum_size = Vector2(220, 26)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -140.0
-offset_top = 8.0
-offset_right = 140.0
-offset_bottom = 40.0
+offset_left = -110.0
+offset_top = 6.0
+offset_right = 110.0
+offset_bottom = 32.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -427,7 +430,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_showcase_banner")
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Xuất chiêu!"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -449,8 +452,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 364.0
-offset_bottom = -194.0
+offset_top = 410.0
+offset_bottom = -162.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -461,46 +464,46 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 302.0
-offset_bottom = -218.0
+offset_top = 382.0
+offset_bottom = -164.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="Box" type="PanelContainer" parent="DodgeModal/Dim"]
-custom_minimum_size = Vector2(370, 0)
+custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_desc_bar")
 
 [node name="Margin" type="MarginContainer" parent="DodgeModal/Dim/Box"]
 layout_mode = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
 
 [node name="VBox" type="VBoxContainer" parent="DodgeModal/Dim/Box/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="Title" type="Label" parent="DodgeModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.82, 0.53, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 text = "⚔️ BỊ TẤN CÔNG BỞI [TRẢM]!"
 horizontal_alignment = 1
 
 [node name="Desc" type="Label" parent="DodgeModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.93, 0.98, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = "Đối phương đang Trảm bạn! Hãy chọn lá [Đỡ] để hóa giải:"
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="CardSelectorScroll" type="ScrollContainer" parent="DodgeModal/Dim/Box/Margin/VBox"]
 visible = false
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
@@ -508,13 +511,13 @@ vertical_scroll_mode = 0
 [node name="CardSelectorHBox" type="HBoxContainer" parent="DodgeModal/Dim/Box/Margin/VBox/CardSelectorScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="SelectedCardStatus" type="Label" parent="DodgeModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "👉 Đang chọn: ..."
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -522,25 +525,25 @@ autowrap_mode = 3
 [node name="TimerLbl" type="Label" parent="DodgeModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "⏳ Còn lại: 15s"
 horizontal_alignment = 1
 
 [node name="HBox" type="HBoxContainer" parent="DodgeModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="DodgeBtn" type="Button" parent="DodgeModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(170, 36)
+custom_minimum_size = Vector2(132, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "🛡️ DÙNG [ĐỠ]"
 
 [node name="PassBtn" type="Button" parent="DodgeModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(140, 36)
+custom_minimum_size = Vector2(118, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "💥 CHỊU ĐÒN"
 
 [node name="RescueModal" type="Control" parent="."]
@@ -560,8 +563,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 302.0
-offset_bottom = -218.0
+offset_top = 360.0
+offset_bottom = -168.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -572,32 +575,32 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 302.0
-offset_bottom = -218.0
+offset_top = 360.0
+offset_bottom = -168.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="Box" type="PanelContainer" parent="RescueModal/Dim"]
-custom_minimum_size = Vector2(460, 180)
+custom_minimum_size = Vector2(360, 136)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
 
 [node name="Margin" type="MarginContainer" parent="RescueModal/Dim/Box"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="RescueModal/Dim/Box/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="Title" type="Label" parent="RescueModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.35, 0.35, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "🚨 CẬN TỬ! CẦN CỨU VIỆN"
 horizontal_alignment = 1
 
@@ -605,32 +608,32 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.9, 0.93, 0.98, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "Tướng đang hấp hối (0 Máu)! Dùng [Bánh Chưng] (hoặc Hủ Rượu) để cứu?"
 autowrap_mode = 2
 
 [node name="TimerLbl" type="Label" parent="RescueModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "⏳ Còn lại: 10s"
 horizontal_alignment = 1
 
 [node name="HBox" type="HBoxContainer" parent="RescueModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="RescueBtn" type="Button" parent="RescueModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(170, 40)
+custom_minimum_size = Vector2(138, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "🍲 DÙNG BÁNH CHƯNG"
 
 [node name="PassBtn" type="Button" parent="RescueModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(170, 40)
+custom_minimum_size = Vector2(124, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "❌ BỎ QUA"
 
 [node name="GeneralInfoModal" parent="." instance=ExtResource("6_hero_info_modal")]
@@ -667,25 +670,25 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Box" type="PanelContainer" parent="VictoryDefeatModal/Dim"]
-custom_minimum_size = Vector2(480, 260)
+custom_minimum_size = Vector2(440, 220)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
 
 [node name="Margin" type="MarginContainer" parent="VictoryDefeatModal/Dim/Box"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="VictoryDefeatModal/Dim/Box/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="VictoryDefeatModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "🎉 CHIẾN THẮNG HUY HOÀNG!"
 horizontal_alignment = 1
 
@@ -698,10 +701,10 @@ text = "Phe của bạn đã xuất sắc đánh bại toàn bộ đối thủ!\
 autowrap_mode = 2
 
 [node name="ReturnBtn" type="Button" parent="VictoryDefeatModal/Dim/Box/Margin/VBox"]
-custom_minimum_size = Vector2(200, 42)
+custom_minimum_size = Vector2(176, 36)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "🏠 VỀ SẢNH CHÍNH"
 
 [node name="IronChainModal" type="Control" parent="."]
@@ -720,8 +723,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 285.0
-offset_bottom = -160.0
+offset_top = 310.0
+offset_bottom = -164.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -732,76 +735,76 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 285.0
-offset_bottom = -160.0
+offset_top = 310.0
+offset_bottom = -164.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="Box" type="PanelContainer" parent="IronChainModal/Dim"]
-custom_minimum_size = Vector2(680, 255)
+custom_minimum_size = Vector2(520, 186)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
 
 [node name="Margin" type="MarginContainer" parent="IronChainModal/Dim/Box"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="IronChainModal/Dim/Box/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="IronChainModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "⛓️ XÍCH TÂM TỎA: CHỌN TỐI ĐA 2 TƯỚNG"
 horizontal_alignment = 1
 
 [node name="Desc" type="Label" parent="IronChainModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.93, 0.98, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Chọn 1 hoặc 2 tướng để trói vào Xích Liên Hoàn (hoặc gỡ xích). Được chọn cả Đồng minh và Đối thủ!"
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="GeneralsScroll" type="ScrollContainer" parent="IronChainModal/Dim/Box/Margin/VBox"]
-custom_minimum_size = Vector2(760, 150)
+custom_minimum_size = Vector2(500, 108)
 layout_mode = 2
 vertical_scroll_mode = 0
 
 [node name="GeneralsGrid" type="HBoxContainer" parent="IronChainModal/Dim/Box/Margin/VBox/GeneralsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="StatusLbl" type="Label" parent="IronChainModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "👉 Đã chọn: 0/2 tướng"
 horizontal_alignment = 1
 
 [node name="HBox" type="HBoxContainer" parent="IronChainModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="ConfirmBtn" type="Button" parent="IronChainModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(210, 36)
+custom_minimum_size = Vector2(158, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "⛓️ XÁC NHẬN XÍCH"
 
 [node name="CancelBtn" type="Button" parent="IronChainModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(150, 36)
+custom_minimum_size = Vector2(116, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "✕ HỦY BỎ"
 
 [node name="CardPickModal" type="Control" parent="."]
@@ -838,38 +841,38 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Box" type="PanelContainer" parent="CardPickModal/Dim"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
 
 [node name="Margin" type="MarginContainer" parent="CardPickModal/Dim/Box"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="CardPickModal/Dim/Box/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="CardPickModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "🗡️ CƯỚP / PHÁ HỦY BÀI MỤC TIÊU"
 horizontal_alignment = 1
 
 [node name="Desc" type="Label" parent="CardPickModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.93, 0.98, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "💡 Hãy chạm chọn 1 lá bài úp trên tay hoặc 1 trang bị đang mặc của mục tiêu:"
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="Scroll" type="ScrollContainer" parent="CardPickModal/Dim/Box/Margin/VBox"]
-custom_minimum_size = Vector2(0, 115)
+custom_minimum_size = Vector2(0, 96)
 follow_focus = true
 layout_mode = 2
 mouse_filter = 1
@@ -879,11 +882,11 @@ vertical_scroll_mode = 0
 [node name="OptionsHBox" type="HBoxContainer" parent="CardPickModal/Dim/Box/Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="EquipmentScroll" type="ScrollContainer" parent="CardPickModal/Dim/Box/Margin/VBox"]
-custom_minimum_size = Vector2(0, 174)
+custom_minimum_size = Vector2(0, 154)
 follow_focus = true
 layout_mode = 2
 horizontal_scroll_mode = 1
@@ -892,29 +895,29 @@ vertical_scroll_mode = 0
 [node name="OptionsHBox" type="HBoxContainer" parent="CardPickModal/Dim/Box/Margin/VBox/EquipmentScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="SelectedStatusLbl" type="Label" parent="CardPickModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "👉 Đang chọn: Chưa chọn lá nào"
 horizontal_alignment = 1
 
 [node name="HBox" type="HBoxContainer" parent="CardPickModal/Dim/Box/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="ConfirmBtn" type="Button" parent="CardPickModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(210, 36)
+custom_minimum_size = Vector2(156, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "🗡️ XÁC NHẬN CƯỚP"
 
 [node name="CancelBtn" type="Button" parent="CardPickModal/Dim/Box/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(150, 36)
+custom_minimum_size = Vector2(116, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "✕ HỦY BỎ"

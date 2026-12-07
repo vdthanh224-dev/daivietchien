@@ -34,12 +34,12 @@ corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 
 [node name="CardUI" type="Control"]
-custom_minimum_size = Vector2(118, 168)
+custom_minimum_size = Vector2(102, 146)
 layout_mode = 3
 anchors_preset = 0
-offset_right = 118.0
-offset_bottom = 168.0
-pivot_offset = Vector2(59, 84)
+offset_right = 102.0
+offset_bottom = 146.0
+pivot_offset = Vector2(51, 73)
 mouse_filter = 1
 script = ExtResource("1_script")
 
@@ -61,18 +61,18 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 5
-theme_override_constants/margin_top = 5
-theme_override_constants/margin_right = 5
-theme_override_constants/margin_bottom = 5
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
 
 [node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="NameBanner" type="PanelContainer" parent="Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 24)
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_name_banner")
@@ -81,7 +81,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_name_banner")
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 11
 text = "Trảm"
 autowrap_mode = 3
 max_lines_visible = 2
@@ -92,16 +92,16 @@ clip_text = true
 text_overrun_behavior = 3
 
 [node name="SubHeader" type="HBoxContainer" parent="Panel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 15)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="SuitRankLabel" type="Label" parent="Panel/Margin/VBox/SubHeader"]
-custom_minimum_size = Vector2(18, 0)
+custom_minimum_size = Vector2(16, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "8"
 vertical_alignment = 1
 
@@ -109,7 +109,7 @@ vertical_alignment = 1
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.48, 0.38, 0.22, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "Cơ Bản"
 horizontal_alignment = 2
 vertical_alignment = 1
