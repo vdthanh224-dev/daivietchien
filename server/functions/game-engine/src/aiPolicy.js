@@ -286,6 +286,10 @@ export function buildAiTurnPlans(state, ai, rules) {
       const cost = hand.find((c) => isPeach(c) && ally.hp < ally.maxHp && ai.hp >= ai.maxHp) || spare[0];
       if (cost) skill('Nhiếp Chính', ally, cost, isPeach(cost) && ally.hp <= 1 ? 200 : 34);
     }
+    if (heroHasSkill(ai, 'DIEN_HONG') && !ally.dienHongBuff) {
+      const cost = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
+      if (cost) skill('Diên Hồng', ally, cost, 64 - keep(cost) / 2);
+    }
   }
   const isBronzeDrum = (c) => c?.subType === S.BRONZE_DRUM
     && !String(c?.name || '').includes('Hổ Phù')

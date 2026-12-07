@@ -222,6 +222,16 @@ test("fallback declines Bổn Phận and continues turn", () => {
   assert.equal(state.turnSeat, 2);
 });
 
+test("fallback declines Bổn Phận with equipped card only and continues turn", () => {
+  const state = fresh("HERO_50");
+  state.players[0].hand = [];
+  state.players[0].equipments = [{ ...card("bp_eq", CARD_SUBTYPES.ARMOR), category: CARD_CATEGORIES.EQUIPMENT }];
+  handleEndTurn(state, 1);
+  assert.equal(state.phase, "AWAIT_BON_PHAN");
+  assert.equal(executeFallbackReactionForSeat(state, 1, state.players[0]).success, true);
+  assert.equal(state.turnSeat, 2);
+});
+
 test("fallback declines Nam Quốc Sơn Hà and resumes play", () => {
   const state = fresh("HERO_47");
   state.players[0].hand = [card("slash")];

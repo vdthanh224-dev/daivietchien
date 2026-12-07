@@ -7,6 +7,7 @@ import {
   handleRespondAction,
   handleEndTurn,
   handleDiscardCards,
+  continueTurnStart,
   applyDamageToPlayer,
   sanitizeGameStateForClient,
   handleAIStep,
@@ -879,6 +880,84 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(equipRes.success, true);
   assert.equal(p1.hp, 4); // Healed 1 HP!
   assert.equal(p1.equipments.length, 1);
+
+  // Cương Kỷ (new): Turn start draws 1 card; if rank 0-5 draws +1 during Draw Phase; if 6-9 does not.
+  p1.hand = [];
+  p1.usedSkills = {};
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.turnStart = {
+    seat: 1,
+    judgementCards: [],
+    judgementIndex: 0,
+    skipDraw: false,
+    skipPlay: false,
+    drawCount: 2,
+    chinhThongResolved: false,
+    anDanResolved: false,
+    dungNuocResolved: false,
+    daiVietResolved: false,
+    cuongKyResolved: false,
+    cuongKyExtraDraw: 0
+  };
+  state._deck = [
+    { id: "CK_D3", name: "Hủ Rượu", suit: "Club", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.WINE },
+    { id: "CK_D2", name: "Đỡ", suit: "Diamond", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "CK_D1", name: "Trảm", suit: "Spade", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
+    { id: "CK_LOW", name: "Đỡ Thấp", suit: "Heart", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  continueTurnStart(state);
+  // 1 (CK turn start rank 3) + 2 (base draw) + 1 (CK 0-5 bonus) = 4 cards!
+  assert.equal(p1.hand.length, 4);
+  assert.equal(p1.hand[0].id, "CK_LOW");
+
+  // Repeat with turn start card rank 7 (> 5) -> 1 (turn start) + 2 (base) = 3 cards
+  p1.hand = [];
+  state.turnStart = {
+    seat: 1,
+    judgementCards: [],
+    judgementIndex: 0,
+    skipDraw: false,
+    skipPlay: false,
+    drawCount: 2,
+    chinhThongResolved: false,
+    anDanResolved: false,
+    dungNuocResolved: false,
+    daiVietResolved: false,
+    cuongKyResolved: false,
+    cuongKyExtraDraw: 0
+  };
+  state._deck = [
+    { id: "CK2_D2", name: "Đỡ", suit: "Diamond", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "CK2_D1", name: "Trảm", suit: "Spade", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
+    { id: "CK2_HIGH", name: "Đỡ Cao", suit: "Heart", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  continueTurnStart(state);
+  assert.equal(p1.hand.length, 3);
+  assert.equal(p1.hand[0].id, "CK2_HIGH");
+
+  // Cương Kỷ end of turn: Weapon only -> no draw; Weapon + Armor -> draw 1
+  p1.hand = [];
+  p1.usedSkills = {};
+  p1.equipments = [{ id: "WEAPON_1", name: "Trường Đao", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON }];
+  state._deck = [{ id: "CK_END_SKIP", name: "Bỏ Qua", suit: "Spade", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  handleEndTurn(state, 1);
+  assert.equal(p1.hand.length, 0);
+
+  p1.usedSkills = {};
+  p1.hand = [];
+  p1.equipments = [
+    { id: "WEAPON_1", name: "Trường Đao", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON },
+    { id: "ARMOR_1", name: "Lân Tâm Giáp", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }
+  ];
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.turnStart = null;
+  state._deck = [{ id: "CK_END_DRAW", name: "Rút Cuối Lượt", suit: "Heart", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  handleEndTurn(state, 1);
+  assert.equal(p1.hand.some(c => c.id === "CK_END_DRAW"), true);
   console.log("✅ Hero 48: Trần Cảnh (Khai Sáng & Cương Kỷ) OK");
 }
 
@@ -954,18 +1033,69 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(p2.hand.length, 2);
   assert.equal(p2.hand.some(c => c.id === "DISCARD_SLASH"), true);
 
-  // Bổn Phận: At end of P2's turn, give 1 Slash to P1
+  // Bổn Phận: At end of P2's turn, give 1 hand card to P1, then flip top card:
+  // 1) Flip rank > 5 (rank 8) -> draw 3 cards
   state.phase = "PLAY";
   state.turnSeat = 2;
   p1.hand = [];
+  p2.usedSkills = {};
+  p2.hand = [{ id: "BP_HAND_1", name: "Trảm", suit: "Spade", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
+  state._deck = [
+    { id: "BP_EXTRA_2", name: "Nền 2", suit: "Spade", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_EXTRA_1", name: "Nền 1", suit: "Spade", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_D3", name: "Rút 3", suit: "Club", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_D2", name: "Rút 2", suit: "Club", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_D1", name: "Rút 1", suit: "Club", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_FLIP_HIGH", name: "Bánh Chưng", suit: "Heart", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH }
+  ];
   const endRes = handleEndTurn(state, 2);
   assert.equal(endRes.success, true);
   assert.equal(state.phase, "AWAIT_BON_PHAN");
   assert.equal(state.waitingTargetSeat, 2);
 
-  const bpResp = handleRespondAction(state, 2, true, "DISCARD_SLASH", 1);
+  const bpResp = handleRespondAction(state, 2, true, "BP_HAND_1", 1);
   assert.equal(bpResp.success, true);
-  assert.equal(p1.hand.some(c => c.id === "DISCARD_SLASH"), true);
+  assert.equal(p1.hand.some(c => c.id === "BP_HAND_1"), true);
+  assert.equal(state._discard.some(c => c.id === "BP_FLIP_HIGH"), true);
+  assert.equal(p2.hand.length, 3); // Drew 3 cards because flipped rank 8 > 5!
+
+  // 2) Give equipped card ("EQUIPMENT:...") with flipped rank < 3 (rank 1) -> heal 1 HP
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  p1.hand = [];
+  p2.hand = [];
+  p2.hp = 2;
+  p2.maxHp = 4;
+  p2.usedSkills = {};
+  p2.equipments = [{ id: "BP_ARMOR_EQ", name: "Lân Tâm Giáp", suit: "Club", rank: 4, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }];
+  state._deck = [
+    { id: "BP_LOW_EX2", name: "Nền 2", suit: "Spade", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_LOW_EX1", name: "Nền 1", suit: "Spade", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "BP_FLIP_LOW", name: "Đỡ", suit: "Diamond", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  const endResEq = handleEndTurn(state, 2);
+  assert.equal(endResEq.success, true);
+  assert.equal(state.phase, "AWAIT_BON_PHAN");
+  const bpRespEq = handleRespondAction(state, 2, true, "EQUIPMENT:BP_ARMOR_EQ", 1);
+  assert.equal(bpRespEq.success, true);
+  assert.equal(p2.equipments.length, 0);
+  assert.equal(p1.hand.some(c => c.id === "BP_ARMOR_EQ"), true);
+  assert.equal(state._discard.some(c => c.id === "BP_FLIP_LOW"), true);
+  assert.equal(p2.hp, 3); // Healed 1 HP because flipped rank 1 < 3!
+
+  // 3) Flip rank 4 (between 3 and 5 inclusive) -> neither draws 3 nor heals 1
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  p1.hand = [];
+  p2.hand = [{ id: "BP_HAND_MID", name: "Đỡ", suit: "Heart", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  p2.hp = 2;
+  p2.usedSkills = {};
+  state._deck = [{ id: "BP_FLIP_MID", name: "Đỡ", suit: "Spade", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  handleEndTurn(state, 2);
+  assert.equal(state.phase, "AWAIT_BON_PHAN");
+  handleRespondAction(state, 2, true, "BP_HAND_MID", 1);
+  assert.equal(p2.hp, 2);
+  assert.equal(p2.hand.length, 0);
   console.log("✅ Hero 50: Trần Liễu (Ấp Phụ & Bổn Phận) OK");
 }
 

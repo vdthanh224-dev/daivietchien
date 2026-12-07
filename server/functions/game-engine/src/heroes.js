@@ -409,10 +409,22 @@ export const SKILLS = {
     type: 'TRIGGERED',
     description: 'Một lần mỗi lượt, nếu bạn gây ít nhất 2 sát thương trong giai đoạn ra bài, bạn được hồi 1 Máu.'
   },
+  CUONG_KY: {
+    id: 'CUONG_KY',
+    name: 'Cương Kỷ',
+    type: 'TRIGGERED',
+    description: 'Đầu lượt, bạn được rút thêm 1 lá, nếu lá đó có giá trị từ 0-5, bạn rút thêm 1 lá trong giai đoạn rút bài. Nếu bạn đang trang bị cả Áo Giáp và Vũ Khí, cuối lượt, bạn được rút 1 lá.'
+  },
+  BON_PHAN: {
+    id: 'BON_PHAN',
+    name: 'Bổn Phận',
+    type: 'TRIGGERED',
+    description: 'Cuối lượt, bạn có thể trao 1 lá cho người chơi khác, sau đó lật 1 lá trên cùng bộ bài, nếu nó lớn hơn 5, bạn rút 3 lá bài, nếu nhỏ hơn 3 bạn hồi 1 máu (nếu có thể).'
+  },
   HOI_NGHI: { id: 'HOI_NGHI', name: 'Hội Nghị', type: 'TRIGGERED', description: 'Khi bạn hoặc người chơi khác sử dụng lá Mở Kho Cứu Tế, bạn được chỉ định tùy ý số người, bạn và họ rút thêm 1 lá bài.' },
-  DIEN_HONG: { id: 'DIEN_HONG', name: 'Diên Hồng', type: 'ACTIVE', description: 'Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá Cẩm Nang để tăng +1 sát thương cho đòn Trảm kế tiếp của một người khác bạn chỉ định.' },
+  DIEN_HONG: { id: 'DIEN_HONG', name: 'Diên Hồng', type: 'ACTIVE', description: 'Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá Cẩm Nang để tăng +1 sát thương cho đòn Trảm kế tiếp của một người khác bạn chỉ định. Sau đó, xem như bạn vừa sử dụng 1 lá Mở Kho Cứu Tế.' },
   THIEN_TAM: { id: 'THIEN_TAM', name: 'Thiền Tâm', type: 'TRIGGERED', description: 'Khi rơi vào trạng thái Cận Tử, bạn có thể bỏ 2 lá bài trên tay để tự hồi phục 1 Máu.' },
-  TRUC_LAM: { id: 'TRUC_LAM', name: 'Trúc Lâm', type: 'TRIGGERED', description: 'Cuối lượt của bạn, nếu trên tay bạn không có lá bài nào gây được sát thương, bạn được rút 1 lá bài.' },
+  TRUC_LAM: { id: 'TRUC_LAM', name: 'Trúc Lâm', type: 'TRIGGERED', description: 'Cuối lượt của bạn: 1. Nếu bài trên tay của bạn là một trong những người ít nhất trên sân, 2. Không có lá bài nào trên tay gây được sát thương, 3. Không đeo vũ khí và chiến mã, cứ mỗi mục thỏa mãn, bạn rút 1 lá bài.' },
   HICH_TUONG: { id: 'HICH_TUONG', name: 'Hịch Tướng', type: 'ACTIVE', description: 'Một lần mỗi lượt, bạn có thể chọn phát động lệnh tập kích: Từng người chơi, bao gồm cả bạn, có thể tự nguyện bỏ số lượng lá Trảm tùy ý, bạn rút 1 lá bài với mỗi lá Trảm được bỏ đi.' },
   VAN_KIEP: { id: 'VAN_KIEP', name: 'Vạn Kiếp', type: 'PASSIVE', description: 'Đòn Trảm của bạn đánh ra có thể chỉ định tối đa 2 mục tiêu cùng lúc nếu bạn có trang bị Vũ Khí.' },
   THAI_BINH_TRAN_QUANG_KHAI: { id: 'THAI_BINH_TRAN_QUANG_KHAI', name: 'Thái Bình', type: 'TRIGGERED', description: 'Cuối lượt của bạn, nếu bạn không sử dụng bất kỳ lá Trảm nào trong lượt đó, bạn có thể lấy 1 lá Áo Giáp hoặc Chiến Mã từ xấp bài bỏ gắn trực tiếp vào vùng trang bị của mình.' },

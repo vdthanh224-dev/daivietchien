@@ -1644,7 +1644,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 	elif id == 48:
 		skills = [
 			{"id": "khai_sang", "name": "Khai Sáng", "desc": "Mỗi lần 1 lượt, khi bạn lắp một lá bài Vũ Khí hoặc Áo Giáp vào vùng trang bị của mình, bạn được hồi ngay 1 Máu."},
-			{"id": "cuong_ky", "name": "Cương Kỷ", "desc": "Khi bạn đang trang bị cả Vũ Khí và Áo Giáp, Giai đoạn Rút bài, bạn được rút +1 lá."}
+			{"id": "cuong_ky", "name": "Cương Kỷ", "desc": "Đầu lượt, bạn được rút thêm 1 lá, nếu lá đó có giá trị từ 0-5, bạn rút thêm 1 lá trong giai đoạn rút bài. Nếu bạn đang trang bị cả Áo Giáp và Vũ Khí, cuối lượt, bạn được rút 1 lá."}
 		]
 	elif id == 49:
 		skills = [
@@ -1654,17 +1654,17 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 	elif id == 50:
 		skills = [
 			{"id": "ap_phu", "name": "Ấp Phụ", "desc": "Khi bạn bị mất Máu do hành động của người chơi khác, bạn rút 1 lá và lấy 1 lá Trảm từ xấp bài bỏ vào tay (nếu có)."},
-			{"id": "bon_phan", "name": "Bổn Phận", "desc": "Cuối lượt của bạn, bạn có thể chọn trao 1 lá Trảm trên tay cho 1 người."}
+			{"id": "bon_phan", "name": "Bổn Phận", "desc": "Cuối lượt, bạn có thể trao 1 lá cho người chơi khác, sau đó lật 1 lá trên cùng bộ bài, nếu nó lớn hơn 5, bạn rút 3 lá bài, nếu nhỏ hơn 3 bạn hồi 1 máu (nếu có thể)."}
 		]
 	elif id == 51:
 		skills = [
 			{"id": "hoi_nghi", "name": "Hội Nghị", "desc": "Khi bạn hoặc người chơi khác sử dụng lá Mở Kho Cứu Tế, bạn được chỉ định tùy ý số người, bạn và họ rút thêm 1 lá bài."},
-			{"id": "dien_hong", "name": "Diên Hồng", "desc": "Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá Cẩm Nang để tăng +1 sát thương cho đòn Trảm kế tiếp của một người khác bạn chỉ định."}
+			{"id": "dien_hong", "name": "Diên Hồng", "desc": "Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá Cẩm Nang để tăng +1 sát thương cho đòn Trảm kế tiếp của một người khác bạn chỉ định. Sau đó, xem như bạn vừa sử dụng 1 lá Mở Kho Cứu Tế."}
 		]
 	elif id == 52:
 		skills = [
 			{"id": "thien_tam", "name": "Thiền Tâm", "desc": "Khi rơi vào trạng thái Cận Tử, bạn có thể bỏ 2 lá bài trên tay để tự hồi phục 1 Máu."},
-			{"id": "truc_lam", "name": "Trúc Lâm", "desc": "Cuối lượt của bạn, nếu trên tay bạn không có lá bài nào gây được sát thương, bạn được rút 1 lá bài."}
+			{"id": "truc_lam", "name": "Trúc Lâm", "desc": "Cuối lượt của bạn: 1. Nếu bài trên tay của bạn là một trong những người ít nhất trên sân, 2. Không có lá bài nào trên tay gây được sát thương, 3. Không đeo vũ khí và chiến mã, cứ mỗi mục thỏa mãn, bạn rút 1 lá bài."}
 		]
 	elif id == 53:
 		skills = [

@@ -56,24 +56,78 @@ function createTestState(heroIds = ["HERO_51", "HERO_52", "HERO_53", "HERO_54"])
   // P1 should have drawn 1 card from Hội Nghị!
   assert.equal(p1.hand.length >= 1, true);
 
-  // Test Diên Hồng: P1 discards scroll, buffs P3's next Slash damage
+  // Test Diên Hồng: P1 discards scroll, buffs P3's next Slash damage AND triggers virtual Mở Kho Cứu Tế (+ Hội Nghị)
   state.phase = "PLAY";
   state.turnSeat = 1;
+  state.usedSkills = {};
   p1.hand = [{ id: "SCROLL_1", name: "Vườn Không Nhà Trống", suit: "Spade", rank: 3, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.SNATCH }];
+  state.players[2].hand = [];
+  p2.hand = [];
+  state.players[3].hand = [];
+  state._deck = [
+    { id: "DH_PICK4", name: "Đỡ", suit: "Diamond", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_PICK3", name: "Bánh Chưng", suit: "Heart", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH },
+    { id: "DH_PICK2", name: "Trảm", suit: "Spade", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
+    { id: "DH_PICK1", name: "Hủ Rượu", suit: "Club", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.WINE },
+    { id: "DH_HN2", name: "Hội Nghị P3", suit: "Heart", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_HN1", name: "Hội Nghị P1", suit: "Heart", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_H4", name: "Kho 4", suit: "Club", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_H3", name: "Kho 3", suit: "Club", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_H2", name: "Kho 2", suit: "Club", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH_H1", name: "Kho 1", suit: "Club", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  const p1HandBeforeDh = p1.hand.length;
+  const p3HandBeforeDh = state.players[2].hand.length;
   const useRes = handleUseSkill(state, 1, "Diên Hồng", 3, "SCROLL_1");
   assert.equal(useRes.success, true);
   assert.equal(state.players[2].dienHongBuff, 1);
+  assert.equal(state.phase, "AWAIT_HARVEST");
+  // Hội Nghị triggered from virtual Harvest: P1 (net -1 cost +1 HN = 1) and P3 (+1 HN = 1) already drew 1!
+  assert.equal(p1.hand.length, p1HandBeforeDh - 1 + 1);
+  assert.equal(state.players[2].hand.length, p3HandBeforeDh + 1);
 
-  // P3 uses Slash on P2 -> deals 1 base + 1 buff = 2 damage!
+  // All 4 living players pick from virtual Harvest pool
+  while (state.phase === "AWAIT_HARVEST") {
+    const pickerSeat = state.waitingTargetSeat;
+    const pickCard = state.harvestPool[0];
+    const hRes = handleRespondAction(state, pickerSeat, true, pickCard.id);
+    assert.equal(hRes.success, true);
+  }
+  assert.equal(state.phase, "PLAY");
+  assert.equal(state.turnSeat, 1);
+
+  // Uncapped per turn: can activate Diên Hồng again in same PLAY phase if another Scroll is present
+  p1.hand = [{ id: "SCROLL_2", name: "Mưa Tên", suit: "Heart", rank: 2, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.ARROW_RAIN }];
+  state._deck = [
+    { id: "DH2_HN2", name: "HN 2", suit: "Diamond", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH2_HN1", name: "HN 1", suit: "Diamond", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH2_H4", name: "K2 4", suit: "Spade", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH2_H3", name: "K2 3", suit: "Spade", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH2_H2", name: "K2 2", suit: "Spade", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DH2_H1", name: "K2 1", suit: "Spade", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  p2.hand = []; // ensure no Flawless interrupts
+  const useRes2 = handleUseSkill(state, 1, "Diên Hồng", 3, "SCROLL_2");
+  assert.equal(useRes2.success, true);
+  assert.equal(state.players[2].dienHongBuff, 2);
+  while (state.phase === "AWAIT_HARVEST") {
+    const pickerSeat = state.waitingTargetSeat;
+    handleRespondAction(state, pickerSeat, true, state.harvestPool[0].id);
+  }
+  assert.equal(state.phase, "PLAY");
+
+  // P3 uses Slash on P2 -> deals 1 base + 2 Diên Hồng buff = 3 damage!
+  assert.equal(state.players[2].dienHongBuff, 2);
   state.turnSeat = 3;
   state.players[2].hand = [{ id: "P3_SLASH", name: "Trảm", suit: "Heart", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
+  p2.hand = [];
   p2.hp = 4;
   const slashRes = handlePlayCard(state, 3, "P3_SLASH", 2);
   assert.equal(slashRes.success, true);
   // P2 declines to dodge
   const dodgeRes = handleRespondAction(state, 2, false, null);
   assert.equal(dodgeRes.success, true);
-  assert.equal(p2.hp, 2); // Took 2 damage!
+  assert.equal(p2.hp, 1); // Took 1 + 2 = 3 damage!
   assert.equal(state.players[2].dienHongBuff, 0); // Consumed
   console.log("✅ Hero 51: Trần Hoảng (Hội Nghị & Diên Hồng) OK");
 }
@@ -105,14 +159,58 @@ function createTestState(heroIds = ["HERO_51", "HERO_52", "HERO_53", "HERO_54"])
   assert.equal(p2.hp, 1); // Healed to 1 HP!
   assert.equal(p2.hand.length, 0); // Discarded 2 cards
 
-  // Test Trúc Lâm: End of turn with no damage cards in hand -> draws 1
+  // Trúc Lâm Case 1: All 3 conditions met (least hand cards, no damage cards, no weapon/horse even with Armor) -> draw 3
   state.phase = "PLAY";
   state.turnSeat = 2;
+  state.players[0].hand = [{ id: "P1_H1", name: "Đỡ", suit: "Heart", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  state.players[2].hand = [{ id: "P3_H1", name: "Đỡ", suit: "Heart", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  state.players[3].hand = [{ id: "P4_H1", name: "Đỡ", suit: "Heart", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  p2.hp = 3;
+  p2.usedSkills = {};
+  p2.equipments = [{ id: "P2_ARMOR", name: "Bạch Ngân Sư Tử", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }];
   p2.hand = [{ id: "NON_DMG", name: "Đỡ", suit: "Diamond", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
-  state._deck = [{ id: "TL_DRAW", name: "Bánh Chưng", suit: "Heart", rank: 10, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH }];
+  state._deck = [
+    { id: "TL_1", name: "Đỡ 1", suit: "Heart", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "TL_2", name: "Đỡ 2", suit: "Heart", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "TL_3", name: "Bánh Chưng", suit: "Heart", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH }
+  ];
   const endRes = handleEndTurn(state, 2);
   assert.equal(endRes.success, true);
-  assert.equal(p2.hand.some(c => c.id === "TL_DRAW"), true);
+  assert.equal(p2.hand.length, 4); // 1 initial + 3 from Trúc Lâm
+
+  // Trúc Lâm Case 2: Only 2 conditions met (fewest hand + no weapon/horse, HAS a Slash damage card) -> draw 2
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  p2.hp = 4;
+  p2.usedSkills = {};
+  p2.equipments = [];
+  p2.hand = [{ id: "HAS_SLASH", name: "Trảm", suit: "Spade", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
+  state.players[0].hand = [{ id: "P1_A", name: "Đỡ", suit: "Heart", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }, { id: "P1_B", name: "Đỡ", suit: "Heart", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  state._deck = [
+    { id: "TL2_A", name: "Lá A", suit: "Club", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "TL2_B", name: "Lá B", suit: "Club", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "TL2_C", name: "Lá C", suit: "Club", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  const endRes2 = handleEndTurn(state, 2);
+  assert.equal(endRes2.success, true);
+  assert.equal(p2.hand.length, 3); // 1 initial + 2 drawn
+
+  // Trúc Lâm Case 3: Wearing weapon + has damage card + not fewest hand cards -> draw 0
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  p2.usedSkills = {};
+  p2.equipments = [{ id: "P2_WPN", name: "Thanh Long Đao", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON }];
+  p2.hand = [
+    { id: "HAS_DUEL", name: "Huyết Chiến", suit: "Spade", rank: 5, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE },
+    { id: "EXTRA_SAFE", name: "Đỡ", suit: "Heart", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  state.players[0].hand = [];
+  state.players[2].hand = [];
+  state.players[3].hand = [];
+  state._deck = [{ id: "NO_DRAW", name: "Không Rút", suit: "Heart", rank: 1, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
+  const endRes3 = handleEndTurn(state, 2);
+  assert.equal(endRes3.success, true);
+  assert.equal(p2.hand.length, 2);
   console.log("✅ Hero 52: Trần Khâm (Thiền Tâm & Trúc Lâm) OK");
 }
 
