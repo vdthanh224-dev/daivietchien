@@ -274,8 +274,8 @@ export const SKILLS = {
   TRUNG_TIET: {
     id: 'TRUNG_TIET',
     name: 'Trung Tiết',
-    type: 'OPTIONAL',
-    description: 'Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá.'
+    type: 'TRIGGERED',
+    description: 'Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá.'
   },
   CAN_VE: {
     id: 'CAN_VE',

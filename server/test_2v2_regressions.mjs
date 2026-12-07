@@ -2084,24 +2084,24 @@ for (const [subType, name] of [
     handleRespondAction(aiState, 3, false, null);
   }
 
-  // Trung Tiết: Seat 3 bị cận tử -> Đinh Điền rút 3 lá KHÔNG mất Máu; nếu nạn nhân sống sót rút thêm 1 lá
+  // Trung Tiết (Tỏa Định): Seat 3 bị cận tử -> Đinh Điền tự động rút 3 lá KHÔNG mất Máu và KHÔNG dừng hỏi; nếu nạn nhân sống sót rút thêm 1 lá
+  assert.equal(SKILLS.TRUNG_TIET.type, "TRIGGERED");
   assert.equal(
     SKILLS.TRUNG_TIET.description,
-    "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn có thể rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá."
+    "Khi có người vào trạng thái Cận Tử mà không phải bạn, bạn rút 3 lá bài, nếu người Cận Tử sống sót, bạn rút thêm 1 lá."
   );
   state.players[2].hp = 1;
   put(state, 3, card("PEACH_S3", "Bánh Chưng", CARD_SUBTYPES.PEACH));
   const handBeforeTT = state.players[1].hand.length;
+  const ddHp = state.players[1].hp;
   applyDamageToPlayer(state, 3, 1, "Sát thương");
 
-  assert.equal(state.phase, "AWAIT_TRUNG_TIET");
-  assert.equal(state.waitingTargetSeat, 2);
-
-  // Đinh Điền kích hoạt Trung Tiết: KHÔNG mất máu, rút 3 lá
-  const ddHp = state.players[1].hp;
-  handleRespondAction(state, 2, true, null);
-  assert.equal(state.players[1].hp, ddHp, "Trung Tiết mới không được làm Đinh Điền mất 1 Máu");
+  // Không dừng ở AWAIT_TRUNG_TIET; vào thẳng AWAIT_NEAR_DEATH và Đinh Điền đã tự rút 3 lá
+  assert.equal(state.phase, "AWAIT_NEAR_DEATH");
+  assert.equal(state.players[1].hp, ddHp, "Trung Tiết không được làm Đinh Điền mất Máu");
   assert.equal(state.players[1].hand.length, handBeforeTT + 3);
+  assert.equal(state.actionHistory.some((a) => a.type === "TRUNG_TIET_TRIGGERED" && a.casterSeat === 2), true);
+  assert.equal(state.actionHistory.some((a) => a.type === "TRUNG_TIET_PROMPT"), false);
 
   // Seat 3 được cứu sống
   assert.equal(state.phase, "AWAIT_NEAR_DEATH");
@@ -2113,7 +2113,7 @@ for (const [subType, name] of [
   // Nạn nhân sống sót -> Đinh Điền rút thêm 1 lá (tổng cộng +4 lá)
   assert.equal(state.players[1].hand.length, handBeforeTT + 4);
 
-  // Đinh Điền còn 1 HP và đối thủ (HERO_1) cận tử (nạn nhân chết) -> AI vẫn rút 3 lá miễn phí, HP giữ nguyên 1, không nhận thêm lá thứ 4
+  // Đinh Điền còn 1 HP và đối thủ (HERO_1) cận tử (nạn nhân chết) -> tự rút 3 lá miễn phí, HP giữ nguyên 1, không nhận thêm lá thứ 4
   const enemyNdState = initGame("room_tt_enemy", [
     { seat: 1, heroId: "HERO_1", userId: "tt1", generalName: "Cao Lỗ", maxHp: 4 },
     { seat: 2, heroId: "HERO_32", userId: "tt2", generalName: "Đinh Điền", maxHp: 4 },
@@ -2128,9 +2128,8 @@ for (const [subType, name] of [
   const handBeforeTT1Hp = enemyNdState.players[1].hand.length;
   enemyNdState.players[0].hp = 1;
   applyDamageToPlayer(enemyNdState, 1, 1, "Sát thương chí mạng", "NORMAL", false, { attackerSeat: 3 });
-  assert.equal(enemyNdState.phase, "AWAIT_TRUNG_TIET");
-  assert.equal(handleAIReaction(enemyNdState, 2).success, true);
-  assert.equal(enemyNdState.players[1].hp, 1, "Đinh Điền ở 1 Máu kích hoạt Trung Tiết vẫn phải giữ nguyên 1 Máu");
+  assert.equal(enemyNdState.phase, "AWAIT_NEAR_DEATH");
+  assert.equal(enemyNdState.players[1].hp, 1, "Đinh Điền ở 1 Máu tự kích hoạt Trung Tiết vẫn phải giữ nguyên 1 Máu");
   assert.equal(enemyNdState.players[1].hand.length, handBeforeTT1Hp + 3);
   while (enemyNdState.phase === "AWAIT_NEAR_DEATH") {
     handleRespondAction(enemyNdState, enemyNdState.waitingTargetSeat, false, null);
@@ -2150,8 +2149,10 @@ for (const [subType, name] of [
   selfState.phase = "PLAY";
   selfState.players.forEach((p) => { p.hand = []; p.equipments = []; p.judgements = []; p.isAlive = true; p.hp = 4; });
   selfState.players[1].hp = 1;
+  const handBeforeSelfTT = selfState.players[1].hand.length;
   applyDamageToPlayer(selfState, 2, 1, "Tự sát thương");
-  assert.notEqual(selfState.phase, "AWAIT_TRUNG_TIET");
+  assert.equal(selfState.phase, "AWAIT_NEAR_DEATH");
+  assert.equal(selfState.players[1].hand.length, handBeforeSelfTT);
 }
 
 {

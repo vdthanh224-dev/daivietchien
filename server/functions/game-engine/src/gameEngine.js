@@ -5118,9 +5118,7 @@ function resolveNearDeathResume(state) {
         if (pending.type === "TARGET_NEAR_DEATH") {
           const victim = state.players.find((player) => player.seat === pending.targetSeat);
           if (victim && victim.hp <= 0 && victim.isAlive !== false) {
-            if (startTrungKienPrompt(state, victim, pending)
-                || startTrungTietPrompt(state, victim, pending)
-                || startNearDeathRescue(state, victim, pending.attackerSeat, pending.finalDamage, pending.armorEffect, pending.armorChargesRemaining, pending.armorExpired)) {
+            if (enterNearDeathFlow(state, victim, pending)) {
               refreshLastDelta(state);
               return { success: true, state };
             }
@@ -6796,9 +6794,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       applyHichNghiaRevive(state, target);
       return resolveNearDeathResume(state);
     }
-    if (startTrungKienPrompt(state, target, pending)
-        || startTrungTietPrompt(state, target, pending)
-        || startNearDeathRescue(state, target, pending.attackerSeat, pending.finalDamage, pending.armorEffect, pending.armorChargesRemaining, pending.armorExpired)) {
+    if (enterNearDeathFlow(state, target, pending)) {
       refreshLastDelta(state);
       return { success: true, state };
     }
@@ -6807,6 +6803,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     const deathSummary = finalizePlayerDeath(state, target);
     recordAction(state, { type: "PLAYER_DIED", casterSeat: pending.attackerSeat, targetSeat: target.seat, description: `☠️ Không ai cứu viện! <b>${target.generalName}</b> đã tử trận!${deathSummary}` });
     triggerVanThang(state, pending.attackerSeat, target.seat);
+    clearTrungTietVictim(state, target.seat);
     const tranTienRes = triggerTranTien(state, pending.attackerSeat, target.seat);
     if (tranTienRes) return tranTienRes;
     checkGameOver(state);
@@ -6873,53 +6870,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       return { success: true, state };
     }
     state.pendingNearDeath = null;
-    if (startTrungTietPrompt(state, target, pending)
-        || startNearDeathRescue(state, target, pending.attackerSeat, pending.finalDamage, pending.armorEffect, pending.armorChargesRemaining, pending.armorExpired)) {
-      return { success: true, state };
-    }
-    target.hp = 0;
-    state.deathKillerSeat = pending.attackerSeat;
-    const deathSummary = finalizePlayerDeath(state, target);
-    recordAction(state, { type: "PLAYER_DIED", casterSeat: pending.attackerSeat, targetSeat: target.seat, description: `☠️ Không ai cứu viện! <b>${target.generalName}</b> đã tử trận!${deathSummary}` });
-    triggerVanThang(state, pending.attackerSeat, target.seat);
-    const tranTienRes = triggerTranTien(state, pending.attackerSeat, target.seat);
-    if (tranTienRes) return tranTienRes;
-    checkGameOver(state);
-    if (state.status !== "FINISHED") {
-      const uatKhiRes = triggerUatKhiDeath(state, target.seat);
-      if (uatKhiRes) return uatKhiRes;
-      return resolveNearDeathResume(state);
-    }
-    return { success: true, state };
-  }
-
-  if (state.phase === "AWAIT_TRUNG_TIET") {
-    const pending = state.pendingNearDeath;
-    const target = state.players.find((player) => player.seat === pending?.targetSeat);
-    if (!pending || !target || state.trungTietQueue?.[0] !== respondentSeat || !heroHasSkill(respondent, "TRUNG_TIET")) {
-      return { error: "Trung Tiết không còn hiệu lực" };
-    }
-    state.trungTietQueue.shift();
-    if (accepted) {
-      drawCards(state, respondent.seat, 3);
-      state.trungTietHelpers = state.trungTietHelpers || [];
-      state.trungTietHelpers.push({ helperSeat: respondent.seat, victimSeat: target.seat });
-      recordAction(state, {
-        type: "TRUNG_TIET_TRIGGERED",
-        casterSeat: respondent.seat,
-        targetSeat: target.seat,
-        skillActivations: [{ name: "Trung Tiết", seat: respondent.seat }],
-        description: `🛡️ <b>${respondent.generalName}</b> kích hoạt [Trung Tiết], rút 3 lá bài!`
-      });
-    }
-    const nextSeat = state.trungTietQueue[0];
-    if (nextSeat) {
-      state.waitingTargetSeat = nextSeat;
-      state.waitingTimer = 40;
-      state.timerStartAt = Date.now();
-      return { success: true, state };
-    }
-    state.pendingNearDeath = null;
+    triggerTrungTiet(state, target);
     if (startNearDeathRescue(state, target, pending.attackerSeat, pending.finalDamage, pending.armorEffect, pending.armorChargesRemaining, pending.armorExpired)) {
       return { success: true, state };
     }
@@ -6931,7 +6882,6 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     clearTrungTietVictim(state, target.seat);
     const tranTienRes = triggerTranTien(state, pending.attackerSeat, target.seat);
     if (tranTienRes) return tranTienRes;
-    clearTrungTietVictim(state, target.seat);
     checkGameOver(state);
     if (state.status !== "FINISHED") {
       const uatKhiRes = triggerUatKhiDeath(state, target.seat);
@@ -8519,27 +8469,41 @@ function startTrungKienPrompt(state, target, context) {
   return true;
 }
 
-function startTrungTietPrompt(state, target, context) {
-  state.trungTietQueue = state.players
-    .filter((player) => player.seat !== target.seat && isLivingPlayer(player) && heroHasSkill(player, "TRUNG_TIET"))
-    .map((player) => player.seat);
-  if (state.trungTietQueue.length === 0) return false;
-  state.pendingNearDeath = { ...context, targetSeat: target.seat };
-  const helperSeat = state.trungTietQueue[0];
-  const helper = state.players.find((player) => player.seat === helperSeat);
-  state.phase = "AWAIT_TRUNG_TIET";
-  state.waitingTargetSeat = helperSeat;
-  state.waitingReactionType = "TRUNG_TIET";
-  state.waitingTimer = 40;
-  state.timerStartAt = Date.now();
-  recordAction(state, {
-    type: "TRUNG_TIET_PROMPT",
-    casterSeat: helperSeat,
-    targetSeat: target.seat,
-    skillActivations: [{ name: "Trung Tiết", seat: helperSeat }],
-    description: `🛡️ ${helper?.generalName || "Đinh Điền"} có thể kích hoạt [Trung Tiết], rút 3 lá bài (rút thêm 1 lá nếu ${target.generalName} sống sót).`
-  });
+function triggerTrungTiet(state, target) {
+  if (!target) return false;
+  const helpers = state.players.filter(
+    (player) => player.seat !== target.seat && isLivingPlayer(player) && heroHasSkill(player, "TRUNG_TIET")
+  );
+  if (helpers.length === 0) return false;
+  state.trungTietHelpers = state.trungTietHelpers || [];
+  for (const helper of helpers) {
+    drawCards(state, helper.seat, 3);
+    state.trungTietHelpers.push({ helperSeat: helper.seat, victimSeat: target.seat });
+    recordAction(state, {
+      type: "TRUNG_TIET_TRIGGERED",
+      casterSeat: helper.seat,
+      targetSeat: target.seat,
+      skillActivations: [{ name: "Trung Tiết", seat: helper.seat }],
+      description: `🛡️ <b>${helper.generalName}</b> kích hoạt [Trung Tiết], rút 3 lá bài!`
+    });
+  }
   return true;
+}
+
+function enterNearDeathFlow(state, target, context) {
+  if (startTrungKienPrompt(state, target, context)) {
+    return true;
+  }
+  triggerTrungTiet(state, target);
+  return startNearDeathRescue(
+    state,
+    target,
+    context.attackerSeat,
+    context.finalDamage,
+    context.armorEffect,
+    context.armorChargesRemaining,
+    context.armorExpired
+  );
 }
 export function applyHichNghiaRevive(state, target) {
   if (!target) return;
@@ -8840,7 +8804,7 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
     triggerHichNghiaHpLoss(state, targetSeat, options);
   }
 
-  if (["AWAIT_HICH_NGHIA_REVIVE", "AWAIT_NEAR_DEATH", "AWAIT_TRUNG_KIEN", "AWAIT_TRUNG_TIET"].includes(state.phase)) {
+  if (["AWAIT_HICH_NGHIA_REVIVE", "AWAIT_NEAR_DEATH", "AWAIT_TRUNG_KIEN"].includes(state.phase)) {
     if (target.hp <= 0 && target.seat !== state.waitingTargetSeat) {
       state.pendingAfterNearDeath = {
         type: "TARGET_NEAR_DEATH",
@@ -8891,9 +8855,7 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
     // Máu có thể âm khi sát thương lớn hơn máu hiện tại
     // target.hp = 0; // KHÔNG SET VỀ 0 NẾU ÂM! Để dành cho Bánh Chưng cộng dồn
 
-    if (startTrungKienPrompt(state, target, nearDeathContext)
-        || startTrungTietPrompt(state, target, nearDeathContext)
-        || startNearDeathRescue(state, target, attackerSeat, finalDamage, armorEffect, armorChargesRemaining, armorExpired)) {
+    if (enterNearDeathFlow(state, target, nearDeathContext)) {
       return { finalDamage, enteredNearDeath: true, armorEffect, armorChargesRemaining, armorExpired };
     } else {
       // Không còn ai có thể cứu
@@ -10328,10 +10290,6 @@ export function handleAIReaction(state, aiSeat) {
     return handleRespondAction(state, aiSeat, false, null);
   }
 
-  if (state.phase === "AWAIT_TRUNG_TIET" && state.waitingTargetSeat === aiSeat) {
-    return handleRespondAction(state, aiSeat, true, null);
-  }
-
   if (state.phase === "AWAIT_NGHICH_Y" && state.waitingTargetSeat === aiSeat) {
     const active = state.activeCard || {};
     const slashCaster = active.casterSeat || state.turnSeat;
@@ -10720,7 +10678,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
   } else if (["AWAIT_AN_TICH", "AWAIT_OAI_NHUOC", "AWAIT_CHUYEN_CHE_RESPOND", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA",
     "AWAIT_DAN_CAU", "AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_THANG_MOC", "AWAIT_TRUNG_KIEN",
     "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU",
-    "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_TRUNG_TIET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_TRAN_TIEN",
+    "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_TRAN_TIEN",
     "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_NGHICH_Y"].includes(state.phase)) {
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "DISCARD") {
@@ -11864,10 +11822,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
   }
 
   if (norm.includes("trung tiết") || norm.includes("trung tiet")) {
-    if (state.phase === "AWAIT_TRUNG_TIET" && state.waitingTargetSeat === seat && heroHasSkill(player, "TRUNG_TIET")) {
-      return handleRespondAction(state, seat, true, null);
-    }
-    return { error: "Trung Tiết chỉ phát động khi người chơi khác cận tử" };
+    return { error: "Trung Tiết tự kích hoạt khi người chơi khác vào trạng thái Cận Tử" };
   }
 
   if (norm.includes("cận vệ") || norm.includes("can ve")) {

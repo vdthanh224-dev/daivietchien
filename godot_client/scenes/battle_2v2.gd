@@ -6642,7 +6642,7 @@ func _on_card_play_btn_clicked() -> void:
 		NetworkClient.send_respond_action(true, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		card_play_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_TRUNG_TIET", "AWAIT_CAN_VE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_CAN_VE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
 		NetworkClient.send_respond_action(true, "")
 		card_play_btn.disabled = true
 		return
@@ -9063,7 +9063,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		elif server_waiting_seat != my_seat:
 			turn_indicator.text = "🐘 ĐANG CHỜ MỤC TIÊU CHỌN OAI NHƯỢC (%ds)..." % server_waiting_timer
 
-	elif server_phase in ["AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_TRUNG_TIET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_HICH_NGHIA_REVIVE"]:
+	elif server_phase in ["AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_HICH_NGHIA_REVIVE"]:
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
 			card_play_btn.visible = true
@@ -9123,10 +9123,6 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				card_play_btn.text = "🏛️ CHỌN MỤC TIÊU BỎ BÀI"
 				turn_indicator.text = "🏛️ CỘT KINH: CHỌN NGƯỜI CHƠI BỎ BÀI (%ds)" % server_waiting_timer
 				desc_text.text = "🏛️ [Cột Kinh]: Bạn vừa mất máu! Hãy chọn 1 người chơi khác để bắt người đó phải bỏ 1 lá bài trên tay (hoặc bấm [Từ Chối] để bỏ qua)."
-			elif server_phase == "AWAIT_TRUNG_TIET":
-				card_play_btn.text = "🛡️ RÚT 3 LÁ (TRUNG TIẾT)"
-				turn_indicator.text = "🛡️ TRUNG TIẾT: RÚT 3 LÁ BÀI? (%ds)" % server_waiting_timer
-				desc_text.text = "Có người vào trạng thái Cận Tử: rút 3 lá bài (nếu nạn nhân sống sót, bạn rút thêm 1 lá)."
 			elif server_phase == "AWAIT_CAN_VE":
 				card_play_btn.text = "🛡️ RÚT 2 LÁ & ĐỠ THAY"
 				turn_indicator.text = "🛡️ CẬN VỆ: RÚT 2 LÁ & ĐỔI MỤC TIÊU (%ds)" % server_waiting_timer
@@ -13549,28 +13545,12 @@ func _resolve_local_trung_tiet_survived(_victim_seat: int) -> void:
 		_grant_local_trung_tiet_draw(int(h_seat), _victim_seat, 1, true)
 
 func _trigger_local_trung_tiet_before_rescue(victim_seat: int) -> void:
-	var victim_name := str(generals_data.get(victim_seat, {}).get("name", "Ghế %d" % victim_seat))
-	var helper_seats: Array[int] = []
 	for seat in range(1, battle_seat_count + 1):
 		if seat == victim_seat or not generals_data.has(seat):
 			continue
 		var candidate: Dictionary = generals_data[seat]
 		if candidate.get("is_alive", false) and int(candidate.get("hp", 0)) > 0 and _hero_has_skill(candidate, "trung_tiet"):
-			helper_seats.append(seat)
-
-	for helper_seat in helper_seats:
-		if helper_seat == my_seat and not ai_fast_forward_active:
-			var accepted: bool = await _prompt_custom_reaction_async(
-				"🛡️ TRUNG TIẾT (ĐINH ĐIỀN)",
-				"Khi %s vào trạng thái Cận Tử: bạn có thể rút 3 lá bài (nếu người Cận Tử sống sót, rút thêm 1 lá)." % victim_name,
-				"NONE",
-				"BỎ QUA",
-				"🛡️ RÚT 3 LÁ (TRUNG TIẾT)"
-			)
-			if accepted:
-				_grant_local_trung_tiet_draw(helper_seat, victim_seat, 3, false)
-		else:
-			_grant_local_trung_tiet_draw(helper_seat, victim_seat, 3, false)
+			_grant_local_trung_tiet_draw(seat, victim_seat, 3, false)
 	_advance_near_death_rescue()
 
 func _advance_near_death_rescue() -> void:
@@ -15744,7 +15724,7 @@ func _on_end_turn_btn_clicked() -> void:
 	if current_server_phase == "AWAIT_THU_PHAP_DISCARD" and current_waiting_seat == my_seat:
 		desc_text.text = "⚠️ [Thủ Pháp]: Bạn bắt buộc phải chọn 1 lá bài trên tay để bỏ."
 		return
-	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_TRUNG_TIET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
 		_close_muu_dinh_modal()
 		NetworkClient.send_respond_action(false, "")
 		end_turn_btn.disabled = true
