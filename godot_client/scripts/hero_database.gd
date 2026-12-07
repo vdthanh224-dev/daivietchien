@@ -1338,7 +1338,7 @@ func _init_all_heroes() -> void:
 	_add_hero(34, "Phạm Hạp", "Thăng Long", 4, "Bao Lăm", "Mỗi khi có người hồi máu, bạn rút 1 lá cho mỗi máu được hồi.", "res://assets/ui/pham_hap.png", "pham_hap")
 	_add_hero(35, "Lê Hoàn", "Thăng Long", 4, "Phá Tống", "Khi đánh ra lá Trảm, bạn có thể bỏ thêm 1 lá bài ít điểm hơn trên tay để đòn Trảm đó không thể bị đối phương dùng Đỡ triệt tiêu.", "res://assets/ui/le_hoan.png", "le_hoan")
 	_add_hero(36, "Dương Vân Nga", "Thăng Long", 3, "Trao Bào", "Trong Giai đoạn Ra bài, bạn có thể chuyển 1 lá bài trang bị từ tay hoặc vùng trang bị của mình cho người chơi khác, người đó có thể chọn có muốn đeo nó ngay hay không. Sau đó, người đó hồi 1 Máu và bạn được rút 1 lá.", "res://assets/ui/duong_van_nga.png", "duong_van_nga")
-	_add_hero(37, "Lê Long Đĩnh", "Thăng Long", 4, "Bạo Nộ", "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn không phải là một trong những người ít máu nhất, bạn phải tự mất 1 Máu.", "res://assets/ui/le_long_dinh.png", "le_long_dinh")
+	_add_hero(37, "Lê Long Đĩnh", "Thăng Long", 4, "Bạo Nộ", "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá.", "res://assets/ui/le_long_dinh.png", "le_long_dinh")
 	_add_hero(38, "Đào Cam Mộc", "Thăng Long", 3, "Phò Tá", "Trong Giai đoạn Rút bài, bạn có thể cho 1 người chơi khác rút bài, thay vì bản thân. Nếu làm vậy, bạn được rút 1 lá bài.", "res://assets/ui/dao_cam_moc.png", "dao_cam_moc")
 	_add_hero(39, "Lý Công Uẩn", "Thăng Long", 4, "Dời Đô", "Trong Giai đoạn Ra bài, giới hạn 1 lần, bạn có thể bỏ toàn bộ bài trên tay để rút lại số lượng lá bài tương đương +1 lá từ xấp rút. Sau đó, bạn có thể chọn tối đa 4 người, họ được rút 1 lá bài.", "res://assets/ui/ly_cong_uan.png", "ly_cong_uan")
 	_add_hero(40, "Lý Phật Mã", "Thăng Long", 4, "Thân Chinh", "Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó.", "res://assets/ui/ly_phat_ma.png", "ly_phat_ma")
@@ -1586,7 +1586,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 37:
 		skills = [
-			{"id": "bao_no", "name": "Bạo Nộ", "desc": "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn không phải là một trong những người ít máu nhất, bạn phải tự mất 1 Máu."},
+			{"id": "bao_no", "name": "Bạo Nộ", "desc": "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá."},
 			{"id": "trac_lac", "name": "Trác Lạc", "desc": "Khi bạn có <= 2 Máu, mọi lá bài màu Đen trên tay bạn có thể xem như lá Hủ Rượu."},
 			{"id": "ngoa_trieu", "name": "Ngọa Triều", "desc": "Khi bạn ở mức 1 Máu, bạn không thể bị chỉ định bởi các lá Cẩm Nang thông thường không gây sát thương."}
 		]

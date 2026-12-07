@@ -11683,7 +11683,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				_play_smart_card_rays("Nam Quốc Sơn Hà", c_seat, target_int_seats)
 		_animate_showcase_card("Nam Quốc Sơn Hà", str(delta.get("description", "%s kích hoạt [Nam Quốc Sơn Hà] tăng 1 tầm đánh!" % c_name)))
 		AudioManager.play_skill()
-	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW", "BAO_LAM_DRAW"]:
+	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW", "BAO_LAM_DRAW", "BAO_NO_DAMAGE"]:
 		var skill_effect_names = {
 			"OAI_NHUOC_DISCARD": "Oai Nhược",
 			"DUNG_NUOC_TRIGGERED": "Dựng Nước",
@@ -11698,7 +11698,8 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			"CAN_VE_TRIGGERED": "Cận Vệ",
 			"TRUNG_TIET_TRIGGERED": "Trung Tiết",
 			"TRUNG_TIET_BONUS_DRAW": "Trung Tiết",
-			"BAO_LAM_DRAW": "Bao Lăm"
+			"BAO_LAM_DRAW": "Bao Lăm",
+			"BAO_NO_DAMAGE": "Bạo Nộ"
 		}
 		_animate_showcase_card(str(skill_effect_names.get(act_type, "Kỹ năng")), str(delta.get("description", "Kỹ năng được kích hoạt.")))
 	elif act_type in ["DAI_HONG_THUY_HIT", "DAI_HONG_THUY_PASSED", "LIGHTNING_HIT", "LIGHTNING_PASSED", "SUPPLY_SHORTAGE_TRIGGERED", "SUPPLY_SHORTAGE_PASSED", "ACEDIA_TRIGGERED", "ACEDIA_PASSED", "KHIEN_MAY_SUCCESS", "KHIEN_MAY_FAILED", "BAI_COC_BACH_DANG_SAFE", "BAI_COC_BACH_DANG_TRIGGERED"]:
@@ -14578,6 +14579,7 @@ func _start_turn(seat_num: int) -> void:
 	g["used_slash_in_own_turn"] = false
 	g["is_wine_buff_active"] = false
 	g["wine_used_this_turn"] = false
+	g["bao_no_resolved_this_turn"] = false
 	if seat_num == my_seat:
 		is_wine_buff_active = false
 		wine_used_this_turn = false
@@ -15569,6 +15571,13 @@ func _execute_ai_turn(ai_seat: int) -> void:
 		AudioManager.play_card_draw()
 		await _wait_for_ai_card_play()
 
+	if _resolve_local_bao_no_end_turn(ai_seat):
+		while near_death_victim_seat > 0 and not is_game_over and is_inside_tree():
+			await get_tree().process_frame
+		await _wait_for_ai_card_play()
+	if is_game_over or ai_turn_token != turn_generation or ai_turn_watchdog_recovering:
+		return
+
 	# Lập Làng được xử lý sau khi AI đã bỏ đủ bài thừa.
 	if _hero_has_skill(ai_gen, "lap_lang") and not lap_lang_triggered_this_turn:
 		lap_lang_triggered_this_turn = true
@@ -15802,10 +15811,74 @@ func _on_player_turn_timeout() -> void:
 		is_discard_phase = false
 		_finish_player_end_turn()
 
+func _resolve_local_bao_no_end_turn(seat_num: int) -> bool:
+	if is_network_mode or is_game_over or not generals_data.has(seat_num):
+		return false
+	var g: Dictionary = generals_data[seat_num]
+	if not g.get("is_alive", false) or not _hero_has_skill(g, "bao_no"):
+		return false
+	if bool(g.get("bao_no_resolved_this_turn", false)) or local_turn_dealt_damage:
+		return false
+	var max_living_hp := -999999
+	for s in generals_data:
+		var cand: Dictionary = generals_data[s]
+		if cand.get("is_alive", false):
+			max_living_hp = maxi(max_living_hp, int(cand.get("hp", 0)))
+	if int(g.get("hp", 0)) < max_living_hp:
+		return false
+	g["bao_no_resolved_this_turn"] = true
+	g["hp"] = max(0, int(g.get("hp", 0)) - 1)
+	if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+		g["avatar_node"].update_hp(g["hp"], g["max_hp"])
+	for _i in range(2):
+		var drawn_c = _draw_card_from_pile()
+		if drawn_c is Dictionary and not drawn_c.is_empty():
+			if seat_num == my_seat:
+				_add_card_to_player_hand(drawn_c)
+			else:
+				g["hand_cards"].append(drawn_c)
+				g["hand_count"] = g["hand_cards"].size()
+	if seat_num != my_seat:
+		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+			g["avatar_node"].update_hand_count(g["hand_count"])
+		_animate_draw_to_seat(seat_num, 2)
+	_show_hero_skill(seat_num, "Bạo Nộ")
+	var bn_msg := "%s kích hoạt [Bạo Nộ]: không gây sát thương và là một trong những người nhiều máu nhất nên tự mất 1 Máu (%d/%d) và rút 2 lá!" % [
+		str(g.get("name", "Lê Long Đĩnh")),
+		int(g.get("hp", 0)),
+		int(g.get("max_hp", 4))
+	]
+	_animate_showcase_card("Bạo Nộ", bn_msg)
+	_add_log("🔥 [BẠO NỘ] %s" % bn_msg)
+	AudioManager.play_voice("Bạo Nộ")
+	AudioManager.play_skill()
+	_trigger_hich_nghia_on_hp_loss(seat_num)
+	if int(g.get("hp", 0)) <= 0:
+		if _hero_has_skill(g, "hich_nghia"):
+			g["hp"] = 4
+			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+				g["avatar_node"].update_hp(4, g["max_hp"])
+			g["hich_nghia_lost"] = true
+			g["permanent_hand_limit"] = 4
+			_add_log("✨ [HỊCH NGHĨA] %s máu về 0, kích hoạt hồi phục lên 4 Máu và mất kỹ năng này! Giới hạn trữ bài vĩnh viễn là 4." % g["name"])
+			_check_victory_condition()
+		else:
+			near_death_attacker_seat = seat_num
+			_prompt_near_death_check(seat_num)
+	else:
+		_check_victory_condition()
+	return true
+
 func _finish_player_end_turn(send_network_end_turn: bool = true) -> void:
+	var end_turn_gen := turn_generation
 	if not is_network_mode and generals_data.has(my_seat):
 		var local_player = generals_data[my_seat]
 		local_player["suc_soi_turns_remaining"] = max(0, int(local_player.get("suc_soi_turns_remaining", 0)) - 1)
+		if _resolve_local_bao_no_end_turn(my_seat):
+			while near_death_victim_seat > 0 and not is_game_over and is_inside_tree():
+				await get_tree().process_frame
+			if turn_generation != end_turn_gen or is_game_over:
+				return
 		if _hero_has_skill(local_player, "lap_lang") and not lap_lang_triggered_this_turn:
 			lap_lang_triggered_this_turn = true
 			var draw_count = local_turn_damage_dealt_amount if local_turn_damage_dealt_amount > 0 else 2
@@ -15852,7 +15925,6 @@ func _finish_player_end_turn(send_network_end_turn: bool = true) -> void:
 		_broadcast_player_battle_action("END_TURN", "", 0)
 	_add_log("⌛ Bạn đã kết thúc lượt của mình.")
 	if not is_network_mode:
-		var end_turn_gen := turn_generation
 		var pd_player: Dictionary = generals_data.get(my_seat, {})
 		if not is_game_over and not pd_player.is_empty() and _hero_has_skill(pd_player, "phong_duyen") and int(pd_player.get("hp", 0)) < int(pd_player.get("max_hp", 4)):
 			await _resolve_local_phong_duyen(my_seat)

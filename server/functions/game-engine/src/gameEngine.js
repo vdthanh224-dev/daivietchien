@@ -5173,6 +5173,17 @@ function resolveNearDeathResume(state) {
         if (pending.type === "NGHIA_TU_RESUME") {
           return resumeNghiaTuDamage(state, pending.pending, 1);
         }
+        if (pending.type === "BAO_NO_RESUME") {
+          const resumePlayer = state.players.find((player) => player.seat === pending.casterSeat);
+          if (state.status !== "FINISHED" && resumePlayer && isLivingPlayer(resumePlayer)) {
+            return finishTurnEndSkills(state, resumePlayer);
+          }
+          if (state.status !== "FINISHED") {
+            return advanceTurn(state);
+          }
+          refreshLastDelta(state);
+          return { success: true, state };
+        }
     }
 
     // Náº¿u Ä‘ang dá»Ÿ dang AOE (MÆ°a TÃªn / BÃ£i Cá»c), tiáº¿p tá»¥c há»i náº¡n nhÃ¢n káº¿ tiáº¿p
@@ -9053,6 +9064,11 @@ export function handleEndTurn(state, casterSeat) {
     return { success: true, state };
   }
 
+  if (isPlayPhase && tryResolveBaoNoEndTurn(state, caster)) {
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
+
   // Lập Làng và Xưng Đế rút sau khi đã bỏ bài. Các lá được nhận sau cùng không bị tính
   // vào giới hạn bài trên tay của lượt vừa kết thúc.
   triggerLapLang(state, caster);
@@ -9250,31 +9266,84 @@ export function handleDiscardCards(state, seat, cardIds) {
     return { success: true, state };
   }
 
-  if (heroHasSkill(p, "BAO_NO") && !state.turnDamageDealt) {
-    const living = state.players.filter(isLivingPlayer);
-    const minHp = Math.min(...living.map(cand => cand.hp));
-    if (p.hp > minHp) {
-      applyDamageToPlayer(state, p.seat, 1, "Bạo Nộ", "NORMAL", false, {
-        attackerSeat: p.seat,
-        skipTurnDamageCredit: true
-      });
-      recordAction(state, {
-        type: "BAO_NO_DAMAGE",
-        casterSeat: p.seat,
-        skillActivations: [{ name: "Bạo Nộ", seat: p.seat }],
-        description: `🔥 ${p.generalName} kích hoạt [Bạo Nộ]: không gây sát thương và không phải ít máu nhất nên tự mất 1 Máu (${p.hp}/${p.maxHp}).`
-      });
-      if (p.hp <= 0) {
-        checkGameOver(state);
-        if (state.status === "FINISHED") return { success: true, state };
-      }
-    }
-  }
-
   return finishTurnEndSkills(state, p);
 }
 
+function tryResolveBaoNoEndTurn(state, p) {
+  if (!p || !isLivingPlayer(p) || !heroHasSkill(p, "BAO_NO")) return false;
+  if (p.usedSkills?.BaoNoResolved || state.turnDamageDealt) return false;
+  const living = state.players.filter(isLivingPlayer);
+  if (living.length === 0) return false;
+  const maxHp = Math.max(...living.map((cand) => cand.hp));
+  if (p.hp < maxHp) return false;
+
+  p.usedSkills = p.usedSkills || {};
+  p.usedSkills.BaoNoResolved = true;
+
+  p.hp -= 1;
+  if (p.isAlive !== false && state.status !== "FINISHED") {
+    drawCards(state, p.seat, 2, true);
+  }
+  recordAction(state, {
+    type: "BAO_NO_DAMAGE",
+    casterSeat: p.seat,
+    skillActivations: [{ name: "Bạo Nộ", seat: p.seat }],
+    description: `🔥 <b>${p.generalName}</b> kích hoạt [Bạo Nộ]: không gây sát thương và là một trong những người nhiều máu nhất nên tự mất 1 Máu (${p.hp}/${p.maxHp})${p.isAlive !== false ? " và rút 2 lá bài" : ""}!`
+  });
+
+  triggerHichNghiaHpLoss(state, p.seat);
+  if (state.status === "FINISHED") return true;
+
+  if (p.hp <= 0) {
+    if (state.phase !== "PLAY") {
+      state.pendingAfterNearDeath = {
+        type: "TARGET_NEAR_DEATH",
+        targetSeat: p.seat,
+        attackerSeat: 0,
+        finalDamage: 1
+      };
+      return true;
+    }
+    if (enterNearDeathFlow(state, p, { attackerSeat: 0, finalDamage: 1 })) {
+      state.pendingAfterNearDeath = { type: "BAO_NO_RESUME", casterSeat: p.seat };
+      return true;
+    }
+    p.hp = 0;
+    const deathSummary = finalizePlayerDeath(state, p);
+    recordAction(state, {
+      type: "PLAYER_DIED",
+      casterSeat: 0,
+      targetSeat: p.seat,
+      description: `☠️ <b>${p.generalName}</b> đã tử trận sau khi kích hoạt [Bạo Nộ]!${deathSummary}`
+    });
+    triggerVanThang(state, 0, p.seat);
+    clearTrungTietVictim(state, p.seat);
+    const tranTienRes = triggerTranTien(state, 0, p.seat);
+    if (tranTienRes) return true;
+    checkGameOver(state);
+    if (state.status !== "FINISHED") {
+      const uatKhiRes = triggerUatKhiDeath(state, p.seat);
+      if (uatKhiRes) return true;
+      advanceTurn(state);
+      return true;
+    }
+    return true;
+  }
+
+  if (state.phase !== "PLAY") {
+    if (!state.pendingAfterNearDeath) {
+      state.pendingAfterNearDeath = { type: "BAO_NO_RESUME", casterSeat: p.seat };
+    }
+    return true;
+  }
+  return false;
+}
+
 export function finishTurnEndSkills(state, p) {
+  if (tryResolveBaoNoEndTurn(state, p)) {
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
   const seat = p.seat;
   p.thaiBinhBuff = 0;
   p.extraSlashLimit = 0;

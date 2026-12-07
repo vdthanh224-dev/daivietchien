@@ -2465,21 +2465,90 @@ for (const [subType, name] of [
 
 {
   // Hero 37: Lê Long Đĩnh - Bạo Nộ & Ngọa Triều
+  assert.equal(
+    SKILLS.BAO_NO.description,
+    "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá."
+  );
   const state = freshState();
   state.players[0].heroId = "HERO_37"; // Lê Long Đĩnh (seat 1)
   state.players[1].heroId = "HERO_1";  // seat 2
 
-  // Bạo Nộ: uống nhiều Rượu, sát thương cộng dồn
-  put(state, 1, card("WINE_1", "Rượu", CARD_SUBTYPES.WINE));
-  put(state, 1, card("WINE_2", "Rượu", CARD_SUBTYPES.WINE));
+  // Bạo Nộ: uống nhiều Rượu, sát thương cộng dồn; đã gây sát thương thì cuối lượt KHÔNG kích hoạt
+  put(state, 1, card("WINE_1", "Hủ Rượu", CARD_SUBTYPES.WINE));
+  put(state, 1, card("WINE_2", "Hủ Rượu", CARD_SUBTYPES.WINE));
   put(state, 1, card("SLASH_LLD", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL));
   handlePlayCard(state, 1, "WINE_1", 1);
   handlePlayCard(state, 1, "WINE_2", 1);
   assert.equal(state.players[0].wineBonusDamage, 2);
   handlePlayCard(state, 1, "SLASH_LLD", 2);
   assert.equal(state.activeCard.damage, 3); // 1 gốc + 2 rượu
-  handleRespondAction(state, 2, false, null); // không đỡ -> mất 3 máu
+  handleRespondAction(state, 2, false, null); // không đỡ -> mất 3 máu (còn 1 HP)
   assert.equal(state.players[1].hp, 1);
+  assert.equal(state.turnDamageDealt, true);
+  const lldHandAfterSlash = state.players[0].hand.length;
+  handleEndTurn(state, 1);
+  assert.equal(state.players[0].hp, 4, "Đã gây sát thương trong lượt nên Bạo Nộ không tự mất máu");
+  assert.equal(state.players[0].hand.length, lldHandAfterSlash);
+
+  // Bạo Nộ cuối lượt (chưa gây sát thương): nhiều máu nhất -> tự mất 1 Máu và rút 2 lá (kể cả khi đang mang Áo Bào và không cần qua pha DISCARD)
+  const baoNoHigh = freshState();
+  baoNoHigh.players[0].heroId = "HERO_37";
+  baoNoHigh.players[0].hp = 4;
+  baoNoHigh.players[0].equipments = [card("ARMOR_BN", "Áo Bào Hoàng Tộc", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT)];
+  baoNoHigh.players[1].hp = 4; // hòa nhiều máu nhất
+  baoNoHigh.players[2].hp = 3;
+  baoNoHigh.players[3].hp = 2;
+  put(baoNoHigh, 1, card("BN_KEEP_1", "Bài Giữ 1", CARD_SUBTYPES.ATTACK_NORMAL));
+  handleEndTurn(baoNoHigh, 1);
+  assert.equal(baoNoHigh.players[0].hp, 3, "Bạo Nộ khi hòa nhiều máu nhất phải tự mất 1 Máu (không bị Giáp chặn)");
+  assert.equal(baoNoHigh.players[0].hand.length, 3, "Bạo Nộ phải cho rút thêm 2 lá bài");
+  assert.equal(baoNoHigh.turnSeat, 2);
+
+  // Tất cả cùng 3 Máu (vừa ít nhất vừa nhiều nhất) -> VẪN phải kích hoạt tự mất 1 Máu và rút 2 lá
+  const baoNoAllTied = freshState();
+  baoNoAllTied.players[0].heroId = "HERO_37";
+  baoNoAllTied.players.forEach((p) => { p.hp = 3; });
+  handleEndTurn(baoNoAllTied, 1);
+  assert.equal(baoNoAllTied.players[0].hp, 2);
+  assert.equal(baoNoAllTied.players[0].hand.length, 2);
+
+  // Không phải nhiều máu nhất ([3, 4, 1, 1] -> seat 1 là 3 < max 4) -> KHÔNG kích hoạt dù không phải ít máu nhất
+  const baoNoMid = freshState();
+  baoNoMid.players[0].heroId = "HERO_37";
+  baoNoMid.players[0].hp = 3;
+  baoNoMid.players[1].hp = 4;
+  baoNoMid.players[2].hp = 1;
+  baoNoMid.players[3].hp = 1;
+  handleEndTurn(baoNoMid, 1);
+  assert.equal(baoNoMid.players[0].hp, 3, "Không phải nhiều máu nhất thì Bạo Nộ không được kích hoạt");
+  assert.equal(baoNoMid.players[0].hand.length, 0);
+
+  // Qua pha DISCARD (nhiều bài thừa) rồi vẫn phải mất 1 Máu và rút 2 lá sau khi bỏ bài
+  const baoNoDiscard = freshState();
+  baoNoDiscard.players[0].heroId = "HERO_37";
+  baoNoDiscard.players[0].hp = 4;
+  baoNoDiscard.players.slice(1).forEach((p) => { p.hp = 2; });
+  for (let i = 0; i < 5; i++) put(baoNoDiscard, 1, card(`BN_EX_${i}`, `Lá ${i}`, CARD_SUBTYPES.ATTACK_NORMAL));
+  handleEndTurn(baoNoDiscard, 1);
+  assert.equal(baoNoDiscard.phase, "DISCARD");
+  handleDiscardCards(baoNoDiscard, 1, ["BN_EX_0"]);
+  assert.equal(baoNoDiscard.players[0].hp, 3);
+  assert.equal(baoNoDiscard.players[0].hand.length, 6, "Sau khi bỏ còn 4 lá, rút thêm 2 lá Bạo Nộ thành 6 lá");
+
+  // Trường hợp cùng 1 Máu (nhiều máu nhất là 1) -> tự mất 1 Máu (vào Cận Tử), rút 2 lá và sau khi tự cứu chuyển lượt bình thường
+  const baoNo1Hp = freshState();
+  baoNo1Hp.players[0].heroId = "HERO_37";
+  baoNo1Hp.players.forEach((p) => { p.hp = 1; });
+  put(baoNo1Hp, 1, card("BN_PEACH_1HP", "Bánh Chưng", CARD_SUBTYPES.PEACH));
+  handleEndTurn(baoNo1Hp, 1);
+  assert.equal(baoNo1Hp.phase, "AWAIT_NEAR_DEATH");
+  assert.equal(baoNo1Hp.players[0].hand.length, 3, "Mất 1 Máu xuống 0 nhưng vẫn phải rút 2 lá (+1 Bánh Chưng gốc = 3)");
+  while (baoNo1Hp.phase === "AWAIT_NEAR_DEATH" && baoNo1Hp.waitingTargetSeat !== 1) {
+    handleRespondAction(baoNo1Hp, baoNo1Hp.waitingTargetSeat, false, null);
+  }
+  handleRespondAction(baoNo1Hp, 1, true, "BN_PEACH_1HP");
+  assert.equal(baoNo1Hp.players[0].hp, 1);
+  assert.equal(baoNo1Hp.turnSeat, 2, "Sau khi tự cứu thoát Cận Tử cuối lượt phải chuyển sang ghế tiếp theo");
 
   // Ngọa Triều: khi còn 1 máu, miễn nhiễm cẩm nang không sát thương
   state.players[0].hp = 1;

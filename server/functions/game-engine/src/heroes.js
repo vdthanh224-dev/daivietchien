@@ -341,7 +341,7 @@ export const SKILLS = {
     id: 'BAO_NO',
     name: 'Bạo Nộ',
     type: 'ACTIVE',
-    description: 'Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn không phải là một trong những người ít máu nhất, bạn phải tự mất 1 Máu.'
+    description: 'Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá.'
   },
   NGOA_TRIEU: {
     id: 'NGOA_TRIEU',
