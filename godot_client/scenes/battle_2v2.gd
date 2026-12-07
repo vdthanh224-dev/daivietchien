@@ -9116,9 +9116,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				desc_text.text = "Sau khi dùng Cẩm Nang thứ hai trong lượt, chọn 1 lá trên tay để bỏ rồi chọn Rút 1 lá hoặc Dùng lại cẩm nang vừa dùng."
 				_update_action_btn()
 			elif server_phase == "AWAIT_TRU_QUAN":
-				card_play_btn.text = "👑 GIẢM 1 MÁU RÚT 2 LÁ"
-				turn_indicator.text = "👑 TRỮ QUÂN: RÚT THÊM 2 LÁ? (%ds)" % server_waiting_timer
-				desc_text.text = "Tự giảm 1 Máu để được rút thêm 2 lá bài ở đầu giai đoạn rút bài."
+				card_play_btn.text = "👑 GIẢM 1 MÁU RÚT 3 LÁ"
+				turn_indicator.text = "👑 TRỮ QUÂN: RÚT THÊM 3 LÁ? (%ds)" % server_waiting_timer
+				desc_text.text = "Tự giảm 1 Máu để được rút thêm 3 lá bài ở đầu giai đoạn rút bài."
 			elif server_phase == "AWAIT_COT_KINH_TARGET":
 				card_play_btn.text = "🏛️ CHỌN MỤC TIÊU BỎ BÀI"
 				turn_indicator.text = "🏛️ CỘT KINH: CHỌN NGƯỜI CHƠI BỎ BÀI (%ds)" % server_waiting_timer

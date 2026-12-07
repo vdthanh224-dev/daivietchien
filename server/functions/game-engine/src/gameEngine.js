@@ -7042,12 +7042,12 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     if (accepted) {
       respondent.hp -= 1;
       triggerHichNghiaHpLoss(state, respondent.seat);
-      turnStart.drawCount = (Number(turnStart.drawCount) || 2) + 2;
+      turnStart.drawCount = (Number(turnStart.drawCount) || 2) + 3;
       recordAction(state, {
         type: "TRU_QUAN_TRIGGERED",
         casterSeat: respondent.seat,
         skillActivations: [{ name: "Trữ Quân", seat: respondent.seat }],
-        description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trữ Quân], tự giảm 1 Máu (${respondent.hp}/${respondent.maxHp}) để được rút thêm 2 lá bài.`
+        description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trữ Quân], tự giảm 1 Máu (${respondent.hp}/${respondent.maxHp}) để được rút thêm 3 lá bài.`
       });
       if (respondent.hp <= 0) {
         if (startNearDeathRescue(state, respondent, 0, 1)) return { success: true, state };
@@ -9615,7 +9615,7 @@ export function continueTurnStart(state) {
       type: "TRU_QUAN_PROMPT",
       casterSeat: player.seat,
       skillActivations: [{ name: "Trữ Quân", seat: player.seat }],
-      description: `👑 ${player.generalName} có thể tự giảm 1 Máu để được rút thêm 2 lá bài.`
+      description: `👑 ${player.generalName} có thể tự giảm 1 Máu để được rút thêm 3 lá bài.`
     });
     return { success: true, state };
   }

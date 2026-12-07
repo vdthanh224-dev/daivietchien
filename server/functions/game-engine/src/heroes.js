@@ -263,7 +263,7 @@ export const SKILLS = {
     id: 'TRU_QUAN',
     name: 'Trữ Quân',
     type: 'OPTIONAL',
-    description: 'Đầu Giai đoạn Rút bài, bạn có thể tự giảm 1 Máu để được rút thêm 2 lá bài.'
+    description: 'Đầu Giai đoạn Rút bài, bạn có thể tự giảm 1 Máu để được rút thêm 3 lá bài.'
   },
   COT_KINH: {
     id: 'COT_KINH',

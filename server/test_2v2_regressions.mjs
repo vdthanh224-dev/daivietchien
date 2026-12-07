@@ -1980,9 +1980,9 @@ for (const [subType, name] of [
   handleRespondAction(state, 2, true, null, "HAND:0");
   assert.equal(state.players[1].hand.length, 0);
 
-  // Hoàn tất Cột Kinh -> tiếp tục rút bài Trữ Quân (2 cơ bản + 2 thêm = 4 lá)
+  // Hoàn tất Cột Kinh -> tiếp tục rút bài Trữ Quân (2 cơ bản + 3 thêm = 5 lá)
   assert.equal(state.phase, "PLAY");
-  assert.equal(state.players[0].hand.length, 4);
+  assert.equal(state.players[0].hand.length, 5);
 }
 
 {
