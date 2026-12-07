@@ -351,6 +351,64 @@ console.log("=== Testing Heroes 29-40 Skills ===");
   console.log("✅ Thân Chinh (Lý Phật Mã - Trảm lần 2) OK");
 }
 
+// 8b. Test Thân Chinh (Lý Phật Mã - HERO_40): Bất kỳ lá bài nào trên tay dùng như Trảm thường + phản ứng Huyết Chiến / Giặc Tới
+{
+  const state = initGame("test-tc-lpm-convert", [
+    { seat: 1, heroId: "HERO_40" },
+    { seat: 2, heroId: "HERO_1" },
+    { seat: 3, heroId: "HERO_2" },
+    { seat: 4, heroId: "HERO_3" }
+  ]);
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  const p1 = state.players[0];
+  const p2 = state.players[1];
+  p1.hand = [
+    { id: "scroll_tc", name: "Hủ Rượu", suit: "Heart", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.WINE },
+    { id: "dodge_tc", name: "Đỡ", suit: "Diamond", rank: 4, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+  ];
+  p1.equipments = [
+    { id: "eq_tc", name: "Áo Bào Hoàng Tộc", suit: "Spade", rank: 2, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }
+  ];
+  p2.hp = 4;
+  p2.hand = [];
+
+  // Equipped card must NOT be allowed for Thân Chinh (only hand cards)
+  const eqRes = handleUseSkill(state, 1, "Thân Chinh", 2, "eq_tc");
+  assert.ok(eqRes.error, "Equipped card must not be usable as Slash via Thân Chinh");
+
+  // Play non-Slash hand card via Thân Chinh skill -> NORMAL Slash
+  const wineAsSlash = handleUseSkill(state, 1, "Thân Chinh", 2, "scroll_tc");
+  assert.ok(wineAsSlash.success, `Expected Thân Chinh conversion to succeed, got ${wineAsSlash.error}`);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  assert.equal(state.activeCard.damageElement, "NORMAL", "Converted Slash via Thân Chinh is NORMAL element");
+  const resp = handleRespondAction(state, 2, false);
+  assert.ok(resp.success);
+  assert.equal(p2.hp, 3);
+  assert.equal(p1.extraSlashLimit, 1, "Converted Slash damage also grants Thân Chinh bonus Slash");
+
+  // Direct Đỡ card on hand via handlePlayCard also works as NORMAL Slash
+  const dodgeAsSlash = handlePlayCard(state, 1, "dodge_tc", 2);
+  assert.ok(dodgeAsSlash.success, "Playing Đỡ directly as Lý Phật Mã should convert via Thân Chinh");
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  handleRespondAction(state, 2, false);
+  assert.equal(p2.hp, 2);
+
+  // Duel reaction with non-Slash hand card
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  for (const p of state.players) p.hand = [];
+  p1.hand = [{ id: "eq_hand_tc", name: "Vườn Không Nhà Trống", suit: "Club", rank: 6, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.DISMANTLE }];
+  p2.hand = [{ id: "duel_p2", name: "Huyết Chiến", suit: "Spade", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }];
+  const dPlay = handlePlayCard(state, 2, "duel_p2", 1);
+  assert.ok(dPlay.success);
+  assert.equal(state.phase, "AWAIT_DUEL");
+  const dResp = handleRespondAction(state, 1, true, "eq_hand_tc");
+  assert.ok(dResp.success, "Lý Phật Mã can answer Duel using any hand card via Thân Chinh");
+  assert.equal(state.waitingTargetSeat, 2);
+  console.log("✅ Thân Chinh (Lý Phật Mã - mọi lá trên tay như Trảm thường) OK");
+}
+
 // 9. Test Trác Lạc (Lê Long Đĩnh - HERO_37)
 {
   const state = initGame("test-tl-lld", [

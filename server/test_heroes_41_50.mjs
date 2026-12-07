@@ -300,18 +300,28 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(heroHasSkill(p1, "THO_BINH"), true);
   assert.equal(heroHasSkill(p1, "SON_CHIEN"), true);
 
-  // Sơn Chiến: horse card as Fire Slash
-  p1.hand = [{ id: "HORSE_1", name: "Chiến Mã Xích Thố", suit: "Heart", rank: 5, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.OFFENSIVE_HORSE, distMod: -1 }];
+  // Sơn Chiến: any Equipment card (weapon/armor/horse, hand OR equipped) as Fire Slash
+  p1.hand = [
+    { id: "WEAPON_HAND", name: "Kiếm Thuận Thiên", suit: "Heart", rank: 5, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON, range: 2 },
+    { id: "ARMOR_HAND", name: "Giáp Đồng Sơn Vi", suit: "Spade", rank: 6, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }
+  ];
+  p1.equipments = [
+    { id: "EQUIPPED_HORSE", name: "Voi Chiến Đại Việt", suit: "Diamond", rank: 8, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.DEFENSIVE_HORSE, distMod: 1 },
+    { id: "EQUIPPED_DUEL_ARMOR", name: "Khiên Mây Bện", suit: "Club", rank: 4, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.ARMOR }
+  ];
   state.players[1].hand = [
-    { id: "DODGE_LOW", name: "Đỡ", suit: "Diamond", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
-    { id: "DODGE_HIGH", name: "Đỡ", suit: "Diamond", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
+    { id: "DODGE_ZERO", name: "Đỡ", suit: "Diamond", rank: 0, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DODGE_LOW", name: "Đỡ", suit: "Diamond", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DODGE_HIGH", name: "Đỡ", suit: "Diamond", rank: 6, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }
   ];
   state.phase = "PLAY";
   state.turnSeat = 1;
 
-  const playRes = handlePlayCard(state, 1, "HORSE_1", 2);
-  assert.equal(playRes.success, true);
+  // Hand Weapon as Fire Slash
+  const playRes = handlePlayCard(state, 1, "WEAPON_HAND", 2);
+  assert.equal(playRes.success, true, `Expected hand weapon Fire Slash, got ${playRes.error}`);
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  assert.equal(state.activeCard.damageElement, "FIRE");
   assert.equal(state.activeCard.thoBinhActive, true);
 
   // Check skill activations and action log description for Thổ Binh notification
@@ -319,15 +329,44 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.ok(lastAct.skillActivations.some(s => s.name === "Thổ Binh"));
   assert.match(lastAct.description, /Thổ Binh/);
 
-  // Thổ Binh: Distance <= 2, Dodge rank 2..7 is rejected with helpful notification message
+  // Thổ Binh: Distance <= 2, Dodge rank 0..5 is rejected
+  const dodgeZeroRes = handleRespondAction(state, 2, true, "DODGE_ZERO");
+  assert.equal(dodgeZeroRes.error !== undefined, true, "Rank 0 Dodge must be blocked by Thổ Binh");
+  assert.match(dodgeZeroRes.error, /Thổ Binh/);
+
   const dodgeLowRes = handleRespondAction(state, 2, true, "DODGE_LOW");
-  assert.equal(dodgeLowRes.error !== undefined, true);
+  assert.equal(dodgeLowRes.error !== undefined, true, "Rank 5 Dodge must be blocked by Thổ Binh");
   assert.match(dodgeLowRes.error, /Thổ Binh/);
 
-  // Dodge rank 9 is accepted
+  // Dodge rank 6 is accepted
   const dodgeHighRes = handleRespondAction(state, 2, true, "DODGE_HIGH");
-  assert.equal(dodgeHighRes.success, true);
-  console.log("✅ Hero 44: Tông Đản (Thổ Binh & Sơn Chiến) OK");
+  assert.equal(dodgeHighRes.success, true, "Rank 6 Dodge must be allowed against Thổ Binh");
+
+  // Equipped Equipment card via Sơn Chiến skill as Fire Slash (even after clearing hand)
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.slashesUsedThisTurn = 0;
+  p1.hand = [];
+  const equippedSlashRes = handleUseSkill(state, 1, "Sơn Chiến", 2, "EQUIPPED_HORSE");
+  assert.equal(equippedSlashRes.success, true, `Expected equipped Sơn Chiến Slash to succeed, got ${equippedSlashRes.error}`);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  assert.equal(state.activeCard.damageElement, "FIRE");
+  assert.equal(p1.equipments.some(c => c.id === "EQUIPPED_HORSE"), false, "Used equipped card must be removed from equipments");
+  handleRespondAction(state, 2, false);
+
+  // Duel reaction using equipped Equipment via Sơn Chiến
+  state.phase = "PLAY";
+  state.turnSeat = 2;
+  for (const p of state.players) {
+    if (p.seat !== 1 && p.seat !== 2) p.hand = [];
+  }
+  state.players[1].hand = [{ id: "DUEL_VS_TD", name: "Huyết Chiến", suit: "Spade", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }];
+  handlePlayCard(state, 2, "DUEL_VS_TD", 1);
+  assert.equal(state.phase, "AWAIT_DUEL");
+  const duelEquipRes = handleRespondAction(state, 1, true, "EQUIPPED_DUEL_ARMOR");
+  assert.equal(duelEquipRes.success, true, "Sơn Chiến can use equipped card as Slash in Huyết Chiến");
+  assert.equal(p1.equipments.length, 0);
+  console.log("✅ Hero 44: Tông Đản (Thổ Binh 0->5 & Sơn Chiến Trang Bị tay/đeo) OK");
 }
 
 // -------------------------------------------------------------
@@ -339,15 +378,15 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(heroHasSkill(p2, "DONG_PHUC"), true);
   assert.equal(heroHasSkill(p2, "PHO_VUONG"), true);
 
-  // Động Phục: taking damage from scroll card -> draw 2
+  // Case 1: Động Phục on Scroll damage with NO Basic card in the 2 drawn cards -> draw 2 + 1 bonus = 3
   for (const p of state.players) p.hand = [];
   p2.hp = 4;
   p2.hand = [];
   state._deck = [
-    { id: "DP_DRAW_1", name: "Trảm", suit: "Spade", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
-    { id: "DP_DRAW_2", name: "Trảm", suit: "Spade", rank: 3, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }
+    { id: "DP_EXTRA_3", name: "Đỡ", suit: "Heart", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE },
+    { id: "DP_SCROLL_2", name: "Huyết Chiến", suit: "Spade", rank: 3, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE },
+    { id: "DP_EQ_1", name: "Kiếm Thuận Thiên", suit: "Spade", rank: 2, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON, range: 2 }
   ];
-  // P1 plays Huyết Chiến / Duel on P2
   state.players[0].hand = [{ id: "DUEL_1", name: "Huyết Chiến", suit: "Spade", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }];
   state.phase = "PLAY";
   state.turnSeat = 1;
@@ -355,21 +394,37 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(duelRes.success, true);
   assert.equal(state.phase, "AWAIT_DUEL");
 
-  // P2 declines duel slash -> takes 1 damage from scroll
   const respRes = handleRespondAction(state, 2, false, null);
   assert.equal(respRes.success, true);
   assert.equal(p2.hp, 3);
-  assert.equal(p2.hand.length, 2); // Drew 2 from Động Phục!
+  assert.equal(p2.hand.length, 3, "No Basic card in first 2 drawn cards -> draw 1 extra card (total 3)");
+
+  // Case 2: Động Phục on SLASH damage when a Basic card IS among the 2 drawn cards -> draw 2 only
+  p2.hand = [];
+  state._deck = [
+    { id: "DP_UNUSED", name: "Vườn Không Nhà Trống", suit: "Club", rank: 4, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.DISMANTLE },
+    { id: "DP_MIX_2", name: "Kiếm Thuận Thiên", suit: "Heart", rank: 6, category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON, range: 2 },
+    { id: "DP_MIX_1", name: "Trảm", suit: "Spade", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }
+  ];
+  state.phase = "PLAY";
+  state.turnSeat = 1;
+  state.slashesUsedThisTurn = 0;
+  state.players[0].hand = [{ id: "SLASH_DP", name: "Trảm", suit: "Spade", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
+  const sPlay = handlePlayCard(state, 1, "SLASH_DP", 2);
+  assert.equal(sPlay.success, true);
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
+  const sPass = handleRespondAction(state, 2, false, null);
+  assert.equal(sPass.success, true);
+  assert.equal(p2.hp, 2);
+  assert.equal(p2.hand.length, 2, "Slash damage also triggers Động Phục; Basic card present so draw 2 only");
 
   // Phò Vương: when equip count is highest
   p2.equipments = [
     { id: "EQ1", name: "Vũ khí", subType: CARD_SUBTYPES.WEAPON },
     { id: "EQ2", name: "Áo giáp", subType: CARD_SUBTYPES.ARMOR }
   ];
-  // Distance from P1 to P2 with Phò Vương defensive horse (+1)
-  // Distance from P2 to P1 with Phò Vương offensive horse (-1)
   assert.equal(heroHasSkill(p2, "PHO_VUONG"), true);
-  console.log("✅ Hero 45: Thân Cảnh Phúc (Động Phục & Phò Vương) OK");
+  console.log("✅ Hero 45: Thân Cảnh Phúc (Động Phục mọi sát thương 2+1 & Phò Vương) OK");
 }
 
 // -------------------------------------------------------------
@@ -778,7 +833,30 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(p1.hp, 4); // Not damaged
   assert.equal(p1.hand.length, 0); // Card was discarded
 
-  console.log("✅ Hero 47: Lý Thường Kiệt (Tiến Thoái & Nam Quốc Sơn Hà) OK");
+  // Nam Quốc Sơn Hà on non-Slash damage (Huyết Chiến / Duel)
+  const nqState = createTestState(["HERO_47", "HERO_1", "HERO_3", "HERO_4"]);
+  const np1 = nqState.players[0];
+  nqState.phase = "PLAY";
+  nqState.turnSeat = 1;
+  for (const p of nqState.players) p.hand = [];
+  np1.namQuocSonHaRangeBuff = 0;
+  nqState.players[2].namQuocSonHaRangeBuff = 0;
+  np1.hand = [{ id: "DUEL_NQSH", name: "Huyết Chiến", suit: "Spade", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }];
+  nqState.players[1].hp = 3;
+  const duelNq = handlePlayCard(nqState, 1, "DUEL_NQSH", 2);
+  assert.equal(duelNq.success, true);
+  assert.equal(nqState.phase, "AWAIT_DUEL");
+  const duelLoss = handleRespondAction(nqState, 2, false, null);
+  assert.equal(duelLoss.success, true);
+  assert.equal(nqState.players[1].hp, 2);
+  assert.equal(nqState.phase, "AWAIT_NAM_QUOC_SON_HA", "Non-Slash damage by Lý Thường Kiệt must trigger Nam Quốc Sơn Hà");
+  const nqAfterDuel = handleRespondAction(nqState, 1, true, "1,3");
+  assert.equal(nqAfterDuel.success, true);
+  assert.equal(nqState.phase, "PLAY");
+  assert.equal(np1.namQuocSonHaRangeBuff >= 1, true);
+  assert.equal(nqState.players[2].namQuocSonHaRangeBuff >= 1, true);
+
+  console.log("✅ Hero 47: Lý Thường Kiệt (Tiến Thoái & Nam Quốc Sơn Hà mọi sát thương) OK");
 }
 
 // -------------------------------------------------------------

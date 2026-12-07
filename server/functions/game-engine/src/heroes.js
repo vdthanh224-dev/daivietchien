@@ -377,7 +377,31 @@ export const SKILLS = {
     id: 'THAN_CHINH_LY_PHAT_MA',
     name: 'Thân Chinh',
     type: 'TRIGGERED',
-    description: 'Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó.'
+    description: 'Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó. Và bạn có thể dùng bất cứ lá gì trên tay như lá Trảm thường.'
+  },
+  THO_BINH: {
+    id: 'THO_BINH',
+    name: 'Thổ Binh',
+    type: 'PASSIVE',
+    description: 'Khi tấn công mục tiêu ở Khoảng cách <=2, đòn Trảm của bạn không thể bị vô hiệu hóa bởi các lá Đỡ có giá trị từ 0->5.'
+  },
+  SON_CHIEN: {
+    id: 'SON_CHIEN',
+    name: 'Sơn Chiến',
+    type: 'ACTIVE',
+    description: 'Bạn có thể sử dụng bất cứ lá Trang Bị nào như Trảm Hỏa.'
+  },
+  DONG_PHUC: {
+    id: 'DONG_PHUC',
+    name: 'Động Phục',
+    type: 'TRIGGERED',
+    description: 'Mỗi khi bạn chịu sát thương, bạn rút 2 lá bài, nếu không có lá cơ bản trong đó, bạn rút thêm 1 lá.'
+  },
+  NAM_QUOC_SON_HA: {
+    id: 'NAM_QUOC_SON_HA',
+    name: 'Nam Quốc Sơn Hà',
+    type: 'OPTIONAL',
+    description: 'Khi bạn gây sát thương, bạn có thể chọn tùy ý số lượng người, họ tăng 1 tầm đánh trong vòng 1 lượt.'
   },
   PHAT_CHAM: {
     id: 'PHAT_CHAM',

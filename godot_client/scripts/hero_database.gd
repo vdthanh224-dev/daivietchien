@@ -1341,12 +1341,12 @@ func _init_all_heroes() -> void:
 	_add_hero(37, "Lê Long Đĩnh", "Thăng Long", 4, "Bạo Nộ", "Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá.", "res://assets/ui/le_long_dinh.png", "le_long_dinh")
 	_add_hero(38, "Đào Cam Mộc", "Thăng Long", 3, "Phò Tá", "Trong Giai đoạn Rút bài, bạn có thể cho 1 người chơi khác rút bài, thay vì bản thân. Nếu làm vậy, bạn được rút 1 lá bài.", "res://assets/ui/dao_cam_moc.png", "dao_cam_moc")
 	_add_hero(39, "Lý Công Uẩn", "Thăng Long", 4, "Dời Đô", "Trong Giai đoạn Ra bài, giới hạn 1 lần, bạn có thể bỏ toàn bộ bài trên tay để rút lại số lượng lá bài tương đương +1 lá từ xấp rút. Sau đó, bạn có thể chọn tối đa 4 người, họ được rút 1 lá bài.", "res://assets/ui/ly_cong_uan.png", "ly_cong_uan")
-	_add_hero(40, "Lý Phật Mã", "Thăng Long", 4, "Thân Chinh", "Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó.", "res://assets/ui/ly_phat_ma.png", "ly_phat_ma")
+	_add_hero(40, "Lý Phật Mã", "Thăng Long", 4, "Thân Chinh", "Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó. Và bạn có thể dùng bất cứ lá gì trên tay như lá Trảm thường.", "res://assets/ui/ly_phat_ma.png", "ly_phat_ma")
 	_add_hero(41, "Lý Nhật Tôn", "Thăng Long", 4, "Đại Việt", "Đầu lượt, bạn chọn 1 màu bài; trong lượt đó, mỗi khi bạn đánh ra 1 lá bài có màu đã chọn, bạn lập tức được rút 1 lá bài.", "res://assets/ui/ly_nhat_ton.png", "ly_nhat_ton")
 	_add_hero(42, "Lý Đạo Thành", "Thăng Long", 3, "Can Gián", "Khi bất kỳ người chơi nào bị đặt Cẩm Nang Trì Hoãn, bạn có thể bỏ 1 lá bài màu Đỏ trên tay để hủy bỏ hoàn toàn lá Cẩm Nang đó.", "res://assets/ui/ly_dao_thanh.png", "ly_dao_thanh")
 	_add_hero(43, "Ỷ Lan", "Thăng Long", 3, "Nhiếp Chính", "Giai đoạn Rút bài, số lá rút của bạn +1. Trong lượt, bạn có thể tặng 1 lá bài trên tay cho người khác.", "res://assets/ui/y_lan.png", "y_lan")
-	_add_hero(44, "Tông Đản", "Thăng Long", 4, "Thổ Binh", "Khi tấn công mục tiêu ở Khoảng cách <=2, đòn Trảm của bạn không thể bị vô hiệu hóa bởi các lá Đỡ có giá trị từ 1->5.", "res://assets/ui/tong_dan.png", "tong_dan")
-	_add_hero(45, "Thân Cảnh Phúc", "Thăng Long", 4, "Động Phục", "Mỗi khi bạn chịu sát thương từ các lá Cẩm Nang, bạn lập tức được rút 2 lá bài.", "res://assets/ui/than_canh_phuc.png", "than_canh_phuc")
+	_add_hero(44, "Tông Đản", "Thăng Long", 4, "Thổ Binh", "Khi tấn công mục tiêu ở Khoảng cách <=2, đòn Trảm của bạn không thể bị vô hiệu hóa bởi các lá Đỡ có giá trị từ 0->5.", "res://assets/ui/tong_dan.png", "tong_dan")
+	_add_hero(45, "Thân Cảnh Phúc", "Thăng Long", 4, "Động Phục", "Mỗi khi bạn chịu sát thương, bạn rút 2 lá bài, nếu không có lá cơ bản trong đó, bạn rút thêm 1 lá.", "res://assets/ui/than_canh_phuc.png", "than_canh_phuc")
 	_add_hero(46, "Tô Hiến Thành", "Thăng Long", 3, "Thiết Diện", "Bạn miễn nhiễm hoàn toàn với Vườn Không Nhà Trống và Đột Kích Trộm Lương.", "res://assets/ui/to_hien_thanh.png", "to_hien_thanh")
 	_add_hero(47, "Lý Thường Kiệt", "Thăng Long", 4, "Tiến Thoái", "Bạn có thể sử dụng lá Trảm như lá Đỡ, và sử dụng lá Đỡ như lá Trảm.", "res://assets/ui/ly_thuong_kiet.png", "ly_thuong_kiet")
 	_add_hero(48, "Trần Cảnh", "Đông A", 4, "Khai Sáng", "Mỗi khi bạn lắp một lá bài Vũ Khí hoặc Áo Giáp vào vùng trang bị của mình, bạn được hồi ngay 1 Máu.", "res://assets/ui/tran_canh.png", "tran_canh")
@@ -1602,7 +1602,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 40:
 		skills = [
-			{"id": "than_chinh_ly_phat_ma", "name": "Thân Chinh", "desc": "Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó."},
+			{"id": "than_chinh_ly_phat_ma", "name": "Thân Chinh", "desc": "Khi bạn lần đầu dùng Trảm gây sát thương thành công cho mục tiêu trong lượt, bạn được quyền đánh thêm 1 lá Trảm nữa trong lượt đó. Và bạn có thể dùng bất cứ lá gì trên tay như lá Trảm thường."},
 			{"id": "phat_cham", "name": "Phạt Chăm", "desc": "Một lần mỗi lượt, nếu bạn gây ít nhất 2 sát thương trong giai đoạn ra bài, bạn được hồi 1 Máu."}
 		]
 	elif id == 41:
@@ -1622,12 +1622,12 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 44:
 		skills = [
-			{"id": "tho_binh", "name": "Thổ Binh", "desc": "Khi tấn công mục tiêu ở Khoảng cách <=2, đòn Trảm của bạn không thể bị vô hiệu hóa bởi các lá Đỡ có giá trị từ 1->5."},
-			{"id": "son_chien", "name": "Sơn Chiến", "desc": "Bạn có thể dùng lá Chiến Mã trên tay như một lá Trảm Hỏa."}
+			{"id": "tho_binh", "name": "Thổ Binh", "desc": "Khi tấn công mục tiêu ở Khoảng cách <=2, đòn Trảm của bạn không thể bị vô hiệu hóa bởi các lá Đỡ có giá trị từ 0->5."},
+			{"id": "son_chien", "name": "Sơn Chiến", "desc": "Bạn có thể sử dụng bất cứ lá Trang Bị nào như Trảm Hỏa."}
 		]
 	elif id == 45:
 		skills = [
-			{"id": "dong_phuc", "name": "Động Phục", "desc": "Mỗi khi bạn chịu sát thương từ các lá Cẩm Nang, rút 2 lá bài."},
+			{"id": "dong_phuc", "name": "Động Phục", "desc": "Mỗi khi bạn chịu sát thương, bạn rút 2 lá bài, nếu không có lá cơ bản trong đó, bạn rút thêm 1 lá."},
 			{"id": "pho_vuong", "name": "Phò Vương", "desc": "Bạn xem như đang mang ngựa (+) và (-) khi số lượng trang bị của bạn là một trong những người nhiều nhất bàn."}
 		]
 	elif id == 46:
@@ -1639,7 +1639,7 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 	elif id == 47:
 		skills = [
 			{"id": "tien_thoai", "name": "Tiến Thoái", "desc": "Bạn có thể sử dụng lá Trảm như lá Đỡ, và sử dụng lá Đỡ như lá Trảm."},
-			{"id": "nam_quoc_son_ha", "name": "Nam Quốc Sơn Hà", "desc": "Khi bạn Trảm gây sát thương, bạn có thể chọn tùy ý số lượng người, họ tăng 1 tầm đánh trong vòng 1 lượt."}
+			{"id": "nam_quoc_son_ha", "name": "Nam Quốc Sơn Hà", "desc": "Khi bạn gây sát thương, bạn có thể chọn tùy ý số lượng người, họ tăng 1 tầm đánh trong vòng 1 lượt."}
 		]
 	elif id == 48:
 		skills = [

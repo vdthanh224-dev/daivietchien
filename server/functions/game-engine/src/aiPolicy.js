@@ -95,25 +95,32 @@ export function buildAiTurnPlans(state, ai, rules) {
       }
     }
     if (canSlashWith(card) && slashAllowed) {
+      const convertedAsThanChinh = !isSlash(card) && heroHasSkill(ai, 'THAN_CHINH_LY_PHAT_MA');
+      const convertedAsSonChien = !isSlash(card) && heroHasSkill(ai, 'SON_CHIEN') && card.category === C.EQUIPMENT;
+      const slashExtra = convertedAsSonChien
+        ? { sonChienConvert: true }
+        : (convertedAsThanChinh ? { thanChinhConvert: true } : {});
       for (const target of slashTargets(card)) {
-        const fire = card.subType === S.ATTACK_FIRE;
+        const fire = card.subType === S.ATTACK_FIRE || convertedAsSonChien;
         const elemental = fire || card.subType === S.ATTACK_WATER;
         const normalBlocked = (target.equipments || []).some((e) => e.name === 'Giáp Tây Sơn') && ['Spade', 'Club'].includes(card.suit)
-          && !(ai.equipments || []).some((e) => e.name?.includes('Thuận Thiên'));
+          && !(ai.equipments || []).some((e) => e.name?.includes('Thuận Thiên')) && !fire;
         if (normalBlocked) continue;
         const damage = 1 + (ai.isWineBuffActive ? 1 : 0) + (Number(ai.dienHongBuff) || 0);
         let score = attackScore(target, damage);
+        if (convertedAsThanChinh) score -= keep(card) * 0.85;
+        else if (convertedAsSonChien) score -= keep(card) * 0.55;
         if (elemental && target.isChained) {
           score += state.players.filter((p) => p.hp > 0 && p.isChained && p.seat !== target.seat)
             .reduce((total, p) => total + (friends.includes(p) ? -(p.hp <= damage ? 1000 : 90) : 60), 0);
         }
         if (heroHasSkill(ai, 'DUNG_NU') && target.hp > ai.hp) score += 18;
         if (heroHasSkill(ai, 'CHIEN_TUONG') && card.suit === 'Spade') score += 15;
-        play(card, target, score);
+        play(card, target, score, slashExtra);
         if (heroHasSkill(ai, 'PHA_TONG')) {
           const cost = spare.find((c) => c.id !== card.id && Number(c.rank) < Number(card.rank));
           if (cost && (target.hp <= damage || target.hand.length >= 2)) {
-            play(card, target, score + 32 - keep(cost) / 2, { phaTongCardId: cost.id });
+            play(card, target, score + 32 - keep(cost) / 2, { ...slashExtra, phaTongCardId: cost.id });
           }
         }
       }
@@ -204,6 +211,15 @@ export function buildAiTurnPlans(state, ai, rules) {
     if (heroHasSkill(ai, 'HUNG_SUC') && !used.HungSuc && distance(ai, enemy) <= 1) {
       const cost = [...hand, ...(ai.equipments || [])].filter((c) => c.subType === S.WEAPON).sort((a, b) => aiEquipmentValue(ai, a) - aiEquipmentValue(ai, b))[0];
       if (cost) skill('Hùng Sức', enemy, cost, attack + 15);
+    }
+    if (heroHasSkill(ai, 'SON_CHIEN') && slashAllowed && (ai.equipments || []).length > 0) {
+      for (const eq of ai.equipments) {
+        if (eq.category === C.EQUIPMENT && validTarget({ ...eq, category: C.BASIC, subType: S.ATTACK_FIRE }, enemy)) {
+          const dmg = 1 + (ai.isWineBuffActive ? 1 : 0) + (Number(ai.dienHongBuff) || 0);
+          const scScore = attackScore(enemy, dmg) - aiEquipmentValue(ai, eq);
+          if (scScore > 0) play(eq, enemy, scScore, { sonChienConvert: true });
+        }
+      }
     }
     if (heroHasSkill(ai, 'THUY_CHIEN') && !enemy.judgements?.some((c) => c.subType === S.BAI_COC_BACH_DANG)) {
       const cost = spare.find((c) => ['Diamond', 'Club'].includes(c.suit));
