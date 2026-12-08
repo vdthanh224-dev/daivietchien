@@ -197,6 +197,156 @@ function areTeammatesInState(state, leftSeat, rightSeat) {
   return areTeammates(leftSeat, rightSeat);
 }
 
+function hasThuongTuong(player) {
+  return heroHasSkill(player, "THUONG_TUONG")
+    && (player.equipments || []).some(card => card.subType === CARD_SUBTYPES.OFFENSIVE_HORSE)
+    && (player.equipments || []).some(card => card.subType === CARD_SUBTYPES.DEFENSIVE_HORSE);
+}
+
+// Scan the owner's zones at action boundaries and before checking the discard limit.
+const camLacActions = new WeakMap();
+const camLacCards = player => [...player.hand, ...player.equipments, ...player.judgements];
+function settleCamLac(state) {
+  const context = camLacActions.get(state);
+  if (!context || context.settling) return;
+  context.settling = true;
+  try {
+    for (const owner of context.owners) {
+      const { player } = owner;
+      if (!isLivingPlayer(player)) continue;
+      const retained = new Set(camLacCards(player).map(card => card.id));
+      const yellow = new Set(owner.cards.filter(card => cardColor(card.suit) === "YELLOW" && !retained.has(card.id)).map(card => card.id));
+      for (const used of context.used) {
+        if (used.seat === player.seat && cardColor(used.card.suit) === "YELLOW") yellow.add(used.card.id);
+      }
+      for (const id of yellow) {
+        const first = drawCards(state, player.seat, 1);
+        const extra = first[0]?.category === CARD_CATEGORIES.EQUIPMENT ? drawCards(state, player.seat, 1) : [];
+        recordAction(state, { type: "CAM_LAC_DRAW", casterSeat: player.seat, draws: first.length + extra.length,
+          skillActivations: [{ name: "Cam Lạc", seat: player.seat }],
+          description: `${player.generalName} rút ${first.length + extra.length} lá nhờ Cam Lạc.` });
+      }
+      owner.cards = camLacCards(player);
+    }
+    context.used.length = 0;
+  } finally {
+    context.settling = false;
+  }
+}
+
+function withCamLac(state, action) {
+  if (!state) return action();
+  if (camLacActions.has(state)) {
+    settleCamLac(state);
+    const result = action();
+    settleCamLac(state);
+    return result;
+  }
+  const owners = (state.players || []).filter(player => isLivingPlayer(player) && heroHasSkill(player, "CAM_LAC"));
+  if (!owners.length) return action();
+  camLacActions.set(state, { owners: owners.map(player => ({ player, cards: camLacCards(player) })), used: [] });
+  try {
+    const result = action();
+    settleCamLac(state);
+    return result;
+  } finally {
+    camLacActions.delete(state);
+  }
+}
+
+function setSkillSelection(state, chooserSeat, targetSeat, effectType, options, remainingCount = 1) {
+  state.targetCardSelection = {
+    selectionId: `${effectType}:${chooserSeat}:${targetSeat}:${state.version}:${remainingCount}`,
+    chooserSeat, targetSeat, effectType, operation: "CHOOSE",
+    cardId: effectType, cardName: effectType, remainingCount, options
+  };
+  state.phase = "AWAIT_TARGET_CARD";
+  state.waitingTargetSeat = chooserSeat;
+  state.waitingReactionType = "TARGET_CARD";
+  state.waitingTimer = 40;
+  state.timerStartAt = Date.now();
+  refreshLastDelta(state);
+  return { success: true, state };
+}
+
+function startNextHichTuongPrompt(state) {
+  const pending = state.hichTuongPending;
+  while (pending.seats.length) {
+    const player = state.players.find(candidate => candidate.seat === pending.seats[0]);
+    const options = isLivingPlayer(player) ? player.hand.flatMap((card, index) => isSlash(card)
+      ? [{ token: `HAND:${index}`, zone: "HAND", card, label: "BỎ TRẢM" }] : []) : [];
+    if (options.length) {
+      options.push({ token: "HICH_DONE", zone: "CHOICE", label: "Kết thúc góp Trảm" });
+      return setSkillSelection(state, player.seat, player.seat, "HICH_TUONG", options, pending.total + 1);
+    }
+    pending.seats.shift();
+  }
+  const caster = state.players.find(player => player.seat === pending.casterSeat);
+  drawCards(state, pending.casterSeat, pending.total);
+  for (const [seat, count] of Object.entries(pending.rewards)) drawCards(state, Number(seat), count);
+  state.hichTuongPending = null;
+  state.targetCardSelection = null;
+  resetWaitingState(state);
+  recordAction(state, {
+    type: "HICH_TUONG_RESOLVED", casterSeat: pending.casterSeat,
+    skillActivations: [{ name: "Hịch Tướng", seat: pending.casterSeat }],
+    description: `⚔️ ${caster.generalName} nhận ${pending.total} lá từ [Hịch Tướng]. Người khác rút thêm 1 lá cho mỗi Trảm thuộc tính chính họ bỏ.`
+  });
+  return { success: true, state };
+}
+
+function startBonTocReturn(state, casterSeat, recipientSeat, remaining = 3) {
+  const caster = state.players.find(player => player.seat === casterSeat);
+  const recipient = state.players.find(player => player.seat === recipientSeat);
+  if (caster.hand.length <= remaining) {
+    recipient.hand.push(...caster.hand.splice(0));
+    remaining = 0;
+  }
+  if (!remaining) {
+    state.bonTocPending = null;
+    state.targetCardSelection = null;
+    resetWaitingState(state);
+    return { success: true, state };
+  }
+  state.bonTocPending = { casterSeat, recipientSeat, remaining };
+  return setSkillSelection(state, casterSeat, casterSeat, "BON_TOC_RETURN",
+    caster.hand.map((card, index) => ({ token: `HAND:${index}`, zone: "HAND", card, label: "TRẢ BÀI" })), remaining);
+}
+
+function startNextBaoQuocPrompt(state, resume) {
+  const pending = state.baoQuocPending;
+  const continuation = pending?.resume || resume;
+  while (state.baoQuocQueue?.length) {
+    const event = state.baoQuocQueue.shift();
+    const owner = state.players.find(player => player.seat === event.ownerSeat);
+    const targets = state.players.filter(isLivingPlayer);
+    if (!owner || !targets.length || (owner.seat !== event.victimSeat && !isLivingPlayer(owner))) continue;
+    state.baoQuocPending = { ...event, resume: continuation, activeCard: pending?.activeCard || state.activeCard };
+    return setSkillSelection(state, owner.seat, owner.seat, "BAO_QUOC",
+      targets.map(player => ({ token: `GENERAL:${player.seat}`, zone: "GENERAL", label: player.generalName, targetSeat: player.seat })));
+  }
+  return null;
+}
+
+function resumeAfterBaoQuoc(state, pending) {
+  state.targetCardSelection = null;
+  state.baoQuocPending = null;
+  state.activeCard = pending.activeCard;
+  state.phase = "PLAY";
+  state.waitingTargetSeat = 0;
+  const next = startNextBaoQuocPrompt(state, pending.resume);
+  if (next) return next;
+  const resume = pending.resume || {};
+  const tranTien = triggerTranTien(state, resume.killerSeat || 0, resume.victimSeat || 0, resume);
+  if (tranTien) return tranTien;
+  checkGameOver(state);
+  if (state.status === "FINISHED") return { success: true, state };
+  const uatKhi = triggerUatKhiDeath(state, resume.victimSeat || 0, resume);
+  if (uatKhi) return uatKhi;
+  if (resume.turnEnd) return advanceTurn(state);
+  return resolveNearDeathResume(state);
+}
+
 function isSucSoiActive(player) {
   return Number(player?.sucSoiTurnsRemaining) > 0;
 }
@@ -514,7 +664,7 @@ export function hydrateGameState(rawState, roomId = "") {
       ui: state.targetCardSelection.ui && typeof state.targetCardSelection.ui === "object"
         ? { ...state.targetCardSelection.ui }
         : null,
-      operation: ["STEAL", "RETURN", "MOVE", "COLOR"].includes(state.targetCardSelection.operation)
+      operation: ["STEAL", "RETURN", "MOVE", "COLOR", "CHOOSE"].includes(state.targetCardSelection.operation)
         ? state.targetCardSelection.operation : "DESTROY",
       effectType: String(state.targetCardSelection.effectType || "TARGET_CARD"),
       cardId: String(state.targetCardSelection.cardId || ""),
@@ -1043,6 +1193,11 @@ export function drawCards(state, seat, count = 2, allowDying = false) {
       }
       p.hand.push(card);
       drawn.push(card);
+      const context = camLacActions.get(state);
+      if (context && !context.settling && cardColor(card.suit) === "YELLOW") {
+        const owner = context.owners.find(owner => owner.player === p);
+        if (owner && !owner.cards.some(held => held.id === card.id)) owner.cards.push(card);
+      }
     }
   }
   state.deckCount = state._deck.length;
@@ -1715,6 +1870,27 @@ function startNextNamQuocSonHaPrompt(state) {
 }
 
 function startPendingDamageSkillPrompt(state) {
+  while (state.thanChinhQueue?.length) {
+    const pending = state.thanChinhQueue.shift();
+    const caster = state.players.find(p => p.seat === pending.casterSeat);
+    const target = state.players.find(p => p.seat === pending.targetSeat);
+    if (!isLivingPlayer(caster) || !isLivingPlayer(target)) continue;
+    if (!target.hand.length) {
+      applyDamageToPlayer(state, target.seat, 1, "Thân Chinh", "NORMAL", false, { attackerSeat: caster.seat, skipThanChinh: true });
+      if (state.phase !== "PLAY") return true;
+      continue;
+    }
+    state.pendingThanChinhLeHoan = pending;
+    state.phase = "AWAIT_THAN_CHINH_LE_HOAN";
+    state.waitingTargetSeat = target.seat;
+    state.waitingReactionType = "THAN_CHINH_CHOICE";
+    state.waitingTimer = 40;
+    state.timerStartAt = Date.now();
+    recordAction(state, { type: "THAN_CHINH_LE_HOAN_PROMPT", casterSeat: caster.seat, targetSeat: target.seat,
+      skillActivations: [{ name: "Thân Chinh", seat: caster.seat }],
+      description: `${target.generalName} chọn giao 1 lá trên tay cho ${caster.generalName} hoặc chịu thêm 1 sát thương.` });
+    return true;
+  }
   return startNextKhoiBinhPrompt(state) || startNextHuynhTruongPrompt(state) || startNextCotKinhPrompt(state) || startNextNhiepChinhPrompt(state) || startNextNamQuocSonHaPrompt(state);
 }
 
@@ -2108,7 +2284,8 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     || (heroHasSkill(caster, "TRAN_NAM")
       && slashCard.subType === CARD_SUBTYPES.ATTACK_NORMAL
       && ["BLACK", "YELLOW"].includes(cardColor(slashCard.suit)));
-  if (isPhaTong || isTienPhongUnavoidable || isTranNamUnavoidable) {
+  const isThuongTuong = hasThuongTuong(caster);
+  if (isPhaTong || isTienPhongUnavoidable || isTranNamUnavoidable || isThuongTuong) {
     state.activeCard = {
       ...(options.inheritedActiveCard || {}),
       cardId: slashCard.id,
@@ -2132,7 +2309,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       dodgesUsed: 0,
       liemDaoEligible: !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target })
     };
-    const skillName = isPhaTong ? "Phá Tống" : (isTienPhongUnavoidable ? "Tiên Phong" : "Trấn Nam");
+    const skillName = isPhaTong ? "Phá Tống" : (isTienPhongUnavoidable ? "Tiên Phong" : (isThuongTuong ? "Thượng Tướng" : "Trấn Nam"));
     const desc = isPhaTong
       ? `⚔️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)} không thể Đỡ nhờ [Phá Tống] nhắm vào <b>${target.generalName}</b>!`
       : (isTienPhongUnavoidable
@@ -2145,7 +2322,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       cardId: slashCard.id,
       cardName: slashCard.name,
       skillActivations: [{ name: skillName, seat: casterSeat }],
-      description: desc
+      description: isThuongTuong ? `⚔️ ${caster.generalName} có đủ Ngựa Công và Ngựa Thủ, Trảm không thể Đỡ nhờ [Thượng Tướng].` : desc
     });
     return resolveSlashDamageAfterDefense(state, targetSeat);
   }
@@ -2429,6 +2606,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       (c.id === cardId || String(c.id) === String(cardId) || c.name === cardId) && c.category === CARD_CATEGORIES.EQUIPMENT
     );
   }
+  if (cardIndex < 0 && payload?.useSkill === "VAN_DON" && heroHasSkill(caster, "VAN_DON")) equipIndex = (caster.equipments || []).findIndex(card => card.id === cardId && card.category === CARD_CATEGORIES.EQUIPMENT);
   let card = null;
   if (cardIndex >= 0 || equipIndex >= 0) {
       card = cardIndex >= 0 ? caster.hand[cardIndex] : caster.equipments[equipIndex];
@@ -2464,15 +2642,15 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
             tienThoaiConvert: { from: "Đỡ", to: "Trảm" }
           };
       }
-      if (equipIndex < 0 && heroHasSkill(caster, "VAN_DON") && card.category === CARD_CATEGORIES.EQUIPMENT && targetSeat && targetSeat !== casterSeat) {
-          card = { ...card, name: "Cắt Đường Lương", category: CARD_CATEGORIES.DELAYED_SCROLL, subType: CARD_SUBTYPES.SUPPLY_SHORTAGE, desc: "Cắt Đường Lương: Phán xét Vàng thì bỏ qua Rút bài" };
+      if (heroHasSkill(caster, "VAN_DON") && card.category === CARD_CATEGORIES.EQUIPMENT && targetSeat && targetSeat !== casterSeat && (equipIndex < 0 || payload?.useSkill === "VAN_DON")) {
+          if ((Number(caster.usedSkills?.VanDonThisTurn) || 0) >= 2) return { error: "Vân Đồn chỉ dùng 2 lần mỗi lượt" };
+          card = { ...card, name: "Cắt Đường Lương", category: CARD_CATEGORIES.DELAYED_SCROLL, subType: CARD_SUBTYPES.SUPPLY_SHORTAGE, vanDonConvert: true, desc: "Cắt Đường Lương: Phán xét khác màu vàng thì bỏ qua Rút bài" };
       }
-      if (equipIndex < 0 && heroHasSkill(caster, "PHUC_KICH") && !caster.usedSkills?.PhucKichUsed && isBlackCardSuit(card.suit) && targetSeat && targetSeat !== casterSeat && card.subType !== CARD_SUBTYPES.DISMANTLE) {
-          caster.usedSkills = caster.usedSkills || {};
-          caster.usedSkills.PhucKichUsed = true;
-          card = { ...card, name: "Đột Kích Trộm Lương", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.DISMANTLE, desc: "Đột Kích: Hủy 1 lá của đối phương" };
+      if (payload?.useSkill === "PHUC_KICH") {
+          if (equipIndex >= 0 || !heroHasSkill(caster, "PHUC_KICH") || caster.usedSkills?.PhucKichUsed || cardColor(card.suit) !== "BLACK") return { error: "Phục Kích cần 1 lá đen trên tay và chỉ dùng được 1 lần mỗi lượt" };
+          card = { ...card, name: "Đột Kích Trộm Lương", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.SNATCH, phucKichConvert: true };
       }
-      if (heroHasSkill(caster, "THAU_THUY") && isSlash(card)) {
+      if (heroHasSkill(caster, "THAU_THUY") && isSlash(card) && payload?.thauThuyConvert !== false) {
           card = { ...card, name: "Trảm Thủy", subType: CARD_SUBTYPES.ATTACK_WATER, element: "WATER" };
       }
       if (equipIndex < 0 && heroHasSkill(caster, "COC_NGAM") && cardColor(card.suit) === "BLACK") {
@@ -2537,32 +2715,18 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     });
     return { success: true, state, blocked: true };
   }  if (targetValidation) return targetValidation;
-  if (isSlash(selectedCard) && (payload?.vanKiepTargetSeat || (Array.isArray(payload?.targetSeats) && payload.targetSeats.length === 2))) {
-    const secondTarget = Number(payload?.vanKiepTargetSeat || payload.targetSeats[1]);
-    if (heroHasSkill(caster, "VAN_KIEP") && getEquippedWeapon(caster) && secondTarget && secondTarget !== targetSeat && secondTarget !== casterSeat) {
-      const p2 = state.players.find(p => p.seat === secondTarget && isLivingPlayer(p));
-      if (p2 && hasWeaponRange(state, casterSeat, secondTarget)) {
-        selectedCard.vanKiepTargets = [secondTarget];
-        selectedCard.lienChauTargets = [secondTarget];
-        selectedCard.isVanKiep = true;
-        recordAction(state, {
-          type: "VAN_KIEP_TRIGGERED",
-          casterSeat,
-          targetSeat: secondTarget,
-          skillActivations: [{ name: "Vạn Kiếp", seat: casterSeat }],
-          description: `⚔️ <b>${caster.generalName}</b> kích hoạt [Vạn Kiếp], Trảm thêm <b>${p2.generalName}</b>!`
-        });
-      }
+  if (isSlash(selectedCard) && !payload?.lienChauCardId && (payload?.vanKiepTargetSeat != null || payload?.targetSeats?.length > 1)) {
+    const targets = payload.targetSeats;
+    const secondTarget = Number(payload.vanKiepTargetSeat ?? targets?.[1]);
+    if (!heroHasSkill(caster, "VAN_KIEP") || !getEquippedWeapon(caster)
+        || (targets?.length && (!Array.isArray(targets) || targets.length !== 2 || Number(targets[0]) !== Number(targetSeat) || Number(targets[1]) !== secondTarget))
+        || secondTarget === Number(targetSeat) || validateTarget(state, casterSeat, secondTarget, selectedCard)) {
+      return { error: "Vạn Kiếp cần vũ khí và hai mục tiêu Trảm khác nhau trong tầm" };
     }
+    selectedCard.lienChauTargets = [secondTarget];
+    selectedCard.isVanKiep = true;
   }
-  if (isSlash(selectedCard) && heroHasSkill(caster, "PHA_CUONG_DICH") && !getEquippedWeapon(caster) && !caster.usedSkills?.PhaCuongDichTriggered) {
-    selectedCard.phaCuongDichBonus = true;
-    caster.usedSkills = caster.usedSkills || {};
-    caster.usedSkills.PhaCuongDichTriggered = true;
-  }
-  if (selectedCard.subType === CARD_SUBTYPES.DISMANTLE) {
-    caster.usedDismantleThisTurn = true;
-  }
+
   if (isSlash(selectedCard) && payload?.lienChauCardId) {
     const targets = [...new Set([targetSeat, ...(Array.isArray(payload.targetSeats) ? payload.targetSeats : [])].map(Number))];
     const weapon = getEquippedWeapon(caster, "Nỏ Thần");
@@ -2683,6 +2847,26 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     realCard = caster.hand.splice(realCardIdx >= 0 ? realCardIdx : cardIndex, 1)[0];
   }
   if (playTrack) playTrack.executed = true;
+  if (selectedCard.isVanKiep) {
+    recordAction(state, { type: "VAN_KIEP_TRIGGERED", casterSeat, targetSeat: selectedCard.lienChauTargets[0],
+      skillActivations: [{ name: "Vạn Kiếp", seat: casterSeat }], description: `${caster.generalName} dùng Vạn Kiếp để Trảm hai mục tiêu.` });
+  }
+  if (selectedCard.subType === CARD_SUBTYPES.SNATCH) caster.usedDismantleThisTurn = true;
+  if (selectedCard.phucKichConvert) {
+    caster.usedSkills ||= {};
+    caster.usedSkills.PhucKichUsed = true;
+  }
+  if (isSlash(selectedCard) && heroHasSkill(caster, "PHA_CUONG_DICH") && !getEquippedWeapon(caster) && !caster.usedSlashInOwnTurn) {
+    selectedCard.phaCuongDichBonus = true;
+  }
+  camLacActions.get(state)?.used.push({ seat: casterSeat, card: realCard });
+  settleCamLac(state);
+  if (selectedCard.vanDonConvert) {
+    caster.usedSkills = caster.usedSkills || {};
+    caster.usedSkills.VanDonThisTurn = (Number(caster.usedSkills.VanDonThisTurn) || 0) + 1;
+    drawCards(state, casterSeat, 1);
+    recordAction(state, { type: "VAN_DON_DRAW", casterSeat, skillActivations: [{ name: "Vân Đồn", seat: casterSeat }], description: `🚢 ${caster.generalName} dùng [Vân Đồn] lần ${caster.usedSkills.VanDonThisTurn}/2 và rút 1 lá.` });
+  }
   const hoPhuTransferIndex = (state.hoPhuTransfers || []).findIndex((transfer) =>
     transfer.recipientSeat === casterSeat && transfer.cardId === realCard.id);
   if (hoPhuTransferIndex >= 0) {
@@ -2864,6 +3048,10 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
 }
 
 export function handlePlayCard(state, casterSeat, cardId, targetSeat = 0, payload = {}) {
+  return withCamLac(state, () => handlePlayCardWithSkills(state, casterSeat, cardId, targetSeat, payload));
+}
+
+function handlePlayCardWithSkills(state, casterSeat, cardId, targetSeat = 0, payload = {}) {
   const playTrack = { executed: false };
   const result = handlePlayCardInner(state, casterSeat, cardId, targetSeat, payload, playTrack);
   if (playTrack.executed && result?.success === true && !result?.error) {
@@ -3992,7 +4180,121 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     return { error: "Không có lựa chọn bài mục tiêu đang chờ" };
   }
 
+  if (selection.operation === "CHOOSE" && !selection.options.some(option => option.token === targetCardId)) return { error: "Lựa chọn không hợp lệ" };
   const token = targetCardId || selection.options[0]?.token;
+
+  if (selection.effectType === "HOI_NGHI") {
+    if (token === "DONE") finishHoiNghiOwner(state);
+    else state.hoiNghiChosen.push(selection.options.find(option => option.token === token).targetSeat);
+    return continueHoiNghi(state);
+  }
+
+  if (selection.effectType === "HICH_TUONG") {
+    const pending = state.hichTuongPending;
+    if (!pending || pending.seats[0] !== chooserSeat) return { error: "Không phải lượt góp Trảm" };
+    if (token === "HICH_DONE") {
+      pending.seats.shift();
+    } else {
+      const resolved = resolveTargetCardToken(state, selection, token);
+      if (!resolved || resolved.target.seat !== chooserSeat || !isSlash(resolved.card)) return { error: "Chọn 1 lá Trảm trên tay để góp" };
+      const card = resolved.target.hand.splice(resolved.index, 1)[0];
+      discardCard(state, card);
+      pending.total++;
+      if (chooserSeat !== pending.casterSeat && card.subType !== CARD_SUBTYPES.ATTACK_NORMAL) pending.rewards[chooserSeat] = (pending.rewards[chooserSeat] || 0) + 1;
+      recordAction(state, { type: "HICH_TUONG_DISCARD", casterSeat: chooserSeat, cardName: card.name,
+        description: `⚔️ ${resolved.target.generalName} bỏ ${formatCardText(card)} góp [Hịch Tướng].` });
+    }
+    return startNextHichTuongPrompt(state);
+  }
+
+  if (selection.effectType === "THAI_BINH_EQUIP") {
+    const owner = state.players.find(p => p.seat === chooserSeat);
+    if (token !== "SKIP") {
+      const index = state._discard.findIndex(card => `DISCARD:${card.id}` === token);
+      if (index < 0) return { error: "Trang bị không còn trong xấp bỏ" };
+      const equipment = state._discard.splice(index, 1)[0];
+      const old = owner.equipments.findIndex(card => card.subType === equipment.subType);
+      if (old >= 0) discardCard(state, owner.equipments.splice(old, 1)[0]);
+      owner.equipments.push(equipment);
+      state.discardCount = state._discard.length;
+      recordAction(state, { type: "THAI_BINH_EQUIP", casterSeat: chooserSeat, cardId: equipment.id, skillActivations: [{ name: "Thái Bình", seat: chooserSeat }], description: `${owner.generalName} trang bị ${equipment.name} từ xấp bỏ.` });
+    }
+    state.targetCardSelection = null;
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    return finishTurnEndSkills(state, owner);
+  }
+  if (selection.effectType === "TRUC_THUYEN") {
+    if (token !== "SKIP") {
+      const selected = resolveTargetCardToken(state, selection, token);
+      if (!selected || selected.option.zone !== "EQUIPMENT") return { error: "Trang bị không còn hợp lệ" };
+      discardCard(state, selected.target.equipments.splice(selected.index, 1)[0]);
+      recordAction(state, { type: "TRUC_THUYEN_DESTROY", casterSeat: chooserSeat, targetSeat: selection.targetSeat, cardId: selected.card.id, skillActivations: [{ name: "Trực Thuyền", seat: chooserSeat }], description: `Trực Thuyền phá ${selected.card.name} của ${selected.target.generalName}.` });
+    }
+    state.targetCardSelection = null;
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    return continueSlashDamageAfterUatKhi(state, selection.targetSeat, selection.finalDamage, chooserSeat);
+  }
+
+  if (selection.effectType === "DONG_HOA") {
+    const pending = state.dongHoaPending;
+    if (!pending || chooserSeat !== pending.targetSeat) return { error: "Đồng Hóa không còn hiệu lực" };
+    if (token !== "SKIP") {
+      const choice = resolveTargetCardToken(state, selection, token);
+      const caster = state.players.find(player => player.seat === pending.casterSeat);
+      if (!choice || !caster?.hand.length) return { error: "Không thể đổi hai lá bài" };
+      const index = Math.floor(Math.random() * caster.hand.length);
+      [choice.target.hand[choice.index], caster.hand[index]] = [caster.hand[index], choice.target.hand[choice.index]];
+      drawCards(state, chooserSeat, 1);
+      recordAction(state, { type: "DONG_HOA_TRIGGERED", casterSeat: chooserSeat, targetSeat: caster.seat, skillActivations: [{ name: "Đồng Hóa", seat: chooserSeat }], description: `${choice.target.generalName} đổi 1 lá với ${caster.generalName} và rút 1 lá.` });
+    }
+    state.dongHoaPending = null;
+    state.targetCardSelection = null;
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    state.waitingReactionType = "NONE";
+    return finishScrollEffect(state, pending.card, pending.casterSeat, pending.targetSeat, pending.payload);
+  }
+
+  if (selection.effectType === "BON_TOC" || selection.effectType === "BON_TOC_RETURN") {
+    const resolved = resolveTargetCardToken(state, selection, token);
+    if (!resolved || resolved.option.zone !== "HAND") return { error: "Lá bài Bổn Tộc không còn hợp lệ" };
+    const caster = state.players.find(player => player.seat === chooserSeat);
+    if (selection.effectType === "BON_TOC_RETURN") {
+      const pending = state.bonTocPending;
+      if (!pending || pending.casterSeat !== chooserSeat || resolved.target.seat !== chooserSeat) return { error: "Không phải lượt trả bài Bổn Tộc" };
+      const recipient = state.players.find(player => player.seat === pending.recipientSeat);
+      recipient.hand.push(caster.hand.splice(resolved.index, 1)[0]);
+      return startBonTocReturn(state, chooserSeat, recipient.seat, pending.remaining - 1);
+    }
+    const stolen = resolved.target.hand.splice(resolved.index, 1)[0];
+    caster.hand.push(stolen);
+    recordAction(state, { type: "BON_TOC_TAKE", casterSeat: chooserSeat, targetSeat: resolved.target.seat,
+      skillActivations: [{ name: "Bổn Tộc", seat: chooserSeat }],
+      description: `👁️ ${caster.generalName} lấy 1 lá trên tay ${resolved.target.generalName} bằng [Bổn Tộc]${isPeach(stolen) ? " và phải trả 3 lá trên tay" : ""}.` });
+    if (isPeach(stolen)) return startBonTocReturn(state, chooserSeat, resolved.target.seat);
+    state.targetCardSelection = null;
+    resetWaitingState(state);
+    return { success: true, state };
+  }
+
+  if (selection.effectType === "BAO_QUOC") {
+    const pending = state.baoQuocPending;
+    const option = selection.options.find(candidate => candidate.token === token);
+    const target = state.players.find(player => player.seat === Number(option?.targetSeat));
+    if (!pending || !isLivingPlayer(target)) return { error: "Bảo Quốc bắt buộc chọn 1 người còn sống" };
+    for (const card of target.hand.splice(0)) discardCard(state, card, false);
+    for (const card of target.equipments.splice(0)) discardCard(state, card);
+    for (const card of target.judgements.splice(0)) discardCard(state, card);
+    target.aoBaoCharges = 0;
+    const healed = pending.ownerSeat === pending.victimSeat ? 0 : healPlayerHp(state, target, 1);
+    if (healed) triggerKhuyenNong(state, target.seat);
+    recordAction(state, { type: "BAO_QUOC_TRIGGERED", casterSeat: pending.ownerSeat, targetSeat: target.seat,
+      skillActivations: [{ name: "Bảo Quốc", seat: pending.ownerSeat }],
+      description: `🛡️ [Bảo Quốc] buộc ${target.generalName} bỏ toàn bộ bài trong vùng chơi${healed ? " và hồi 1 máu" : ""}.` });
+    return resumeAfterBaoQuoc(state, pending);
+  }
 
   if (selection.effectType === "AN_DAN") {
     const option = selection.options?.find((candidate) => candidate.token === token);
@@ -4182,15 +4484,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     target.hand.push(card);
   } else {
     discardCard(state, card, option.zone !== "HAND");
-    if (option.zone === "HAND" && target.seat !== chooserSeat && heroHasSkill(target, "CAM_LAC")) {
-      drawCards(state, target.seat, 1);
-      recordAction(state, {
-        type: "CAM_LAC_DRAW",
-        casterSeat: target.seat,
-        skillActivations: [{ name: "Cam Lạc", seat: target.seat }],
-        description: `🍊 <b>${target.generalName}</b> kích hoạt [Cam Lạc], bị hủy bài trên tay và được rút 1 lá bài!`
-      });
-    }
+
   }
 
   if (option.zone === "JUDGEMENT" && heroHasSkill(target, "GIAI_ACH")) {
@@ -4401,6 +4695,10 @@ function beginThuyTrieuRutTransfer(state, selection) {
  * Thực thi hiệu ứng cẩm nang sau khi chuỗi Diệu Kế kết thúc và không bị hóa giải
  */
 export function executeCardEffect(state, card, casterSeat, targetSeat = 0, payload = {}) {
+  return withCamLac(state, () => executeCardEffectWithSkills(state, card, casterSeat, targetSeat, payload));
+}
+
+function executeCardEffectWithSkills(state, card, casterSeat, targetSeat = 0, payload = {}) {
   const caster = state.players.find(x => x.seat === casterSeat);
   const target = state.players.find(x => x.seat === targetSeat);
 
@@ -4459,29 +4757,20 @@ export function executeCardEffect(state, card, casterSeat, targetSeat = 0, paylo
     }
   }
 
-  // Đồng Hóa: Khi trở thành mục tiêu của Huyết Chiến hoặc Đột Kích Trộm Lương
-  if ((card.subType === CARD_SUBTYPES.DUEL || card.subType === CARD_SUBTYPES.BLOOD_BATTLE || card.subType === CARD_SUBTYPES.DISMANTLE)
-      && target && isLivingPlayer(target) && heroHasSkill(target, "DONG_HOA") && (target.hand || []).length > 0) {
-    let swapped = false;
-    if (caster && (caster.hand || []).length > 0) {
-      const myCard = target.hand.splice(0, 1)[0];
-      const randIdx = Math.floor(Math.random() * caster.hand.length);
-      const theirCard = caster.hand.splice(randIdx, 1)[0];
-      target.hand.push(theirCard);
-      caster.hand.push(myCard);
-      swapped = true;
-    }
-    drawCards(state, target.seat, 1);
-    recordAction(state, {
-      type: "DONG_HOA_TRIGGERED",
-      casterSeat: target.seat,
-      targetSeat: casterSeat,
-      skillActivations: [{ name: "Đồng Hóa", seat: target.seat }],
-      description: swapped
-        ? `🔄 <b>${target.generalName}</b> kích hoạt [Đồng Hóa], đổi 1 lá trên tay với 1 lá ngẫu nhiên của <b>${caster.generalName}</b> và rút 1 lá bài!`
-        : `🔄 <b>${target.generalName}</b> kích hoạt [Đồng Hóa] và rút 1 lá bài!`
-    });
+  if ([CARD_SUBTYPES.BLOOD_BATTLE, CARD_SUBTYPES.DUEL, CARD_SUBTYPES.SNATCH].includes(card.subType)
+      && isLivingPlayer(target) && heroHasSkill(target, "DONG_HOA") && target.hand.length && caster?.hand.length) {
+    state.dongHoaPending = { card, casterSeat, targetSeat, payload };
+    const options = target.hand.map((ownCard, index) => ({ token: `HAND:${index}`, zone: "HAND", card: ownCard, label: "Đổi lá này" }));
+    options.push({ token: "SKIP", zone: "CHOICE", label: "Bỏ qua" });
+    return setSkillSelection(state, targetSeat, targetSeat, "DONG_HOA", options);
   }
+  return finishScrollEffect(state, card, casterSeat, targetSeat, payload);
+}
+
+function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
+  const caster = state.players.find(player => player.seat === casterSeat);
+  const target = state.players.find(player => player.seat === targetSeat);
+  const isScroll = card.category === CARD_CATEGORIES.INSTANT_SCROLL || card.category === CARD_CATEGORIES.DELAYED_SCROLL;
 
   if (card.subType === CARD_SUBTYPES.KHO_NHUC_KE) {
     discardCard(state, card);
@@ -4865,15 +5154,15 @@ export function executeCardEffect(state, card, casterSeat, targetSeat = 0, paylo
   return startTargetCardSelection(state, card, casterSeat, targetSeat, {
     allowDelayed: card.subType === CARD_SUBTYPES.SNATCH || card.subType === CARD_SUBTYPES.DISMANTLE || card.subType === CARD_SUBTYPES.FLAWLESS_DEFENSE,
     includeHand: [CARD_SUBTYPES.SNATCH, CARD_SUBTYPES.DISMANTLE].includes(card.subType),
-    title: card.subType === CARD_SUBTYPES.SNATCH ? `🌿 VƯỜN KHÔNG NHÀ TRỐNG: PHÁ HỦY BÀI CỦA ${state.players.find((player) => player.seat === targetSeat)?.generalName || "mục tiêu"}` : "",
-    description: card.subType === CARD_SUBTYPES.SNATCH ? `💡 Hãy chọn 1 lá bài úp trên tay hoặc 1 trang bị đang mặc của ${state.players.find((player) => player.seat === targetSeat)?.generalName || "mục tiêu"}.` : ""
+    title: card.subType === CARD_SUBTYPES.DISMANTLE ? `🌿 VƯỜN KHÔNG NHÀ TRỐNG: PHÁ HỦY BÀI CỦA ${state.players.find((player) => player.seat === targetSeat)?.generalName || "mục tiêu"}` : "",
+    description: card.subType === CARD_SUBTYPES.DISMANTLE ? `💡 Hãy chọn 1 lá bài úp trên tay hoặc 1 trang bị đang mặc của ${state.players.find((player) => player.seat === targetSeat)?.generalName || "mục tiêu"}.` : ""
   });
 }
 
 function resolveSlashDamageAfterDefense(state, targetSeat) {
   const activeCard = state.activeCard || {};
   const target = state.players.find((player) => player.seat === targetSeat);
-  if (!activeCard.thuMucResolved && heroHasSkill(target, "THU_MUC") && target.hand?.some((card) => ["RED", "WHITE"].includes(cardColor(card.suit)))) {
+  if (!activeCard.thuMucResolved && !heroHasSkill(state.players.find(player => player.seat === activeCard.casterSeat), "QUY_NAM") && heroHasSkill(target, "THU_MUC") && target.hand?.some((card) => ["RED", "WHITE"].includes(cardColor(card.suit)))) {
     state.phase = "AWAIT_THU_MUC";
     state.waitingTargetSeat = targetSeat;
     state.waitingReactionType = "THU_MUC";
@@ -4989,6 +5278,15 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
   const casterSeat = fallbackCasterSeat ?? activeCard.casterSeat ?? state.turnSeat;
   const caster = state.players.find((player) => player.seat === Number(casterSeat));
   const target = state.players.find((player) => player.seat === Number(targetSeat));
+  if (finalDamage > 0 && !activeCard.trucThuyenResolved && isLivingPlayer(target) && target.equipments.length
+      && heroHasSkill(caster, "TRUC_THUYEN") && (activeCard.damageElement === "WATER" || activeCard.subType === CARD_SUBTYPES.ATTACK_WATER)) {
+    activeCard.trucThuyenResolved = true;
+    const options = target.equipments.map(card => ({ token: `EQUIPMENT:${card.id}`, zone: "EQUIPMENT", card, label: "Phá trang bị" }));
+    options.push({ token: "SKIP", zone: "CHOICE", label: "Bỏ qua" });
+    const result = setSkillSelection(state, casterSeat, targetSeat, "TRUC_THUYEN", options);
+    state.targetCardSelection.finalDamage = finalDamage;
+    return result;
+  }
   const liemDao = firstEquipmentHook(caster, 'slashHitDrawOnce', { targetSeat })?.card;
   if (finalDamage > 0 && activeCard.liemDaoEligible && liemDao && !caster.usedSkills?.LiemDao) {
     if (!caster.usedSkills) caster.usedSkills = {};
@@ -5042,52 +5340,7 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
       });
     }
   }
-  if (finalDamage > 0 && isLivingPlayer(caster) && caster.seat === state.turnSeat && heroHasSkill(caster, "PHAT_CHAM")) {
-    caster.usedSkills = caster.usedSkills || {};
-    caster.playPhaseDamageDealt = (caster.playPhaseDamageDealt || 0) + finalDamage;
-    if (caster.playPhaseDamageDealt >= 2 && !caster.usedSkills.phatChamTriggered) {
-      caster.usedSkills.phatChamTriggered = true;
-      if (healPlayerHp(state, caster, 1) > 0) {
-        triggerKhuyenNong(state, caster.seat);
-        recordAction(state, {
-          type: "PHAT_CHAM_HEAL",
-          casterSeat: caster.seat,
-          skillActivations: [{ name: "Phạt Chăm", seat: caster.seat }],
-          description: `⚔️ ${caster.generalName} kích hoạt [Phạt Chăm], đã gây ít nhất 2 sát thương trong giai đoạn ra bài nên hồi 1 Máu (${caster.hp}/${caster.maxHp}).`
-        });
-      }
-    }
-  }
-  if (finalDamage > 0 && isLivingPlayer(caster) && heroHasSkill(caster, "THAN_CHINH_LE_HOAN") && target && isLivingPlayer(target) && target.seat !== caster.seat) {
-    const hasDefGear = (target.equipments || []).some(e => e.subType === CARD_SUBTYPES.ARMOR || e.subType === CARD_SUBTYPES.DEFENSIVE_HORSE) || heroHasSkill(target, "CHIEN_TUONG");
-    if (!hasDefGear && target.hp > 0) {
-      if ((target.hand || []).length > 0) {
-        state.phase = "AWAIT_THAN_CHINH_LE_HOAN";
-        state.waitingTargetSeat = target.seat;
-        state.waitingReactionType = "THAN_CHINH_CHOICE";
-        state.waitingTimer = 40;
-        state.timerStartAt = Date.now();
-        state.pendingThanChinhLeHoan = { casterSeat: caster.seat, targetSeat: target.seat };
-        recordAction(state, {
-          type: "THAN_CHINH_LE_HOAN_PROMPT",
-          casterSeat: caster.seat,
-          targetSeat: target.seat,
-          skillActivations: [{ name: "Thân Chinh", seat: caster.seat }],
-          description: `⚔️ ${target.generalName} không có Giáp/Ngựa +, phải chọn giao 1 lá trên tay cho ${caster.generalName} hoặc chịu thêm 1 sát thương!`
-        });
-        return { success: true, state };
-      } else {
-        recordAction(state, {
-          type: "THAN_CHINH_LE_HOAN_TRIGGERED",
-          casterSeat: caster.seat,
-          targetSeat: target.seat,
-          skillActivations: [{ name: "Thân Chinh", seat: caster.seat }],
-          description: `⚔️ ${target.generalName} không có bài trên tay nên nhận thêm 1 sát thương từ [Thân Chinh]!`
-        });
-        applyDamageToPlayer(state, target.seat, 1, "Thân Chinh", "NORMAL", false);
-      }
-    }
-  }
+
   if (state.phase === "PLAY") {
     if (!continueLienChau(state)) resetWaitingState(state);
   }
@@ -5377,18 +5630,7 @@ function finalizePlayerDeath(state, victim) {
     dynastyDeathSummary += " Người hạ Phản Tặc đã rút 3 lá bài.";
   }
 
-  if (heroHasSkill(victim, "BAO_QUOC") && killer && killer.seat !== victim.seat) {
-    for (const eq of (killer.equipments || []).splice(0)) discardCard(state, eq, true);
-    const toDiscard = (killer.hand || []).splice(0, 2);
-    for (const c of toDiscard) discardCard(state, c, false);
-    recordAction(state, {
-      type: "BAO_QUOC_TRIGGERED",
-      casterSeat: victim.seat,
-      targetSeat: killer.seat,
-      skillActivations: [{ name: "Bảo Quốc", seat: victim.seat }],
-      description: `🛡️ <b>${victim.generalName}</b> kích hoạt [Bảo Quốc], buộc <b>${killer.generalName}</b> hủy toàn bộ trang bị và bỏ 2 lá bài trên tay!`
-    });
-  }
+
   const doatViOwner = state.players.find((player) => isLivingPlayer(player)
     && player.seat !== victim.seat && heroHasSkill(player, "DOAT_VI"));
   const doatVi = !!doatViOwner;
@@ -5424,6 +5666,10 @@ function finalizePlayerDeath(state, victim) {
   victim.hand = [];
   victim.equipments = [];
   victim.judgements = [];
+  state.baoQuocQueue = state.baoQuocQueue || [];
+  for (const owner of state.players) {
+    if ((isLivingPlayer(owner) || owner.seat === victim.seat) && heroHasSkill(owner, "BAO_QUOC")) state.baoQuocQueue.push({ ownerSeat: owner.seat, victimSeat: victim.seat });
+  }
   victim.isAlive = false;
   victim.isChained = false;
   victim.isWineBuffActive = false;
@@ -5440,6 +5686,8 @@ function finalizePlayerDeath(state, victim) {
 }
 
 function triggerTranTien(state, killerSeat, victimSeat, options = {}) {
+  const baoQuoc = startNextBaoQuocPrompt(state, { killerSeat, victimSeat, ...options });
+  if (baoQuoc) return baoQuoc;
   const killer = state.players.find((player) => player.seat === Number(killerSeat));
   if (!isLivingPlayer(killer) || killer.seat === Number(victimSeat) || !heroHasSkill(killer, "TRAN_TIEN")) return null;
   if (state.status === "FINISHED") return null;
@@ -5721,6 +5969,10 @@ export function resumeAfterThangMoc(state, originalTurnSeat) {
 }
 
 export function handleRespondAction(state, respondentSeat, accepted, cardId, targetCardId = null, cardIds = null, targetSeat = null, payload = null) {
+  return withCamLac(state, () => handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, targetCardId, cardIds, targetSeat, payload));
+}
+
+function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, targetCardId = null, cardIds = null, targetSeat = null, payload = null) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
   respondentSeat = Number(respondentSeat);
   if (state.waitingTargetSeat !== respondentSeat) {
@@ -6121,6 +6373,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     if (canVeGuard) {
       return enterCanVePrompt(state, canVeGuard, originalTarget);
     }
+    if (hasThuongTuong(state.players.find(p => p.seat === slashCasterSeat))) return resolveSlashDamageAfterDefense(state, originalTarget.seat);
     const oaiNhuocRequired = !!active.oaiNhuocRequired;
     state.phase = oaiNhuocRequired ? "AWAIT_OAI_NHUOC" : "AWAIT_SLASH_DEFENSE";
     state.waitingTargetSeat = Number(active.targetSeat) || 0;
@@ -6482,42 +6735,24 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
       return { error: "Thân Chinh không còn hiệu lực" };
     }
     const caster = state.players.find(p => p.seat === pending.casterSeat);
+    const idx = respondent.hand.findIndex(card => card.id === cardId);
+    if (accepted && (idx < 0 || !isLivingPlayer(caster))) return { error: "Chọn một lá trên tay để giao cho Lê Hoàn" };
     state.pendingThanChinhLeHoan = null;
-    resetWaitingState(state);
-    if (accepted && cardId) {
-      const idx = respondent.hand.findIndex(c => c.id === cardId);
-      if (idx >= 0 && caster && isLivingPlayer(caster)) {
-        const givenCard = respondent.hand.splice(idx, 1)[0];
-        caster.hand.push(givenCard);
-        recordAction(state, {
-          type: "THAN_CHINH_LE_HOAN_TRIGGERED",
-          casterSeat: pending.casterSeat,
-          targetSeat: respondentSeat,
-          cardId: givenCard.id,
-          cardName: givenCard.name,
-          skillActivations: [{ name: "Thân Chinh", seat: pending.casterSeat }],
-          description: `⚔️ ${respondent.generalName} chọn giao lá ${formatCardText(givenCard)} cho ${caster.generalName} theo [Thân Chinh].`
-        });
-        if (!continueLienChau(state)) resetWaitingState(state);
-        return { success: true, state };
-      }
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    if (accepted) {
+      const givenCard = respondent.hand.splice(idx, 1)[0];
+      caster.hand.push(givenCard);
+      recordAction(state, { type: "THAN_CHINH_LE_HOAN_TRIGGERED", casterSeat: pending.casterSeat, targetSeat: respondentSeat,
+        cardId: givenCard.id, cardName: givenCard.name, skillActivations: [{ name: "Thân Chinh", seat: pending.casterSeat }],
+        description: `${respondent.generalName} giao ${formatCardText(givenCard)} cho ${caster.generalName}.` });
+    } else {
+      applyDamageToPlayer(state, respondentSeat, 1, "Thân Chinh", "NORMAL", false, { attackerSeat: pending.casterSeat, skipThanChinh: true });
     }
-    recordAction(state, {
-      type: "THAN_CHINH_LE_HOAN_TRIGGERED",
-      casterSeat: pending.casterSeat,
-      targetSeat: respondentSeat,
-      skillActivations: [{ name: "Thân Chinh", seat: pending.casterSeat }],
-      description: `⚔️ ${respondent.generalName} chọn nhận thêm 1 sát thương từ [Thân Chinh]!`
-    });
-    applyDamageToPlayer(state, respondentSeat, 1, "Thân Chinh", "NORMAL", false, {
-      attackerSeat: Number(pending.casterSeat) || Number(state.turnSeat) || 0
-    });
-    if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
-      refreshLastDelta(state);
-      return { success: true, state };
-    }
-    if (state.phase === "PLAY") {
-      if (!continueLienChau(state)) resetWaitingState(state);
+    if (state.phase === "PLAY" && state.status !== "FINISHED") {
+      const resumed = resumeAfterUatKhi(state);
+      if (resumed) return resumed;
+      resetWaitingState(state);
     }
     return { success: true, state };
   }
@@ -6946,6 +7181,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
           targetSeat: respondent.seat,
           description: `☠️ <b>${respondent.generalName}</b> hy sinh sau khi phát động [Trung Kiên]!${deathSummary}`
         });
+        const baoQuoc = startNextBaoQuocPrompt(state, { victimSeat: respondent.seat });
+        if (baoQuoc) return baoQuoc;
         checkGameOver(state);
         if (state.status !== "FINISHED") {
           const uatKhiRes = triggerUatKhiDeath(state, respondent.seat);
@@ -7053,6 +7290,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
 
     const isThoBinh = heroHasSkill(caster, "THO_BINH") && getDistance(state, active.casterSeat, effectiveTarget.seat) <= 2;
     active.thoBinhActive = isThoBinh;
+    if (hasThuongTuong(caster)) return resolveSlashDamageAfterDefense(state, effectiveTarget.seat);
 
     const cannon = getEquippedWeapon(caster, "Súng Thần Công");
     const requiredDodges = active.requiredDodgeCount;
@@ -7093,30 +7331,8 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
         skillActivations: [{ name: "Trữ Quân", seat: respondent.seat }],
         description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trữ Quân], tự giảm 1 Máu (${respondent.hp}/${respondent.maxHp}) để được rút thêm 3 lá bài.`
       });
-      if (respondent.hp <= 0) {
-        if (startNearDeathRescue(state, respondent, 0, 1)) return { success: true, state };
-        respondent.hp = 0;
-        const deathSummary = finalizePlayerDeath(state, respondent);
-        recordAction(state, {
-          type: "PLAYER_DIED",
-          casterSeat: 0,
-          targetSeat: respondent.seat,
-          description: `☠️ <b>${respondent.generalName}</b> hy sinh sau khi kích hoạt [Trữ Quân]!${deathSummary}`
-        });
-        checkGameOver(state);
-        if (state.status !== "FINISHED") {
-          const uatKhiRes = triggerUatKhiDeath(state, respondent.seat);
-          if (uatKhiRes) return uatKhiRes;
-          return resolveNearDeathResume(state);
-        }
-        return { success: true, state };
-      }
-      if (heroHasSkill(respondent, "COT_KINH") && isLivingPlayer(respondent)) {
-        state.cotKinhQueue = state.cotKinhQueue || [];
-        state.cotKinhQueue.push({ seat: respondent.seat, resumeType: "TURN_START" });
-        if (startNextCotKinhPrompt(state)) return { success: true, state };
-      }
-      return continueTurnStart(state);
+      turnStart.truQuanPaid = true;
+      if (state.phase === "AWAIT_HICH_NGHIA_REVIVE") return { success: true, state };
     }
     return continueTurnStart(state);
   }
@@ -7671,6 +7887,7 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
   }
 
   if (state.phase === "AWAIT_TARGET_CARD") {
+    if (!accepted && state.targetCardSelection?.effectType === "HICH_TUONG") return completeTargetCardSelection(state, respondentSeat, "HICH_DONE");
     if (!accepted) {
       if (state.targetCardSelection?.effectType === "UU_THIEP") {
         const chooser = state.players.find((p) => p.seat === respondentSeat);
@@ -8416,35 +8633,14 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
     }
     if (accepted && victim) {
       if (!cardId) return { error: "Cần chọn Bánh Chưng hoặc Hủ Rượu hợp lệ để cứu" };
-      const canThienTam = respondentSeat === victim.seat && heroHasSkill(respondent, "THIEN_TAM") && (respondent.hand || []).length >= 2;
-      const isThienTamRequest = accepted && canThienTam && (
-        cardId === "THIEN_TAM"
-        || payload?.skill === "THIEN_TAM"
-        || (Array.isArray(payload?.cardIds) && payload.cardIds.length === 2)
-        || (String(cardId).includes(","))
-        || (!isPeach(respondent.hand.find(c => c.id === cardId)) && !isWine(respondent.hand.find(c => c.id === cardId)))
-      );
-      if (isThienTamRequest) {
-        let discarded = [];
-        if (payload?.cardIds && Array.isArray(payload.cardIds) && payload.cardIds.length >= 2) {
-          for (const cid of payload.cardIds.slice(0, 2)) {
-            const idx = respondent.hand.findIndex(c => c.id === cid);
-            if (idx >= 0) discarded.push(respondent.hand.splice(idx, 1)[0]);
-          }
-        } else if (cardId && String(cardId).includes(",")) {
-          for (const cid of String(cardId).split(",").slice(0, 2)) {
-            const idx = respondent.hand.findIndex(c => c.id === cid.trim());
-            if (idx >= 0) discarded.push(respondent.hand.splice(idx, 1)[0]);
-          }
-        } else if (cardId) {
-          const idx = respondent.hand.findIndex(c => c.id === cardId || c.name === cardId);
-          if (idx >= 0) discarded.push(respondent.hand.splice(idx, 1)[0]);
-          if (respondent.hand.length > 0) discarded.push(respondent.hand.splice(0, 1)[0]);
+      const costIds = Array.isArray(cardIds) ? cardIds : payload?.cardIds;
+      if (cardId === "THIEN_TAM" || payload?.skill === "THIEN_TAM" || String(cardId).includes(",")) {
+        const ids = Array.isArray(costIds) && costIds.length ? costIds : String(cardId).split(",").map(id => id.trim());
+        if (respondentSeat !== victim.seat || !heroHasSkill(respondent, "THIEN_TAM") || ids.length !== 2
+            || new Set(ids).size !== 2 || !ids.every(id => respondent.hand.some(card => card.id === id))) {
+          return { error: "Thiền Tâm cần chọn đúng 2 lá khác nhau trên tay để tự cứu" };
         }
-        while (discarded.length < 2 && respondent.hand.length > 0) {
-          discarded.push(respondent.hand.splice(0, 1)[0]);
-        }
-        for (const dc of discarded) discardCard(state, dc);
+        for (const id of ids) discardCard(state, respondent.hand.splice(respondent.hand.findIndex(card => card.id === id), 1)[0]);
         healPlayerHp(state, victim, 1);
         triggerKhuyenNong(state, victim.seat);
 
@@ -8745,6 +8941,10 @@ export function triggerHichNghiaHpLoss(state, damagedSeat, options = {}) {
  * Áp dụng sát thương lên người chơi và kích hoạt pha Hấp Hối (Near Death) nếu HP <= 0
  */
 export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
+  return withCamLac(state, () => applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription, damageElement, isDirectSlashDamage, options));
+}
+
+function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
   const target = state.players.find(x => x.seat === targetSeat);
   if (!target || target.hp <= 0) return { finalDamage: 0, enteredNearDeath: false };
 
@@ -8800,9 +9000,9 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
       ? Math.max(0, Math.min(2, Number(target.aoBaoCharges)))
       : 2;
     if (target.aoBaoCharges > 0) {
-      const absorbedDamage = Math.min(rawDamage, target.aoBaoCharges);
+      const absorbedDamage = Math.min(finalDamage, target.aoBaoCharges);
       target.aoBaoCharges -= absorbedDamage;
-      finalDamage = rawDamage - absorbedDamage;
+      finalDamage -= absorbedDamage;
       armorEffect = "AO_BAO_HOANG_TOC";
       armorChargesRemaining = target.aoBaoCharges;
       if (target.aoBaoCharges === 0) {
@@ -8867,6 +9067,13 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
     }
   }
 
+  const exposedToThanChinh = finalDamage > 0 && !options.skipThanChinh && isLivingPlayer(attacker)
+    && attacker !== target && heroHasSkill(attacker, "THAN_CHINH_LE_HOAN")
+    && !heroHasSkill(target, "CHIEN_TUONG") && !target.equipments.some(e => [CARD_SUBTYPES.ARMOR, CARD_SUBTYPES.DEFENSIVE_HORSE].includes(e.subType))
+    && !(armorIndex >= 0 && armorExpired);
+  if (exposedToThanChinh) {
+    (state.thanChinhQueue ||= []).push({ casterSeat: attackerSeat, targetSeat });
+  }
   target.hp -= finalDamage;
   if (target.hp <= 1 && heroHasSkill(target, "THIEN_CAM") && hasDelayedScroll(target)) {
     for (const card of target.judgements.splice(0)) discardCard(state, card, true);
@@ -8882,16 +9089,27 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
   if (finalDamage > 0 && !options.skipTurnDamageCredit && attackerSeat === state.turnSeat && attackerSeat !== targetSeat) {
     state.turnDamageDealt = true;
     state.turnDamageDealtAmount = (Number(state.turnDamageDealtAmount) || 0) + finalDamage;
+    if (!state.turnStart && state.phase !== "DISCARD" && isLivingPlayer(attacker) && heroHasSkill(attacker, "PHAT_CHAM")) {
+      attacker.playPhaseDamageDealt = (attacker.playPhaseDamageDealt || 0) + finalDamage;
+      if (attacker.playPhaseDamageDealt >= 2 && !attacker.usedSkills?.phatChamTriggered) {
+        (attacker.usedSkills ||= {}).phatChamTriggered = true;
+        if (healPlayerHp(state, attacker, 1) > 0) {
+          triggerKhuyenNong(state, attackerSeat);
+          recordAction(state, { type: "PHAT_CHAM_HEAL", casterSeat: attackerSeat, skillActivations: [{ name: "Phạt Chăm", seat: attackerSeat }],
+            description: `${attacker.generalName} hồi 1 Máu nhờ Phạt Chăm sau khi gây đủ 2 sát thương.` });
+        }
+      }
+    }
   }
   if (finalDamage > 0 && options.singleTargetScrollCasterSeat) {
     triggerDeNghiep(state, options.singleTargetScrollCasterSeat, targetSeat);
   }
 
   // HEROES_45_47_50_DAMAGE_TRIGGERS
-  if (finalDamage > 0 && heroHasSkill(target, "DONG_PHUC") && target.hp > 0) {
-    const drawn = drawCards(state, target.seat, 2);
+  if (finalDamage > 0 && heroHasSkill(target, "DONG_PHUC")) {
+    const drawn = drawCards(state, target.seat, 2, true);
     const hasBasicCard = drawn.some((card) => Number(card?.category) === CARD_CATEGORIES.BASIC);
-    const extraDrawn = (drawn.length > 0 && !hasBasicCard) ? drawCards(state, target.seat, 1) : [];
+    const extraDrawn = (drawn.length > 0 && !hasBasicCard) ? drawCards(state, target.seat, 1, true) : [];
     const totalDrawn = drawn.length + extraDrawn.length;
     recordAction(state, {
       type: "DONG_PHUC_DRAW",
@@ -8902,21 +9120,7 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
         : `📜 <b>${target.generalName}</b> kích hoạt [Động Phục], chịu sát thương và rút ${totalDrawn} lá bài!`
     });
   }
-  if (finalDamage > 0 && isDirectSlashDamage && (damageElement === "WATER" || state.activeCard?.element === "WATER" || state.activeCard?.subType === CARD_SUBTYPES.ATTACK_WATER)) {
-    if (attacker && heroHasSkill(attacker, "TRUC_THUYEN") && (target.equipments || []).length > 0) {
-      const destroyedEquip = target.equipments.splice(0, 1)[0];
-      discardCard(state, destroyedEquip, true);
-      recordAction(state, {
-        type: "TRUC_THUYEN_DESTROY",
-        casterSeat: attacker.seat,
-        targetSeat: target.seat,
-        cardId: destroyedEquip.id,
-        cardName: destroyedEquip.name,
-        skillActivations: [{ name: "Trực Thuyền", seat: attacker.seat }],
-        description: `🌊 <b>${attacker.generalName}</b> kích hoạt [Trực Thuyền], phá hủy ${formatCardText(destroyedEquip)} của <b>${target.generalName}</b>!`
-      });
-    }
-  }
+
   if (finalDamage > 0 && attacker && attacker.seat !== target.seat && heroHasSkill(attacker, "NAM_QUOC_SON_HA")) {
     if (attacker.isAI) {
       const allies = state.players.filter(p => isLivingPlayer(p) && areTeammatesInState(state, attacker.seat, p.seat));
@@ -8936,11 +9140,8 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
       state.namQuocSonHaQueue.push({ seat: attacker.seat });
     }
   }
-  const causedByOther = (attacker && attacker.seat !== target.seat)
-    || (options?.singleTargetScrollCasterSeat && options.singleTargetScrollCasterSeat !== target.seat)
-    || (state.turnSeat !== target.seat);
-  if (finalDamage > 0 && causedByOther && heroHasSkill(target, "AP_PHU") && target.hp > 0) {
-    drawCards(state, target.seat, 1);
+  if (finalDamage > 0 && attacker && attacker !== target && heroHasSkill(target, "AP_PHU")) {
+    drawCards(state, target.seat, 1, true);
     let retrievedSlash = null;
     const discardSlashIdx = (state._discard || []).findIndex(c => isSlash(c));
     if (discardSlashIdx >= 0) {
@@ -9099,6 +9300,10 @@ function startThuPhap(state, player) {
  * Kết thúc lượt đánh (Chuyển sang bỏ bài nếu thừa, hoặc rút bài cho người kế tiếp)
  */
 export function handleEndTurn(state, casterSeat) {
+  return withCamLac(state, () => handleEndTurnWithSkills(state, casterSeat));
+}
+
+function handleEndTurnWithSkills(state, casterSeat) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
   casterSeat = Number(casterSeat);
   const isPlayPhase = (state.phase === "PLAY" && state.turnSeat === casterSeat);
@@ -9222,29 +9427,7 @@ export function handleEndTurn(state, casterSeat) {
     triggerXungDe(state, caster);
     triggerKhoanGianAfterDiscard(state, caster);
   }
-  if (isPlayPhase && heroHasSkill(caster, "THAI_BINH_TRAN_QUANG_KHAI") && !caster.usedSkills?.TramUsedThisTurn && !caster.usedSkills?.ThaiBinhEquipped) {
-    caster.usedSkills = caster.usedSkills || {};
-    caster.usedSkills.ThaiBinhEquipped = true;
-    const discardIdx = (state._discard || []).findIndex(c => c.subType === CARD_SUBTYPES.ARMOR || c.subType === CARD_SUBTYPES.OFFENSIVE_HORSE || c.subType === CARD_SUBTYPES.DEFENSIVE_HORSE);
-    if (discardIdx >= 0) {
-      const eq = state._discard.splice(discardIdx, 1)[0];
-      const existingIdx = (caster.equipments || []).findIndex(e => e.subType === eq.subType);
-      if (existingIdx >= 0) {
-        const replaced = caster.equipments.splice(existingIdx, 1)[0];
-        discardCard(state, replaced, true);
-      }
-      caster.equipments = caster.equipments || [];
-      caster.equipments.push(eq);
-      recordAction(state, {
-        type: "THAI_BINH_EQUIP",
-        casterSeat,
-        cardId: eq.id,
-        cardName: eq.name,
-        skillActivations: [{ name: "Thái Bình", seat: casterSeat }],
-        description: `🛡️ <b>${caster.generalName}</b> kích hoạt [Thái Bình], lấy ${formatCardText(eq)} từ mộ bài gắn vào vùng trang bị!`
-      });
-    }
-  }
+  if (isPlayPhase && startThaiBinhEquip(state, caster)) return { success: true, state };
   if (isPlayPhase && startThuPhap(state, caster)) return { success: true, state };
   if (isPlayPhase && tryStartPhongDuyenEndTurn(state, caster)) return { success: true, state };
 
@@ -9299,6 +9482,10 @@ export function handleEndTurn(state, casterSeat) {
  * Xử lý bỏ bài thừa
  */
 export function handleDiscardCards(state, seat, cardIds) {
+  return withCamLac(state, () => handleDiscardCardsWithSkills(state, seat, cardIds));
+}
+
+function handleDiscardCardsWithSkills(state, seat, cardIds) {
   seat = Number(seat);
   if (state.phase === "AWAIT_THU_PHAP_DISCARD") {
     if (state.waitingTargetSeat !== seat) return { error: "Không phải lượt bỏ bài của bạn" };
@@ -9351,6 +9538,7 @@ export function handleDiscardCards(state, seat, cardIds) {
     }
   }
 
+  settleCamLac(state);
   const cardSummaries = discardedCards.map(cardSummary);
   const cardNames = discardedCards.map(formatCardText).join(", ");
 
@@ -9455,7 +9643,7 @@ function tryResolveBaoNoEndTurn(state, p) {
     });
     triggerVanThang(state, 0, p.seat);
     clearTrungTietVictim(state, p.seat);
-    const tranTienRes = triggerTranTien(state, 0, p.seat);
+    const tranTienRes = triggerTranTien(state, 0, p.seat, { turnEnd: true });
     if (tranTienRes) return true;
     checkGameOver(state);
     if (state.status !== "FINISHED") {
@@ -9476,6 +9664,18 @@ function tryResolveBaoNoEndTurn(state, p) {
   return false;
 }
 
+function startThaiBinhEquip(state, player) {
+  if (!heroHasSkill(player, "THAI_BINH_TRAN_QUANG_KHAI") || player.usedSkills?.TramUsedThisTurn || player.usedSkills?.ThaiBinhEquipped) return false;
+  const options = state._discard.filter(card => [CARD_SUBTYPES.ARMOR, CARD_SUBTYPES.OFFENSIVE_HORSE, CARD_SUBTYPES.DEFENSIVE_HORSE].includes(card.subType))
+    .map(card => ({ token: `DISCARD:${card.id}`, zone: "DISCARD", card, label: "Trang bị" }));
+  if (!options.length) return false;
+  player.usedSkills ||= {};
+  player.usedSkills.ThaiBinhEquipped = true;
+  options.push({ token: "SKIP", zone: "CHOICE", label: "Bỏ qua" });
+  setSkillSelection(state, player.seat, player.seat, "THAI_BINH_EQUIP", options);
+  return true;
+}
+
 export function finishTurnEndSkills(state, p) {
   if (tryResolveBaoNoEndTurn(state, p)) {
     refreshLastDelta(state);
@@ -9486,6 +9686,7 @@ export function finishTurnEndSkills(state, p) {
   p.extraSlashLimit = 0;
 
   triggerPostDiscardEndTurnDraws(state, p);
+  if (startThaiBinhEquip(state, p)) return { success: true, state };
 
   // Thủ Pháp là kỹ năng cuối lượt: chỉ kích hoạt sau khi đã bỏ hết bài thừa.
   if (startThuPhap(state, p)) {
@@ -9718,20 +9919,6 @@ function startHarvestEffect(state, casterSeat, card, { isVirtual = false } = {})
   state.harvestPickedCardIds = [];
   state.harvestPickers = living.slice(0, pool.length).map(p => p.seat);
 
-  for (const p of state.players) {
-    if (isLivingPlayer(p) && heroHasSkill(p, "HOI_NGHI")) {
-      const beneficiaries = state.players.filter(cand => isLivingPlayer(cand) && (cand.seat === p.seat || cand.team === p.team || (p.isAlly && cand.isAlly)));
-      for (const ben of beneficiaries) {
-        drawCards(state, ben.seat, 1);
-      }
-      recordAction(state, {
-        type: "HOI_NGHI_TRIGGERED",
-        casterSeat: p.seat,
-        skillActivations: [{ name: "Hội Nghị", seat: p.seat }],
-        description: `🌾 <b>${p.generalName}</b> kích hoạt [Hội Nghị], chỉ định bản thân và đồng minh mỗi người rút thêm 1 lá bài!`
-      });
-    }
-  }
   state.activeCard = { cardId: card.id, cardName: card.name, casterSeat };
   recordAction(state, {
     type: "HARVEST_START",
@@ -9744,6 +9931,26 @@ function startHarvestEffect(state, casterSeat, card, { isVirtual = false } = {})
       : `🌾 <b>${caster ? caster.generalName : 'Người chơi'}</b> ${formatCardText(card)} lật ${pool.length} lá bài công khai!`
   });
 
+  state.hoiNghiOwners = living.filter(player => heroHasSkill(player, "HOI_NGHI")).map(player => player.seat);
+  state.hoiNghiChosen = [];
+  return continueHoiNghi(state);
+}
+
+function continueHoiNghi(state) {
+  while (state.hoiNghiOwners?.length) {
+    const seat = state.hoiNghiOwners[0];
+    const chosen = state.hoiNghiChosen;
+    const candidates = state.players.filter(player => isLivingPlayer(player) && player.seat !== seat && !chosen.includes(player.seat));
+    if (candidates.length) {
+      const options = candidates.map(player => ({ token: "GENERAL:" + player.seat, targetSeat: player.seat, zone: "GENERAL", label: player.generalName }));
+      options.push({ token: "DONE", zone: "CHOICE", label: "Hoàn tất" });
+      return setSkillSelection(state, seat, seat, "HOI_NGHI", options, chosen.length + 1);
+    }
+    finishHoiNghiOwner(state);
+  }
+  state.targetCardSelection = null;
+  delete state.hoiNghiChosen;
+  delete state.hoiNghiOwners;
   if (state.harvestPool.length === 0 || state.harvestPickers.length === 0) {
     state.harvestPool = [];
     state.harvestPickers = [];
@@ -9761,6 +9968,14 @@ function startHarvestEffect(state, casterSeat, card, { isVirtual = false } = {})
   }
   refreshLastDelta(state);
   return { success: true, state };
+}
+
+function finishHoiNghiOwner(state) {
+  const seat = state.hoiNghiOwners.shift();
+  for (const targetSeat of [seat, ...state.hoiNghiChosen]) drawCards(state, targetSeat, 1);
+  recordAction(state, { type: "HOI_NGHI_TRIGGERED", casterSeat: seat, targetSeats: [seat, ...state.hoiNghiChosen],
+    skillActivations: [{ name: "Hội Nghị", seat }], description: "Hội Nghị: mỗi người được chỉ định rút 1 lá." });
+  state.hoiNghiChosen = [];
 }
 
 function resolveCuongKyTurnStart(state, player, turnStart) {
@@ -9847,6 +10062,34 @@ export function continueTurnStart(state) {
   turnStart.judgementIndex = Math.max(0, Number(turnStart.judgementIndex) || 0);
   turnStart.drawCount = Number.isFinite(Number(turnStart.drawCount)) ? Number(turnStart.drawCount) : 2;
   const player = state.players.find((candidate) => candidate.seat === turnStart.seat);
+  if (turnStart.truQuanPaid && player && player.isAlive !== false) {
+    delete turnStart.truQuanPaid;
+    if (player.hp <= 0) {
+      if (startNearDeathRescue(state, player, 0, 1)) return { success: true, state };
+      player.hp = 0;
+      const deathSummary = finalizePlayerDeath(state, player);
+      recordAction(state, {
+        type: "PLAYER_DIED",
+        casterSeat: 0,
+        targetSeat: player.seat,
+        description: `☠️ <b>${player.generalName}</b> hy sinh sau khi kích hoạt [Trữ Quân]!${deathSummary}`
+      });
+      const baoQuoc = startNextBaoQuocPrompt(state, { victimSeat: player.seat });
+      if (baoQuoc) return baoQuoc;
+      checkGameOver(state);
+      if (state.status !== "FINISHED") {
+        const uatKhiRes = triggerUatKhiDeath(state, player.seat);
+        if (uatKhiRes) return uatKhiRes;
+        return resolveNearDeathResume(state);
+      }
+      return { success: true, state };
+    }
+    if (heroHasSkill(player, "COT_KINH") && isLivingPlayer(player)) {
+      state.cotKinhQueue = state.cotKinhQueue || [];
+      state.cotKinhQueue.push({ seat: player.seat, resumeType: "TURN_START" });
+      if (startNextCotKinhPrompt(state)) return { success: true, state };
+    }
+  }
   if (!player || player.hp <= 0) {
     state.turnStart = null;
     return advanceTurn(state);
@@ -10162,6 +10405,7 @@ function advanceTurn(state) {
     previousPlayer.extraSlashLimit = 0;
     previousPlayer.hoiHoShieldActive = heroHasSkill(previousPlayer, "HOI_HO") && !previousPlayer.usedSlashInOwnTurn;
     previousPlayer.usedSlashInOwnTurn = false;
+    previousPlayer.usedDismantleThisTurn = false;
     previousPlayer.usedSkills = {};
     if (previousPlayer.sucSoiTurnsRemaining > 0) previousPlayer.sucSoiTurnsRemaining--;
     if (previousPlayer.activeSkills && previousPlayer.activeSkills["Chế Nỏ"]) {
@@ -10267,7 +10511,7 @@ export function getMatchResult(state, requestingSeat) {
 }
 
 function checkGameOver(state) {
-  if (state.status === "FINISHED") return;
+  if (state.status === "FINISHED" || state.baoQuocQueue?.length || state.baoQuocPending) return;
   // Nếu đang trong pha Hấp Hối, chưa kết thúc được
   if (state.players.some((player) => player.hp <= 0 && player.isAlive !== false)) return;
 
@@ -10430,10 +10674,14 @@ export function handleAIStep(state, aiSeat) {
  * AI tự động phản ứng khi bị nhắm tới (Đỡ, Trảm, Bỏ qua)
  */
 export function handleAIReaction(state, aiSeat) {
+  return withCamLac(state, () => handleAIReactionWithSkills(state, aiSeat));
+}
+
+function handleAIReactionWithSkills(state, aiSeat) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
   aiSeat = Number(aiSeat);
   const ai = state.players.find(x => x.seat === aiSeat);
-  if (!ai || (ai.hp <= 0 && !["AWAIT_NEAR_DEATH", "AWAIT_UAT_KHI_TARGET", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase))) return { error: "Người chơi không hợp lệ" };
+  if (!ai || (ai.hp <= 0 && !(state.phase === "AWAIT_TARGET_CARD" && state.targetCardSelection?.effectType === "BAO_QUOC") && !["AWAIT_NEAR_DEATH", "AWAIT_UAT_KHI_TARGET", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase))) return { error: "Người chơi không hợp lệ" };
 
   const friends = state.players.filter((p) => isLivingPlayer(p) && areTeammatesInState(state, aiSeat, p.seat));
   const allies = friends.filter((p) => p.seat !== aiSeat).sort((a, b) => (a.hp * 2 + a.hand.length) - (b.hp * 2 + b.hand.length));
@@ -10880,6 +11128,8 @@ export function handleAIReaction(state, aiSeat) {
 
     if (saveCard) {
       return handleRespondAction(state, aiSeat, true, saveCard.id);
+    } else if (isSelf && heroHasSkill(ai, "THIEN_TAM") && ai.hand.length >= 2) {
+      return handleRespondAction(state, aiSeat, true, "THIEN_TAM", null, cheapest(ai.hand).slice(0, 2).map(card => card.id));
     } else {
       return handleRespondAction(state, aiSeat, false, null);
     }
@@ -10918,6 +11168,30 @@ export function handleAIReaction(state, aiSeat) {
   if (state.phase === "AWAIT_TARGET_CARD" && state.waitingTargetSeat === aiSeat) {
     const selection = state.targetCardSelection;
     const optionValue = (option) => {
+      if (selection.effectType === "HICH_TUONG") {
+        if (option.zone === "CHOICE") return 0;
+        if (!areTeammatesInState(state, aiSeat, state.hichTuongPending.casterSeat)) return -1;
+        return aiSeat === state.hichTuongPending.casterSeat || option.card.subType !== CARD_SUBTYPES.ATTACK_NORMAL ? 1 : -1;
+      }
+      if (selection.effectType === "DONG_HOA") return option.zone === "CHOICE" ? -100 : -aiCardKeepValue(ai, option.card, state);
+      if (selection.effectType === "THAI_BINH_EQUIP") {
+        if (!option.card) return 0;
+        const old = ai.equipments.find(e => e.subType === option.card.subType);
+        return aiEquipmentValue(ai, option.card) - (old ? aiEquipmentValue(ai, old) : 0);
+      }
+      if (selection.effectType === "TRUC_THUYEN") {
+        if (!option.card) return 0;
+        return areTeammatesInState(state, aiSeat, selection.targetSeat) ? -1 : aiEquipmentValue(ai, option.card) + 1;
+      }
+      if (selection.effectType === "HOI_NGHI") return option.zone === "CHOICE" ? 0 : areTeammatesInState(state, aiSeat, option.targetSeat) ? 1 : -1;
+      if (selection.effectType === "BON_TOC_RETURN") return -aiCardKeepValue(ai, option.card, state);
+      if (selection.effectType === "BON_TOC") return aiCardKeepValue(ai, option.card, state) - (isPeach(option.card) ? 100 : 0);
+      if (selection.effectType === "BAO_QUOC") {
+        const player = state.players.find(p => p.seat === option.targetSeat);
+        const heal = state.baoQuocPending.ownerSeat !== state.baoQuocPending.victimSeat && player.hp < player.maxHp;
+        const loss = player.hand.length + player.equipments.length * 2 - player.judgements.length - (heal ? 2 : 0);
+        return areTeammatesInState(state, aiSeat, player.seat) ? -loss : loss;
+      }
       if (selection.effectType === "AN_DAN") {
         const [, from, , to] = option.token.split('|');
         return (areTeammatesInState(state, aiSeat, Number(from)) ? 100 : -100)
@@ -11069,6 +11343,10 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
 }
 
 export function tickGameState(state, connectedSeats = null) {
+  return withCamLac(state, () => tickGameStateWithSkills(state, connectedSeats));
+}
+
+function tickGameStateWithSkills(state, connectedSeats = null) {
   if (!state || state.status === "FINISHED") return { changed: false, important: false };
   checkGameOver(state);
   if (state.status === "FINISHED") return { changed: true, important: true };
@@ -11134,7 +11412,7 @@ export function tickGameState(state, connectedSeats = null) {
     );
     const isAISlot = waitingPlayer && (waitingPlayer.isAI === true || isDisconnectedOrAway);
     const canAIReact = isAISlot
-      && (waitingPlayer.hp > 0 || ["AWAIT_NEAR_DEATH", "AWAIT_UAT_KHI_TARGET", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase));
+      && (waitingPlayer.hp > 0 || (state.phase === "AWAIT_TARGET_CARD" && state.targetCardSelection?.effectType === "BAO_QUOC") || ["AWAIT_NEAR_DEATH", "AWAIT_UAT_KHI_TARGET", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase));
     if (canAIReact && elapsedMs >= AI_THINK_DELAY_MS && elapsed < 40) {
       const res = handleAIReaction(state, waitingSeat);
       const reaction = res && !res.error ? res : executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer);
@@ -11250,7 +11528,7 @@ function sanitizeTargetCardSelection(selection, requestingSeat) {
       label: option.label,
       ownerSeat: option.ownerSeat,
       targetSeat: option.targetSeat,
-      card: (option.zone === "HAND" && selection.chooserSeat !== selection.targetSeat) || !option.card ? null : {
+      card: (option.zone === "HAND" && selection.chooserSeat !== selection.targetSeat && selection.effectType !== "BON_TOC") || !option.card ? null : {
         id: option.card.id,
         name: option.card.name,
         suit: option.card.suit,
@@ -11585,6 +11863,10 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
 
 
 export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = null, extraData = null) {
+  return withCamLac(state, () => handleUseSkillWithSkills(state, seat, skillId, targetSeat, cardId, extraData));
+}
+
+function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId = null, extraData = null) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
   seat = Number(seat);
   const player = state.players.find(p => p.seat === seat);
@@ -11781,77 +12063,49 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
   }
 
   if (norm.includes("hịch tướng") || norm.includes("hich tuong")) {
-    if (state.phase !== "PLAY" || state.turnSeat !== seat || !heroHasSkill(player, "HICH_TUONG")) {
-      return { error: "Hịch Tướng chỉ dùng trong Giai đoạn Ra bài của bạn" };
-    }
+    if (state.phase !== "PLAY" || state.turnSeat !== seat || !heroHasSkill(player, "HICH_TUONG")) return { error: "Hịch Tướng chỉ dùng trong Giai đoạn Ra bài của bạn" };
     if (player.usedSkills?.HichTuong) return { error: "Hịch Tướng chỉ dùng 1 lần mỗi lượt" };
+    const ids = cardId ? String(cardId).split(",").map(id => id.trim()).filter(Boolean) : [];
+    if (new Set(ids).size !== ids.length || ids.some(id => !player.hand.some(card => card.id === id && isSlash(card)))) return { error: "Chỉ được chọn các lá Trảm của chính bạn" };
     player.usedSkills = player.usedSkills || {};
     player.usedSkills.HichTuong = true;
-
-    let totalDiscarded = 0;
-    if (cardId) {
-      const ids = String(cardId).split(",").map(s => s.trim());
-      for (const cid of ids) {
-        const idx = player.hand.findIndex(c => (c.id === cid || c.name === cid) && isSlash(c));
-        if (idx >= 0) {
-          const sc = player.hand.splice(idx, 1)[0];
-          discardCard(state, sc);
-          totalDiscarded++;
-        }
-      }
+    state.hichTuongPending = { casterSeat: seat, seats: getModeSeatOrder(state).filter(value => value !== seat), total: 0, rewards: {} };
+    if (!ids.length) state.hichTuongPending.seats.unshift(seat);
+    for (const id of ids) {
+      discardCard(state, player.hand.splice(player.hand.findIndex(card => card.id === id), 1)[0]);
+      state.hichTuongPending.total++;
     }
-    if (extraData?.allySlashes && Array.isArray(extraData.allySlashes)) {
-      for (const item of extraData.allySlashes) {
-        const ally = state.players.find(p => p.seat === item.seat);
-        if (ally && isLivingPlayer(ally)) {
-          for (const sId of item.cardIds) {
-            const idx = ally.hand.findIndex(c => (c.id === sId || c.name === sId) && isSlash(c));
-            if (idx >= 0) {
-              const sc = ally.hand.splice(idx, 1)[0];
-              discardCard(state, sc);
-              totalDiscarded++;
-            }
-          }
-        }
-      }
-    }
-    if (totalDiscarded > 0) {
-      drawCards(state, seat, totalDiscarded);
-    }
-    recordAction(state, {
-      type: "HICH_TUONG_RESOLVED",
-      casterSeat: seat,
-      discardedCount: totalDiscarded,
-      skillActivations: [{ name: "Hịch Tướng", seat }],
-      description: `⚔️ <b>${player.generalName}</b> phát động [Hịch Tướng]: đã có ${totalDiscarded} lá Trảm được bỏ đi, rút ${totalDiscarded} lá bài!`
-    });
-    refreshLastDelta(state);
-    return { success: true, state };
+    return startNextHichTuongPrompt(state);
   }
 
   if (norm.includes("bổn tộc") || norm.includes("bon toc")) {
-    if (state.phase !== "PLAY" || state.turnSeat !== seat || !heroHasSkill(player, "BON_TOC")) {
-      return { error: "Bổn Tộc chỉ dùng trong Giai đoạn Ra bài của bạn" };
-    }
-    const target = state.players.find(cand => cand.seat === Number(targetSeat));
-    if (!target || target.seat === seat || !isLivingPlayer(target)) return { error: "Mục tiêu Bổn Tộc không hợp lệ" };
-    if (getDistance(state, seat, target.seat) > 1) return { error: "Bổn Tộc yêu cầu mục tiêu ở Khoảng cách 1" };
-    if (!(target.hand || []).length) return { error: "Mục tiêu không có bài trên tay" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat || !heroHasSkill(player, "BON_TOC")) return { error: "Bổn Tộc chỉ dùng trong Giai đoạn Ra bài của bạn" };
+    const target = state.players.find(candidate => candidate.seat === Number(targetSeat));
+    if (!isLivingPlayer(target) || target.seat === seat || getDistance(state, seat, target.seat) > 1) return { error: "Bổn Tộc cần người khác trong tầm ngựa 1" };
+    if (!target.hand.length) return { error: "Mục tiêu không có bài trên tay" };
+    const key = `BonToc_${target.seat}`;
+    if (player.usedSkills?.[key]) return { error: "Mỗi người chỉ được chọn bằng Bổn Tộc 1 lần trong giai đoạn ra bài" };
+    player.usedSkills = player.usedSkills || {};
+    player.usedSkills[key] = true;
+    recordAction(state, { type: "BON_TOC_REVEAL", casterSeat: seat, targetSeat: target.seat,
+      skillActivations: [{ name: "Bổn Tộc", seat }], description: `👁️ ${player.generalName} xem bài của ${target.generalName} bằng [Bổn Tộc] để lấy 1 lá.` });
+    return setSkillSelection(state, seat, target.seat, "BON_TOC",
+      target.hand.map((card, index) => ({ token: `HAND:${index}`, zone: "HAND", card, label: "LẤY LÁ NÀY" })));
+  }
 
-    state.drumReveal = {
-      viewerSeat: seat,
-      targetSeat: target.seat,
-      cards: (target.hand || []).map(card => ({ id: card.id, name: card.name, suit: card.suit, rank: card.rank, category: card.category, subType: card.subType, desc: card.desc || "" }))
-    };
-    recordAction(state, {
-      type: "BON_TOC_REVEAL",
-      casterSeat: seat,
-      targetSeat: target.seat,
-      skillActivations: [{ name: "Bổn Tộc", seat }],
-      description: `👁️ <b>${player.generalName}</b> kích hoạt [Bổn Tộc], xem toàn bộ bài trên tay của <b>${target.generalName}</b>!`
-    });
-    refreshLastDelta(state);
-    return { success: true, state };
+  if (norm === "thấu thủy" || norm === "thau thuy") {
+    if (!heroHasSkill(player, "THAU_THUY") || !player.hand.some(card => card.id === cardId && isSlash(card))) return { error: "Thấu Thủy cần một lá Trảm trên tay" };
+    return handlePlayCard(state, seat, cardId, targetSeat, { thauThuyConvert: true });
+  }
+  if (norm.includes("phục kích") || norm.includes("phuc kich")) {
+    if (!player.hand.some(card => card.id === cardId)) return { error: "Phục Kích cần chọn một lá trên tay" };
+    return handlePlayCard(state, seat, cardId, targetSeat, { useSkill: "PHUC_KICH" });
+  }
+  if (norm.includes("vân đồn") || norm.includes("van don")) {
+    if (!heroHasSkill(player, "VAN_DON")) return { error: "Bạn không có Vân Đồn" };
+    const equipment = [...player.hand, ...player.equipments].find(card => card.id === cardId && card.category === CARD_CATEGORIES.EQUIPMENT);
+    if (!equipment || !Number(targetSeat) || Number(targetSeat) === seat) return { error: "Vân Đồn cần 1 trang bị và 1 người khác" };
+    return handlePlayCard(state, seat, equipment.id, targetSeat, { useSkill: "VAN_DON" });
   }
 
   if (norm.includes("định triều") || norm.includes("dinh trieu")) {
@@ -11983,6 +12237,7 @@ export function handleUseSkill(state, seat, skillId, targetSeat = 0, cardId = nu
       state.timerStartAt = Date.now();
     }
     recordAction(state, { type: "NGHICH_Y_TRIGGERED", casterSeat: seat, targetSeat: target.seat, skillActivations: [{ name: "Nghịch Ý", seat }], description: `🌀 ${player.generalName} bỏ 1 lá kích hoạt [Nghịch Ý], chuyển Trảm sang ${target.generalName}.` });
+    if (!canVeGuard && hasThuongTuong(slashCaster)) return resolveSlashDamageAfterDefense(state, target.seat);
     return { success: true, state };
   }
 

@@ -263,4 +263,32 @@ console.log("Starting Thi Sách Hịch Nghĩa & Starting HP Tests...");
   console.log("✓ TEST 9 PASSED: Dropping to 0 HP after Hịch Nghĩa is lost directly enters Near Death rescue");
 }
 
+// Trữ Quân must wait for the human Hịch Nghĩa revival before Cột Kinh.
+for (const hp of [1, 4]) {
+  const state = initGame("tru-quan-hich-nghia-" + hp, [
+    { seat: 1, heroId: "HERO_3", userId: "human", isAI: false },
+    { seat: 2, heroId: "HERO_31", isAI: false },
+    { seat: 3, heroId: "HERO_1", isAI: false },
+    { seat: 4, heroId: "HERO_1", isAI: false },
+  ]);
+  for (const player of state.players) player.hand = [];
+  const [thiSach, dinhLien] = state.players;
+  thiSach.hp = 1;
+  dinhLien.hp = hp;
+  state.turnSeat = 2;
+  state.turnStart = { seat: 2, drawCount: 2, truQuanResolved: true, judgementCards: [] };
+  state.phase = "AWAIT_TRU_QUAN";
+  state.waitingTargetSeat = 2;
+  assert.equal(handleRespondAction(state, 2, true, null).success, true);
+  assert.equal(state.phase, "AWAIT_HICH_NGHIA_REVIVE");
+  assert.equal(state.waitingTargetSeat, 1);
+  assert.equal(thiSach.hp, 0);
+  assert.equal(state.turnStart.drawCount, 5);
+  assert.equal(handleRespondAction(state, 1, true, null).success, true);
+  assert.equal(thiSach.hp, 4);
+  assert.equal(state.phase, hp === 1 ? "AWAIT_NEAR_DEATH" : "AWAIT_COT_KINH_TARGET");
+  if (hp === 1) assert.equal(state.nearDeathVictimSeat, 2);
+}
+console.log("✓ Trữ Quân preserves Hịch Nghĩa revival, Cột Kinh and lethal cost order");
+
 console.log("\nALL THI SÁCH HỊCH NGHĨA TESTS PASSED 100%!");

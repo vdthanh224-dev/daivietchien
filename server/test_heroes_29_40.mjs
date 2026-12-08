@@ -443,4 +443,47 @@ console.log("=== Testing Heroes 29-40 Skills ===");
   console.log("✅ Trác Lạc (Lê Long Đĩnh) OK");
 }
 
+
+for (const firstHitIsSlash of [false, true]) {
+  const state = initGame("phat-cham", [40, 1, 1, 1].map((id, i) => ({ seat: i + 1, heroId: "HERO_" + id })));
+  const [caster, target] = state.players;
+  caster.hp = 2;
+  target.hp = target.maxHp = 8;
+  state.turnSeat = target.seat;
+  state.phase = "PLAY";
+  applyDamageToPlayer(state, target.seat, 2, "Huyết Chiến", "NORMAL", false, { attackerSeat: caster.seat });
+  assert.equal(caster.hp, 2);
+  state.turnSeat = caster.seat;
+  state.turnStart = { skipDraw: false };
+  applyDamageToPlayer(state, target.seat, 1, "Đại Hồng Thủy", "WATER", false, { attackerSeat: caster.seat });
+  assert.equal(caster.playPhaseDamageDealt || 0, 0);
+  state.turnStart = null;
+  applyDamageToPlayer(state, target.seat, 1, firstHitIsSlash ? "Trảm" : "Huyết Chiến", "NORMAL", firstHitIsSlash);
+  assert.equal(caster.hp, 2);
+  applyDamageToPlayer(state, target.seat, 1, "Giặc Tới");
+  assert.equal(caster.hp, 3);
+  applyDamageToPlayer(state, target.seat, 1, "Giặc Tới");
+  assert.equal(caster.hp, 3);
+}
+
+for (const give of [true, false]) {
+  const state = initGame("than-chinh-duel", [35, 1, 1, 1].map((id, i) => ({ seat: i + 1, heroId: "HERO_" + id })));
+  const [caster, target] = state.players;
+  for (const p of state.players) p.hand = [];
+  state.turnSeat = caster.seat;
+  state.phase = "PLAY";
+  target.hp = 4;
+  target.hand = [{ id: "gift", suit: "Heart", subType: CARD_SUBTYPES.DODGE }];
+  caster.hand = [{ id: "duel", name: "Huyết Chiến", suit: "Spade", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }];
+  assert.equal(handlePlayCard(state, caster.seat, "duel", target.seat).success, true);
+  assert.equal(state.phase, "AWAIT_DUEL");
+  assert.equal(handleRespondAction(state, target.seat, false, null).success, true);
+  assert.equal(state.phase, "AWAIT_THAN_CHINH_LE_HOAN");
+  assert.ok(handleRespondAction(state, target.seat, true, "absent").error);
+  assert.equal(handleRespondAction(state, target.seat, give, give ? "gift" : null).success, true);
+  assert.equal(target.hp, give ? 3 : 2);
+  assert.equal(caster.hand.some(card => card.id === "gift"), give);
+  assert.equal(state.duelTargetSeat, 0);
+  assert.equal(state.phase, "PLAY");
+}
 console.log("🎉 All heroes 29-40 skill unit tests passed!");

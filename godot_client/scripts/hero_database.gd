@@ -1349,16 +1349,16 @@ func _init_all_heroes() -> void:
 	_add_hero(45, "Thân Cảnh Phúc", "Thăng Long", 4, "Động Phục", "Mỗi khi bạn chịu sát thương, bạn rút 2 lá bài, nếu không có lá cơ bản trong đó, bạn rút thêm 1 lá.", "res://assets/ui/than_canh_phuc.png", "than_canh_phuc")
 	_add_hero(46, "Tô Hiến Thành", "Thăng Long", 3, "Thiết Diện", "Bạn miễn nhiễm hoàn toàn với Vườn Không Nhà Trống và Đột Kích Trộm Lương.", "res://assets/ui/to_hien_thanh.png", "to_hien_thanh")
 	_add_hero(47, "Lý Thường Kiệt", "Thăng Long", 4, "Tiến Thoái", "Bạn có thể sử dụng lá Trảm như lá Đỡ, và sử dụng lá Đỡ như lá Trảm.", "res://assets/ui/ly_thuong_kiet.png", "ly_thuong_kiet")
-	_add_hero(48, "Trần Cảnh", "Đông A", 4, "Khai Sáng", "Mỗi khi bạn lắp một lá bài Vũ Khí hoặc Áo Giáp vào vùng trang bị của mình, bạn được hồi ngay 1 Máu.", "res://assets/ui/tran_canh.png", "tran_canh")
+	_add_hero(48, "Trần Cảnh", "Đông A", 4, "Khai Sáng", "Một lần mỗi lượt, khi bạn lắp Vũ Khí hoặc Áo Giáp vào vùng trang bị của mình, bạn hồi 1 Máu.", "res://assets/ui/tran_canh.png", "tran_canh")
 	_add_hero(49, "Trần Thủ Độ", "Đông A", 3, "Chuyên Chế", "Trong Giai đoạn Ra bài, bạn có thể bỏ 1 lá bài trên tay để chỉ định hủy 1 lá trang bị của người khác đang đeo trang bị; người đó phải ra 1 lá Trảm hoặc tự mất 1 Máu.", "res://assets/ui/tran_thu_do.png", "tran_thu_do")
 	_add_hero(50, "Trần Liễu", "Đông A", 4, "Ấp Phụ", "Khi bạn bị mất Máu do hành động của người chơi khác, bạn rút 1 lá và lấy 1 lá Trảm từ xấp bài bỏ vào tay (nếu có).", "res://assets/ui/tran_lieu.png", "tran_lieu")
 	_add_hero(51, "Trần Hoảng", "Đông A", 4, "Hội Nghị", "Khi bạn hoặc người chơi khác sử dụng lá Mở Kho Cứu Tế, bạn được chỉ định tùy ý số người, bạn và họ rút thêm 1 lá bài.", "res://assets/ui/tran_hoang.png", "tran_hoang")
 	_add_hero(52, "Trần Khâm", "Đông A", 4, "Thiền Tâm", "Khi rơi vào trạng thái Cận Tử, bạn có thể bỏ 2 lá bài trên tay để tự hồi phục 1 Máu.", "res://assets/ui/tran_kham.png", "tran_kham")
-	_add_hero(53, "Trần Quốc Tuấn", "Đông A", 4, "Hịch Tướng", "Một lần mỗi lượt, bạn có thể chọn phát động lệnh tập kích: Từng người chơi, bao gồm cả bạn, có thể tự nguyện bỏ số lượng lá Trảm tùy ý, bạn rút 1 lá bài với mỗi lá Trảm được bỏ đi.", "res://assets/ui/tran_hung_dao.png", "tran_hung_dao")
+	_add_hero(53, "Trần Quốc Tuấn", "Đông A", 4, "Hịch Tướng", "Một lần trong lượt của bạn, mỗi người chơi, kể cả bạn, có thể bỏ tùy ý số lá Trảm. Bạn rút 1 lá cho mỗi lá Trảm được bỏ. Mỗi người khác rút 1 lá cho mỗi lá Trảm thuộc tính chính họ bỏ.", "res://assets/ui/tran_hung_dao.png", "tran_hung_dao")
 	_add_hero(54, "Trần Quang Khải", "Đông A", 4, "Thái Bình", "Cuối lượt của bạn, nếu bạn không sử dụng bất kỳ lá Trảm nào trong lượt đó, bạn có thể lấy 1 lá Áo Giáp hoặc Chiến Mã từ xấp bài bỏ gắn trực tiếp vào vùng trang bị của mình.", "res://assets/ui/tran_quang_khai.png", "tran_quang_khai")
 	_add_hero(55, "Trần Nhật Duật", "Đông A", 3, "Đồng Hóa", "Khi trở thành mục tiêu của Huyết Chiến hoặc Đột Kích Trộm Lương, bạn có thể đổi 1 lá bài trên tay của mình với 1 lá bài ngẫu nhiên trên tay kẻ phát động trước khi giải quyết hiệu ứng, sau đó rút 1 lá.", "res://assets/ui/tran_nhat_duat.png", "tran_nhat_duat")
 	_add_hero(56, "Trần Quốc Toản", "Đông A", 4, "Phá Cường Địch", "Trong lượt, nếu vùng trang bị của bạn chưa gắn Vũ Khí, đòn Trảm đầu tiên bạn đánh ra sẽ gây thêm +1 sát thương nếu trúng đích.", "res://assets/ui/tran_quoc_toan.png", "tran_quoc_toan")
-	_add_hero(57, "Trần Bình Trọng", "Đông A", 4, "Bảo Quốc", "Khi bạn bị hạ gục, bạn có thể chỉ định kẻ tiêu diệt mình phải hủy toàn bộ bài trong vùng trang bị và bỏ 2 lá bài trên tay.", "res://assets/ui/tran_binh_trong.png", "tran_binh_trong")
+	_add_hero(57, "Trần Bình Trọng", "Đông A", 4, "Bảo Quốc", "Mỗi khi có người bị hạ gục, bạn phải chọn một người còn sống. Người đó bỏ toàn bộ bài trên tay, trong vùng phán xét và vùng trang bị, rồi hồi 1 máu. Nếu người bị hạ gục là bạn, người được chọn không hồi máu.", "res://assets/ui/tran_binh_trong.png", "tran_binh_trong")
 	_add_hero(58, "Trần Khánh Dư", "Đông A", 4, "Đoạt Lương", "Khi bạn sử dụng thành công lá Cắt Đường Lương lên mục tiêu bất kỳ, bạn lập tức được rút 2 lá bài từ xấp rút.", "res://assets/ui/tran_khanh_du.png", "tran_khanh_du")
 	_add_hero(59, "Phạm Ngũ Lão", "Đông A", 4, "Phục Kích", "Mỗi lượt 1 lần, bạn có thể dùng bất kỳ lá bài màu Đen nào trên tay như một lá Cẩm Nang Đột Kích Trộm Lương.", "res://assets/ui/pham_ngu_lao.png", "pham_ngu_lao")
 	_add_hero(60, "Yết Kiêu", "Đông A", 4, "Thấu Thủy", "Bạn miễn nhiễm hoàn toàn với sát thương từ lá Bãi Cọc Bạch Đằng. Bạn có thể dùng bất kỳ lá Trảm nào như một lá Trảm - Thủy.", "res://assets/ui/yet_kieu.png", "yet_kieu")
@@ -1668,33 +1668,33 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		]
 	elif id == 53:
 		skills = [
-			{"id": "hich_tuong", "name": "Hịch Tướng", "desc": "Một lần mỗi lượt, bạn có thể chọn phát động lệnh tập kích: Từng người chơi, bao gồm cả bạn, có thể tự nguyện bỏ số lượng lá Trảm tùy ý, bạn rút 1 lá bài với mỗi lá Trảm được bỏ đi."},
+			{"id": "hich_tuong", "name": "Hịch Tướng", "desc": "Một lần trong lượt của bạn, mỗi người chơi, kể cả bạn, có thể bỏ tùy ý số lá Trảm. Bạn rút 1 lá cho mỗi lá Trảm được bỏ. Mỗi người khác rút 1 lá cho mỗi lá Trảm thuộc tính chính họ bỏ."},
 			{"id": "van_kiep", "name": "Vạn Kiếp", "desc": "Đòn Trảm của bạn đánh ra có thể chỉ định tối đa 2 mục tiêu cùng lúc nếu bạn có trang bị Vũ Khí."}
 		]
 	elif id == 54:
 		skills = [
 			{"id": "thai_binh", "name": "Thái Bình", "desc": "Cuối lượt của bạn, nếu bạn không sử dụng bất kỳ lá Trảm nào trong lượt đó, bạn có thể lấy 1 lá Áo Giáp hoặc Chiến Mã từ xấp bài bỏ gắn trực tiếp vào vùng trang bị của mình."},
-			{"id": "thuong_tuong", "name": "Thượng Tướng", "desc": "Khi bạn mang đầy đủ 2 loại Ngựa (Công và Thủ), tầm đánh của bạn trở thành vô hạn."}
+			{"id": "thuong_tuong", "name": "Thượng Tướng", "desc": "Khi bạn có cả Ngựa Công và Ngựa Thủ, tầm đánh của bạn là vô hạn và Trảm của bạn không thể Đỡ."}
 		]
 	elif id == 55:
 		skills = [
 			{"id": "dong_hoa", "name": "Đồng Hóa", "desc": "Khi trở thành mục tiêu của Huyết Chiến hoặc Đột Kích Trộm Lương, bạn có thể đổi 1 lá bài trên tay của mình với 1 lá bài ngẫu nhiên trên tay kẻ phát động trước khi giải quyết hiệu ứng, sau đó rút 1 lá."},
-			{"id": "bon_toc", "name": "Bổn Tộc", "desc": "Trong Giai đoạn Ra bài, bạn có thể xem bài trên tay của 1 mục tiêu ở Tầm đánh 1."}
+			{"id": "bon_toc", "name": "Bổn Tộc", "desc": "Trong mỗi giai đoạn ra bài của bạn, mỗi mục tiêu chỉ được chọn 1 lần. Bạn có thể xem bài trên tay một người khác trong tầm ngựa 1 và lấy 1 lá. Nếu lấy Bánh Chưng, bạn phải trả họ 3 lá trên tay. Nếu có ít hơn 3 lá, bạn đưa toàn bộ bài trên tay."}
 		]
 	elif id == 56:
 		skills = [
 			{"id": "pha_cuong_dich", "name": "Phá Cường Địch", "desc": "Trong lượt, nếu vùng trang bị của bạn chưa gắn Vũ Khí, đòn Trảm đầu tiên bạn đánh ra sẽ gây thêm +1 sát thương nếu trúng đích."},
-			{"id": "cam_lac", "name": "Cam Lạc", "desc": "Khi bạn bị hủy lá bài trên tay bởi người khác, bạn được rút 1 lá."}
+			{"id": "cam_lac", "name": "Cam Lạc", "desc": "Mỗi khi bạn sử dụng hoặc mất một lá bài màu vàng, bạn rút 1 lá. Nếu lá vừa rút là Trang bị, bạn rút thêm 1 lá."}
 		]
 	elif id == 57:
 		skills = [
-			{"id": "bao_quoc", "name": "Bảo Quốc", "desc": "Khi bạn bị hạ gục, bạn có thể chỉ định kẻ tiêu diệt mình phải hủy toàn bộ bài trong vùng trang bị và bỏ 2 lá bài trên tay."},
+			{"id": "bao_quoc", "name": "Bảo Quốc", "desc": "Mỗi khi có người bị hạ gục, bạn phải chọn một người còn sống. Người đó bỏ toàn bộ bài trên tay, trong vùng phán xét và vùng trang bị, rồi hồi 1 máu. Nếu người bị hạ gục là bạn, người được chọn không hồi máu."},
 			{"id": "quy_nam", "name": "Quỷ Nam", "desc": "Sát thương bạn gây ra bằng đòn Trảm không thể bị giảm trừ."}
 		]
 	elif id == 58:
 		skills = [
 			{"id": "doat_luong", "name": "Đoạt Lương", "desc": "Khi bạn sử dụng thành công lá Cắt Đường Lương lên mục tiêu bất kỳ, bạn lập tức được rút 2 lá bài từ xấp rút."},
-			{"id": "van_don", "name": "Vân Đồn", "desc": "Bạn có thể dùng bất kỳ lá Trang bị nào như một lá Cẩm Nang Cắt Đường Lương."}
+			{"id": "van_don", "name": "Vân Đồn", "desc": "Trong giai đoạn ra bài của bạn, tối đa 2 lần mỗi lượt, bạn có thể dùng 1 lá Trang bị như Cắt Đường Lương, sau đó rút 1 lá."}
 		]
 	elif id == 59:
 		skills = [

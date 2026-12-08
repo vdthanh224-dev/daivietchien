@@ -6328,7 +6328,7 @@ func _build_equipment_content() -> Control:
 		{"type": "Vũ Khí", "name": "Nỏ Thần Kim Quy", "desc": "Bỏ qua khoảng cách mục tiêu. Không giới hạn số lần dùng Trảm."},
 		{"type": "Phòng Cụ", "name": "Khiên Mây Bện", "desc": "Khi bị Trảm, phán xét lá trên cùng nếu chất ĐỎ tự động tính là ĐỠ."},
 		{"type": "Phòng Cụ", "name": "Áo Bào Hoàng Tộc", "desc": "Chặn tối đa 2 sát thương, rồi bị hủy."},
-		{"type": "Thú Cưỡi", "name": "Voi Chiến Đại Việt", "desc": "Ngựa Thủ (+1): Tăng khoảng cách kẻ địch nhắm vào mình lên 1."},
+		{"type": "Thú Cưỡi", "name": "Voi Chiến Đại Việt", "desc": "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."},
 		{"type": "Bảo Vật", "name": "Ngọc Tỷ Truyền Quốc", "desc": "Mỗi lượt cho phép rút thêm 1 lá bài cẩm nang hoàng triều."},
 	]
 

@@ -220,11 +220,11 @@ static func create_deck_80() -> Array:
 	list.append(_make_card_dict("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng"))
 
 	# 10. Chiến Mã — 4 lá
-	list.append(_make_card_dict("D80_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa Thủ: Tăng +1 Khoảng cách từ người chơi khác tới bạn", 1, 1))
-	list.append(_make_card_dict("D80_CM_CK_VoiChien", "Voi Chiến Đại Việt", "Club", 9, 1, 9, "Ngựa Thủ: Tăng +1 Khoảng cách từ người chơi khác tới bạn", 1, 1))
-	list.append(_make_card_dict("D80_CM_SJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Spade", 8, 1, 8, "Ngựa Công: Giảm -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
-	list.append(_make_card_dict("D80_CM_DJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Diamond", 8, 1, 8, "Ngựa Công: Giảm -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
-	list.append(_make_card_dict("D80_CM_S6_ThuyenBachDang", "Thuyền Bạch Đằng", "Spade", 4, 1, 8, "Ngựa Công. Trảm Thủy bỏ qua khoảng cách", 1, -1))
+	list.append(_make_card_dict("D80_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
+	list.append(_make_card_dict("D80_CM_CK_VoiChien", "Voi Chiến Đại Việt", "Club", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
+	list.append(_make_card_dict("D80_CM_SJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Spade", 8, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
+	list.append(_make_card_dict("D80_CM_DJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Diamond", 8, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
+	list.append(_make_card_dict("D80_CM_S6_ThuyenBachDang", "Thuyền Bạch Đằng", "Spade", 4, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách.", 1, -1))
 
 	list.append(_make_card_dict("D80_BV_SK_TrongDong", "Trống Đồng Đông Sơn", "Spade", 9, 1, 27, "Điểm Trống: mục tiêu bỏ 1 lá hoặc lộ toàn bộ bài đến hết lượt"))
 	list.append(_make_card_dict("D80_BV_H4_HoPhu", "Hổ Phù Trần Triều", "Heart", 2, 1, 27, "Mỗi lượt đưa 1 lá tay cho người khác. Nếu họ dùng lá đó trước lượt kế tiếp của bạn, bạn rút 1 lá"))
@@ -337,13 +337,13 @@ static func create_deck_150() -> Array:
 	list.append(_make_card_dict("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"))
 
 	# 10. Chiến Mã — 7 lá (3 Voi Chiến, 4 Ngựa Trắng)
-	list.append(_make_card_dict("D150_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa Thủ: +1 Khoảng cách từ người khác tới bạn", 1, 1))
-	list.append(_make_card_dict("D150_CM_CK_VoiChien", "Voi Chiến Đại Việt", "Club", 9, 1, 9, "Ngựa Thủ: +1 Khoảng cách từ người khác tới bạn", 1, 1))
-	list.append(_make_card_dict("D150_CM_DK_VoiChien", "Voi Chiến Đại Việt", "Diamond", 9, 1, 9, "Ngựa Thủ: +1 Khoảng cách từ người khác tới bạn", 1, 1))
-	list.append(_make_card_dict("D150_CM_SJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Spade", 8, 1, 8, "Ngựa Công: -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
-	list.append(_make_card_dict("D150_CM_DJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Diamond", 8, 1, 8, "Ngựa Công: -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
-	list.append(_make_card_dict("D150_CM_CJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Club", 8, 1, 8, "Ngựa Công: -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
-	list.append(_make_card_dict("D150_CM_H5_NguaTrang", "Ngựa Trắng Thuần Nông", "Heart", 3, 1, 8, "Ngựa Công: -1 Khoảng cách từ bạn tới tất cả người khác", 1, -1))
+	list.append(_make_card_dict("D150_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
+	list.append(_make_card_dict("D150_CM_CK_VoiChien", "Voi Chiến Đại Việt", "Club", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
+	list.append(_make_card_dict("D150_CM_DK_VoiChien", "Voi Chiến Đại Việt", "Diamond", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
+	list.append(_make_card_dict("D150_CM_SJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Spade", 8, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
+	list.append(_make_card_dict("D150_CM_DJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Diamond", 8, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
+	list.append(_make_card_dict("D150_CM_CJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Club", 8, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
+	list.append(_make_card_dict("D150_CM_H5_NguaTrang", "Ngựa Trắng Thuần Nông", "Heart", 3, 1, 8, "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1.", 1, -1))
 
 	list.append(_make_card_dict("D150_BV_SK_TrongDong", "Trống Đồng Đông Sơn", "Spade", 9, 1, 27, "Điểm Trống: mục tiêu bỏ 1 lá hoặc lộ toàn bộ bài đến hết lượt"))
 
@@ -498,17 +498,17 @@ static func create_card_from_id(id: String) -> Resource:
 		c.card_name = "Voi Chiến Đại Việt"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.NGUA_THU
-		c.description = "Ngựa Thủ: Tăng +1 Khoảng cách từ người khác tới bạn"
+		c.description = "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."
 	elif id.contains("ThuyenBachDang"):
 		c.card_name = "Thuyền Bạch Đằng"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.NGUA_CONG
-		c.description = "Ngựa Công: Trảm Thủy bỏ qua khoảng cách"
+		c.description = "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách."
 	elif id.contains("NguaTrang"):
 		c.card_name = "Ngựa Trắng Thuần Nông"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.NGUA_CONG
-		c.description = "Ngựa Công: Giảm -1 Khoảng cách từ bạn tới người khác"
+		c.description = "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1."
 	elif id.contains("DieuKe"):
 		c.card_name = "Diệu Kế Phá Mưu"
 		c.category = CardResourceScript.CardCategory.CAM_NANG

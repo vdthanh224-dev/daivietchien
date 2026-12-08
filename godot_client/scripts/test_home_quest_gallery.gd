@@ -157,6 +157,10 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 	await create_timer(0.2).timeout
 	var audio := root.get_node("AudioManager")
 	var original_motion: bool = audio.reduced_motion
+	var original_muted: bool = audio.is_muted
+	var original_sfx_volume: float = audio.sfx_volume
+	audio.is_muted = false
+	audio.sfx_volume = maxf(audio.sfx_volume, 0.5)
 	var loot := {"hero": db.get_hero(47), "hero_name": "Lý Thường Kiệt", "id": 47, "shards_gain": 5, "is_new": false}
 	var awards := [0]
 	var count_award := func(player: Node):
@@ -181,6 +185,8 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 		await process_frame
 	audio.child_entered_tree.disconnect(count_award)
 	audio.reduced_motion = original_motion
+	audio.is_muted = original_muted
+	audio.sfx_volume = original_sfx_volume
 	home._open_quests_modal()
 	var claim := _button(home.modal_content_container, "🎁  NHẬN TẤT CẢ")
 	assert(not claim.disabled)

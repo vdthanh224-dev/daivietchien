@@ -466,9 +466,9 @@ func _get_equipment_description(item_name: String) -> String:
 		"Giáp Tây Sơn": return "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng."
 		"Khiên Mây Bện": return "Khi cần Đỡ: phán xét bài Đỏ hoặc bài Trắng tự động Đỡ, bài Vàng hoặc bài Đen thất bại."
 		"Áo Bào Hoàng Tộc": return "Chặn tối đa 2 sát thương, sau đó bị hủy."
-		"Voi Chiến Đại Việt": return "+1 Khoảng cách phòng thủ (người khác tới bạn)."
-		"Ngựa Trắng Thuần Nông": return "-1 Khoảng cách tấn công (bạn tới người khác)."
-		"Thuyền Bạch Đằng": return "Trảm Thủy bỏ qua khoảng cách."
+		"Voi Chiến Đại Việt": return "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."
+		"Ngựa Trắng Thuần Nông": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1."
+		"Thuyền Bạch Đằng": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách."
 		"Trống Đồng Đông Sơn": return "Điểm Trống: Buộc mục tiêu bỏ 1 lá hoặc lộ bài."
 		"Hổ Phù Trần Triều": return "Cho 1 lá bài; nếu họ dùng trước lượt kế tiếp, bạn rút 1 lá."
 		_:

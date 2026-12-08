@@ -843,6 +843,7 @@ func send_play_card_for_seat(seat_num: int, card_id: String, target_seat: int = 
 		payload["lienChauCardId"] = lien_chau_card_id
 	if not pha_tong_card_id.is_empty():
 		payload["phaTongCardId"] = pha_tong_card_id
+	payload["thauThuyConvert"] = false
 	send_json(payload)
 
 func send_use_skill(skill_id: String, target_seat: int = 0, card_id: String = "", extra_data = null) -> void:

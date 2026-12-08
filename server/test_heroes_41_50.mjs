@@ -1099,4 +1099,25 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   console.log("✅ Hero 50: Trần Liễu (Ấp Phụ & Bổn Phận) OK");
 }
 
+for (const id of [45, 50]) {
+  const state = createTestState(["HERO_1", "HERO_" + id, "HERO_1", "HERO_1"]);
+  state.turnSeat = 1;
+  state.phase = "PLAY";
+  for (const p of state.players) p.hand = [];
+  const victim = state.players[1];
+  victim.hp = 1;
+  const peach = { id: "rescue", name: "Bánh Chưng", suit: "Heart", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH };
+  const slash = { id: "slash", name: "Trảm", suit: "Spade", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL };
+  state._deck = [slash, peach];
+  state._discard = id === 50 ? [state._deck.shift()] : [];
+  applyDamageToPlayer(state, victim.seat, 1, "Huyết Chiến", "NORMAL", false, { attackerSeat: 1 });
+  assert.equal(state.phase, "AWAIT_NEAR_DEATH");
+  assert.deepEqual(victim.hand.map(card => card.id), ["rescue", "slash"]);
+  for (let i = 0; state.waitingTargetSeat !== victim.seat && i < state.players.length; i++) {
+    assert.equal(handleRespondAction(state, state.waitingTargetSeat, false, null).success, true);
+  }
+  assert.equal(handleRespondAction(state, victim.seat, true, "rescue").success, true);
+  assert.equal(victim.hp, 1);
+  assert.equal(victim.isAlive, true);
+}
 console.log("🎉 All heroes 41-50 skill unit tests passed!");

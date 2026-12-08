@@ -28,6 +28,7 @@ const BG_GUESS_NOI_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_blue.
 @onready var hand_count_label: Label = $Frame/HandBadge/HandLabel
 @onready var an_tich_count_label: Label = $Frame/AnTichBadge/AnTichLabel
 @onready var target_border: ReferenceRect = $TargetBorder
+@onready var target_marker: TextureRect = $Frame/TargetMarker
 @onready var skill_button_stack: VBoxContainer = $SkillButtonStack
 @onready var skill_btn: Button = $SkillButtonStack/SkillBtn
 @onready var click_btn: Button = $ClickBtn
@@ -482,10 +483,8 @@ func _refresh_distance_label() -> void:
 		if compact_aim_active:
 			var eligible := slash_range_cue in ["Trong tầm", "Có vũ khí", "Có thể chọn"]
 			var focused := slash_range_cue in ["Đã chọn", "Chủ vũ khí", "Đích Trảm", "Đang ngắm"]
-			distance_label.visible = is_near_death or focused or eligible
-			if eligible and not is_near_death:
-				distance_label.text = "◇"
-			elif focused and not is_near_death:
+			distance_label.visible = is_near_death or focused
+			if focused and not is_near_death:
 				distance_label.add_theme_color_override("font_color", Color("#ffe594"))
 			portrait_rect.self_modulate = Color.WHITE if focused or eligible or is_turn_active or is_near_death else Color("#a9afb6")
 		else:
@@ -781,6 +780,7 @@ func set_defeated(defeated: bool) -> void:
 		return
 	is_defeated = defeated
 	if defeated:
+		set_target_hint(false)
 		skill_banner_queue.clear()
 		_remove_skill_banner()
 		# A defeated general no longer accepts guesses. Restore the real team
@@ -1220,6 +1220,11 @@ func _on_skill_button_pressed(pressed_button: Button) -> void:
 	var skill_key = str(pressed_button.get_meta("skill_key", "primary")) if is_instance_valid(pressed_button) else "primary"
 	skill_button_clicked.emit(skill_key)
 	skill_clicked.emit()
+
+func set_target_hint(available: bool, selected := false) -> void:
+	target_marker.visible = available and not is_defeated
+	target_marker.self_modulate = Color("#ffdf83") if selected else Color.WHITE
+	target_marker.scale = Vector2.ONE * (1.12 if selected else 1.0)
 
 func set_target_highlight(active: bool) -> void:
 	if is_instance_valid(target_border):

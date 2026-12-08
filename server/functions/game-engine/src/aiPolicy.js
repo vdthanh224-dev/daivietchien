@@ -117,6 +117,11 @@ export function buildAiTurnPlans(state, ai, rules) {
         if (heroHasSkill(ai, 'DUNG_NU') && target.hp > ai.hp) score += 18;
         if (heroHasSkill(ai, 'CHIEN_TUONG') && card.suit === 'Spade') score += 15;
         play(card, target, score, slashExtra);
+        if (isSlash(card) && heroHasSkill(ai, 'VAN_KIEP') && ai.equipments?.some(e => e.subType === S.WEAPON)) {
+          const second = slashTargets(card).filter(p => p.seat !== target.seat && inRange(ai, p))
+            .sort((a, b) => attackScore(b) - attackScore(a))[0];
+          if (second) play(card, target, score + 35, { targetSeats: [target.seat, second.seat] });
+        }
         if (heroHasSkill(ai, 'PHA_TONG')) {
           const cost = spare.find((c) => c.id !== card.id && Number(c.rank) < Number(card.rank));
           if (cost && (target.hp <= damage || target.hand.length >= 2)) {
@@ -180,8 +185,26 @@ export function buildAiTurnPlans(state, ai, rules) {
   }
 
   const foe = [...enemies].sort((left, right) => targetScore(right, 'disrupt') - targetScore(left, 'disrupt') || left.seat - right.seat)[0];
+  if (heroHasSkill(ai, 'HICH_TUONG') && !used.HichTuong && (allies.some(p => p.hand.length) || slashes.length > 1)) {
+    skill('Hịch Tướng', null, null, 57);
+  }
   for (const enemy of enemies) {
     const attack = attackScore(enemy);
+    if (heroHasSkill(ai, 'BON_TOC') && !used['BonToc_' + enemy.seat] && distance(ai, enemy) <= 1 && enemy.hand.length) {
+      skill('Bổn Tộc', enemy, null, 95 + Math.min(5, enemy.hand.length));
+    }
+    if (heroHasSkill(ai, 'VAN_DON') && (used.VanDonThisTurn || 0) < 2 && !enemy.judgements?.some(c => c.subType === S.SUPPLY_SHORTAGE)) {
+      const cost = cheap.find(c => c.category === C.EQUIPMENT) || ai.equipments?.find(c => aiEquipmentValue(ai, c) < 50);
+      if (cost && validTarget({ ...cost, category: C.DELAYED_SCROLL, subType: S.SUPPLY_SHORTAGE }, enemy)) {
+        skill('Vân Đồn', enemy, cost, 105 - keep(cost) / 3);
+      }
+    }
+    if (heroHasSkill(ai, 'PHUC_KICH') && !used.PhucKichUsed) {
+      const cost = spare.find(c => c.suit === 'Spade');
+      if (cost && validTarget({ ...cost, category: C.INSTANT_SCROLL, subType: S.SNATCH }, enemy)) {
+        skill('Phục Kích', enemy, cost, 75 - keep(cost) / 3);
+      }
+    }
     if (heroHasSkill(ai, 'TRIEU_DANG') && !used['Triều Dâng'] && !used.trieu_dang && enemy.equipments?.length) {
       const eq = [...enemy.equipments].sort((a, b) => aiEquipmentValue(enemy, b) - aiEquipmentValue(enemy, a))[0];
       skill('Triều Dâng', enemy, eq, 100 + aiEquipmentValue(enemy, eq));

@@ -624,6 +624,12 @@ layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
 
+[node name="ThienTamBtn" type="Button" parent="RescueModal/Dim/Box/Margin/VBox"]
+visible = false
+layout_mode = 2
+toggle_mode = true
+text = "Thiền Tâm · Bỏ 2 lá để tự cứu"
+
 [node name="RescueBtn" type="Button" parent="RescueModal/Dim/Box/Margin/VBox/HBox"]
 custom_minimum_size = Vector2(138, 32)
 layout_mode = 2
