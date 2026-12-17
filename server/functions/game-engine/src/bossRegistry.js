@@ -1,0 +1,21 @@
+import { isSlash, CARD_SUBTYPES as S } from "./deck.js";
+
+export const BOSSES = {
+  TO_DINH: { name: "Tô Định", hp: 16 }, O_MA_NHI: { name: "Ô Mã Nhi", hp: 18 }, THOAT_HOAN: { name: "Thoát Hoan", hp: 20 }
+};
+export const RELICS = { drum:0, book:0, herb:100, arrow:200, armor:300, seal:400 };
+export function activeBoss(now = Date.now()) {
+  const weeks = Math.floor((now - Date.UTC(2026,11,6,17)) / 604800000);
+  return Object.keys(BOSSES)[((weeks % 3) + 3) % 3];
+}
+export function selectRelics(input, points = 0) {
+  return [...new Set(Array.isArray(input) ? input : [])].filter(id => typeof id === "string" && Object.hasOwn(RELICS,id) && RELICS[id] <= points).slice(0,2);
+}
+export function bossPhaseTwo(state) {
+  const boss = state.players.find(p => p.seat === 4);
+  return !!state.bossId && boss?.hp > 0 && boss.hp * 2 <= boss.maxHp;
+}
+export function bossSlash(state, card, seat) {
+  return state.bossId === "O_MA_NHI" && seat === 4 && isSlash(card)
+    ? {...card, subType:S.ATTACK_WATER, element:"WATER", name:"Trảm Thủy"} : card;
+}

@@ -137,6 +137,8 @@ console.log("=== Testing Heroes 29-40 Skills ===");
   const p2 = state.players[1];
   const p3 = state.players[2];
   const p4 = state.players[3];
+  // Hịch Nghĩa draws during damage. Keep this continuation fixture free of new nullification cards.
+  state._deck = state._deck.filter(card=>card.subType !== CARD_SUBTYPES.FLAWLESS_DEFENSE);
   p1.hand = [
     { id: "c_gt", name: "Giặc Tới", category: CARD_CATEGORIES.TRICK, subType: CARD_SUBTYPES.BARBARIAN_INVASION, reqType: "SLASH", reqName: "Trảm" },
     { id: "c_dvn", name: "Bài DVN", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }

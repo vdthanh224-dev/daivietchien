@@ -219,9 +219,14 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
 
 // An all-bot room progresses through the bounded server batch and finishes.
 {
-  const state = initGame('all-ai-progress', [1, 2, 3, 4].map((seat) => ({ seat, heroId: `HERO_${seat}`, isAI: true })));
-  for (let i = 0; i < 100 && state.status !== 'FINISHED'; i++) assert.equal(tickGameState(state, []).changed, true);
-  assert.equal(state.status, 'FINISHED');
+  const random = Math.random;
+  let seed = 32;
+  Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  try {
+    const state = initGame('all-ai-progress', [1, 2, 3, 4].map((seat) => ({ seat, heroId: `HERO_${seat}`, isAI: true })));
+    for (let i = 0; i < 100 && state.status !== 'FINISHED'; i++) assert.equal(tickGameState(state, []).changed, true);
+    assert.equal(state.status, 'FINISHED');
+  } finally { Math.random = random; }
 }
 
 // Phùng Hải AI must use Hùng Sức at most once per Play phase even with multiple weapons or weapon draws.

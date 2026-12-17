@@ -276,4 +276,33 @@ d1.close();
 await new Promise((r) => setImmediate(r));
 assert.equal(lastMsg(d2, "CUSTOM_ROOM_STATE").room.hostUserId, "dc_2");
 
+// Three friends enter the boss draft together. Seat 4 always belongs to the AI.
+const bs=[];
+for(let i=1;i<=3;i++)bs.push(await connectSocket("boss_friend_"+i,"Đồng đội "+i));
+await bs[0].act({action:"CUSTOM_ROOM_CREATE",modeId:"boss_coop"});
+const bossCode=lastMsg(bs[0],"CUSTOM_ROOM_STATE").room.code;
+for(const sock of bs.slice(1))await sock.act({action:"CUSTOM_ROOM_JOIN",code:bossCode});
+await bs[0].act({action:"CUSTOM_ROOM_START",code:bossCode});
+const bossStart=lastMsg(bs[0],"CUSTOM_ROOM_STARTED");
+assert.equal(bossStart.room.modeId,"boss_coop");
+assert.deepEqual(bossStart.room.slots.slice(0,3).map(s=>s.isDragon),[true,true,true]);
+assert.equal(bossStart.room.slots[3].isAI,true);
+assert.equal(bossStart.room.slots[3].userId,"bot_boss");
+for(let i=0;i<3;i++) {
+ await bs[i].act({action:"JOIN_DRAFT",roomId:bossStart.roomId,modeId:"boss_coop",seat:i+1,slots:bossStart.room.slots});
+ assert.equal(lastMsg(bs[i],"DRAFT_JOINED").assignedSeat,i+1);
+}
+const bossDraft=sandbox.customRoomWsTests.rooms.get(bossStart.roomId).draft;
+assert.equal(bossDraft.slots[3].heroId,101);
+assert(bossDraft.slots[3].hp>=16);
+const partial={roomId:"room_boss_one",modeId:"boss_coop",slots:[
+ {seatNumber:1,userId:"one",isEmpty:false},
+ {seatNumber:2,userId:"two",isEmpty:false},
+ {seatNumber:3,userId:"empty",isEmpty:true},
+ {seatNumber:4,userId:"bot_boss",isAI:true,isEmpty:false}]};
+const party={roomId:"rc_party",modeId:"boss_coop",slots:[
+ {seatNumber:1,userId:"three",isEmpty:false},{seatNumber:2,userId:"four",isEmpty:false}]};
+const beforeParty=structuredClone(partial);
+assert.equal(mergeAppwriteMatchmakingRooms(partial,party).changed,false);
+assert.deepEqual(partial,beforeParty,"A boss party cannot be split across rooms");
 console.log("CUSTOM ROOM WEBSOCKET END-TO-END TESTS: PASS");

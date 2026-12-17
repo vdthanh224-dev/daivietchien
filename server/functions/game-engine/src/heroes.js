@@ -452,6 +452,7 @@ export function getHeroById(heroId) {
 // skill set when they omit the new heroId field.
 export function normalizeHeroId(heroId, generalName = "") {
   const rawId = String(heroId ?? "").trim();
+  if (rawId.startsWith("BOSS_")) return rawId;
   const aliases = {
     CAO_LO: "HERO_1",
     DAO_HAN: "HERO_2",

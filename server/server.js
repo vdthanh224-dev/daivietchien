@@ -18,11 +18,15 @@ import {
   ensureMutationVersion,
   recordAction,
   fastForwardMatchForDeadPlayer,
+  masteryDisplay,
   normalizeHeroSkinId,
   AI_THINK_DELAY_MS,
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
+import { appwriteGuildDb, guildAction } from "./guild_store.js";
+import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
+import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 
@@ -117,6 +121,32 @@ async function appwriteMatchmakingRequest(path, options = {}) {
   }
 }
 
+const guildKey = typeof Deno !== "undefined" && Deno.env?.get("APPWRITE_GUILD_KEY");
+const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
+async function guildAccount(jwt) {
+  if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
+  const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
+  return response?.ok ? await response.json() : null;
+}
+async function settleGuildMatch(room,seat) {
+  const slot=room?.draft?.slots.find(s=>s.seat===seat);
+  const state=room?.state;
+  if(!guildDb || !slot?.accountId || !room.draft.isCompleted || !state || state.status!=="FINISHED") return;
+  const player=state.players.find(p=>p.seat===seat);
+  if (!player || player.isAI || player.userId!==slot.userId || slot.userId!==slot.accountUserId) return;
+  const result=getMatchResult(state,seat);
+  const account={$id:slot.accountId,name:slot.userName};
+  if ((!result.isWinner || !result.lootEligible) && !result.bossPoints) return;
+  return guildAction(guildDb,account,{action:"match"},{...result,won:result.isWinner && (result.lootEligible || result.bossPoints>0)});
+}
+function settleGuildRoom(room) {
+  if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
+  room.guildSettling = true;
+  Promise.all(room.draft.slots.map(s=>settleGuildMatch(room,s.seat)))
+    .then(()=>{room.guildSettled=true;})
+    .catch(()=>{room.guildRetryAt=Date.now()+5000;})
+    .finally(()=>{room.guildSettling=false;});
+}
 function matchmakingDocumentPath(documentId) {
   return `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(documentId)}`;
 }
@@ -492,7 +522,7 @@ if (clusterChannel) {
           if (msg.slots) room.draft.slots = msg.slots;
         }
         if (!room.state && Array.isArray(msg.battlePlayers)) {
-          room.state = initGame(roomId, msg.battlePlayers, msg.modeId || room.draft?.modeId || "2v2");
+          room.state = msg.state || initGame(roomId, msg.battlePlayers, msg.modeId || room.draft?.modeId || "2v2");
         }
         room.lastActivity = Date.now();
         broadcastRoom(room, {
@@ -575,6 +605,9 @@ function socialUserId(value) {
   return String(value || "").trim().slice(0, 128);
 }
 
+function normalizeFrame(id) {
+  return id === "avatar_frame_bach_dang" ? id : "default";
+}
 function socialUserName(value) {
   return String(value || "Đại Tướng Quân").trim().slice(0, 64) || "Đại Tướng Quân";
 }
@@ -612,6 +645,7 @@ async function syncSocialProfilesFromAppwrite() {
               if (parsed.exp !== undefined) existing.exp = Number(parsed.exp);
               if (parsed.title !== undefined) existing.title = String(parsed.title);
               if (parsed.profile_bg !== undefined) existing.profileBg = Number(parsed.profile_bg);
+              if (parsed.avatar_frame !== undefined) existing.avatarFrame = normalizeFrame(parsed.avatar_frame);
               if (parsed.profile_bg_skin !== undefined || parsed.profileBgSkinId !== undefined) {
                 existing.profileBgSkinId = normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId);
               }
@@ -630,6 +664,7 @@ async function syncSocialProfilesFromAppwrite() {
                 exp: Number(parsed.exp || 0),
                 title: String(parsed.title || ""),
                 profileBg: Number(parsed.profile_bg || 0),
+                avatarFrame: normalizeFrame(parsed.avatar_frame),
                 profileBgSkinId: normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId),
                 rankIndex: Number(parsed.rank_index || 0),
                 rankStars: Number(parsed.rank_stars || 0),
@@ -800,6 +835,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     }
     if (payload.title !== undefined) profile.title = String(payload.title);
     if (payload.profileBg !== undefined) profile.profileBg = Number(payload.profileBg);
+    if (payload.avatarFrame !== undefined) profile.avatarFrame = normalizeFrame(payload.avatarFrame);
     if (payload.profileBgSkinId !== undefined) profile.profileBgSkinId = normalizeHeroSkinId(payload.profileBgSkinId);
     if (payload.level !== undefined) profile.level = Math.max(1, Number(payload.level));
     if (payload.exp !== undefined) profile.exp = Number(payload.exp);
@@ -816,6 +852,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userName: profile.userName,
       title: profile.title || "",
       profileBg: profile.profileBg || 0,
+      avatarFrame: normalizeFrame(profile.avatarFrame),
       profileBgSkinId: profile.profileBgSkinId || "default",
       level: profile.level || 1,
       exp: profile.exp || 0,
@@ -842,6 +879,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
       title: payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""),
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
+      avatarFrame: normalizeFrame(payload.avatarFrame ?? profile?.avatarFrame),
       profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (profile?.profileBgSkinId || "default"),
       level: payload.level !== undefined ? Number(payload.level) : (player?.level || profile?.level || 1),
       exp: payload.exp !== undefined ? Number(payload.exp) : (player?.exp || profile?.exp || 0),
@@ -1188,6 +1226,7 @@ function mutateSharedState(roomId, seat, payload) {
 
 function broadcastStateUpdate(room, action = "STATE_UPDATE") {
   if (!room?.state) return;
+  settleGuildRoom(room);
   broadcastRoom(room, {
     type: "STATE_UPDATE",
     state: room.state,
@@ -1225,16 +1264,17 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
   const dynasty = String(modeId || "").startsWith("dynasty_");
   const slots = (message.slots || []).map((slot) => {
     const { role, heroId, heroName, hoverHeroId, hoverHeroName,
-      candidateHeroIds, availableHeroIds, heroLevels, heroLevel, equippedSkins, skinId, maxHp, startingHp, hp, ...publicSlot } = slot;
+      candidateHeroIds, availableHeroIds, heroLevels, heroLevel, equippedSkins, skinId, masteryByHero, masteryTier, frameId, maxHp, startingHp, hp, accountId, accountUserId, bossPoints, pveRelics, bossId, ...publicSlot } = slot;
     const own = Number(slot.seat) === Number(seat);
     const publicKing = dynasty && role === "KING" && slot.isLocked;
-    const revealHero = completed || own || publicKing;
+    const revealHero = completed || own || publicKing || (modeId === "boss_coop" && slot.seat === 4);
     return {
       ...publicSlot,
       role: own || role === "KING" ? role || "" : undefined,
       heroId: revealHero ? heroId || 0 : 0,
       heroName: revealHero ? heroName || "" : "",
       heroLevel: revealHero ? normalizeHeroLevel(heroLevel) : undefined,
+      ...(revealHero ? masteryDisplay(slot) : {}),
       skinId: revealHero ? normalizeHeroSkinId(skinId) : undefined,
       maxHp: revealHero ? maxHp : undefined,
       startingHp: revealHero ? startingHp : undefined,
@@ -1254,9 +1294,13 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
     }
   }
   if (Array.isArray(message.battlePlayers)) {
-    safe.battlePlayers = message.battlePlayers.map(({ role, ...player }) => ({
-      ...player,
-      role: Number(player.seat) === Number(seat) || role === "KING" ? role || "" : undefined,
+    // Rejoining after draft can supply live players here. Publish only handoff fields.
+    safe.battlePlayers = message.battlePlayers.map((player) => ({
+      seat: player.seat, userId: player.userId, userName: player.userName,
+      heroId: player.heroId, heroLevel: player.heroLevel, skinId: player.skinId, ...masteryDisplay(player),
+      generalName: player.generalName, maxHp: player.maxHp, startingHp: player.startingHp, hp: player.hp,
+      isAlly: dynasty ? slots.find(s => s.seat === player.seat)?.isDragon : player.isAlly, isAI: player.isAI,
+      role: Number(player.seat) === Number(seat) || player.role === "KING" ? player.role || "" : undefined,
     }));
   }
   return safe;
@@ -1374,6 +1418,7 @@ function resolveDraftSeat(room, requestedSeat, payload, socket) {
   const userName = normalize(payload.userName);
 
   const isAvailable = (slot) => {
+    if (room.draft.modeId === "boss_coop" && slot?.seat === 4) return false;
     if (!slot) return false;
     const slotUid = normalize(slot.userId);
     const slotName = normalize(slot.userName);
@@ -1442,7 +1487,7 @@ function mergeRealDraftSlots(room, payload) {
       const candidate = slots.find((slot) => slot.seat === seat);
       if (candidate && (candidate.isAI || !isRealDraftIdentity(candidate.userId, candidate.userName))) target = candidate;
     }
-    if (!target || target.isLocked) continue;
+    if (!target || target.isLocked || (room.draft.modeId==="boss_coop" && target.seat===4)) continue;
     target.userId = uid;
     target.userName = name || target.userName;
     target.isAI = false;
@@ -1555,9 +1600,31 @@ function sanitizeEquippedSkinsMap(raw) {
   return clean;
 }
 
+function cleanDraftMastery(source) {
+  const result = {};
+  for (let id = 1; id <= 100; id++) {
+    const entry = source?.[id];
+    if (entry && typeof entry === "object") result[id] = masteryDisplay(entry);
+  }
+  return result;
+}
+
 function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSkinId = null) {
   const hid = Number(heroId || slot?.heroId || 0);
   if (!slot || !hid) return;
+  if (slot.bossId && slot.isAI && slot.seat === 4 && slot.userId === "bot_boss") {
+    const bossId = slot.bossId && BOSSES[slot.bossId] ? slot.bossId : activeBoss();
+    const boss = BOSSES[bossId];
+    slot.bossId = bossId;
+    slot.heroId = 101;
+    slot.heroName = boss.name;
+    slot.maxHp = boss.hp;
+    slot.startingHp = boss.hp;
+    slot.hp = boss.hp;
+    slot.heroLevel = 1;
+    slot.skinId = "default";
+    return;
+  }
   const resolvedLv = normalizeHeroLevel(
     explicitLevel !== null && explicitLevel !== undefined
       ? explicitLevel
@@ -1574,6 +1641,7 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = (HERO_MAX_HP[hid] || 4) + levelBonus;
   const rawStartingHp = Number(heroInfo?.startingHp);
+  Object.assign(slot, masteryDisplay(slot.masteryByHero?.[hid]));
   slot.heroLevel = resolvedLv;
   slot.skinId = resolvedSkin;
   slot.maxHp = baseMaxHp + (slot.role === "KING" ? 1 : 0);
@@ -1610,6 +1678,8 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       isAI,
       isDragon: matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat),
       availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number) : [],
+      masteryByHero: cleanDraftMastery(matched.masteryByHero),
+      ...masteryDisplay(matched.masteryByHero?.[heroId]),
       heroLevels: slotLevels,
       heroLevel: slotHeroLevel,
       equippedSkins: slotSkins,
@@ -1631,10 +1701,17 @@ function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
   const slots = makeDraftSlots(rawSlots, boundSeat, payload);
+  const bossId = modeId === "boss_coop" ? activeBoss() : "";
+  if(bossId) {
+    for(const slot of slots) slot.isDragon=slot.seat!==4;
+    Object.assign(slots[3],{bossId,isAI:true,isLocked:true,heroId:101,heroName:BOSSES[bossId].name,userId:"bot_boss",userName:"Chủ tướng địch",candidateHeroIds:[]});
+    applyDraftSlotHeroStats(slots[3],101);
+  }
   const is2v2 = !modeId.startsWith("dynasty_");
   const draft = {
     roomId,
     modeId,
+    bossId,
     slots,
     round: 1,
     activeSeats: is2v2 ? [slots[0]?.seat || 1] : [slots[0]?.seat || 1],
@@ -1653,6 +1730,15 @@ function createDraftRoom(roomId, payload, boundSeat) {
   if (initialSlot) initialSlot.availableHeroIds = draft.availableHeroIds;
   if (is2v2) {
     generate2v2RoundPools(draft, 1);
+    // Rebuild the picker after a process/socket restart from the locks carried
+    // in JOIN_DRAFT instead of sending the room back to seat 1.
+    const nextSlot = draft.slots.find((slot) => !slot.isLocked);
+    if (nextSlot) {
+      draft.activeSeats = [nextSlot.seat];
+      draft.round = nextSlot.seat >= 3 ? 2 : 1;
+    }
+  } else {
+    draft.activeSeats = activeDynastyDraftSeats(draft);
   }
   const room = {
     state: null,
@@ -1678,8 +1764,10 @@ function finishDraftAndStartBattle(roomId, room) {
     seat: slot.seat,
     userId: slot.userId,
     userName: slot.userName || "",
-    heroId: `HERO_${slot.heroId}`,
+    heroId: draft.modeId === "boss_coop" && slot.seat === 4 ? "BOSS_" + draft.bossId : `HERO_${slot.heroId}`,
     heroLevel: normalizeHeroLevel(slot.heroLevel),
+    ...masteryDisplay(slot),
+    pveRelics:slot.pveRelics,
     skinId: normalizeHeroSkinId(slot.skinId),
     generalName: slot.heroName || getHeroName(slot.heroId),
     maxHp: slot.maxHp,
@@ -1689,7 +1777,8 @@ function finishDraftAndStartBattle(roomId, room) {
     isAI: slot.isAI,
     role: slot.role || "",
   }));
-  const state = initGame(roomId, battlePlayers, draft.modeId || "2v2");
+  const state = initGame(roomId, battlePlayers, draft.modeId || "2v2", {bossId:draft.bossId,bossPointsByUser:Object.fromEntries(draft.slots.map(s=>[s.userId,s.bossPoints||0]))});
+  if(state.bossId) Object.assign(draft.slots[3],{heroName:BOSSES[state.bossId].name, maxHp:BOSSES[state.bossId].hp, hp:BOSSES[state.bossId].hp, startingHp:BOSSES[state.bossId].hp});
 
   draft.isCompleted = true;
   room.state = state;
@@ -1697,6 +1786,7 @@ function finishDraftAndStartBattle(roomId, room) {
   clusterBroadcast({
     type: "DRAFT_COMPLETED_SYNC",
     roomId,
+    ...(state.mutatorId || state.bossId ? { state } : {}),
     modeId: draft.modeId || "2v2",
     slots: draft.slots,
     battlePlayers,
@@ -1704,7 +1794,7 @@ function finishDraftAndStartBattle(roomId, room) {
   broadcastRoom(room, { type: "DRAFT_COMPLETED", roomId, slots: draft.slots, battlePlayers });
 }
 
-async function tickDraftRoom(roomId, room) {
+function tickDraftRoom(roomId, room) {
   const draft = room?.draft;
   if (!draft || draft.isCompleted) return;
 
@@ -1879,7 +1969,8 @@ setInterval(() => {
       const isFinished = room.state && room.state.status === "FINISHED";
       const noSockets = !room.sockets || room.sockets.size === 0;
       const isIdleTooLong = now - room.lastActivity > 900000;
-      const isFinishedTooLong = isFinished && (now - room.lastActivity > 30000);
+      if (isFinished) settleGuildRoom(room);
+      const isFinishedTooLong = isFinished && (!guildDb || room.guildSettled) && (now - room.lastActivity > 30000);
       const isAbandoned = noSockets && (now - room.lastActivity > 120000);
 
       if (isIdleTooLong || isFinishedTooLong || isAbandoned) {
@@ -1910,7 +2001,26 @@ setInterval(() => {
   }
 }, 250);
 
-Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
+Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
+  if(req.url && new URL(req.url).pathname==="/expedition") {
+    const headers={"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store"};
+    if(req.method==="OPTIONS") return new Response(null,{status:204,headers});
+    const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
+    if(req.method!=="POST") return reply({error:"Dùng POST."},405);
+    if(!guildDb) return reply({error:"Máy chủ chưa cấu hình kho Quân Đoàn."},503);
+    try {
+      const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
+      if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
+      const input=await req.json();
+      if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
+      if(input.action==="match") {
+        const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
+        if(!slot || !await settleGuildMatch(room,slot.seat)) return reply({error:"Chưa xác nhận được trận đấu."},409);
+        return reply(await guildAction(guildDb,account,{action:"view"}));
+      }
+      return reply(await guildAction(guildDb,account,input));
+    } catch(e) {return reply({error:e.message},400);}
+  }
   const upgrade = req.headers.get("upgrade") || "";
 
   // 1. WEBSOCKET REALTIME CONNECTION (<15ms)
@@ -1996,6 +2106,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
               exp: payload.exp !== undefined ? Number(payload.exp) : (previous?.exp || 0),
               title: String(payload.title !== undefined ? payload.title : (previous?.title || "")),
               profileBg: Number(payload.profileBg !== undefined ? payload.profileBg : (previous?.profileBg || 0)),
+              avatarFrame: normalizeFrame(payload.avatarFrame ?? previous?.avatarFrame),
               profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (previous?.profileBgSkinId || "default"),
               rankIndex: payload.rankIndex !== undefined ? Number(payload.rankIndex) : (previous?.rankIndex || 0),
               rankStars: payload.rankStars !== undefined ? Number(payload.rankStars) : (previous?.rankStars || 0),
@@ -2139,6 +2250,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
             rankPoints: Number(payload.rankPoints) || 0,
             title: String(payload.title || ""),
             profileBg: Number(payload.profileBg) || 0,
+            avatarFrame: normalizeFrame(payload.avatarFrame ?? payload.avatar_frame),
             profileBgSkinId: normalizeHeroSkinId(payload.profileBgSkinId ?? payload.profile_bg_skin),
             socket,
           };
@@ -2203,7 +2315,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
                     userName: s.userName,
                     rankPoints: 0,
                     isDragon: s.isDragon,
-                    isAI: false,
+                    isAI: s.isAI,
                     isEmpty: false,
                     role: s.role,
                   })),
@@ -2283,11 +2395,16 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
         if (action === "JOIN_DRAFT") {
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
-          const noActiveSockets = !room || !room.sockets || Array.from(room.sockets.values()).every((s) => s.readyState !== WebSocket.OPEN);
+          if (!getModeRules(payload.modeId || "2v2")) {
+            return socket.send(JSON.stringify({ type: "ERROR", error: "Chế độ chơi không hợp lệ" }));
+          }
           const requestedSeatCount = draftSeatCount(String(payload.modeId || "2v2"));
           const draftShapeChanged = !!room?.draft && (String(room.draft.modeId || "2v2") !== String(payload.modeId || "2v2") || room.draft.slots.length !== requestedSeatCount);
           const activeBattle = room?.draft?.isCompleted && room.state && room.state.status !== "FINISHED";
-          const fresh = !room || (!activeBattle && (draftShapeChanged || room.draft?.isCompleted || (noActiveSockets && Date.now() - room.lastActivity > 15000)));
+          // A reconnect must resume the same draft. Recreating a room merely
+          // because every socket was briefly closed resets already locked picks
+          // and makes the player choose a hero again.
+          const fresh = !room || (!activeBattle && (draftShapeChanged || room.draft?.isCompleted));
           if (fresh) room = createDraftRoom(roomId, payload, boundSeat);
           if (!room?.draft) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Không thể khởi tạo phòng chọn tướng" }));
@@ -2302,6 +2419,17 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           if (!slot) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế không thuộc phòng chọn tướng" }));
           }
+          if (guildDb && payload.accountJwt && !slot.isLocked) {
+            const account=await guildAccount(payload.accountJwt);
+            if(account && (account.$id===payload.userId || String(payload.userId).startsWith(account.$id+"_") && /^\d+$/.test(String(payload.userId).slice(account.$id.length+1)))) {
+              slot.accountId=account.$id;
+              slot.accountUserId=payload.userId;
+              if(room.draft.modeId==="boss_coop") {
+                try { slot.bossPoints=(await guildAction(guildDb,account,{action:"view"})).bossPoints; } catch { slot.bossPoints=0; }
+              }
+            }
+          }
+          if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
           if (payload.userName) slot.userName = String(payload.userName);
           const wasAdmin = slot.isAdmin === true;
@@ -2312,6 +2440,7 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
             slot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
           }
+          if (payload.masteryByHero) slot.masteryByHero = cleanDraftMastery(payload.masteryByHero);
           if (wasAdmin !== slot.isAdmin && !slot.isLocked) slot.candidateHeroIds = [];
           if (Array.isArray(payload.availableHeroIds)) {
             slot.availableHeroIds = Array.from(new Set(payload.availableHeroIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)));
@@ -2324,7 +2453,13 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           currentSeat = draftSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
-          socket.send(JSON.stringify({ type: "DRAFT_JOINED", roomId, seat: draftSeat, assignedSeat: draftSeat }));
+          const snapshot = room.draft.isCompleted ? {} : sanitizeDraftMessageForClient(
+            draftMessage(roomId, room.draft, room), draftSeat, room.draft.modeId
+          );
+          socket.send(JSON.stringify({ ...snapshot, type: "DRAFT_JOINED", roomId, seat: draftSeat, assignedSeat: draftSeat }));
+          if (!room.draft.isCompleted && room.draft.slots.every((entry) => entry.isLocked && entry.heroId > 0)) {
+            await finishDraftAndStartBattle(roomId, room);
+          }
           if (room.draft.isCompleted && room.state) {
             return socket.send(JSON.stringify(sanitizeDraftMessageForClient({
               type: "DRAFT_COMPLETED",
@@ -2381,6 +2516,10 @@ Deno.serve({ port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
           const explicitSkinId = (payload.skinId !== undefined || payload.skin_id !== undefined)
             ? normalizeHeroSkinId(payload.skinId ?? payload.skin_id)
             : null;
+          if (payload.masteryTier !== undefined) {
+            pickedSlot.masteryByHero ??= {};
+            pickedSlot.masteryByHero[heroId] = masteryDisplay(payload);
+          }
           pickedSlot.heroId = heroId;
           pickedSlot.heroName = String(payload.heroName || getHeroName(heroId));
           pickedSlot.hoverHeroId = 0;

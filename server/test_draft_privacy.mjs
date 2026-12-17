@@ -52,8 +52,14 @@ async function connect(payload) {
     await new Promise((resolve) => setImmediate(resolve));
   };
   await socket.sendAction(payload);
-  socket.assignedSeat = socket.messages.find((m) => m.type === "DRAFT_JOINED")?.assignedSeat;
+  const joined = socket.messages.find((m) => m.type === "DRAFT_JOINED");
+  socket.assignedSeat = joined?.assignedSeat;
   assert(socket.assignedSeat, JSON.stringify(socket.messages));
+  if (!socket.messages.some(m => m.type === "DRAFT_COMPLETED")) {
+    const update = latest(socket);
+    assert.deepEqual(joined.slots, update.slots, "The acknowledgement must contain the same private roster as the following snapshot");
+    assert.equal(joined.revision, update.revision);
+  }
   return socket;
 }
 
@@ -82,7 +88,9 @@ function assertPrivateSnapshot(client, modeId, kingHero = 0) {
   for (const slot of message.slots) {
     const own = slot.seat === client.assignedSeat;
     const publicKing = modeId.startsWith("dynasty_") && slot.role === "KING" && slot.isLocked;
+    assert(!("masteryByHero" in slot));
     if (!own && !publicKing) {
+      assert(!("masteryTier" in slot) && !("frameId" in slot));
       assert.equal(slot.heroId, 0, "Another player's locked hero must stay private");
       assert.equal(slot.heroName, "");
       assert.equal(slot.hoverHeroId, 0);
@@ -120,7 +128,7 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
   assert.equal(room.draft.slots.filter((slot) => slot.isLocked).length, 0, "Only VUA may pick first");
   await king.sendAction({ action: "HOVER_HERO", roomId, heroId: 1, heroName: "Bí mật xem trước" });
   for (const other of others) assert(!other.messages.some((m) => m.type === "DRAFT_HOVER_UPDATE"));
-  await king.sendAction({ action: "PICK_HERO", roomId, heroId: 1 });
+  await king.sendAction({ action: "PICK_HERO", roomId, heroId: 1, masteryTier: 8, frameId: "mastery_gold_aura" });
   for (const client of clients) {
     assert.deepEqual(latest(client).activeSeats, (modeId === "dynasty_5" ? [2, 3, 4, 5] : [2, 3, 4, 5, 6, 7, 8]), "The remaining four pick simultaneously");
     assert.equal(latest(client).slots.find((s) => s.role === "KING").heroId, 1);
@@ -148,6 +156,7 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
   for (const client of clients) {
     const completed = latest(client, "DRAFT_COMPLETED");
     assert(completed.slots.every((slot) => slot.heroId > 0), "All heroes are available on entry into battle");
+    assert.equal(completed.battlePlayers.find(p => p.seat === king.assignedSeat).frameId, "mastery_gold_aura");
     for (const player of completed.battlePlayers) {
       if (player.seat !== client.assignedSeat && player.role !== "KING") assert(!player.role, "Battle handoff must keep other roles secret");
     }
@@ -157,6 +166,9 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
   const identityAfterDraft = room.draft.slots.find((slot) => slot.seat === king.assignedSeat);
   const late = await connect({ action: "JOIN_DRAFT", roomId, modeId: modeId, seat: king.assignedSeat,
     userId: identityAfterDraft.userId, userName: identityAfterDraft.userName, slots });
+  for (const p of latest(late, "DRAFT_COMPLETED").battlePlayers) {
+    assert(!("bounty" in p) && !("hand" in p) && !("teamId" in p));
+  }
   assert.equal(rooms.get(roomId).state, stateBeforeReconnect, "A late draft reconnect must not restart the battle or reroll roles");
   assert.equal(latest(late, "DRAFT_COMPLETED").slots.find((slot) => slot.seat === late.assignedSeat).role, "KING");
 }
@@ -190,6 +202,71 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
   }
 }
 
+// A reconnect after the first 2v2 lock must resume the next picker instead of
+// reopening the locked seat or sending the room back to seat 1.
+{
+  const { roomId, room, clients, slots } = await joinRoom("2v2", "resume_locked_pick");
+  const first = clients.find((client) => client.assignedSeat === 1);
+  const firstSnapshot = latest(first);
+  const firstHero = firstSnapshot.slots.find((slot) => slot.seat === 1).candidateHeroIds[0];
+  await first.sendAction({ action: "PICK_HERO", roomId, heroId: firstHero });
+  assert.equal(room.draft.slots.find((slot) => slot.seat === 1).isLocked, true);
+  assert.deepEqual(plain(room.draft.activeSeats), [2]);
+
+  const identity = room.draft.slots.find((slot) => slot.seat === 1);
+  first.close();
+  const reconnectSlots = room.draft.slots.map((slot) => ({
+    seatNumber: slot.seat,
+    userId: slot.userId,
+    userName: slot.userName,
+    isAI: slot.isAI,
+    isLocked: slot.isLocked,
+    heroId: slot.heroId,
+    heroName: slot.heroName,
+  }));
+  const resumed = await connect({ action: "JOIN_DRAFT", roomId, modeId: "2v2", seat: 1,
+    userId: identity.userId, userName: identity.userName, slots: reconnectSlots });
+  assert.equal(resumed.assignedSeat, 1);
+  assert.equal(latest(resumed).slots.find((slot) => slot.seat === 1).isLocked, true);
+  assert.equal(latest(resumed).slots.find((slot) => slot.seat === 1).heroId, firstHero);
+  assert.deepEqual(latest(resumed).activeSeats, [2]);
+  clients[0] = resumed;
+
+  for (const seat of [2, 3, 4]) {
+    const picker = clients.find((client) => client.assignedSeat === seat);
+    const own = latest(picker).slots.find((slot) => slot.seat === seat);
+    await picker.sendAction({ action: "PICK_HERO", roomId, heroId: own.candidateHeroIds[0] });
+  }
+  assert(room.state, "A resumed 2v2 draft must still complete");
+}
+
+{
+ const roomId="boss_three_defenders", modeId="boss_coop";
+ const slots=[1,2,3].map(seat=>({seatNumber:seat,userId:"defender_"+seat,userName:"Hộ Quốc "+seat,isAI:false}));
+ const clients=[];
+ for(const slot of slots) clients.push(await connect({action:"JOIN_DRAFT",roomId,modeId,seat:slot.seatNumber,...slot,slots,availableHeroIds:Array.from({length:50},(_,i)=>i+1)}));
+ const room=rooms.get(roomId);
+ const boss=room.draft.slots[3];
+ assert.equal(boss.isLocked,true);assert.equal(boss.heroId,101);assert(boss.hp>=16);
+ for(const client of clients) {
+  const snapshot=latest(client).slots[3];
+  assert.equal(snapshot.heroName,boss.heroName);assert.equal(snapshot.hp,boss.hp);
+  assert(!("accountId" in snapshot)&&!("accountUserId" in snapshot)&&!("bossPoints" in snapshot)&&!("pveRelics" in snapshot));
+ }
+ for(let seat=1;seat<=3;seat++) {
+  await tickDraftRoom(roomId,room);
+  const client=clients[seat-1], own=latest(client).slots.find(s=>s.seat===seat);
+  await client.sendAction({action:"PICK_HERO",roomId,heroId:own.candidateHeroIds[0]});
+ }
+ await tickDraftRoom(roomId,room);
+ assert(room.state&&room.draft.isCompleted);
+ assert.deepEqual(plain(room.state.players.map(p=>p.teamId)),["defenders","defenders","defenders","boss"]);
+ for(const client of clients) {
+  const handoff=latest(client,"DRAFT_COMPLETED");
+  const enemy=handoff.battlePlayers.find(p=>p.seat===4);
+  assert(enemy.heroId.startsWith("BOSS_"));assert.equal(enemy.maxHp,boss.maxHp);
+ }
+}
 assert.deepEqual(errors, [], "Server handlers must not throw");
 if (process.env.DRAFT_FIXTURE_PATH) await writeFile(process.env.DRAFT_FIXTURE_PATH, JSON.stringify(fixtures, null, 2));
 console.log("Draft roles, king-first/simultaneous picks, timeouts and hero privacy: PASS");

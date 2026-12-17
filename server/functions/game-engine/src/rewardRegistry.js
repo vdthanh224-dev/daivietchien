@@ -1,0 +1,66 @@
+// Phase 1 rewards use a stable match/seat seed so reconnects never reroll loot.
+export const MATERIALS = {
+  dong_do: { name: "Đồng Đỏ Đông Sơn", rarity: "Phổ thông" },
+  sat_lam_son: { name: "Sắt Rèn Lam Sơn", rarity: "Phổ thông" },
+  go_lim: { name: "Gỗ Lim Bạch Đằng", rarity: "Hiếm" },
+  tram_huong: { name: "Trầm Hương Hoàng Thành", rarity: "Hiếm" },
+  ngoc_ty: { name: "Ngọc Tỷ Vỡ", rarity: "Sử Thi" },
+};
+export const STAT_FIELDS = ["damageDealt", "cardsPlayed", "kills", "healingDone", "dodgesPlayed", "scrollsPlayed", "turnsSurvived", "equipmentsPlayed", "roleDamage"];
+export const BOUNTIES = [
+  { id: "BOUNTY_DMG_4", label: "Gây 4 sát thương", stat: "damageDealt", target: 4 },
+  { id: "BOUNTY_CARDS_8", label: "Đánh ra 8 lá bài", stat: "cardsPlayed", target: 8 },
+  { id: "BOUNTY_KILL_1", label: "Hạ gục 1 tướng", stat: "kills", target: 1 },
+  { id: "BOUNTY_HEAL_2", label: "Hồi phục 2 máu", stat: "healingDone", target: 2 },
+  { id: "BOUNTY_DODGE_2", label: "Né đòn thành công 2 lần", stat: "dodgesPlayed", target: 2 },
+  { id: "BOUNTY_SCROLL_2", label: "Dùng 2 lá Cẩm Nang", stat: "scrollsPlayed", target: 2 },
+  { id: "BOUNTY_SURVIVE_WIN", label: "Sống sót tới chiến thắng", stat: "surviveWin", target: 1 },
+  { id: "BOUNTY_EQUIP_2", label: "Trang bị 2 lần", stat: "equipmentsPlayed", target: 2 },
+  { id: "BOUNTY_MVP", label: "Dẫn đầu sát thương toàn bàn", stat: "isMvp", target: 1 },
+  { id: "BOUNTY_REBEL_KING", label: "Gây 2 sát thương lên Vua hoặc Phản Tặc", stat: "roleDamage", target: 2 },
+];
+export function seededRandom(text) {
+  let seed = 2166136261;
+  for (const byte of new TextEncoder().encode(String(text))) seed = Math.imul(seed ^ byte, 16777619) >>> 0;
+  return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+}
+export function createBounty(matchId, seat, modeId) {
+  const pool = BOUNTIES.filter(b => b.stat !== "roleDamage" || String(modeId).startsWith("dynasty_"));
+  const bounty = pool[Math.floor(seededRandom(matchId + ":" + seat + ":bounty")() * pool.length)];
+  return { id: bounty.id, label: bounty.label, target: bounty.target, progress: 0, completed: false };
+}
+export function evaluateBounty(bounty, stats, context = {}) {
+  const def = BOUNTIES.find(b => b.id === bounty?.id);
+  if (!def) return null;
+  const raw = def.stat === "surviveWin" ? Number(!!(context.finished && context.isWinner && context.isAlive))
+    : def.stat === "isMvp" ? Number(!!(context.finished && context.isMvp))
+    : def.stat === "roleDamage" && !context.finished ? 0 : Number(stats?.[def.stat]) || 0;
+  const progress = Math.min(def.target, Math.max(0, raw));
+  return { id: def.id, label: def.label, target: def.target, progress, completed: progress >= def.target };
+}
+export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinner, isAlive, isDisconnected, isMvp, finishedAt }) {
+  const supported = ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"].includes(modeId);
+  const eligible = supported && !isDisconnected && (stats.cardsPlayed >= 2 || stats.damageDealt >= 1 || stats.turnsSurvived >= 2);
+  const random = seededRandom(matchId + ":" + seat);
+  const count = (min, max) => min + Math.floor(random() * (max - min + 1));
+  const lootDrops = [];
+  if (eligible) {
+    lootDrops.push({ itemId: "dong_do", count: !isWinner ? count(1, 2) : count(2, 4) });
+    lootDrops.push({ itemId: "sat_lam_son", count: !isWinner ? count(1, 2) : count(2, 4) });
+    if (random() < (isWinner ? 0.75 : 0.25)) {
+      const itemId = stats.healingDone > 0 || stats.scrollsPlayed > 0 ? "tram_huong" : "go_lim";
+      lootDrops.push({ itemId, count: isWinner ? count(1, 2) : 1 });
+    }
+    if (isWinner && random() < (isMvp ? 0.35 : 0.20)) lootDrops.push({ itemId: "ngoc_ty", count: 1 });
+  }
+  const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp });
+  const rewarded = eligible && evaluated?.completed;
+  const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? 100 : 0,
+    rewardItem: rewarded ? { itemId: stats.healingDone > 0 || stats.scrollsPlayed > 0 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
+  const masteryXP = eligible ? 15 + (isWinner ? 20 : 0)
+    + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0) : 0;
+  const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";
+  return { masteryXP, lootDrops, lootEligible: eligible, lootReason,
+    bountyResult, finishedAt };
+}
+

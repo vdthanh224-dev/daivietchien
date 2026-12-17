@@ -2,10 +2,21 @@ import { createDeck, createDeck150, createFullDeck104, isSlash, isDodge, isPeach
 import { getHeroById, heroHasSkill, normalizeHeroId, isTwelveWarlords } from './heroes.js';
 import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
+import { BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash } from "./bossRegistry.js";
+import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans } from "./aiPolicy.js";
+import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
 
 // Give every AI-controlled action the same deliberate thinking window.
 export const AI_THINK_DELAY_MS = 2500;
+
+export function masteryDisplay(player = {}) {
+  const value = player.masteryTier;
+  const masteryTier = Number.isInteger(value) ? Math.max(0, Math.min(10, value)) : 0;
+  const frames = { mastery_jade: 5, mastery_gold_aura: 8, mastery_dragon: 10 };
+  const frameId = typeof player.frameId === "string" && Object.hasOwn(frames, player.frameId) && masteryTier >= frames[player.frameId] ? player.frameId : "default";
+  return { masteryTier, frameId };
+}
 
 export function normalizeHeroSkinId(value) {
   const trimmed = String(value ?? "").trim();
@@ -29,11 +40,21 @@ function getDeckCache() {
 /**
  * Tìm lá bài trong bộ bài chuẩn theo ID để lấy subType (dùng khi ID client/server không khớp)
  */
+const WEEKLY_VARIANT_COLORS = Object.freeze({ vt1: "Black", vt2: "Yellow", vt3: "White" });
+
 function findCardByIdInDeck(cardId) {
   if (!cardId) return null;
   const rawId = String(cardId);
   const cleanId = rawId.replace(/^EQUIPMENT:/i, '').split(':')[0];
-  return getDeckCache()[rawId] || getDeckCache()[cleanId] || null;
+  const card = getDeckCache()[rawId] || getDeckCache()[cleanId];
+  if (card) {
+    const suffix = rawId.slice(cleanId.length);
+    if (suffix === ":weekly") return { ...card, id: rawId };
+    if (suffix.startsWith(":") && Object.prototype.hasOwnProperty.call(WEEKLY_VARIANT_COLORS, suffix.slice(1))) {
+      return { ...card, id: rawId, suit: WEEKLY_VARIANT_COLORS[suffix.slice(1)] };
+    }
+  }
+  return card || null;
 }
 
 function findCardByIdInState(state, cardId) {
@@ -360,6 +381,7 @@ function getModeRulesForState(state) {
 }
 
 function resolvePlayerTeamId(modeRules, player, seat) {
+  if (modeRules.id === "boss_coop") return modeRules.teamForSeat(seat);
   if (typeof player?.teamId === "string" && player.teamId) return player.teamId;
   if (modeRules.victory === "LAST_TEAM_STANDING" && typeof player?.isAlly === "boolean") {
     return player.isAlly ? "dragon" : "phoenix";
@@ -368,6 +390,7 @@ function resolvePlayerTeamId(modeRules, player, seat) {
 }
 
 function resolvePlayerIsAlly(modeRules, player, seat) {
+  if (modeRules.id === "boss_coop") return seat !== 4;
   return modeRules.victory === "LAST_TEAM_STANDING" && typeof player?.isAlly === "boolean"
     ? player.isAlly
     : modeRules.isAllyForSeat(seat);
@@ -398,20 +421,14 @@ function getSeatsAfter(state, currentSeat, includeCurrent = false) {
  * including card arrays serialized as either card objects or card IDs.
  */
 function ensureMatchStatsBySeat(state) {
-  if (!state.matchStatsBySeat || typeof state.matchStatsBySeat !== "object") {
+  if (!state.matchStatsBySeat || typeof state.matchStatsBySeat !== "object" || Array.isArray(state.matchStatsBySeat)) {
     state.matchStatsBySeat = {};
   }
   for (const player of state.players || []) {
     const key = String(player.seat);
     const existing = state.matchStatsBySeat[key];
-    if (!existing || typeof existing !== "object") {
-      state.matchStatsBySeat[key] = { damageDealt: 0, cardsPlayed: 0 };
-    } else {
-      state.matchStatsBySeat[key] = {
-        damageDealt: Math.max(0, Number(existing.damageDealt) || 0),
-        cardsPlayed: Math.max(0, Number(existing.cardsPlayed) || 0)
-      };
-    }
+    const stats = state.matchStatsBySeat[key] = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+    for (const field of STAT_FIELDS) if (!Number.isFinite(stats[field]) || stats[field] < 0) stats[field] = Math.max(0, Number(stats[field]) || 0);
   }
   return state.matchStatsBySeat;
 }
@@ -424,15 +441,23 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
   const key = String(cleanSeat);
   if (!statsBySeat[key]) statsBySeat[key] = { damageDealt: 0, cardsPlayed: 0 };
   statsBySeat[key][field] = Math.max(0, Number(statsBySeat[key][field]) || 0) + delta;
+  if (field === "scrollsPlayed" && state.bossId && state.players.find(p=>p.seat===cleanSeat)?.pveRelics?.includes("herb") && statsBySeat[key][field] % 2 === 0) {
+    const ally = state.players.filter(p=>p.seat!==4 && isLivingPlayer(p) && p.hp<p.maxHp).sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0];
+    if (ally) healPlayerHp(state,ally,1,cleanSeat);
+  }
 }
 
 function buildPublicMatchStats(state) {
   const statsBySeat = ensureMatchStatsBySeat(state);
   const out = {};
+  const topDamage = Math.max(0, ...Object.values(statsBySeat).map(stats => stats.damageDealt));
   for (const [seatKey, val] of Object.entries(statsBySeat)) {
     out[seatKey] = {
       damageDealt: Math.max(0, Number(val?.damageDealt) || 0),
-      cardsPlayed: Math.max(0, Number(val?.cardsPlayed) || 0)
+      cardsPlayed: Math.max(0, Number(val?.cardsPlayed) || 0),
+      kills: Math.max(0, Number(val?.kills) || 0),
+      healingDone: Math.max(0, Number(val?.healingDone) || 0),
+      isMvp: Number(val?.damageDealt) > 0 && Number(val.damageDealt) === topDamage
     };
   }
   return out;
@@ -445,20 +470,22 @@ export function hydrateGameState(rawState, roomId = "") {
   if (!modeRules || !Array.isArray(state.players)
       || state.players.length < modeRules.minPlayers || state.players.length > modeRules.maxPlayers) return null;
   state.modeId = modeRules.id;
+  state.mutatorId = modeRules.id === "brawl_weekly" && Object.hasOwn(WEEKLY_MUTATORS, state.mutatorId) ? state.mutatorId : "";
 
+  state.bossId = modeRules.id === "boss_coop" ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
   const seenSeats = new Set();
   state.players = state.players.map((rawPlayer, index) => {
     if (!rawPlayer || typeof rawPlayer !== "object") return null;
     const seat = Number(rawPlayer.seat);
     if (!Number.isInteger(seat) || seat < 1 || seat > modeRules.maxPlayers || seenSeats.has(seat)) return null;
     seenSeats.add(seat);
-    const heroId = normalizeHeroId(rawPlayer.heroId, rawPlayer.generalName);
+    const heroId = state.bossId && seat === 4 ? "BOSS_" + state.bossId : normalizeHeroId(rawPlayer.heroId, rawPlayer.generalName);
     const hero = getHeroById(heroId);
     const heroLevel = Math.max(1, Math.min(2, Number(rawPlayer.heroLevel) || 1));
     const suppliedMaxHp = Number(rawPlayer.maxHp);
     const role = rawPlayer.role || (modeRules.roleDistribution || [])[seat - 1] || "REBEL";
     const baseMaxHp = Number.isFinite(suppliedMaxHp)
-      ? Math.max(3, suppliedMaxHp)
+      ? Math.max(state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
       : ((hero?.maxHp || 4) + (heroLevel >= 2 ? 1 : 0));
     const maxHp = baseMaxHp;
     const hp = Number(rawPlayer.hp);
@@ -473,14 +500,16 @@ export function hydrateGameState(rawState, roomId = "") {
     }
     return {
       ...rawPlayer,
+      pveRelics: state.bossId && seat !== 4 ? selectRelics(rawPlayer.pveRelics, Infinity) : [],
       seat,
       userId: rawPlayer.userId || `user_${index + 1}`,
       // The hero ID is authoritative. Older snapshots may retain the name of
       // a previously selected hero, which can make the client render the
       // wrong skill buttons (for example Trao Bào on Ỷ Lan).
-      generalName: hero?.name || rawPlayer.generalName || `Tướng Ghế ${seat}`,
+      generalName: state.bossId && seat === 4 ? BOSSES[state.bossId].name : hero?.name || rawPlayer.generalName || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
+      ...masteryDisplay(rawPlayer),
       skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id),
       maxHp: Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 4,
       // Keep negative HP during the rescue window so repeated rescues have the right cost.
@@ -771,13 +800,17 @@ export function shuffle(array) {
 /**
  * Khởi tạo trận đấu mới (4 người chơi, mỗi người 4 lá, 4 máu)
  */
-export function initGame(roomId, playersInput, modeId = "2v2") {
+export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   const modeRules = requireModeRules(modeId);
   if (!Array.isArray(playersInput) || playersInput.length < modeRules.minPlayers || playersInput.length > modeRules.maxPlayers) {
     throw new Error(`Chế độ ${modeRules.id} cần từ ${modeRules.minPlayers} đến ${modeRules.maxPlayers} người chơi`);
   }
 
-  const deck = shuffle(createDeck(modeRules.deckSize));
+  const bossId = modeId === "boss_coop" ? (Object.hasOwn(BOSSES, options.bossId) ? options.bossId : activeBoss(options.nowMs)) : "";
+  const mutatorId = modeId === "brawl_weekly"
+    ? (Object.hasOwn(WEEKLY_MUTATORS, options.mutatorId) ? options.mutatorId : getActiveWeeklyMutator(options.nowMs))
+    : "";
+  const deck = shuffle(createBrawlDeck(mutatorId, modeRules.deckSize));
   const deckSize = deck.length;
   const discard = [];
 
@@ -812,17 +845,13 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       : ((hero?.maxHp || 4) + levelHpBonus);
     const maxHp = baseMaxHp;
     const rawHeroStart = (Number.isFinite(Number(hero?.startingHp)) && Number(hero?.startingHp) > 0) ? (Number(hero.startingHp) + levelHpBonus) : null;
-    const isLastSeatIn2v2 = modeRules.id === "2v2" && index === normalizedInputs.length - 1;
-    const initialHandCount = isLastSeatIn2v2 ? 5 : 4;
     const hand = [];
-    for (let i = 0; i < initialHandCount; i++) {
-      if (deck.length > 0) hand.push(deck.pop());
-    }
     return {
       seat: p.seat || index + 1,
       userId: p.userId || `user_${index + 1}`,
       heroId,
       heroLevel,
+      ...masteryDisplay(p),
       skinId: normalizeHeroSkinId(p.skinId ?? p.skin_id),
       generalName: hero?.name || p.generalName || `Tướng Ghế ${index + 1}`,
       maxHp,
@@ -863,6 +892,8 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
     roomId,
     matchId: `${roomId}:${Date.now()}`,
     modeId: modeRules.id,
+    mutatorId,
+    bossId,
     status: "PLAYING", // "PLAYING" | "FINISHED"
     turnSeat: 1,
     phase: "PLAY", // "PLAY" | "AWAIT_NULLIFY" | "AWAIT_TARGET_CARD" | "AWAIT_SLASH_DEFENSE" | "AWAIT_AOE" | "AWAIT_DUEL" | "AWAIT_NEAR_DEATH" | "DISCARD"
@@ -929,15 +960,35 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
     _discard: discard
   };
 
+  if (bossId) {
+    for (const p of players) {
+      if (p.seat === 4) {
+        const boss = BOSSES[bossId];
+        Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp });
+      } else {
+        const input = normalizedInputs.find(slot => slot.seat === p.seat);
+        p.pveRelics = selectRelics(input.pveRelics, options.bossPointsByUser?.[p.userId] || 0);
+        if(p.pveRelics.includes("seal")) {p.maxHp++;p.hp++;p.startingHp++;}
+      }
+    }
+  }
+  if (mutatorId) prepareBrawlPlayers(initialState);
+  for (const player of players) {
+    const count = (modeRules.id !== "boss_coop" && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
+    for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
+  }
+  initialState.deckCount = deck.length;
+  beginBrawlTurn(initialState);
+  for (const player of players) player.bounty = createBounty(initialState.matchId, player.seat, modeRules.id);
   const firstPlayer = initialState.players.find((player) => player.seat === initialState.turnSeat);
   if (firstPlayer) {
-    const is2v2Mode = modeRules.id === "2v2";
-    const initialDrawCount = String(initialState.modeId || "").startsWith("dynasty_") ? 2 : 1;
+    const is2v2Mode = modeRules.id === "2v2" || modeRules.id === "brawl_weekly";
+    const initialDrawCount = mutatorId === "VAN_TIEN" ? 2 : (String(initialState.modeId || "").startsWith("dynasty_") ? 2 : 1);
     const gameStartAction = initialState.actionHistory[0];
     const lastSeat = initialState.players[initialState.players.length - 1]?.seat || 4;
     if (heroHasSkill(firstPlayer, "DUNG_NUOC") || heroHasSkill(firstPlayer, "DAI_VIET") || heroHasSkill(firstPlayer, "CUONG_KY")) {
       if (is2v2Mode && gameStartAction) {
-        const desc = `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} bắt đầu lượt (lượt đầu rút ít đi 1 lá).`;
+        const desc = `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} bắt đầu lượt (rút cơ bản ${initialDrawCount} lá).`;
         gameStartAction.description = desc;
         if (initialState.lastAction?.type === "GAME_START") initialState.lastAction.description = desc;
       }
@@ -972,7 +1023,7 @@ export function initGame(roomId, playersInput, modeId = "2v2") {
       }
       if (gameStartAction) {
         const desc = is2v2Mode
-          ? `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} rút ${drawResult.totalDrawn} lá (lượt đầu rút ít đi 1 lá) và bắt đầu lượt.`
+          ? `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${lastSeat} được chia 5 lá khởi đầu; Ghế ${firstPlayer.seat} rút ${drawResult.totalDrawn} lá và bắt đầu lượt.`
           : `Trận đấu bắt đầu với bộ bài ${deckSize} lá! Ghế ${firstPlayer.seat} được rút thêm ${drawResult.totalDrawn} lá và bắt đầu lượt.`;
         gameStartAction.description = desc;
         if (lastIsGameStart && initialState.lastAction) {
@@ -1048,7 +1099,7 @@ function buildStateDelta(state) {
     harvestDisplayPool: state.harvestDisplayPool || state.harvestPool || [],
     harvestPickedCardIds: state.harvestPickedCardIds || [],
     slashesUsedThisTurn: state.slashesUsedThisTurn || 0,
-    maxSlashesAllowed: 1 + (state.players.find(p => p.seat === state.turnSeat)?.extraSlashLimit || 0),
+    maxSlashesAllowed: getBaseMaxSlashes(state,state.players.find(p => p.seat === state.turnSeat)),
     duelCasterSeat: state.duelCasterSeat || 0,
     duelTargetSeat: state.duelTargetSeat || 0,
     activeCard: state.activeCard,
@@ -1265,7 +1316,7 @@ export function getHandLimit(player) {
   if (player?.permanentHandLimit !== undefined && player?.permanentHandLimit !== null && Number.isFinite(Number(player.permanentHandLimit))) {
     return Number(player.permanentHandLimit);
   }
-  let limit = Math.max(0, Number(player?.hp) || 0);
+  let limit = Math.max(0, Number(player?.hp) || 0) + (player?.pveRelics?.includes("book") ? 2 : 0);
   if (heroHasSkill(player, "TUNG_NGHIA") && hasHorseOrArmor(player)) limit += 1;
   if (heroHasSkill(player, "KHOAN_GIAN")) limit += getKhoanGianValue(player);
   if (heroHasSkill(player, "THAI_BINH_LY_CONG_UAN") && player.thaiBinhBuff) limit += player.thaiBinhBuff;
@@ -1339,7 +1390,7 @@ export function getDistance(state, fromSeat, toSeat) {
   distance += (from.equipments || [])
     .filter((equipment) => equipment.subType === CARD_SUBTYPES.OFFENSIVE_HORSE)
     .reduce((total, equipment) => total + (Number(equipment.distMod) || -1), 0);
-  distance += (to.equipments || [])
+  distance += (fromSeat === 4 && state.bossId === "O_MA_NHI" ? [] : to.equipments || [])
     .filter((equipment) => equipment.subType === CARD_SUBTYPES.DEFENSIVE_HORSE)
     .reduce((total, equipment) => total + (Number(equipment.distMod) || 1), 0);
   if (heroHasSkill(to, "CHIEN_TUONG")) {
@@ -1553,7 +1604,7 @@ function getEquippedKhienMay(player) {
       (e.name && (e.name.includes("Khiên Mây") || e.name.includes("Khien May") || e.name.includes("Khiên"))) ||
       (e.cardName && (e.cardName.includes("Khiên Mây") || e.cardName.includes("Khien May") || e.cardName.includes("Khiên"))) ||
       (e.id && e.id.toLowerCase().includes("khienmay")) ||
-      (e.desc && e.desc.includes("chất Đỏ tự động Đỡ"))
+      (e.desc && (e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Trắng")))
     )
   ) || null;
 }
@@ -1894,6 +1945,11 @@ function startPendingDamageSkillPrompt(state) {
   return startNextKhoiBinhPrompt(state) || startNextHuynhTruongPrompt(state) || startNextCotKinhPrompt(state) || startNextNhiepChinhPrompt(state) || startNextNamQuocSonHaPrompt(state);
 }
 
+function getBaseMaxSlashes(state, player) {
+  const mutatorBonus = state?.mutatorId === "VAN_TIEN" && Math.max(0, Number(player?.turnsTaken) || 0) >= 2 ? 1 : 0;
+  return (state.bossId === "TO_DINH" && player.seat === 4 ? 2 : 1) + mutatorBonus + (player?.extraSlashLimit || 0);
+}
+
 function isTienPhongFirstTurn(player) {
   return heroHasSkill(player, "TIEN_PHONG") && Math.max(0, Number(player?.turnsTaken) || 0) <= 1;
 }
@@ -2085,6 +2141,7 @@ function enterCanVePrompt(state, canVeGuard, targetPlayer, activeCardOverride = 
 }
 
 function startSlashResolution(state, slashCard, casterSeat, targetSeat, options = {}) {
+  slashCard = bossSlash(state, brawlSlash(state, slashCard, casterSeat), casterSeat);
   const caster = state.players.find((player) => player.seat === casterSeat);
   const target = state.players.find((player) => player.seat === targetSeat);
   const countsTowardTurnSlashLimit = options.countsTowardTurnSlashLimit !== false;
@@ -2676,6 +2733,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
      return { error: "Không tìm thấy lá bài trên tay (" + cardId + ")" };
   }
 
+  card = bossSlash(state, brawlSlash(state, card, casterSeat), casterSeat);
   const selectedCard = card;
   if (selectedCard.subType === CARD_SUBTYPES.WINE && caster.wineUsedThisTurn && !heroHasSkill(caster, "BAO_NO")) {
     return { error: "Mỗi lượt chỉ được dùng 1 Hủ Rượu để tăng sát thương" };
@@ -2807,7 +2865,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       return { error: "Mục tiêu đã có cẩm nang trì hoãn cùng loại" };
     }
   }
-  const maxSlashesAllowed = 1 + (caster.extraSlashLimit || 0);
+  const maxSlashesAllowed = getBaseMaxSlashes(state, caster);
   if (isSlash(card)
       && state.slashesUsedThisTurn >= maxSlashesAllowed
       && !hasEquippedZhuge(caster)
@@ -2846,7 +2904,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     const realCardIdx = caster.hand.findIndex((c) => c.id === selectedCard.id);
     realCard = caster.hand.splice(realCardIdx >= 0 ? realCardIdx : cardIndex, 1)[0];
   }
-  if (playTrack) playTrack.executed = true;
+  if (playTrack) { playTrack.executed = true; playTrack.card = selectedCard; }
   if (selectedCard.isVanKiep) {
     recordAction(state, { type: "VAN_KIEP_TRIGGERED", casterSeat, targetSeat: selectedCard.lienChauTargets[0],
       skillActivations: [{ name: "Vạn Kiếp", seat: casterSeat }], description: `${caster.generalName} dùng Vạn Kiếp để Trảm hai mục tiêu.` });
@@ -3056,6 +3114,9 @@ function handlePlayCardWithSkills(state, casterSeat, cardId, targetSeat = 0, pay
   const result = handlePlayCardInner(state, casterSeat, cardId, targetSeat, payload, playTrack);
   if (playTrack.executed && result?.success === true && !result?.error) {
     recordSeatMatchStat(state, casterSeat, "cardsPlayed", 1);
+    if ([CARD_CATEGORIES.INSTANT_SCROLL, CARD_CATEGORIES.DELAYED_SCROLL].includes(playTrack.card?.category)) recordSeatMatchStat(state, casterSeat, "scrollsPlayed");
+    if (state.bossId === "THOAT_HOAN" && bossPhaseTwo(state) && isPeach(playTrack.card)) drawCards(state,4,1);
+    if (playTrack.card?.category === CARD_CATEGORIES.EQUIPMENT) recordSeatMatchStat(state, casterSeat, "equipmentsPlayed");
   }
   return result;
 }
@@ -3149,7 +3210,7 @@ export function startNullifyChain(state, card, casterSeat, targetSeat = 0, conti
     }
     if (continuation?.type === "CONTINUE_AOE") {
       const nextVictim = targetSeat;
-      if (state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
+      if (!state.activeCard?.bossWave && state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
          beginNextAoeVictim(state);
       } else {
          state.phase = "AWAIT_AOE";
@@ -3436,11 +3497,13 @@ function tryKhienMayDefense(state, targetSeat, sourceDescription) {
 }
 
 function beginSlashAfterDodge(state, caster, targetSeat, defenseName = "Đỡ", defenseSkill = "") {
+  recordSeatMatchStat(state, targetSeat, "dodgesPlayed");
   if (defenseName !== "Khiên Mây Bện") {
     recordSeatMatchStat(state, targetSeat, "cardsPlayed", 1);
   }
   const target = state.players.find((player) => player.seat === targetSeat);
   const activeCard = state.activeCard || {};
+  if (state.bossId && targetSeat === 4 && caster?.pveRelics?.includes("arrow") && !activeCard.dodgesUsed) drawCards(state,caster.seat,1);
   const defenseCard = state.discardTop;
   const isTienThoaiDodge = heroHasSkill(target, "TIEN_THOAI") && (isSlash(defenseCard) || defenseSkill === "Tiến Thoái" || defenseName.includes("Tiến Thoái"));
   if (isTienThoaiDodge) defenseSkill = "Tiến Thoái";
@@ -3565,12 +3628,12 @@ function beginNextAoeVictim(state) {
     const victim = state.players.find((player) => player.seat === nextVictim);
     if (!victim || victim.hp <= 0) continue;
     // Hỏi Diệu Kế Phá Mưu trước khi bắt buộc nạn nhân Đỡ/Trảm
-    if (state.activeCard && state.activeCard.cardName) {
+    if (state.activeCard && state.activeCard.cardName && !state.activeCard.bossWave) {
       const aoecard = { id: state.activeCard.cardId, name: state.activeCard.cardName, subType: state.activeCard.reqType === "DODGE" ? "ARROW_RAIN" : "BARBARIAN_INVASION" };
       return startNullifyChain(state, aoecard, state.activeCard.casterSeat, nextVictim, { type: "CONTINUE_AOE" });
     }
 
-    if (state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
+    if (!state.activeCard?.bossWave && state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
       continue;
     }
 
@@ -3918,7 +3981,7 @@ function triggerBaoLam(state, healedSeat, healedAmount = 1) {
 /**
  * Hồi máu an toàn không vượt quá maxHp và tự động kích hoạt Bao Lăm theo số máu thực tế được hồi.
  */
-function healPlayerHp(state, player, amount = 1) {
+function healPlayerHp(state, player, amount = 1, healerSeat = player?.seat) {
   if (!player) return 0;
   const maxHp = Number(player.maxHp || 4);
   const beforeHp = Number(player.hp ?? 0);
@@ -3927,6 +3990,7 @@ function healPlayerHp(state, player, amount = 1) {
   const healedAmount = Math.max(0, nextHp - beforeHp);
   player.hp = nextHp;
   if (healedAmount > 0) {
+    recordSeatMatchStat(state, healerSeat, "healingDone", healedAmount);
     triggerBaoLam(state, player.seat, healedAmount);
   }
   return healedAmount;
@@ -4288,7 +4352,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     for (const card of target.equipments.splice(0)) discardCard(state, card);
     for (const card of target.judgements.splice(0)) discardCard(state, card);
     target.aoBaoCharges = 0;
-    const healed = pending.ownerSeat === pending.victimSeat ? 0 : healPlayerHp(state, target, 1);
+    const healed = pending.ownerSeat === pending.victimSeat ? 0 : healPlayerHp(state, target, 1, pending.ownerSeat);
     if (healed) triggerKhuyenNong(state, target.seat);
     recordAction(state, { type: "BAO_QUOC_TRIGGERED", casterSeat: pending.ownerSeat, targetSeat: target.seat,
       skillActivations: [{ name: "Bảo Quốc", seat: pending.ownerSeat }],
@@ -4896,7 +4960,7 @@ function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
     discardCard(state, card);
     const healed = [];
     for (const player of state.players) {
-      if (isLivingPlayer(player) && healPlayerHp(state, player, 1) > 0) {
+      if (isLivingPlayer(player) && healPlayerHp(state, player, 1, casterSeat) > 0) {
         healed.push(player.generalName);
       }
     }
@@ -5592,6 +5656,7 @@ function finalizePlayerDeath(state, victim) {
 
   const killer = state.players.find((player) => player.seat === Number(state.deathKillerSeat));
   const isDynasty = String(state.modeId || "").startsWith("dynasty_");
+  if (killer && killer !== victim && victim.isAlive !== false) recordSeatMatchStat(state, killer.seat, "kills");
   const killerRole = String(killer?.role || "");
   const victimRole = String(victim.role || "");
   let dynastyDeathSummary = "";
@@ -6779,7 +6844,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       receiver.hand.push(eqCard);
     }
 
-    healPlayerHp(state, receiver, 1);
+    healPlayerHp(state, receiver, 1, pending.casterSeat);
     triggerKhuyenNong(state, receiver.seat);
     drawCards(state, pending.casterSeat, 1);
 
@@ -7050,7 +7115,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
     if (injuredPlayers.length === 1) {
       const healTarget = injuredPlayers[0];
-      healPlayerHp(state, healTarget, 1);
+      healPlayerHp(state, healTarget, 1, pending.dvnSeat);
       triggerKhuyenNong(state, healTarget.seat);
       recordAction(state, {
         type: "NHIEP_CHINH_HEALED",
@@ -7093,7 +7158,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       healTarget = state.players.filter(p => isLivingPlayer(p) && p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0];
     }
     if (healTarget) {
-      healPlayerHp(state, healTarget, 1);
+      healPlayerHp(state, healTarget, 1, respondentSeat);
       triggerKhuyenNong(state, healTarget.seat);
       recordAction(state, {
         type: "NHIEP_CHINH_HEALED",
@@ -7158,6 +7223,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       target.hp = 1;
       const healedAmount = Math.max(0, target.hp - beforeHp);
       if (healedAmount > 0) {
+        recordSeatMatchStat(state, respondentSeat, "healingDone", healedAmount);
         triggerBaoLam(state, target.seat, healedAmount);
       }
       triggerKhuyenNong(state, target.seat);
@@ -7596,6 +7662,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           nullifyBySeat: respondentSeat
         };
         recordSeatMatchStat(state, respondentSeat, "cardsPlayed", 1);
+        recordSeatMatchStat(state, respondentSeat, "scrollsPlayed");
 
         if (newQuerySeats.length > 0) {
             chain.querySeats = newQuerySeats;
@@ -7641,7 +7708,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
                 }
                 if (cont?.type === "CONTINUE_AOE") {
                   const nextVictim = target;
-                  if (state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
+                  if (!state.activeCard?.bossWave && state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
                      beginNextAoeVictim(state);
                   } else {
                      state.phase = "AWAIT_AOE";
@@ -7709,7 +7776,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (chain.continuation?.type === "CONTINUE_AOE") {
       // Mưu kế diện rộng không bị hóa giải cho mục tiêu này -> Bắt đầu chờ Đỡ/Trảm từ nạn nhân
       const nextVictim = chain.targetSeat;
-      if (state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
+      if (!state.activeCard?.bossWave && state.activeCard?.reqType === "DODGE" && tryKhienMayDefense(state, nextVictim, "đòn diện rộng")) {
          beginNextAoeVictim(state);
       } else {
          state.phase = "AWAIT_AOE";
@@ -7824,6 +7891,10 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           : `🌊 ${giver.generalName} đưa [${given.name}] cho ${receiver.generalName}. Lá không phải Bài Cơ Bản; ${victim.generalName} ít bài hơn sau chuyển và chịu 1 sát thương Thủy.`
     });
     if (victim) {
+      state.phase = "PLAY";
+      state.waitingTargetSeat = 0;
+      state.waitingReactionType = "NONE";
+      state.waitingTimer = 0;
       const damageResult = applyDamageToPlayer(state, victim.seat, 1, "Thủy Triều Rút", "WATER", false, {
         attackerSeat: Number(selection.casterSeat) || 0,
         singleTargetScrollCasterSeat: Number(selection.casterSeat) || 0
@@ -7990,7 +8061,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       const target = state.players.find((p) => p.seat === seat);
       if (!target || !isLivingPlayer(target) || target.seat === respondentSeat) continue;
 
-      healPlayerHp(state, target, 1);
+      healPlayerHp(state, target, 1, respondentSeat);
       triggerKhuyenNong(state, target.seat);
       drawCards(state, target.seat, 2);
       pending.targets.push(target.seat);
@@ -8371,6 +8442,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
     if (accepted && (cardId === "KHIEN_MAY" || cardId === "KHIEN_MAY_BEN")) {
       if (!isArrow) return { error: "Khiên Mây Bện chỉ có tác dụng khi cần Đỡ (Né)" };
+      if (state.activeCard?.bossWave) return { error: "Sóng Dữ chỉ nhận Đỡ hoặc Trang bị trên tay" };
       const armor = getEquippedKhienMay(respondent);
       if (!armor) return { error: "Không có Khiên Mây Bện để phán xét" };
       const judgeCard = drawJudgementCard(state);
@@ -8387,6 +8459,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và phán xét thất bại.`
       });
       if (isRed) {
+        recordSeatMatchStat(state, respondentSeat, "dodgesPlayed");
         beginNextAoeVictim(state);
         refreshLastDelta(state);
         checkGameOver(state);
@@ -8407,7 +8480,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       let isCocNgam = false;
       let isThanChinh = false;
       if (isArrow) {
-        const idx = respondent.hand.findIndex(cand => (cand.id === cardId || cand.name === cardId) && canUseCardAsDodge(respondent, cand));
+        const idx = respondent.hand.findIndex(cand => (cand.id === cardId || cand.name === cardId) && (canUseCardAsDodge(respondent, cand) || (state.activeCard?.bossWave && cand.category === CARD_CATEGORIES.EQUIPMENT)));
         if (idx < 0) return { error: "Lá Đỡ không còn hợp lệ" };
         c = respondent.hand.splice(idx, 1)[0];
         isTienThoai = heroHasSkill(respondent, "TIEN_THOAI") && isSlash(c);
@@ -8428,6 +8501,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       responseCard = c;
       discardCard(state, c);
       satisfied = true;
+      if (isArrow && canUseCardAsDodge(respondent,c)) recordSeatMatchStat(state, respondentSeat, "dodgesPlayed");
       recordSeatMatchStat(state, respondentSeat, "cardsPlayed", 1);
       if (isTienThoai) {
         state._lastTienThoaiAOE = {
@@ -8449,7 +8523,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
     let aoeDamageResult = { finalDamage: 0, armorEffect: "", armorChargesRemaining: -1, armorExpired: false };
     if (!satisfied) {
-      aoeDamageResult = applyDamageToPlayer(state, respondentSeat, 1, "đòn diện rộng");
+      aoeDamageResult = applyDamageToPlayer(state, respondentSeat, 1, "đòn diện rộng", state.activeCard?.bossWave ? "WATER" : "NORMAL");
       if (["AWAIT_NEAR_DEATH", "AWAIT_TRUNG_KIEN", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase)) {
         return { success: true, state };
       }
@@ -8678,10 +8752,11 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       if (idx < 0) return { error: "Lá cứu không còn hợp lệ" };
       const rescueCard = respondent.hand.splice(idx, 1)[0];
       discardCard(state, rescueCard);
+      if (state.bossId === "THOAT_HOAN" && bossPhaseTwo(state) && isPeach(rescueCard)) drawCards(state,4,1);
       recordSeatMatchStat(state, respondentSeat, "cardsPlayed", 1);
       const isTracLacUsed = canTracLacWine && isBlackCardSuit(rescueCard.suit) && !isWine(rescueCard);
 
-      healPlayerHp(state, victim, 1);
+      healPlayerHp(state, victim, 1, respondentSeat);
       triggerKhuyenNong(state, victim.seat);
 
       if (victim.hp > 0) {
@@ -8871,6 +8946,7 @@ export function applyHichNghiaRevive(state, target) {
   target.usedSkills = target.usedSkills || {};
   target.usedSkills.HichNghiaLost = true;
   if (healedAmount > 0) {
+    recordSeatMatchStat(state, target.seat, "healingDone", healedAmount);
     triggerBaoLam(state, target.seat, healedAmount);
   }
   recordAction(state, {
@@ -8967,6 +9043,11 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     || Number(state.turnSeat)
     || 0;
   const attacker = state.players.find(p => p.seat === attackerSeat);
+  if (state.bossId && finalDamage > 0) {
+    if (attackerSeat === 4 && attacker?.weakenNextHit) { finalDamage--; attacker.weakenNextHit = false; }
+    if (targetSeat === 4 && isDirectSlashDamage && attacker?.pveRelics?.includes("drum") && !attacker.drumUsed) { finalDamage++; attacker.drumUsed = true; }
+    if (sourceDescription === "đòn diện rộng" && target.pveRelics?.includes("armor") && !target.relicArmorUsed) { finalDamage = Math.max(0, finalDamage - 1); target.relicArmorUsed = true; }
+  }
   const attackerHasThuanThien = isDirectSlashDamage && getEquippedWeapon(attacker, "Thuận Thiên");
 
   const attackerHasQuyNam = isDirectSlashDamage && attacker && heroHasSkill(attacker, "QUY_NAM");
@@ -9074,7 +9155,23 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   if (exposedToThanChinh) {
     (state.thanChinhQueue ||= []).push({ casterSeat: attackerSeat, targetSeat });
   }
+  if (targetSeat === 4 && state.bossId === "THOAT_HOAN" && damageElement !== "FIRE") finalDamage = Math.min(2, finalDamage);
   target.hp -= finalDamage;
+  if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
+    const living = state.players.filter(p => p.seat !== 4 && isLivingPlayer(p));
+    const taxed = living[Math.floor(Math.random() * living.length)];
+    if (taxed?.hand.length) discardCard(state, taxed.hand.splice(Math.floor(Math.random()*taxed.hand.length),1)[0]);
+    else if (taxed) {
+      taxed.hp--;
+      triggerHichNghiaHpLoss(state, taxed.seat);
+      if (taxed.hp <= 0) {
+        const loss = { targetSeat: taxed.seat, attackerSeat: 4, finalDamage: 1 };
+        if (state.phase === "AWAIT_HICH_NGHIA_REVIVE") state.pendingAfterNearDeath = { type: "TARGET_NEAR_DEATH", ...loss };
+        else if (!startHichNghiaRevivePrompt(state, taxed, loss) && taxed.hp <= 0) enterNearDeathFlow(state, taxed, loss);
+      }
+    }
+    if (taxed) recordAction(state,{type:"BOSS_TAX",casterSeat:4,targetSeat:taxed.seat,description:"Tô Định thu thuế của " + taxed.generalName});
+  }
   if (target.hp <= 1 && heroHasSkill(target, "THIEN_CAM") && hasDelayedScroll(target)) {
     for (const card of target.judgements.splice(0)) discardCard(state, card, true);
     recordAction(state, { type: "THIEN_CAM_CLEARED", casterSeat: target.seat, skillActivations: [{ name: "Thiên Cảm", seat: target.seat }], description: `🌙 ${target.generalName} kích hoạt [Thiên Cảm], bỏ toàn bộ Cẩm Nang Trì Hoãn khi còn 1 Máu.` });
@@ -9084,6 +9181,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     state.anyDamageReceivedThisTurn = true;
     if (attackerSeat > 0 && attackerSeat !== targetSeat) {
       recordSeatMatchStat(state, attackerSeat, "damageDealt", finalDamage);
+      if (String(state.modeId).startsWith("dynasty_") && ["KING", "REBEL"].includes(target.role)) recordSeatMatchStat(state, attackerSeat, "roleDamage", finalDamage);
     }
   }
   if (finalDamage > 0 && !options.skipTurnDamageCredit && attackerSeat === state.turnSeat && attackerSeat !== targetSeat) {
@@ -9677,6 +9775,10 @@ function startThaiBinhEquip(state, player) {
 }
 
 export function finishTurnEndSkills(state, p) {
+  if (state.phase === "DISCARD") {
+    resetWaitingState(state);
+    state.phase = "PLAY";
+  }
   if (tryResolveBaoNoEndTurn(state, p)) {
     refreshLastDelta(state);
     return { success: true, state };
@@ -9779,11 +9881,11 @@ function resolveJudgementCard(state, judgementCard, targetSeat) {
   } else if (judgementCard.subType === CARD_SUBTYPES.SUPPLY_SHORTAGE) {
     triggered = judgeCard.suit !== "Club";
     actionType = triggered ? "SUPPLY_SHORTAGE_TRIGGERED" : "SUPPLY_SHORTAGE_PASSED";
-    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + ", chuẩn bị bỏ qua Giai đoạn Rút bài." : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Vàng, hóa giải Cắt Đường Lương.";
+    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Vàng, hóa giải Cắt Đường Lương.";
   } else if (judgementCard.subType === CARD_SUBTYPES.ACEDIA) {
     triggered = judgeCard.suit !== "Heart";
     actionType = triggered ? "ACEDIA_TRIGGERED" : "ACEDIA_PASSED";
-    description = triggered ? "🕸️❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + ", chuẩn bị bỏ qua Giai đoạn Ra bài." : "🕸️✅ <b>" + target.generalName + "</b> phán xét ra bài Đỏ, thoát khỏi Sa Bẫy.";
+    description = triggered ? "🕸️❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", đòn kế tiếp giảm 1 sát thương." : ", chuẩn bị bỏ qua Giai đoạn Ra bài.") : "🕸️✅ <b>" + target.generalName + "</b> phán xét ra bài Đỏ, thoát khỏi Sa Bẫy.";
   }
 
   state.phase = "AWAIT_JUDGEMENT";
@@ -9882,9 +9984,11 @@ function applyPendingJudgement(state) {
       });
     }
     if (judgementCardType === CARD_SUBTYPES.SUPPLY_SHORTAGE && triggered) {
-      if (state.turnStart) state.turnStart.skipDraw = true;
+      if (state.turnStart && target.seat === 4 && state.bossId) state.turnStart.drawCount = Math.max(0, state.turnStart.drawCount - 1);
+      else if (state.turnStart) state.turnStart.skipDraw = true;
     } else if (judgementCardType === CARD_SUBTYPES.ACEDIA && triggered) {
-      if (state.turnStart) state.turnStart.skipPlay = true;
+      if (target.seat === 4 && state.bossId) target.weakenNextHit = true;
+      else if (state.turnStart) state.turnStart.skipPlay = true;
     }
   }
 
@@ -10257,6 +10361,11 @@ export function continueTurnStart(state) {
     skillActivations: turnStartActivations,
     description: `👉 Lượt của <b>${player.generalName}</b>! ${skipDraw ? '🌾 Bị Cắt Đường Lương tước quyền rút bài' : (extraThaiBinh > 0 ? `Kích hoạt [Thái Bình], đã rút ${totalDrawn} lá bài và giới hạn giữ bài +2` : `Đã rút ${totalDrawn} lá bài`)} (40s).`
   });
+  if (state.bossId === "O_MA_NHI" && player.seat === 4 && bossPhaseTwo(state)) {
+    state.aoeVictimsQueue = state.players.filter(p=>p.seat!==4 && isLivingPlayer(p)).map(p=>p.seat);
+    state.activeCard = { cardName:"Sóng Dữ", casterSeat:4, reqType:"DODGE", reqName:"Đỡ hoặc Trang bị", bossWave:true };
+    beginNextAoeVictim(state);
+  }
   checkGameOver(state);
   return { success: true, state };
 }
@@ -10385,6 +10494,7 @@ function continueLienChauAfterSkippedSlash(state, slashCard, casterSeat, options
  */
 function advanceTurn(state) {
   const previousSeat = state.turnSeat;
+  if (isLivingPlayer(state.players.find(p => p.seat === previousSeat))) recordSeatMatchStat(state, previousSeat, "turnsSurvived");
   const nextSeat = getNextAliveSeat(state, state.turnSeat);
   state.turnSeat = nextSeat;
   state.hoPhuTransfers = (state.hoPhuTransfers || []).filter((transfer) => transfer.ownerSeat !== nextSeat);
@@ -10441,6 +10551,8 @@ function advanceTurn(state) {
     refreshLastDelta(state);
     return { success: true, state };
   }
+  if (state.bossId && nextSeat <= previousSeat) for (const p of state.players) { p.drumUsed = false; p.relicArmorUsed = false; }
+  beginBrawlTurn(state);
   nextPlayer.hoiHoShieldActive = false;
   nextPlayer.usedSlashInOwnTurn = false;
   state.turnStart = {
@@ -10458,7 +10570,7 @@ function advanceTurn(state) {
     judgementIndex: 0,
     skipDraw: false,
     skipPlay: false,
-    drawCount: 2,
+    drawCount: nextSeat === 4 && state.bossId === "TO_DINH" ? 3 : nextSeat === 4 && state.bossId === "THOAT_HOAN" && bossPhaseTwo(state) ? 4 : state.mutatorId === "VAN_TIEN" ? 3 : 2,
     chinhThongResolved: false,
     anDanResolved: false,
     dungNuocResolved: false,
@@ -10477,6 +10589,8 @@ function advanceTurn(state) {
 function finishMatch(state, winningRole, winningTeamId, winnerLabel, winningSeats) {
   state.status = "FINISHED";
   state.winningRole = winningRole;
+  state.rewardDisconnectedSeats = state.players.filter(p => p.isDisconnected).map(p => p.seat);
+  for (const p of state.players) state.matchStatsBySeat[p.seat].wonByRole = winningRole && winningSeats.includes(p.seat) ? winningRole : "";
   state.winningTeamId = winningTeamId;
   state.result = {
     matchId: state.matchId || state.roomId,
@@ -10498,15 +10612,24 @@ export function getMatchResult(state, requestingSeat) {
   const player = state.players.find((p) => p.seat === Number(requestingSeat));
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
-  const isPractice = String(state.modeId || "") === "practice_2v2";
-  const silver = isPractice ? (isWinner ? 30 : 15) : (isWinner ? 150 : 75);
-  const exp = isPractice ? (isWinner ? 10 : 5) : (isWinner ? 20 : 12);
+  const silver = isWinner ? 150 : 75;
+  const exp = isWinner ? 20 : 12;
+  const statsBySeat = buildPublicMatchStats(state);
+  const ownStats = ensureMatchStatsBySeat(state)[player.seat];
+  const bossEligible = !state.rewardDisconnectedSeats?.includes(player.seat) && (ownStats.cardsPlayed >= 2 || ownStats.damageDealt >= 1 || ownStats.turnsSurvived >= 2);
   return {
     ...state.result,
-    statsBySeat: buildPublicMatchStats(state),
+    heroId: player.heroId,
+    ...(state.bossId && player.seat !== 4 ? {bossId:state.bossId, bossPoints:!bossEligible ? 0 : isWinner ? 50 : 10} : {}),
+    rewardStats: { ...ensureMatchStatsBySeat(state)[String(player.seat)], roleDamage: undefined, wonByRole: undefined },
+    statsBySeat,
     isWinner,
     silver,
     exp,
+    ...buildMatchRewards({ matchId: state.result.matchId, seat: player.seat, modeId: state.modeId,
+      stats: ensureMatchStatsBySeat(state)[String(player.seat)], bounty: player.bounty, isWinner,
+      isAlive: isLivingPlayer(player), isDisconnected: state.rewardDisconnectedSeats?.includes(player.seat) ?? (player.isDisconnected === true),
+      isMvp: statsBySeat[player.seat]?.isMvp, finishedAt: state.result.finishedAt }),
   };
 }
 
@@ -10647,10 +10770,10 @@ export function handleAIStep(state, aiSeat) {
     distance: (a, b) => getDistance(state, a.seat, b.seat),
     inRange: (a, b) => hasWeaponRange(state, a.seat, b.seat) && !isDaTrachSlashBlocked(b, { subType: CARD_SUBTYPES.ATTACK_NORMAL }),
     slashAllowed: hasEquippedZhuge(ai) || isSucSoiActive(ai) || isTienPhongFirstTurn(ai)
-      || state.slashesUsedThisTurn < 1 + (ai.extraSlashLimit || 0),
+      || state.slashesUsedThisTurn < getBaseMaxSlashes(state, ai),
     canSlashWith: (card) => canUseCardAsSlash(ai, card),
     targetScore: (target, purpose) => aiTargetScore(state, ai, target, purpose),
-    validTarget: (card, target) => !validateTarget(state, aiSeat, target.seat, asSlash(card)),
+    validTarget: (card, target) => !validateTarget(state, aiSeat, target.seat, bossSlash(state, brawlSlash(state, asSlash(card), aiSeat), aiSeat)),
   });
   const apply = (board, plan) => plan.kind === "card"
     ? handlePlayCard(board, aiSeat, plan.cardId, plan.targetSeat, plan.extra)
@@ -11073,11 +11196,11 @@ function handleAIReactionWithSkills(state, aiSeat) {
     const isArrow = reqType === "DODGE" || state.activeCard?.reqType === "DODGE";
     const hasKhienMay = !!getEquippedKhienMay(ai);
     const alreadyFailed = state.activeCard?.khienMayFailedSeats?.includes(aiSeat);
-    if (isArrow && hasKhienMay && !alreadyFailed) {
+    if (isArrow && !state.activeCard?.bossWave && hasKhienMay && !alreadyFailed) {
       return handleRespondAction(state, aiSeat, true, "KHIEN_MAY");
     }
     let matchingCard = null;
-    if (reqType === "DODGE") matchingCard = cheapest(ai.hand).find(c => canUseCardAsDodge(ai, c));
+    if (reqType === "DODGE") matchingCard = cheapest(ai.hand).find(c => canUseCardAsDodge(ai, c) || (state.activeCard?.bossWave && c.category === CARD_CATEGORIES.EQUIPMENT));
     else if (reqType === "SLASH") {
       matchingCard = cheapest(ai.hand).find(c => canUseCardAsSlash(ai, c));
       if (!matchingCard && heroHasSkill(ai, "SON_CHIEN")) {
@@ -11629,6 +11752,8 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
     version: state.version,
     roomId: state.roomId,
     modeId: state.modeId,
+    mutatorId: state.mutatorId || "",
+    bossId: state.bossId || "",
     status: state.status,
     winningRole: state.winningRole || "",
     winningTeamId: state.winningTeamId || "",
@@ -11765,7 +11890,10 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       userName: p.userName || "",
       heroId: p.heroId,
       heroLevel: Math.max(1, Math.min(2, Number(p.heroLevel) || 1)),
+      ...(state.bossId ? {pveRelics:p.pveRelics||[]} : {}),
+      ...masteryDisplay(p),
       skinId: normalizeHeroSkinId(p.skinId),
+      bounty: viewerSeat === p.seat ? evaluateBounty(p.bounty, ensureMatchStatsBySeat(state)[String(p.seat)], {}) : null,
       generalName: isDynastyMode && p.isAlive === false && dynastyRoleLabel(p.role)
         ? `${p.generalName} · ${dynastyRoleLabel(p.role)}`
         : p.generalName,

@@ -96,8 +96,8 @@ function latest(socket, type = "DRAFT_STATE_UPDATE") {
 }
 
 // 2a. 2v2 draft: Player 1 & Player 2 equip different skins, Player 3 uses timeout auto-pick from equippedSkins, Player 4 uses default
-{
-  const roomId = "skin_2v2_room";
+for (const modeId of ["2v2", "brawl_weekly"]) {
+  const roomId = "skin_room_" + modeId;
   const slots = [
     { seatNumber: 1, userId: "u1", userName: "P1", isDragon: true, isAI: false },
     { seatNumber: 2, userId: "u2", userName: "P2", isDragon: false, isAI: false },
@@ -106,20 +106,20 @@ function latest(socket, type = "DRAFT_STATE_UPDATE") {
   ];
   const avail = Array.from({ length: 40 }, (_, i) => i + 1);
   const c1 = await connectSocket({
-    action: "JOIN_DRAFT", roomId, modeId: "2v2", seat: 1, userId: "u1", userName: "P1",
+    action: "JOIN_DRAFT", roomId, modeId, seat: 1, userId: "u1", userName: "P1",
     slots, availableHeroIds: avail, isAdmin: true, equippedSkins: { "1": "skin_cao_lo", "47": "skin_ly_thuong_kiet" },
   });
   const c2 = await connectSocket({
-    action: "JOIN_DRAFT", roomId, modeId: "2v2", seat: 2, userId: "u2", userName: "P2",
+    action: "JOIN_DRAFT", roomId, modeId, seat: 2, userId: "u2", userName: "P2",
     slots, availableHeroIds: avail, isAdmin: true, equippedSkins: { "2": "skin_dao_han" },
   });
   const c3 = await connectSocket({
-    action: "JOIN_DRAFT", roomId, modeId: "2v2", seat: 3, userId: "u3", userName: "P3",
+    action: "JOIN_DRAFT", roomId, modeId, seat: 3, userId: "u3", userName: "P3",
     slots, availableHeroIds: avail, isAdmin: true,
     equippedSkins: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [String(i + 1), `skin_hero_${i + 1}`])),
   });
   const c4 = await connectSocket({
-    action: "JOIN_DRAFT", roomId, modeId: "2v2", seat: 4, userId: "u4", userName: "P4",
+    action: "JOIN_DRAFT", roomId, modeId, seat: 4, userId: "u4", userName: "P4",
     slots, availableHeroIds: avail, isAdmin: false,
   });
 
@@ -201,6 +201,8 @@ function latest(socket, type = "DRAFT_STATE_UPDATE") {
     const battleSocket = await connectSocket();
     await battleSocket.sendAction({ action: "JOIN_ROOM", roomId, seat: viewer.assignedSeat });
     const snap = latest(battleSocket, "STATE_SNAPSHOT");
+    assert.equal(snap.state.modeId, modeId);
+    assert.equal(Boolean(snap.state.mutatorId), modeId === "brawl_weekly");
     assert.equal(snap.state.players.find((p) => p.seat === c1.assignedSeat).skinId, "skin_cao_lo");
     assert.equal(snap.state.players.find((p) => p.seat === c2.assignedSeat).skinId, "skin_dao_han");
     assert.equal(snap.state.players.find((p) => p.seat === c3.assignedSeat).skinId, `skin_hero_${seat3HeroBySeat.id}`);

@@ -2236,6 +2236,8 @@ for (const [subType, name] of [
   assert.equal(multiBaoLamAction?.healedAmount, 4);
 
   // 4) Mở Yến Tiệc hồi máu cho những người đang mất máu; người đã đầy máu (0 máu hồi) không cho rút thêm
+  // Bao Lăm draws random cards above. Remove possible nullifies so this tests healing synchronously.
+  for (const player of state.players) player.hand = [];
   state.turnSeat = 1;
   state.players[0].hp = 3; // mất 1 (maxHp = 4)
   state.players[1].hp = 3; // mất 1 (maxHp = 4)
