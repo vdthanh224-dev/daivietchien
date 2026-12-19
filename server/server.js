@@ -1641,16 +1641,15 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
         ? explicitSkinId
         : (slot.equippedSkins?.[String(hid)] ?? slot.equippedSkins?.[hid] ?? slot.skinId ?? "default")
     );
-  const levelBonus = resolvedLv >= 2 ? 1 : 0;
   const heroInfo = HEROES[`HERO_${hid}`];
-  const baseMaxHp = (HERO_MAX_HP[hid] || 4) + levelBonus;
+  const baseMaxHp = HERO_MAX_HP[hid] || 4;
   const rawStartingHp = Number(heroInfo?.startingHp);
   Object.assign(slot, masteryDisplay(slot.masteryByHero?.[hid]));
   slot.heroLevel = resolvedLv;
   slot.skinId = resolvedSkin;
   slot.maxHp = baseMaxHp + (slot.role === "KING" ? 1 : 0);
   slot.startingHp = (Number.isFinite(rawStartingHp) && rawStartingHp > 0)
-    ? (rawStartingHp + levelBonus)
+    ? rawStartingHp
     : slot.maxHp;
   slot.hp = slot.startingHp;
 }
@@ -1670,10 +1669,9 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
     const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins);
     const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
-    const bonusHp = slotHeroLevel >= 2 ? 1 : 0;
-    const baseMaxHp = (HERO_MAX_HP[heroId] || 4) + bonusHp;
+    const baseMaxHp = HERO_MAX_HP[heroId] || 4;
     const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
-    const startHp = (Number.isFinite(rawStartHp) && rawStartHp > 0) ? (rawStartHp + bonusHp) : baseMaxHp;
+    const startHp = (Number.isFinite(rawStartHp) && rawStartHp > 0) ? rawStartHp : baseMaxHp;
     return {
       seat,
       seatNumber: seat,

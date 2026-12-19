@@ -31,10 +31,29 @@ const sandbox = {
     upgradeWebSocket(request) { return { socket: request.socket, response: {} }; },
   },
 };
-source += "\nglobalThis.draftTests = { rooms, makeDraftSlots, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient };";
+source += "\nglobalThis.draftTests = { rooms, makeDraftSlots, applyDraftSlotHeroStats, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient };";
 vm.runInNewContext(source, sandbox, { filename: "server.js" });
-const { rooms, makeDraftSlots, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient } = sandbox.draftTests;
+const { rooms, makeDraftSlots, applyDraftSlotHeroStats, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient } = sandbox.draftTests;
 const plain = (value) => JSON.parse(JSON.stringify(value));
+{
+  const slots = makeDraftSlots([{ seat: 1, heroId: 3, heroLevel: 2 }], 1, { modeId: "2v2" });
+  const hero = slots.find((slot) => slot.seat === 1);
+  assert.equal(hero.heroLevel, 2);
+  assert.deepEqual([hero.maxHp, hero.startingHp, hero.hp], [4, 2, 2]);
+  applyDraftSlotHeroStats(hero, 3);
+  assert.deepEqual([hero.maxHp, hero.startingHp, hero.hp], [4, 2, 2]);
+  hero.role = "KING";
+  applyDraftSlotHeroStats(hero, 3);
+  assert.deepEqual([hero.maxHp, hero.startingHp, hero.hp], [5, 2, 2]);
+}
+{
+  const slots = makeDraftSlots([{ seat: 1, heroId: 16, heroLevel: 2 }], 1, { modeId: "2v2" });
+  const hero = slots.find((slot) => slot.seat === 1);
+  assert.equal(hero.heroLevel, 2);
+  assert.deepEqual([hero.maxHp, hero.startingHp, hero.hp], [4, 4, 4], "Phùng Hải Level 2 must start at 4/4");
+  applyDraftSlotHeroStats(hero, 16);
+  assert.deepEqual([hero.maxHp, hero.startingHp, hero.hp], [4, 4, 4], "Draft lock must preserve Phùng Hải's base HP");
+}
 {
   const slots = [1, 2, 3, 4].map((seat) => ({ seat, isLocked: true, heroId: seat, heroName: "Hero " + seat, role: seat === 1 ? "KING" : "REBEL" }));
   const recovered = sanitizeDraftMessageForClient({ type: "DRAFT_STATE_UPDATE", slots, selectedHeroIds: [1, 2, 3, 4] }, 2, "dynasty_5");
