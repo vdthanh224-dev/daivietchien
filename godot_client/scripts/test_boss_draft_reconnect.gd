@@ -79,7 +79,7 @@ func _run() -> void:
 	if not await _until(func(): return battle.latest_server_state.get("status") == "PLAYING" and battle.current_server_phase != "", "Battle did not apply the first server turn"):
 		return
 	assert(net.socket == local_socket, "The local test switched to a different server socket")
-	assert(root.get_node("AudioManager").bgm_player.stream.resource_path == "res://assets/audio/bgm_suspense_fight.mp3", "Battle is playing the old soundtrack")
+	assert(root.get_node("AudioManager").bgm_player.stream.resource_path == "res://assets/audio/bgm_battle_theme_a.ogg", "Battle is playing the old soundtrack")
 	var mode_ready: bool = str(state.players[3].heroId).begins_with("BOSS_") if mode == "boss_coop" else (not str(state.get("mutatorId", "")).is_empty() if mode == "brawl_weekly" else state.players.size() == 4)
 	if net.get_active_match().get("phase") != "battle" or state.modeId != mode or state.players[0].heroId != "HERO_%d" % hero_id or not mode_ready or int(state.turnSeat) < 1:
 		push_error("Battle roster or first turn did not match the draft")

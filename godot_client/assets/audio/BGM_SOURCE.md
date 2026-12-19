@@ -1,5 +1,5 @@
-Battle music: "Suspense Fight" by leberch, Pixabay asset 576867.
-Source: https://pixabay.com/music/suspense-suspense-fight-576867/
-License: https://pixabay.com/service/license-summary/
-Included as background audio in the game under the Pixabay Content License.
-The track is Content ID registered; keep the source and download record for claims.
+Battle music: "Battle Theme A" by Alex Smith (cynicmusic), loop edit by Ferk.
+Source: https://opengameart.org/content/battle-theme-a
+Loop edit: https://opengameart.org/content/cynic-battle-loop
+License: CC0 1.0 (both original and loop edit).
+https://creativecommons.org/publicdomain/zero/1.0/

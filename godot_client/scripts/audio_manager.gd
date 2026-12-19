@@ -238,18 +238,14 @@ func _preload_audio() -> void:
 		if ResourceLoader.exists(path):
 			var stream = load(path)
 			clips[name] = stream
-	for cue in ["bgm_court", "bgm_field", "sfx_cancel", "sfx_defeat", "sfx_opening", "sfx_match", "sfx_chain"]:
+	for cue in ["bgm_court", "bgm_field", "bgm_battle_theme_a", "sfx_cancel", "sfx_defeat", "sfx_opening", "sfx_match", "sfx_chain"]:
 		var path := "res://assets/audio/%s.ogg" % cue
 		if ResourceLoader.exists(path):
 			var stream := load(path) as AudioStreamOggVorbis
 			if stream:
 				stream.loop = str(cue).begins_with("bgm_")
-				clips[cue] = stream
-	var battle_stream := load("res://assets/audio/bgm_suspense_fight.mp3") as AudioStreamMP3
-	if battle_stream:
-		battle_stream.loop = true
-		clips["bgm_battle"] = battle_stream
-	else:
+				clips["bgm_battle" if cue == "bgm_battle_theme_a" else cue] = stream
+	if not clips.has("bgm_battle"):
 		push_error("Battle music could not be loaded")
 
 func play_bgm(music_name: String = "bgm_battle") -> void:

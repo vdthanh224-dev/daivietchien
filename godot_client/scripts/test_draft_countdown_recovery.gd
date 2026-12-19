@@ -9,7 +9,7 @@ func _check() -> void:
 	var net = root.get_node("NetworkClient")
 	var audio = root.get_node("AudioManager")
 	assert(audio.clips.has("bgm_battle"))
-	assert(audio.clips["bgm_battle"].resource_path == "res://assets/audio/bgm_suspense_fight.mp3", "Battle BGM is still the old stream")
+	assert(audio.clips["bgm_battle"].resource_path == "res://assets/audio/bgm_battle_theme_a.ogg", "Battle BGM is still the old stream")
 	var mm = root.get_node("AppwriteMatchmaking")
 	net.my_seat = 1
 	net.is_connected_to_server = false
