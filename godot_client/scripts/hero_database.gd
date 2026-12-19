@@ -436,6 +436,10 @@ const HERO_SKINS_DATA: Dictionary = {
 			"tier": "thường",
 			"desc": "Bạch kim chiến bào dát vàng thêu phượng lửa, Nam Quốc Thần Kiếm chỉ trời cao, Thơ Thần bằng đồng khắc chữ vàng rực sáng.",
 			"texture_path": "res://assets/heroes_skins_transparent/skin_ly_thuong_kiet.png"
+		}, {
+			"id": "season_kim_diem", "name": "Kim Diễm", "tier": "thường",
+			"desc": "Chiến bào đỏ son và giáp ánh kim của Lý Thường Kiệt. Thưởng cấp 40 Chiếu Chỉ Mùa.",
+			"texture_path": "res://assets/heroes_skins_transparent/season_kim_diem.png"
 		}
 	],
 	48: [
@@ -1011,13 +1015,15 @@ func get_hero_skins(hero_id: int) -> Array[Dictionary]:
 
 	return result
 
-func is_skin_owned(_hero_id: int, skin_id: String) -> bool:
+func is_skin_owned(hero_id: int, skin_id: String) -> bool:
 	if skin_id == "default" or skin_id == "":
 		return true
 	# Ngoài người có label admin appwrite ra thì chưa sở hữu
 	var root = Engine.get_main_loop() as SceneTree
 	if root and root.root:
 		var auth = root.root.get_node_or_null("AuthManager")
+		if auth and skin_id == "season_kim_diem":
+			return hero_id == 47 and auth.season_cosmetics.has(skin_id)
 		if auth and auth.has_method("is_admin"):
 			return auth.is_admin()
 	return false
@@ -1184,10 +1190,14 @@ func get_hero_hp_stats(hero_id: int, level_override: int = -1) -> Dictionary:
 	if base_start <= 0:
 		base_start = base_max
 	var lv := level_override if level_override >= 1 else get_hero_level(hero_id)
-	var bonus := 1 if lv >= 2 else 0
+	# Level 2 is a first-turn economy bonus. It no longer changes HP.
+	var bonus := 0
+	var level2_bonus := 1 if lv >= 2 else 0
 	return {
 		"level": lv,
 		"bonus_hp": bonus,
+		"level2_draw_bonus": level2_bonus,
+		"level2_hand_limit_bonus": level2_bonus,
 		"base_max_hp": base_max,
 		"base_starting_hp": base_start,
 		"max_hp": base_max + bonus,
@@ -1237,6 +1247,13 @@ func get_available_pick_heroes() -> Array[Dictionary]:
 
 func get_all_heroes() -> Array[Dictionary]:
 	return all_heroes
+
+func mastery_title(hero_id: int) -> String:
+	if hero_id == 47: return "Phạt Tống Bình Chiêm"
+	if hero_id == 56: return "Phá Cường Địch"
+	# The first skin already carries a named epithet for each general.
+	var skins: Array = HERO_SKINS_DATA.get(hero_id, [])
+	return str(skins[0].name) if not skins.is_empty() else str(get_hero(hero_id).name)
 
 func get_hero_quotes(hero_id: int) -> Array[String]:
 	var out: Array[String] = []

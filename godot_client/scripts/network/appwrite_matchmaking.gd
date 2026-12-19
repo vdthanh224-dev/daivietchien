@@ -172,11 +172,9 @@ func decode_room_string(raw_str: String, doc_timestamp: int = 0, host_rp: int = 
 func _send_http_request(url: String, method: int, body_json: String = "") -> Dictionary:
 	var http = HTTPRequest.new()
 	add_child(http)
-	# Appwrite's CDN can cache identical GET URLs for a short period. Room
-	# discovery and slot polling must always read the latest queue state.
-	if method == HTTPClient.METHOD_GET:
-		var cache_buster = "mm_nonce=%d_%d" % [get_now_ms(), randi()]
-		url += ("&" if url.contains("?") else "?") + cache_buster
+	# Appwrite only accepts its `queries[]` parameters on collection reads.
+	# Cache-control headers below prevent stale queue snapshots without adding an
+	# unknown URL parameter that Appwrite rejects as an invalid query.
 
 	var headers = PackedStringArray([
 		"Content-Type: application/json",
@@ -184,8 +182,7 @@ func _send_http_request(url: String, method: int, body_json: String = "") -> Dic
 		# Appwrite is served through a CDN. Matchmaking reads must never use a
 		# cached snapshot, otherwise simultaneous joins keep seeing empty slots.
 		"Cache-Control: no-cache, no-store, max-age=0",
-		"Pragma: no-cache",
-		"X-Appwrite-Response-Format: 1.0"
+		"Pragma: no-cache"
 	])
 	if AuthManager:
 		if AuthManager.session_secret != "":
@@ -205,7 +202,7 @@ func _send_http_request(url: String, method: int, body_json: String = "") -> Dic
 	var resp_body_bytes: PackedByteArray = resp[3]
 	var raw_text = resp_body_bytes.get_string_from_utf8()
 
-	print("[AppwriteMatchmaking] HTTP %d -> Code: %d (%s)" % [method, response_code, url.substr(0, 120)])
+	print("[AppwriteMatchmaking] HTTP %d -> Code: %d (%s)" % [method, response_code, url])
 	if response_code < 200 or response_code >= 300:
 		print("[AppwriteMatchmaking] Error body: %s" % raw_text.substr(0, 500))
 
@@ -270,7 +267,7 @@ func find_best_waiting_room(my_user_id: String, my_rank_points: int, max_rank_di
 		if not is_requested_room:
 			if present or empty_count < maxi(1, required_slots):
 				continue
-			if require_2v2_team_pair and mode_id == "2v2":
+			if require_2v2_team_pair and mode_id in ["2v2", "brawl_weekly"]:
 				var dragon_pair_ok := r_slots.size() >= 4 and bool(r_slots[0].get("isEmpty", false)) and bool(r_slots[2].get("isEmpty", false))
 				var phoenix_pair_ok := r_slots.size() >= 4 and bool(r_slots[1].get("isEmpty", false)) and bool(r_slots[3].get("isEmpty", false))
 				if not (dragon_pair_ok or phoenix_pair_ok):
@@ -399,7 +396,7 @@ func join_party_to_room(room: Dictionary, party_members: Array, desired_seat: in
 		var target_indices: Array[int] = []
 		var assign_dragon: Array[bool] = []
 
-		if mode_id == "2v2" and preserve_2v2_team and party_members.size() >= 2 and missing_members.size() == 2 and slots_arr.size() >= 4:
+		if mode_id in ["2v2", "brawl_weekly"] and preserve_2v2_team and party_members.size() >= 2 and missing_members.size() == 2 and slots_arr.size() >= 4:
 			var dragon_ok := bool(slots_arr[0].get("isEmpty", false)) and bool(slots_arr[2].get("isEmpty", false))
 			var phoenix_ok := bool(slots_arr[1].get("isEmpty", false)) and bool(slots_arr[3].get("isEmpty", false))
 			if dragon_ok:
@@ -418,10 +415,10 @@ func join_party_to_room(room: Dictionary, party_members: Array, desired_seat: in
 				if not target_indices.has(idx) and slots_arr[idx].get("isEmpty", false):
 					target_indices.append(idx)
 			for idx in target_indices:
-				if mode_id == "2v2":
+				if mode_id in ["2v2", "brawl_weekly"]:
 					assign_dragon.append(idx == 0 or idx == 2)
 				else:
-					assign_dragon.append(bool(slots_arr[idx].get("isDragon", idx == 0)))
+					assign_dragon.append(idx != 3 if mode_id == "boss_coop" else bool(slots_arr[idx].get("isDragon", idx == 0)))
 
 		if target_indices.size() < missing_members.size():
 			await _release_room_lock(room_id)

@@ -18,7 +18,7 @@ const QUEST_DEFS: Dictionary = {
 	"battle": {
 		"id": "battle",
 		"name": "Xông pha trận mạc",
-		"desc": "Tham gia 3 trận đấu bất kỳ (2v2 hoặc Luyện tập).",
+		"desc": "Hoàn thành 3 trận ở chế độ bất kỳ.",
 		"target": 3,
 		"points": 20,
 		"icon": "⚔️",
@@ -63,13 +63,44 @@ const QUEST_DEFS: Dictionary = {
 	"win": {
 		"id": "win",
 		"name": "Khải hoàn thắng trận",
-		"desc": "Giành 3 chiến thắng trong Đấu Trường, Vương Triều hoặc Tập huấn.",
+		"desc": "Thắng 3 trận Đấu Trường, Vương Triều hoặc Loạn Đấu.",
 		"target": 3,
 		"points": 25,
 		"icon": "🏆",
 		"nav_action": "ranked"
 	}
 }
+
+const ROTATING_QUEST_DEFS := {
+	"damage":{"name":"Sức mạnh tiền tuyến", "desc":"Gây 10 sát thương trong các trận đủ điều kiện.", "target":10, "points":20, "icon":"⚔", "nav_action":"battle"},
+	"equipment":{"name":"Chỉnh đốn binh khí", "desc":"Trang bị 5 món trong các trận đủ điều kiện.", "target":5, "points":20, "icon":"🛡", "nav_action":"battle"},
+	"kills":{"name":"Phá trận tiên phong", "desc":"Hạ gục 2 tướng trong các trận đủ điều kiện.", "target":2, "points":20, "icon":"⚑", "nav_action":"battle"},
+	"cards":{"name":"Điều binh khiển tướng", "desc":"Đánh 15 lá trong các trận đủ điều kiện.", "target":15, "points":20, "icon":"▣", "nav_action":"battle"},
+	"turns":{"name":"Vững bước sa trường", "desc":"Sống sót qua 6 lượt trong các trận đủ điều kiện.", "target":6, "points":20, "icon":"⏳", "nav_action":"battle"},
+	"bounty":{"name":"Mật lệnh thành công", "desc":"Hoàn thành 1 Mật Lệnh Chiến Trường.", "target":1, "points":20, "icon":"📜", "nav_action":"battle"},
+	"pvp":{"name":"Giao phong quần hùng", "desc":"Hoàn thành 2 trận đấu mạng đủ điều kiện.", "target":2, "points":20, "icon":"⚔", "nav_action":"ranked"}
+}
+const WEEKLY_QUEST_DEFS := {
+	"battle":{"name":"Hoàn thành 10 trận bất kỳ", "target":10, "xp":200},
+	"win":{"name":"Thắng 5 trận đấu mạng", "target":5, "xp":250},
+	"bounty":{"name":"Hoàn thành 5 Mật Lệnh", "target":5, "xp":250},
+	"heal":{"name":"Hồi phục tổng cộng 12 máu", "target":12, "xp":150},
+	"equipment":{"name":"Sử dụng 15 lá Trang bị", "target":15, "xp":150}
+}
+
+static func daily_ids(date: String) -> Array:
+	var pool: Array = ["slash","dodge","trick","heal"] + ROTATING_QUEST_DEFS.keys()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = date.hash()
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap = pool[i]
+		pool[i] = pool[j]
+		pool[j] = swap
+	return ["login","battle","win"] + pool.slice(0, 4)
+
+func quest_def(id: String) -> Dictionary:
+	return QUEST_DEFS.get(id, ROTATING_QUEST_DEFS.get(id, {}))
 
 const MILESTONES: Array[Dictionary] = [
 	{"points": 20, "silver": 50, "tickets": 0, "name": "Rương Tiền Đồn"},
@@ -89,7 +120,7 @@ func _on_profile_updated() -> void:
 	ensure_today_quests()
 
 func get_today_string() -> String:
-	return Time.get_date_string_from_system()
+	return AuthManager.Rewards.date_key()
 
 func ensure_today_quests() -> void:
 	if not AuthManager:
@@ -100,7 +131,7 @@ func ensure_today_quests() -> void:
 	
 	if current_date != today_str or not data.has("quests") or not (data["quests"] is Dictionary):
 		var new_quests := {}
-		for q_id in QUEST_DEFS.keys():
+		for q_id in daily_ids(today_str):
 			new_quests[q_id] = {
 				"progress": 1 if q_id == "login" else 0,
 				"claimed": false
@@ -123,10 +154,19 @@ func ensure_today_quests() -> void:
 			if not login_q.get("claimed", false) and int(login_q.get("progress", 0)) < 1:
 				login_q["progress"] = 1
 				changed = true
-		for q_id in QUEST_DEFS.keys():
+		if quests_dict.erase("practice"):
+			changed = true
+		for q_id in ["login", "battle", "win"]:
 			if not quests_dict.has(q_id):
 				quests_dict[q_id] = {"progress": 1 if q_id == "login" else 0, "claimed": false}
 				changed = true
+		if quests_dict.size() < 7:
+			for q_id in daily_ids(today_str):
+				if not quests_dict.has(q_id):
+					quests_dict[q_id] = {"progress": 0, "claimed": false}
+					changed = true
+					if quests_dict.size() >= 7:
+						break
 		if changed:
 			AuthManager.save_session()
 			quests_updated.emit()
@@ -157,7 +197,7 @@ func is_milestone_claimed(points: int) -> bool:
 	return false
 
 func record_progress(quest_id: String, amount: int = 1) -> void:
-	if not QUEST_DEFS.has(quest_id) or not AuthManager:
+	if amount <= 0 or quest_def(quest_id).is_empty() or not AuthManager:
 		return
 	ensure_today_quests()
 	var data: Dictionary = AuthManager.daily_quests_data
@@ -167,7 +207,7 @@ func record_progress(quest_id: String, amount: int = 1) -> void:
 	var q_state: Dictionary = quests_dict[quest_id]
 	if q_state.get("claimed", false):
 		return
-	var target: int = int(QUEST_DEFS[quest_id]["target"])
+	var target: int = int(quest_def(quest_id)["target"])
 	var current_p: int = int(q_state.get("progress", 0))
 	var new_p: int = min(target, current_p + amount)
 	if new_p != current_p:
@@ -176,7 +216,7 @@ func record_progress(quest_id: String, amount: int = 1) -> void:
 		quests_updated.emit()
 
 func claim_quest(quest_id: String) -> Dictionary:
-	if not QUEST_DEFS.has(quest_id) or not AuthManager:
+	if quest_def(quest_id).is_empty() or not AuthManager:
 		return {"success": false, "error": "Nhiệm vụ không tồn tại"}
 	ensure_today_quests()
 	var data: Dictionary = AuthManager.daily_quests_data
@@ -186,15 +226,16 @@ func claim_quest(quest_id: String) -> Dictionary:
 	var q_state: Dictionary = quests_dict[quest_id]
 	if q_state.get("claimed", false):
 		return {"success": false, "error": "Đã nhận thưởng rồi"}
-	var target: int = int(QUEST_DEFS[quest_id]["target"])
+	var target: int = int(quest_def(quest_id)["target"])
 	var current_p: int = int(q_state.get("progress", 0))
 	if current_p < target:
 		return {"success": false, "error": "Chưa hoàn thành"}
 	
 	q_state["claimed"] = true
-	var pts: int = int(QUEST_DEFS[quest_id]["points"])
+	var pts: int = int(quest_def(quest_id)["points"])
 	var current_pts: int = int(data.get("activity_points", 0))
 	data["activity_points"] = min(130, current_pts + pts)
+	AuthManager.add_season_xp(pts)
 	AuthManager.save_session()
 	AuthManager.save_profile_to_appwrite()
 	quests_updated.emit()
@@ -204,7 +245,7 @@ func claim_all_quests() -> Dictionary:
 	ensure_today_quests()
 	var total_pts_gained := 0
 	var claimed_count := 0
-	for q_id in QUEST_DEFS.keys():
+	for q_id in AuthManager.daily_quests_data.get("quests", {}).keys():
 		var res = claim_quest(q_id)
 		if res.get("success", false):
 			total_pts_gained += int(res.get("points", 0))
@@ -283,8 +324,9 @@ func get_quests_list() -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
 	var data: Dictionary = AuthManager.daily_quests_data if AuthManager else {}
 	var q_dict: Dictionary = data.get("quests", {})
-	for q_id in ["login", "battle", "slash", "dodge", "trick", "heal", "win"]:
-		var def: Dictionary = QUEST_DEFS[q_id]
+	for q_id in q_dict:
+		var def: Dictionary = quest_def(q_id)
+		if def.is_empty(): continue
 		var state: Dictionary = q_dict.get(q_id, {"progress": 0, "claimed": false})
 		res.append({
 			"id": q_id,
@@ -304,10 +346,10 @@ func has_unclaimed_rewards() -> bool:
 		return false
 	var data: Dictionary = AuthManager.daily_quests_data
 	var quests_dict: Dictionary = data.get("quests", {})
-	for q_id in QUEST_DEFS.keys():
+	for q_id in AuthManager.daily_quests_data.get("quests", {}).keys():
 		if quests_dict.has(q_id):
 			var q = quests_dict[q_id]
-			if not q.get("claimed", false) and int(q.get("progress", 0)) >= int(QUEST_DEFS[q_id]["target"]):
+			if not q.get("claimed", false) and int(q.get("progress", 0)) >= int(quest_def(q_id).get("target", 2147483647)):
 				return true
 	var cur_pts: int = get_activity_points()
 	for m in MILESTONES:

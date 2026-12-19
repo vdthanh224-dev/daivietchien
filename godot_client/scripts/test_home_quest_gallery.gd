@@ -123,6 +123,9 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 	assert(strip.is_visible_in_tree() and _button(detail, "Ngoại trang").button_pressed)
 	assert(db.get_equipped_skin_id(47) == equipped)
 	assert(detail.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Xem thử ·") and l.is_visible_in_tree()))
+	_button(detail, "Đột phá").pressed.emit()
+	await process_frame
+	assert(detail.find_children("*", "Button", true, false).all(func(b): return "Quy đổi" not in b.text))
 	_button(detail, "✕").pressed.emit()
 	await create_timer(0.2).timeout
 	assert(not gallery.has_node("HeroDetailPopup") and search.text == "ly thuong kiet" and status.button_pressed and results[0].visible)
@@ -183,6 +186,26 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 		_button(reveal, "Về túi đồ").pressed.emit()
 		assert(home._gacha_reveal_layer == null and "TÚI ĐỒ" in home.modal_title_label.text)
 		await process_frame
+	home._hide_modal_immediate()
+	home._show_fullscreen_than_dien()
+	await process_frame
+	var td: Control = home._fullscreen_than_dien_panel
+	var roll10 := _button(td, "🌟 HIỆU TRIỆU 10 LẦN\n(Tiêu hao: 10 Vé Quay)")
+	assert(roll10 != null and _button(td, "🌟 HIỆU TRIỆU 5 LẦN\n(Tiêu hao: 5 Vé Quay)") == null)
+	await _capture("than-dien-10")
+	auth.current_hero_tickets = 10
+	roll10.pressed.emit()
+	await process_frame
+	var rev10: Control = home._gacha_reveal_layer
+	assert(rev10 != null and _button(rev10, "Quay Tiếp 10 Lần (10 Vé)") != null)
+	var rows10 = rev10.find_children("*", "HBoxContainer", true, false).filter(func(row): return row.get_child_count() == 5 and row.get_child(0) is PanelContainer)
+	assert(rows10.size() == 2)
+	await _capture("ket-qua-trieu-hoi-10")
+	_button(rev10, "Về Thần Điện").pressed.emit()
+	await process_frame
+	if is_instance_valid(home._fullscreen_than_dien_panel):
+		_button(home._fullscreen_than_dien_panel, "✖").pressed.emit()
+		await process_frame
 	audio.child_entered_tree.disconnect(count_award)
 	audio.reduced_motion = original_motion
 	audio.is_muted = original_muted
@@ -194,14 +217,43 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 	await process_frame
 	assert(root.get_node("DailyQuestSystem").get_activity_points() == 10)
 	assert(_button(home.modal_content_container, "🎁  NHẬN TẤT CẢ").disabled)
+	assert(root.get_node("DailyQuestSystem").quest_def("practice").is_empty())
+	assert(_button(home, "TẬP HUẤN") == null)
 	_button(home.modal_content_container, "Tìm trận 2v2").pressed.emit()
 	assert(home.is_matchmaking_active and "2v2" in home.modal_title_label.text)
 	home._cancel_matchmaking_internal()
 	await create_timer(1.1).timeout
 	home._open_quests_modal()
-	_button(home.modal_content_container, "Vào đấu tập").pressed.emit()
+	assert(_button(home.modal_content_container, "Vào đấu tập") == null)
+	_button(home.modal_content_container, "Tìm trận 2v2").pressed.emit()
+	assert(home.is_matchmaking_active)
+	home._cancel_matchmaking_internal()
+	home._hide_modal_immediate()
+	home._toggle_mode_drawer()
+	assert(_button(home.mode_drawer_panel, "Đấu tập 2v2 — Đấu với máy") == null)
+	var guide_btn := _button(home.mode_drawer_panel, "Hướng Dẫn Tân Thủ — Hướng Dẫn Cơ Bản")
+	assert(guide_btn != null)
+	guide_btn.pressed.emit()
+	assert(home._battle_card_title_lbl.text == "Hướng dẫn")
+	home.battle_cta_btn.pressed.emit()
 	await scene_changed
-	assert(current_scene.scene_file_path == "res://scenes/battle_2v2.tscn" and current_scene.battle_mode_id == "practice_2v2")
+	assert(current_scene.scene_file_path == "res://scenes/tutorial_battle.tscn")
+	_check_lotus(current_scene.player_avatar)
+	_check_lotus(current_scene.boss_avatar)
+	var net_client := root.get_node("NetworkClient")
+	var mm := root.get_node("AppwriteMatchmaking")
+	net_client.active_mode_id = "dynasty_8"
+	net_client.my_seat = 1
+	mm.current_room = {"modeId":"dynasty_8","slots":[
+		{"seat":1,"userId":"u1","heroId":"HERO_47","isAI":false},
+		{"seat":2,"userId":"u2","heroId":"HERO_1","isAI":true},
+		{"seat":3,"userId":"u3","heroId":"HERO_3","isAI":true},
+		{"seat":4,"userId":"u4","heroId":"HERO_2","isAI":true},
+	]}
+	mm.draft_slots.clear()
+	change_scene_to_file("res://scenes/battle_2v2.tscn")
+	await scene_changed
+	assert(current_scene.scene_file_path == "res://scenes/battle_2v2.tscn")
 	for avatar in current_scene.battle_seat_nodes.values():
 		_check_lotus(avatar)
 	assert(current_scene._damage_leaders({}).is_empty())
@@ -216,32 +268,38 @@ func _run_2v2_matchmaking_loop(_status: Label, _timer: Label, _slots: Array, _mo
 	assert(auth.current_silver == silver_before + 75 and net.return_battle_mode == "dynasty_8" and net.queue_next_match)
 	net.queue_next_match = false
 	await scene_changed
-	for lesson in ["Thử tầm đánh của Trảm", "Mượn Gươm · chọn hai mục tiêu"]:
-		current_scene._start_mode_practice()
-		_button(current_scene.modal_content_container, lesson).pressed.emit()
-		await scene_changed
-		var battle = current_scene
-		assert(battle.is_player_turn and battle.battle_mode_id == "practice_2v2")
-		var card = battle.hand_container.get_child(0)
+	net_client.active_mode_id = "2v2"
+	mm.current_room = {"modeId":"2v2","slots":[
+		{"seat":1,"userId":"u1","heroId":"HERO_47","isAI":false},
+		{"seat":2,"userId":"u2","heroId":"HERO_1","isAI":true},
+		{"seat":3,"userId":"u3","heroId":"HERO_3","isAI":true},
+		{"seat":4,"userId":"u4","heroId":"HERO_2","isAI":true},
+	]}
+	mm.draft_slots.clear()
+	change_scene_to_file("res://scenes/battle_2v2.tscn")
+	await scene_changed
+	var battle = current_scene
+	battle.is_player_turn = true
+	battle.current_turn_seat = 1
+	battle.generals_data[2].equipped_weapon = "Kiếm Thuận Thiên"
+	battle.generals_data[2].equipment_cards = [battle._get_showcase_card_info("Kiếm Thuận Thiên")]
+	for check_card in ["Trảm", battle.BORROW_SWORD]:
+		battle._clear_normal_hand_selection()
+		battle._add_card_to_player_hand(battle._get_showcase_card_info(check_card))
+		var card = battle.hand_container.get_child(-1)
 		card.click_button.pressed.emit()
-		if lesson.begins_with("Thử"):
-			assert(card.card_name == "Trảm")
+		if check_card == "Trảm":
 			battle._on_general_avatar_clicked(3)
 			assert("Ngoài tầm" in battle.desc_text.text and battle.card_play_btn.disabled)
 			battle._on_general_avatar_clicked(2)
 			assert(not battle.card_play_btn.disabled)
 		else:
-			assert(card.card_name == battle.BORROW_SWORD)
 			battle._on_general_avatar_clicked(2)
 			assert("2/2" in battle.card_play_btn.text and battle.card_play_btn.disabled)
 			battle._on_general_avatar_clicked(4)
 			assert(battle.borrow_sword_target_seat == 4 and not battle.card_play_btn.disabled)
-		battle._on_return_home_clicked()
-		await scene_changed
-	change_scene_to_file("res://scenes/tutorial_battle.tscn")
+	battle._on_return_home_clicked()
 	await scene_changed
-	_check_lotus(current_scene.player_avatar)
-	_check_lotus(current_scene.boss_avatar)
 	var matchmaking := root.get_node("AppwriteMatchmaking")
 	for count in [4, 5, 8]:
 		var slots := []

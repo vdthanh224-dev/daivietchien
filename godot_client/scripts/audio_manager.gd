@@ -6,6 +6,7 @@ var voice_player: AudioStreamPlayer
 
 var clips: Dictionary = {}
 var voice_cache: Dictionary = {}
+var current_bgm_name: String = ""
 var _hero_quote_active := false
 var _pending_quotes: Array[Dictionary] = []
 
@@ -229,15 +230,13 @@ func toggle_mute() -> bool:
 func _preload_audio() -> void:
 	var list = [
 		"sfx_slash", "sfx_damage", "sfx_parry", "sfx_skill",
-		"sfx_card_draw", "sfx_card_select", "sfx_victory", "bgm_battle",
+		"sfx_card_draw", "sfx_card_select", "sfx_victory",
 		"sfx_exp_tick", "sfx_exp_fill", "sfx_levelup"
 	]
 	for name in list:
 		var path = "res://assets/audio/%s.wav" % name
 		if ResourceLoader.exists(path):
 			var stream = load(path)
-			if name == "bgm_battle" and stream is AudioStreamWAV:
-				stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			clips[name] = stream
 	for cue in ["bgm_court", "bgm_field", "sfx_cancel", "sfx_defeat", "sfx_opening", "sfx_match", "sfx_chain"]:
 		var path := "res://assets/audio/%s.ogg" % cue
@@ -246,17 +245,30 @@ func _preload_audio() -> void:
 			if stream:
 				stream.loop = str(cue).begins_with("bgm_")
 				clips[cue] = stream
+	var battle_stream := load("res://assets/audio/bgm_suspense_fight.mp3") as AudioStreamMP3
+	if battle_stream:
+		battle_stream.loop = true
+		clips["bgm_battle"] = battle_stream
+	else:
+		push_error("Battle music could not be loaded")
 
 func play_bgm(music_name: String = "bgm_battle") -> void:
 	if clips.has(music_name) and bgm_player:
-		if bgm_player.stream != clips[music_name] or not bgm_player.playing:
-			bgm_player.stream = clips[music_name]
+		var next_stream: AudioStream = clips[music_name]
+		if bgm_player.stream != next_stream or current_bgm_name != music_name or not bgm_player.playing:
+			# Stop first so a persistent AudioManager cannot keep the previous
+			# scene's music audible while the new stream is being swapped in.
+			bgm_player.stop()
+			bgm_player.stream = next_stream
+			current_bgm_name = music_name
 			bgm_player.play()
+			print("[AudioManager] BGM=%s stream=%s" % [music_name, next_stream.resource_path])
 		_apply_bgm_volume()
 
 func stop_bgm() -> void:
 	if bgm_player and bgm_player.playing:
 		bgm_player.stop()
+	current_bgm_name = ""
 
 func play_sfx(name: String, vol_db: float = 0.0) -> void:
 	play_sfx_with_pitch(name, 1.0, vol_db)
@@ -339,11 +351,13 @@ func play_voice(card_or_skill_name: String, is_female: bool = false) -> void:
 	_play_voice_stream(voice_cache[path])
 
 func play_lobby_quote(hero_id: int, quote_index: int) -> float:
-	if _hero_quote_active or hero_id not in [1, 47, 53]:
+	if _hero_quote_active:
 		return 0.0
 	var path := "res://assets/audio/Voice/lobby_%d_%d.wav" % [hero_id, quote_index]
 	if not ResourceLoader.exists(path):
-		return 0.0
+		if not AuthManager.mastery_claimed(hero_id, 4): return 0.0
+		path = "res://assets/audio/hero_quotes/%s.ogg" % HeroDatabase.get_hero(hero_id).slug
+		if not ResourceLoader.exists(path): return 0.0
 	return _play_voice_stream(load(path) as AudioStream)
 
 func play_hero_quote(identifier: String) -> void:
@@ -395,7 +409,7 @@ func _play_voice_stream(stream: AudioStream) -> float:
 	return stream.get_length()
 
 func stop_lobby_quote() -> void:
-	if voice_player.playing and voice_player.stream.resource_path.get_file().begins_with("lobby_"):
+	if voice_player.playing and not _hero_quote_active and (voice_player.stream.resource_path.get_file().begins_with("lobby_") or voice_player.stream.resource_path.begins_with("res://assets/audio/hero_quotes/")):
 		voice_player.stop()
 		_apply_bgm_volume()
 

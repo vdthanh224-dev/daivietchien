@@ -569,25 +569,25 @@ func _create_judgment_card_ui(key: String) -> Control:
 			tag_bg = Color(0.08, 0.16, 0.32, 0.95)
 			tag_border = Color(0.25, 0.75, 1.0, 0.95)
 			tag_text_col = Color(0.65, 0.95, 1.0)
-			desc = "[b][color=#40C4FF]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu là [b][color=#FF5252]chất Đen[/color][/b] (♠, ♣) có điểm từ [b]1 đến 6[/b]: Lập tức chịu [b][color=#EF5350]3 sát thương Thủy[/color][/b]. Nếu không trúng: Chuyển lá bài này sang Vùng Phán Xét của người chơi kế tiếp theo chiều kim đồng hồ."
+			desc = "[b][color=#40C4FF]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu là bài [b][color=#FF5252]màu Đen hoặc màu Vàng[/color][/b] có điểm từ [b]1 đến 6[/b]: Lập tức chịu [b][color=#EF5350]3 sát thương Thủy[/color][/b]. Nếu không trúng: Chuyển lá bài này sang Vùng Phán Xét của người chơi kế tiếp theo chiều kim đồng hồ."
 		"cat_luong":
 			tag_title = "🌾 CẮT ĐƯỜNG LƯƠNG"
 			tag_bg = Color(0.28, 0.18, 0.05, 0.95)
 			tag_border = Color(1.0, 0.82, 0.25, 0.95)
 			tag_text_col = Color(1.0, 0.9, 0.4)
-			desc = "[b][color=#FFD54F]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI chất Vàng (♣)[/color][/b]: Danh tướng bị cắt đứt nguồn tiếp tế, [b][color=#EF5350]bỏ qua Giai đoạn Rút Bài[/color][/b] trong lượt này. (Nếu lật trúng Vàng ♣: Thoát hiệu ứng và rút bài bình thường)."
+			desc = "[b][color=#FFD54F]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI màu Vàng[/color][/b]: Danh tướng bị cắt đứt nguồn tiếp tế, [b][color=#EF5350]bỏ qua Giai đoạn Rút Bài[/color][/b] trong lượt này. (Nếu lật trúng bài màu Vàng: Thoát hiệu ứng và rút bài bình thường)."
 		"tram_ao":
 			tag_title = "🕸️ TRẦM ẢO SA BẪY"
 			tag_bg = Color(0.24, 0.08, 0.28, 0.95)
 			tag_border = Color(0.9, 0.45, 0.9, 0.95)
 			tag_text_col = Color(1.0, 0.7, 0.95)
-			desc = "[b][color=#CE93D8]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI chất Đỏ (♥)[/color][/b]: Danh tướng bị mê hoặc trầm luân, [b][color=#EF5350]bỏ qua Giai đoạn Ra Bài[/color][/b] trong lượt này. (Nếu lật trúng Đỏ ♥: Thoát hiệu ứng và ra bài bình thường)."
+			desc = "[b][color=#CE93D8]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI màu Đỏ[/color][/b]: Danh tướng bị mê hoặc trầm luân, [b][color=#EF5350]bỏ qua Giai đoạn Ra Bài[/color][/b] trong lượt này. (Nếu lật trúng bài màu Đỏ: Thoát hiệu ứng và ra bài bình thường)."
 		"bai_coc":
 			tag_title = "🪵 BÃI CỌC BẠCH ĐẰNG"
 			tag_bg = Color(0.08, 0.24, 0.18, 0.95)
 			tag_border = Color(0.3, 0.85, 0.65, 0.95)
 			tag_text_col = Color(0.65, 1.0, 0.85)
-			desc = "[b][color=#69F0AE]Hiệu ứng:[/color][/b] Bẫy cọc sông hiểm địa: Mỗi khi danh tướng sử dụng [b][color=#FFB74D]Trảm[/color][/b] hoặc gắn/dùng [b][color=#81D4FA]Chiến Mã[/color][/b]: Phải lật 1 lá bài phán xét. Nếu ra bài [b][color=#FF5252]Vàng (♣) hoặc Đen (♠)[/color][/b]: Hành động bị hủy bỏ và chịu ngay [b][color=#EF5350]1 sát thương[/color][/b]. Nếu ra bài Đỏ (♥) hoặc Trắng (♦): Hành động tiếp tục bình thường."
+			desc = "[b][color=#69F0AE]Hiệu ứng:[/color][/b] Bẫy cọc sông hiểm địa: Mỗi khi danh tướng sử dụng [b][color=#FFB74D]Trảm[/color][/b] hoặc gắn/dùng [b][color=#81D4FA]Chiến Mã[/color][/b]: Phải lật 1 lá bài phán xét. Nếu ra bài [b][color=#FF5252]màu Vàng hoặc Đen[/color][/b]: Hành động bị hủy bỏ và chịu ngay [b][color=#EF5350]1 sát thương[/color][/b]. Nếu ra bài màu Đỏ hoặc Trắng: Hành động tiếp tục bình thường."
 		_:
 			tag_title = "⚖️ " + key.to_upper()
 			desc = "[color=#CFD8DC]Cẩm nang trì hoãn đang chờ phán xét tại lượt tướng này.[/color]"

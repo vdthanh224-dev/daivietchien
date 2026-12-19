@@ -185,13 +185,13 @@ func is_black() -> bool:
 
 func get_suit_color() -> Color:
 	var s = suit.to_lower()
-	if s in ["heart", "co", "cơ", "♥"]:
+	if s in ["heart", "co", "cơ", "đỏ", "do", "red", "♥"]:
 		return Color(0.92, 0.15, 0.15, 1.0) # Bài Đỏ: Đỏ rực rỡ
-	elif s in ["diamond", "ro", "rô", "♦"]:
+	elif s in ["diamond", "ro", "rô", "trắng", "trang", "white", "♦"]:
 		return Color(0.98, 0.98, 0.98, 1.0) # Bài Trắng: Trắng sáng
-	elif s in ["club", "chuon", "chuồn", "tep", "tép", "♣"]:
+	elif s in ["club", "chuon", "chuồn", "tep", "tép", "vàng", "vang", "yellow", "♣"]:
 		return Color(0.95, 0.76, 0.08, 1.0) # Bài Vàng: Vàng kim
-	elif s in ["spade", "bich", "bích", "♠"]:
+	elif s in ["spade", "bich", "bích", "đen", "den", "black", "♠"]:
 		return Color(0.12, 0.12, 0.14, 1.0) # Bài Đen: Đen tuyền
 	else:
 		return Color(0.12, 0.12, 0.14, 1.0)

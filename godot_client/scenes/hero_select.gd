@@ -34,8 +34,13 @@ var my_role: String = ""
 var is_host: bool = false
 var is_network_mode: bool = false
 var _draft_joined: bool = false
+var _draft_join_in_progress: bool = false
 var _pending_pick_hero_id: int = 0
 var _pending_pick_seat: int = 0
+var _pending_pick_revision: int = 0
+var _pending_pick_retry_sent: bool = false
+var _battle_launch_in_progress: bool = false
+var _draft_snapshot_retry_sent: bool = false
 # Drop delayed draft snapshots so a late packet cannot roll a client back.
 var _last_draft_revision: int = 0
 var active_pick_seats: Array = []
@@ -119,7 +124,7 @@ func _ready() -> void:
 
 	_setup_draft_slots()
 
-	if current_mode_id == "2v2":
+	if current_mode_id in ["2v2", "brawl_weekly","boss_coop"]:
 		active_pick_seats.clear()
 		if not draft_slots.is_empty():
 			active_pick_seats.append(int(draft_slots[0].get("seatNumber", 1)))
@@ -140,7 +145,7 @@ func _ready() -> void:
 	_build_ui()
 	# Người chơi chưa tới lượt vẫn xem được bể tướng ở chế độ xem trước (không khóa được).
 	var initial_seat = NetworkClient.my_seat if NetworkClient and NetworkClient.my_seat >= 1 else 1
-	if current_mode_id == "2v2" and initial_seat != 1:
+	if current_mode_id in ["2v2", "brawl_weekly","boss_coop"] and initial_seat != 1:
 		if hero_wait_lbl and is_instance_valid(hero_wait_lbl):
 			hero_wait_lbl.text = "⏳ Đang chờ Người chơi 1 chọn — Bạn có thể xem trước & lọc tướng bên dưới"
 			hero_wait_lbl.visible = true
@@ -154,49 +159,16 @@ func _ready() -> void:
 	if NetworkClient.screenshot_test_offline and "--screenshot-hero-select" not in args:
 		return
 
-	# Kiểm tra kết nối máy chủ WebSocket Render Cloud (chịu cold-start tới 32s)
 	if "--screenshot-hero-select" in args:
 		is_network_mode = false
-	elif NetworkClient:
-		if not NetworkClient.is_connected_to_server:
-			if not NetworkClient.is_connecting():
-				NetworkClient.connect_to_server()
-			var wait_t := 0.0
-			while wait_t < 32.0 and not NetworkClient.is_connected_to_server:
-				if wait_t >= 2.0 and draft_status_lbl and is_instance_valid(draft_status_lbl):
-					draft_status_lbl.text = "🌐 Đang kết nối máy chủ (%ds)..." % int(ceil(32.0 - wait_t))
-				await get_tree().create_timer(0.2).timeout
-				wait_t += 0.2
-				if not NetworkClient.is_connecting() and not NetworkClient.is_connected_to_server:
-					NetworkClient.connect_to_server()
-		is_network_mode = NetworkClient.is_connected_to_server
-	else:
-		is_network_mode = false
-
-	if "--screenshot-hero-select" in args:
 		_run_automated_screenshot()
 		return
 
-	if _requires_network_draft() and not is_network_mode:
-		_show_no_server_modal("Phòng có nhiều người chơi nhưng chưa kết nối được máy chủ chọn tướng. Vui lòng kiểm tra máy chủ rồi thử lại.")
-		return
+	is_network_mode = true
+	_update_lock_in_button_state()
+	if not NetworkClient.is_connected_to_server:
+		NetworkClient.connect_to_server()
 	_start_draft_sequence()
-
-func _requires_network_draft() -> bool:
-	var current_room = AppwriteMatchmaking.current_room if AppwriteMatchmaking else {}
-	var slots = current_room.get("slots", []) if current_room is Dictionary else []
-	# A matched room is authoritative even when it currently has bots. Letting
-	# one client switch to local draft makes its picker state diverge from peers.
-	if current_room is Dictionary and slots is Array and slots.size() >= 4 and str(current_room.get("status", "")) == "STARTED":
-		return true
-	var human_count := 0
-	for slot in slots:
-		if not (slot is Dictionary) or bool(slot.get("isEmpty", false)):
-			continue
-		var uid := str(slot.get("userId", "")).to_lower()
-		if not bool(slot.get("isAI", false)) and not uid.begins_with("bot_"):
-			human_count += 1
-	return human_count >= 2
 
 func _setup_draft_slots() -> void:
 	draft_slots.clear()
@@ -279,7 +251,7 @@ func _setup_draft_slots() -> void:
 
 			used_names.append(uname)
 
-			var is_drag = bool(s.get("isDragon", s_num == 1 or s_num == 3))
+			var is_drag = s_num != 4 if current_mode_id == "boss_coop" else bool(s.get("isDragon", s_num == 1 or s_num == 3))
 			var role_tag = "?"
 			var uid_str = str(s.get("userId", "")).strip_edges()
 			var is_bot = bool(s.get("isAI", false)) or uid_str.begins_with("bot_")
@@ -311,7 +283,7 @@ func _setup_draft_slots() -> void:
 		for s_num in range(1, seat_count + 1):
 			var is_me = (s_num == local_seat)
 			var uname = my_name if is_me else ("Chiến Tướng %d" % s_num)
-			var is_drag = dragon_seats.has(s_num)
+			var is_drag = s_num != 4 if current_mode_id == "boss_coop" else dragon_seats.has(s_num)
 			var role_tag = "?"
 			draft_slots.append({
 				"seatNumber": s_num,
@@ -326,7 +298,7 @@ func _setup_draft_slots() -> void:
 			})
 
 func _setup_local_disjoint_hero_pools(round_num: int) -> void:
-	if current_mode_id != "2v2" or draft_slots.size() < 4:
+	if not current_mode_id in ["2v2", "brawl_weekly","boss_coop"] or draft_slots.size() < 4:
 		return
 	var pool_source: Array[Dictionary] = full_available_heroes_pool.duplicate()
 	if pool_source.is_empty():
@@ -447,7 +419,7 @@ func _rebuild_hero_grid(heroes_to_show: Array[Dictionary]) -> void:
 	if draft_pool_title_lbl and is_instance_valid(draft_pool_title_lbl):
 		draft_pool_title_lbl.text = "🎴 DANH TƯỚNG KHẢ DỤNG (%d TƯỚNG) • Chạm thẻ để xem tuyệt kỹ:" % heroes_to_show.size()
 	if hero_wait_lbl and is_instance_valid(hero_wait_lbl):
-		hero_wait_lbl.visible = (not _is_my_turn() and not is_player_locked and current_mode_id == "2v2") or heroes_to_show.is_empty()
+		hero_wait_lbl.visible = (not _is_my_turn() and not is_player_locked and current_mode_id in ["2v2", "brawl_weekly","boss_coop"]) or heroes_to_show.is_empty()
 	if hero_grid_scroll and is_instance_valid(hero_grid_scroll):
 		hero_grid_scroll.visible = not heroes_to_show.is_empty()
 	if not is_instance_valid(hero_grid_scroll): return
@@ -517,6 +489,9 @@ func _get_anonymous_slot_name(slot_idx: int) -> String:
 
 	if is_me:
 		return "BẠN (%s)" % display_name
+
+	if current_mode_id == "boss_coop":
+		return "%s (Boss)" % display_name if s_num == 4 else "%s (Đồng minh)" % display_name
 
 	# Phe của người chơi
 	var my_is_dragon = true
@@ -638,7 +613,7 @@ func _get_king_slot() -> Dictionary:
 
 func _can_reveal_draft_hero(slot: Dictionary) -> bool:
 	var own_seat: int = NetworkClient.my_seat if NetworkClient else 1
-	return int(slot.get("seatNumber", 0)) == own_seat or (current_mode_id.begins_with("dynasty_") and str(slot.get("role", "")) == "KING" and bool(slot.get("isLocked", false)))
+	return (current_mode_id == "boss_coop" and int(slot.get("seatNumber",0)) == 4) or int(slot.get("seatNumber", 0)) == own_seat or (current_mode_id.begins_with("dynasty_") and str(slot.get("role", "")) == "KING" and bool(slot.get("isLocked", false)))
 
 func _update_dynasty_draft_ui() -> void:
 	if not current_mode_id.begins_with("dynasty_"):
@@ -715,8 +690,12 @@ func _build_header() -> void:
 
 	# Tiêu đề game
 	var title = Label.new()
-	title.text = "👑 ĐẠI VIỆT CHIẾN • CHỌN TƯỚNG %s" % ("VƯƠNG TRIỀU %d NGƯỜI" % draft_slots.size() if draft_slots.size() > 4 else "2v2 XẾP HẠNG")
-	if current_mode_id.begins_with("dynasty_"):
+	title.text = "👑 ĐẠI VIỆT CHIẾN • CHỌN TƯỚNG 2v2 XẾP HẠNG"
+	if current_mode_id == "boss_coop":
+		title.text = "HỘ QUỐC CÔNG BOSS · CHỌN TƯỚNG"
+	elif current_mode_id == "brawl_weekly":
+		title.text = "LOẠN ĐẤU TUẦN · CHỌN TƯỚNG"
+	elif current_mode_id.begins_with("dynasty_"):
 		title.text = "👑 ĐẠI VIỆT CHIẾN • %d NGƯỜI" % draft_slots.size()
 	title.custom_minimum_size = Vector2(440, 0)
 	title.clip_text = true
@@ -835,6 +814,7 @@ func _build_left_slots_column() -> Control:
 		team_lbl.text = "VƯƠNG" if str(slot_data.get("role", "")) == "KING" else "?"
 		team_lbl.add_theme_font_size_override("font_size", 11)
 		team_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT if str(slot_data.get("role", "")) == "KING" else COLOR_TEXT_MUTED)
+		team_lbl.visible = current_mode_id != "boss_coop"
 		r1_hbox.add_child(team_lbl)
 
 		var seat_lbl = Label.new()
@@ -1459,7 +1439,7 @@ func _inspect_hero(hero: Dictionary) -> void:
 	var inspect_start_hp = int(hp_stats.get("starting_hp", hero.get("starting_hp", hero.get("startingHp", inspect_max_hp))))
 	inspect_title_lbl.text = ("%s  ★ LV.2" % hname.to_upper()) if inspect_lv >= 2 else hname.to_upper()
 	var inspect_hp_str = "%d/%d" % [inspect_start_hp, inspect_max_hp] if inspect_start_hp < inspect_max_hp else "%d" % inspect_max_hp
-	var lv_note := " • ★Lv.2 (+1 Máu)" if inspect_lv >= 2 else ""
+	var lv_note := " • ★Lv.2 (lượt đầu +1 lá, giới hạn giữ bài +1)" if inspect_lv >= 2 else ""
 	inspect_sub_lbl.text = "Thế Lực: %s • Máu: %s đóa sen %s%s" % [fac, inspect_hp_str, tag, lv_note]
 
 	var tex = HeroDatabase.get_avatar_texture(hero.get("avatarPath", "")) if HeroDatabase else null
@@ -1490,7 +1470,7 @@ func _inspect_hero(hero: Dictionary) -> void:
 	if hname == "Cao Lỗ":
 		inspect_skill_desc_lbl.text = "[b]Dùng lá đen như Nỏ Thần Kim Quy.[/b]\n\n" + inspect_skill_desc_lbl.text
 
-	if _is_my_turn() and not is_player_locked and NetworkClient and NetworkClient.is_connected_to_server:
+	if _draft_joined and _server_state_received and _is_my_turn() and not is_player_locked and NetworkClient.is_connected_to_server:
 		NetworkClient.send_hover_hero(hid, hname)
 
 	var my_seat_num = NetworkClient.my_seat if NetworkClient and NetworkClient.my_seat >= 1 and NetworkClient.my_seat <= 8 else 1
@@ -1526,7 +1506,7 @@ func _is_my_turn() -> bool:
 		var own_idx := _find_draft_slot_index(my_seat_num)
 		if own_idx >= 0:
 			return not bool(draft_slots[own_idx].get("isLocked", false))
-	if current_mode_id == "2v2":
+	if current_mode_id in ["2v2", "brawl_weekly","boss_coop"]:
 		return active_pick_seats.has(my_seat_num) and not is_player_locked
 	if current_picker_index >= 0 and current_picker_index < draft_slots.size():
 		var slot = draft_slots[current_picker_index]
@@ -1542,6 +1522,10 @@ func _update_lock_in_button_state() -> void:
 	if _pending_pick_hero_id > 0:
 		lock_in_btn.disabled = true
 		_set_lock_in_text("⏳ ĐANG CHỜ MÁY CHỦ XÁC NHẬN...")
+		return
+	if is_network_mode and (not NetworkClient.is_connected_to_server or not _draft_joined or not _server_state_received):
+		lock_in_btn.disabled = true
+		_set_lock_in_text("⏳ ĐANG ĐỒNG BỘ PHÒNG...")
 		return
 
 	if _is_my_turn():
@@ -1642,7 +1626,8 @@ var _server_state_received: bool = false
 
 # --- Luồng Chọn Tướng Theo Lượt (chỉ qua Render Cloud) ---
 func _start_draft_sequence() -> void:
-	current_picker_index = 0
+	if not is_draft_active or _server_state_received:
+		return
 	if not is_network_mode:
 		_show_no_server_modal("Chưa kết nối được Render Cloud. Không thể bắt đầu chọn tướng khi thiếu máy chủ online.")
 		return
@@ -1650,27 +1635,24 @@ func _start_draft_sequence() -> void:
 	# The server still validates every lock-in against its candidateHeroIds.
 	draft_status_lbl.text = "⚡ Đang đồng bộ tiến trình chọn tướng từ Render Cloud..."
 	draft_status_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-	_start_network_draft_watchdog()
 
 func _start_network_draft_watchdog() -> void:
-	_server_state_received = false
-	for retry in range(4):
-		await get_tree().create_timer(2.5).timeout
-		if _server_state_received or not is_draft_active or not is_network_mode:
-			return
-		if NetworkClient and NetworkClient.is_connected_to_server and not _server_state_received:
-			print("[HeroSelect] 🔁 Chưa nhận trạng thái chọn tướng từ Render, gửi lại JOIN_DRAFT lần %d." % (retry + 1))
-			_on_network_connected_for_draft(true)
-
-	if not _server_state_received and is_draft_active and is_network_mode:
-		print("[HeroSelect] ⚠️ Máy chủ không phản hồi lượt chọn tướng.")
-		_show_no_server_modal("Render Cloud chưa gửi trạng thái chọn tướng. Vui lòng kết nối lại để mọi người dùng cùng một phòng online.")
+	var peer := NetworkClient.socket
+	await get_tree().create_timer(10.0).timeout
+	if not is_draft_active or _server_state_received or NetworkClient.socket != peer or not NetworkClient.is_connected_to_server:
+		return
+	if _draft_joined and not _draft_snapshot_retry_sent:
+		_draft_snapshot_retry_sent = true
+		_on_network_connected_for_draft(true)
+	else:
+		# A fresh socket restarts the join even if its acknowledgement was lost.
+		peer.close()
 
 func _run_local_draft_loop() -> void:
 	print("[HeroSelect] ⚙️ Đang chạy chọn tướng chế độ Cục Bộ (Local Draft 2v2)...")
 	var my_seat_num = NetworkClient.my_seat if NetworkClient and NetworkClient.my_seat >= 1 and NetworkClient.my_seat <= 8 else 1
 
-	if current_mode_id == "2v2" and draft_slots.size() >= 4:
+	if current_mode_id in ["2v2", "brawl_weekly","boss_coop"] and draft_slots.size() >= 4:
 		for slot_idx in range(4):
 			if not is_draft_active:
 				return
@@ -1789,7 +1771,7 @@ func _highlight_active_picker(idx: int = -1) -> void:
 		var status_l: Label = node["status"]
 		var slot_data = node["data"]
 		var s_num = int(slot_data.get("seatNumber", i + 1))
-		var is_current = active_pick_seats.has(s_num) if current_mode_id == "2v2" else (i == idx)
+		var is_current = active_pick_seats.has(s_num) if current_mode_id in ["2v2", "brawl_weekly","boss_coop"] else (i == idx)
 
 		if slot_data.get("isLocked", false):
 			sp_style.border_color = COLOR_GOLD_ACCENT if str(slot_data.get("role", "")) == "KING" else COLOR_TEXT_MUTED
@@ -1869,6 +1851,7 @@ func _lock_hero_for_slot(slot: Dictionary, hero: Dictionary) -> void:
 				else:
 					tex = HeroDatabase.get_avatar_texture(hero.get("avatarPath", ""))
 			if tex: av.texture = tex
+			if current_mode_id == "boss_coop" and int(slot.get("seatNumber",0)) == 4: av.texture = preload("res://assets/ui/thu_linh_son_tac.png")
 			av.modulate = Color.WHITE
 
 			hname_l.text = hero.get("name", "")
@@ -1942,6 +1925,11 @@ func _find_draft_slot_index(seat_number: int) -> int:
 	return -1
 
 func _on_confirm_pick_pressed() -> void:
+	if not is_draft_active or _pending_pick_hero_id > 0:
+		return
+	if is_network_mode and (not NetworkClient.is_connected_to_server or not _draft_joined or not _server_state_received):
+		_update_lock_in_button_state()
+		return
 	if _is_my_turn() and not is_player_locked:
 		if not (inspecting_hero is Dictionary) or inspecting_hero.is_empty():
 			return
@@ -1959,10 +1947,16 @@ func _on_confirm_pick_pressed() -> void:
 			return
 
 		if NetworkClient and NetworkClient.is_connected_to_server:
+			if not _draft_joined or not _server_state_received:
+				_set_lock_in_text("⏳ ĐANG ĐỒNG BỘ PHÒNG...")
+				lock_in_btn.disabled = true
+				return
 			# Network draft is authoritative. Keep the pick pending until the next
 			# server snapshot, so an older broadcast cannot show a false lock.
 			_pending_pick_hero_id = hid
 			_pending_pick_seat = int(slot.get("seatNumber", pick_index + 1))
+			_pending_pick_revision = _last_draft_revision
+			_pending_pick_retry_sent = false
 			lock_in_btn.disabled = true
 			_set_lock_in_text("⏳ ĐANG GỬI LỰA CHỌN...")
 			NetworkClient.send_pick_hero(hid, hname)
@@ -1985,6 +1979,8 @@ func _rollback_pending_pick() -> void:
 	selected_hero_ids.erase(_pending_pick_hero_id)
 	_pending_pick_hero_id = 0
 	_pending_pick_seat = 0
+	_pending_pick_revision = 0
+	_pending_pick_retry_sent = false
 	is_player_locked = false
 	_highlight_active_picker(current_picker_index)
 	_update_lock_in_button_state()
@@ -2013,8 +2009,13 @@ func _connect_network_draft() -> void:
 		_on_network_connected_for_draft()
 
 func _on_network_connected_for_draft(force: bool = false) -> void:
-	if (_draft_joined and not force) or not NetworkClient:
+	if not is_draft_active or not NetworkClient or _draft_join_in_progress:
 		return
+	if _draft_joined and not force:
+		return
+	if force:
+		_draft_joined = false
+		_server_state_received = false
 	is_network_mode = true
 	# A reconnect must accept the server's current revision as the new baseline.
 	_last_draft_revision = 0
@@ -2027,12 +2028,17 @@ func _on_network_connected_for_draft(force: bool = false) -> void:
 
 	var slots_data: Array = []
 	for s in draft_slots:
+		var slot_seat := int(s.get("seatNumber", 1))
+		var preserve_pending := slot_seat == _pending_pick_seat and _pending_pick_hero_id > 0
 		slots_data.append({
-			"seatNumber": int(s.get("seatNumber", 1)),
+			"seatNumber": slot_seat,
 			"userId": str(s.get("userId", "")),
 			"userName": str(s.get("userName", "")),
 			"isAI": bool(s.get("isAI", false)),
-			"isDragon": bool(s.get("isDragon", false))
+			"isDragon": bool(s.get("isDragon", false)),
+			"isLocked": bool(s.get("isLocked", false)) or preserve_pending,
+			"heroId": _pending_pick_hero_id if preserve_pending else int(s.get("heroId", 0)),
+			"heroName": str(s.get("heroName", "")) if not preserve_pending else str(inspecting_hero.get("name", ""))
 		})
 
 	print("[HeroSelect] Gửi JOIN_DRAFT: room=%s, seat=%d, user=%s" % [current_room_id, my_seat_num, my_name])
@@ -2042,10 +2048,15 @@ func _on_network_connected_for_draft(force: bool = false) -> void:
 			var hero_id := int(hero.get("id", 0))
 			if hero_id > 0:
 				available_ids.append(hero_id)
-	NetworkClient.send_join_draft(current_room_id, my_seat_num, my_uid, my_name, slots_data, current_mode_id, available_ids)
+	_draft_join_in_progress = true
+	var peer := NetworkClient.socket
+	await NetworkClient.send_join_draft(current_room_id, my_seat_num, my_uid, my_name, slots_data, current_mode_id, available_ids)
+	if is_inside_tree() and is_draft_active and NetworkClient.socket == peer:
+		_start_network_draft_watchdog()
 
 func _on_network_draft_joined(assigned_seat: int) -> void:
 	_draft_joined = true
+	_draft_join_in_progress = false
 	if assigned_seat >= 1 and assigned_seat <= 8 and NetworkClient:
 		NetworkClient.my_seat = assigned_seat
 		var my_name = AppwriteMatchmaking.my_session_user_name if AppwriteMatchmaking else ""
@@ -2101,23 +2112,26 @@ func _on_server_draft_hover_updated(seat: int, hero_id: int, hero_name: String) 
 			break
 
 func _on_network_draft_error(message: String) -> void:
+	if not is_draft_active:
+		return
 	print("[HeroSelect] ⚠️ Server phản hồi lỗi: %s" % message)
-	if _pending_pick_hero_id > 0:
+	var lowered := message.to_lower()
+	var is_pick_rejection := "tướng không hợp lệ" in lowered or "đã được chọn" in lowered or "chưa đến lượt" in lowered or "bể tướng" in lowered
+	if _pending_pick_hero_id > 0 and is_pick_rejection:
 		_rollback_pending_pick()
-	if "đã được khóa vào phòng" in message or "chưa tham gia phòng" in message:
-		print("[HeroSelect] 🔄 Đặt lại kết nối socket do lệch trạng thái phòng. Đang kết nối lại...")
-		_draft_joined = false
-		if NetworkClient and NetworkClient.socket:
-			NetworkClient.socket.close()
-			NetworkClient.connect_to_server()
-	elif NetworkClient and NetworkClient.is_connected_to_server and not _server_state_received:
+	if NetworkClient.is_connected_to_server and ("đã được khóa vào phòng" in lowered or "chưa tham gia phòng" in lowered):
 		_on_network_connected_for_draft(true)
 
 func _on_network_draft_closed() -> void:
 	if not is_draft_active:
 		return
 	_draft_joined = false
+	_draft_join_in_progress = false
 	_server_state_received = false
+	_pending_pick_revision = -1
+	_pending_pick_retry_sent = false
+	_draft_snapshot_retry_sent = false
+	_update_lock_in_button_state()
 	draft_status_lbl.text = "⚠️ Mất kết nối máy chủ chọn tướng, đang kết nối lại..."
 
 func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bool = false, server_selected_ids: Array = []) -> void:
@@ -2154,7 +2168,11 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 			if is_locked:
 				var locked_hero: Dictionary = {}
 				if hid > 0:
-					var hero_value = HeroDatabase.get_hero(hid) if HeroDatabase else {}
+					var hero_value = {}
+					if current_mode_id == "boss_coop" and s_num == 4:
+						hero_value = {"id": hid, "name": s_info.get("heroName", "Hộ Quốc Công"), "maxHp": int(s_info.get("maxHp", 16)), "startingHp": int(s_info.get("startingHp", s_info.get("maxHp", 16)))}
+					elif HeroDatabase:
+						hero_value = HeroDatabase.get_hero(hid)
 					if hero_value is Dictionary:
 						locked_hero = hero_value
 					if locked_hero.is_empty():
@@ -2165,6 +2183,8 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 				else:
 					local_s["chosenHero"] = null
 				local_s["isLocked"] = true
+				local_s["masteryTier"] = int(s_info.get("masteryTier", 0)) if hid > 0 else 0
+				local_s["frameId"] = str(s_info.get("frameId", "default")) if hid > 0 else "default"
 				if s_info.has("heroLevel"):
 					local_s["heroLevel"] = int(s_info.get("heroLevel", 1))
 				if s_info.has("skinId") or s_info.has("skin_id"):
@@ -2292,18 +2312,46 @@ func _apply_authoritative_draft_slots(server_slots: Array, reveal_for_battle: bo
 			if is_locked and picked_hid == _pending_pick_hero_id:
 				_pending_pick_hero_id = 0
 				_pending_pick_seat = 0
+				_pending_pick_revision = 0
+				_pending_pick_retry_sent = false
 				is_player_locked = true
-			elif is_locked or not _is_my_turn():
+			elif is_locked:
 				_pending_pick_hero_id = 0
 				_pending_pick_seat = 0
+				_pending_pick_revision = 0
+				_pending_pick_retry_sent = false
 				is_player_locked = is_locked
+			elif _last_draft_revision > _pending_pick_revision and not _pending_pick_retry_sent and _is_my_turn() and NetworkClient and NetworkClient.is_connected_to_server:
+				# The room advanced without echoing the lock. Retry once against the
+				# newer authoritative revision instead of forcing a second manual pick.
+				_pending_pick_retry_sent = true
+				_pending_pick_revision = _last_draft_revision
+				var retry_hero := HeroDatabase.get_hero(_pending_pick_hero_id) if HeroDatabase else {}
+				NetworkClient.send_pick_hero(_pending_pick_hero_id, str(retry_hero.get("name", "")))
 
 func _on_server_draft_state_updated(data: Dictionary) -> void:
 	if not is_draft_active:
 		return
+	if current_mode_id == "boss_coop" and data.get("slots", []).size() == 4:
+		for slot in data.slots:
+			if int(slot.get("seat", slot.get("seatNumber", 0))) == 4 and not (slot.get("isLocked", false) and int(slot.get("heroId", 0)) == 101):
+				NetworkClient.leave_room()
+				_show_no_server_modal("Máy chủ chưa cấp tướng Boss cho ghế 4. Vui lòng thử tìm trận lại hoặc về sảnh.", "Phòng Boss chưa sẵn sàng")
+				return
 	_server_state_received = true
+	_draft_snapshot_retry_sent = false
+	var incoming_slots = data.get("slots", [])
+	var incoming_snapshot_complete := incoming_slots is Array and _draft_snapshot_is_complete(incoming_slots)
 	var revision := int(data.get("revision", 0))
-	if revision > 0 and revision < _last_draft_revision:
+	# A complete roster can recover a lost DRAFT_COMPLETED packet even when its
+	# revision was queued before a later timer snapshot; never discard it first.
+	if revision > 0 and revision < _last_draft_revision and not incoming_snapshot_complete:
+		return
+	# A reconnect can deliver snapshots queued before our pick. Do not let one
+	# of those snapshots reopen the local seat while the server is confirming it.
+	# A complete snapshot is an exception: it is enough to recover from a lost
+	# DRAFT_COMPLETED packet and must never be discarded as an older echo.
+	if _pending_pick_hero_id > 0 and _draft_joined and _server_state_received and revision > 0 and revision <= _pending_pick_revision and not incoming_snapshot_complete:
 		return
 	if revision > 0:
 		_last_draft_revision = revision
@@ -2323,7 +2371,6 @@ func _on_server_draft_state_updated(data: Dictionary) -> void:
 		draft_status_lbl.text = "⚔️ ĐÃ KHÓA ĐỦ %d CHIẾN TƯỚNG! VÀO TRẬN TRONG %d..." % [draft_slots.size(), t]
 		draft_status_lbl.add_theme_color_override("font_color", Color(0.35, 0.95, 0.5, 1.0))
 		turn_timer_lbl.text = "⚔️ %ds" % t
-		return
 
 	# Đọc danh sách ghế đang chọn và vòng chọn từ Server (2 người chọn 1 lúc)
 	var server_active = data.get("activeSeats", [])
@@ -2353,10 +2400,23 @@ func _on_server_draft_state_updated(data: Dictionary) -> void:
 		local_s["isPlayer"] = int(local_s.get("seatNumber", local_s.get("seat", 0))) == server_seat
 
 	# Đồng bộ trạng thái khóa và phe từ Server.
-	var server_slots = data.get("slots", [])
+	var server_slots = incoming_slots
 	var server_selected_ids = data.get("selectedHeroIds", [])
 	if server_slots is Array:
-		_apply_authoritative_draft_slots(server_slots, false, server_selected_ids if server_selected_ids is Array else [])
+		# COUNTDOWN snapshots are also authoritative completion snapshots.  A
+		# DRAFT_COMPLETED packet can be lost during a reconnect, so keep the
+		# complete roster and launch from this snapshot instead of returning above.
+		_apply_authoritative_draft_slots(server_slots, incoming_snapshot_complete, server_selected_ids if server_selected_ids is Array else [])
+		# Older/overloaded gateways can drop the final DRAFT_COMPLETED packet.
+		# The authoritative snapshot already contains the same completion state, so
+		# enter the battle as soon as every seat is locked.
+		if incoming_snapshot_complete:
+			_on_draft_completed()
+			return
+		# Do not let an incomplete countdown snapshot fall through and reopen the
+		# picker while the server is finishing the draft.
+		if phase == "COUNTDOWN":
+			return
 		var is_my_active_seat := _is_my_turn()
 		# Đồng bộ danh sách tướng ứng cử viên riêng biệt của người chơi này (disjoint candidateHeroIds)
 		for s_info in server_slots:
@@ -2384,7 +2444,7 @@ func _on_server_draft_state_updated(data: Dictionary) -> void:
 				elif is_my_active_seat and hero_card_nodes.is_empty():
 					_show_fallback_candidate_pool()
 				break
-		if current_mode_id == "2v2" and _is_my_turn() and is_my_active_seat and hero_card_nodes.is_empty():
+		if current_mode_id in ["2v2", "brawl_weekly","boss_coop"] and _is_my_turn() and is_my_active_seat and hero_card_nodes.is_empty():
 			_show_fallback_candidate_pool()
 	if current_mode_id.begins_with("dynasty_"):
 		# Do not render any other seat's selection, name, preview, or role on this screen.
@@ -2434,7 +2494,7 @@ func _on_server_draft_state_updated(data: Dictionary) -> void:
 		draft_status_lbl.text = "👑 ĐẾN LƯỢT BẠN CHỌN TƯỚNG! (Còn %d giây)" % t
 		draft_status_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	else:
-		if current_mode_id == "2v2" and not active_pick_seats.has(server_seat):
+		if current_mode_id in ["2v2", "brawl_weekly","boss_coop"] and not active_pick_seats.has(server_seat):
 			var waiting_seat = int(active_slot.get("seatNumber", server_current_seat))
 			var own_slot_idx := _find_draft_slot_index(server_seat)
 			var own_slot: Dictionary = draft_slots[own_slot_idx] if own_slot_idx >= 0 else {}
@@ -2455,8 +2515,16 @@ func _on_server_draft_state_updated(data: Dictionary) -> void:
 			draft_status_lbl.text = "⏳ Đang chờ người khác chọn tướng (%ds)..." % t
 		draft_status_lbl.add_theme_color_override("font_color", COLOR_DRAGON_CYAN)
 
+func _draft_snapshot_is_complete(server_slots: Array) -> bool:
+	if server_slots.size() < draft_slots.size() or draft_slots.is_empty():
+		return false
+	for slot in server_slots:
+		if not (slot is Dictionary) or not bool(slot.get("isLocked", false)) or int(slot.get("heroId", 0)) <= 0:
+			return false
+	return true
+
 func _on_server_draft_completed(data: Dictionary) -> void:
-	if is_draft_active:
+	if is_draft_active and not _battle_launch_in_progress:
 		var server_slots = data.get("slots", [])
 		var server_selected_ids = data.get("selectedHeroIds", [])
 		if server_slots is Array:
@@ -2465,8 +2533,9 @@ func _on_server_draft_completed(data: Dictionary) -> void:
 		_on_draft_completed()
 
 func _on_draft_completed() -> void:
-	if not is_draft_active:
+	if not is_draft_active or _battle_launch_in_progress:
 		return
+	_battle_launch_in_progress = true
 	is_draft_active = false
 	turn_timer_lbl.text = "⚔️ SẴN SÀNG!"
 	draft_status_lbl.text = "⚔️ TẤT CẢ XUẤT TRẬN!"
@@ -2488,17 +2557,18 @@ func _on_draft_completed() -> void:
 
 	draft_status_lbl.text = "Đang mở bàn đấu…"
 	var scene_path := "res://scenes/battle_2v2.tscn"
-	var err := ResourceLoader.load_threaded_request(scene_path)
-	if err != OK:
+	# A threaded request can remain in progress forever on a partially imported
+	# client resource. Load the packed scene directly so draft completion cannot
+	# leave the player stuck on this screen.
+	var battle_scene := ResourceLoader.load(scene_path, "PackedScene") as PackedScene
+	if battle_scene == null:
+		_battle_launch_in_progress = false
 		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể tải bàn đấu")
 		return
-	while ResourceLoader.load_threaded_get_status(scene_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	if ResourceLoader.load_threaded_get_status(scene_path) != ResourceLoader.THREAD_LOAD_LOADED:
-		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể tải bàn đấu")
-		return
+	print("[HeroSelect] DRAFT_COMPLETED đã nhận, chuyển sang bàn đấu.")
 	NetworkClient.pending_draft_opening = true
-	if get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(scene_path)) != OK:
+	if get_tree().change_scene_to_packed(battle_scene) != OK:
+		_battle_launch_in_progress = false
 		NetworkClient.pending_draft_opening = false
 		_show_no_server_modal("Hãy về sảnh để thử lại.", "Không thể mở bàn đấu")
 
@@ -2537,7 +2607,7 @@ func _show_battle_launch_dialog() -> void:
 	margin.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "👑 ĐỘI HÌNH XUẤT QUÂN 2v2 ĐÃ SẴN SÀNG"
+	title.text = "HỘ QUỐC CÔNG BOSS · ĐỘI HÌNH SẴN SÀNG" if current_mode_id == "boss_coop" else "👑 ĐỘI HÌNH XUẤT QUÂN 2v2 ĐÃ SẴN SÀNG"
 	title.add_theme_font_size_override("font_size", 16)
 	title.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2555,11 +2625,10 @@ func _show_battle_launch_dialog() -> void:
 		if not (hero is Dictionary):
 			hero = {}
 		var hname = hero.get("name", "Vô Danh Tướng")
-		var is_drag = bool(s.get("isDragon", true))
-
 		var row = HBoxContainer.new()
 		var team_tag = Label.new()
 		team_tag.text = "VƯƠNG" if str(s.get("role", "")) == "KING" else "?"
+		if current_mode_id == "boss_coop": team_tag.text = "BOSS" if int(s.seatNumber) == 4 else "HỘ QUỐC"
 		team_tag.add_theme_color_override("font_color", COLOR_GOLD_ACCENT if str(s.get("role", "")) == "KING" else COLOR_TEXT_MUTED)
 		team_tag.add_theme_font_size_override("font_size", 13)
 		row.add_child(team_tag)

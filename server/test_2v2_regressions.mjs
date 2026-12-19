@@ -1244,6 +1244,11 @@ for (const [subType, name] of [
   assert.equal(state.phase, "AWAIT_HARVEST");
   assert.equal(state.waitingTargetSeat, 3);
   assert.equal(state.players[1].hand.some((c) => c.id.startsWith("HARVEST_NULL_")), false);
+  const nullifyPlayedView = sanitizeGameStateForClient(state, 1);
+  const nullifyPlayedAction = nullifyPlayedView.actionHistory.find((action) => action.type === "NULLIFY_PLAYED");
+  assert.ok(nullifyPlayedAction, "Diệu Kế response must remain in public action history");
+  assert.equal(nullifyPlayedAction.casterSeat, 4, "Diệu Kế caster must be public after the card is played");
+  assert.equal(nullifyPlayedAction.card.name, "Diệu Kế Phá Mưu", "Diệu Kế card must reach clients for the showcase");
 }
 
 {

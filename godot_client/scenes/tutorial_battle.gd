@@ -876,7 +876,7 @@ func _start_step_5_boss_turn() -> void:
 		if success:
 			_add_log("🛡️ [KHIÊN MÂY BỆN]: Hóa giải thành công đòn Trảm!")
 			banner_title.text = "🛡️ KHIÊN MÂY BỆN ĐÃ ĐỠ ĐÒN!"
-			banner_desc.text = "Lá phán xét chất Đỏ đã tự động hóa giải hoàn toàn đòn Trảm của Sơn Tặc!"
+			banner_desc.text = "Lá phán xét màu Đỏ đã tự động hóa giải hoàn toàn đòn Trảm của Sơn Tặc!"
 			await get_tree().create_timer(1.6).timeout
 			_show_free_battle_unlocked_banner()
 			return
@@ -1280,7 +1280,7 @@ func _on_boss_defeated() -> void:
 	tw.tween_property(boss_avatar, "modulate:a", 0.3, 0.8)
 
 	_add_log("👑 THỦ LĨNH SƠN TẶC ĐÃ BỊ TIÊU DIỆT HOÀN TOÀN!")
-	_add_log("🏆 BẠN ĐÃ CHIẾN THẮNG TRẬN ĐẤU TẬP HUẤN!")
+	_add_log("🏆 BẠN ĐÃ HOÀN THÀNH HƯỚNG DẪN TÂN THỦ!")
 
 	await get_tree().create_timer(1.0).timeout
 	_show_reward_modal()

@@ -53,8 +53,8 @@ func setup_card_data(id: String, p_name: String, rank_val: Variant, suit_str: St
 	# canonical catalog before rendering or inferring anything from the name.
 	var canonical_id := CardDatabaseScript.canonical_id(id) if CardDatabaseScript else id
 	if not allow_override and (canonical_id.begins_with("D80_") or canonical_id.begins_with("D150_")) and CardDatabaseScript:
-		var canonical = CardDatabaseScript.get_card(canonical_id)
-		if canonical != null and str(canonical.id) == canonical_id:
+		var canonical = CardDatabaseScript.get_card(id)
+		if canonical != null and CardDatabaseScript.canonical_id(str(canonical.id)) == canonical_id:
 			p_name = canonical.card_name
 			rank_val = canonical.rank
 			suit_str = canonical.suit

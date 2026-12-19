@@ -64,6 +64,32 @@ var daily_quests_data: Dictionary = {}
 var disable_session_save: bool = false
 var redeemed_codes: Array = []
 var claimed_mails: Array = []
+const Rewards = preload("res://scripts/resources/reward_database.gd")
+const Albums = preload("res://scripts/resources/album_database.gd")
+const Season = preload("res://scripts/resources/season_database.gd")
+const Boss = preload("res://scripts/resources/boss_database.gd")
+var guild_wallet := {}
+var boss_points := 0
+var boss_loadout := ["drum","book"]
+var _guild_jwt := ""
+var _guild_jwt_user := ""
+var _guild_jwt_time := 0
+var _guild_busy := false
+var _profile_last_save_ok := false
+var season_pass_data: Dictionary = {}
+var weekly_quests_data: Dictionary = {}
+var weekly_brawl_progress: Dictionary = {}
+var season_cosmetics: Array = []
+var pending_season_shards := 0
+var hero_mastery: Dictionary = {}
+var claimed_album_milestones: Dictionary = {}
+var mastery_shard_boxes := 0
+var craft_materials: Dictionary = {}
+var craft_weekly_limits: Dictionary = {}
+var unlocked_cosmetics: Array = []
+var equipped_card_back := "default"
+var equipped_avatar_frame := "default"
+var expired_reward_time := 0
 var claimed_match_rewards: Dictionary = {}
 var deleted_mails: Array = []
 var admin_gift_code: String = "DAIVIETCHIEN"
@@ -102,6 +128,7 @@ const MILITARY_TIERS = [
 # Profile Save Debouncing & Caching
 var _profile_save_timer: Timer = null
 var _profile_save_pending: bool = false
+var _profile_save_in_flight := false
 var _profile_save_callbacks: Array[Callable] = []
 
 var _last_leaderboard_sync_time: float = 0.0
@@ -454,7 +481,8 @@ func is_hero_level2(hero_id: int) -> bool:
 	return get_hero_level(hero_id) >= 2
 
 func get_hero_hp_bonus(hero_id: int) -> int:
-	return 1 if is_hero_level2(hero_id) else 0
+	# Kept for compatibility with older callers. Level 2 no longer grants HP.
+	return 0
 
 func get_upgraded_hero_ids() -> Array[int]:
 	var ids: Array[int] = []
@@ -529,6 +557,17 @@ func upgrade_hero_to_level2(hero_id: int) -> Dictionary:
 # --- Danh hiệu & Nền hồ sơ tướng ---
 func get_available_titles() -> Array:
 	var list: Array = []
+	list.append({"id":"title_doc_chien","name":Rewards.RECIPES.title_doc_chien.name,"desc":"Danh hiệu chế tác tại Quân Xưởng.","badge_type":"bronze","unlocked":unlocked_cosmetics.has("title_doc_chien"),"req_text":"Chế tác tại Quân Xưởng"})
+	for key in hero_mastery:
+		for tier in [3, 10]:
+			if mastery_claimed(int(key), tier):
+				var id := ("legend_" if tier == 10 else "master_") + str(key)
+				list.append({"id":id, "name":title_name(id), "desc":"Công Huân · " + str(HeroDatabase.get_hero(int(key)).name), "unlocked":true})
+	for page in claimed_album_milestones:
+		if album_claimed(page, "Vàng"):
+			var id := "epic_" + str(page)
+			list.append({"id":id, "name":title_name(id), "desc":"Sử ký · " + str(Albums.PAGES[page].title), "unlocked":true})
+	if season_cosmetics.has("season_title"): list.append({"id":"season_title", "name":title_name("season_title"), "desc":"Chiếu Chỉ Thiên Hạ · Cấp 40", "unlocked":true})
 	var admin_unlocked: bool = is_admin()
 	list.append({
 		"id": "admin",
@@ -545,6 +584,10 @@ func equip_title(title_id: String) -> void:
 	if clean == "admin" and not is_admin():
 		print("[AuthManager] Không thể trang bị danh hiệu ADMIN do tài khoản không có quyền admin!")
 		return
+	if clean == "season_title" and not season_cosmetics.has(clean): return
+	if clean == "title_doc_chien" and not unlocked_cosmetics.has(clean): return
+	if clean.begins_with("legend_") or clean.begins_with("master_") or clean.begins_with("epic_"):
+		if not get_available_titles().any(func(entry): return entry.id == clean): return
 	current_title = clean
 	save_session()
 	save_profile_to_appwrite()
@@ -1154,6 +1197,11 @@ func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
 						needs_init_on_appwrite = true
 					if current_generals.is_empty():
 						current_generals = ["ly_thuong_kiet"]
+					if not data.has("workshop"):
+						_load_workshop({})
+					if data.has("workshop"):
+						var workshop = JSON.parse_string(data.workshop) if data.workshop is String else data.workshop
+						if workshop is Dictionary: _load_workshop(workshop)
 					if data.has("heroShards"):
 						hero_shards = _parse_hero_shards(data["heroShards"])
 					else:
@@ -1301,6 +1349,9 @@ func save_profile_to_appwrite(on_completed: Callable = Callable(), immediate: bo
 			_execute_save_profile_to_appwrite()
 
 func _execute_save_profile_to_appwrite() -> void:
+	if _profile_save_in_flight:
+		_profile_save_pending = true
+		return
 	_profile_save_pending = false
 	var callbacks = _profile_save_callbacks.duplicate()
 	_profile_save_callbacks.clear()
@@ -1336,6 +1387,7 @@ func _execute_save_profile_to_appwrite() -> void:
 		"wins": current_wins,
 		"losses": current_losses,
 		"generals": ",".join(current_generals),
+		"workshop": JSON.stringify(_workshop_data()),
 		"heroShards": JSON.stringify(hero_shards),
 		"heroLevels": JSON.stringify(hero_levels),
 		"equippedSkins": JSON.stringify(equipped_skins),
@@ -1353,22 +1405,35 @@ func _execute_save_profile_to_appwrite() -> void:
 		prefs_payload["code"] = admin_gift_code
 		prefs_payload["gift"] = admin_gift_reward
 		prefs_payload["qua"] = admin_gift_reward
+	_profile_save_in_flight = true
 	var body = JSON.stringify({
 		"prefs": prefs_payload
 	})
 
 	http.request_completed.connect(func(result, response_code, resp_headers, resp_body):
+		_profile_last_save_ok = response_code == 200
+		_profile_save_in_flight = false
 		http.queue_free()
 		if response_code == 200:
 			print("[AuthManager] Đã lưu thông tin Profile lên Appwrite thành công!")
 		else:
 			print("[AuthManager] Lưu Profile Appwrite kết quả mã: ", response_code)
+			_profile_save_pending = true
+			if is_instance_valid(_profile_save_timer): _profile_save_timer.start()
 		for cb in callbacks:
 			if cb.is_valid():
 				cb.call()
+		if response_code == 200 and _profile_save_pending:
+			_execute_save_profile_to_appwrite()
 	)
 
-	http.request(url, headers, HTTPClient.METHOD_PATCH, body)
+	var request_error := http.request(url, headers, HTTPClient.METHOD_PATCH, body)
+	if request_error != OK:
+		_profile_save_in_flight = false
+		http.queue_free()
+		_profile_save_pending = true
+		_profile_save_callbacks.append_array(callbacks)
+		if is_instance_valid(_profile_save_timer): _profile_save_timer.start()
 
 # --- Leaderboard Real Data Synchronization (Appwrite Singapore) ---
 func get_leaderboard_doc_id() -> String:
@@ -1408,6 +1473,7 @@ func get_leaderboard_player_data() -> Dictionary:
 		"losses": current_losses,
 		"title": current_title,
 		"profile_bg": current_profile_bg,
+		"avatar_frame": equipped_avatar_frame,
 		"profile_bg_skin": _get_profile_bg_skin_id(),
 		"updated_at": int(Time.get_unix_time_from_system())
 	}
@@ -1773,6 +1839,7 @@ func reset_to_defaults() -> void:
 	current_user_email = ""
 	current_user_id = ""
 	current_user_labels.clear()
+	_guild_jwt = ""
 	session_secret = ""
 	session_cookie = ""
 	fallback_cookies = ""
@@ -1807,6 +1874,8 @@ func reset_to_defaults() -> void:
 	redeemed_codes.clear()
 	claimed_mails.clear()
 	claimed_match_rewards.clear()
+	_load_workshop({})
+	current_title = ""
 	deleted_mails.clear()
 	save_session()
 
@@ -2212,21 +2281,516 @@ func get_save_path() -> String:
 		return "user://auth_session_%d.json" % inst
 	return "user://auth_session.json"
 
+func mastery_xp_for(id: int) -> int:
+	return int(hero_mastery.get(str(id), {}).get("x", 0))
+
+func mastery_claimed(id: int, tier: int) -> bool:
+	return hero_mastery.get(str(id), {}).get("c", []).has(tier)
+
+func mastery_ready(id: int) -> bool:
+	for tier in range(2, Albums.tier(mastery_xp_for(id)) + 1):
+		if not mastery_claimed(id, tier): return true
+	return false
+
+func mastery_display(id: int) -> Dictionary:
+	var frame := "default"
+	if mastery_claimed(id, 10): frame = "mastery_dragon"
+	elif mastery_claimed(id, 8): frame = "mastery_gold_aura"
+	elif mastery_claimed(id, 5): frame = "mastery_jade"
+	return {"masteryTier":Albums.tier(mastery_xp_for(id)), "frameId":frame}
+
+func mastery_for_draft() -> Dictionary:
+	var result := {}
+	for key in hero_mastery: result[key] = mastery_display(int(key))
+	return result
+
+func preview_mastery_xp(result: Dictionary) -> int:
+	var key := str(result.get("heroId", "")).trim_prefix("HERO_")
+	if not result.get("lootEligible", false) or str(key.to_int()) != key or not HeroDatabase.hero_dict.has(key.to_int()): return 0
+	if not (result.get("masteryXP") is int or result.get("masteryXP") is float): return 0
+	return clampi(int(result.masteryXP), 0, mini(65, Albums.XP[-1] - mastery_xp_for(key.to_int())))
+
+func claim_hero_mastery_reward(id: int, tier: int) -> bool:
+	if tier < 2 or tier > Albums.tier(mastery_xp_for(id)) or mastery_claimed(id, tier): return false
+	hero_mastery[str(id)].c.append(tier)
+	match tier:
+		2: add_hero_shards(id, 10, false)
+		4: current_silver += 1000
+		6:
+			if is_hero_level2(id): current_silver += 1500
+			else: add_hero_shards(id, 15, false)
+		7: current_skin_tickets += 1
+		9:
+			add_materials({"ngoc_ty":1}, false)
+			current_silver += 2500
+		10: mastery_shard_boxes += 1
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func open_mastery_shard_box(id: int) -> bool:
+	if mastery_shard_boxes <= 0 or not HeroDatabase.hero_dict.has(id): return false
+	mastery_shard_boxes -= 1
+	add_hero_shards(id, 20, false)
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func title_name(id: String) -> String:
+	if id == "season_title": return "Thiên Hạ Quy Tâm"
+	if id == "title_doc_chien": return str(Rewards.RECIPES.title_doc_chien.name)
+	if id.begins_with("epic_"): return str(Albums.PAGES.get(id.trim_prefix("epic_"), {}).get("epic", ""))
+	if id.begins_with("master_") or id.begins_with("legend_"):
+		var hid := id.get_slice("_", 1).to_int()
+		if not HeroDatabase.hero_dict.has(hid): return ""
+		return ("Huyền Thoại · " + str(HeroDatabase.get_hero(hid).name)) if id.begins_with("legend_") else HeroDatabase.mastery_title(hid)
+	return id.to_upper()
+
+func album_progress(page: String) -> Dictionary:
+	var ids: Array = Albums.PAGES.get(page, {}).get("hero_ids", [])
+	var owned := 0
+	var trained := 0
+	for hid in ids:
+		if HeroDatabase.is_hero_owned(hid):
+			owned += 1
+			if is_hero_level2(hid) or Albums.tier(mastery_xp_for(hid)) >= 5: trained += 1
+	var total := ids.size()
+	var needed := ceili(total / 3.0)
+	return {"owned":owned, "trained":trained, "total":total, "needed":needed,
+		"Đồng":total > 0 and owned * 5 >= total * 3, "Bạc":total > 0 and owned == total, "Vàng":total > 0 and trained >= needed}
+
+func album_claimed(page: String, medal: String) -> bool:
+	return claimed_album_milestones.get(page, []).has(medal)
+
+func claim_album_milestone(page: String, medal: String) -> bool:
+	if not medal in Albums.MEDALS or album_claimed(page, medal) or not album_progress(page).get(medal, false): return false
+	claimed_album_milestones.get_or_add(page, []).append(medal)
+	if medal == "Đồng":
+		current_silver += 1000
+		current_hero_tickets += 1
+	elif medal == "Bạc": current_silver += 2000
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func equip_album_back(page: String) -> void:
+	if not album_claimed(page, "Vàng"): return
+	var id := "album_back_" + page
+	equipped_card_back = "default" if equipped_card_back == id else id
+	save_profile_to_appwrite()
+	profile_updated.emit()
+
+func ensure_season_data(now := -1) -> void:
+	var season := Season.season_id(now)
+	var week := Rewards.date_key(now, true)
+	if str(season_pass_data.get("seasonId", "")).to_int() != season:
+		season_pass_data = {"seasonId":season, "seasonXp":0, "claimedTiers":[], "isPremiumUnlocked":false}
+	if weekly_quests_data.get("week") != week:
+		weekly_quests_data = {"week":week, "progress":{}, "claimed":[]}
+	if weekly_brawl_progress.get("week") != week:
+		weekly_brawl_progress = {"week":week, "wins":0, "claimed":[]}
+
+func add_season_xp(amount: int) -> void:
+	ensure_season_data()
+	season_pass_data.seasonXp = clampi(int(season_pass_data.get("seasonXp", 0)) + maxi(0, amount), 0, 4000)
+
+func season_level() -> int:
+	ensure_season_data()
+	return mini(40, int(season_pass_data.get("seasonXp", 0)) / 100)
+
+func season_has_rewards() -> bool:
+	ensure_season_data()
+	if pending_season_shards > 0: return true
+	for tier in range(1, season_level() + 1):
+		if not season_pass_data.claimedTiers.has(tier): return true
+	for id in DailyQuestSystem.WEEKLY_QUEST_DEFS:
+		if not weekly_quests_data.claimed.has(id) and int(weekly_quests_data.progress.get(id, 0)) >= int(DailyQuestSystem.WEEKLY_QUEST_DEFS[id].target): return true
+	for target in [1,3,5]:
+		if int(weekly_brawl_progress.wins) >= target and not weekly_brawl_progress.claimed.has(target): return true
+	return false
+
+func claim_season_tier(tier: int) -> bool:
+	ensure_season_data()
+	if tier < 1 or tier > season_level() or season_pass_data.claimedTiers.has(tier): return false
+	var reward := Season.tier_reward(tier)
+	season_pass_data.claimedTiers.append(tier)
+	current_silver += int(reward.get("silver", 0))
+	current_hero_tickets += int(reward.get("hero_tickets", 0))
+	current_skin_tickets += int(reward.get("skin_tickets", 0))
+	add_materials(reward.get("materials", {}), false)
+	pending_season_shards += int(reward.get("shards", 0))
+	if reward.get("back", false) and not season_cosmetics.has("season_back"): season_cosmetics.append("season_back")
+	if reward.get("skin", false):
+		for id in ["season_kim_diem", "season_title"]:
+			if not season_cosmetics.has(id): season_cosmetics.append(id)
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func claim_weekly_quest(id: String) -> bool:
+	ensure_season_data()
+	var def: Dictionary = DailyQuestSystem.WEEKLY_QUEST_DEFS.get(id, {})
+	if def.is_empty() or weekly_quests_data.claimed.has(id) or int(weekly_quests_data.progress.get(id,0)) < int(def.target): return false
+	weekly_quests_data.claimed.append(id)
+	add_season_xp(def.xp)
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func claim_brawl_milestone(wins: int) -> bool:
+	ensure_season_data()
+	if not wins in [1,3,5] or int(weekly_brawl_progress.wins) < wins or weekly_brawl_progress.claimed.has(wins): return false
+	weekly_brawl_progress.claimed.append(wins)
+	match wins:
+		1:
+			current_silver += 500
+			add_materials({"dong_do":5}, false)
+		3:
+			current_hero_tickets += 1
+			add_materials({"go_lim":3,"tram_huong":3}, false)
+		5:
+			add_materials({"ngoc_ty":1}, false)
+			pending_season_shards += 5
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func claim_season_shards(id: int) -> bool:
+	if pending_season_shards <= 0 or not HeroDatabase.hero_dict.has(id): return false
+	var count := mini(5, pending_season_shards)
+	add_hero_shards(id, count, false)
+	pending_season_shards -= count
+	save_profile_to_appwrite(Callable(), true)
+	profile_updated.emit()
+	return true
+
+func equip_season_back() -> void:
+	if not season_cosmetics.has("season_back"): return
+	equipped_card_back = "default" if equipped_card_back == "season_back" else "season_back"
+	save_profile_to_appwrite()
+	profile_updated.emit()
+
+func match_season_xp(result: Dictionary) -> int:
+	if result.get("bossId", "") != "" or not result.get("lootEligible", false): return 0
+	ensure_season_data()
+	return mini(4000 - int(season_pass_data.seasonXp), 50 if result.get("isWinner", false) else 30)
+
+func _record_season_match(result: Dictionary, mode: String) -> void:
+	ensure_season_data()
+	if not result.get("lootEligible", false): return
+	var won := bool(result.get("isWinner", false))
+	var stats: Dictionary = result.rewardStats if result.get("rewardStats") is Dictionary else {}
+	var bounty = result.get("bountyResult", {})
+	var completed: bool = bounty is Dictionary and bounty.get("completed", false)
+	var increments := {"battle":1, "win":int(won and mode != "boss_coop"), "bounty":int(completed),
+		"heal":maxi(0, int(stats.get("healingDone",0))), "equipment":maxi(0, int(stats.get("equipmentsPlayed",0)))}
+	for id in increments:
+		var limit := int(DailyQuestSystem.WEEKLY_QUEST_DEFS[id].target)
+		weekly_quests_data.progress[id] = mini(limit, int(weekly_quests_data.progress.get(id, 0)) + int(increments[id]))
+	if mode != "boss_coop": add_season_xp(match_season_xp(result))
+	if mode == "brawl_weekly" and won: weekly_brawl_progress.wins = mini(5, int(weekly_brawl_progress.wins) + 1)
+	var extras := {"damage":stats.get("damageDealt",0), "equipment":stats.get("equipmentsPlayed",0),
+		"kills":stats.get("kills",0), "cards":stats.get("cardsPlayed",0), "turns":stats.get("turnsSurvived",0),
+		"bounty":int(completed), "pvp":int(mode != "boss_coop")}
+	for id in extras: DailyQuestSystem.record_progress(id, maxi(0, int(extras[id])))
+
+func expedition_jwt() -> String:
+	if current_user_id.is_empty() or disable_session_save: return ""
+	var now := int(Time.get_unix_time_from_system())
+	if _guild_jwt_user == current_user_id and now - _guild_jwt_time < 720 and not _guild_jwt.is_empty(): return _guild_jwt
+	var uid := current_user_id
+	var data := await _expedition_http(ENDPOINT + "/account/jwt",get_auth_headers(),{})
+	if uid != current_user_id: return ""
+	_guild_jwt = str(data.get("jwt",""))
+	_guild_jwt_user = uid
+	_guild_jwt_time = now
+	return _guild_jwt
+
+func _expedition_http(url: String, headers: PackedStringArray, data: Dictionary) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.timeout = 12.0
+	add_child(http)
+	if http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(data)) != OK:
+		http.queue_free()
+		return {"error":"Không thể kết nối máy chủ."}
+	var reply = await http.request_completed
+	http.queue_free()
+	var response = JSON.parse_string(reply[3].get_string_from_utf8()) if not reply[3].is_empty() else null
+	if response is Dictionary and int(reply[1]) in [200,201]: return response
+	return {"error":str(response.get("error","Máy chủ chưa sẵn sàng.")) if response is Dictionary else "Không nhận được phản hồi từ máy chủ."}
+
+func expedition_action(input: Dictionary) -> Dictionary:
+	var uid := current_user_id
+	if _guild_busy: return {"error":"Đang xử lý giao dịch trước."}
+	_guild_busy = true
+	if input.get("action") == "donate":
+		var saved := [false]
+		_profile_last_save_ok = false
+		save_profile_to_appwrite(func(): saved[0] = true,true)
+		var deadline := Time.get_ticks_msec() + 15000
+		while not saved[0] and Time.get_ticks_msec() < deadline:
+			await get_tree().create_timer(0.05).timeout
+		if not saved[0] or not _profile_last_save_ok or uid != current_user_id:
+			_guild_busy = false
+			return {"error":"Chưa lưu được số mảnh mới nhất. Vui lòng thử lại."}
+	var jwt := await expedition_jwt()
+	if jwt.is_empty():
+		_guild_busy = false
+		return {"error":"Cần đăng nhập để dùng Quân Đoàn."}
+	var url := NetworkClient.CLOUD_SERVER_URL.replace("wss://","https://") + "/expedition"
+	var data := await _expedition_http(url,["Content-Type: application/json","Authorization: Bearer " + jwt],input)
+	_guild_busy = false
+	if current_user_id != uid: return {"error":"Tài khoản đã thay đổi."}
+	if data.get("wallet") is Dictionary:
+		apply_guild_wallet(data.wallet, int(data.bossPoints) if data.get("bossPoints") is int or data.get("bossPoints") is float else 0)
+	return data
+
+func _clean_guild_wallet(raw) -> Dictionary:
+	var wallet := {"silver":0,"shards":{}}
+	if not raw is Dictionary: return wallet
+	if raw.get("silver") is int or raw.get("silver") is float: wallet.silver = clampi(int(raw.silver),0,1000000000)
+	if raw.get("shards") is Dictionary:
+		for key in raw.shards:
+			var value = raw.shards[key]
+			if str(key).is_valid_int() and int(key) >= 1 and int(key) <= 100 and (value is int or value is float):
+				wallet.shards[str(int(key))] = clampi(int(value),-1000000000,1000000000)
+	return wallet
+
+func apply_guild_wallet(wallet: Dictionary, points: int) -> void:
+	wallet = _clean_guild_wallet(wallet)
+	if guild_wallet == wallet and points == boss_points: return
+	var shards: Dictionary = wallet.get("shards",{})
+	var old: Dictionary = guild_wallet.get("shards",{})
+	for key in shards:
+		hero_shards[key] = maxi(0,get_hero_shards(int(key)) + int(shards[key]) - int(old.get(key,0)))
+	current_silver += int(wallet.get("silver",0)) - int(guild_wallet.get("silver",0))
+	guild_wallet = wallet.duplicate(true)
+	boss_points = maxi(0,points)
+	save_session()
+	save_profile_to_appwrite()
+	profile_updated.emit()
+
+func _workshop_data() -> Dictionary:
+	return {"guildWallet":guild_wallet, "bossPoints":boss_points, "bossLoadout":boss_loadout, "materials":craft_materials, "week":craft_weekly_limits, "cosmetics":unlocked_cosmetics,
+		"back":equipped_card_back, "frame":equipped_avatar_frame,
+		"season":season_pass_data, "weeklyQuests":weekly_quests_data, "weeklyBrawl":weekly_brawl_progress, "seasonCosmetics":season_cosmetics, "seasonShards":pending_season_shards,
+		"heroMastery":hero_mastery, "albums":claimed_album_milestones, "shardBoxes":mastery_shard_boxes,
+		"claims":claimed_match_rewards.keys(), "claimTimes":claimed_match_rewards.values(), "expiredThrough":expired_reward_time}
+
+func _load_workshop(data: Dictionary) -> void:
+	guild_wallet = _clean_guild_wallet(data.get("guildWallet"))
+	boss_points = clampi(int(data.bossPoints),0,1000000000) if data.get("bossPoints") is int or data.get("bossPoints") is float else 0
+	boss_loadout = Boss.select_relics(data.bossLoadout if data.get("bossLoadout") is Array else ["drum","book"],boss_points)
+	season_pass_data = data.season if data.get("season") is Dictionary else {}
+	weekly_quests_data = data.weeklyQuests if data.get("weeklyQuests") is Dictionary else {}
+	weekly_brawl_progress = data.weeklyBrawl if data.get("weeklyBrawl") is Dictionary else {}
+	season_cosmetics = []
+	if data.get("seasonCosmetics") is Array:
+		for id in ["season_back", "season_kim_diem", "season_title"]:
+			if data.seasonCosmetics.has(id): season_cosmetics.append(id)
+	pending_season_shards = clampi(int(data.seasonShards), 0, 10000) if data.get("seasonShards") is int or data.get("seasonShards") is float else 0
+	ensure_season_data()
+	var tier_claims := []
+	if season_pass_data.get("claimedTiers") is Array:
+		for value in season_pass_data.claimedTiers:
+			if (value is int or value is float) and value == int(value) and value >= 1 and value <= 40 and not tier_claims.has(int(value)): tier_claims.append(int(value))
+	season_pass_data.claimedTiers = tier_claims
+	season_pass_data.seasonXp = clampi(int(season_pass_data.seasonXp), 0, 4000) if season_pass_data.get("seasonXp") is int or season_pass_data.get("seasonXp") is float else 0
+	season_pass_data.isPremiumUnlocked = season_pass_data.get("isPremiumUnlocked") == true
+	var progress := {}
+	var quest_claims := []
+	for id in DailyQuestSystem.WEEKLY_QUEST_DEFS:
+		if weekly_quests_data.get("progress") is Dictionary:
+			var value = weekly_quests_data.progress.get(id)
+			if value is int or value is float: progress[id] = clampi(int(value), 0, int(DailyQuestSystem.WEEKLY_QUEST_DEFS[id].target))
+		if weekly_quests_data.get("claimed") is Array and weekly_quests_data.claimed.has(id): quest_claims.append(id)
+	weekly_quests_data.progress = progress
+	weekly_quests_data.claimed = quest_claims
+	var brawl_claims := []
+	if weekly_brawl_progress.get("claimed") is Array:
+		for value in weekly_brawl_progress.claimed:
+			if (value is int or value is float) and value == int(value) and int(value) in [1,3,5] and not brawl_claims.has(int(value)): brawl_claims.append(int(value))
+	weekly_brawl_progress.claimed = brawl_claims
+	weekly_brawl_progress.wins = clampi(int(weekly_brawl_progress.wins), 0, 5) if weekly_brawl_progress.get("wins") is int or weekly_brawl_progress.get("wins") is float else 0
+	hero_mastery = {}
+	var records = data.get("heroMastery", {})
+	if records is Dictionary:
+		for key in records:
+			var id := str(key).to_int()
+			var row = records[key]
+			if id < 1 or id > 100 or str(id) != str(key) or not row is Dictionary: continue
+			var xp := clampi(int(row.x), 0, Albums.XP[-1]) if row.get("x") is float or row.get("x") is int else 0
+			if xp == 0: continue
+			var mastery_claims: Array = []
+			if row.get("c") is Array:
+				for value in row.c:
+					if not (value is int or value is float): continue
+					var tier := int(value)
+					if value == tier and tier >= 2 and tier <= Albums.tier(xp) and not mastery_claims.has(tier): mastery_claims.append(tier)
+			hero_mastery[str(id)] = {"x":xp, "c":mastery_claims}
+	claimed_album_milestones = {}
+	var pages = data.get("albums", {})
+	if pages is Dictionary:
+		for page in Albums.PAGES:
+			if not pages.get(page) is Array: continue
+			for medal in Albums.MEDALS:
+				if pages[page].has(medal): claimed_album_milestones.get_or_add(page, []).append(medal)
+	mastery_shard_boxes = clampi(int(data.shardBoxes), 0, 100) if data.get("shardBoxes") is float or data.get("shardBoxes") is int else 0
+	craft_materials = {}
+	var materials = data.get("materials", {})
+	if materials is Dictionary:
+		for id in Rewards.MATERIALS:
+			if str(materials.get(id, 0)).is_valid_float() and int(materials.get(id, 0)) > 0:
+				craft_materials[id] = int(materials[id])
+	craft_weekly_limits = data.week if data.get("week") is Dictionary else {}
+	unlocked_cosmetics = []
+	if data.get("cosmetics") is Array:
+		for id in data.cosmetics:
+			if Rewards.RECIPES.get(id, {}).get("unique", false) and not unlocked_cosmetics.has(id):
+				unlocked_cosmetics.append(id)
+	equipped_card_back = "card_back_dong_son" if data.get("back") == "card_back_dong_son" and unlocked_cosmetics.has("card_back_dong_son") else "default"
+	var page := str(data.get("back", "")).trim_prefix("album_back_")
+	if album_claimed(page, "Vàng"): equipped_card_back = "album_back_" + page
+	if data.get("back") == "season_back" and season_cosmetics.has("season_back"): equipped_card_back = "season_back"
+	equipped_avatar_frame = "avatar_frame_bach_dang" if data.get("frame") == "avatar_frame_bach_dang" and unlocked_cosmetics.has("avatar_frame_bach_dang") else "default"
+	expired_reward_time = int(data.get("expiredThrough", 0))
+	if data.get("claims") is Array:
+		claimed_match_rewards = {}
+		var times: Array = data.claimTimes if data.get("claimTimes") is Array else []
+		for i in data.claims.size():
+			claimed_match_rewards[str(data.claims[i])] = int(times[i]) if i < times.size() else 0
+	_trim_claimed_match_rewards(40)
+
+# Legacy results without a timestamp retain the bounded match-ID protection.
+func _trim_claimed_match_rewards(limit: int) -> void:
+	while claimed_match_rewards.size() > limit:
+		var oldest = claimed_match_rewards.keys()[0]
+		expired_reward_time = maxi(expired_reward_time, int(claimed_match_rewards[oldest]))
+		claimed_match_rewards.erase(oldest)
+
+func get_material_count(item_id: String) -> int:
+	return int(craft_materials.get(item_id, 0))
+
+func add_materials(amounts: Dictionary, auto_save := true) -> void:
+	for id in amounts:
+		if Rewards.MATERIALS.has(id) and int(amounts[id]) > 0:
+			craft_materials[id] = get_material_count(id) + int(amounts[id])
+	if auto_save:
+		save_profile_to_appwrite()
+		profile_updated.emit()
+
+func weekly_crafts(id: String) -> int:
+	var counts = craft_weekly_limits.get("counts", {})
+	if craft_weekly_limits.get("weekKey") == Rewards.date_key(-1, true) and counts is Dictionary:
+		return int(counts.get(id, 0))
+	return 0
+
+func craft_error(id: String, params: Dictionary) -> String:
+	var recipe: Dictionary = Rewards.RECIPES.get(id, {})
+	if recipe.is_empty(): return "Công thức không tồn tại."
+	if recipe.get("unique", false) and unlocked_cosmetics.has(id): return "Đã mở khóa."
+	if recipe.has("limit") and weekly_crafts(id) >= int(recipe.limit): return "Đã hết lượt tuần này."
+	if id == "shard_box":
+		var hero_id = params.get("hero_id",0)
+		if not (hero_id is int or hero_id is float) or hero_id != int(hero_id) or not HeroDatabase.hero_dict.has(int(hero_id)): return "Hãy chọn tướng."
+	if id == "dynasty_summon" and not Rewards.ERAS.has(params.get("era","")): return "Hãy chọn triều đại."
+	if current_silver < int(recipe.get("silver",0)): return "Chưa đủ Bạc."
+	for mat in recipe.cost:
+		if get_material_count(mat) < int(recipe.cost[mat]): return "Thiếu " + str(Rewards.MATERIALS[mat][0])
+	return ""
+
+func craft_recipe(id: String, params: Dictionary = {}) -> Dictionary:
+	var error := craft_error(id, params)
+	if not error.is_empty(): return {"ok":false, "message":error}
+	var recipe: Dictionary = Rewards.RECIPES[id]
+	var message := "Đã chế tác " + str(recipe.name)
+	for mat in recipe.cost:
+		craft_materials[mat] = get_material_count(mat) - int(recipe.cost[mat])
+		if craft_materials[mat] == 0: craft_materials.erase(mat)
+	current_silver -= int(recipe.get("silver",0))
+	if recipe.has("limit"):
+		var used := weekly_crafts(id)
+		var week := Rewards.date_key(-1, true)
+		if craft_weekly_limits.get("weekKey") != week or not craft_weekly_limits.get("counts") is Dictionary:
+			craft_weekly_limits = {"weekKey":week, "counts":{}}
+		craft_weekly_limits.counts[id] = used + 1
+	match id:
+		"shard_box":
+			var hid := int(params.hero_id)
+			add_hero_shards(hid, 10, false)
+			message = "+10 mảnh " + str(HeroDatabase.get_hero(hid).name)
+		"dynasty_summon":
+			var pool: Array = Rewards.ERAS[params.era]
+			var hid := randi_range(pool[0], pool[1])
+			var hero: Dictionary = HeroDatabase.get_hero(hid)
+			if current_generals.has(hero.slug):
+				add_hero_shards(hid, 15, false)
+				message = "+15 mảnh " + str(hero.name)
+			else:
+				current_generals.append(hero.slug)
+				message = "Đã chiêu mộ " + str(hero.name)
+		"skin_ticket": current_skin_tickets += 1
+		_: unlocked_cosmetics.append(id)
+	save_profile_to_appwrite(Callable(), true)
+	if id == "dynasty_summon": sync_leaderboard_entry()
+	profile_updated.emit()
+	return {"ok":true, "message":message}
+
+func set_workshop_cosmetic(id: String, enabled: bool) -> void:
+	if not unlocked_cosmetics.has(id): return
+	match id:
+		"card_back_dong_son": equipped_card_back = id if enabled else "default"
+		"avatar_frame_bach_dang": equipped_avatar_frame = id if enabled else "default"
+		"title_doc_chien":
+			equip_title(id if enabled else "")
+			return
+		_: return
+	save_profile_to_appwrite()
+	NetworkClient.register_social_profile()
+	profile_updated.emit()
+
+func preview_match_loot(result: Dictionary) -> Dictionary:
+	var items := {}
+	var bonus := 0
+	var reason := str(result.get("lootReason",""))
+	var drops: Array = result.lootDrops.duplicate() if result.get("lootDrops") is Array else []
+	var bounty = result.get("bountyResult")
+	if bounty is Dictionary and bounty.get("completed", false) and result.get("lootEligible", true):
+		bonus = clampi(int(bounty.get("rewardSilver",0)),0,100)
+		if bounty.get("rewardItem") is Dictionary: drops.append(bounty.rewardItem)
+	if result.get("lootEligible",true):
+		for drop in drops:
+			if not drop is Dictionary: continue
+			var id := str(drop.get("itemId",""))
+			if Rewards.MATERIALS.has(id):
+				var amount := maxi(0, int(drop.get("count",0)))
+				if amount > 0: items[id] = int(items.get(id,0)) + amount
+	return {"items":items, "silver":bonus, "reason":reason}
+
 func claim_match_reward(result: Dictionary, mode_id: String, stake_recorded: bool = false, stake_amount: int = 0) -> bool:
+	if not mode_id in ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"]:
+		return false
 	var match_id := str(result.get("matchId", ""))
-	if match_id.is_empty() or claimed_match_rewards.has(match_id):
+	var finished := int(result.get("finishedAt", 0))
+	if match_id.is_empty() or claimed_match_rewards.has(match_id) or (finished > 0 and finished <= expired_reward_time):
 		return false
 	var is_win := bool(result.get("isWinner", false))
-	var is_practice := (mode_id == "practice_2v2")
-	claimed_match_rewards[match_id] = true
-	var silver_gain := (30 if is_win else 15) if is_practice else int(result.get("silver", 150 if is_win else 75))
-	var exp_gain := (10 if is_win else 5) if is_practice else int(result.get("exp", 20 if is_win else 12))
-	current_silver += silver_gain
-	if not is_practice:
-		if is_win:
-			current_wins += 1
-		else:
-			current_losses += 1
+	claimed_match_rewards[match_id] = finished
+	_trim_claimed_match_rewards(40)
+	var mastery_xp := preview_mastery_xp(result)
+	if mastery_xp > 0:
+		var key := str(result.heroId).trim_prefix("HERO_")
+		var record: Dictionary = hero_mastery.get_or_add(key, {"x":0, "c":[]})
+		record.x = mini(Albums.XP[-1], int(record.x) + mastery_xp)
+	var loot := preview_match_loot(result)
+	add_materials(loot.items, false)
+	var silver_gain := int(result.get("silver", 150 if is_win else 75))
+	var exp_gain := int(result.get("exp", 20 if is_win else 12))
+	current_silver += silver_gain + int(loot.silver)
+	if is_win:
+		current_wins += 1
+	else:
+		current_losses += 1
 	if mode_id == "2v2":
 		var rank_result = RankSystem.process_match_result_for_match(is_win, current_2v2_rank_index, current_2v2_stars,
 			current_2v2_accumulation_points, stake_recorded, stake_amount)
@@ -2237,18 +2801,19 @@ func claim_match_reward(result: Dictionary, mode_id: String, stake_recorded: boo
 		current_2v2_entry_stake_amount = 0
 	if DailyQuestSystem:
 		DailyQuestSystem.record_progress("battle", 1)
-		if is_win and not is_practice:
+		if is_win and mode_id != "boss_coop":
 			DailyQuestSystem.record_progress("win", 1)
+	_record_season_match(result, mode_id)
 	# add_exp saves the complete updated profile and the claim marker together.
 	add_exp(exp_gain)
 	save_profile_to_appwrite(Callable(), true)
 	sync_leaderboard_entry(Callable(), true)
 	return true
 
-func save_session() -> void:
+func save_session(path_override := "") -> void:
 	if disable_session_save:
 		return
-	var path = get_save_path()
+	var path: String = get_save_path() if path_override.is_empty() else path_override
 	var file = FileAccess.open(path, FileAccess.WRITE)
 	if file:
 		var data = {
@@ -2286,7 +2851,7 @@ func save_session() -> void:
 			"onboardingComplete": (onboarding_completed or tutorial_reward_claimed),
 			"redeemedCodes": redeemed_codes,
 			"claimedMails": claimed_mails,
-			"claimedMatchRewards": claimed_match_rewards,
+			"workshop": _workshop_data(),
 			"deletedMails": deleted_mails,
 			"adminGiftCode": admin_gift_code,
 			"adminGiftReward": admin_gift_reward,
@@ -2296,8 +2861,9 @@ func save_session() -> void:
 		if current_user_email != "":
 			data["onboarding_" + current_user_email] = 2 if (onboarding_completed or tutorial_reward_claimed) else 0
 		file.store_string(JSON.stringify(data))
-	_save_local_user_mailbox()
-	_save_local_user_checkin()
+	if path_override.is_empty():
+		_save_local_user_mailbox()
+		_save_local_user_checkin()
 
 func should_show_onboarding() -> bool:
 	if current_user_email == "": return false
@@ -2334,8 +2900,8 @@ func mark_played_before() -> void:
 	save_profile_to_appwrite()
 	print("[AuthManager] Đã ghi nhận người chơi đã từng chơi trên Appwrite: ", current_user_email)
 
-func load_saved_session() -> void:
-	var path = get_save_path()
+func load_saved_session(path_override := "") -> void:
+	var path: String = get_save_path() if path_override.is_empty() else path_override
 	if FileAccess.file_exists(path):
 		var file = FileAccess.open(path, FileAccess.READ)
 		if file:
@@ -2386,6 +2952,7 @@ func load_saved_session() -> void:
 					current_losses = max(0, int(data.get("losses", 0)))
 					var saved_match_rewards = data.get("claimedMatchRewards", {})
 					claimed_match_rewards = saved_match_rewards if saved_match_rewards is Dictionary else {}
+					_load_workshop(data.workshop if data.get("workshop") is Dictionary else {})
 					tutorial_reward_claimed = bool(data.get("tutorialRewardClaimed", false))
 					has_played_before = bool(data.get("hasPlayedBefore", data.get("tutorialCompleted", false)))
 					var saved_labels = data.get("labels", [])

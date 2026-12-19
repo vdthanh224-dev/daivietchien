@@ -1260,7 +1260,11 @@ function tickSharedRoom(roomId, room) {
 }
 
 function sanitizeDraftMessageForClient(message, seat, modeId) {
-  const completed = message.type === "DRAFT_COMPLETED";
+  // A fully locked snapshot can recover clients that missed DRAFT_COMPLETED.
+  const completed = message.type === "DRAFT_COMPLETED" || (
+    Array.isArray(message.slots) && message.slots.length > 0 &&
+    message.slots.every((slot) => slot.isLocked && Number(slot.heroId) > 0)
+  );
   const dynasty = String(modeId || "").startsWith("dynasty_");
   const slots = (message.slots || []).map((slot) => {
     const { role, heroId, heroName, hoverHeroId, hoverHeroName,
@@ -1791,6 +1795,7 @@ function finishDraftAndStartBattle(roomId, room) {
     slots: draft.slots,
     battlePlayers,
   });
+  broadcastRoom(room, draftMessage(roomId, draft, room));
   broadcastRoom(room, { type: "DRAFT_COMPLETED", roomId, slots: draft.slots, battlePlayers });
 }
 
@@ -2453,7 +2458,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           currentSeat = draftSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
-          const snapshot = room.draft.isCompleted ? {} : sanitizeDraftMessageForClient(
+          const snapshot = sanitizeDraftMessageForClient(
             draftMessage(roomId, room.draft, room), draftSeat, room.draft.modeId
           );
           socket.send(JSON.stringify({ ...snapshot, type: "DRAFT_JOINED", roomId, seat: draftSeat, assignedSeat: draftSeat }));

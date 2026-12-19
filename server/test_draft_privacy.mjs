@@ -31,10 +31,16 @@ const sandbox = {
     upgradeWebSocket(request) { return { socket: request.socket, response: {} }; },
   },
 };
-source += "\nglobalThis.draftTests = { rooms, makeDraftSlots, draftMessage, tickDraftRoom };";
+source += "\nglobalThis.draftTests = { rooms, makeDraftSlots, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient };";
 vm.runInNewContext(source, sandbox, { filename: "server.js" });
-const { rooms, makeDraftSlots, draftMessage, tickDraftRoom } = sandbox.draftTests;
+const { rooms, makeDraftSlots, draftMessage, tickDraftRoom, sanitizeDraftMessageForClient } = sandbox.draftTests;
 const plain = (value) => JSON.parse(JSON.stringify(value));
+{
+  const slots = [1, 2, 3, 4].map((seat) => ({ seat, isLocked: true, heroId: seat, heroName: "Hero " + seat, role: seat === 1 ? "KING" : "REBEL" }));
+  const recovered = sanitizeDraftMessageForClient({ type: "DRAFT_STATE_UPDATE", slots, selectedHeroIds: [1, 2, 3, 4] }, 2, "dynasty_5");
+  assert.deepEqual(plain(recovered.slots.map((slot) => slot.heroId)), [1, 2, 3, 4]);
+  assert.equal(recovered.slots[2].role, undefined, "Revealing heroes must not reveal private roles");
+}
 const fixtures = [];
 function recordFixtures(name, clients, modeId, type = "DRAFT_STATE_UPDATE") {
   for (const client of clients) fixtures.push({ name, modeId, seat: client.assignedSeat, message: latest(client, type) });
@@ -166,6 +172,11 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
   const identityAfterDraft = room.draft.slots.find((slot) => slot.seat === king.assignedSeat);
   const late = await connect({ action: "JOIN_DRAFT", roomId, modeId: modeId, seat: king.assignedSeat,
     userId: identityAfterDraft.userId, userName: identityAfterDraft.userName, slots });
+  const joinedAfterCompletion = latest(late, "DRAFT_JOINED");
+  assert(joinedAfterCompletion.slots.every((slot) => slot.isLocked && slot.heroId > 0),
+    "A completed JOIN_DRAFT must recover battle entry if DRAFT_COMPLETED is lost");
+  assert.equal(joinedAfterCompletion.slots.find((slot) => slot.seat === 2).role, undefined,
+    "A recovered roster must keep private roles hidden");
   for (const p of latest(late, "DRAFT_COMPLETED").battlePlayers) {
     assert(!("bounty" in p) && !("hand" in p) && !("teamId" in p));
   }
@@ -238,6 +249,11 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
     await picker.sendAction({ action: "PICK_HERO", roomId, heroId: own.candidateHeroIds[0] });
   }
   assert(room.state, "A resumed 2v2 draft must still complete");
+  for (const client of clients) {
+    const fallback = latest(client, "DRAFT_STATE_UPDATE");
+    assert(fallback.slots.every((slot) => slot.isLocked && slot.heroId > 0),
+      "The final draft snapshot must launch battle without DRAFT_COMPLETED");
+  }
 }
 
 {

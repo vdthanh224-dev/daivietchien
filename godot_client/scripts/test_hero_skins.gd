@@ -131,7 +131,7 @@ func _run() -> void:
 	if not _fail_if_false(draft.draft_slots.size() == 4, "Phải có 4 ghế draft"): return
 	draft._apply_authoritative_draft_slots([
 		{"seat": 1, "seatNumber": 1, "userId": "u1", "userName": "Bạn", "isDragon": true, "isLocked": true, "heroId": 1, "heroName": "Cao Lỗ", "skinId": "skin_cao_lo", "maxHp": 4},
-		{"seat": 2, "seatNumber": 2, "userId": "u2", "userName": "Đối thủ", "isDragon": false, "isLocked": true, "heroId": 47, "heroName": "Lý Thường Kiệt", "skinId": "skin_ly_thuong_kiet", "maxHp": 4},
+		{"seat": 2, "seatNumber": 2, "userId": "u2", "userName": "Đối thủ", "isDragon": false, "isLocked": true, "heroId": 47, "heroName": "Lý Thường Kiệt", "skinId": "skin_ly_thuong_kiet", "masteryTier": 8, "frameId": "mastery_gold_aura", "maxHp": 4},
 		{"seat": 3, "seatNumber": 3, "userId": "bot_3", "userName": "Bot 3", "isDragon": true, "isLocked": true, "heroId": 2, "heroName": "Đào Hàn", "skinId": "default", "maxHp": 4},
 		{"seat": 4, "seatNumber": 4, "userId": "u4", "userName": "Khác", "isDragon": false, "isLocked": true, "heroId": 3, "heroName": "Thi Sách", "skinId": "default", "maxHp": 4}
 	], true)
@@ -142,6 +142,7 @@ func _run() -> void:
 	await scene_changed
 	var battle = current_scene
 	if not _fail_if_false(battle.scene_file_path == "res://scenes/battle_2v2.tscn", "Phải chuyển sang battle_2v2.tscn"): return
+	if not _fail_if_false(battle.generals_data[2].avatar_node.mastery_frame_id == "mastery_gold_aura", "Viền Công Huân ghế đối thủ phải xuất hiện ngay khi vào bàn"): return
 	if not _fail_if_false(battle.generals_data[1]["skin_id"] == "skin_cao_lo", "Bàn đấu phải lưu skin_id ghế 1"): return
 	if not _fail_if_false(battle.generals_data[2]["skin_id"] == "skin_ly_thuong_kiet", "Bàn đấu phải lưu skin_id ghế 2"): return
 	if not _fail_if_false(battle.generals_data[1]["avatar_node"].portrait_rect.texture == cao_lo_skin_tex, "Bàn đấu ghế 1 phải hiện skin_cao_lo"): return

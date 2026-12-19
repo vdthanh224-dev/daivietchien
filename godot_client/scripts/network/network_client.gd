@@ -49,8 +49,6 @@ var room_id: String = ""
 var my_seat: int = 1
 var seat_is_explicit: bool = false
 var active_mode_id: String = "2v2"
-var pending_offline_practice: bool = false
-var practice_lesson := ""
 var pending_draft_opening := false
 var return_battle_mode := ""
 var queue_next_match := false
@@ -72,7 +70,8 @@ var active_server_url: String = ""
 var candidate_index: int = 0
 var is_scanning_candidates: bool = false
 var candidate_timer: float = 0.0
-var _reconnect_timer: float = 0.0
+var _retry_at_ms := 0
+var _retry_delay_ms := 2500
 
 var _instance_lock_server: TCPServer = null
 var auto_instance_index: int = 1
@@ -110,7 +109,7 @@ func _ready() -> void:
 	print("[NetworkClient] Khởi động... Cửa sổ: Ghế %d (Tester %d)" % [my_seat, my_seat])
 	if OS.is_debug_build() or OS.has_feature("editor"):
 		DisplayServer.window_set_title("Đại Việt Chiến - [CỬA SỔ %d - GHẾ %d]" % [my_seat, my_seat])
-	if screenshot_test_offline:
+	if screenshot_test_offline or "--local-boss-draft-test" in OS.get_cmdline_user_args():
 		set_process(false)
 		return
 	_load_server_config()
@@ -145,7 +144,7 @@ func _try_candidate(index: int) -> void:
 		ping_updated.emit(-1)
 		if socket:
 			socket.close()
-		_reconnect_timer = 0.0
+		_schedule_reconnect()
 		print("[NetworkClient] ❌ Chưa kết nối được Render Cloud; sẽ tự động thử lại...")
 		error_received.emit("Không thể kết nối đến Máy Chủ Trận Đấu online.")
 		return
@@ -186,21 +185,14 @@ func save_server_url(new_url: String) -> void:
 	print("[NetworkClient] Bỏ qua địa chỉ server tùy chỉnh; chỉ dùng Render Cloud.")
 	connect_to_server(CLOUD_SERVER_URL)
 
-func connect_to_server(url: String = "") -> void:
-	# Always normalize callers (including old saved settings) to cloud.
-	server_url = CLOUD_SERVER_URL
-	if is_connected_to_server:
+func _schedule_reconnect() -> void:
+	_retry_at_ms = Time.get_ticks_msec() + _retry_delay_ms
+	_retry_delay_ms = mini(30000, 2 * _retry_delay_ms)
+
+func connect_to_server(_url: String = "") -> void:
+	if is_connected_to_server or is_connecting() or Time.get_ticks_msec() < _retry_at_ms:
 		return
-	if is_connecting():
-		# Render cold starts routinely take 15-28s; avoid resetting prematurely at 5s.
-		if candidate_timer > 25.0:
-			if socket:
-				socket.close()
-			is_scanning_candidates = false
-		else:
-			return
 	_start_priority_connection()
-	return
 
 func _process(delta: float) -> void:
 	socket.poll()
@@ -230,6 +222,11 @@ func _process(delta: float) -> void:
 			var msg_text = packet.get_string_from_utf8()
 			_handle_server_message(msg_text)
 
+		_ping_timer += delta
+		if _ping_timer >= 10.0:
+			_ping_timer = 0.0
+			_send_ping()
+
 	elif state == WebSocketPeer.STATE_CONNECTING:
 		candidate_timer += delta
 		if is_scanning_candidates:
@@ -250,21 +247,14 @@ func _process(delta: float) -> void:
 			custom_room_state = {}
 			current_ping = -1
 			_ping_awaiting_pong = false
+			_schedule_reconnect()
 			ping_updated.emit(-1)
 			var code = socket.get_close_code()
 			var reason = socket.get_close_reason()
 			print("[NetworkClient] Mất kết nối tới server. Code: %d, Reason: %s" % [code, reason])
 			connection_closed.emit()
-			_reconnect_timer = 0.0
-		else:
-			current_ping = -1
-			_ping_awaiting_pong = false
-			ping_updated.emit(-1)
-			if auto_reconnect and not is_scanning_candidates:
-				_reconnect_timer += delta
-				if _reconnect_timer >= 2.5:
-					_reconnect_timer = 0.0
-					_start_priority_connection()
+		elif auto_reconnect:
+			connect_to_server()
 
 func _send_ping() -> void:
 	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
@@ -294,6 +284,7 @@ func _handle_server_message(raw_json: String) -> void:
 	var msg_type = data.get("type", "")
 
 	if msg_type == "PONG":
+		_retry_delay_ms = 2500
 		var now = Time.get_ticks_msec()
 		var client_time = int(data.get("clientTime", 0))
 		if client_time > 0:
@@ -395,6 +386,8 @@ func _handle_server_message(raw_json: String) -> void:
 			my_seat = assigned_seat
 			print("[NetworkClient] Server cấp ghế chọn tướng: Ghế %d" % my_seat)
 			draft_joined.emit(my_seat)
+		if data.get("slots", []) is Array and not data.get("slots", []).is_empty():
+			draft_state_updated.emit(data)
 
 	if msg_type == "PLAYER_JOINED":
 		var j_seat = int(data.get("seat", 0))
@@ -532,6 +525,7 @@ func _build_social_chat_profile() -> Dictionary:
 		"userName": AuthManager.current_user_name if AuthManager else "",
 		"title": AuthManager.current_title if AuthManager else "",
 		"profileBg": maxi(0, AuthManager.current_profile_bg) if AuthManager else 0,
+		"avatarFrame": AuthManager.equipped_avatar_frame if AuthManager else "default",
 		"profileBgSkinId": _get_hero_equipped_skin_id(bg_hid),
 		"level": maxi(1, AuthManager.current_level) if AuthManager else 1,
 		"exp": maxi(0, AuthManager.current_exp) if AuthManager else 0,
@@ -658,7 +652,7 @@ func send_join_draft(target_room: String, seat: int, user_id: String, user_name:
 	my_seat = seat
 	active_mode_id = mode_id
 	last_processed_action_seq = -1
-	save_active_match(target_room, seat, mode_id, slots_data)
+	var join_socket := socket
 	var payload = {
 		"action": "JOIN_DRAFT",
 		"roomId": target_room,
@@ -667,18 +661,26 @@ func send_join_draft(target_room: String, seat: int, user_id: String, user_name:
 		"userName": user_name,
 		"modeId": mode_id,
 		"availableHeroIds": available_hero_ids,
+		"masteryByHero": AuthManager.mastery_for_draft(),
 		"isAdmin": AuthManager != null and AuthManager.is_admin(),
 		"title": AuthManager.current_title if AuthManager else "",
+		"avatarFrame": AuthManager.equipped_avatar_frame if AuthManager else "default",
 		"profileBg": AuthManager.current_profile_bg if AuthManager else 0,
 		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {},
 		"equippedSkins": _get_equipped_skins_map()
 	}
+	if mode_id == "boss_coop": payload["pveRelics"] = AuthManager.boss_loadout.duplicate()
+	if not AuthManager.current_user_id.is_empty() and not AuthManager.disable_session_save:
+		var jwt := await AuthManager.expedition_jwt()
+		if room_id != target_room or socket != join_socket or join_socket.get_ready_state() != WebSocketPeer.STATE_OPEN: return
+		if not jwt.is_empty(): payload["accountJwt"] = jwt
 	if not slots_data.is_empty():
 		payload["slots"] = slots_data
 	if seat_is_explicit:
 		# An explicitly requested seat is only used for local multi-window debugging.
 		payload["debugSeat"] = my_seat
 	send_json(payload)
+	save_active_match(target_room, seat, mode_id, slots_data, "draft")
 
 func send_matchmaking_start(mode_id: String = "2v2", target_room_id: String = "") -> void:
 	if not is_connected_to_server or socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
@@ -704,6 +706,7 @@ func send_matchmaking_stop() -> void:
 func send_pick_hero(hero_id: int, hero_name: String = "") -> void:
 	var h_level: int = AuthManager.get_hero_level(hero_id) if (AuthManager and AuthManager.has_method("get_hero_level")) else 1
 	var h_skin_id: String = _get_hero_equipped_skin_id(hero_id)
+	var mastery := AuthManager.mastery_display(hero_id)
 	send_json({
 		"action": "PICK_HERO",
 		"roomId": room_id,
@@ -713,6 +716,8 @@ func send_pick_hero(hero_id: int, hero_name: String = "") -> void:
 		"heroLevel": h_level,
 		"heroLevels": AuthManager.hero_levels.duplicate() if AuthManager else {},
 		"skinId": h_skin_id,
+		"masteryTier": mastery.masteryTier,
+		"frameId": mastery.frameId,
 		"equippedSkins": _get_equipped_skins_map()
 	})
 
@@ -733,7 +738,7 @@ func update_debug_window_title(display_name: String = "") -> void:
 	var name_part = (" | " + display_name) if not display_name.is_empty() else ""
 	DisplayServer.window_set_title("Đại Việt Chiến - [CỬA SỔ %d - GHẾ %d%s]" % [auto_instance_index, my_seat, name_part])
 
-func save_active_match(target_room: String, seat: int, mode_id: String = "2v2", draft_slots: Array = []) -> void:
+func save_active_match(target_room: String, seat: int, mode_id: String = "2v2", draft_slots: Array = [], phase := "battle") -> void:
 	if screenshot_test_offline or target_room.is_empty() or seat < 1:
 		return
 	var slots_to_save: Array = draft_slots
@@ -746,6 +751,7 @@ func save_active_match(target_room: String, seat: int, mode_id: String = "2v2", 
 		"roomId": target_room,
 		"seat": seat,
 		"modeId": mode_id,
+		"phase": phase,
 		"draftSlots": slots_to_save,
 		"timestamp": int(Time.get_unix_time_from_system())
 	}

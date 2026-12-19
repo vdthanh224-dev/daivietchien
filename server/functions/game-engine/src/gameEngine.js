@@ -486,7 +486,7 @@ export function hydrateGameState(rawState, roomId = "") {
     const role = rawPlayer.role || (modeRules.roleDistribution || [])[seat - 1] || "REBEL";
     const baseMaxHp = Number.isFinite(suppliedMaxHp)
       ? Math.max(state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
-      : ((hero?.maxHp || 4) + (heroLevel >= 2 ? 1 : 0));
+      : (hero?.maxHp || 4);
     const maxHp = baseMaxHp;
     const hp = Number(rawPlayer.hp);
     const persistedUsedSkills = rawPlayer.usedSkills && typeof rawPlayer.usedSkills === "object"
@@ -526,6 +526,7 @@ export function hydrateGameState(rawState, roomId = "") {
         ? rawPlayer.anTichCards.map(hydrateCard).filter(Boolean)
         : (hydrateCard(rawPlayer.anTichCard) ? [hydrateCard(rawPlayer.anTichCard)] : []),
       turnsTaken: Math.max(0, Number(rawPlayer.turnsTaken) || 0),
+      level2HandLimitBonus: Math.max(0, Number(rawPlayer.level2HandLimitBonus) || 0),
       usedSlashInOwnTurn: Boolean(rawPlayer.usedSlashInOwnTurn),
       hoiHoShieldActive: Boolean(rawPlayer.hoiHoShieldActive),
       sucSoiTurnsRemaining: Math.max(0, Number(rawPlayer.sucSoiTurnsRemaining) || 0),
@@ -838,7 +839,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     const heroId = normalizeHeroId(p.heroId, p.generalName);
     const hero = getHeroById(heroId);
     const heroLevel = Math.max(1, Math.min(2, Number(p.heroLevel) || 1));
-    const levelHpBonus = heroLevel >= 2 ? 1 : 0;
+    const levelHpBonus = 0;
     const role = p.role || dynastyRoles[index] || "REBEL";
     const baseMaxHp = (Number.isFinite(Number(p.maxHp)) && Number(p.maxHp) > 0)
       ? Number(p.maxHp)
@@ -875,6 +876,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       wineUsedThisTurn: false,
       anTichCards: [],
       turnsTaken: 0,
+      level2HandLimitBonus: 0,
       usedSlashInOwnTurn: false,
       hoiHoShieldActive: false,
       sucSoiTurnsRemaining: 0,
@@ -1317,6 +1319,7 @@ export function getHandLimit(player) {
     return Number(player.permanentHandLimit);
   }
   let limit = Math.max(0, Number(player?.hp) || 0) + (player?.pveRelics?.includes("book") ? 2 : 0);
+  limit += Math.max(0, Number(player?.level2HandLimitBonus) || 0);
   if (heroHasSkill(player, "TUNG_NGHIA") && hasHorseOrArmor(player)) limit += 1;
   if (heroHasSkill(player, "KHOAN_GIAN")) limit += getKhoanGianValue(player);
   if (heroHasSkill(player, "THAI_BINH_LY_CONG_UAN") && player.thaiBinhBuff) limit += player.thaiBinhBuff;
@@ -10377,8 +10380,11 @@ export function continueTurnStart(state) {
 function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   const skipDraw = Boolean(options.skipDraw);
   const allowInteractivePrompts = options.allowInteractivePrompts !== false;
-  const firstTienPhongTurn = heroHasSkill(player, "TIEN_PHONG") && Math.max(0, Number(player.turnsTaken) || 0) === 0;
+  const firstHeroTurn = Math.max(0, Number(player.turnsTaken) || 0) === 0;
+  const firstTienPhongTurn = heroHasSkill(player, "TIEN_PHONG") && firstHeroTurn;
+  const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
+  player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
   const drawCount = Math.max(0, Number(rawDrawCount) || 0);
   const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
   const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
@@ -10388,9 +10394,11 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   let extraDraw43to48 = 0;
   let extraLucDich = 0;
   let extraXungVuong = 0;
+  let extraLevel2 = 0;
   const initActivations = [];
 
   if (!skipDraw) {
+    if (level2FirstTurn) extraLevel2 = 1;
     if (heroHasSkill(player, "DA_TRACH") && (player.hand || []).length === 0) {
       extraDaTrach = 1;
       drawCards(state, player.seat, 1);
@@ -10430,7 +10438,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
         });
       }
     }
-    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraThaiBinh + extraDraw43to48 + extraLucDich;
+    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich;
     drawCards(state, player.seat, coreDraw);
     if (firstTienPhongTurn) {
       initActivations.push({ name: "Tiên Phong", seat: player.seat });
@@ -10444,7 +10452,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   }
   const totalDrawn = skipDraw
     ? 0
-    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong;
+    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong;
   if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
     const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
     if (eligible) {
@@ -11676,6 +11684,10 @@ function sanitizePrivateNullifyAction(action) {
     return action;
   }
 
+  // A played Diệu Kế is a public response; clients need its seat and card to
+  // show the card and play the correct general's voice.
+  if (action.type === "NULLIFY_PLAYED") return action;
+
   return {
     ...action,
     casterSeat: 0,
@@ -11760,6 +11772,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
     result: getMatchResult(state, viewerSeat),
     turnSeat: state.turnSeat,
     phase: clientPhase,
+    maxSlashesAllowed: getBaseMaxSlashes(state, state.players.find(p => p.seat === state.turnSeat)),
     turnTimer: (state.phase === "PLAY") ? remaining : 0,
     waitingTargetSeat: state.phase === "AWAIT_NULLIFY" && viewerSeat !== state.waitingTargetSeat
       ? 0
@@ -11899,6 +11912,9 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         : p.generalName,
       maxHp: p.maxHp,
       hp: p.hp,
+      turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
+      level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),
+      extraSlashLimit: Math.max(0, Number(p.extraSlashLimit) || 0),
       isAlly: p.isAlly === true,
       // A role stays private while a player is alive. Once a Dynasty player
       // dies, reveal it to every viewer so the role badge on that avatar can

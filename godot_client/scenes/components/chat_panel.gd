@@ -119,6 +119,7 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(0.98, 0.83, 0.45))
 	header.add_child(title)
+	if channel == "battle": _add_album_emotes(header)
 	var collapse := Button.new()
 	collapse.text = "−"
 	collapse.tooltip_text = "Thu gọn trò chuyện"
@@ -284,6 +285,7 @@ func _render_messages() -> void:
 			"name": sender_raw,
 			"title": title_id,
 			"profile_bg": int(message.get("profileBg", message.get("profile_bg", 0))),
+			"avatar_frame": str(message.get("avatarFrame","default")),
 			"profile_bg_skin": str(message.get("profileBgSkinId", message.get("profile_bg_skin", "default"))),
 			"level": int(message.get("level", 1)),
 			"exp": int(message.get("exp", 0)),
@@ -298,7 +300,7 @@ func _render_messages() -> void:
 		var meta_idx = _meta_cache.size()
 		_meta_cache.append(player_meta)
 		var safe_sender := sender_disp.replace("[", "[lb]")
-		var safe_title := title_id.replace("[", "[lb]")
+		var safe_title := AuthManager.title_name(title_id).replace("[", "[lb]")
 		# Tên người chơi có link để click xem hồ sơ
 		messages_view.append_text("[url=%d][color=#fadb72]%s[/color][/url]" % [meta_idx, safe_sender])
 		# Danh hiệu bên cạnh tên (ví dụ: ADMIN 7 sắc cầu vồng nhấp nháy neon)
@@ -333,6 +335,26 @@ func _on_error(received_channel: String, message: String) -> void:
 	_pending_text = ""
 	status_label.text = message
 	status_label.tooltip_text = message
+
+func _add_album_emotes(header: HBoxContainer) -> void:
+	var menu := MenuButton.new()
+	menu.name = "AlbumEmotes"
+	menu.text = "Biểu cảm"
+	for page in AuthManager.Albums.PAGES:
+		if AuthManager.album_claimed(page, "Bạc"):
+			menu.get_popup().add_item(AuthManager.Albums.PAGES[page].emote)
+	if menu.get_popup().item_count == 0:
+		menu.free()
+		return
+	header.add_child(menu)
+	menu.get_popup().index_pressed.connect(func(index: int):
+		var message := menu.get_popup().get_item_text(index)
+		if get_parent().get("is_network_mode") == false:
+			messages_view.add_text("Bạn · " + message + "\n")
+		elif _network_ready and not send_button.disabled:
+			input.text = message
+			_send_message()
+	)
 
 func _send_message() -> void:
 	if not _network_ready:

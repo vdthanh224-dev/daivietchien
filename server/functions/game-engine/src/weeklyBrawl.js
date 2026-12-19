@@ -73,6 +73,10 @@ export function prepareBrawlPlayers(state) {
 
 export function beginBrawlTurn(state) {
   if (state.mutatorId !== "LIEN_HOAN_NGU_HANH") return;
+  // The mutator defines two fresh chained players at the start of every turn.
+  // Clear the previous turn's marks first so chains cannot accumulate across
+  // turns when nobody triggers elemental damage.
+  for (const player of state.players) player.isChained = false;
   const living = state.players.filter(p => p.isAlive !== false && p.hp > 0);
   for (let i = 0; i < Math.min(2, living.length); i++) {
     const index = i + Math.floor(Math.random() * (living.length - i));

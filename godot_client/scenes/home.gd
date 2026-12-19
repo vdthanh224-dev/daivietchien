@@ -86,6 +86,7 @@ var hero_dialogue_bubble: PanelContainer = null
 var hero_dialogue_label: Label = null
 var _hero_dialogue_tween: Tween = null
 var _last_hero_quote_idx: int = -1
+var season_nav: Button
 var current_selected_mode: String = "2v2" # "2v2", "dynasty_5", "dynasty_8"
 var mode_selector_btn: Button = null
 var mode_drawer_panel: PanelContainer = null
@@ -187,10 +188,10 @@ func _ready() -> void:
 		var play_next := NetworkClient.queue_next_match
 		NetworkClient.return_battle_mode = ""
 		NetworkClient.queue_next_match = false
-		if returning_mode in ["2v2", "dynasty_5", "dynasty_8", "practice_2v2"]:
-			var titles := {"2v2": "Đấu Trường 2v2", "dynasty_5": "Vương Triều 5 người", "dynasty_8": "Vương Triều 8 người", "practice_2v2": "Đấu tập 2v2"}
+		if returning_mode in ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"]:
+			var titles := {"2v2": "Đấu Trường 2v2", "dynasty_5": "Vương Triều 5 người", "dynasty_8": "Vương Triều 8 người", "brawl_weekly":"Loạn Đấu Tuần","boss_coop":"Hộ Quốc Công Boss"}
 			_set_home_mode(returning_mode, titles[returning_mode] + " ▾")
-		if play_next and returning_mode in ["2v2", "dynasty_5", "dynasty_8"] and not NetworkClient.has_active_match():
+		if play_next and returning_mode in ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly","boss_coop"] and not NetworkClient.has_active_match():
 			_check_pending_exp_gain(_start_2v2_matchmaking.bind(returning_mode))
 		else:
 			_check_pending_exp_gain()
@@ -357,6 +358,14 @@ func _build_top_header() -> void:
 	var av_tex = load("res://assets/ui/ly_thuong_kiet.png")
 	if av_tex: _top_avatar_rect.texture = av_tex
 	avatar_frame.add_child(_top_avatar_rect)
+	var wave := TextureRect.new()
+	wave.name = "WaveFrame"
+	wave.texture = preload("res://assets/ui/avatar_frame_bach_dang.png")
+	wave.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wave.mouse_filter = MOUSE_FILTER_IGNORE
+	_top_avatar_rect.add_child(wave)
+	wave.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	wave.visible = AuthManager.equipped_avatar_frame == "avatar_frame_bach_dang"
 	p_hbox.add_child(avatar_frame)
 
 	# Name + Level & EXP VBox
@@ -636,7 +645,7 @@ func _build_hero_center_stage() -> void:
 	tap_btn.position = Vector2(95, 72)
 	tap_btn.size = Vector2(325, 420)
 	_style_transparent_button(tap_btn)
-	tap_btn.tooltip_text = "Chạm để xem thoại Danh Tướng"
+	tap_btn.accessibility_name = "Nghe thoại Danh Tướng"
 	tap_btn.pressed.connect(_trigger_hero_interaction)
 	stage.add_child(tap_btn)
 
@@ -701,9 +710,13 @@ func _build_left_character_column() -> void:
 	_checkin_nav_btn.add_child(ci_dot)
 	left_box.add_child(_checkin_nav_btn)
 
-	left_box.add_child(_make_neon_left_button("TẬP HUẤN", "res://assets/ui/icons/icon_quests.svg", Color(0.72, 0.56, 1.0, 0.90), _start_mode_practice))
 	_custom_room_nav_btn = _make_neon_left_button("PHÒNG ĐẤU", "res://assets/ui/icons/icon_match.svg", Color(1.0, 0.45, 0.78, 0.92), _open_custom_room_hub_modal)
 	left_box.add_child(_custom_room_nav_btn)
+	season_nav = _make_neon_left_button("CHIẾU CHỈ MÙA", "res://assets/ui/icons/icon_event.svg", Color("#efc77f"), _open_season)
+	var season_dot := ci_dot.duplicate() as PanelContainer
+	season_dot.name = "RewardDot"
+	season_nav.add_child(season_dot)
+	left_box.add_child(season_nav)
 
 func _refresh_left_character_cards() -> void:
 	pass
@@ -753,6 +766,7 @@ func _select_hero_by_id(hero_id: int) -> void:
 		hero_sprite.texture = hero_tex
 
 	if is_instance_valid(_top_avatar_rect):
+		_top_avatar_rect.get_node("WaveFrame").visible = AuthManager.equipped_avatar_frame == "avatar_frame_bach_dang"
 		if hero_tex:
 			_top_avatar_rect.texture = hero_tex
 		else:
@@ -1036,7 +1050,7 @@ func _build_right_action_deck() -> void:
 
 	# 3. Popover Mode Drawer (Added AFTER grid with z_index=50 so it is NEVER covered)
 	mode_drawer_panel = PanelContainer.new()
-	mode_drawer_panel.custom_minimum_size = Vector2(324, 256)
+	mode_drawer_panel.custom_minimum_size = Vector2(324, 296)
 	mode_drawer_panel.position = Vector2(936, 194)
 	mode_drawer_panel.visible = false
 	mode_drawer_panel.z_index = 50
@@ -1072,17 +1086,22 @@ func _build_right_action_deck() -> void:
 	md_vbox.add_child(md_hdr)
 
 	var modes_list = [
-		{"id": "2v2", "icon": "⚔️", "title": "Đấu Trường 2v2", "sub": "Xếp Hạng (Người Chơi)"},
-		{"id": "dynasty_5", "icon": "👑", "title": "Vương Triều 5 người", "sub": "Vương Triều"},
-		{"id": "dynasty_8", "icon": "👑", "title": "Vương Triều 8 người", "sub": "Vương Triều"},
-		{"id": "practice_2v2", "icon": "⚔", "title": "Đấu tập 2v2", "sub": "Đấu với máy"},
-		{"id": "tutorial", "icon": "🎓", "title": "Tập Huấn Tân Thủ", "sub": "Hướng Dẫn Cơ Bản"}
+		{"id": "2v2", "icon": "⚔️", "tex": "icon_duel", "title": "Đấu Trường 2v2", "sub": "Xếp Hạng (Người Chơi)"},
+		{"id": "dynasty_5", "icon": "👑", "tex": "rank_emperor", "title": "Vương Triều 5 người", "sub": "Vương Triều"},
+		{"id": "dynasty_8", "icon": "👑", "tex": "rank_emperor", "title": "Vương Triều 8 người", "sub": "Vương Triều"},
+		{"id": "brawl_weekly", "icon": "⚑", "tex": AuthManager.Rewards.mutator_visuals(AuthManager.Season.weekly_mutator()).icon, "title": "Loạn Đấu Tuần", "sub": AuthManager.Season.MUTATORS[AuthManager.Season.weekly_mutator()][0]},
+		{"id":"boss_coop","icon":"⚔","tex":"icon_duel","title":"Hộ Quốc Công Boss","sub":"Ba tướng đồng minh"},
+		{"id": "tutorial", "icon": "🎓", "tex": "icon_treasure", "title": "Hướng Dẫn Tân Thủ", "sub": "Hướng Dẫn Cơ Bản"}
 	]
 
 	for m in modes_list:
 		var m_btn = Button.new()
-		m_btn.custom_minimum_size = Vector2(0, 30)
-		m_btn.text = "%s  %s — %s" % [m["icon"], m["title"], m["sub"]]
+		m_btn.custom_minimum_size = Vector2(0, 32)
+		m_btn.text = "%s — %s" % [m["title"], m["sub"]]
+		var mode_tex: Texture2D = AuthManager.Rewards.item_texture(str(m.get("tex", "")))
+		if mode_tex:
+			m_btn.icon = mode_tex
+			m_btn.expand_icon = true
 		m_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_style_secondary_mode_button(m_btn)
 		m_btn.add_theme_font_size_override("font_size", 11)
@@ -1095,6 +1114,7 @@ func _build_right_action_deck() -> void:
 			tutorial_mode_btn = m_btn
 		md_vbox.add_child(m_btn)
 
+	_progress_button(md_vbox, "Quân Đoàn", _guild_refresh)
 	var custom_room_shortcut = Button.new()
 	custom_room_shortcut.custom_minimum_size = Vector2(0, 30)
 	custom_room_shortcut.text = "🏰  Tạo / Vào Phòng Bằng ID (6 Chữ Số)"
@@ -1910,7 +1930,7 @@ func _style_transparent_button(btn: Button, keep_pointer_cursor: bool = true) ->
 	if UIScaleManager and UIScaleManager.has_method("style_transparent_button"):
 		return UIScaleManager.style_transparent_button(btn, keep_pointer_cursor)
 	btn.flat = true
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.focus_mode = Control.FOCUS_ALL
 	if keep_pointer_cursor:
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var empty_sb = StyleBoxEmpty.new()
@@ -1969,18 +1989,19 @@ func _select_mode(mode_id: String, icon_str: String, title_str: String) -> void:
 
 func _set_home_mode(mode_id: String, title_str: String) -> void:
 	current_selected_mode = mode_id
-	_battle_card_title_lbl.text = "Vào đấu tập" if mode_id == "practice_2v2" else ("Tập huấn" if mode_id == "tutorial" else "Tìm trận")
+	_battle_card_title_lbl.text = "Hướng dẫn" if mode_id == "tutorial" else "Tìm trận"
 	if is_instance_valid(mode_title_lbl):
 		mode_title_lbl.text = title_str
 	if is_instance_valid(mode_drawer_panel):
 		mode_drawer_panel.visible = false
 
 func _on_battle_cta_pressed() -> void:
-	if current_selected_mode == "practice_2v2":
-		_on_quest_practice_pressed()
-		return
 	AudioManager.play_slash()
 	match current_selected_mode:
+		"boss_coop":
+			_open_expedition()
+		"brawl_weekly":
+			_start_2v2_matchmaking("brawl_weekly")
 		"2v2":
 			_start_mode_2v2()
 		"dynasty_5":
@@ -1988,7 +2009,7 @@ func _on_battle_cta_pressed() -> void:
 		"dynasty_8":
 			_start_mode_dynasty()
 		"tutorial":
-			_start_mode_practice()
+			_start_mode_tutorial()
 		_:
 			_start_mode_2v2()
 
@@ -2552,56 +2573,11 @@ func _process(delta: float) -> void:
 		p.position = pos
 
 # --- Scene Navigation ---
-func _start_mode_practice() -> void:
-	if NetworkClient.has_active_match():
+func _start_mode_tutorial() -> void:
+	if NetworkClient and NetworkClient.has_active_match():
 		_check_active_match_reconnect()
 		return
-	var choices := VBoxContainer.new()
-	choices.add_theme_constant_override("separation", 8)
-	for entry in [["Cơ bản · Trảm và Đỡ", ""], ["Thử tầm đánh của Trảm", "range"], ["Mượn Gươm · chọn hai mục tiêu", "borrow"]]:
-		var button := Button.new()
-		button.text = entry[0]
-		button.custom_minimum_size = Vector2(320, 46)
-		var lesson: String = entry[1]
-		button.pressed.connect(func():
-			if lesson.is_empty():
-				get_tree().change_scene_to_file("res://scenes/tutorial_battle.tscn")
-			else:
-				_start_mode_practice_2v2(lesson)
-		)
-		choices.add_child(button)
-	_show_modal("TẬP HUẤN", choices)
-
-func _start_mode_practice_2v2(lesson := "") -> void:
-	print("[Home] Khởi tạo Đấu Tập 2v2 Với Máy...")
-	if NetworkClient:
-		NetworkClient.pending_offline_practice = true
-		NetworkClient.practice_lesson = lesson
-		NetworkClient.active_mode_id = "practice_2v2"
-		NetworkClient.my_seat = 1
-		NetworkClient.clear_active_match()
-		NetworkClient.room_id = ""
-	if AppwriteMatchmaking:
-		AppwriteMatchmaking.current_room = {}
-		var my_name := AuthManager.current_user_name if (AuthManager and not AuthManager.current_user_name.is_empty()) else "Bạn"
-		var my_uid := AuthManager.current_user_id if AuthManager else "local_player"
-		var pool: Array = []
-		if HeroDatabase:
-			pool = HeroDatabase.get_all_heroes()
-		var enemy_ids: Array[int] = [1, 3, 2]
-		var picked_enemies: Array[int] = []
-		for h in pool:
-			if h is Dictionary and int(h.get("id", 0)) != _active_hero_id and picked_enemies.size() < 3:
-				picked_enemies.append(int(h.get("id", 1)))
-		for idx in range(picked_enemies.size(), 3):
-			picked_enemies.append(enemy_ids[idx])
-		AppwriteMatchmaking.draft_slots = [
-			{"seatNumber": 1, "seat": 1, "userId": my_uid, "userName": my_name, "isPlayer": true, "isAI": false, "isDragon": true, "heroId": _active_hero_id if lesson.is_empty() else 47},
-			{"seatNumber": 2, "seat": 2, "userId": "bot_2", "userName": "Quân Địch 1", "isPlayer": false, "isAI": true, "isDragon": false, "heroId": picked_enemies[0]},
-			{"seatNumber": 3, "seat": 3, "userId": "bot_3", "userName": "Đồng Đội AI", "isPlayer": false, "isAI": true, "isDragon": true, "heroId": picked_enemies[1]},
-			{"seatNumber": 4, "seat": 4, "userId": "bot_4", "userName": "Quân Địch 2", "isPlayer": false, "isAI": true, "isDragon": false, "heroId": picked_enemies[2]}
-		]
-	get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
+	get_tree().change_scene_to_file("res://scenes/tutorial_battle.tscn")
 
 func _start_mode_dynasty() -> void:
 	_start_2v2_matchmaking(current_selected_mode)
@@ -2737,10 +2713,7 @@ func _show_modal(title_text: String, content_node: Node) -> void:
 		modal_overlay.visible = true
 	_sync_overlay_order()
 	if is_instance_valid(modal_panel):
-		if title_text == "TẬP HUẤN":
-			modal_panel.custom_minimum_size = Vector2(460, 310)
-			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		elif title_text.begins_with("⚔️ TÌM TRẬN") or title_text == "TRẬN ĐẤU ĐANG DIỄN RA":
+		if title_text.begins_with("⚔️ TÌM TRẬN") or title_text == "TRẬN ĐẤU ĐANG DIỄN RA":
 			modal_panel.custom_minimum_size = Vector2(580, 310)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2769,6 +2742,9 @@ func _show_modal(title_text: String, content_node: Node) -> void:
 			modal_panel.custom_minimum_size = Vector2(880, 560)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		elif title_text in ["CHIẾU CHỈ THIÊN HẠ","HỘ QUỐC CÔNG BOSS","QUÂN ĐOÀN"]:
+			modal_panel.custom_minimum_size = Vector2(1060, 635) if UIScaleManager.is_mobile_mode() else Vector2(840, 570)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		elif title_text == "QUÂN LỆNH TRIỀU ĐÌNH":
 			modal_panel.custom_minimum_size = Vector2(880, 560)
 			if is_instance_valid(modal_scroll):
@@ -2835,7 +2811,7 @@ func _build_reconnect_prompt_content(match_data: Dictionary) -> Control:
 	var r_id = str(match_data.get("roomId", ""))
 	var seat = int(match_data.get("seat", 1))
 	var mode_id = str(match_data.get("modeId", "2v2"))
-	var mode_name = "Đấu Trường 2v2" if mode_id == "2v2" else ("Vương Triều 5 Người" if mode_id == "dynasty_5" else ("Vương Triều 8 Người" if mode_id == "dynasty_8" else mode_id))
+	var mode_name = "Loạn Đấu Tuần" if mode_id == "brawl_weekly" else "Đấu Trường 2v2" if mode_id == "2v2" else ("Vương Triều 5 Người" if mode_id == "dynasty_5" else ("Vương Triều 8 Người" if mode_id == "dynasty_8" else mode_id))
 
 	var icon_lbl = Label.new()
 	icon_lbl.text = "⚡ ⚔️ 🤖"
@@ -2907,6 +2883,10 @@ func _rejoin_active_match(match_data: Dictionary) -> void:
 	var seat = int(match_data.get("seat", 1))
 	var mode_id = str(match_data.get("modeId", "2v2"))
 	var draft_slots = match_data.get("draftSlots", [])
+	var resume_draft := str(match_data.get("phase", "")) == "draft"
+	if not match_data.has("phase") and draft_slots is Array and not draft_slots.is_empty():
+		# Older draft saves contain lobby seats. Battle saves contain chosenHero.
+		resume_draft = draft_slots.all(func(s): return s is Dictionary and not s.has("chosenHero"))
 	if NetworkClient:
 		NetworkClient.pending_draft_opening = false
 		NetworkClient.room_id = r_id
@@ -2920,6 +2900,17 @@ func _rejoin_active_match(match_data: Dictionary) -> void:
 		}
 		if draft_slots is Array and not draft_slots.is_empty():
 			AppwriteMatchmaking.draft_slots = draft_slots
+		if resume_draft:
+			AppwriteMatchmaking.current_room["slots"] = draft_slots
+			AppwriteMatchmaking.current_room["status"] = "STARTED"
+			for s in draft_slots:
+				if int(s.get("seatNumber", 0)) == seat:
+					AppwriteMatchmaking.my_session_user_id = str(s.get("userId", ""))
+					AppwriteMatchmaking.my_session_user_name = str(s.get("userName", ""))
+					break
+	if resume_draft:
+		get_tree().change_scene_to_file("res://scenes/hero_select.tscn")
+		return
 	get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
 
 # --- EXP Animation & Level Up System ---
@@ -3457,7 +3448,7 @@ func _show_hero_upgrade_toast(hero_name: String) -> void:
 	toast.add_theme_stylebox_override("panel", st)
 
 	var lbl = Label.new()
-	lbl.text = "✨ ĐỘT PHÁ THÀNH CÔNG! %s ĐẠT LEVEL 2 (+1 Máu hiện tại & +1 Máu tối đa)" % hero_name.to_upper()
+	lbl.text = "✨ ĐỘT PHÁ THÀNH CÔNG! %s ĐẠT LEVEL 2 (Lượt đầu: +1 lá rút · +1 giới hạn giữ bài)" % hero_name.to_upper()
 	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45, 1.0))
 	toast.add_child(lbl)
@@ -3629,6 +3620,14 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	var spacer = Control.new()
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	header_hbox.add_child(spacer)
+
+	var chronicle := Button.new()
+	chronicle.name = "Chronicle"
+	chronicle.text = "SỬ KÝ"
+	chronicle.custom_minimum_size = Vector2(95, 42)
+	_style_white_gold_button(chronicle, 6, 1)
+	chronicle.pressed.connect(_open_chronicle)
+	header_hbox.add_child(chronicle)
 
 	# Smart Search Panel in Gallery Header
 	var search_panel = PanelContainer.new()
@@ -3890,6 +3889,12 @@ void fragment() {
 		status_lbl.add_theme_font_size_override("font_size", 13)
 		status_chip.add_child(status_lbl)
 		portrait_stage.add_child(status_chip)
+		var reward_dot := _collection_label("●", 19, Color("#ff655d"))
+		reward_dot.name = "MasteryReady"
+		reward_dot.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+		reward_dot.offset_left = -23
+		reward_dot.tooltip_text = "Có thưởng Công Huân"
+		portrait_stage.add_child(reward_dot)
 
 		# Clickable Button overlay
 		var click_btn = Button.new()
@@ -3916,7 +3921,7 @@ void fragment() {
 			"img_node": img,
 			"background": card_bg,
 			"stats": stats_lbl,
-			"status": status_lbl,
+			"status": status_lbl, "reward_dot": reward_dot,
 			"name": hname,
 			"faction": faction,
 			"skills": skills_text,
@@ -3953,6 +3958,7 @@ void fragment() {
 			item.img_node.material = null if has_hero else gray_mat
 			item.background.material = item.img_node.material
 			var status: Label = item.status
+			item.reward_dot.visible = AuthManager.mastery_ready(int(item.id))
 			status.text = _hero_status(has_hero, int(state.level))
 			status.add_theme_color_override("font_color", Color("#ffe1a1") if has_hero else Color("#d3dce6"))
 			var eligible := status_index == 0 or (status_index == 1 and has_hero) or (status_index == 2 and bool(state.can_upgrade)) or (status_index == 3 and not has_hero)
@@ -4121,7 +4127,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	var tabs := HBoxContainer.new()
 	right_col.add_child(tabs)
 	var group := ButtonGroup.new()
-	for caption in ["Kỹ năng", "Ngoại trang", "Đột phá"]:
+	for caption in ["Kỹ năng", "Ngoại trang", "Đột phá", "Công Huân"]:
 		var tab := Button.new()
 		tab.text = caption
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -4164,6 +4170,20 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	upgrade_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	upgrade_vbox.add_theme_constant_override("separation", 8)
 	upgrade_scroll.add_child(upgrade_vbox)
+	var mastery_scroll := ScrollContainer.new()
+	mastery_scroll.name = "MasteryScroll"
+	mastery_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	info.add_child(mastery_scroll)
+	var mastery_box := VBoxContainer.new()
+	mastery_box.size_flags_horizontal = SIZE_EXPAND_FILL
+	mastery_box.add_theme_constant_override("separation", 7)
+	mastery_scroll.add_child(mastery_box)
+	var mastery_tab := tabs.get_child(3) as Button
+	var refresh_mastery := func():
+		mastery_tab.text = "● Công Huân" if AuthManager.mastery_ready(hid) else "Công Huân"
+		if mastery_scroll.visible: _fill_mastery(mastery_box, hid)
+	AuthManager.profile_updated.connect(refresh_mastery)
+	popup.tree_exiting.connect(func(): AuthManager.profile_updated.disconnect(refresh_mastery))
 	var strip_header := HBoxContainer.new()
 	right_col.add_child(strip_header)
 	var strip_title := _collection_label("Trang phục · %d" % hero_skins.size(), 17, Color("#efdaa7"))
@@ -4189,7 +4209,12 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		skin_info_scroll.visible = tab_name == "skins"
 		upgrade_scroll.visible = tab_name == "upgrade"
 		var active := tab_upgrade_btn if upgrade_scroll.visible else (tab_skins_btn if skin_info_scroll.visible else tab_skills_btn)
+		mastery_scroll.visible = tab_name == "mastery"
+		strip.visible = not mastery_scroll.visible
+		strip_header.visible = strip.visible
+		if mastery_scroll.visible: active = mastery_tab
 		active.button_pressed = true
+		refresh_mastery.call()
 	var refresh_upgrade_panel = func():
 		for child in upgrade_vbox.get_children():
 			child.queue_free()
@@ -4296,8 +4321,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		l2s.content_margin_bottom = 8
 		lv2_box.add_theme_stylebox_override("panel", l2s)
 		var l2_lbl = Label.new()
-		var lv2_hp_txt := "%d/%d" % [b_start + 1, b_max + 1] if b_start < b_max else "%d" % (b_max + 1)
-		l2_lbl.text = "★ LEVEL 2 (+1 Máu)\n🪷 Máu: %s (+1 Hiện tại & Tối đa)" % lv2_hp_txt
+		l2_lbl.text = "★ LEVEL 2\n🎴 Lượt đầu: rút thêm 1 lá · giữ thêm 1 lá"
 		l2_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l2_lbl.add_theme_font_size_override("font_size", 12)
 		l2_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48, 1.0))
@@ -4391,32 +4415,18 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			rc_v.add_child(up_btn)
 		else:
 			var maxed_note = Label.new()
-			maxed_note.text = "✨ Danh tướng đã vĩnh viễn nhận +1 Máu hiện tại và +1 Máu tối đa khi ra trận ở mọi chế độ!"
+			maxed_note.text = "✨ Level 2: ở lượt đầu rút thêm 1 lá và tăng giới hạn giữ bài thêm 1."
 			maxed_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			maxed_note.add_theme_font_size_override("font_size", 12)
 			maxed_note.add_theme_color_override("font_color", Color(0.70, 0.96, 0.80, 1.0))
 			rc_v.add_child(maxed_note)
-
-		var req_tkt_sh: int = AuthManager.SHARDS_TO_HERO_TICKET if AuthManager else 30
-		if cur_sh >= req_tkt_sh and AuthManager:
-			var ex_tkt_btn = Button.new()
-			ex_tkt_btn.custom_minimum_size = Vector2(0, 34)
-			ex_tkt_btn.text = "📜 Quy đổi %d Mảnh dư → 1 Vé Hiệu Triệu (Hiện có %d mảnh)" % [req_tkt_sh, cur_sh]
-			_style_white_gold_button(ex_tkt_btn, 6, 2, Vector2(0, 1))
-			ex_tkt_btn.pressed.connect(func():
-				var res := AuthManager.exchange_hero_shards_for_ticket(hid, 1)
-				if res.get("ok", false):
-					AudioManager.play_victory()
-					_refresh_user_profile_ui()
-					_refresh_inventory_content()
-			)
-			rc_v.add_child(ex_tkt_btn)
 
 	refresh_upgrade_panel.call()
 	switch_to_tab.call(initial_tab, false)
 	tab_skills_btn.pressed.connect(func(): switch_to_tab.call("skills"))
 	tab_skins_btn.pressed.connect(func(): switch_to_tab.call("skins"))
 	tab_upgrade_btn.pressed.connect(func(): switch_to_tab.call("upgrade"))
+	mastery_tab.pressed.connect(func(): switch_to_tab.call("mastery"))
 
 	var thumbnails := ButtonGroup.new()
 	var preview_skin := func(button: BaseButton):
@@ -4568,6 +4578,289 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 
 	popup.modulate.a = 0.0
 	popup.create_tween().tween_property(popup, "modulate:a", 1.0, 0.14)
+
+func _progress_button(parent: Control, caption: String, action: Callable, enabled := true) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size.y = 56 if UIScaleManager.is_mobile_mode() else 42
+	button.disabled = not enabled
+	_style_white_gold_button(button, 6, 1)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _make_row_card(border_col := Color("#4c4232"), bg_col := Color(0.08, 0.07, 0.13, 0.92), pad := 10) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = SIZE_EXPAND_FILL
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg_col
+	st.border_color = border_col
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(pad)
+	card.add_theme_stylebox_override("panel", st)
+	return card
+
+func _make_mini_frame_icon(hid: int, is_gold: bool) -> Control:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(28, 28)
+	box.size_flags_vertical = SIZE_SHRINK_CENTER
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#eeba4b26") if is_gold else Color(0.08, 0.14, 0.16, 0.95)
+	st.border_color = Color("#ffd477") if is_gold else Color("#a3e6dc")
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(5)
+	st.set_content_margin_all(2)
+	box.add_theme_stylebox_override("panel", st)
+	var hero := HeroDatabase.get_hero(hid)
+	var tex := HeroDatabase.get_avatar_texture(str(hero.get("avatarPath", "")), hid)
+	if tex:
+		var av := TextureRect.new()
+		av.texture = tex
+		av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		av.set_anchors_preset(PRESET_FULL_RECT)
+		box.add_child(av)
+	return box
+
+func _make_mastery_reward_icon(hid: int, reward_tier: int) -> Control:
+	var db = AuthManager.Rewards
+	match reward_tier:
+		2:
+			return _make_mini_frame_icon(hid, false)
+		3:
+			return db.make_item_icon("earn_bounty", 28)
+		4:
+			return db.make_item_icon("silver", 26)
+		5:
+			return _make_mini_frame_icon(hid, false)
+		6:
+			return db.make_item_icon("silver", 26) if AuthManager.is_hero_level2(hid) else _make_mini_frame_icon(hid, false)
+		7:
+			return db.make_item_icon("skin_ticket", 28)
+		8:
+			return _make_mini_frame_icon(hid, true)
+		9:
+			return db.make_item_icon("ngoc_ty", 28)
+		10:
+			return db.make_item_icon("rank_emperor", 28)
+	return null
+
+func _build_mastery_earn_guide() -> Control:
+	var card := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.06, 0.12, 0.92)
+	st.border_color = Color("#876b39")
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(9)
+	card.add_theme_stylebox_override("panel", st)
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 6)
+	card.add_child(wrap)
+	var hdr := HBoxContainer.new()
+	wrap.add_child(hdr)
+	var title := _collection_label("Cách kiếm Công Huân  ·  tối đa +65 / trận", 13, Color("#ffd988"))
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	hdr.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 6)
+	wrap.add_child(grid)
+	var db = AuthManager.Rewards
+	for item in [
+		["earn_battle", "Đấu +15 · Thắng +20", "Mọi chế độ đấu người"],
+		["earn_damage", "Gây ≥ 4 sát thương", "+10 XP"],
+		["earn_kill", "Hạ gục ≥ 1 tướng", "+10 XP"],
+		["earn_bounty", "Xong Mật Lệnh trận", "+10 XP"],
+	]:
+		var cell := HBoxContainer.new()
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 7)
+		var icon: TextureRect = db.make_item_icon(item[0], 26)
+		if icon:
+			icon.size_flags_vertical = SIZE_SHRINK_CENTER
+			cell.add_child(icon)
+		var txt := VBoxContainer.new()
+		txt.size_flags_horizontal = SIZE_EXPAND_FILL
+		txt.add_theme_constant_override("separation", 0)
+		var l1 := _collection_label(item[1], 12, Color("#f2e4c8"))
+		var l2 := _collection_label(item[2], 12, Color("#9ee5c3"))
+		txt.add_child(l1)
+		txt.add_child(l2)
+		cell.add_child(txt)
+		grid.add_child(cell)
+	var note := _collection_label("Điều kiện: đánh ≥ 2 lá, gây ≥ 1 sát thương hoặc sống ≥ 2 lượt (không thoát giữa trận).", 11, Color("#a5a9b5"))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wrap.add_child(note)
+	return card
+
+func _fill_mastery(box: VBoxContainer, hid: int) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+	var xp := AuthManager.mastery_xp_for(hid)
+	var tier := AuthManager.Albums.tier(xp)
+	var next := int(AuthManager.Albums.XP[mini(9, tier)])
+	box.add_child(_collection_label("Bậc %d   ·   %d / %d Công Huân" % [tier, xp, next], 19, Color("#ffe1a1")))
+	box.add_child(_build_shard_progress_bar(xp, next, 10, false, tier == 10))
+	box.add_child(_build_mastery_earn_guide())
+	if AuthManager.mastery_shard_boxes > 0:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var chest_icon: TextureRect = AuthManager.Rewards.make_item_icon("shard_box", 28)
+		if chest_icon: row.add_child(chest_icon)
+		var pick := OptionButton.new()
+		for h in HeroDatabase.get_all_heroes(): pick.add_item(h.name, h.id)
+		pick.select(pick.get_item_index(hid))
+		pick.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(pick)
+		_progress_button(row, "Mở rương · 20 mảnh", func(): AuthManager.open_mastery_shard_box(pick.get_selected_id()))
+		box.add_child(row)
+	if AuthManager.mastery_claimed(hid, 4):
+		_progress_button(box, "▶ Nghe thoại · " + str(HeroDatabase.get_hero(hid).name), func():
+			AudioManager.play_lobby_quote(hid, randi_range(0, HeroDatabase.get_hero_quotes(hid).size() - 1))
+		)
+	for reward_tier in range(2, 11):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var icon := _make_mastery_reward_icon(hid, reward_tier)
+		if icon:
+			icon.size_flags_vertical = SIZE_SHRINK_CENTER
+			row.add_child(icon)
+		var claimed := AuthManager.mastery_claimed(hid, reward_tier)
+		var reward := str(AuthManager.Albums.REWARDS[reward_tier])
+		if reward_tier == 3: reward = HeroDatabase.mastery_title(hid)
+		var label := _collection_label("Bậc %d   ·   %s" % [reward_tier, reward], 15, Color("#f0dfc6") if reward_tier <= tier else Color("#b5b1ad"))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(label)
+		var status := "Đã nhận" if claimed else ("Nhận" if reward_tier <= tier else "%d XP" % AuthManager.Albums.XP[reward_tier - 1])
+		var claim := _progress_button(row, status, AuthManager.claim_hero_mastery_reward.bind(hid, reward_tier), not claimed and reward_tier <= tier)
+		claim.custom_minimum_size.x = 114
+		claim.name = "ClaimTier%d" % reward_tier
+		box.add_child(row)
+
+func _open_chronicle(page := "co_viet") -> void:
+	var db = AuthManager.Albums
+	var entry: Dictionary = db.PAGES[page]
+	var state := AuthManager.album_progress(page)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	var chapters := OptionButton.new()
+	chapters.name = "Chapters"
+	var keys: Array = db.PAGES.keys()
+	for key in keys: chapters.add_item(db.PAGES[key].title)
+	chapters.select(keys.find(page))
+	chapters.custom_minimum_size.y = 44
+	chapters.item_selected.connect(func(index: int): _open_chronicle(keys[index]))
+	if UIScaleManager.is_mobile_mode(): chapters.custom_minimum_size.y = 56
+	box.add_child(chapters)
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 14)
+	box.add_child(summary)
+	var back := TextureRect.new()
+	back.custom_minimum_size = Vector2(72, 100)
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	back.texture = db.card_back(page)
+	summary.add_child(back)
+	var heading := VBoxContainer.new()
+	heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	summary.add_child(heading)
+	heading.add_child(_collection_label(entry.title, 22, Color("#ffe2a2")))
+	heading.add_child(_collection_label("Sở hữu %d/%d   ·   Tinh thông %d/%d" % [state.owned, state.total, state.trained, state.needed], 16, Color("#d9c6a3")))
+	var reward_chips := [
+		[["silver", "1.000 Bạc"], ["hero_ticket", "1 Vé Tướng"]],
+		[["silver", "2.000 Bạc"], ["earn_bounty", "“%s”" % entry.emote]],
+		[["silver", "Lưng bài"], ["rank_emperor", entry.epic]]
+	]
+	var goals := ["Sở hữu %d tướng" % ceili(state.total * 0.6), "Sở hữu cả trang", "%d tướng Level 2 hoặc Công Huân 5" % state.needed]
+	var medal_icons := [AuthManager.Rewards.item_texture("hero_ticket"), AuthManager.Rewards.item_texture("earn_bounty"), db.card_back(page)]
+	for i in db.MEDALS.size():
+		var medal: String = db.MEDALS[i]
+		var card := _make_row_card(Color("#c49d56") if state[medal] else Color("#3c352c"))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
+		if medal_icons[i]:
+			var m_icon := TextureRect.new()
+			m_icon.texture = medal_icons[i]
+			m_icon.custom_minimum_size = Vector2(30, 30)
+			m_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			m_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			m_icon.size_flags_vertical = SIZE_SHRINK_CENTER
+			row.add_child(m_icon)
+		var info_col := VBoxContainer.new()
+		info_col.size_flags_horizontal = SIZE_EXPAND_FILL
+		info_col.add_theme_constant_override("separation", 3)
+		info_col.add_child(_collection_label("%s  ·  %s" % [medal, goals[i]], 15, Color("#efd6a4")))
+		var r_strip := HFlowContainer.new()
+		r_strip.add_theme_constant_override("h_separation", 12)
+		for idx_chip in reward_chips[i].size():
+			var chip_pair: Array = reward_chips[i][idx_chip]
+			if i == 2 and idx_chip == 0 and db.card_back(page):
+				var back_row := HBoxContainer.new()
+				back_row.add_theme_constant_override("separation", 5)
+				var b_rect := TextureRect.new()
+				b_rect.texture = db.card_back(page)
+				b_rect.custom_minimum_size = Vector2(18, 24)
+				b_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				b_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				back_row.add_child(b_rect)
+				back_row.add_child(_collection_label("Lưng bài", 13, Color("#a5e4d2")))
+				r_strip.add_child(back_row)
+			else:
+				r_strip.add_child(AuthManager.Rewards.make_reward_chip(str(chip_pair[0]), str(chip_pair[1]), 18, Color("#c7e7dc"), 13))
+		info_col.add_child(r_strip)
+		row.add_child(info_col)
+		var claimed := AuthManager.album_claimed(page, medal)
+		if claimed and medal == "Vàng":
+			_progress_button(row, "Tháo lưng bài" if AuthManager.equipped_card_back == "album_back_" + page else "Dùng lưng bài", func():
+				AuthManager.equip_album_back(page)
+				_open_chronicle(page)
+			)
+		else:
+			_progress_button(row, "Đã nhận" if claimed else ("Nhận thưởng" if state[medal] else "Chưa đạt"), func():
+				if AuthManager.claim_album_milestone(page, medal): _open_chronicle(page)
+			, not claimed and state[medal])
+		box.add_child(card)
+	box.add_child(HSeparator.new())
+	var roster := GridContainer.new()
+	roster.columns = 3
+	roster.add_theme_constant_override("h_separation", 10)
+	roster.add_theme_constant_override("v_separation", 6)
+	box.add_child(roster)
+	for hid in entry.hero_ids:
+		var hero := HeroDatabase.get_hero(hid)
+		var owns := HeroDatabase.is_hero_owned(hid)
+		var trained := owns and (AuthManager.is_hero_level2(hid) or AuthManager.Albums.tier(AuthManager.mastery_xp_for(hid)) >= 5)
+		var cell := HBoxContainer.new()
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 6)
+		var av_box := _make_mini_frame_icon(hid, trained)
+		if not owns:
+			av_box.modulate = Color(0.65, 0.65, 0.72, 0.45)
+		elif not trained:
+			var st := StyleBoxFlat.new()
+			st.bg_color = Color(0.08, 0.14, 0.16, 0.95)
+			st.border_color = Color("#58b69d")
+			st.set_border_width_all(1)
+			st.set_corner_radius_all(5)
+			st.set_content_margin_all(2)
+			av_box.add_theme_stylebox_override("panel", st)
+		cell.add_child(av_box)
+		var sign := " ★" if trained else ""
+		var label := _collection_label(str(hero.name) + sign, 14, Color("#efd88b") if trained else (Color("#a4dec9") if owns else Color("#8f95a3")))
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
+		cell.add_child(label)
+		roster.add_child(cell)
+	var inset := MarginContainer.new()
+	for edge in ["left", "right", "top", "bottom"]: inset.add_theme_constant_override("margin_" + edge, 14)
+	inset.add_child(box)
+	_show_modal("SỬ KÝ TRIỀU ĐẠI", inset)
 
 func _build_heroes_content() -> Control:
 	call_deferred("_show_fullscreen_heroes")
@@ -5749,7 +6042,7 @@ func _show_fullscreen_than_dien() -> void:
 	var silver_lv2_rule: int = AuthManager.UPGRADE_LV2_SILVER_COST if AuthManager else 50000
 	var shards_per_tkt_rule: int = AuthManager.SHARDS_TO_HERO_TICKET if AuthManager else 30
 	var r2 = Label.new()
-	r2.text = "• Khi quay trúng Danh Tướng đã sở hữu → Quy đổi +%d MẢNH TƯỚNG ĐÓ 🧩 (%d mảnh + %s Bạc nâng Level 2 +1 Máu hiện tại & tối đa; hoặc %d mảnh đổi 1 Vé)!" % [shards_per_dupe_rule, shards_lv2_rule, _format_number(silver_lv2_rule), shards_per_tkt_rule]
+	r2.text = "• Khi quay trúng Danh Tướng đã sở hữu → Quy đổi +%d MẢNH TƯỚNG ĐÓ 🧩 (%d mảnh + %s Bạc nâng Level 2: lượt đầu +1 lá rút và giới hạn giữ bài +1; hoặc %d mảnh đổi 1 Vé)!" % [shards_per_dupe_rule, shards_lv2_rule, _format_number(silver_lv2_rule), shards_per_tkt_rule]
 	r2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r2.add_theme_font_size_override("font_size", 11)
 	r2.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0, 1.0))
@@ -5794,16 +6087,16 @@ func _show_fullscreen_than_dien() -> void:
 	)
 	summon_hbox.add_child(btn_roll_1)
 
-	# Button Quay 5 Lần
-	var btn_roll_5 = Button.new()
-	btn_roll_5.custom_minimum_size = Vector2(280, 56)
-	btn_roll_5.text = "🌟 HIỆU TRIỆU 5 LẦN\n(Tiêu hao: 5 Vé Quay)"
-	_style_than_dien_summon_5_btn(btn_roll_5)
-	btn_roll_5.pressed.connect(func():
+	# Button Quay 10 Lần
+	var btn_roll_10 = Button.new()
+	btn_roll_10.custom_minimum_size = Vector2(280, 56)
+	btn_roll_10.text = "🌟 HIỆU TRIỆU 10 LẦN\n(Tiêu hao: 10 Vé Quay)"
+	_style_than_dien_summon_5_btn(btn_roll_10)
+	btn_roll_10.pressed.connect(func():
 		AudioManager.play_card_select()
-		_execute_gacha_summon(5)
+		_execute_gacha_summon(10)
 	)
-	summon_hbox.add_child(btn_roll_5)
+	summon_hbox.add_child(btn_roll_10)
 
 	var shards_per_dupe_note: int = AuthManager.SHARDS_PER_DUPLICATE_HERO if AuthManager else 10
 	var note_lbl = Label.new()
@@ -5814,7 +6107,7 @@ func _show_fullscreen_than_dien() -> void:
 	bottom_vbox.add_child(note_lbl)
 
 func _execute_gacha_summon(count: int, from_inventory := false) -> void:
-	if not AuthManager or count not in [1, 5]:
+	if not AuthManager or count not in [1, 10]:
 		return
 
 	if not AuthManager.consume_hero_tickets(count):
@@ -5867,7 +6160,7 @@ func _execute_gacha_summon(count: int, from_inventory := false) -> void:
 
 	_play_gacha_reveal_animation(results, count, from_inventory)
 
-func _build_gacha_card(res: Dictionary, is_small: bool) -> Control:
+func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false) -> Control:
 	var hero: Dictionary = res.get("hero", {})
 	var is_new: bool = res.get("is_new", false)
 	var shards_gain: int = int(res.get("shards_gain", 0))
@@ -5875,7 +6168,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool) -> Control:
 	var hero_name: String = str(res.get("hero_name", hero.get("name", "Danh Tướng")))
 
 	var card = PanelContainer.new()
-	var card_size = Vector2(215, 412) if is_small else Vector2(340, 540)
+	var card_size = Vector2(210, 232) if is_compact_ten else (Vector2(215, 412) if is_small else Vector2(340, 540))
 	card.custom_minimum_size = card_size
 	card.pivot_offset = card_size / 2.0
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -5950,7 +6243,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool) -> Control:
 
 	# 2. Hero Avatar Portrait
 	var avatar_wrap = Control.new()
-	avatar_wrap.custom_minimum_size = Vector2(0, 170 if is_small else 240)
+	avatar_wrap.custom_minimum_size = Vector2(0, 82 if is_compact_ten else (170 if is_small else 240))
 	avatar_wrap.size_flags_vertical = SIZE_EXPAND_FILL
 
 	var tex_rect = TextureRect.new()
@@ -6056,6 +6349,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool) -> Control:
 	# 5. Button Xem Kỹ Năng
 	var btn_view_skill = Button.new()
 	btn_view_skill.text = "🔍 Xem Kỹ Năng"
+	btn_view_skill.visible = not is_compact_ten
 	btn_view_skill.custom_minimum_size = Vector2(0, 26 if is_small else 32)
 	btn_view_skill.add_theme_font_size_override("font_size", 10 if is_small else 12)
 	btn_view_skill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -6168,14 +6462,32 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	sub_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	main_vbox.add_child(sub_lbl)
 
-	# Cards Center Container
-	var cards_center = HBoxContainer.new()
-	cards_center.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards_center.add_theme_constant_override("separation", 14)
-	main_vbox.add_child(cards_center)
+	# Cards Center Container (single row up to 5 cards, 2x5 grid for 10x summon)
+	var use_ten_grid := results.size() > 5
+	var cards_wrap: Control
+	var row_boxes: Array[HBoxContainer] = []
+	if use_ten_grid:
+		var grid_rows := VBoxContainer.new()
+		grid_rows.alignment = BoxContainer.ALIGNMENT_CENTER
+		grid_rows.add_theme_constant_override("separation", 10)
+		for _r in range(ceili(float(results.size()) / 5.0)):
+			var row_box := HBoxContainer.new()
+			row_box.alignment = BoxContainer.ALIGNMENT_CENTER
+			row_box.add_theme_constant_override("separation", 12)
+			grid_rows.add_child(row_box)
+			row_boxes.append(row_box)
+		cards_wrap = grid_rows
+	else:
+		var row_box := HBoxContainer.new()
+		row_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_box.add_theme_constant_override("separation", 14)
+		row_boxes.append(row_box)
+		cards_wrap = row_box
+	main_vbox.add_child(cards_wrap)
 
 	var is_single = (count == 1)
 	var reveals: Array[Tween] = []
+	var card_nodes: Array[Control] = []
 	var skip := Button.new()
 	skip.text = "Hiện tất cả"
 	skip.visible = not is_single and not AudioManager.reduced_motion
@@ -6184,7 +6496,7 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	skip.pressed.connect(func():
 		for tw in reveals:
 			tw.kill()
-		for card in cards_center.get_children():
+		for card in card_nodes:
 			card.scale = Vector2.ONE
 			card.modulate.a = 1.0
 		skip.hide()
@@ -6192,14 +6504,15 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 
 	for i in range(results.size()):
 		var res_item = results[i]
-		var card_ctrl = _build_gacha_card(res_item, not is_single)
-		cards_center.add_child(card_ctrl)
+		var card_ctrl = _build_gacha_card(res_item, not is_single, use_ten_grid)
+		row_boxes[i / 5].add_child(card_ctrl)
+		card_nodes.append(card_ctrl)
 		if AudioManager.reduced_motion:
 			continue
 		card_ctrl.scale = Vector2(0.9, 0.9)
 		card_ctrl.modulate.a = 0.0
 
-		var delay = i * 0.18 if not is_single else 0.05
+		var delay = (i * 0.10 if use_ten_grid else i * 0.18) if not is_single else 0.05
 		var card_tw = rev.create_tween()
 		reveals.append(card_tw)
 		card_tw.tween_interval(delay)
@@ -6241,16 +6554,16 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	)
 	btn_hbox.add_child(btn_again_1)
 
-	var btn_again_5 = Button.new()
-	btn_again_5.custom_minimum_size = Vector2(190, 44)
-	btn_again_5.text = "Quay Tiếp 5 Lần (5 Vé)"
-	btn_again_5.disabled = AuthManager.current_hero_tickets < 5
-	_style_white_gold_button(btn_again_5, 8, 3, Vector2(0, 2))
-	btn_again_5.pressed.connect(func():
+	var btn_again_10 = Button.new()
+	btn_again_10.custom_minimum_size = Vector2(210, 44)
+	btn_again_10.text = "Quay Tiếp 10 Lần (10 Vé)"
+	btn_again_10.disabled = AuthManager.current_hero_tickets < 10
+	_style_white_gold_button(btn_again_10, 8, 3, Vector2(0, 2))
+	btn_again_10.pressed.connect(func():
 		AudioManager.play_card_select()
-		_execute_gacha_summon(5, from_inventory)
+		_execute_gacha_summon(10, from_inventory)
 	)
-	btn_hbox.add_child(btn_again_5)
+	btn_hbox.add_child(btn_again_10)
 
 	var btn_close = Button.new()
 	btn_close.custom_minimum_size = Vector2(140, 44)
@@ -6324,33 +6637,39 @@ func _build_equipment_content() -> Control:
 	container.add_theme_constant_override("separation", 10)
 
 	var items = [
-		{"type": "Vũ Khí", "name": "Kiếm Thuận Thiên", "desc": "Tầm đánh +3. Khi Trảm trúng đích hồi phục 1 sinh mệnh."},
-		{"type": "Vũ Khí", "name": "Nỏ Thần Kim Quy", "desc": "Bỏ qua khoảng cách mục tiêu. Không giới hạn số lần dùng Trảm."},
-		{"type": "Phòng Cụ", "name": "Khiên Mây Bện", "desc": "Khi bị Trảm, phán xét lá trên cùng nếu chất ĐỎ tự động tính là ĐỠ."},
-		{"type": "Phòng Cụ", "name": "Áo Bào Hoàng Tộc", "desc": "Chặn tối đa 2 sát thương, rồi bị hủy."},
-		{"type": "Thú Cưỡi", "name": "Voi Chiến Đại Việt", "desc": "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."},
-		{"type": "Bảo Vật", "name": "Ngọc Tỷ Truyền Quốc", "desc": "Mỗi lượt cho phép rút thêm 1 lá bài cẩm nang hoàng triều."},
+		{"type": "Vũ Khí", "art": "card_weapon_thuan_thien", "name": "Kiếm Thuận Thiên", "desc": "Tầm đánh +3. Khi Trảm trúng đích hồi phục 1 sinh mệnh."},
+		{"type": "Vũ Khí", "art": "card_weapon_no_than", "name": "Nỏ Thần Kim Quy", "desc": "Bỏ qua khoảng cách mục tiêu. Không giới hạn số lần dùng Trảm."},
+		{"type": "Phòng Cụ", "art": "card_armor_khien_may", "name": "Khiên Mây Bện", "desc": "Khi bị Trảm/Mưa Tên, lật phán xét màu Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại."},
+		{"type": "Phòng Cụ", "art": "card_armor_ao_bao", "name": "Áo Bào Hoàng Tộc", "desc": "Chặn tối đa 2 sát thương, rồi bị hủy."},
+		{"type": "Thú Cưỡi", "art": "card_mount_voi_chien", "name": "Voi Chiến Đại Việt", "desc": "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."},
+		{"type": "Bảo Vật", "art": "ngoc_ty", "name": "Ngọc Tỷ Truyền Quốc", "desc": "Mỗi lượt cho phép rút thêm 1 lá bài cẩm nang hoàng triều."},
 	]
 
 	for it in items:
 		var panel = PanelContainer.new()
 		var ps = StyleBoxFlat.new()
 		ps.bg_color = Color(0.96, 0.95, 0.91, 1.0)
-		ps.border_width_left = 2
+		ps.border_width_left = 3
 		ps.border_color = COLOR_GOLD_PRIMARY
-		ps.corner_radius_top_left = 6
-		ps.corner_radius_bottom_left = 6
+		ps.set_corner_radius_all(6)
+		ps.set_content_margin_all(8)
 		ps.shadow_color = COLOR_SHADOW
 		ps.shadow_size = 4
 		ps.shadow_offset = Vector2(0, 2)
 		panel.add_theme_stylebox_override("panel", ps)
 
 		var row = HBoxContainer.new()
-		row.offset_left = 12
-		row.offset_right = -12
-		row.offset_top = 8
-		row.offset_bottom = -8
 		row.add_theme_constant_override("separation", 12)
+
+		var art_tex: Texture2D = AuthManager.Rewards.item_texture(str(it.get("art", "")))
+		if art_tex:
+			var art := TextureRect.new()
+			art.texture = art_tex
+			art.custom_minimum_size = Vector2(44, 54)
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.size_flags_vertical = SIZE_SHRINK_CENTER
+			row.add_child(art)
 
 		var badge = Label.new()
 		badge.text = "[%s]" % it["type"]
@@ -7186,17 +7505,369 @@ func _sort_leaderboard_players(players: Array, tab: int) -> void:
 
 
 
+func _append_season_reward_chips(parent: Control, rewards_db, reward: Dictionary) -> void:
+	if bool(reward.get("back", false)):
+		parent.add_child(rewards_db.make_reward_chip("season_back", "Lưng bài Chiếu Chỉ", 26, Color("#ffe39a"), 14))
+	elif bool(reward.get("skin", false)):
+		parent.add_child(rewards_db.make_reward_chip("season_kim_diem", "Kim Diễm", 30, Color("#ffe39a"), 14))
+		parent.add_child(preload("res://scripts/ui/title_badge.gd").new("season_title"))
+	elif reward.has("silver"):
+		parent.add_child(rewards_db.make_reward_chip("silver", "%s Bạc" % _format_number(int(reward.silver)), 22, Color("#ffe39a"), 14))
+	elif reward.has("hero_tickets"):
+		parent.add_child(rewards_db.make_reward_chip("hero_ticket", "%d Vé Quay Tướng" % int(reward.hero_tickets), 22, Color("#9ee8ff"), 14))
+	elif reward.has("skin_tickets"):
+		parent.add_child(rewards_db.make_reward_chip("skin_ticket", "%d Vé Skin Hoàng Gia" % int(reward.skin_tickets), 22, Color("#ffd1f7"), 14))
+	elif reward.has("shards"):
+		parent.add_child(rewards_db.make_reward_chip("shard_box", "%d Mảnh Tướng Tự Chọn" % int(reward.shards), 22, Color("#b9f2d8"), 14))
+	elif reward.get("materials") is Dictionary:
+		for mat in reward.materials:
+			var label: String = str(rewards_db.MATERIALS.get(mat, [mat])[0])
+			parent.add_child(rewards_db.make_reward_chip(str(mat), "%d %s" % [int(reward.materials[mat]), label], 22, Color("#e8d9bc"), 14))
+	else:
+		parent.add_child(_collection_label(str(reward.get("label", "")), 14, Color("#e5d7ba")))
+
+func _open_expedition(boss := "") -> void:
+	var db = AuthManager.Boss
+	if not db.BOSSES.has(boss): boss = db.active()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
+	var pick := OptionButton.new()
+	var ids: Array = db.BOSSES.keys()
+	for id in ids: pick.add_item(str(db.BOSSES[id][0]) + (" · Tuần này" if id == db.active() else ""))
+	pick.select(ids.find(boss))
+	pick.item_selected.connect(func(i): _open_expedition(ids[i]))
+	box.add_child(pick)
+	var info := _collection_label("%d máu · %s" % [db.BOSSES[boss][1],db.BOSSES[boss][2]],18,Color("#ffdfa1"))
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(info)
+	var actions := HBoxContainer.new()
+	box.add_child(actions)
+	_progress_button(actions,"Tìm đồng minh · " + str(db.BOSSES[db.active()][0]),_start_2v2_matchmaking.bind("boss_coop")).size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_child(_collection_label("Thánh Vật   %d/2     ·     %d điểm Công Boss" % [AuthManager.boss_loadout.size(),AuthManager.boss_points],17,Color.WHITE))
+	if AuthManager.boss_loadout.size() == 2:
+		box.add_child(_collection_label("Bỏ chọn một Thánh Vật để đổi.",15,Color("#dbc69f")))
+	for id in db.RELICS:
+		var row: Array = db.RELICS[id]
+		var picked := AuthManager.boss_loadout.has(id)
+		var unlocked := AuthManager.boss_points >= int(row[1])
+		var btn := _progress_button(box,("%s  " % ("✓" if picked else "+")) + str(row[0]) + (" · %d điểm" % row[1] if not unlocked else " · " + str(row[2])),func():
+			if AuthManager.boss_loadout.has(id): AuthManager.boss_loadout.erase(id)
+			elif AuthManager.boss_loadout.size() < 2: AuthManager.boss_loadout.append(id)
+			AuthManager.save_session()
+			AuthManager.save_profile_to_appwrite()
+			_open_expedition(boss)
+		,unlocked and (picked or AuthManager.boss_loadout.size()<2))
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_progress_button(box,"Bảng Công Boss",_guild_refresh.bind({"action":"ranking"}))
+	_progress_button(box,"Quân Đoàn",_guild_refresh)
+	_show_modal("HỘ QUỐC CÔNG BOSS",box)
+
+func _guild_refresh(input := {"action":"view"}) -> void:
+	var waiting := VBoxContainer.new()
+	waiting.add_child(_collection_label("Đang tải…",18,Color.WHITE))
+	_show_modal("QUÂN ĐOÀN",waiting)
+	var seq := _modal_open_seq
+	var data := await AuthManager.expedition_action(input)
+	if seq != _modal_open_seq or not modal_overlay.visible: return
+	_show_guild_data(data)
+
+func _show_guild_data(data: Dictionary) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
+	var guild = data.get("guild")
+	if data.has("error"):
+		box.add_child(_collection_label(str(data.error),18,Color("#ffb397")))
+		_progress_button(box,"Xem lại Quân Đoàn",_guild_refresh)
+	elif data.has("ranking"):
+		box.add_child(_collection_label("Bảng Công Boss",22,Color("#ffdc92")))
+		if data.ranking.is_empty(): box.add_child(_collection_label("Chưa có chiến công.",16,Color.WHITE))
+		for i in data.ranking.size():
+			box.add_child(_collection_label("%d.  %s   ·   %d điểm" % [i+1,data.ranking[i].name,data.ranking[i].points],17,Color.WHITE))
+	elif not guild is Dictionary:
+		var name_input := LineEdit.new()
+		name_input.placeholder_text = "Tên quân đoàn"
+		name_input.max_length = 40
+		box.add_child(name_input)
+		var tag_input := LineEdit.new()
+		tag_input.placeholder_text = "Thẻ quân đoàn · 3–4 chữ hoặc số"
+		tag_input.max_length = 4
+		box.add_child(tag_input)
+		_progress_button(box,"Lập quân đoàn",func(): _guild_refresh({"action":"create","name":name_input.text,"tag":tag_input.text}))
+		_progress_button(box,"Gia nhập theo thẻ",func(): _guild_refresh({"action":"join","guild":"g_"+tag_input.text.strip_edges().to_upper()}))
+	else:
+		box.add_child(_collection_label("[%s] %s   ·   %d điểm tuần" % [guild.tag,guild.name,guild.points],21,Color("#ffdc92")))
+		box.add_child(_collection_label("Cống hiến của bạn · %d" % data.points,16,Color.WHITE))
+		for tier in [1000,3000,6000,10000]:
+			var claimed := (data.claimed as Array).has(float(tier)) or (data.claimed as Array).has(tier)
+			_progress_button(box,"%d điểm · %d Bạc%s" % [tier,tier/2," · Đã nhận" if claimed else ""],_guild_refresh.bind({"action":"chest","tier":tier}),not claimed and data.points>0 and guild.points>=tier)
+		var heroes := OptionButton.new()
+		for hero in HeroDatabase.get_all_heroes(): heroes.add_item(str(hero.name),int(hero.id))
+		box.add_child(heroes)
+		if int(data.asked) > 0:
+			heroes.select(heroes.get_item_index(int(data.asked)))
+			heroes.disabled = true
+			box.add_child(_collection_label("Đã nhận %d/5 mảnh hôm nay" % int(data.received),17,Color("#ffdc92")))
+		else:
+			_progress_button(box,"Xin 5 mảnh tướng hôm nay",func(): _guild_refresh({"action":"request","hero":heroes.get_selected_id()}))
+		for member in data.members:
+			var title := "%s%s · %d cống hiến" % [member.name," · Đoàn trưởng" if member.role=="LEADER" else "",member.points]
+			box.add_child(_collection_label(title,16,Color.WHITE))
+			if int(member.hero)>0 and int(member.received)<5:
+				var hero: Dictionary = HeroDatabase.get_hero(int(member.hero))
+				_progress_button(box,"Tặng 1 mảnh %s · %d/5" % [hero.get("name",""),member.received],_guild_refresh.bind({"action":"donate","to":member.id,"hero":member.hero}),member.id!=AuthManager.current_user_id and AuthManager.get_hero_shards(int(member.hero))>0)
+		_progress_button(box,"Rời quân đoàn",func():
+			var confirm := ConfirmationDialog.new()
+			confirm.dialog_text = "Rời quân đoàn %s?" % guild.name
+			add_child(confirm)
+			confirm.confirmed.connect(func(): confirm.queue_free(); _guild_refresh({"action":"leave"}))
+			confirm.canceled.connect(confirm.queue_free)
+			confirm.popup_centered()
+		)
+	_progress_button(box,"Hộ Quốc Công Boss",_open_expedition)
+	for label in box.find_children("*","Label",true,false): label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for button in box.find_children("*","Button",true,false): button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_show_modal("QUÂN ĐOÀN",box)
+
+func _open_season(section := "season", page := 0) -> void:
+	AuthManager.ensure_season_data()
+	if is_instance_valid(modal_scroll): modal_scroll.scroll_vertical = 0
+	var data: Dictionary = AuthManager.season_pass_data
+	var level := AuthManager.season_level()
+	var db = AuthManager.Season
+	var rdb = AuthManager.Rewards
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	for entry in [["season","Chiếu Chỉ","season_back"], ["weekly","Nhiệm vụ tuần","nav_quests"], ["brawl","Loạn Đấu","icon_duel"]]:
+		var tab := _progress_button(tabs, entry[1], _open_season.bind(entry[0]))
+		tab.icon = rdb.item_texture(entry[2])
+		tab.expand_icon = true
+		tab.toggle_mode = true
+		tab.button_pressed = section == entry[0]
+		tab.add_theme_color_override("font_pressed_color", Color("#ffe09b"))
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_child(tabs)
+	if section == "season":
+		var banner := _make_row_card(Color("#c49d56"), Color(0.11, 0.08, 0.14, 0.94), 10)
+		var b_row := HBoxContainer.new()
+		b_row.add_theme_constant_override("separation", 12)
+		banner.add_child(b_row)
+		var s_art: TextureRect = rdb.make_item_icon("season_back", 42)
+		if s_art:
+			s_art.custom_minimum_size = Vector2(36, 48)
+			b_row.add_child(s_art)
+		var b_col := VBoxContainer.new()
+		b_col.size_flags_horizontal = SIZE_EXPAND_FILL
+		b_col.add_theme_constant_override("separation", 5)
+		var b_top := HBoxContainer.new()
+		b_top.add_theme_constant_override("separation", 10)
+		var hdr_lbl := _collection_label("Mùa %d  ·  Cấp %d / 40" % [data.seasonId, level], 19, Color("#efd69c"))
+		hdr_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+		b_top.add_child(hdr_lbl)
+		b_top.add_child(rdb.make_reward_chip("rank_noble", "Còn %d ngày" % db.days_left(), 18, Color("#b8e7d6"), 14))
+		b_col.add_child(b_top)
+		b_col.add_child(_collection_label("%d / 4.000 điểm  ·  100 điểm mỗi cấp" % int(data.seasonXp), 13, Color("#c5dcd8")))
+		b_col.add_child(_build_shard_progress_bar(int(data.seasonXp), 4000, 10, false))
+		b_row.add_child(b_col)
+		box.add_child(banner)
+
+		var pager := HBoxContainer.new()
+		_progress_button(pager, "‹ Trước", _open_season.bind("season", page - 1), page > 0)
+		var caption := _collection_label("Phần thưởng %d – %d" % [page * 10 + 1, (page + 1) * 10], 16, Color("#e4d6b9"))
+		caption.size_flags_horizontal = SIZE_EXPAND_FILL
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pager.add_child(caption)
+		_progress_button(pager, "Sau ›", _open_season.bind("season", page + 1), page < 3)
+		box.add_child(pager)
+		for tier in range(page * 10 + 1, page * 10 + 11):
+			var claimed: bool = data.claimedTiers.has(tier)
+			var ready: bool = not claimed and tier <= level
+			var border_c := Color("#d8af56") if ready else (Color("#40886d") if claimed else Color("#3c352c"))
+			var card := _make_row_card(border_c, Color(0.14, 0.11, 0.08, 0.94) if ready else Color(0.08, 0.07, 0.12, 0.90), 8)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			card.add_child(row)
+			var pill := _make_row_card(border_c, Color(0.22, 0.16, 0.07, 0.95) if ready else Color(0.11, 0.12, 0.17, 0.95), 5)
+			pill.size_flags_horizontal = 0
+			pill.custom_minimum_size = Vector2(68, 0)
+			var tier_lbl := _collection_label("Cấp %d" % tier, 13, Color("#ffe39a") if ready else (Color("#9de8cb") if claimed else Color("#aeb5c2")))
+			tier_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pill.add_child(tier_lbl)
+			row.add_child(pill)
+
+			var chips := HFlowContainer.new()
+			chips.size_flags_horizontal = SIZE_EXPAND_FILL
+			chips.add_theme_constant_override("h_separation", 12)
+			chips.add_theme_constant_override("v_separation", 4)
+			_append_season_reward_chips(chips, rdb, db.tier_reward(tier))
+			row.add_child(chips)
+
+			var button := _progress_button(row, "Đã nhận" if claimed else ("Nhận" if tier <= level else "%d điểm" % (tier * 100)), func():
+				if AuthManager.claim_season_tier(tier): _open_season("season", page)
+			, ready)
+			button.name = "SeasonTier%d" % tier
+			button.custom_minimum_size.x = 110
+			box.add_child(card)
+		if AuthManager.pending_season_shards > 0:
+			var shard_card := _make_row_card(Color("#c49d56"), Color(0.11, 0.10, 0.14, 0.94), 8)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			shard_card.add_child(row)
+			var s_icon := rdb.make_item_icon("shard_box", 28)
+			if s_icon: row.add_child(s_icon)
+			var choice := OptionButton.new()
+			for hero in HeroDatabase.get_all_heroes(): choice.add_item(hero.name, hero.id)
+			choice.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(choice)
+			_progress_button(row, "Nhận %d mảnh" % mini(5, AuthManager.pending_season_shards), func():
+				if AuthManager.claim_season_shards(choice.get_selected_id()): _open_season("season", page)
+			)
+			box.add_child(shard_card)
+		if AuthManager.season_cosmetics.has("season_back"):
+			var back_btn := _progress_button(box, "Tháo lưng bài mùa" if AuthManager.equipped_card_back == "season_back" else "Dùng lưng bài mùa", func():
+				AuthManager.equip_season_back()
+				_open_season("season", page)
+			)
+			back_btn.icon = rdb.item_texture("season_back")
+			back_btn.expand_icon = true
+		if AuthManager.season_cosmetics.has("season_kim_diem"):
+			var skin_btn := _progress_button(box, "Xem ngoại trang Kim Diễm", func():
+				_hide_modal_immediate()
+				_show_fullscreen_heroes()
+				_show_hero_detail_popup(HeroDatabase.get_hero(47), true, _fullscreen_heroes_panel, "skins")
+			)
+			skin_btn.icon = rdb.item_texture("season_kim_diem")
+			skin_btn.expand_icon = true
+		if AuthManager.season_cosmetics.has("season_title"):
+			var wearing := AuthManager.current_title == "season_title"
+			var title_btn := _progress_button(box, "Đang mang · Thiên Hạ Quy Tâm" if wearing else "Dùng danh hiệu Thiên Hạ Quy Tâm", func():
+				AuthManager.equip_title("season_title")
+				_open_season("season", page)
+			, not wearing)
+			title_btn.icon = rdb.item_texture("rank_emperor")
+			title_btn.expand_icon = true
+	elif section == "weekly":
+		var hdr := _make_row_card(Color("#8d7444"), Color(0.10, 0.08, 0.14, 0.92), 10)
+		var hdr_row := HBoxContainer.new()
+		hdr_row.add_theme_constant_override("separation", 10)
+		hdr.add_child(hdr_row)
+		var h_art := rdb.make_item_icon("season_back", 28)
+		if h_art: hdr_row.add_child(h_art)
+		hdr_row.add_child(_collection_label("Tuần bắt đầu %s  ·  Hoàn thành để nhận điểm Chiếu Chỉ" % AuthManager.weekly_quests_data.week, 15, Color("#eed49d")))
+		box.add_child(hdr)
+		for id in DailyQuestSystem.WEEKLY_QUEST_DEFS:
+			var def: Dictionary = DailyQuestSystem.WEEKLY_QUEST_DEFS[id]
+			var progress := int(AuthManager.weekly_quests_data.progress.get(id, 0))
+			var target := int(def.target)
+			var claimed: bool = AuthManager.weekly_quests_data.claimed.has(id)
+			var ready: bool = not claimed and progress >= target
+			var q_card := _make_row_card(Color("#d8af56") if ready else (Color("#40886d") if claimed else Color("#3c352c")), Color(0.09, 0.08, 0.13, 0.92), 10)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			q_card.add_child(row)
+			var q_icon := rdb.make_item_icon(rdb.quest_icon_id(id), 32)
+			if q_icon: row.add_child(q_icon)
+			var col := VBoxContainer.new()
+			col.size_flags_horizontal = SIZE_EXPAND_FILL
+			col.add_theme_constant_override("separation", 5)
+			col.add_child(_collection_label(str(def.name), 15, Color("#e6d8be")))
+			var p_row := HBoxContainer.new()
+			p_row.add_theme_constant_override("separation", 8)
+			var bar := _build_shard_progress_bar(progress, target, 10, false)
+			bar.size_flags_horizontal = SIZE_EXPAND_FILL
+			p_row.add_child(bar)
+			p_row.add_child(_collection_label("%d/%d" % [progress, target], 13, Color("#9fe8be") if progress >= target else Color("#b6c0cf")))
+			col.add_child(p_row)
+			row.add_child(col)
+			row.add_child(rdb.make_reward_chip("season_back", "+%d" % int(def.xp), 22, Color("#ffd988"), 14))
+			_progress_button(row, "Đã nhận" if claimed else ("Nhận" if ready else "Chưa đủ"), func():
+				if AuthManager.claim_weekly_quest(id): _open_season("weekly")
+			, ready)
+			box.add_child(q_card)
+	else:
+		var active: String = db.weekly_mutator()
+		var vis: Dictionary = rdb.mutator_visuals(active)
+		var rule_card := _make_row_card(Color("#d8af56"), Color(0.11, 0.08, 0.14, 0.94), 12)
+		var rule_row := HBoxContainer.new()
+		rule_row.add_theme_constant_override("separation", 14)
+		rule_card.add_child(rule_row)
+		var art_col := HBoxContainer.new()
+		art_col.add_theme_constant_override("separation", 6)
+		for cid in vis.get("cards", []):
+			var c_frame := _make_row_card(Color("#8b7040"), Color(0.06, 0.05, 0.10, 0.96), 4)
+			c_frame.size_flags_horizontal = 0
+			var c_img := rdb.make_item_icon(str(cid), 46)
+			if c_img:
+				c_img.custom_minimum_size = Vector2(44, 56)
+				c_frame.add_child(c_img)
+			art_col.add_child(c_frame)
+		rule_row.add_child(art_col)
+		var rule_col := VBoxContainer.new()
+		rule_col.size_flags_horizontal = SIZE_EXPAND_FILL
+		rule_col.add_theme_constant_override("separation", 6)
+		rule_col.add_child(_collection_label(str(db.MUTATORS[active][0]), 19, Color("#ffe39a")))
+		var chip_flow := HFlowContainer.new()
+		chip_flow.add_theme_constant_override("h_separation", 12)
+		chip_flow.add_theme_constant_override("v_separation", 4)
+		for chip_pair in vis.get("chips", []):
+			chip_flow.add_child(rdb.make_reward_chip(str(chip_pair[0]), str(chip_pair[1]), 20, Color("#bde8da"), 13))
+		rule_col.add_child(chip_flow)
+		var rule_desc := _collection_label(str(db.MUTATORS[active][1]), 12, Color("#cfc6b2"))
+		rule_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rule_col.add_child(rule_desc)
+		rule_row.add_child(rule_col)
+		box.add_child(rule_card)
+
+		var wins := int(AuthManager.weekly_brawl_progress.wins)
+		var win_row := HBoxContainer.new()
+		win_row.add_theme_constant_override("separation", 8)
+		win_row.add_child(rdb.make_reward_chip("badge_faction", "Tuần này đã thắng %d / 5 trận" % wins, 22, Color("#b7dfd2"), 15))
+		var win_bar := _build_shard_progress_bar(wins, 5, 10, false)
+		win_bar.size_flags_horizontal = SIZE_EXPAND_FILL
+		win_row.add_child(win_bar)
+		box.add_child(win_row)
+
+		var milestone_items := {
+			1: [["silver", "500 Bạc"], ["dong_do", "5 Đồng Đỏ"]],
+			3: [["hero_ticket", "1 Vé Tướng"], ["go_lim", "3 Gỗ Lim"], ["tram_huong", "3 Trầm Hương"]],
+			5: [["ngoc_ty", "1 Ngọc Tỷ"], ["shard_box", "5 Mảnh Tướng"]],
+		}
+		for target in [1,3,5]:
+			var claimed: bool = AuthManager.weekly_brawl_progress.claimed.has(target)
+			var ready: bool = not claimed and wins >= target
+			var m_card := _make_row_card(Color("#d8af56") if ready else (Color("#40886d") if claimed else Color("#3c352c")), Color(0.09, 0.08, 0.13, 0.92), 9)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			m_card.add_child(row)
+			row.add_child(rdb.make_reward_chip("rank_emperor" if target == 5 else "badge_faction", "%d thắng" % target, 24, Color("#ffe09b"), 14))
+			var rewards_flow := HFlowContainer.new()
+			rewards_flow.size_flags_horizontal = SIZE_EXPAND_FILL
+			rewards_flow.add_theme_constant_override("h_separation", 12)
+			for item_pair in milestone_items[target]:
+				rewards_flow.add_child(rdb.make_reward_chip(str(item_pair[0]), str(item_pair[1]), 22, Color("#ead9bc"), 13))
+			row.add_child(rewards_flow)
+			_progress_button(row, "Đã nhận" if claimed else ("Nhận" if ready else "Chưa đủ"), func():
+				if AuthManager.claim_brawl_milestone(target): _open_season("brawl")
+			, ready)
+			box.add_child(m_card)
+		var cta_row := HBoxContainer.new()
+		cta_row.add_theme_constant_override("separation", 10)
+		var find_btn := _progress_button(cta_row, "Tìm trận Loạn Đấu", _start_2v2_matchmaking.bind("brawl_weekly"))
+		find_btn.icon = rdb.item_texture("icon_duel")
+		find_btn.expand_icon = true
+		find_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+		box.add_child(cta_row)
+	var margin := MarginContainer.new()
+	for edge in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + edge, 14)
+	margin.add_child(box)
+	_show_modal("CHIẾU CHỈ THIÊN HẠ", margin)
+
 func _open_quests_modal() -> void:
 	if DailyQuestSystem and DailyQuestSystem.has_method("ensure_today_quests"):
 		DailyQuestSystem.ensure_today_quests()
 	_show_modal("QUÂN LỆNH TRIỀU ĐÌNH", _build_quests_content())
-
-func _on_quest_practice_pressed() -> void:
-	if NetworkClient.has_active_match():
-		_check_active_match_reconnect()
-		return
-	AudioManager.play_card_select()
-	_start_mode_practice_2v2()
 
 func _on_quest_ranked_pressed() -> void:
 	if NetworkClient.has_active_match():
@@ -7207,6 +7878,7 @@ func _on_quest_ranked_pressed() -> void:
 	_start_mode_2v2()
 
 func _update_quest_nav_indicator() -> void:
+	if is_instance_valid(season_nav): season_nav.get_node("RewardDot").visible = AuthManager.season_has_rewards()
 	if not is_instance_valid(quest_nav_btn):
 		return
 	var has_unclaimed: bool = false
@@ -7290,10 +7962,9 @@ func _build_quests_content(receipt := "") -> Control:
 	points_hbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	points_hbox.add_theme_constant_override("separation", 8)
 
-	var star_icon = Label.new()
-	star_icon.text = "🌟"
-	star_icon.add_theme_font_size_override("font_size", 18)
-	points_hbox.add_child(star_icon)
+	var star_icon = AuthManager.Rewards.make_item_icon("rank_emperor", 24)
+	if star_icon:
+		points_hbox.add_child(star_icon)
 
 	var pts_title = Label.new()
 	pts_title.text = "NĂNG ĐỘNG HÔM NAY:"
@@ -7460,6 +8131,12 @@ func _build_quests_content(receipt := "") -> Control:
 		badge.add_theme_color_override("font_color", COLOR_GOLD_PRIMARY if is_unlocked else (Color(0.5, 0.8, 0.5, 1.0) if is_claimed else COLOR_TEXT_MUTED))
 		mc_vbox.add_child(badge)
 
+		var chest_art: TextureRect = AuthManager.Rewards.make_item_icon("shard_box" if m_tickets > 0 else "icon_treasure", 30)
+		if chest_art:
+			chest_art.size_flags_horizontal = SIZE_SHRINK_CENTER
+			chest_art.modulate = Color(1, 1, 1, 0.55) if is_claimed else Color.WHITE
+			mc_vbox.add_child(chest_art)
+
 		# Nút mở rương
 		var c_btn = Button.new()
 		c_btn.custom_minimum_size = Vector2(0, 32)
@@ -7510,15 +8187,18 @@ func _build_quests_content(receipt := "") -> Control:
 		mc_vbox.add_child(c_btn)
 
 		# Phần thưởng
-		var rew_lbl = Label.new()
-		var rew_text = "🪙 %d Bạc" % [m_silver]
+		var rew_col = VBoxContainer.new()
+		rew_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		rew_col.add_theme_constant_override("separation", 2)
+		var rew_tint: Color = Color(1.0, 0.9, 0.6, 1.0) if is_unlocked else COLOR_TEXT_MUTED
+		var silver_chip: HBoxContainer = AuthManager.Rewards.make_reward_chip("silver", "%d Bạc" % m_silver, 16, rew_tint, 11)
+		silver_chip.alignment = BoxContainer.ALIGNMENT_CENTER
+		rew_col.add_child(silver_chip)
 		if m_tickets > 0:
-			rew_text += "\n📜 +%d Vé" % m_tickets
-		rew_lbl.text = rew_text
-		rew_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rew_lbl.add_theme_font_size_override("font_size", 11)
-		rew_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6, 1.0) if is_unlocked else COLOR_TEXT_MUTED)
-		mc_vbox.add_child(rew_lbl)
+			var ticket_chip: HBoxContainer = AuthManager.Rewards.make_reward_chip("hero_ticket", "+%d Vé" % m_tickets, 16, Color("#9ee8ff") if is_unlocked else COLOR_TEXT_MUTED, 11)
+			ticket_chip.alignment = BoxContainer.ALIGNMENT_CENTER
+			rew_col.add_child(ticket_chip)
+		mc_vbox.add_child(rew_col)
 
 		chests_hbox.add_child(m_card)
 
@@ -7532,11 +8212,17 @@ func _build_quests_content(receipt := "") -> Control:
 	# ==========================================
 	# 2. DANH SÁCH 7 NHIỆM VỤ NGÀY
 	# ==========================================
+	var list_hdr_row := HBoxContainer.new()
+	list_hdr_row.add_theme_constant_override("separation", 8)
+	var list_icon := AuthManager.Rewards.make_item_icon("earn_bounty", 22)
+	if list_icon:
+		list_hdr_row.add_child(list_icon)
 	var list_header = Label.new()
-	list_header.text = "📜 DANH SÁCH QUÂN LỆNH TRIỀU ĐÌNH"
+	list_header.text = "DANH SÁCH QUÂN LỆNH TRIỀU ĐÌNH"
 	list_header.add_theme_font_size_override("font_size", 14)
 	list_header.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-	container.add_child(list_header)
+	list_hdr_row.add_child(list_header)
+	container.add_child(list_hdr_row)
 
 	var quests_list = DailyQuestSystem.get_quests_list() if (DailyQuestSystem and DailyQuestSystem.has_method("get_quests_list")) else []
 	for q in quests_list:
@@ -7589,12 +8275,21 @@ func _build_quests_content(receipt := "") -> Control:
 		q_margin.add_child(row)
 
 		# Icon
-		var icon_lbl = Label.new()
-		icon_lbl.text = q_icon
-		icon_lbl.add_theme_font_size_override("font_size", 24)
-		icon_lbl.custom_minimum_size = Vector2(36, 0)
-		icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(icon_lbl)
+		var icon_frame := _make_row_card(Color("#6b5835"), Color(0.07, 0.06, 0.11, 0.96), 4)
+		icon_frame.size_flags_horizontal = 0
+		icon_frame.custom_minimum_size = Vector2(40, 40)
+		var q_art := AuthManager.Rewards.make_item_icon(AuthManager.Rewards.quest_icon_id(q_id), 30)
+		if q_art:
+			q_art.size_flags_horizontal = SIZE_SHRINK_CENTER
+			q_art.size_flags_vertical = SIZE_SHRINK_CENTER
+			icon_frame.add_child(q_art)
+		else:
+			var icon_lbl = Label.new()
+			icon_lbl.text = q_icon
+			icon_lbl.add_theme_font_size_override("font_size", 22)
+			icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			icon_frame.add_child(icon_lbl)
+		row.add_child(icon_frame)
 
 		# Name & Description
 		var text_vbox = VBoxContainer.new()
@@ -7615,13 +8310,10 @@ func _build_quests_content(receipt := "") -> Control:
 		row.add_child(text_vbox)
 
 		# Reward Points Badge
-		var rew_badge = Label.new()
-		rew_badge.text = "🌟 +%d Điểm" % q_pts
-		rew_badge.custom_minimum_size = Vector2(100, 0)
-		rew_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rew_badge.add_theme_font_size_override("font_size", 13)
-		rew_badge.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-		row.add_child(rew_badge)
+		var rew_chip: HBoxContainer = AuthManager.Rewards.make_reward_chip("rank_noble", "+%d Điểm" % q_pts, 18, COLOR_TEXT_GOLD, 13)
+		rew_chip.custom_minimum_size = Vector2(105, 0)
+		rew_chip.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(rew_chip)
 
 		# Progress Label
 		var prog_lbl = Label.new()
@@ -7672,11 +8364,10 @@ func _build_quests_content(receipt := "") -> Control:
 			)
 		else:
 			match q.get("nav_action", "none"):
-				"battle":
-					btn.text = "Vào đấu tập"
-					btn.pressed.connect(_on_quest_practice_pressed)
-				"ranked":
+				"battle", "ranked":
 					btn.text = "Tìm trận 2v2"
+					btn.icon = AuthManager.Rewards.item_texture("icon_duel")
+					btn.expand_icon = true
 					btn.pressed.connect(_on_quest_ranked_pressed)
 				_:
 					btn.visible = false
@@ -7695,6 +8386,136 @@ func _refresh_inventory_content() -> void:
 			for child in modal_content_container.get_children():
 				child.queue_free()
 			modal_content_container.add_child(_build_inventory_content())
+
+func _open_workshop(id := "shard_box", notice := "", choice := 0) -> void:
+	var db = AuthManager.Rewards
+	var recipe: Dictionary = db.RECIPES[id]
+	var box := VBoxContainer.new()
+	box.name = "Workshop"
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	box.add_child(grid)
+	for key in db.RECIPES:
+		var select := Button.new()
+		select.text = db.RECIPES[key].name
+		var btn_tex: Texture2D = db.item_texture(key)
+		if btn_tex:
+			select.icon = btn_tex
+			select.expand_icon = true
+			select.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		select.size_flags_horizontal = SIZE_EXPAND_FILL
+		select.custom_minimum_size.y = 44
+		select.toggle_mode = true
+		_style_white_gold_button(select, 6, 1)
+		select.add_theme_color_override("font_pressed_color",Color("#ffe3a8"))
+		select.button_pressed = key == id
+		select.pressed.connect(_open_workshop.bind(key))
+		grid.add_child(select)
+	box.add_child(HSeparator.new())
+	var detail_row := HBoxContainer.new()
+	detail_row.add_theme_constant_override("separation", 14)
+	box.add_child(detail_row)
+	var item_tex: Texture2D = db.item_texture(id)
+	if item_tex:
+		var preview_frame := PanelContainer.new()
+		preview_frame.custom_minimum_size = Vector2(92, 92)
+		preview_frame.size_flags_vertical = SIZE_SHRINK_CENTER
+		var pf_style := StyleBoxFlat.new()
+		pf_style.bg_color = Color(0.08, 0.06, 0.12, 0.95)
+		pf_style.border_color = Color("#d8b264")
+		pf_style.set_border_width_all(2)
+		pf_style.set_corner_radius_all(8)
+		pf_style.set_content_margin_all(4)
+		preview_frame.add_theme_stylebox_override("panel", pf_style)
+		var preview := TextureRect.new()
+		preview.texture = item_tex
+		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		preview.set_anchors_preset(PRESET_FULL_RECT)
+		preview_frame.add_child(preview)
+		detail_row.add_child(preview_frame)
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_horizontal = SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override("separation", 6)
+	detail_row.add_child(info_col)
+	var heading := Label.new()
+	heading.text = recipe.name
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color("#efd297"))
+	info_col.add_child(heading)
+	if id == "title_doc_chien":
+		info_col.add_child(preload("res://scripts/ui/title_badge.gd").new(id))
+	for mat in recipe.cost:
+		var have: int = AuthManager.get_material_count(mat)
+		var need: int = int(recipe.cost[mat])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var mat_icon: TextureRect = db.make_item_icon(mat, 24)
+		if mat_icon: row.add_child(mat_icon)
+		var mat_lbl := Label.new()
+		mat_lbl.text = "%s   %d / %d" % [db.MATERIALS[mat][0], have, need]
+		mat_lbl.add_theme_color_override("font_color", Color("#9fe8be") if have >= need else Color("#f0a388"))
+		row.add_child(mat_lbl)
+		info_col.add_child(row)
+	if recipe.has("silver"):
+		var s_need: int = int(recipe.silver)
+		var s_row := HBoxContainer.new()
+		s_row.add_theme_constant_override("separation", 8)
+		var s_icon: TextureRect = db.make_item_icon("silver", 24)
+		if s_icon: s_row.add_child(s_icon)
+		var s_lbl := Label.new()
+		s_lbl.text = "Bạc   %s / %s" % [_format_number(AuthManager.current_silver), _format_number(s_need)]
+		s_lbl.add_theme_color_override("font_color", Color("#9fe8be") if AuthManager.current_silver >= s_need else Color("#f0a388"))
+		s_row.add_child(s_lbl)
+		info_col.add_child(s_row)
+	if recipe.has("limit"):
+		var limit := Label.new()
+		limit.text = "Tuần này đã chế tác %d/%d · Làm mới thứ Hai" % [AuthManager.weekly_crafts(id),recipe.limit]
+		box.add_child(limit)
+	var picker: OptionButton
+	var params := {}
+	if id == "shard_box" or id == "dynasty_summon":
+		picker = OptionButton.new()
+		if id == "shard_box":
+			for hero in HeroDatabase.get_all_heroes(): picker.add_item(hero.name, hero.id)
+		else:
+			for era in db.ERAS: picker.add_item(era)
+		picker.select(clampi(choice, 0, picker.item_count-1))
+		picker.get_popup().max_size.y = maxi(180, int(get_viewport_rect().size.y * 0.6))
+		picker.custom_minimum_size.y = 42
+		var update_choice := func(index: int):
+			if id == "shard_box": params.hero_id = picker.get_item_id(index)
+			else: params.era = picker.get_item_text(index)
+		update_choice.call(picker.selected)
+		picker.item_selected.connect(update_choice)
+		box.add_child(picker)
+	var owned := AuthManager.unlocked_cosmetics.has(id)
+	var equipped := id in [AuthManager.equipped_card_back, AuthManager.equipped_avatar_frame, AuthManager.current_title]
+	var error := AuthManager.craft_error(id, params)
+	var action := Button.new()
+	action.name = "WorkshopAction"
+	_style_white_gold_button(action, 6, 2)
+	action.text = ("Tháo trang bị" if equipped else "Trang bị") if owned else "Chế tác"
+	action.disabled = not owned and not error.is_empty()
+	action.custom_minimum_size.y = 42
+	action.pressed.connect(func():
+		if owned:
+			AuthManager.set_workshop_cosmetic(id, not equipped)
+			_open_workshop(id, "Đã tháo trang bị." if equipped else "Đã trang bị.")
+		else:
+			var result := AuthManager.craft_recipe(id, params)
+			_open_workshop(id, result.message, picker.selected if is_instance_valid(picker) else 0)
+	)
+	box.add_child(action)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = notice if not notice.is_empty() else (error if not owned else "")
+	status.add_theme_color_override("font_color", Color("#dec798"))
+	box.add_child(status)
+	_show_modal("QUÂN XƯỞNG", box)
 
 func _build_inventory_content() -> Control:
 	var root = VBoxContainer.new()
@@ -7718,7 +8539,8 @@ func _build_inventory_content() -> Control:
 			"rarity": "legendary",
 			"rarity_name": "Hoàng Kim",
 			"rarity_color": Color(1.0, 0.82, 0.28, 1.0),
-			"icon": "📜",
+			"icon": "",
+			"texture": AuthManager.Rewards.item_texture("hero_ticket") if AuthManager else null,
 			"count": tickets,
 			"desc": "Lệnh bài triệu hồi truyền thừa từ Thần Điện cổ xưa. Dùng để chiêu mộ và triệu hồi các bậc Danh Tướng, Hào Kiệt Đại Việt vào trướng phủ bảo vệ giang sơn xã tắc.",
 			"usage_tip": "💡 Nhận qua: Hoàn thành Quân Lệnh Triều Đình, Lịch Điểm Danh Tháng, Trân Bảo Các."
@@ -7731,7 +8553,8 @@ func _build_inventory_content() -> Control:
 			"rarity": "epic",
 			"rarity_name": "Sử Thi",
 			"rarity_color": Color(0.85, 0.50, 0.95, 1.0),
-			"icon": "🎭",
+			"icon": "",
+			"texture": AuthManager.Rewards.item_texture("skin_ticket") if AuthManager else null,
 			"count": skin_tickets,
 			"desc": "Lệnh bài gấm hoa tôn vinh chiến tướng. Dùng để mở khóa và triệu hồi các trang phục đặc biệt, chiến giáp lộng lẫy và hiệu ứng chiến trận của các vị Danh Tướng.",
 			"usage_tip": "💡 Nhận qua: Trân Bảo Các, Quà Sự Kiện Đua Top, Thưởng Mùa Giải."
@@ -7744,7 +8567,8 @@ func _build_inventory_content() -> Control:
 			"rarity": "common",
 			"rarity_name": "Bạc",
 			"rarity_color": Color(0.85, 0.90, 0.98, 1.0),
-			"icon": "🪙",
+			"icon": "",
+			"texture": AuthManager.Rewards.item_texture("silver") if AuthManager else null,
 			"count": silver,
 			"desc": "Tiền tệ phổ biến lưu hành toàn cõi Đại Việt. Dùng để bổng lộc quân sĩ, mua vé triệu hồi danh tướng và trang phục tại Trân Bảo Các.",
 			"usage_tip": "💡 Nhận qua: Chiến thắng trận đấu 2v2, Lịch Điểm Danh Tháng, Thưởng Quân Lệnh, Giftcode."
@@ -7757,13 +8581,20 @@ func _build_inventory_content() -> Control:
 			"rarity": "mythic",
 			"rarity_name": "Kim Cương",
 			"rarity_color": Color(0.25, 0.85, 1.0, 1.0),
-			"icon": "💎",
+			"icon": "",
+			"texture": AuthManager.Rewards.item_texture("gold") if AuthManager else null,
 			"count": gold,
 			"desc": "Đá quý cao cấp và quý giá nhất Đại Việt. Dùng để quy đổi các bảo vật vô song, vé triệu hồi và đặc quyền tối thượng tại Trân Bảo Các.",
 			"usage_tip": "💡 Nhận qua: Sự kiện Đua Top 15 Ngày, Lịch Điểm Danh Tháng, Quà Tri Ân, Giftcode."
 		}
 	]
 
+	for mat in AuthManager.Rewards.MATERIALS:
+		var def: Array = AuthManager.Rewards.MATERIALS[mat]
+		all_items.append({"id":mat, "name":def[0],"category":4,"category_name":"Nguyên liệu Quân Xưởng",
+			"rarity":"material","rarity_name":def[1],"rarity_color":Color("#d4b878"),"icon":"",
+			"texture":AuthManager.Rewards.item_texture(mat),
+			"count":AuthManager.get_material_count(mat),"desc":"Nguyên liệu chế tác tại Quân Xưởng.","usage_tip":"Nhận từ Túi Quân Nhu sau mỗi trận đấu đủ cống hiến."})
 	# Bổ sung toàn bộ Mảnh Tướng đang sở hữu (mỗi tướng > 0 mảnh là 1 ô riêng trong Túi Đồ)
 	var shards_map: Dictionary = AuthManager.hero_shards if AuthManager else {}
 	var shard_ids: Array[int] = []
@@ -7806,11 +8637,11 @@ func _build_inventory_content() -> Control:
 			"icon": "🧩",
 			"texture": sh_tex,
 			"count": sh_count,
-			"desc": "Mảnh tướng riêng của %s (%s). Đủ %d mảnh và %s Bạc để đột phá lên Level 2 (+1 Máu hiện tại & +1 Máu tối đa vĩnh viễn)." % [sh_name, sh_faction, shards_lv2_req, _format_number(silver_lv2_req)],
+			"desc": "Mảnh tướng riêng của %s (%s). Đủ %d mảnh và %s Bạc để đột phá lên Level 2 (lượt đầu rút thêm 1 lá và giới hạn giữ bài +1)." % [sh_name, sh_faction, shards_lv2_req, _format_number(silver_lv2_req)],
 			"usage_tip": "💡 Cũng có thể quy đổi %d Mảnh = 1 Vé Hiệu Triệu 📜 tại bên dưới." % shards_per_ticket
 		})
 
-	if _inventory_current_tab > 3:
+	if _inventory_current_tab > 4:
 		_inventory_current_tab = 0
 
 	# Lọc theo tab hiện tại
@@ -7840,7 +8671,8 @@ func _build_inventory_content() -> Control:
 		{"idx": 0, "text": "🎒 TẤT CẢ"},
 		{"idx": 1, "text": "📜 LỆNH BÀI"},
 		{"idx": 2, "text": "🪙 TIỀN TỆ"},
-		{"idx": 3, "text": "🧩 MẢNH"}
+		{"idx": 3, "text": "🧩 MẢNH"},
+		{"idx": 4, "text": "Nguyên liệu"}
 	]
 
 	for ti in tabs_info:
@@ -7883,6 +8715,11 @@ func _build_inventory_content() -> Control:
 		)
 		top_bar.add_child(tab_btn)
 
+	var workshop := Button.new()
+	workshop.text = "QUÂN XƯỞNG"
+	_style_white_gold_button(workshop, 6, 1)
+	workshop.pressed.connect(_open_workshop)
+	top_bar.add_child(workshop)
 	var top_spacer = Control.new()
 	top_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	top_bar.add_child(top_spacer)
@@ -8100,21 +8937,23 @@ func _build_inventory_content() -> Control:
 				tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				btn.add_child(tex_rect)
 
-				var shard_tag = Label.new()
-				shard_tag.position = Vector2(4, 2)
-				shard_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				if is_shard_slot and bool(item.get("is_max_level", false)):
-					shard_tag.text = "★2"
-					shard_tag.add_theme_font_size_override("font_size", 10)
-					shard_tag.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42, 1.0))
-				elif is_shard_slot and int(item.get("count", 0)) >= (AuthManager.UPGRADE_LV2_SHARDS_COST if AuthManager else 100):
-					shard_tag.text = "⬆"
-					shard_tag.add_theme_font_size_override("font_size", 11)
-					shard_tag.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30, 1.0))
-				else:
-					shard_tag.text = str(item.get("icon", "🧩"))
-					shard_tag.add_theme_font_size_override("font_size", 10)
-				btn.add_child(shard_tag)
+				var tag_txt := str(item.get("icon", ""))
+				if is_shard_slot or not tag_txt.is_empty():
+					var shard_tag = Label.new()
+					shard_tag.position = Vector2(4, 2)
+					shard_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					if is_shard_slot and bool(item.get("is_max_level", false)):
+						shard_tag.text = "★2"
+						shard_tag.add_theme_font_size_override("font_size", 10)
+						shard_tag.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42, 1.0))
+					elif is_shard_slot and int(item.get("count", 0)) >= (AuthManager.UPGRADE_LV2_SHARDS_COST if AuthManager else 100):
+						shard_tag.text = "⬆"
+						shard_tag.add_theme_font_size_override("font_size", 11)
+						shard_tag.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30, 1.0))
+					else:
+						shard_tag.text = tag_txt if not tag_txt.is_empty() else "🧩"
+						shard_tag.add_theme_font_size_override("font_size", 10)
+					btn.add_child(shard_tag)
 
 				if is_shard_slot:
 					var mini_bar := _build_shard_progress_bar(int(item.get("count", 0)), AuthManager.UPGRADE_LV2_SHARDS_COST if AuthManager else 100, 4.0, false, bool(item.get("is_max_level", false)), true)
@@ -8346,14 +9185,16 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 		insp_rect.offset_bottom = -4
 		icon_panel.add_child(insp_rect)
 
-		var corner_tag = Label.new()
-		corner_tag.text = str(item.get("icon", "🧩"))
-		corner_tag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		corner_tag.offset_left = -18
-		corner_tag.offset_top = 1
-		corner_tag.offset_right = -2
-		corner_tag.add_theme_font_size_override("font_size", 11)
-		icon_panel.add_child(corner_tag)
+		var insp_tag := str(item.get("icon", ""))
+		if str(item.get("item_type", "")) == "hero_shard" or not insp_tag.is_empty():
+			var corner_tag = Label.new()
+			corner_tag.text = insp_tag if not insp_tag.is_empty() else "🧩"
+			corner_tag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			corner_tag.offset_left = -18
+			corner_tag.offset_top = 1
+			corner_tag.offset_right = -2
+			corner_tag.add_theme_font_size_override("font_size", 11)
+			icon_panel.add_child(corner_tag)
 	else:
 		var i_icon = Label.new()
 		i_icon.text = str(item.get("icon", "📦"))
@@ -8427,9 +9268,6 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 		var det_req_lv2 := AuthManager.UPGRADE_LV2_SHARDS_COST if AuthManager else 100
 		var det_fee := AuthManager.UPGRADE_LV2_SILVER_COST if AuthManager else 50000
 		var det_cur_sil := AuthManager.current_silver if AuthManager else 0
-		var hp1: Dictionary = HeroDatabase.get_hero_hp_stats(det_hid, 1) if (HeroDatabase and HeroDatabase.has_method("get_hero_hp_stats")) else {}
-		var b_max := int(hp1.get("max_hp", 4))
-		var b_start := int(hp1.get("starting_hp", b_max))
 
 		lore_vbox.add_child(_build_shard_progress_bar(det_cnt, det_req_lv2, 18.0, true, det_is_max, false))
 
@@ -8451,12 +9289,11 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 		bc_s.content_margin_bottom = 6
 		bonus_card.add_theme_stylebox_override("panel", bc_s)
 		var bc_lbl = Label.new()
-		var hp_cmp := "%d/%d → %d/%d" % [b_start, b_max, b_start + 1, b_max + 1] if b_start < b_max else "%d → %d" % [b_max, b_max + 1]
 		if det_is_max:
-			bc_lbl.text = "👑 Cấp hiện tại: LEVEL 2 (%s Máu)\nĐã kích hoạt +1 Máu hiện tại & +1 Máu tối đa vĩnh viễn!" % (("%d/%d" % [b_start + 1, b_max + 1]) if b_start < b_max else str(b_max + 1))
+			bc_lbl.text = "👑 Cấp hiện tại: LEVEL 2\nLượt đầu đã kích hoạt: rút thêm 1 lá và giữ thêm 1 lá."
 			bc_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48, 1.0))
 		else:
-			bc_lbl.text = "⬆️ Đột phá Lv.2: 🪷 Máu %s (+1 Hiện tại & +1 Tối đa)\n💰 Phí: 100 Mảnh + %s Bạc (Đang có: %s Bạc)" % [hp_cmp, _format_number(det_fee), _format_number(det_cur_sil)]
+			bc_lbl.text = "⬆️ Đột phá Lv.2: lượt đầu rút thêm 1 lá và tăng giới hạn giữ bài +1\n💰 Phí: 100 Mảnh + %s Bạc (Đang có: %s Bạc)" % [_format_number(det_fee), _format_number(det_cur_sil)]
 			bc_lbl.add_theme_color_override("font_color", Color(0.76, 0.94, 1.0, 1.0))
 		bc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bc_lbl.add_theme_font_size_override("font_size", 11)
@@ -8513,26 +9350,26 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 				s1_btn.add_theme_color_override("font_color_disabled", Color(0.55, 0.55, 0.60))
 			act_vbox.add_child(s1_btn)
 
-			if tickets >= 5:
-				var s5_btn = Button.new()
-				s5_btn.custom_minimum_size = Vector2(0, 34)
-				s5_btn.text = "🌟 QUAY 5 VÉ"
-				var s5_style = StyleBoxFlat.new()
-				s5_style.bg_color = Color(0.85, 0.35, 0.20, 1.0)
-				s5_style.corner_radius_top_left = 6
-				s5_style.corner_radius_top_right = 6
-				s5_style.corner_radius_bottom_right = 6
-				s5_style.corner_radius_bottom_left = 6
-				s5_style.shadow_color = Color(0.85, 0.35, 0.20, 0.4)
-				s5_style.shadow_size = 4
-				s5_btn.add_theme_stylebox_override("normal", s5_style)
-				s5_btn.add_theme_stylebox_override("hover", s5_style)
-				s5_btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-				s5_btn.pressed.connect(func():
+			if tickets >= 10:
+				var s10_btn = Button.new()
+				s10_btn.custom_minimum_size = Vector2(0, 34)
+				s10_btn.text = "🌟 QUAY 10 VÉ"
+				var s10_style = StyleBoxFlat.new()
+				s10_style.bg_color = Color(0.85, 0.35, 0.20, 1.0)
+				s10_style.corner_radius_top_left = 6
+				s10_style.corner_radius_top_right = 6
+				s10_style.corner_radius_bottom_right = 6
+				s10_style.corner_radius_bottom_left = 6
+				s10_style.shadow_color = Color(0.85, 0.35, 0.20, 0.4)
+				s10_style.shadow_size = 4
+				s10_btn.add_theme_stylebox_override("normal", s10_style)
+				s10_btn.add_theme_stylebox_override("hover", s10_style)
+				s10_btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+				s10_btn.pressed.connect(func():
 					AudioManager.play_card_select()
-					_execute_gacha_summon(5, true)
+					_execute_gacha_summon(10, true)
 				)
-				act_vbox.add_child(s5_btn)
+				act_vbox.add_child(s10_btn)
 
 			var goto_td = Button.new()
 			goto_td.custom_minimum_size = Vector2(0, 32)
@@ -8666,7 +9503,7 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 		var up_btn = Button.new()
 		up_btn.custom_minimum_size = Vector2(0, 38)
 		if is_max_lv:
-			up_btn.text = "👑 ĐÃ ĐẠT LEVEL 2 (+1 MÁU TỐI ĐA & HIỆN TẠI)"
+			up_btn.text = "👑 ĐÃ ĐẠT LEVEL 2 (LƯỢT ĐẦU +1 LÁ · GIỮ BÀI +1)"
 			up_btn.disabled = true
 			var max_st = StyleBoxFlat.new()
 			max_st.bg_color = Color(0.24, 0.12, 0.36, 0.95)
@@ -10234,6 +11071,22 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 
 	var user_name_str = (AuthManager.current_user_name if AuthManager and AuthManager.current_user_name != "" else "ĐẠI TƯỚNG QUÂN") if is_self else str(player_data.get("name", "Đại Tướng Quân"))
 
+	var frame_id: String = AuthManager.equipped_avatar_frame if is_self else str(player_data.get("avatarFrame", player_data.get("avatar_frame", "")))
+	if frame_id == "avatar_frame_bach_dang":
+		var portrait := TextureRect.new()
+		var portrait_id := AuthManager.current_profile_bg if is_self else int(player_data.get("profile_bg",player_data.get("profileBg",0)))
+		var hero := HeroDatabase.get_hero(portrait_id if portrait_id > 0 else 47)
+		portrait.texture = HeroDatabase.get_avatar_texture(hero.avatarPath,hero.id)
+		portrait.custom_minimum_size = Vector2(44,44)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		name_hbox.add_child(portrait)
+		var rim := TextureRect.new()
+		rim.texture = preload("res://assets/ui/avatar_frame_bach_dang.png")
+		rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rim.mouse_filter = MOUSE_FILTER_IGNORE
+		portrait.add_child(rim)
+		rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var name_lbl = Label.new()
 	name_lbl.text = "👑 " + user_name_str.to_upper()
 	name_lbl.add_theme_font_size_override("font_size", 16)
@@ -10795,7 +11648,7 @@ func _build_title_selection_content() -> Control:
 
 		var req_lbl = Label.new()
 		if is_unlocked:
-			req_lbl.text = "✓ Tài khoản Quản Trị Viên hợp lệ"
+			req_lbl.text = "✓ Đã mở khóa"
 			req_lbl.add_theme_color_override("font_color", Color(0.3, 0.9, 0.5))
 		else:
 			req_lbl.text = "🔒 " + t_req
@@ -11310,6 +12163,7 @@ func _build_custom_room_hub_content() -> Control:
 	cv.add_child(c_sub)
 
 	var mode_specs := [
+		{"id":"boss_coop","title":"Hộ Quốc Công Boss · 3 người","desc":"Mời tối đa hai bạn cùng đánh Boss, ghế còn thiếu được bổ sung máy."},
 		{
 			"id": "2v2",
 			"title": "⚔️ 2v2 Xếp Hạng (2 Chỗ · Cùng 1 Phe)",
@@ -11566,7 +12420,7 @@ Nhập ID %s" % code
 func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	var code := str(room.get("code", ""))
 	var mode_id := str(room.get("modeId", "2v2"))
-	var is_2v2_room := (mode_id == "2v2")
+	var is_2v2_room := (mode_id in ["2v2", "brawl_weekly","boss_coop"])
 	var lobby_slots: int = int(room.get("lobbySlots", 2 if is_2v2_room else 5))
 	var match_max: int = int(room.get("matchMaxPlayers", 4 if is_2v2_room else lobby_slots))
 	var member_count: int = int(room.get("memberCount", 1))
@@ -11645,6 +12499,7 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 		switch_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		switch_row.add_theme_constant_override("separation", 10)
 		var modes_switch := [
+			{"id":"boss_coop","label":"Công Boss · 3 người"},
 			{"id": "2v2", "label": "⚔️ 2v2 (2 Chỗ Cùng Phe)"},
 			{"id": "dynasty_5", "label": "👑 Vương Triều 5 Người"},
 			{"id": "dynasty_8", "label": "🏯 Vương Triều 8 Người"}
@@ -11652,7 +12507,7 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 		for sw in modes_switch:
 			var sw_id := str(sw["id"])
 			var sw_btn := Button.new()
-			sw_btn.custom_minimum_size = Vector2(210, 34)
+			sw_btn.custom_minimum_size = Vector2(175, 42)
 			sw_btn.text = str(sw["label"])
 			_style_custom_mode_option(sw_btn, sw_id == mode_id)
 			sw_btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45) if sw_id == mode_id else Color(0.84, 0.90, 0.98))
@@ -11732,7 +12587,7 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	_cancel_matchmaking_internal()
 	var target_player_count := _mode_player_count(mode_id)
 	var is_dynasty_mode := mode_id.begins_with("dynasty_")
-	var mode_title := "VƯƠNG TRIỀU %d NGƯỜI" % target_player_count if target_player_count > 4 else "2v2 XẾP HẠNG"
+	var mode_title := "HỘ QUỐC CÔNG BOSS" if mode_id == "boss_coop" else "LOẠN ĐẤU TUẦN" if mode_id == "brawl_weekly" else ("VƯƠNG TRIỀU %d NGƯỜI" % target_player_count if target_player_count > 4 else "2v2 XẾP HẠNG")
 
 	var container = VBoxContainer.new()
 	container.add_theme_constant_override("separation", 18)
@@ -11740,14 +12595,14 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	# Lấy thông tin Rank và Số Sao của người chơi
 	var rank_idx = 0
 	var rank_stars = 0
-	if not is_dynasty_mode and AuthManager:
+	if mode_id == "2v2" and AuthManager:
 		rank_idx = AuthManager.current_2v2_rank_index
 		rank_stars = AuthManager.current_2v2_stars
 
 	var rank_name = "Dân Binh"
 	var rank_icon_path = "res://assets/ui/ranks/dan_binh.png"
 	var rank_color = Color(1.0, 0.85, 0.4)
-	if not is_dynasty_mode and RankSystem:
+	if mode_id == "2v2" and RankSystem:
 		var rank_info = RankSystem.get_rank_info(rank_idx)
 		rank_name = RankSystem.get_rank_name(rank_idx)
 		rank_icon_path = RankSystem.get_rank_icon_path(rank_idx)
@@ -11784,7 +12639,7 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	main_hbox.add_theme_constant_override("separation", 28)
 	sc_margin.add_child(main_hbox)
 
-	if not is_dynasty_mode:
+	if mode_id == "2v2":
 		# --- CỘT TRÁI: HÌNH RANK -> SỐ SAO -> TÊN CHỨC RANK ---
 		var rank_col = VBoxContainer.new()
 		rank_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -11918,7 +12773,7 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	is_matchmaking_active = true
 	mm_is_cancelled = false
 	if NetworkClient and NetworkClient.has_method("send_matchmaking_start"):
-		NetworkClient.send_matchmaking_start()
+		NetworkClient.send_matchmaking_start(mode_id)
 	mm_search_started_at_ms = Time.get_ticks_msec()
 	mm_active_room_id = ""
 	mm_is_host = false
@@ -11993,13 +12848,14 @@ func _update_matchmaking_status_count(status_lbl: Label, room: Dictionary, _time
 		return
 	var count = 1
 	var slots = room.get("slots", [])
+	var is_boss := str(room.get("modeId","")) == "boss_coop"
 	if slots is Array and not slots.is_empty():
 		var non_empty = 0
 		for s in slots:
-			if s is Dictionary and not s.get("isEmpty", false) and s.get("userId", "") != "" and s.get("userId", "") != "empty":
+			if s is Dictionary and (not is_boss or int(s.get("seatNumber",0)) != 4) and not s.get("isEmpty", false) and s.get("userId", "") != "" and s.get("userId", "") != "empty":
 				non_empty += 1
 		count = clampi(non_empty, 1, maxi(4, slots.size()))
-	var target_count = maxi(4, slots.size())
+	var target_count = 3 if is_boss else maxi(4, slots.size())
 	if count >= target_count:
 		status_lbl.text = "⚔️ Đã tìm thấy trận đấu! Đang vào trận..."
 		status_lbl.add_theme_color_override("font_color", Color(0.35, 0.95, 0.5, 1.0))
@@ -12120,7 +12976,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 				_party_members_snapshot.append(ps.duplicate(true))
 				party_user_ids.append(str(ps.get("userId", "")))
 	var party_size := maxi(1, _party_members_snapshot.size()) if is_party_match else 1
-	var require_2v2_pair := (is_party_match and mode_id == "2v2" and party_size >= 2)
+	var require_2v2_pair := (is_party_match and mode_id in ["2v2", "brawl_weekly"] and party_size >= 2)
 
 	var inst_idx = NetworkClient.auto_instance_index if NetworkClient else 1
 	var own_room_id := ""
@@ -12134,7 +12990,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			own_room_id = str(own_room.get("roomId", ""))
 		else:
 			own_room_id = "room_" + str(randi()).md5_text().substr(0, 8)
-			var own_dragon_seats: Array = [1, 3] if mode_id == "2v2" else [1]
+			var own_dragon_seats: Array = [1, 3] if mode_id in ["2v2", "brawl_weekly"] else [1]
 			own_room = {
 				"roomId": own_room_id,
 				"modeId": mode_id,
@@ -12147,6 +13003,9 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			for seat in range(1, target_player_count + 1):
 				own_room["slots"].append({"seatNumber": seat, "isDragon": own_dragon_seats.has(seat), "isAI": false, "userId": my_user_id if seat == 1 else "", "userName": my_user_name if seat == 1 else "", "rankPoints": my_rank_points if seat == 1 else 0, "isEmpty": seat != 1})
 
+		if mode_id == "boss_coop" and own_room.slots.size() == 4:
+			for slot in own_room.slots: slot.isDragon = slot.seatNumber != 4
+			own_room.slots[3] = {"seatNumber":4,"isDragon":false,"isAI":true,"isEmpty":false,"userId":"bot_boss","userName":"Chủ tướng địch","rankPoints":0}
 		var own_created = await AppwriteMatchmaking.create_waiting_room(own_room)
 		if not own_created:
 			if NetworkClient and NetworkClient.has_method("send_matchmaking_stop"):
@@ -12196,7 +13055,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		else:
 			var old_room_id = mm_active_room_id
 			var party_to_join := _party_members_snapshot if is_party_match else [{"userId": my_user_id, "userName": my_user_name, "rankPoints": my_rank_points}]
-			var joined = await AppwriteMatchmaking.join_party_to_room(found_room, party_to_join, inst_idx, mode_id == "2v2")
+			var joined = await AppwriteMatchmaking.join_party_to_room(found_room, party_to_join, inst_idx, mode_id in ["2v2", "brawl_weekly"])
 			if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
 				return
 			if not joined.is_empty():
@@ -12219,7 +13078,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 					var retry_room = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id, party_size, require_2v2_pair, party_user_ids)
 					if retry_room.is_empty():
 						continue
-					var retry_joined = await AppwriteMatchmaking.join_party_to_room(retry_room, party_to_join, inst_idx, mode_id == "2v2")
+					var retry_joined = await AppwriteMatchmaking.join_party_to_room(retry_room, party_to_join, inst_idx, mode_id in ["2v2", "brawl_weekly"])
 					if retry_joined.is_empty():
 						continue
 					mm_current_room = retry_joined
@@ -12278,6 +13137,9 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		}
 		for seat in range(1, target_player_count + 1):
 			new_room["slots"].append({"seatNumber": seat, "isDragon": dragon_seats.has(seat), "isAI": false, "userId": my_user_id if seat == 1 else "", "userName": my_user_name if seat == 1 else "", "rankPoints": my_rank_points if seat == 1 else 0, "isEmpty": seat != 1})
+		if mode_id == "boss_coop":
+			for slot in new_room.slots: slot.isDragon = slot.seatNumber != 4
+			new_room.slots[3] = {"seatNumber":4,"isDragon":false,"isAI":true,"isEmpty":false,"userId":"bot_boss","userName":"Chủ tướng địch","rankPoints":0}
 		var created = await AppwriteMatchmaking.create_waiting_room(new_room)
 		if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
 			return
@@ -12303,6 +13165,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 	var last_real_player_at_ms: int = Time.get_ticks_msec()
 	var heartbeat_timer: float = 0.0
 	var poll_timer: float = 0.0 # Thăm dò Appwrite mỗi 2.0 giây
+	var required_humans := 3 if mode_id == "boss_coop" else target_player_count
 	var last_real_player_count: int = 0
 	var guest_wait_timer: float = 0.0
 	for initial_slot in mm_current_room.get("slots", []):
@@ -12327,15 +13190,15 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		# half-second counter kept running only after each request returned,
 		# which made a 15s wait visibly become 22-23s on a slow network.
 		var wait_remaining := bot_fill_timeout - bot_fill_timer
-		if last_real_player_count < target_player_count and wait_remaining <= 0.0:
+		if last_real_player_count < required_humans and wait_remaining <= 0.0:
 			# Khách không được tự tách phòng chỉ vì đã chờ đủ 15 giây. Các nick
 			# vào cùng lúc có thể đọc Appwrite lệch nhịp; chỉ chuyển quyền khi
 			# heartbeat của chủ phòng đã mất thực sự.
 			if mm_is_host:
 				break
-		if last_real_player_count >= target_player_count:
+		if last_real_player_count >= required_humans:
 			break
-		if last_real_player_count < target_player_count and wait_remaining > 0.0 and wait_remaining < 0.75 and not is_fast_test:
+		if last_real_player_count < required_humans and wait_remaining > 0.0 and wait_remaining < 0.75 and not is_fast_test:
 			await get_tree().create_timer(0.1).timeout
 			continue
 
@@ -12358,7 +13221,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 					if should_merge_live:
 						var previous_room_id = mm_active_room_id
 						var party_to_merge := _party_members_snapshot if is_party_match else [{"userId": my_user_id, "userName": my_user_name, "rankPoints": my_rank_points}]
-						var merged_room = await AppwriteMatchmaking.join_party_to_room(merge_candidate, party_to_merge, inst_idx, mode_id == "2v2")
+						var merged_room = await AppwriteMatchmaking.join_party_to_room(merge_candidate, party_to_merge, inst_idx, mode_id in ["2v2", "brawl_weekly"])
 						if not merged_room.is_empty():
 							mm_current_room = merged_room
 							mm_active_room_id = merged_room.get("roomId", "")
@@ -12411,7 +13274,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 				_update_matchmaking_status_count(status_lbl, mm_current_room, host_time_left)
 
 				# Đủ 4 người thật hoặc đã hết 15s kể từ người cuối cùng ghép vào -> bắt đầu ngay
-				if current_real_count >= target_player_count or (current_real_count < target_player_count and bot_fill_timer >= bot_fill_timeout):
+				if current_real_count >= required_humans or (current_real_count < required_humans and bot_fill_timer >= bot_fill_timeout):
 					break
 			else:
 				var polled = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
@@ -12493,7 +13356,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			var final_candidate = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id, party_size, require_2v2_pair, party_user_ids)
 			if final_candidate.is_empty() or str(final_candidate.get("roomId", "")) == mm_active_room_id:
 				break
-			var final_joined = await AppwriteMatchmaking.join_party_to_room(final_candidate, final_party, inst_idx, mode_id == "2v2")
+			var final_joined = await AppwriteMatchmaking.join_party_to_room(final_candidate, final_party, inst_idx, mode_id in ["2v2", "brawl_weekly"])
 			if final_joined.is_empty():
 				await get_tree().create_timer(0.35).timeout
 				continue
@@ -12555,11 +13418,12 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 					existing_players.append(s.duplicate(true))
 
 		# Giới hạn số người chơi không vượt quá số lượng tối đa của chế độ
+		if mode_id == "boss_coop": existing_players = existing_players.filter(func(p): return str(p.get("userId","")) != "bot_boss")
 		if existing_players.size() > target_player_count:
 			existing_players = existing_players.slice(0, target_player_count)
 
 		# Bổ sung bot nếu chưa đủ người
-		while existing_players.size() < target_player_count:
+		while existing_players.size() < (3 if mode_id == "boss_coop" else target_player_count):
 			var i = existing_players.size()
 			var bot_name = AppwriteMatchmaking.get_realistic_gamer_name(bot_seed_base + i * 17, used_names)
 			used_names.append(bot_name)
@@ -12572,7 +13436,14 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			})
 
 		var final_slots: Array = []
-		if target_player_count == 4 and mode_id == "2v2":
+		if mode_id == "boss_coop":
+			existing_players = existing_players.filter(func(p): return str(p.get("userId","")) != "bot_boss")
+			for i in 3:
+				var defender: Dictionary = existing_players[i] if i < existing_players.size() else {"userId":"bot_guard_%d" % i,"userName":"Đồng đội AI","isAI":true}
+				defender.merge({"seatNumber":i+1,"isDragon":true,"isEmpty":false},true)
+				final_slots.append(defender)
+			final_slots.append({"seatNumber":4,"userId":"bot_boss","userName":"Chủ tướng địch","isDragon":false,"isEmpty":false,"isAI":true})
+		elif target_player_count == 4 and mode_id in ["2v2", "brawl_weekly"]:
 			# Bảo toàn cặp Phe Rồng (ghế 1, 3) & Phe Phượng (ghế 2, 4) để bạn bè 2v2 luôn chung 1 đội!
 			var seats_2v2: Array = [null, null, null, null]
 			var leftover_players: Array = []

@@ -648,7 +648,7 @@ func _on_login_succeeded(user_data: Dictionary) -> void:
 			AuthManager.save_remembered_credentials(email_input.text.strip_edges(), pass_input.text, true)
 		else:
 			AuthManager.save_remembered_credentials("", "", false)
-	# Đợi prefs Appwrite đồng bộ xong trước khi quyết định có hiện tập huấn hay không.
+	# Đợi prefs Appwrite đồng bộ xong trước khi quyết định có hiện hướng dẫn tân thủ hay không.
 	if AuthManager and AuthManager.has_signal("profile_loaded"):
 		await AuthManager.profile_loaded
 	if AudioManager:

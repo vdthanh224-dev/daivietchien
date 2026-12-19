@@ -24,6 +24,52 @@ func _choose(battle: Control, card_name: String) -> void:
 	battle.hand_container.get_child(-1).click_button.pressed.emit()
 	battle._update_distance_labels()
 
+func _check_equipment_hint() -> void:
+	var avatar = load("res://scenes/components/general_avatar_ui.tscn").instantiate()
+	root.add_child(avatar)
+	avatar.position = Vector2(200, 200)
+	avatar.set_equipment("weapon", "Nỏ Thần Kim Quy")
+	for frame in range(3): await process_frame
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = avatar.weapon_slot.get_global_rect().get_center()
+	root.push_input(click, true)
+	for frame in range(3): await process_frame
+	_expect(is_instance_valid(avatar.equipment_hint_panel), "Equipment slot did not receive a real mouse click")
+	if not is_instance_valid(avatar.equipment_hint_panel):
+		avatar.queue_free()
+		await process_frame
+		return
+	_expect(avatar.equipment_hint_panel.visible, "Equipment hint did not open after tapping a weapon")
+	_expect(avatar.equipment_hint_title.text == "Nỏ Thần Kim Quy", "Equipment hint title is wrong")
+	_expect("Không giới hạn" in avatar.equipment_hint_desc.text, "Equipment hint description is wrong")
+	_expect(avatar.equipment_hint_panel.size.x < 240 and avatar.equipment_hint_panel.size.y < 120, "Equipment hint is not fitted to its short content")
+	avatar.set_delayed_trick("cat_luong", true)
+	for frame in range(2): await process_frame
+	var delayed_badge = avatar.active_delayed_tricks.get("cat_luong")
+	_expect(is_instance_valid(delayed_badge), "Delayed trick badge was not created")
+	if is_instance_valid(delayed_badge):
+		var delayed_click := InputEventMouseButton.new()
+		delayed_click.button_index = MOUSE_BUTTON_LEFT
+		delayed_click.pressed = true
+		delayed_click.position = delayed_badge.get_global_rect().get_center()
+		avatar._input(delayed_click)
+		_expect(avatar.equipment_hint_panel.visible, "Delayed trick hint did not open after tapping its badge")
+		_expect(avatar.equipment_hint_title.text == "Cắt Đường Lương", "Delayed trick hint title is wrong")
+	avatar.set_delayed_trick("cat_luong", false)
+	var outside_click := InputEventMouseButton.new()
+	outside_click.button_index = MOUSE_BUTTON_LEFT
+	outside_click.pressed = true
+	outside_click.position = avatar.equipment_hint_panel.get_global_rect().end + Vector2(20, 20)
+	root.push_input(outside_click, true)
+	for frame in range(2): await process_frame
+	_expect(not avatar.equipment_hint_panel.visible, "Equipment hint did not close after an outside click")
+	avatar._show_equipment_hint("armor")
+	_expect(not avatar.equipment_hint_panel.visible, "Empty equipment slot opened a hint")
+	avatar.queue_free()
+	await process_frame
+
 func _check() -> void:
 	if "--screenshot-test-offline" not in OS.get_cmdline_user_args():
 		push_error("Run with -- --screenshot-test-offline")
@@ -181,6 +227,7 @@ func _check() -> void:
 		await create_timer(0.45).timeout
 		battle.queue_free()
 		await process_frame
+	await _check_equipment_hint()
 	if failures == 0:
 		print("Target hints for 4, 5 and 8 seats, card selection, skills, cancel and finish: PASS")
 	quit(1 if failures else 0)

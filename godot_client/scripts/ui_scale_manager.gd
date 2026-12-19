@@ -76,6 +76,10 @@ func style_transparent_button(btn: Button, keep_pointer_cursor: bool = true) -> 
 	if not is_instance_valid(btn):
 		return btn
 	btn.flat = true
+	# Keep keyboard/controller focus available. The focus style is intentionally
+	# separate from the transparent normal state, so mouse overlays stay clean
+	# while keyboard users still see where input will land.
+	btn.focus_mode = Control.FOCUS_ALL
 	if keep_pointer_cursor:
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var empty_sb = get_empty_stylebox()

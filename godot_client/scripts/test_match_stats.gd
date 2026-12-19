@@ -57,5 +57,9 @@ func _check() -> void:
 		stats = replay._setup_victory_modal_stats()
 		assert(stats.played == 12 and stats.dmg == 7, "Final server totals take precedence over a partial history")
 		replay.free()
+	battle._stop_test_audio()
+	await create_timer(3.5).timeout
+	battle.queue_free()
+	await process_frame
 	print("Match stats (practice, replay and final snapshot): PASS")
 	quit()

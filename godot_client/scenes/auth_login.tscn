@@ -644,7 +644,7 @@ theme_override_font_sizes/font_size = 12
 text = "🔥 CHÀO MỪNG ĐẾN VỚI ĐẠI VIỆT CHIẾN (OPEN BETA v1.0.0)
 
 1. Sự kiện Tân Thủ Khai Môn:
-- Nhận ngay 5.000 Bạc và Danh tướng Lý Thường Kiệt khi hoàn tất tập huấn.
+- Nhận ngay 5.000 Bạc và Danh tướng Lý Thường Kiệt khi hoàn tất hướng dẫn tân thủ.
 - Đăng nhập ngày đầu nhận danh tướng Trần Hưng Đạo.
 
 2. Cập nhật hệ thống:
@@ -1022,4 +1022,4 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.7, 1)
 theme_override_font_sizes/font_size = 10
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_dark_normal")
-text = "🎓 TẬP HUẤN TÂN THỦ"
+text = "🎓 HƯỚNG DẪN TÂN THỦ"

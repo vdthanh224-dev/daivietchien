@@ -50,7 +50,7 @@ for (const law of laws) {
   }
   if (law === "LIEN_HOAN_NGU_HANH") {
     assert.equal(state.players.filter(p=>p.isChained).length, 2);
-    for (const p of state.players) { p.isChained = false; p.isAlive = p.seat <= 2; }
+    for (const p of state.players) { p.isChained = true; p.isAlive = p.seat <= 2; }
     beginBrawlTurn(state);
     assert.deepEqual(state.players.map(p=>p.isChained), [true,true,false,false]);
     for (const seat of [1,2]) assert.equal(brawlSlash(state,base[0],seat).element, seat===1 ? "WATER" : "FIRE");
@@ -64,7 +64,17 @@ for (const law of laws) {
     assert.equal(handlePlayCard(state, 1, state.players[0].hand[0].id, 2).success, true);
     if (state.phase === "AWAIT_SLASH_DEFENSE") handleRespondAction(state, 2, false, null);
     assert.ok(handlePlayCard(state, 1, state.players[0].hand[0].id, 2).error);
+    const openingView = sanitizeGameStateForClient(state, 1);
+    assert.equal(openingView.players[0].turnsTaken, 1);
+    assert.equal(openingView.maxSlashesAllowed, 1);
     state.players[0].turnsTaken = 2;
+    const resumedView = sanitizeGameStateForClient(hydrateGameState(JSON.parse(JSON.stringify(state))), 1);
+    assert.equal(resumedView.players[0].turnsTaken, 2);
+    assert.equal(resumedView.maxSlashesAllowed, 2);
+    state.players[0].extraSlashLimit = 1;
+    assert.equal(sanitizeGameStateForClient(state, 1).maxSlashesAllowed, 3);
+    assert.equal(sanitizeGameStateForClient(state, 1).players[0].extraSlashLimit, 1);
+    state.players[0].extraSlashLimit = 0;
     state.slashesUsedThisTurn = 0;
     for (let k = 0; k < 2; k++) {
       assert.equal(handlePlayCard(state, 1, state.players[0].hand[0].id, 2).success, true);

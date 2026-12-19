@@ -4,6 +4,7 @@ extends RefCounted
 const CardResourceScript = preload("res://scripts/resources/card_resource.gd")
 
 static var _cards_cache: Dictionary = {}
+const WEEKLY_COLORS := {":vt1":"Black", ":vt2":"Yellow", ":vt3":"White"}
 
 static func canonical_id(id: String) -> String:
 	var value := str(id).strip_edges()
@@ -14,10 +15,14 @@ static func canonical_id(id: String) -> String:
 	return value.split(":", false, 1)[0]
 
 static func get_card(id: String) -> Resource:
-	var lookup_id := canonical_id(id)
+	var lookup_id := id if id.trim_prefix(canonical_id(id)) in WEEKLY_COLORS else canonical_id(id)
 	if _cards_cache.has(lookup_id):
 		return _cards_cache[lookup_id]
-	var c = create_card_from_id(lookup_id)
+	var c = create_card_from_id(canonical_id(lookup_id))
+	var suffix := lookup_id.trim_prefix(canonical_id(lookup_id))
+	if WEEKLY_COLORS.has(suffix):
+		c.id = lookup_id
+		c.suit = WEEKLY_COLORS[suffix]
 	_cards_cache[lookup_id] = c
 	return c
 
@@ -59,6 +64,8 @@ static func create_card_from_dict(data: Dictionary) -> Resource:
 		c.sub_type = int(canonical.get("subType", c.sub_type)) as CardResourceScript.CardSubType
 		c.description = str(canonical.get("desc", c.description))
 		c.attack_range = int(canonical.get("range", c.attack_range))
+	var suffix: String = str(c.id).trim_prefix(canonical_id(str(c.id)))
+	if WEEKLY_COLORS.has(suffix): c.suit = WEEKLY_COLORS[suffix]
 	if c.category == CardResourceScript.CardCategory.CO_BAN and c.sub_type == CardResourceScript.CardSubType.TRAM:
 		c.card_name = "Trảm"
 	elif c.sub_type == CardResourceScript.CardSubType.TRAM_THUY:

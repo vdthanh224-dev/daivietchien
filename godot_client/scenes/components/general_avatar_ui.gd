@@ -101,6 +101,52 @@ var near_death_halo: ReferenceRect = null
 var skill_buttons: Array[Button] = []
 var depth_light_rim: Panel = null
 var depth_shade_rim: Panel = null
+var mastery_frame_id := "default"
+var equipped_item_names: Dictionary = {}
+var equipment_hint_panel: PanelContainer = null
+var equipment_hint_title: Label = null
+var equipment_hint_desc: Label = null
+var equipment_hint_timer: Timer = null
+
+func set_mastery_frame(tier: int, id: String) -> void:
+	var required := {"mastery_jade":5, "mastery_gold_aura":8, "mastery_dragon":10}
+	if not required.has(id) or tier < int(required.get(id, 0)): id = "default"
+	if mastery_frame_id == id: return
+	mastery_frame_id = id
+	var rim := frame_panel.get_node_or_null("MasteryFrame") as Panel
+	if rim:
+		frame_panel.remove_child(rim)
+		rim.queue_free()
+	if id == "default": return
+	var gold := id != "mastery_jade"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#eeba4b10") if gold else Color.TRANSPARENT
+	style.border_color = Color("#ffd477") if gold else Color("#a3e6dc")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(7)
+	style.shadow_color = Color("#ffba4b70") if gold else Color("#9ee7d734")
+	style.shadow_size = 4 if gold else 2
+	rim = Panel.new()
+	rim.name = "MasteryFrame"
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.add_theme_stylebox_override("panel", style)
+	frame_panel.add_child(rim)
+	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rim.offset_left = 3
+	rim.offset_top = 3
+	rim.offset_right = -3
+	rim.offset_bottom = -3
+	if id == "mastery_dragon":
+		var seal := TextureRect.new()
+		seal.name = "DragonSeal"
+		seal.texture = preload("res://assets/ui/ranks/hoang_de.png")
+		seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		seal.size = Vector2(22, 22)
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal.position = Vector2(5, 22)
+		rim.add_child(seal)
+
 var frame_rest_position: Vector2
 var frame_shake_tween: Tween = null
 var ai_takeover_badge: PanelContainer = null
@@ -140,6 +186,7 @@ func _ready() -> void:
 		skill_button_stack.move_to_front()
 	if click_btn:
 		# Avatar click target must always stay below the equipment skill controls.
+		move_child(click_btn, 0)
 		click_btn.z_as_relative = false
 		click_btn.z_index = -10
 		click_btn.pressed.connect(_on_avatar_clicked)
@@ -722,16 +769,13 @@ func set_chained(chained: bool) -> void:
 			chain_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			chain_overlay.tooltip_text = "Xích Liên Hoàn: cùng nhận sát thương nguyên tố với các tướng đang xích."
 			chain_overlay.z_index = 5
-			var chain_icon = Label.new()
-			chain_icon.text = "⛓"
+			var chain_icon := TextureRect.new()
+			chain_icon.texture = preload("res://assets/ui/chain_padlock_icon.png")
+			chain_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			chain_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			chain_icon.custom_minimum_size = Vector2(32, 32)
 			chain_icon.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 			chain_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chain_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			chain_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			chain_icon.add_theme_font_size_override("font_size", 26)
-			chain_icon.add_theme_color_override("font_color", Color(0.75, 0.91, 0.96, 0.92))
-			chain_icon.add_theme_color_override("font_outline_color", Color(0.04, 0.10, 0.14, 0.92))
-			chain_icon.add_theme_constant_override("outline_size", 3)
 			chain_overlay.add_child(chain_icon)
 			portrait_rect.add_child(chain_overlay)
 		chain_overlay.visible = true
@@ -910,6 +954,14 @@ func _normalize_delayed_trick_type(raw_type: String) -> String:
 		return "bai_coc"
 	return norm
 
+func _delayed_trick_name(key: String) -> String:
+	return {
+		"dai_hong_thuy": "Đại Hồng Thủy",
+		"cat_luong": "Cắt Đường Lương",
+		"tram_ao": "Trầm Ảo Sa Bẫy",
+		"bai_coc": "Bãi Cọc Bạch Đằng"
+	}.get(key, key)
+
 func set_delayed_trick(trick_type: String, active: bool) -> void:
 	var key = _normalize_delayed_trick_type(trick_type)
 
@@ -933,7 +985,7 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 	if active:
 		if not active_delayed_tricks.has(key):
 			var badge = PanelContainer.new()
-			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.mouse_filter = Control.MOUSE_FILTER_STOP
 			var style = StyleBoxFlat.new()
 			style.corner_radius_top_left = 6
 			style.corner_radius_top_right = 6
@@ -948,6 +1000,7 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 			var lbl = Label.new()
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.add_theme_font_size_override("font_size", 9)
 
 			badge.custom_minimum_size = Vector2(84, 22)
@@ -987,6 +1040,14 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 				lbl.text = {"dai_hong_thuy":"🌊 Hồng Thủy", "cat_luong":"🌾 Cắt Lương", "tram_ao":"🕸 Trầm Ảo", "bai_coc":"🪵 Bãi Cọc"}.get(key, lbl.text)
 			badge.add_theme_stylebox_override("panel", style)
 			badge.add_child(lbl)
+			badge.gui_input.connect(func(event: InputEvent):
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+					_show_delayed_trick_hint(key)
+					get_viewport().set_input_as_handled()
+				elif event is InputEventScreenTouch and event.pressed:
+					_show_delayed_trick_hint(key)
+					get_viewport().set_input_as_handled()
+			)
 			delayed_tricks_container.add_child(badge)
 			active_delayed_tricks[key] = badge
 
@@ -1046,6 +1107,11 @@ func _init_equipment_slots() -> void:
 	_style_equip_slot(defensive_mount_slot, Color(0.30, 0.85, 0.50, 0.90), Color(0.04, 0.16, 0.09, 0.88))
 	_style_equip_slot(offensive_mount_slot, Color(0.95, 0.75, 0.25, 0.90), Color(0.18, 0.13, 0.04, 0.88))
 	_style_equip_slot(treasure_slot, Color(0.95, 0.85, 0.35, 0.92), Color(0.18, 0.14, 0.04, 0.88))
+	_bind_equipment_hint(weapon_slot, "weapon")
+	_bind_equipment_hint(armor_slot, "armor")
+	_bind_equipment_hint(defensive_mount_slot, "defensive_mount")
+	_bind_equipment_hint(offensive_mount_slot, "offensive_mount")
+	_bind_equipment_hint(treasure_slot, "treasure")
 
 	if is_instance_valid(weapon_slot):
 		weapon_slot.visible = (equipped_items.get("weapon", "") != "")
@@ -1079,6 +1145,156 @@ func _init_equipment_slots() -> void:
 			treasure_label.modulate.a = 1.0
 	_refresh_mount_slots_visibility()
 
+func _bind_equipment_hint(slot: Control, slot_key: String) -> void:
+	if not is_instance_valid(slot):
+		return
+	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	slot.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_show_equipment_hint(slot_key)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventScreenTouch and event.pressed:
+			_show_equipment_hint(slot_key)
+			get_viewport().set_input_as_handled()
+	)
+
+func _equipment_description(item_name: String) -> String:
+	var clean_name := item_name.strip_edges()
+	if clean_name.is_empty():
+		return ""
+	if " + " in clean_name:
+		var descriptions := PackedStringArray()
+		for part in clean_name.split(" + ", false):
+			descriptions.append("%s: %s" % [part, _equipment_description(part)])
+		return "\n\n".join(descriptions)
+	for card in CardDatabase.create_deck_80():
+		if str(card.get("name", "")) == clean_name:
+			return str(card.get("description", card.get("desc", "")))
+	for card in CardDatabase.create_deck_150():
+		if str(card.get("name", "")) == clean_name:
+			return str(card.get("description", card.get("desc", "")))
+	var lower_name := clean_name.to_lower()
+	if "ngựa trắng" in lower_name:
+		return "Ngựa (-): Khoảng cách từ bạn đến người khác giảm 1."
+	if "voi chiến" in lower_name:
+		return "Ngựa (+): Khoảng cách từ người khác đến bạn tăng 1."
+	return "Chưa có mô tả cho trang bị này."
+
+func _show_delayed_trick_hint(trick_key: String) -> void:
+	_show_item_hint(_delayed_trick_name(_normalize_delayed_trick_type(trick_key)))
+
+func _show_item_hint(item_name: String) -> void:
+	var clean_name := item_name.strip_edges()
+	if clean_name.is_empty():
+		if is_instance_valid(equipment_hint_panel):
+			equipment_hint_panel.visible = false
+		return
+	var description := _equipment_description(clean_name)
+	if not is_instance_valid(equipment_hint_panel):
+		_build_equipment_hint()
+	var display_description := description.left(140).strip_edges() + ("…" if description.length() > 140 else "")
+	equipment_hint_title.text = _wrap_equipment_hint_text(clean_name, 22)
+	equipment_hint_desc.text = _wrap_equipment_hint_text(display_description, 30)
+	get_tree().call_group("equipment_hints", "hide")
+	equipment_hint_panel.visible = false
+	equipment_hint_panel.custom_minimum_size = Vector2.ZERO
+	equipment_hint_panel.size = Vector2.ZERO
+	var desired_size := equipment_hint_panel.get_combined_minimum_size()
+	var max_width := minf(230.0, maxf(120.0, get_viewport_rect().size.x - 16.0))
+	if desired_size.x > max_width:
+		desired_size.x = max_width
+	equipment_hint_panel.custom_minimum_size = Vector2(desired_size.x, desired_size.y)
+	equipment_hint_panel.size = desired_size
+	equipment_hint_panel.visible = true
+	_position_equipment_hint()
+	equipment_hint_timer.start(clampf(3.2 + description.length() / 100.0, 3.2, 7.0))
+
+func _show_equipment_hint(slot_key: String) -> void:
+	var item_name := str(equipped_item_names.get(slot_key, "")).strip_edges()
+	_show_item_hint(item_name)
+
+func _wrap_equipment_hint_text(text: String, max_chars: int) -> String:
+	var wrapped := PackedStringArray()
+	for paragraph in text.split("\n", false):
+		var line := ""
+		for word in paragraph.split(" ", false):
+			var candidate := word if line.is_empty() else "%s %s" % [line, word]
+			if not line.is_empty() and candidate.length() > max_chars:
+				wrapped.append(line)
+				line = word
+			else:
+				line = candidate
+		if not line.is_empty():
+			wrapped.append(line)
+	return "\n".join(wrapped)
+
+func _position_equipment_hint() -> void:
+	var viewport_size := get_viewport_rect().size
+	var hint_size := equipment_hint_panel.size
+	var anchor := get_global_transform_with_canvas() * Vector2(size.x * 0.5, size.y * 0.48)
+	var hint_pos := anchor + Vector2(-hint_size.x * 0.5, -hint_size.y - 8.0)
+	if hint_pos.y < 8.0:
+		hint_pos.y = anchor.y + 8.0
+	hint_pos.x = clampf(hint_pos.x, 8.0, maxf(8.0, viewport_size.x - hint_size.x - 8.0))
+	hint_pos.y = clampf(hint_pos.y, 8.0, maxf(8.0, viewport_size.y - hint_size.y - 8.0))
+	equipment_hint_panel.global_position = hint_pos
+
+func _build_equipment_hint() -> void:
+	equipment_hint_panel = PanelContainer.new()
+	equipment_hint_panel.name = "EquipmentHint"
+	equipment_hint_panel.set_as_top_level(true)
+	equipment_hint_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	equipment_hint_panel.custom_minimum_size = Vector2.ZERO
+	equipment_hint_panel.clip_contents = true
+	equipment_hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	equipment_hint_panel.z_as_relative = false
+	equipment_hint_panel.z_index = 220
+	equipment_hint_panel.visible = false
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#191207f7")
+	panel_style.border_color = Color("#e3ad3d")
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(9)
+	panel_style.shadow_color = Color("#000000b8")
+	panel_style.shadow_size = 8
+	panel_style.anti_aliasing = true
+	equipment_hint_panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(equipment_hint_panel)
+	equipment_hint_panel.add_to_group("equipment_hints")
+	equipment_hint_panel.resized.connect(_position_equipment_hint)
+	equipment_hint_timer = Timer.new()
+	equipment_hint_timer.one_shot = true
+	equipment_hint_timer.timeout.connect(equipment_hint_panel.hide)
+	equipment_hint_panel.add_child(equipment_hint_timer)
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 6)
+	margin.add_theme_constant_override("margin_right", 6)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
+	equipment_hint_panel.add_child(margin)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 2)
+	margin.add_child(box)
+	var accent := ColorRect.new()
+	accent.custom_minimum_size = Vector2(0, 2)
+	accent.color = Color("#f6d477")
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(accent)
+	equipment_hint_title = Label.new()
+	equipment_hint_title.add_theme_font_size_override("font_size", 12)
+	equipment_hint_title.add_theme_color_override("font_color", Color("#ffe39a"))
+	equipment_hint_title.add_theme_color_override("font_outline_color", Color("#6f4712"))
+	equipment_hint_title.add_theme_constant_override("outline_size", 3)
+	equipment_hint_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	box.add_child(equipment_hint_title)
+	equipment_hint_desc = Label.new()
+	equipment_hint_desc.add_theme_font_size_override("font_size", 11)
+	equipment_hint_desc.add_theme_color_override("font_color", Color("#fff4d5"))
+	equipment_hint_desc.autowrap_mode = TextServer.AUTOWRAP_OFF
+	box.add_child(equipment_hint_desc)
+
 func _refresh_mount_slots_visibility() -> void:
 	var has_defensive := defensive_mount_equipped
 	var has_offensive := offensive_mount_equipped or _has_default_offensive_mount()
@@ -1104,9 +1320,34 @@ func _on_avatar_clicked() -> void:
 	clicked.emit()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(equipment_hint_panel) and equipment_hint_panel.visible:
+		var outside := false
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			outside = not equipment_hint_panel.get_global_rect().has_point(event.position)
+		elif event is InputEventScreenTouch and event.pressed:
+			outside = not equipment_hint_panel.get_global_rect().has_point(event.position)
+		if outside:
+			# A second badge tap is still an intentional hint change, even while
+			# the previous hint is open; do not let the outside-click dismiss it.
+			for trick_key in active_delayed_tricks:
+				var open_badge = active_delayed_tricks[trick_key]
+				if is_instance_valid(open_badge) and open_badge.visible and open_badge.get_global_rect().has_point(event.position):
+					_show_delayed_trick_hint(str(trick_key))
+					get_viewport().set_input_as_handled()
+					return
+			equipment_hint_panel.hide()
+			get_viewport().set_input_as_handled()
+			return
 	# The stack intentionally extends beyond the avatar's rect; reserve that exposed area before Control hit-testing discards it.
-	if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+	var is_primary_pointer: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed)
+	if not is_primary_pointer:
 		return
+	for trick_key in active_delayed_tricks:
+		var trick_badge = active_delayed_tricks[trick_key]
+		if is_instance_valid(trick_badge) and trick_badge.visible and trick_badge.get_global_rect().has_point(event.position):
+			_show_delayed_trick_hint(str(trick_key))
+			get_viewport().set_input_as_handled()
+			return
 	for button in skill_buttons:
 		if is_instance_valid(button) and button.visible and not button.disabled and button.get_global_rect().has_point(event.position):
 			button.remove_meta("manual_skill_press_until_msec")
@@ -1357,6 +1598,10 @@ func set_equipment(slot_type: String, item_name: String, suit_rank: String = "")
 			var sr = suit_rank.strip_edges()
 			var iname = item_name.strip_edges()
 			val = ("%s %s" % [sr, iname]) if sr != "" else iname
+		if item_name.strip_edges().is_empty():
+			equipped_item_names.erase(key)
+		else:
+			equipped_item_names[key] = item_name.strip_edges()
 		equipped_items[key] = val
 		if compact_table_layout:
 			for label in [weapon_label, armor_label, treasure_label]:
@@ -1948,6 +2193,7 @@ func set_hero_portrait(p_id: String, p_skin_id: String = "default", p_hero_num_i
 
 const LOTUS_FULL_TEX = preload("res://assets/ui/lotus_full.png")
 const LOTUS_EMPTY_TEX = preload("res://assets/ui/lotus_empty.png")
+var boss_health_bar: ProgressBar
 var hp_numeric_label: Label = null
 
 func _ensure_hp_numeric_label() -> Label:
@@ -2007,8 +2253,33 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 		play_heal_effect()
 		spawn_heal_number(current_hp - old_hp)
 
+	if max_hp > 10:
+		if not is_instance_valid(boss_health_bar):
+			boss_health_bar = ProgressBar.new()
+			boss_health_bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
+			boss_health_bar.show_percentage = false
+			boss_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = Color("#df6457")
+			fill.set_corner_radius_all(3)
+			boss_health_bar.add_theme_stylebox_override("fill",fill)
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color("#37191c")
+			track.set_corner_radius_all(3)
+			boss_health_bar.add_theme_stylebox_override("background",track)
+			boss_health_bar.z_index = health_rail.z_index + 1
+			add_child(boss_health_bar)
+			boss_health_bar.anchor_bottom = 1.0
+			boss_health_bar.offset_left = 5
+			boss_health_bar.offset_right = 13
+			boss_health_bar.offset_top = 58
+			boss_health_bar.offset_bottom = -5
+		boss_health_bar.max_value = max_hp
+		boss_health_bar.value = current_hp
+	if is_instance_valid(boss_health_bar): boss_health_bar.visible = max_hp > 10
 	if is_instance_valid(lotus_container):
-		while lotus_container.get_child_count() < max_hp:
+		lotus_container.visible = max_hp <= 10
+		while lotus_container.get_child_count() < mini(max_hp,10):
 			var tr = TextureRect.new()
 			tr.custom_minimum_size = Vector2(14, 14)
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -2016,12 +2287,12 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lotus_container.add_child(tr)
 
-		while lotus_container.get_child_count() > max_hp:
+		while lotus_container.get_child_count() > mini(max_hp,10):
 			var c = lotus_container.get_child(lotus_container.get_child_count() - 1)
 			lotus_container.remove_child(c)
 			c.queue_free()
 
-		for i in range(max_hp):
+		for i in range(mini(max_hp,10)):
 			var tr = lotus_container.get_child(i)
 			if is_instance_valid(tr):
 				if i < current_hp:
