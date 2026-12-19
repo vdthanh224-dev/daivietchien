@@ -8,6 +8,7 @@ func _check() -> void:
 	assert("--screenshot-test-offline" in OS.get_cmdline_user_args())
 	var net = root.get_node("NetworkClient")
 	var audio = root.get_node("AudioManager")
+	assert(audio.clips["bgm_court"].resource_path == "res://assets/audio/bgm_market_day.mp3", "Lobby BGM is still the old stream")
 	assert(audio.clips.has("bgm_battle"))
 	assert(audio.clips["bgm_battle"].resource_path == "res://assets/audio/bgm_battle_theme_a.ogg", "Battle BGM is still the old stream")
 	var mm = root.get_node("AppwriteMatchmaking")
@@ -17,6 +18,7 @@ func _check() -> void:
 	var draft = load("res://scenes/hero_select.tscn").instantiate()
 	root.add_child(draft)
 	await process_frame
+	assert(audio.bgm_player.stream == audio.clips["bgm_court"], "Hero select did not play the new lobby BGM")
 	draft.is_network_mode = true
 	draft._draft_joined = true
 	draft._server_state_received = true
