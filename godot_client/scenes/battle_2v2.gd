@@ -299,6 +299,7 @@ var battle_seat_count: int = 4
 var campaign_queue_panel: PanelContainer = null
 var campaign_queue_rows: VBoxContainer = null
 var campaign_poll_at := 0
+var campaign_queue_signature := ""
 var battle_seat_nodes: Dictionary = {}
 var ai_turn_watchdog_seat: int = -1
 var ai_turn_watchdog_elapsed: float = 0.0
@@ -2945,6 +2946,7 @@ func _init_generals_from_draft() -> void:
 
 		generals_data[s_num] = {
 			"seat": s_num,
+			"is_campaign_soldier": mode_id == "campaign_1v1" and s_num == 2,
 			"isPlayer": is_p,
 			"isAI": is_ai,
 			"isDragon": is_drag,
@@ -2989,6 +2991,7 @@ func _init_generals_from_draft() -> void:
 
 func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 	if not boss_id.is_empty() and int(g.get("seat",0)) == 4: return false
+	if bool(g.get("is_campaign_soldier", false)): return false
 	var hero = g.get("hero_data", {})
 	# The numeric hero_id is authoritative.  hero_data may be retained from an
 	# older draft snapshot (for example Dương Vân Nga data on an Ỷ Lan slot).
@@ -9120,6 +9123,17 @@ func _get_han_lam_revealed_card(state: Dictionary, current_delta: Dictionary) ->
 func _apply_network_game_state(state: Dictionary) -> void:
 	if state == null or not (state is Dictionary) or state.is_empty():
 		return
+	if NetworkClient.campaign_mode and str(state.get("phase", "")) == "PLAY" and not latest_server_state.is_empty():
+		var previous := latest_server_state.duplicate()
+		var incoming := state.duplicate()
+		for timer_key in ["turnTimer", "waitingTimer"]:
+			previous.erase(timer_key)
+			incoming.erase(timer_key)
+		if previous == incoming:
+			latest_server_state = state
+			current_turn_timer = float(state.get("turnTimer", 40))
+			remote_turn_timer = current_turn_timer
+			return
 	is_network_mode = true
 	if Boss.BOSSES.has(state.get("bossId","")): boss_id = str(state.bossId)
 	if state.has("mutatorId"):
@@ -9342,6 +9356,12 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		var h_data: Dictionary = {}
 		if seat == 4 and not boss_id.is_empty():
 			h_data = {"id":0,"name":Boss.BOSSES[boss_id][0],"slug":"","skills":[]}
+		elif battle_mode_id == "campaign_1v1" and s_hero_id == "SOLDIER":
+			h_data = {"id":0,"name":s_hero_name,"slug":"campaign_soldier","faction":"Quân đóng tỉnh","skills":[]}
+			g["is_campaign_soldier"] = true
+			g["elite"] = bool(p.get("elite", false))
+			g["skills"] = []
+			g["faction"] = "Quân đóng tỉnh"
 		elif HeroDatabase and incoming_hero_num > 0:
 			h_data = HeroDatabase.get_hero(incoming_hero_num)
 		elif HeroDatabase and not s_hero_name.is_empty():
@@ -9358,7 +9378,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					g.frameId = str(p.get("frameId", "default"))
 					g.avatar_node.set_mastery_frame(g.masteryTier, g.frameId)
 				var slug = str(h_data.get("slug", ""))
-				if slug != "":
+				if bool(g.get("is_campaign_soldier", false)):
+					g["avatar_node"].general_id = "campaign_soldier"
+					g["avatar_node"].current_hero_num_id = 0
+					g["avatar_node"].portrait_rect.texture = preload("res://assets/ui/campaign_soldier.svg")
+				elif slug != "":
 					var cur_portrait_missing: bool = (not is_instance_valid(g["avatar_node"].portrait_rect)) or g["avatar_node"].portrait_rect.texture == null
 					if hero_id_changed or skin_changed or g["avatar_node"].general_id != slug or g["avatar_node"].current_skin_id != resolved_skin_id or cur_portrait_missing:
 						g["avatar_node"].set_hero_portrait(slug, resolved_skin_id, int(g["hero_id"]))
@@ -15250,11 +15274,15 @@ func _campaign_layout_queue() -> void:
 func _campaign_refresh_queue() -> void:
 	if not is_instance_valid(campaign_queue_rows):
 		return
+	var campaign: Dictionary = NetworkClient.campaign_state
+	var compact := size.y <= 400.0 and size.x <= 700.0
+	var signature := JSON.stringify([campaign.get("player", {}), campaign.get("remaining", 0), campaign.get("upcoming", []), compact])
+	if signature == campaign_queue_signature:
+		return
+	campaign_queue_signature = signature
 	for child in campaign_queue_rows.get_children():
 		campaign_queue_rows.remove_child(child)
 		child.queue_free()
-	var campaign: Dictionary = NetworkClient.campaign_state
-	var compact := size.y <= 400.0 and size.x <= 700.0
 	var assault: Variant = campaign.get("player", {}).get("assault")
 	var province := str(assault.get("target", "Tỉnh")) if assault is Dictionary else str(campaign.get("player", {}).get("lastBattle", {}).get("province", "Tỉnh"))
 	var title := Label.new()

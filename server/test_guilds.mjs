@@ -60,6 +60,7 @@ const request=async(path,options={})=>{
   return response({rows:[{displayName:"Đồng đội",score:50}]});
  }
  const tid=method==="GET"?url.searchParams.get("transactionId"):body.transactionId;
+ if(method==="GET"&&!tid)return committed.has(collection+"/"+id)?response(committed.get(collection+"/"+id)):response({},404);
  assert(tid&&transactions.has(tid),"Row operations belong to the transaction");
  const rows=transactions.get(tid), key=collection+"/"+id;
  if(method==="GET")return rows.has(key)?response(rows.get(key)):response({},404);
@@ -78,6 +79,8 @@ await adapter.transaction(async tx=>{
  await tx.remove("guilds","gone");
 });
 assert.equal(JSON.parse(committed.get("guild_members/x").data).bossPoints,60);
+assert.equal((await adapter.get("guild_members","x")).bossPoints,60);
+assert.equal(await adapter.get("guild_members","missing"),null);
 assert(!committed.has("guilds/gone"));
 assert.equal(calls.filter(c=>c.body.rollback).length,1);
 await assert.rejects(adapter.transaction(async tx=>{

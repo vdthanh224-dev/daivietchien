@@ -2508,6 +2508,7 @@ func expedition_jwt() -> String:
 
 func _expedition_http(url: String, headers: PackedStringArray, data: Dictionary) -> Dictionary:
 	var http := HTTPRequest.new()
+	http.use_threads = OS.get_name() != "Web"
 	http.timeout = 12.0
 	add_child(http)
 	if http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(data)) != OK:

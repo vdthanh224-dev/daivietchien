@@ -11930,6 +11930,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         ? (p.role || "")
         : "",
       isAI: p.isAI,
+      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true } : {}),
       isDisconnected: p.isDisconnected === true,
       isAiTakeover: p.isAiTakeover === true,
       isAlive: p.isAlive !== false,

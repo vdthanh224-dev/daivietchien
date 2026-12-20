@@ -5,9 +5,10 @@ import { hydrateGameState, handleEndTurn, tickGameState } from "./functions/game
 import { createCard } from "./functions/game-engine/src/deck.js";
 
 const records = new Map();
-let queue = Promise.resolve();
+let queue = Promise.resolve(), transactions = 0, directReads = 0;
 const db = { transaction(work) {
   const next = queue.then(async () => {
+    transactions++;
     const staged = new Map([...records].map(([key, value]) => [key, structuredClone(value)]));
     const tx = {
       get: async (collection, id) => structuredClone(staged.get(collection + "/" + id) || null),
@@ -105,6 +106,21 @@ assert.equal(view.player.battle.state, undefined);
 const playerKey = playerRecord("trinh");
 assert(playerKey);
 const saved = structuredClone(records.get(playerKey));
+// Countdown refresh reads in parallel, without staging/committing a DB transaction.
+db.get = async (collection, id) => { directReads++; return structuredClone(records.get(collection + "/" + id) || null); };
+const txBeforePoll = transactions;
+const durableBeforePoll = structuredClone(records.get(playerKey));
+view = await run("a", { action: "campaign_view", activeBattle: true }, arrival + 2);
+assert.equal(transactions, txBeforePoll);
+assert.equal(directReads, 2);
+assert.deepEqual(records.get(playerKey), durableBeforePoll);
+assert.equal(view.wallet, undefined, "Battle polls must not fetch or resave the wallet");
+assert.equal(view.battleState.players[1].heroId, "SOLDIER");
+assert.equal(view.battleState.players[1].elite, saved.battle.state.players[1].elite);
+// A heartbeat periodically persists presence so reconnect still pauses safely.
+await run("a", { action: "campaign_view", activeBattle: true }, arrival + 8002);
+assert.equal(transactions, txBeforePoll + 1);
+assert.equal(records.get(playerKey).battle.lastActiveAt, arrival + 8002);
 const soldier = saved.battle.state.players[1];
 assert.equal(soldier.skills.length, 0);
 assert.equal(saved.battle.state.players[0].heroLevel, 1);
@@ -125,6 +141,15 @@ assert.equal(view.battleState.phase, "AWAIT_SLASH_DEFENSE");
 assert.equal(view.battleState.waitingTargetSeat, 2);
 assert(!view.battleState.players[0].hand.some(card => card.id === slash.id));
 const afterSlash = view.battleState.version;
+const reacting = structuredClone(records.get(playerKey));
+reacting.battle.state.timerStartAt = Date.now() - 3000;
+records.set(playerKey, reacting);
+const txBeforeAI = transactions;
+view = await run("a", { action: "campaign_view", activeBattle: true }, arrival + 4);
+assert.equal(transactions, txBeforeAI + 1, "AI mutations must commit durably");
+assert(view.battleState.version > afterSlash);
+assert.equal(view.battleState.version, records.get(playerKey).battle.state.version);
+const afterAI = view.battleState.version;
 if (view.battleState.waitingTargetSeat === 2) {
   view = await run("a", { action: "campaign_view" }, arrival + 4);
   assert.equal(view.player.battle.soldierNumber, 1);
@@ -135,7 +160,7 @@ resumed.battle.state.phase = "PLAY";
 resumed.battle.state.turnSeat = 1;
 resumed.battle.state.waitingTargetSeat = 0;
 records.set(playerKey, resumed);
-view = await run("a", { action: "campaign_act", battleAction: "END_TURN", expectedVersion: afterSlash }, arrival + 5);
+view = await run("a", { action: "campaign_act", battleAction: "END_TURN", expectedVersion: afterAI }, arrival + 5);
 assert.equal(view.battleState.turnSeat, 2);
 assert(view.battleState.version > savedVersion);
 view = await run("a", { action: "campaign_view" }, arrival + 6);

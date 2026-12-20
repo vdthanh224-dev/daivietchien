@@ -167,7 +167,8 @@ func display_general(g: Dictionary, my_seat: int = 1) -> void:
 			hero_id = int(raw_hid.trim_prefix("HERO_"))
 		elif raw_hid.is_valid_int():
 			hero_id = int(raw_hid)
-	if hero_id <= 0:
+	var is_soldier := bool(g.get("is_campaign_soldier", false))
+	if hero_id <= 0 and not is_soldier:
 		hero_id = 47
 	var current_hp = int(g.get("hp", 4))
 	var max_hp = int(g.get("max_hp", 4))
@@ -194,7 +195,7 @@ func display_general(g: Dictionary, my_seat: int = 1) -> void:
 	# 2. Left Column: Hero Card & Texture
 	var slug := ""
 	var hero_db = get_node_or_null("/root/HeroDatabase")
-	if hero_db and hero_db.has_method("get_hero"):
+	if not is_soldier and hero_db and hero_db.has_method("get_hero"):
 		var db_h = hero_db.get_hero(hero_id)
 		if db_h is Dictionary:
 			slug = str(db_h.get("slug", ""))
@@ -215,7 +216,9 @@ func display_general(g: Dictionary, my_seat: int = 1) -> void:
 		var skin_tex: Texture2D = null
 		if skin_id != "" and skin_id != "default" and hero_db and hero_db.has_method("get_skin_texture"):
 			skin_tex = hero_db.get_skin_texture(hero_id, skin_id)
-		if skin_tex:
+		if is_soldier:
+			hero_portrait.texture = preload("res://assets/ui/campaign_soldier.svg")
+		elif skin_tex:
 			hero_portrait.texture = skin_tex
 		elif ResourceLoader.exists(trans_path):
 			hero_portrait.texture = load(trans_path)
@@ -349,6 +352,12 @@ func _populate_skills(hero_id: int, g: Dictionary) -> void:
 
 	var skills = []
 	var hero_db = get_node_or_null("/root/HeroDatabase")
+	if bool(g.get("is_campaign_soldier", false)):
+		var description := "3 máu · Không có kỹ năng."
+		if bool(g.get("elite", false)):
+			description += " Mỗi giai đoạn rút bài được rút thêm 1 lá."
+		skills_container.add_child(_create_skill_card_ui("Lính tinh anh" if bool(g.get("elite", false)) else "Lính đóng tỉnh", description, ""))
+		return
 	if hero_db and hero_db.has_method("get_hero_skills"):
 		skills = hero_db.get_hero_skills(hero_id)
 

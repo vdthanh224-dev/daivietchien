@@ -3,6 +3,9 @@ extends SceneTree
 # --headless --script res://scripts/test_campaign_ui.gd -- --screenshot-test-offline
 func _initialize() -> void:
 	call_deferred("_check")
+	create_timer(45).timeout.connect(func():
+		push_error("Campaign UI test timed out")
+		quit(1))
 
 func _check() -> void:
 	assert("--screenshot-test-offline" in OS.get_cmdline_user_args())
@@ -24,7 +27,33 @@ func _check() -> void:
 	await process_frame
 	assert(battle.battle_seat_count == 2)
 	assert(battle.campaign_queue_rows.get_child_count() == 6)
-	assert(battle.generals_data[2].avatar_node.portrait_rect.texture != null)
+	battle._apply_network_game_state(state)
+	assert(battle.generals_data[2].hero_id == 0)
+	assert(battle.generals_data[2].name == "Lính #1")
+	assert(battle.generals_data[2].avatar_node.portrait_rect.texture.resource_path == "res://assets/ui/campaign_soldier.svg")
+	assert(not battle._hero_has_skill(battle.generals_data[2], "tien_thoai"))
+	battle._show_general_info_modal(2)
+	var soldier_info = battle.general_info_modal
+	assert(soldier_info.hero_portrait.texture.resource_path == "res://assets/ui/campaign_soldier.svg")
+	assert(soldier_info.skills_container.get_child_count() == 1)
+	assert("Không có kỹ năng" in soldier_info.skills_container.get_child(0).get_child(1).text)
+	soldier_info.hide()
+	var queue_title = battle.campaign_queue_rows.get_child(0)
+	var waiting_state := state.duplicate(true)
+	waiting_state["turnTimer"] = 31
+	battle._on_network_game_state_updated(waiting_state)
+	assert(battle.campaign_queue_rows.get_child(0) == queue_title, "Idle poll rebuilt the soldier queue")
+	assert(battle.current_turn_timer == 31)
+	waiting_state = state.duplicate(true)
+	waiting_state.version = 2
+	waiting_state.players[1].elite = true
+	waiting_state.players[1].generalName = "Lính tinh anh #1"
+	battle._apply_network_game_state(waiting_state)
+	assert(battle.generals_data[2].hero_id == 0 and battle.generals_data[2].elite)
+	soldier_info.display_general(battle.generals_data[2], 1)
+	await process_frame
+	assert("rút thêm 1 lá" in soldier_info.skills_container.get_child(0).get_child(1).text)
+	soldier_info.hide()
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.content_scale_size = Vector2i.ZERO
 	for viewport_size in [Vector2i(1280, 720), Vector2i(640, 360), Vector2i(390, 844), Vector2i(320, 568)]:
@@ -53,17 +82,31 @@ func _check() -> void:
 	await process_frame
 	selector._populate_heroes()
 	assert(selector._cards.size() > 0, "No hero can be selected")
+	var first_id: int = selector._cards.keys()[0]
+	selector._cards[first_id].pressed.emit()
+	assert(selector.selected_hero_id == first_id and not selector._confirm.disabled)
+	assert(selector._preview.visible)
+	for skill in root.get_node("HeroDatabase").get_hero_skills(first_id):
+		assert(str(skill.desc) in selector._preview_text.get_parsed_text(), "Missing skill description before picking")
 	for viewport_size in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(640, 360), Vector2i(1280, 720)]:
 		root.size = viewport_size
 		for frame in range(4): await process_frame
 		assert(selector._grid.columns == (1 if viewport_size.x < 620 else (2 if viewport_size.x < 1200 else 4)))
 		for card in selector._cards.values():
 			assert(card.get_global_rect().end.x <= viewport_size.x + 1, "Hero card extends past screen")
-	var first_id: int = selector._cards.keys()[0]
-	selector._cards[first_id].pressed.emit()
-	assert(selector.selected_hero_id == first_id and not selector._confirm.disabled)
+		var preview_rect: Rect2 = selector._preview_panel.get_global_rect()
+		assert(preview_rect.position.x >= 0 and preview_rect.position.y >= 0 and preview_rect.end.x <= viewport_size.x + 1 and preview_rect.end.y <= viewport_size.y + 1, "Skill preview extends past screen")
+		assert(selector._preview_text.size.y >= 80, "Skill descriptions have too little reading space")
+	root.size = Vector2i(320, 568)
+	selector._select_hero(55)
+	for frame in range(4): await process_frame
+	var drag := InputEventScreenDrag.new()
+	drag.position = selector._preview_text.get_global_rect().get_center()
+	drag.relative = Vector2(0, -120)
+	selector._input(drag)
+	assert(selector._preview_text.get_v_scroll_bar().value > 0, "Phone swipe did not scroll skills")
 	selector.queue_free()
 	await process_frame
 	await create_timer(0.4).timeout
-	print("PASS campaign hero selection, battle layout and final victory")
+	print("PASS campaign skill preview, phone swipe, soldier identity, idle refresh, layouts and final victory")
 	quit()

@@ -65,13 +65,34 @@ export function refreshGarrison(garrison, now, random = Math.random) {
 export async function campaignAction(db, user, input, now = Date.now(), random = Math.random) {
   const uid = String(user?.$id || "");
   if (!uid || uid.length > 100 || !["campaign_view", "campaign_join", "campaign_move", "campaign_begin", "campaign_act", "campaign_retreat"].includes(input?.action)) fail("Thao tác không hợp lệ.");
+  const id = await playerId(uid);
+  // Countdown-only polls do not need a write transaction. Every gameplay change
+  // still commits durably before being acknowledged, including AI actions.
+  if (input.action === "campaign_view" && input.activeBattle === true && db.get) {
+    const [world, player] = await Promise.all([db.get("guilds", WORLD_ID), db.get("guilds", id)]);
+    if (world?.resetVersion === CAMPAIGN_RESET_VERSION && player?.resetVersion === CAMPAIGN_RESET_VERSION &&
+        player.battle && world.owners[player.battle.province] !== player.side &&
+        world.garrisons[player.battle.province]?.soldiers.some(s => s.number === player.battle.soldierNumber) &&
+        now - player.battle.lastActiveAt >= 0 && now - player.battle.lastActiveAt < 8000 &&
+        Object.values(world.moves).every(trip => trip.arriveAt > now) &&
+        Object.values(world.garrisons).every(g => g.soldiers.length >= GARRISON_SIZE || now - g.lastRegenAt < REGEN_MS)) {
+      const state = hydrateGameState(structuredClone(player.battle.state));
+      if (state?.status === "PLAYING" && state.modeId === "campaign_1v1") {
+        const gameplay = value => JSON.stringify(value, (key, item) => ["turnTimer", "waitingTimer"].includes(key) ? undefined : item);
+        const before = gameplay(state);
+        tickGameState(state, [1]);
+        if (before === gameplay(state)) return campaignView(world, player, null, 0, null, now);
+      }
+    }
+  }
   return db.transaction(async tx => {
-    const savedWorld = await tx.get("guilds", WORLD_ID);
+    const [savedWorld, savedPlayer, member] = await Promise.all([
+      tx.get("guilds", WORLD_ID), tx.get("guilds", id),
+      input.activeBattle === true || input.action === "campaign_act" ? null : tx.get("guild_members", uid)
+    ]);
     const worldReset = savedWorld?.resetVersion !== CAMPAIGN_RESET_VERSION;
     const world = worldReset ? freshWorld() : savedWorld;
     world.garrisons ||= {};
-    const id = await playerId(uid);
-    const savedPlayer = await tx.get("guilds", id);
     const playerReset = savedPlayer?.resetVersion !== CAMPAIGN_RESET_VERSION;
     const player = playerReset ? { resetVersion: CAMPAIGN_RESET_VERSION, side: "", province: "", travel: null, assault: null, battle: null, factionBonusClaimed: Boolean(savedPlayer?.factionBonusClaimed || savedPlayer?.side) } : savedPlayer;
     let changed = worldReset, playerChanged = playerReset, bonus = 0, completedBattle = null;
@@ -145,6 +166,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           { seat: 1, userId: uid, heroId: "HERO_" + heroId, heroLevel, isAI: false },
           { seat: 2, userId: "bot_campaign_" + soldier.number, heroId: "SOLDIER", maxHp: 3, hp: 3, isAI: true, elite: soldier.elite }
         ], "campaign_1v1");
+        state.timerStartAt = Date.now();
         state.players[1].generalName = soldier.elite ? "Lính tinh anh #" + soldier.number : "Lính #" + soldier.number;
         player.battle = { province: target, soldierNumber: soldier.number, heroId, state, lastActiveAt: now };
         player.lastSoldierNumber = soldier.number;
@@ -210,17 +232,19 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         }
       }
     }
-    if (changed) await tx.put("guilds", WORLD_ID, world);
-    if (playerChanged) await tx.put("guilds", id, player);
-    const provinces = Object.fromEntries(Object.keys(geography.centers).map(name => [name, { owner: world.owners[name] || "", soldiers: world.garrisons[name].soldiers.length, players: world.players[name] || 0, neighbors: geography.neighbors[name] }]));
-    const soldiers = player.assault ? world.garrisons[player.assault.target].soldiers : [];
-    const current = player.battle ? soldiers.find(s => s.number === player.battle.soldierNumber) : soldiers.find(s => !world.garrisons[player.assault.target].engaged?.[s.number]);
-    const currentIndex = soldiers.indexOf(current);
-    const engaged = player.assault ? world.garrisons[player.assault.target].engaged || {} : {};
-    const upcoming = currentIndex < 0 ? [] : [...soldiers.slice(currentIndex + 1), ...soldiers.slice(0, currentIndex)].filter(s => !engaged[s.number]).slice(0, 5);
-    const member = await tx.get("guild_members", uid);
-    const battleState = player.battle ? sanitizeGameStateForClient(player.battle.state, 1) : null;
-    const publicPlayer = { ...player, battle: player.battle ? { province: player.battle.province, soldierNumber: player.battle.soldierNumber, heroId: player.battle.heroId } : null };
-    return { sides: world.sides, provinces, player: publicPlayer, battleState, completedBattle, currentSoldier: current || null, upcoming, remaining: soldiers.length, bonus, ...(member ? { wallet: { silver: member.silver, shards: member.shards || {} }, bossPoints: member.bossPoints || 0 } : {}), serverTime: now };
+    await Promise.all([changed && tx.put("guilds", WORLD_ID, world), playerChanged && tx.put("guilds", id, player)]);
+    return campaignView(world, player, bonus ? await tx.get("guild_members", uid) : member, bonus, completedBattle, now);
   });
+}
+
+function campaignView(world, player, member, bonus, completedBattle, now) {
+  const provinces = Object.fromEntries(Object.keys(geography.centers).map(name => [name, { owner: world.owners[name] || "", soldiers: world.garrisons[name].soldiers.length, players: world.players[name] || 0, neighbors: geography.neighbors[name] }]));
+  const soldiers = player.assault ? world.garrisons[player.assault.target].soldiers : [];
+  const current = player.battle ? soldiers.find(s => s.number === player.battle.soldierNumber) : soldiers.find(s => !world.garrisons[player.assault.target].engaged?.[s.number]);
+  const currentIndex = soldiers.indexOf(current);
+  const engaged = player.assault ? world.garrisons[player.assault.target].engaged || {} : {};
+  const upcoming = currentIndex < 0 ? [] : [...soldiers.slice(currentIndex + 1), ...soldiers.slice(0, currentIndex)].filter(s => !engaged[s.number]).slice(0, 5);
+  const battleState = player.battle ? sanitizeGameStateForClient(player.battle.state, 1) : null;
+  const publicPlayer = { ...player, battle: player.battle ? { province: player.battle.province, soldierNumber: player.battle.soldierNumber, heroId: player.battle.heroId } : null };
+  return { sides: world.sides, provinces, player: publicPlayer, battleState, completedBattle, currentSoldier: current || null, upcoming, remaining: soldiers.length, bonus, ...(member ? { wallet: { silver: member.silver, shards: member.shards || {} }, bossPoints: member.bossPoints || 0 } : {}), serverTime: now };
 }

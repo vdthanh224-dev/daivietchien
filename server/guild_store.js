@@ -102,7 +102,10 @@ export function appwriteGuildDb(request,key) {
     if(!response.ok) {const e=new Error("Kho Quân Đoàn chưa sẵn sàng ("+response.status+").");e.status=response.status;throw e;}
     return data;
   };
-  return {transaction:async work=>{
+  return {get:async(c,id)=>{
+    try {return JSON.parse((await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id))).data);}
+    catch(e){if(e.status===404)return null;throw e;}
+  },transaction:async work=>{
     for(let attempt=0;;attempt++) {
       const t=await call("/tablesdb/transactions","POST",{ttl:60});
       const tid=t.$id, root="/tablesdb/game/tables/", seen=new Set();

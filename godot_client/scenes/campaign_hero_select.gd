@@ -8,6 +8,10 @@ var _grid: GridContainer
 var _status: Label
 var _confirm: Button
 var _cards: Dictionary = {}
+var _preview: ColorRect
+var _preview_panel: PanelContainer
+var _preview_title: Label
+var _preview_text: RichTextLabel
 
 func _ready() -> void:
     NetworkClient.campaign_mode = false
@@ -77,11 +81,63 @@ func _build_ui() -> void:
     _confirm.add_theme_stylebox_override("normal", _panel())
     _confirm.pressed.connect(_begin)
     column.add_child(_confirm)
+    _preview = ColorRect.new()
+    _preview.name = "HeroSkillPreview"
+    _preview.color = Color(0.01, 0.02, 0.04, 0.9)
+    _preview.set_anchors_preset(PRESET_FULL_RECT)
+    _preview.hide()
+    add_child(_preview)
+    _preview.gui_input.connect(func(event: InputEvent):
+        if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            _preview.hide())
+    var center := CenterContainer.new()
+    center.set_anchors_preset(PRESET_FULL_RECT)
+    center.mouse_filter = MOUSE_FILTER_IGNORE
+    _preview.add_child(center)
+    _preview_panel = PanelContainer.new()
+    _preview_panel.mouse_filter = MOUSE_FILTER_STOP
+    _preview_panel.add_theme_stylebox_override("panel", _panel())
+    center.add_child(_preview_panel)
+    var detail := VBoxContainer.new()
+    detail.add_theme_constant_override("separation", 12)
+    _preview_panel.add_child(detail)
+    _preview_title = _label("", 20, GOLD)
+    detail.add_child(_preview_title)
+    _preview_text = RichTextLabel.new()
+    _preview_text.size_flags_vertical = SIZE_EXPAND_FILL
+    _preview_text.bbcode_enabled = true
+    _preview_text.add_theme_font_size_override("normal_font_size", 17)
+    detail.add_child(_preview_text)
+    var choose := Button.new()
+    choose.text = "DÙNG TƯỚNG NÀY"
+    choose.custom_minimum_size.y = 44
+    choose.pressed.connect(func():
+        _preview.hide()
+        _begin())
+    detail.add_child(choose)
+    var close := Button.new()
+    close.text = "XEM TƯỚNG KHÁC"
+    close.custom_minimum_size.y = 40
+    close.pressed.connect(func(): _preview.hide())
+    detail.add_child(close)
     _layout_grid()
 
 func _layout_grid() -> void:
     if _grid:
         _grid.columns = 1 if size.x < 620 else (2 if size.x < 1200 else 4)
+    if _preview_panel:
+        _preview_panel.custom_minimum_size = Vector2(minf(560, size.x - 24), minf(580, size.y - 24))
+        _preview_panel.size = _preview_panel.custom_minimum_size
+
+func _unhandled_input(event: InputEvent) -> void:
+    if _preview.visible and event.is_action_pressed("ui_cancel"):
+        _preview.hide()
+        get_viewport().set_input_as_handled()
+
+func _input(event: InputEvent) -> void:
+    if _preview.visible and event is InputEventScreenDrag and _preview_text.get_global_rect().has_point(event.position):
+        _preview_text.get_v_scroll_bar().value -= event.relative.y
+        get_viewport().set_input_as_handled()
 
 func _load_campaign() -> void:
     var reply: Dictionary = await AuthManager.expedition_action({"action": "campaign_view"})
@@ -144,6 +200,8 @@ func _populate_heroes() -> void:
         row.add_child(text_column)
         text_column.add_child(_label(str(hero.get("name", "Tướng")), 16, GOLD))
         text_column.add_child(_label("Level %d" % AuthManager.get_hero_level(hid), 13))
+        text_column.add_child(_label(HeroDatabase.get_skill_summary(hid), 14))
+        text_column.add_child(_label("Chạm để xem kỹ năng", 12, Color(0.66, 0.77, 0.85)))
         card.pressed.connect(_select_hero.bind(hid))
         _cards[hid] = card
     if heroes.is_empty():
@@ -155,6 +213,18 @@ func _select_hero(hid: int) -> void:
     for id in _cards:
         _cards[id].add_theme_stylebox_override("normal", _panel(GOLD if int(id) == hid else Color(0.33, 0.43, 0.5)))
     _confirm.text = "XUẤT CHIẾN · %s" % str(HeroDatabase.get_hero(hid).get("name", "Tướng"))
+    _preview_title.text = "%s · Level %d" % [HeroDatabase.get_hero(hid).get("name", "Tướng"), AuthManager.get_hero_level(hid)]
+    _preview_text.clear()
+    _preview_text.append_text("Máu: %d\n\n" % int(HeroDatabase.get_hero(hid).get("maxHp", 4)))
+    for skill in HeroDatabase.get_hero_skills(hid):
+        _preview_text.push_color(GOLD)
+        _preview_text.add_text(str(skill.get("name", "Kỹ năng")))
+        _preview_text.pop()
+        _preview_text.add_text("\n%s\n\n" % str(skill.get("desc", "")))
+    if AuthManager.get_hero_level(hid) >= 2:
+        _preview_text.add_text("Level 2: Lượt đầu rút thêm 1 lá; giới hạn trữ bài +1.")
+    _preview_text.scroll_to_line(0)
+    _preview.show()
 
 func _begin() -> void:
     if _busy or selected_hero_id <= 0:
