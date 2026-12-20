@@ -3,6 +3,7 @@ extends SceneTree
 
 func _initialize() -> void:
     call_deferred("_run")
+    create_timer(45).timeout.connect(func(): quit(1))
 
 func _run() -> void:
     var map = load("res://scenes/north_map.tscn").instantiate()
@@ -29,7 +30,7 @@ func _run() -> void:
     assert(map.get_node("ZoomControls/ZoomOut") != null)
     assert(map.get_node("ZoomControls/FitMap") != null)
     assert(map.PROVINCE == Color("#777d7d"))
-    assert(map.detail.size.y == 116)
+    assert(map.detail.size.y >= 116)
     assert(not map.faction_overlay.visible)
     assert(map.trinh_button.disabled and map.nguyen_button.disabled)
     assert(map.faction_panel.get_node("Choices/LeaveCampaign") != null)
@@ -62,6 +63,15 @@ func _run() -> void:
     map._select_at(map._province_center("TP. Hồ Chí Minh") * map.zoom + map.map_offset)
     assert(map.owner_name.text == "Đất Nguyễn")
     assert(not map.action_button.visible)
+    states["Bắc Giang"]["neighbors"] = ["Bắc Ninh"]
+    assert(map._can_attack("Bắc Giang", "trinh", states))
+    states["Bắc Ninh"]["burning"] = true
+    map._update_fire_markers()
+    assert(map.fire_markers.has("Bắc Ninh"))
+    map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
+    assert(map.watch_button.visible)
+    map._select_at(map._province_center("Hà Nội") * map.zoom + map.map_offset)
+    assert(map.defend_button.visible)
     states["Bắc Ninh"]["owner"] = "trinh"
     map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
     assert(map.owner_name.text == "Đất Trịnh")
@@ -169,11 +179,24 @@ func _run() -> void:
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-map-800x450.png")) == OK)
         map._select_at(map._province_center("Hà Nội") * map.zoom + map.map_offset)
         await process_frame
-        assert(map.detail.size.y == 116)
+        assert(map.detail.size.y >= 116)
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-chi-tiet-800x450.png")) == OK)
         map._apply_campaign({"player": {"side": "", "province": "", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
         await process_frame
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-chon-phe-800x450.png")) == OK)
+    for phone_size in [Vector2i(320, 568), Vector2i(390, 844)]:
+        root.size = phone_size
+        map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
+        map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
+        await process_frame
+        await process_frame
+        assert(map.detail.position.x >= 0)
+        assert(map.detail.get_rect().end.x <= map.size.x)
+        assert(map.detail.position.y >= map.get_node("ZoomControls").get_rect().end.y)
+        assert(map.watch_button.get_global_rect().end.x <= map.size.x)
+        assert(map.action_button.get_global_rect().end.x <= map.size.x)
+        if "--capture-map" in OS.get_cmdline_user_args():
+            assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-map-%dx%d.png" % [phone_size.x, phone_size.y])) == OK)
     assert(map.get_node("MapHeader/HeaderRow/CampaignHeroes").text == "TƯỚNG")
     assert(FileAccess.get_file_as_string("res://scenes/home.gd").contains("CHIẾN DỊCH"))
     print("test_north_map: PASS")

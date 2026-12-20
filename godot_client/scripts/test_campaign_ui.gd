@@ -16,6 +16,7 @@ func _capture(stem: String) -> void:
 func _check() -> void:
 	assert("--screenshot-test-offline" in OS.get_cmdline_user_args())
 	root.get_node("AuthManager").disable_session_save = true
+	root.get_node("AuthManager").current_generals = ["1", "3", "47", "55"]
 	root.get_node("AppwriteMatchmaking").current_room = {}
 	root.get_node("AudioManager").reduced_motion = true
 	var net = root.get_node("NetworkClient")
@@ -113,6 +114,58 @@ func _check() -> void:
 	await process_frame
 	assert("rút thêm 1 lá" in soldier_info.skills_container.get_child(0).get_child(1).text)
 	soldier_info.hide()
+	# Test both live queues and the chain explanation.
+	net.campaign_state["province"] = "Bắc Ninh"
+	net.campaign_state["seat"] = 1
+	net.campaign_state["attackQueue"] = [
+		{"userId":"a","name":"Người công đang chiến đấu","heroId":1,"isAI":false,"kills":3},
+		{"userId":"b","name":"Người chờ phía công","heroId":47,"isAI":false,"kills":0}]
+	net.campaign_state["defenseQueue"] = []
+	for i in range(1, 16):
+		net.campaign_state.defenseQueue.append({"name":"Lính #%d" % i,"number":i,"isAI":true,"kills":0})
+	net.campaign_state.defenseQueue.insert(3, {"userId":"d","name":"Người chờ phòng thủ","heroId":3,"isAI":false,"kills":1})
+	battle._campaign_refresh_queue()
+	assert(battle.campaign_attack_rows.get_child_count() == 3)
+	assert(battle.campaign_queue_rows.get_child_count() == 17)
+	var chain_button: Button = battle.campaign_attack_rows.get_child(1).get_child(1)
+	assert(chain_button.text == "Liên Trảm: 3")
+	chain_button.pressed.emit()
+	var chain_dialog: AcceptDialog = battle.get_child(battle.get_child_count() - 1)
+	assert(chain_dialog.dialog_text.contains("50.0%"))
+	chain_dialog.hide()
+	chain_dialog.queue_free()
+	# A human replacing a soldier must regain their own portrait and skills.
+	var human_defense := chained.duplicate(true)
+	human_defense.version = 6
+	human_defense.roomId = "campaign:test:3"
+	human_defense.players[1].heroId = "HERO_3"
+	human_defense.players[1].generalName = "Thi Sách"
+	human_defense.players[1].isAI = false
+	human_defense.players[1].isSoldier = false
+	battle._apply_network_game_state(human_defense)
+	assert(not battle.generals_data[2].is_campaign_soldier)
+	assert(battle.generals_data[2].hero_id == 3)
+	assert(battle.generals_data[2].avatar_node.portrait_rect.texture.resource_path != "res://assets/ui/campaign_soldier.svg")
+	# Spectators never receive the anchor seat actions or skill prompts.
+	net.campaign_state.merge({"seat":0,"spectating":true,"queued":true,"fightsUntilTurn":3}, true)
+	net.my_seat = 0
+	for phase in ["PLAY", "AWAIT_SLASH_DEFENSE", "AWAIT_MUU_DINH_CHOICE", "AWAIT_HICH_NGHIA_REVIVE", "DISCARD"]:
+		var watching := human_defense.duplicate(true)
+		watching.phase = phase
+		watching.version += 1
+		watching.waitingTargetSeat = 1
+		watching.waitingTimer = 12
+		battle._apply_network_game_state(watching)
+		assert(not battle.is_player_turn and not battle.card_play_btn.visible and not battle.end_turn_btn.visible)
+		assert(not battle.dodge_modal.visible and (not is_instance_valid(battle.muu_dinh_modal) or not battle.muu_dinh_modal.visible) and not battle.hand_container.visible)
+	battle._campaign_refresh_queue()
+	assert(battle.campaign_wait_status.text.contains("ít nhất 3 trận"))
+	battle._on_general_skill_clicked(1, "che_no")
+	assert(net._campaign_action_queue.is_empty())
+	net.my_seat = 1
+	net.campaign_state.merge({"seat":1,"spectating":false,"queued":true}, true)
+	battle.hand_container.show()
+	battle._campaign_refresh_queue()
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.content_scale_size = Vector2i.ZERO
 	for viewport_size in [Vector2i(1280, 720), Vector2i(640, 360), Vector2i(390, 844), Vector2i(320, 568)]:
@@ -122,8 +175,13 @@ func _check() -> void:
 		var player_rect: Rect2 = battle.seat_bottom_right.get_parent().get_global_rect()
 		var soldier_rect: Rect2 = battle.seat_top_right.get_parent().get_global_rect()
 		assert(rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= viewport_size.x + 1 and rect.end.y <= viewport_size.y + 1)
-		assert(not rect.intersects(player_rect), "Soldier queue covers the player")
-		assert(not rect.intersects(soldier_rect), "Soldier queue covers the opponent")
+		assert(not rect.intersects(player_rect), "Soldier queue covers the player %s: %s / %s" % [viewport_size, rect, player_rect])
+		assert(not rect.intersects(soldier_rect), "Soldier queue covers the opponent %s: %s / %s" % [viewport_size, rect, soldier_rect])
+		var attack_rect: Rect2 = battle.campaign_attack_panel.get_global_rect()
+		assert(not attack_rect.intersects(rect))
+		assert(not attack_rect.intersects(player_rect) and not attack_rect.intersects(soldier_rect))
+		assert(attack_rect.position.x >= 0 and attack_rect.end.x <= viewport_size.x + 1)
+		await _capture("campaign-queues")
 	net.campaign_state = {"player":{"province":"Hà Nam", "assault":null, "lastBattle":{"province":"Hà Nam", "soldierNumber":30}, "lastSoldierNumber":30}, "remaining":0, "upcoming":[]}
 	battle._campaign_refresh_queue()
 	battle._show_campaign_battle_result({"result":{"isWinner":true}})
@@ -174,6 +232,7 @@ func _check() -> void:
 		selector._preview.show()
 	net.campaign_state.player.foodKg = 0
 	net.campaign_state.player.heroes["3"] = {"hp":1,"maxHp":4,"hichNghiaRevived":true}
+	assert(net.campaign_state.player.heroes["3"].hichNghiaRevived)
 	net.campaign_state.player.heroes[str(first_id)].hp = 0
 	selector._populate_heroes()
 	assert(selector._heal_controls.has(3))

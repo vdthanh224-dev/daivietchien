@@ -2105,7 +2105,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
               campaignAccount = account;
-              await campaignRuntime.subscribe(account, campaignListener);
+              await campaignRuntime.subscribe(account, campaignListener, payload.province);
               if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
               // Same account binding as the 2v2 draft; refresh it periodically.
               if (campaignLease) clearTimeout(campaignLease);
@@ -3007,7 +3007,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
-    campaignRules: "chain-health-v2",
+    campaignRules: "province-queues-v3",
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,

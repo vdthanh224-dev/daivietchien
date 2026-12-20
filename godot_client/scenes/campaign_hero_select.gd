@@ -153,25 +153,19 @@ func _load_campaign() -> void:
         _status.text = str(reply.error)
         return
     NetworkClient.campaign_state = reply
-    if reply.get("battleState") is Dictionary:
+    if reply.get("battleState") is Dictionary and (int(reply.get("seat", 0)) > 0 or bool(reply.get("queued", false))):
         NetworkClient.campaign_mode = true
-        NetworkClient.apply_campaign_reply(reply)
+        NetworkClient.apply_campaign_reply(reply, true)
         get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
         return
     var player: Dictionary = reply.get("player", {})
-    _confirm.visible = player.get("assault") is Dictionary
+    _confirm.visible = player.get("assault") is Dictionary or (NetworkClient.campaign_role == "defend" and not str(player.get("side", "")).is_empty())
     if not _confirm.visible:
         _status.text = "Máu và lượt hồi sinh được giữ riêng cho chiến dịch."
         _populate_heroes()
         return
-    var current: Variant = reply.get("currentSoldier")
-    var target := str(player.assault.get("target", ""))
-    if not (current is Dictionary):
-        _status.text = "%s · Mọi lính đang giao chiến. Hãy thử lại sau hoặc rút quân trên bản đồ." % target
-        _populate_heroes()
-        _confirm.hide()
-        return
-    _status.text = "%s · Lính #%d%s · còn %d lính" % [target, int(current.get("number", 0)), " · TINH ANH" if bool(current.get("elite", false)) else "", int(reply.get("remaining", 0))]
+    var target := str(player.get("province", ""))
+    _status.text = "%s · %s · Công %d · Thủ %d" % [target, "Phòng thủ: xếp sau ba vị trí đầu; nhường người đã xếp hàng" if NetworkClient.campaign_role == "defend" else "Chọn tướng tham gia hàng công", reply.get("attackQueue", []).size(), reply.get("defenseQueue", []).size()]
     _populate_heroes()
 
 func _populate_heroes() -> void:
@@ -296,8 +290,8 @@ func _begin() -> void:
         _confirm.disabled = false
         return
     NetworkClient.campaign_mode = true
-    NetworkClient.apply_campaign_reply(reply)
-    get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
+    NetworkClient.apply_campaign_reply(reply, true)
+    get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn" if reply.get("battleState") is Dictionary else "res://scenes/north_map.tscn")
 
 func _hero_health(hid: int) -> Dictionary:
     var stats := HeroDatabase.get_hero_hp_stats(hid)

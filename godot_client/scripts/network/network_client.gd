@@ -54,6 +54,7 @@ var return_battle_mode := ""
 var queue_next_match := false
 var last_state: Dictionary = {}
 var campaign_mode := false
+var campaign_role := "attack"
 var campaign_state: Dictionary = {}
 var _campaign_request_busy := false
 var _campaign_action_queue: Array[Dictionary] = []
@@ -503,6 +504,8 @@ func send_json(dict: Dictionary) -> void:
 		print("[NetworkClient] Cảnh báo: Socket chưa sẵn sàng để gửi!")
 
 func _send_campaign_action(payload: Dictionary) -> void:
+	if campaign_mode and bool(campaign_state.get("spectating", false)) and str(payload.get("action", "")) != "GET_STATE":
+		return
 	if _campaign_request_busy:
 		if str(payload.get("action", "")) != "GET_STATE":
 			_campaign_action_queue.append(payload.duplicate(true))
@@ -531,6 +534,8 @@ func _send_campaign_action(payload: Dictionary) -> void:
 		request["battleAction"] = action
 		request["action"] = "campaign_act"
 		request["expectedVersion"] = int(last_state.get("version", 0))
+	if not str(campaign_state.get("province", "")).is_empty():
+		request["province"] = str(campaign_state.province)
 	var generation := _campaign_generation
 	var reply: Dictionary = await AuthManager.expedition_action(request)
 	if generation != _campaign_generation:
@@ -561,7 +566,7 @@ func start_campaign_stream() -> void:
 	var jwt: String = await AuthManager.expedition_jwt()
 	_campaign_subscribing = false
 	if not jwt.is_empty() and campaign_mode and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		socket.send_text(JSON.stringify({"action":"CAMPAIGN_SUBSCRIBE", "accountJwt":jwt}))
+		socket.send_text(JSON.stringify({"action":"CAMPAIGN_SUBSCRIBE", "accountJwt":jwt, "province":str(campaign_state.get("province", ""))}))
 		_campaign_subscribe_at = Time.get_ticks_msec() + (600000 if _campaign_stream_ready else 5000)
 
 func stop_campaign_stream() -> void:
@@ -574,7 +579,12 @@ func stop_campaign_stream() -> void:
 	_campaign_generation += 1
 	_campaign_action_queue.clear()
 
-func apply_campaign_reply(reply: Dictionary) -> bool:
+func apply_campaign_reply(reply: Dictionary, switching_view := false) -> bool:
+	if switching_view:
+		stop_campaign_stream()
+		_campaign_retired_rooms.clear()
+		room_id = ""
+		last_state = {}
 	var state: Variant = reply.get("completedBattle")
 	if not (state is Dictionary):
 		state = reply.get("battleState")
@@ -582,7 +592,9 @@ func apply_campaign_reply(reply: Dictionary) -> bool:
 		var incoming_room := str(state.get("roomId", ""))
 		if incoming_room in _campaign_retired_rooms or (incoming_room == room_id and int(state.get("version", 0)) < int(last_state.get("version", 0))):
 			return false
-	campaign_state = reply
+	var merged := campaign_state.duplicate()
+	merged.merge(reply, true)
+	campaign_state = merged
 	if state is Dictionary:
 		var next_room := str(state.get("roomId", ""))
 		var delta: Variant = state.get("delta")
@@ -596,7 +608,7 @@ func apply_campaign_reply(reply: Dictionary) -> bool:
 			_campaign_last_action_seq = seq
 		last_state = state
 		room_id = next_room
-		my_seat = 1
+		my_seat = int(reply.get("seat", 1))
 		active_mode_id = "campaign_1v1"
 		game_state_updated.emit(state)
 		if delta is Dictionary and seq > _campaign_last_action_seq:

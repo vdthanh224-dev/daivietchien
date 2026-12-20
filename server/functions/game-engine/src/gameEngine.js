@@ -11522,7 +11522,33 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
   return { error: "Không có phản ứng dự phòng cho giai đoạn đang chờ" };
 }
 
+// Campaign exhaustion is HP loss, not damage: armor cannot prevent it.
+// Resolve one queued loss at a time so resurrection/rescue prompts stay intact.
+export function applyCampaignFatigue(state) {
+  if (state.modeId !== "campaign_1v1" || state.status !== "PLAYING" || state.phase !== "PLAY") return;
+  while (state.campaignFatigueSeats?.length && state.phase === "PLAY" && state.status === "PLAYING") {
+    const seat = state.campaignFatigueSeats.shift();
+    const target = state.players.find(p => p.seat === seat);
+    if (!target || target.isAlive === false) continue;
+    target.hp--;
+    recordAction(state,{type:"CAMPAIGN_FATIGUE",casterSeat:seat,targetSeat:seat,description:target.generalName+" · Liên Trảm: tự mất 1 máu khi bắt đầu trận."});
+    triggerHichNghiaHpLoss(state,seat);
+    if (target.hp > 0) continue;
+    const loss = {targetSeat:seat,attackerSeat:0,finalDamage:1};
+    if (state.phase !== "PLAY") {state.pendingAfterNearDeath={type:"TARGET_NEAR_DEATH",...loss};return;}
+    if (startHichNghiaRevivePrompt(state,target,loss)) return;
+    if (target.hp > 0) continue;
+    if (enterNearDeathFlow(state,target,loss)) return;
+    target.hp=0;
+    state.campaignFatigueDeathSeat=seat;
+    const summary=finalizePlayerDeath(state,target);
+    recordAction(state,{type:"PLAYER_DIED",casterSeat:0,targetSeat:seat,description:target.generalName+" kiệt sức."+summary});
+    checkGameOver(state);
+  }
+}
+
 export function tickGameState(state, connectedSeats = null) {
+  if (state?.modeId === "campaign_1v1") applyCampaignFatigue(state);
   return withCamLac(state, () => tickGameStateWithSkills(state, connectedSeats));
 }
 

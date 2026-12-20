@@ -1,159 +1,126 @@
-import { campaignAction, applyBattleAction } from "./campaign_store.js";
-import { hydrateGameState, sanitizeGameStateForClient, tickGameState, ensureMutationVersion } from "./functions/game-engine/src/gameEngine.js";
+import { campaignAction, applyBattleAction, campaignArenaView, campaignSeat, playerId } from "./campaign_store.js";
+import { hydrateGameState, tickGameState, ensureMutationVersion } from "./functions/game-engine/src/gameEngine.js";
 
-const CHECKPOINT_MS = 60000;
-const IDLE_MS = 10000;
-
-// Like 2v2, live turns stay on Render. Appwrite holds the start, periodic
-// checkpoints, disconnects and settled results, never the one-second clock.
-// ponytail: a process crash can roll back up to 60s of an unfinished fight;
-// use a shared live-state store when running multiple Render instances.
-export function createCampaignRuntime(db, { clock = Date.now, onError = console.error } = {}) {
-  const sessions = new Map(), queues = new Map();
-  function serial(uid, work) {
-    const next = (queues.get(uid) || Promise.resolve()).catch(() => {}).then(work);
-    queues.set(uid, next);
-    next.finally(() => { if (queues.get(uid) === next) queues.delete(uid); }).catch(() => {});
-    return next;
+const CHECKPOINT_MS = 60000, IDLE_MS = 10000;
+// One RAM session per province, regardless of the number of spectators.
+// ponytail: unfinished fights can roll back 60s on process loss; use shared
+// live storage before scaling Render beyond one instance.
+export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}={}) {
+  const sessions=new Map(), clients=new Map();
+  // Serialize queue changes and checkpoints with live actions. No DB calls per tick.
+  let tail=Promise.resolve();
+  const serial=work=> {const next=tail.catch(()=>{}).then(work);tail=next.catch(()=>{});return next;};
+  function client(user) {
+    let c=clients.get(user.$id);
+    if(!c) {c={user,listeners:new Set(),province:"",player:{},lastSeenAt:clock()};clients.set(user.$id,c);}
+    c.user=user;return c;
   }
-  function view(session) {
-    const { provinces, sides, wallet, bossPoints, ...reply } = session.reply;
-    return { ...reply, serverTime: clock(),
-      battleState: session.state?.status === "FINISHED" ? session.reply.battleState : session.state ? sanitizeGameStateForClient(session.state, 1) : null };
+  function view(session,c,full=false) {
+    const player=session.people[c.user.$id] || c.player;
+    const reply=campaignArenaView(session.arena,c.user.$id,player,clock());
+    return full ? {...session.map,...reply} : reply;
   }
   function publish(session) {
-    const reply = view(session);
-    for (const listener of session.listeners) {
-      try { listener(reply); }
-      catch (error) { session.listeners.delete(listener); onError("[Campaign send]", error.message); }
+    for(const c of clients.values()) if(c.province===session.arena.province) {
+      const reply=view(session,c);
+      for(const listener of c.listeners) try{listener(reply);}catch(e){c.listeners.delete(listener);onError("[Campaign send]",e.message);}
     }
-    session.lastSentAt = clock();
+    session.lastSentAt=clock();
   }
-  function adopt(user, reply, previous) {
-    const { _battle, ...publicReply } = reply;
-    if (!_battle) {
-      if (previous) {
-        previous.state = null;
-        previous.reply = publicReply;
-        previous.dirty = false;
-      }
-      return previous;
-    }
-    const state = hydrateGameState(_battle.state);
-    if (!state) throw Error("Không khôi phục được trận xuất chinh.");
-    const session = previous || { user, listeners: new Set(), lastSentAt: 0 };
-    Object.assign(session, { state, reply: publicReply, lastSeenAt: clock(), savedAt: clock(), dirty: false, retryAt: 0 });
-    sessions.set(user.$id, session);
+  function adopt(user,reply,bind=true) {
+    const c=client(user),{_arena,_people,...publicReply}=reply;
+    if(bind) {c.player=publicReply.player;c.loaded=true;c.lastSeenAt=clock();}
+    if(!_arena) {if(bind)c.province="";return null;}
+    if(bind)c.province=_arena.province;
+    if(_arena.state) _arena.state=hydrateGameState(_arena.state);
+    let session=sessions.get(_arena.province);
+    if(!session) {session={user,lastSentAt:0};sessions.set(_arena.province,session);}
+    Object.assign(session,{arena:_arena,people:_people,map:{provinces:publicReply.provinces,sides:publicReply.sides},savedAt:clock(),dirty:false,retryAt:0});
+    for(const other of clients.values()) if(_people[other.user.$id]) other.player=_people[other.user.$id];
     return session;
   }
-  async function save(session, force = false) {
-    if (!session.state || (!force && !session.dirty)) return;
-    session.dirty = true;
-    let reply;
+  async function save(session,force=false) {
+    if(!session.arena.state || (!force&&!session.dirty))return;
+    session.dirty=true;
     try {
-      reply = await campaignAction(db, session.user, { action: "campaign_view", activeBattle: true }, clock(), Math.random, { state: session.state });
-    } catch (error) {
-      session.retryAt = clock() + 5000;
-      throw error;
-    }
-    const lastSeenAt = session.lastSeenAt;
-    adopt(session.user, reply, session);
-    session.lastSeenAt = lastSeenAt;
+      const reply=await campaignAction(db,session.user,{action:"campaign_view",province:session.arena.province,activeBattle:true},clock(),Math.random,{state:session.arena.state});
+      const lastSeenAt=clients.get(session.user.$id)?.lastSeenAt;
+      adopt(session.user,reply,false);
+      if(lastSeenAt!==undefined) clients.get(session.user.$id).lastSeenAt=lastSeenAt;
+    } catch(e) {session.retryAt=clock()+5000;throw e;}
   }
-  async function load(user) {
-    let session = sessions.get(user.$id);
-    if (session?.state) return session;
-    const reply = await campaignAction(db, user, { action: "campaign_view" }, clock(), Math.random, {});
-    session = adopt(user, reply, session);
-    if (!session?.state) throw Error("Chưa có trận lính để tiếp tục.");
-    // Offline time never consumes a player's response window.
-    session.state.timerStartAt = clock();
-    return session;
+  async function readPlayer(c) {
+    if(c.loaded) return;
+    const pid=await playerId(c.user.$id);
+    c.player=(db.get ? await db.get("guilds",pid) : await db.transaction(tx=>tx.get("guilds",pid))) || {};
+    c.loaded=true;
   }
-  async function action(user, input) {
-    return serial(user.$id, async () => {
-      let session = sessions.get(user.$id);
-      if (input.action === "campaign_act" || (input.action === "campaign_view" && input.activeBattle === true)) {
-        session = await load(user);
-        if (!session.listeners.size && clock() - session.lastSeenAt > IDLE_MS) session.state.timerStartAt = clock();
-        session.lastSeenAt = clock();
-        if (input.action === "campaign_act") {
-          if (session.state.status !== "PLAYING") throw Error("Trận đã kết thúc, đang lưu kết quả.");
-          const next = structuredClone(session.state);
-          applyBattleAction(next, input);
-          session.state = next;
-          session.dirty = true;
-          if (next.status === "FINISHED") await save(session, true);
-          publish(session);
-        }
-        return view(session);
+  async function load(user,province) {
+    const c=client(user);
+    await readPlayer(c);
+    c.province=province || c.province || c.player.queueProvince || c.player.assault?.target || c.player.province;
+    let s=sessions.get(c.province);
+    if(s) return s;
+    const reply=await campaignAction(db,user,{action:"campaign_view",...(c.province?{province:c.province}:{})},clock(),Math.random,{});
+    s=adopt(user,reply);
+    if(!s) throw Error("Chưa có tỉnh để theo dõi.");
+    if(s.arena.state) s.arena.state.timerStartAt=clock();
+    return s;
+  }
+  async function action(user,input) {return serial(async()=> {
+    const c=client(user);
+    await readPlayer(c);
+    let s=sessions.get(c.province);
+    if(input.action==="campaign_act" || (input.action==="campaign_view"&&input.activeBattle===true)) {
+      s=await load(user,input.action==="campaign_act" ? c.player.queueProvince || input.province : input.province);c.lastSeenAt=clock();
+      if(input.action==="campaign_act") {
+        if(s.arena.state?.status!=="PLAYING")throw Error("Trận đã kết thúc, đang lưu kết quả.");
+        const seat=campaignSeat(s.arena,user.$id);
+        if(!seat)throw Error("Bạn đang chờ hoặc xem trận, không thể điều khiển.");
+        const next=hydrateGameState(structuredClone(s.arena.state));
+        applyBattleAction(next,input,seat);s.arena.state=next;s.dirty=true;
+        if(next.status==="FINISHED")await save(s,true);
+        publish(s);
       }
-      // Map, retreat and hero changes first checkpoint the live board so a
-      // second tab cannot restore an older snapshot or settle a soldier twice.
-      if (session?.state) await save(session);
-      const reply = await campaignAction(db, user, input, clock(), Math.random, {});
-      session = adopt(user, reply, session);
-      if (session && !session.listeners.size && input.action === "campaign_view") session.lastSeenAt = clock() - IDLE_MS - 1;
-      if (session) publish(session);
-      const { _battle, ...publicReply } = reply;
-      return publicReply;
-    });
-  }
-  async function subscribe(user, listener) {
-    return serial(user.$id, async () => {
-      const session = await load(user);
-      if (!session.listeners.size && clock() - session.lastSeenAt > IDLE_MS) session.state.timerStartAt = clock();
-      session.lastSeenAt = clock();
-      session.listeners.add(listener);
-      listener(view(session));
-    });
-  }
-  async function unsubscribe(uid, listener) {
-    return serial(uid, async () => {
-      const session = sessions.get(uid);
-      if (!session) return;
-      session.listeners.delete(listener);
-      if (!session.listeners.size) {
-        session.lastSeenAt = clock() - IDLE_MS - 1;
-        await save(session, true);
-      }
-    });
-  }
-  async function tick() {
-    const tasks = [];
-    for (const [uid, session] of sessions) {
-      if (queues.has(uid)) continue;
-      tasks.push(serial(uid, async () => {
-        if (!session.state) {
-          if (!session.listeners.size) sessions.delete(uid);
-          return;
-        }
-        const active = session.listeners.size > 0 || clock() - session.lastSeenAt <= IDLE_MS;
-        if (!active) {
-          if (clock() >= session.retryAt) await save(session);
-          if (clock() - session.savedAt > 120000) sessions.delete(uid);
-          return;
-        }
-        const next = session.state, version = next.version;
-        const result = tickGameState(next, [1]);
-        if (result.changed) {
-          if (next.version !== version || next.status === "FINISHED") {
-            ensureMutationVersion(next, version);
-            session.dirty = true;
-          }
-          session.state = next;
-        }
-        if (clock() >= session.retryAt && (next.status === "FINISHED" || (session.dirty && clock() - session.savedAt >= CHECKPOINT_MS))) await save(session, true);
-        if (session.state?.status !== "FINISHED" && (next.version !== version || clock() - session.lastSentAt >= 1000 || !session.state)) publish(session);
-      }).catch(error => {
-        session.retryAt = clock() + 5000;
-        onError("[Campaign runtime]", error.message);
-      }));
+      return view(s,c);
     }
-    await Promise.all(tasks);
-  }
-  async function flush() {
-    await Promise.all([...sessions].map(([uid, session]) => serial(uid, () => save(session))));
-  }
-  return { action, subscribe, unsubscribe, tick, flush };
+    // A joining player must checkpoint the province's live board first.
+    // Read the authoritative player location after another request finished a trip.
+    if(input.action === "campaign_view" && !input.province) {c.loaded=false;await readPlayer(c);}
+    const target=input.province || c.player.queueProvince || c.player.assault?.target || (c.player.travel?.arriveAt <= clock() ? c.player.travel.target : c.player.province);
+    const affected=new Set([s,sessions.get(target)].filter(Boolean));
+    for(const old of affected)await save(old);
+    const reply=await campaignAction(db,user,input,clock(),Math.random,{});
+    s=adopt(user,reply);if(s)publish(s);
+    const {_arena,_people,...safe}=reply;return safe;
+  });}
+  async function subscribe(user,listener,province) {return serial(async()=> {
+    const c=client(user),s=await load(user,province);
+    c.lastSeenAt=clock();c.listeners.add(listener);listener(view(s,c));
+  });}
+  async function unsubscribe(uid,listener) {return serial(async()=> {
+    const c=clients.get(uid);if(!c)return;c.listeners.delete(listener);
+    if(!c.listeners.size) {c.lastSeenAt=clock()-IDLE_MS-1;const s=sessions.get(c.province);if(s)await save(s,true);}
+  });}
+  async function tick() {return serial(async()=> {
+    for(const [province,s] of sessions) {try {
+      const watching=[...clients.values()].filter(c=>c.province===province&&(c.listeners.size||clock()-c.lastSeenAt<=IDLE_MS));
+      if(!watching.length) {
+        if(clock()>=s.retryAt)await save(s);
+        if(clock()-s.savedAt>120000) {sessions.delete(province);for(const [uid,c]of clients)if(c.province===province&&!c.listeners.size)clients.delete(uid);}
+        continue;
+      }
+      const state=s.arena.state;
+      if(state) {
+        const version=state.version;
+        const connected=watching.map(c=>campaignSeat(s.arena,c.user.$id)).filter(Boolean);
+        const result=tickGameState(state,connected);
+        if(result.changed&&(state.version!==version||state.status==="FINISHED")) {ensureMutationVersion(state,version);s.dirty=true;}
+        if(clock()>=s.retryAt&&(state.status==="FINISHED"||(s.dirty&&clock()-s.savedAt>=CHECKPOINT_MS)))await save(s,true);
+        if(s.arena.state?.status!=="FINISHED"&&(state.version!==version||clock()-s.lastSentAt>=1000))publish(s);
+      } else if(clock()-s.lastSentAt>=1000)publish(s);
+    }catch(e){s.retryAt=clock()+5000;onError("[Campaign runtime]",e.message);}}
+  });}
+  async function flush(){return serial(async()=>{for(const s of sessions.values())await save(s);});}
+  return {action,subscribe,unsubscribe,tick,flush};
 }

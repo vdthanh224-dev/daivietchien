@@ -24,6 +24,9 @@ var province_stats: Label
 var action_button: Button
 var assault_button: Button
 var retreat_button: Button
+var watch_button: Button
+var defend_button: Button
+var fire_markers: Dictionary = {}
 var status_label: Label
 var zoom_text: Label
 var source_label: Label
@@ -146,6 +149,7 @@ func _build_ui() -> void:
     var heroes_button := _button("TƯỚNG", "CampaignHeroes")
     heroes_button.pressed.connect(func():
         get_node("/root/NetworkClient").campaign_state = campaign
+        get_node("/root/NetworkClient").campaign_role = "manage"
         get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn"))
     bar.add_child(heroes_button)
     var back := _button("VỀ SẢNH", "ReturnHome")
@@ -186,6 +190,7 @@ func _build_ui() -> void:
     detail_rows.add_child(headline)
     province_name = _label("Chạm một tỉnh để xem", 16, Color("#f6e4bc"))
     province_name.size_flags_horizontal = SIZE_EXPAND_FILL
+    province_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     headline.add_child(province_name)
     owner_name = _label("", 14, Color("#afc2c1"))
     headline.add_child(owner_name)
@@ -206,6 +211,17 @@ func _build_ui() -> void:
     assault_button.visible = false
     assault_button.pressed.connect(_open_assault)
     detail_rows.add_child(assault_button)
+    watch_button = _button("XEM CHIẾN ĐẤU", "WatchBattle")
+    watch_button.hide()
+    watch_button.pressed.connect(_watch_battle)
+    detail_rows.add_child(watch_button)
+    defend_button = _button("CHỌN TƯỚNG PHÒNG THỦ", "DefendProvince")
+    defend_button.hide()
+    defend_button.pressed.connect(func():
+        get_node("/root/NetworkClient").campaign_role = "defend"
+        get_node("/root/NetworkClient").campaign_state = campaign
+        get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn"))
+    detail_rows.add_child(defend_button)
     retreat_button = _button("RÚT QUÂN", "RetreatButton")
     retreat_button.visible = false
     retreat_button.pressed.connect(_retreat)
@@ -293,12 +309,13 @@ func _layout() -> void:
     tools.position = Vector2(20, 74)
     source_label.position = Vector2(20, 119)
     source_label.size.x = maxf(0, size.x - 40)
-    var detail_width := minf(430, maxf(310, size.x - 24))
+    var detail_width := minf(430, maxf(0, size.x - 24))
+    var detail_top := 144.0 if size.x < 760 else 72.0
     detail.offset_left = size.x - 12 - detail_width
-    detail.offset_top = 72
+    detail.offset_top = detail_top
     detail.offset_right = size.x - 12
-    detail.offset_bottom = 188
-    faction_panel.custom_minimum_size.x = minf(460, maxf(310, size.x - 24))
+    detail.offset_bottom = detail_top + 116
+    faction_panel.custom_minimum_size.x = minf(460, maxf(0, size.x - 24))
     _apply_transform()
 
 func _fit_map() -> void:
@@ -332,6 +349,7 @@ func _apply_transform() -> void:
     canvas.position = map_offset
     canvas.scale = Vector2.ONE * zoom
     _place_marker()
+    _place_fires()
     for marker in island_markers:
         marker.position = map_offset + marker.get_meta("map_position") * zoom - marker.size * 0.5
     if zoom_text:
@@ -518,6 +536,7 @@ func _apply_campaign(result: Dictionary) -> void:
     faction_hint.text = "Phe Trịnh: %d người · Phe Nguyễn: %d người" % [trinh, nguyen]
     if trinh != nguyen:
         faction_hint.text += " | Vào phe %s thưởng 3.000 Bạc." % ("Trịnh" if trinh < nguyen else "Nguyễn")
+    _update_fire_markers()
     _update_detail()
     _place_marker()
     selection_layer.queue_redraw()
@@ -544,8 +563,10 @@ func _update_detail() -> void:
     var player: Dictionary = campaign.get("player", {})
     var trip: Variant = player.get("travel")
     var assault: Variant = player.get("assault")
+    watch_button.hide()
+    defend_button.hide()
     assault_button.visible = assault is Dictionary
-    retreat_button.visible = assault is Dictionary
+    retreat_button.visible = assault is Dictionary or not str(player.get("queueProvince", "")).is_empty()
     if trip is Dictionary:
         status_label.text = "Đang hành quân đến %s · còn %s" % [str(trip.get("target", "")), _format_time(maxi(0, ceili((int(trip.get("arriveAt", 0)) - _campaign_now()) / 1000.0)))]
     else:
@@ -569,6 +590,10 @@ func _update_detail() -> void:
     owner_name.add_theme_color_override("font_color", TRINH if owner == "trinh" else (NGUYEN if owner == "nguyen" else Color("#b5c0bf")))
     province_stats.text = "Lính đóng quân: %d · Người chơi đóng quân: %d" % [int(state.get("soldiers", 0)), int(state.get("players", 0))]
     var side := str(player.get("side", ""))
+    watch_button.visible = bool(state.get("burning", false))
+    if str(player.get("queueProvince", "")) == name:
+        status_label.text += " · Đã xếp hàng giao chiến"
+    defend_button.visible = not side.is_empty() and owner == side and name == str(player.get("province", "")) and not (trip is Dictionary) and not (assault is Dictionary) and str(player.get("queueProvince", "")).is_empty()
     action_button.visible = false
     if side.is_empty() or trip is Dictionary or assault is Dictionary or name == str(player.get("province", "")):
         return
@@ -576,18 +601,71 @@ func _update_detail() -> void:
         action_button.text = "ĐIỀU BINH"
         action_button.visible = true
     else:
-        for neighbor in state.get("neighbors", []):
-            if states.get(neighbor, {}).get("owner", "") == side:
-                var seconds := maxi(1, ceili(_province_center(str(player.get("province", ""))).distance_to(_province_center(name)) / 2.0))
-                action_button.text = "CHIẾM ĐÓNG (%s)" % _format_time(seconds)
-                action_button.visible = true
-                break
+        if _can_attack(name, side, states):
+            var seconds := maxi(1, ceili(_province_center(str(player.get("province", ""))).distance_to(_province_center(name)) / 2.0))
+            action_button.text = "CHIẾM ĐÓNG (%s)" % _format_time(seconds)
+            action_button.visible = true
+
+func _can_attack(target: String, side: String, states: Dictionary) -> bool:
+    for neighbor in states.get(target, {}).get("neighbors", []):
+        if states.get(neighbor, {}).get("owner", "") == side:
+            return true
+        for next in states.get(neighbor, {}).get("neighbors", []):
+            if states.get(next, {}).get("owner", "") == side:
+                return true
+    return false
+
+func _update_fire_markers() -> void:
+    for marker in fire_markers.values():
+        marker.queue_free()
+    fire_markers.clear()
+    for province in provinces:
+        var province_id := str(province.name)
+        if not bool(campaign.get("provinces", {}).get(province_id, {}).get("burning", false)):
+            continue
+        var marker := Button.new()
+        marker.text = "🔥"
+        marker.tooltip_text = province_id + " · Xem chiến đấu"
+        marker.size = Vector2(36, 36)
+        marker.add_theme_font_size_override("font_size", 22)
+        marker.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+        marker.pressed.connect(func(): _watch_province(province_id))
+        map_area.add_child(marker)
+        fire_markers[province_id] = marker
+    _place_fires()
+
+func _place_fires() -> void:
+    for province_id in fire_markers:
+        var marker: Button = fire_markers[province_id]
+        marker.position = map_offset + _province_center(province_id) * zoom - Vector2(18, 36)
+
+func _watch_battle() -> void:
+    if selected_index >= 0:
+        _watch_province(str(provinces[selected_index].name))
+
+func _watch_province(province_id: String) -> void:
+    if _campaign_busy:
+        return
+    _campaign_busy = true
+    var reply: Dictionary = await AuthManager.expedition_action({"action":"campaign_watch", "province":province_id})
+    _campaign_busy = false
+    if not is_inside_tree():
+        return
+    if reply.has("error") or not (reply.get("battleState") is Dictionary):
+        status_label.text = str(reply.get("error", "Trận chiến vừa kết thúc."))
+        _refresh_campaign()
+        return
+    var net := get_node("/root/NetworkClient")
+    net.campaign_mode = true
+    net.apply_campaign_reply(reply, true)
+    get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
 
 func _open_assault() -> void:
     if not (campaign.get("player", {}).get("assault") is Dictionary):
         return
     get_node("/root/NetworkClient").campaign_state = campaign
     get_node("/root/NetworkClient").campaign_mode = false
+    get_node("/root/NetworkClient").campaign_role = "attack"
     get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
 
 func _retreat() -> void:

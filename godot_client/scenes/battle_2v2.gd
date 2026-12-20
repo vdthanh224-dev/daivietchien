@@ -296,6 +296,10 @@ var my_team_is_dragon: bool = true
 var current_turn_seat: int = 1
 var turn_generation: int = 0
 var battle_seat_count: int = 4
+var campaign_attack_panel: PanelContainer
+var campaign_attack_rows: VBoxContainer
+var campaign_wait_status: Label
+var campaign_view_seat := -1
 var campaign_queue_panel: PanelContainer = null
 var campaign_queue_rows: VBoxContainer = null
 var campaign_poll_at := 0
@@ -2507,6 +2511,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 func _process(delta: float) -> void:
+	_campaign_read_only()
 	if NetworkClient and NetworkClient.campaign_mode and not is_game_over and NetworkClient.campaign_state.has("battleState") and not (NetworkClient.campaign_state.get("battleState") is Dictionary) and not (NetworkClient.campaign_state.get("completedBattle") is Dictionary):
 		var can_continue := NetworkClient.campaign_state.get("player", {}).get("assault") is Dictionary
 		NetworkClient.campaign_mode = false
@@ -2726,7 +2731,7 @@ func _init_generals_from_draft() -> void:
 		for player in NetworkClient.last_state.get("players", []):
 			if player is Dictionary:
 				var hid := int(str(player.get("heroId", "")).trim_prefix("HERO_"))
-				draft.append({"seatNumber": int(player.get("seat", 0)), "heroId": hid, "heroName": str(player.get("generalName", "")), "heroLevel": int(player.get("heroLevel", 1)), "maxHp": int(player.get("maxHp", 3)), "hp": int(player.get("hp", 3)), "isAI": int(player.get("seat", 0)) == 2, "isPlayer": int(player.get("seat", 0)) == 1, "userName": str(player.get("generalName", ""))})
+				draft.append({"seatNumber": int(player.get("seat", 0)), "heroId": hid, "heroName": str(player.get("generalName", "")), "heroLevel": int(player.get("heroLevel", 1)), "maxHp": int(player.get("maxHp", 3)), "hp": int(player.get("hp", 3)), "isAI": bool(player.get("isAI", false)), "isSoldier": str(player.get("heroId", "")) == "SOLDIER", "isPlayer": int(player.get("seat", 0)) == NetworkClient.my_seat, "userName": str(player.get("userName", player.get("generalName", "")))})
 	elif AppwriteMatchmaking and AppwriteMatchmaking.draft_slots is Array and not AppwriteMatchmaking.draft_slots.is_empty():
 		draft = AppwriteMatchmaking.draft_slots
 	elif AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary:
@@ -2774,7 +2779,8 @@ func _init_generals_from_draft() -> void:
 	if matching_seats.size() == 1:
 		my_seat = matching_seats[0]
 	if NetworkClient:
-		NetworkClient.my_seat = my_seat
+		if not NetworkClient.campaign_mode:
+			NetworkClient.my_seat = my_seat
 		NetworkClient.update_debug_window_title(my_name)
 
 	print("[Battle 2v2] Xác định Ghế người chơi tại máy: Ghế %d (UID: %s, Tên: %s)" % [my_seat, session_uid, my_name])
@@ -2812,7 +2818,7 @@ func _init_generals_from_draft() -> void:
 				slot_data = candidate
 				break
 
-		var is_p = (s_num == my_seat)
+		var is_p = (s_num == my_seat) and not (NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)))
 		var is_drag = (s_num != 4) if mode_id == "boss_coop" else bool(slot_data.get("isDragon", s_num == 1 or s_num == 3))
 		var slot_uid = slot_data.get("userId", "")
 		var is_ai = false
@@ -2856,7 +2862,7 @@ func _init_generals_from_draft() -> void:
 
 		if mode_id == "boss_coop" and s_num == 4:
 			hero_info = {"id":0,"name":Boss.BOSSES[boss_id][0],"slug":"thu_linh_son_tac","faction":"Chủ tướng địch","hp":Boss.BOSSES[boss_id][1],"skills":[]}
-		if mode_id == "campaign_1v1" and s_num == 2:
+		if mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)):
 			hero_info = {"id":0,"name":str(slot_data.get("heroName", "Lính đóng tỉnh")),"slug":"campaign_soldier","faction":"Quân đóng tỉnh","maxHp":3,"skills":[]}
 		var h_id_resolved := int(hero_info.get("id", s_num))
 		var slot_hero_lv := int(slot_data.get("heroLevel", slot_data.get("hero_level", 0)))
@@ -2886,7 +2892,7 @@ func _init_generals_from_draft() -> void:
 		var role_code := str(slot_data.get("role", ""))
 		var role_str = (DynastyRoleInfo.display_name(role_code) if is_p or role_code == "KING" else "?") if is_dynasty else ("RỒNG" if is_drag else "PHƯỢNG")
 		if mode_id == "campaign_1v1":
-			role_str = "XUẤT CHINH" if is_p else "LÍNH"
+			role_str = "CÔNG" if s_num == 1 else "THỦ"
 
 		var slot_user_name := str(slot_data.get("userName", "")).strip_edges()
 		if is_p:
@@ -2927,7 +2933,7 @@ func _init_generals_from_draft() -> void:
 		# Explicitly verify portrait texture with skin support
 		avatar_node.set_hero_portrait(slug, slot_skin_id, h_id_resolved)
 		if mode_id == "boss_coop" and s_num == 4: avatar_node.portrait_rect.texture = preload("res://assets/ui/thu_linh_son_tac.png")
-		if mode_id == "campaign_1v1" and s_num == 2: avatar_node.portrait_rect.texture = preload("res://assets/ui/campaign_soldier.svg")
+		if mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)): avatar_node.portrait_rect.texture = preload("res://assets/ui/campaign_soldier.svg")
 		var mastery: Dictionary = AuthManager.mastery_display(h_id_resolved) if is_p and not slot_data.has("masteryTier") else slot_data
 		avatar_node.set_mastery_frame(int(mastery.get("masteryTier", 0)), str(mastery.get("frameId", "default")))
 
@@ -2946,7 +2952,7 @@ func _init_generals_from_draft() -> void:
 
 		generals_data[s_num] = {
 			"seat": s_num,
-			"is_campaign_soldier": mode_id == "campaign_1v1" and s_num == 2,
+			"is_campaign_soldier": mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)),
 			"isPlayer": is_p,
 			"isAI": is_ai,
 			"isDragon": is_drag,
@@ -3278,6 +3284,8 @@ func _set_local_che_no_hand(active: bool) -> void:
 				card_ui.setup_card_data(str(original.get("id", "")), str(original.get("name", "Bài")), original.get("rank", 0), str(original.get("suit", "Spade")), int(original.get("cat", 0)), str(original.get("desc", "")), int(original.get("subType", -1)), true)
 
 func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
+	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
+		return
 	if not generals_data.has(s_num):
 		return
 	if s_num == my_seat and skill_key != "trao_bao" and is_targeting_trao_bao:
@@ -4886,6 +4894,8 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 	card_inspect_overlay.visible = true
 
 func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> void:
+	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
+		return
 	if not pending_target_scroll.is_empty():
 		card_node.set_selected(card_node == selected_card_ui)
 		return
@@ -9057,6 +9067,10 @@ func _enter_discard_phase(excess: int) -> void:
 	_add_log("⚠️ [BỎ BÀI]: Bạn cần chọn %d lá bài thừa trên tay để bỏ và kết thúc lượt!" % cards_to_discard_count)
 
 func _on_network_game_state_updated(state: Dictionary) -> void:
+	if NetworkClient.campaign_mode and campaign_view_seat >= 0 and campaign_view_seat != NetworkClient.my_seat:
+		campaign_view_seat = -1
+		get_tree().call_deferred("reload_current_scene")
+		return
 	if NetworkClient and NetworkClient.campaign_mode:
 		_campaign_refresh_queue()
 	if not is_network_mode:
@@ -9081,6 +9095,7 @@ func _on_network_game_state_updated(state: Dictionary) -> void:
 			get_tree().create_timer(float(BAI_COC_JUDGEMENT_VISUAL_MSEC) / 1000.0).timeout.connect(_apply_pending_bai_coc_state_sync, CONNECT_ONE_SHOT)
 		return
 	_apply_network_game_state(state)
+	_campaign_read_only()
 
 func _on_role_guess_changed(seat: int, guess: String) -> void:
 	if not generals_data.has(seat):
@@ -9162,10 +9177,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		recent_heal_seats.clear()
 		for modal in [dodge_modal, rescue_modal, card_pick_modal, general_info_modal]:
 			if is_instance_valid(modal): modal.hide()
-		if generals_data.has(2):
-			var opponent: Dictionary = generals_data[2]
+		for opponent in generals_data.values():
 			opponent.is_alive = true
 			opponent.hp_synced = false
+			opponent["hich_nghia_lost"] = false
+			opponent.erase("permanent_hand_limit")
 			if is_instance_valid(opponent.get("avatar_node")):
 				opponent.avatar_node.set_defeated(false)
 		desc_text.text = str(state.get("delta", {}).get("description", "Đối thủ tiếp theo · Bạn đã rút 3 lá."))
@@ -9362,6 +9378,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		# Đồng bộ danh tướng (Tên, Ảnh chân dung, Trang phục, Kỹ năng) từ Server
 		var s_hero_name = str(p.get("generalName", ""))
 		var s_hero_id = str(p.get("heroId", ""))
+		if battle_mode_id == "campaign_1v1":
+			g["is_campaign_soldier"] = s_hero_id == "SOLDIER"
+			g["isAI"] = bool(p.get("isAI", false))
+			g["isPlayer"] = seat == NetworkClient.my_seat
+			g["player_name"] = str(p.get("userName", ""))
 		var resolved_skin_id := str(g.get("skin_id", "default"))
 		if p.has("skinId") or p.has("skin_id"):
 			var incoming_skin_id := str(p.get("skinId", p.get("skin_id", "default"))).strip_edges()
@@ -9533,6 +9554,14 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	current_turn_seat = server_turn_seat
 	current_waiting_seat = server_waiting_seat
 	current_waiting_timer = float(server_waiting_timer)
+	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
+		_campaign_read_only()
+		var active_seat: int = server_waiting_seat if server_waiting_seat > 0 else server_turn_seat
+		var seconds: int = server_waiting_timer if server_waiting_seat > 0 else server_turn_timer
+		_set_action_clock(active_seat, seconds, _phase_clock_label(server_phase, state))
+		turn_indicator.text = "%s · %s · %ds" % [str(generals_data.get(active_seat, {}).get("name", "")), _phase_clock_label(server_phase, state), seconds]
+		desc_text.text = "Bạn đang xem trận. Bài trên tay hai bên được giữ kín."
+		return
 	if server_phase != "AWAIT_TARGET_CARD" and is_targeting_tau_vi:
 		is_targeting_tau_vi = false
 		_clear_normal_hand_selection()
@@ -15245,96 +15274,151 @@ func _show_authoritative_match_result(state: Dictionary) -> void:
 func _campaign_start() -> void:
 	if not is_inside_tree() or not NetworkClient or not NetworkClient.campaign_mode:
 		return
+	campaign_view_seat = NetworkClient.my_seat
 	NetworkClient.apply_campaign_reply(NetworkClient.campaign_state)
 	NetworkClient.start_campaign_stream()
 	_campaign_refresh_queue()
 
 func _campaign_build_queue() -> void:
-	campaign_queue_panel = PanelContainer.new()
-	campaign_queue_panel.name = "CampaignNextFive"
-	campaign_queue_panel.z_index = 45
-	campaign_queue_panel.set_anchors_preset(PRESET_TOP_RIGHT)
+	campaign_queue_panel = _campaign_queue_box("CampaignDefenseQueue")
+	campaign_attack_panel = _campaign_queue_box("CampaignAttackQueue")
+	campaign_queue_rows = _campaign_queue_content(campaign_queue_panel)
+	campaign_attack_rows = _campaign_queue_content(campaign_attack_panel)
+	campaign_wait_status = Label.new()
+	campaign_wait_status.name = "CampaignWaitStatus"
+	campaign_wait_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	campaign_wait_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	campaign_wait_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	campaign_wait_status.add_theme_font_size_override("font_size", 13)
+	campaign_wait_status.add_theme_color_override("font_color", Color(1.0, 0.83, 0.48))
+	add_child(campaign_wait_status)
+	resized.connect(_campaign_layout_queue)
+	resized.connect(_campaign_refresh_queue)
+	_campaign_layout_queue()
+	_campaign_refresh_queue()
+
+func _campaign_queue_box(node_name: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = node_name
+	panel.z_index = 45
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.075, 0.12, 0.95)
 	style.border_color = Color(0.86, 0.69, 0.34)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(7)
-	style.set_content_margin_all(8)
-	campaign_queue_panel.add_theme_stylebox_override("panel", style)
-	add_child(campaign_queue_panel)
-	resized.connect(_campaign_layout_queue)
-	resized.connect(_campaign_refresh_queue)
-	_campaign_layout_queue()
-	campaign_queue_rows = VBoxContainer.new()
-	campaign_queue_panel.add_child(campaign_queue_rows)
-	_campaign_refresh_queue()
+	style.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	return panel
+
+func _campaign_queue_content(panel: PanelContainer) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 5)
+	scroll.add_child(rows)
+	return rows
 
 func _campaign_layout_queue() -> void:
 	if not is_instance_valid(campaign_queue_panel):
 		return
 	var compact := size.y <= 400.0 and size.x <= 700.0
-	var panel_width := 164.0 if size.x < 500.0 else 188.0
-	var panel_top := 228.0 if size.x < 500.0 else 112.0
+	var width := minf(188.0, (size.x - 28.0) * 0.5)
+	var top := 228.0 if size.x < 500.0 else 112.0
+	var height := 142.0 if size.x < 500.0 else 210.0
 	if compact:
-		panel_width = 100.0
-		panel_top = 76.0
-		campaign_queue_panel.offset_right = -157.0
-	elif size.x < 390.0:
-		campaign_queue_panel.anchor_left = 0.0
-		campaign_queue_panel.anchor_right = 0.0
-		campaign_queue_panel.offset_left = 8.0
-		campaign_queue_panel.offset_right = 8.0 + panel_width
-	else:
-		campaign_queue_panel.anchor_left = 1.0
-		campaign_queue_panel.anchor_right = 1.0
-		campaign_queue_panel.offset_right = -12.0
-	if compact or size.x >= 390.0:
-		campaign_queue_panel.offset_left = campaign_queue_panel.offset_right - panel_width
-	campaign_queue_panel.offset_top = panel_top
-	campaign_queue_panel.offset_bottom = panel_top + (150.0 if compact else 210.0)
-	if is_instance_valid(campaign_queue_rows):
-		campaign_queue_rows.add_theme_constant_override("separation", 2 if compact else 5)
+		width = 108.0
+		top = 76.0
+		height = 150.0
+	campaign_attack_panel.position = Vector2(8.0, top)
+	campaign_attack_panel.size = Vector2(width, height)
+	campaign_queue_panel.position = Vector2(size.x - width - (148.0 if compact else 8.0), top)
+	campaign_queue_panel.size = Vector2(width, height)
+	if is_instance_valid(campaign_wait_status):
+		campaign_wait_status.position = Vector2(8, 61)
+		campaign_wait_status.size = Vector2(size.x - 16, 42)
 
 func _campaign_refresh_queue() -> void:
 	if not is_instance_valid(campaign_queue_rows):
 		return
 	var campaign: Dictionary = NetworkClient.campaign_state
+	var province := str(campaign.get("province", campaign.get("player", {}).get("province", "Tỉnh")))
+	if is_instance_valid(campaign_wait_status):
+		var until_turn := int(campaign.get("fightsUntilTurn", 0)) if campaign.get("fightsUntilTurn") != null else 0
+		campaign_wait_status.text = "%s · Còn ít nhất %d trận đến lượt bạn" % [province, until_turn] if bool(campaign.get("queued", false)) and int(campaign.get("seat", 0)) == 0 else ("%s · KHÁN GIẢ" % province if bool(campaign.get("spectating", false)) else province)
 	var compact := size.y <= 400.0 and size.x <= 700.0
-	var signature := JSON.stringify([campaign.get("player", {}), campaign.get("remaining", 0), campaign.get("upcoming", []), compact])
+	var defense: Array = campaign.get("defenseQueue", campaign.get("upcoming", []))
+	var attack: Array = campaign.get("attackQueue", [])
+	var signature := JSON.stringify([attack, defense, compact, int(campaign.get("seat", 1))])
 	if signature == campaign_queue_signature:
 		return
 	campaign_queue_signature = signature
-	for child in campaign_queue_rows.get_children():
-		campaign_queue_rows.remove_child(child)
+	_campaign_fill_queue(campaign_attack_rows, attack, "CÔNG", compact)
+	_campaign_fill_queue(campaign_queue_rows, defense, "THỦ", compact)
+
+func _campaign_fill_queue(rows: VBoxContainer, entries: Array, title: String, compact: bool) -> void:
+	for child in rows.get_children():
+		rows.remove_child(child)
 		child.queue_free()
-	var assault: Variant = campaign.get("player", {}).get("assault")
-	var province := str(assault.get("target", "Tỉnh")) if assault is Dictionary else str(campaign.get("player", {}).get("lastBattle", {}).get("province", "Tỉnh"))
-	var title := Label.new()
-	title.text = ("%s · còn %d" if compact else "CÒN %d ĐỐI THỦ · %s") % ([province, int(campaign.get("remaining", 0))] if compact else [int(campaign.get("remaining", 0)), province])
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 10 if compact else 13)
-	title.add_theme_color_override("font_color", Color(0.94, 0.78, 0.43))
-	campaign_queue_rows.add_child(title)
-	for item in campaign.get("upcoming", []):
-		if not (item is Dictionary):
-			continue
+	var heading := Label.new()
+	heading.text = "%s · %d" % [title, entries.size()]
+	heading.add_theme_font_size_override("font_size", 11 if compact else 13)
+	heading.add_theme_color_override("font_color", Color(0.94, 0.78, 0.43))
+	rows.add_child(heading)
+	for i in range(entries.size()):
+		var item: Dictionary = entries[i]
+		var line := VBoxContainer.new()
+		line.add_theme_constant_override("separation", 0)
+		rows.add_child(line)
 		var row := HBoxContainer.new()
-		if compact:
-			row.add_theme_constant_override("separation", 1)
-		campaign_queue_rows.add_child(row)
+		line.add_child(row)
 		var portrait := TextureRect.new()
-		portrait.texture = preload("res://assets/ui/campaign_soldier.svg")
-		portrait.custom_minimum_size = Vector2(16, 16) if compact else Vector2(30, 30)
+		var hid := int(item.get("heroId", 0))
+		var hero: Dictionary = HeroDatabase.get_hero(hid) if hid > 0 else {}
+		portrait.texture = HeroDatabase.get_avatar_texture(str(hero.get("avatarPath", "")), hid) if hid > 0 else preload("res://assets/ui/campaign_soldier.svg")
+		portrait.custom_minimum_size = Vector2(18, 22) if compact else Vector2(26, 30)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		row.add_child(portrait)
 		var label := Label.new()
-		label.text = ("#%d%s" % [int(item.get("number", 0)), " ★" if bool(item.get("elite", false)) else ""]) if compact else ("#%d · %s" % [int(item.get("number", 0)), "Tinh anh" if bool(item.get("elite", false)) else "Lính"])
-		if compact:
-			label.tooltip_text = "Lính tinh anh · rút thêm 1 lá" if bool(item.get("elite", false)) else "Lính đóng tỉnh"
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.clip_text = true
+		label.text = "%d. %s" % [i + 1, str(item.get("name", "Lính #%d" % int(item.get("number", 0))))]
+		label.tooltip_text = label.text
 		label.add_theme_font_size_override("font_size", 10 if compact else 12)
-		label.add_theme_color_override("font_color", Color(0.98, 0.84, 0.54) if bool(item.get("elite", false)) else Color(0.9, 0.9, 0.86))
 		row.add_child(label)
+		var kills := int(item.get("kills", 0))
+		if not bool(item.get("isAI", true)) and kills > 0:
+			var chain := Button.new()
+			chain.text = "Liên Trảm: %d" % kills
+			chain.clip_text = true
+			chain.custom_minimum_size.y = 32 if compact else 40
+			chain.add_theme_font_size_override("font_size", 10 if compact else 12)
+			chain.pressed.connect(_campaign_chain_help.bind(kills))
+			line.add_child(chain)
+
+func _campaign_chain_help(kills: int) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Liên Trảm: %d" % kills
+	dialog.dialog_text = "Có %.1f%% tỉ lệ tự mất 1 máu khi bắt đầu trận." % (100.0 * kills / (kills + 3.0))
+	add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(mini(360, int(size.x) - 24), 140))
+
+func _campaign_read_only() -> void:
+	if not NetworkClient.campaign_mode or not bool(NetworkClient.campaign_state.get("spectating", false)):
+		return
+	is_player_turn = false
+	is_discard_phase = false
+	hand_container.hide()
+	card_play_btn.hide()
+	end_turn_btn.hide()
+	hich_recast_btn.hide()
+	for modal in [dodge_modal, rescue_modal, card_pick_modal, muu_dinh_modal, doi_do_modal, phong_duyen_modal, harvest_modal, drum_reveal_modal, iron_chain_modal]:
+		if is_instance_valid(modal): modal.hide()
 
 func _show_campaign_battle_result(state: Dictionary) -> void:
 	if match_result_recorded:
@@ -18521,7 +18605,7 @@ func _show_battle_leave_confirm_popup() -> void:
 	if NetworkClient and NetworkClient.campaign_mode:
 		var box := _create_battle_util_modal("RỜI TRẬN XUẤT CHINH", Color(0.94, 0.78, 0.43), Vector2(400, 190))
 		var info := Label.new()
-		info.text = "Trận đấu được lưu trên máy chủ. Bạn có thể quay lại tiếp tục đánh lính này."
+		info.text = "Bạn có thể quay lại xem và theo dõi hàng chờ. Khi còn khán giả, trận đấu vẫn tiếp diễn trên máy chủ."
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(info)
 		var leave := Button.new()
