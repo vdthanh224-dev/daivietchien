@@ -694,7 +694,6 @@ func _build_left_character_column() -> void:
 
 	left_box.add_child(_make_neon_left_button("KHO TƯỚNG", "res://assets/ui/icons/icon_heroes.svg", Color(0.20, 0.85, 1.0, 0.92), _show_fullscreen_heroes))
 	left_box.add_child(_make_neon_left_button("TÚI ĐỒ", "res://assets/ui/icons/icon_bag.svg", Color(1.0, 0.75, 0.25, 0.92), _open_inventory_modal))
-	left_box.add_child(_make_neon_left_button("XUẤT CHINH", "res://assets/ui/icons/icon_target.svg", Color(0.92, 0.73, 0.30, 0.94), _open_north_map))
 
 	_checkin_nav_btn = _make_neon_left_button("ĐIỂM DANH", "res://assets/ui/icons/icon_event.svg", Color(0.32, 0.92, 0.64, 0.90), _show_monthly_checkin_modal)
 	var ci_dot = PanelContainer.new()
@@ -1051,6 +1050,19 @@ func _build_right_action_deck() -> void:
 			action_fn.call()
 		)
 		grid.add_child(card_btn)
+
+	var campaign_button := Button.new()
+	campaign_button.name = "CampaignButton"
+	campaign_button.text = "CHIẾN DỊCH"
+	campaign_button.icon = preload("res://assets/ui/icons/icon_target.svg")
+	campaign_button.expand_icon = true
+	campaign_button.add_theme_constant_override("icon_max_width", 30)
+	campaign_button.position = Vector2(936, 438)
+	campaign_button.size = Vector2(324, 62)
+	_style_glass_action_button(campaign_button, 12, Color(0.92, 0.73, 0.30))
+	campaign_button.add_theme_font_size_override("font_size", 23)
+	campaign_button.pressed.connect(_open_north_map)
+	deck.add_child(campaign_button)
 
 	# 3. Popover Mode Drawer (Added AFTER grid with z_index=50 so it is NEVER covered)
 	mode_drawer_panel = PanelContainer.new()

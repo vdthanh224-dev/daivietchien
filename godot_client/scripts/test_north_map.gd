@@ -1,12 +1,11 @@
 extends SceneTree
 
-const MAP_SCENE = preload("res://scenes/north_map.tscn")
 
 func _initialize() -> void:
     call_deferred("_run")
 
 func _run() -> void:
-    var map = MAP_SCENE.instantiate()
+    var map = load("res://scenes/north_map.tscn").instantiate()
     map.auto_refresh = false
     root.add_child(map)
     await process_frame
@@ -175,6 +174,7 @@ func _run() -> void:
         map._apply_campaign({"player": {"side": "", "province": "", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
         await process_frame
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-chon-phe-800x450.png")) == OK)
-    assert(FileAccess.get_file_as_string("res://scenes/home.gd").contains("XUẤT CHINH"))
+    assert(map.get_node("MapHeader/HeaderRow/CampaignHeroes").text == "TƯỚNG")
+    assert(FileAccess.get_file_as_string("res://scenes/home.gd").contains("CHIẾN DỊCH"))
     print("test_north_map: PASS")
     quit()

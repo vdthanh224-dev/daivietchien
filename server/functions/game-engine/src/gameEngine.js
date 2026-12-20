@@ -49,6 +49,7 @@ function findCardByIdInDeck(cardId) {
   const card = getDeckCache()[rawId] || getDeckCache()[cleanId];
   if (card) {
     const suffix = rawId.slice(cleanId.length);
+    if (/^:campaign:[12]:[0-9]+$/.test(suffix)) return { ...card, id: rawId };
     if (suffix === ":weekly") return { ...card, id: rawId };
     if (suffix.startsWith(":") && Object.prototype.hasOwnProperty.call(WEEKLY_VARIANT_COLORS, suffix.slice(1))) {
       return { ...card, id: rawId, suit: WEEKLY_VARIANT_COLORS[suffix.slice(1)] };
@@ -485,7 +486,7 @@ export function hydrateGameState(rawState, roomId = "") {
     const suppliedMaxHp = Number(rawPlayer.maxHp);
     const role = rawPlayer.role || (modeRules.roleDistribution || [])[seat - 1] || "REBEL";
     const baseMaxHp = Number.isFinite(suppliedMaxHp)
-      ? Math.max(state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
+      ? Math.max(modeRules.id === "campaign_1v1" || state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
       : (hero?.maxHp || 4);
     const maxHp = baseMaxHp;
     const hp = Number(rawPlayer.hp);
@@ -892,6 +893,48 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     };
   });
 
+  // Only campaign callers pass these server-owned snapshots. Ordinary modes
+  // keep their existing starting hands, HP and skill setup.
+  const carriedSeats = new Set();
+  if (modeRules.id === "campaign_1v1") {
+    for (const player of players) {
+      const carry = options.campaignCarryBySeat?.[player.seat];
+      const health = options.campaignHealthBySeat?.[player.seat];
+      if (carry) {
+        const identity = Object.fromEntries(["seat", "userId", "heroId", "heroLevel", "teamId", "isAlly", "isAI"].map(key => [key, player[key]]));
+        Object.assign(player, structuredClone(carry), identity, { isAlive: true, isDisconnected: false, isAiTakeover: false });
+        player.usedSlashInOwnTurn = false;
+        player.wineUsedThisTurn = false;
+        player.isWineBuffActive = false;
+        player.usedSkills = player.hichNghiaRevived ? { HichNghiaLost: true } : {};
+        player.turnPlayedColors = [];
+        carriedSeats.add(player.seat);
+      } else if (health) {
+        player.hp = health.hp;
+        player.maxHp = health.maxHp;
+        if (health.hichNghiaRevived) {
+          player.hichNghiaRevived = player.hichNghiaLost = true;
+          player.lostSkills = ["HICH_NGHIA"];
+          player.usedSkills = { HichNghiaLost: true };
+          player.permanentHandLimit = 4;
+        }
+      }
+    }
+    const held = new Set(), unique = new Set();
+    for (const player of players) for (const card of [...player.hand, ...player.equipments, ...player.judgements, ...(player.anTichCards || [])]) {
+      held.add(card.campaignBaseId || card.id);
+      // Saved opponents can hold a copy of the same deck card. Keep every
+      // physical instance addressable without changing its name or effects.
+      if (unique.has(card.id)) {
+        card.campaignBaseId ||= card.id;
+        let copy = unique.size;
+        do { card.id = card.campaignBaseId + ":campaign:" + player.seat + ":" + copy++; } while (unique.has(card.id));
+      }
+      unique.add(card.id);
+    }
+    for (let i = deck.length - 1; i >= 0; i--) if (held.has(deck[i].id)) deck.splice(i, 1);
+  }
+
   const initialState = {
     version: 1,
     roomId,
@@ -979,6 +1022,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   }
   if (mutatorId) prepareBrawlPlayers(initialState);
   for (const player of players) {
+    if (carriedSeats.has(player.seat)) continue;
     const count = (modeRules.id !== "boss_coop" && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
@@ -986,7 +1030,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   beginBrawlTurn(initialState);
   for (const player of players) player.bounty = createBounty(initialState.matchId, player.seat, modeRules.id);
   const firstPlayer = initialState.players.find((player) => player.seat === initialState.turnSeat);
-  if (firstPlayer) {
+  if (firstPlayer && !carriedSeats.has(firstPlayer.seat)) {
     const is2v2Mode = modeRules.id === "2v2" || modeRules.id === "brawl_weekly";
     const initialDrawCount = mutatorId === "VAN_TIEN" ? 2 : (String(initialState.modeId || "").startsWith("dynasty_") ? 2 : 1);
     const gameStartAction = initialState.actionHistory[0];
@@ -11918,6 +11962,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       maxHp: p.maxHp,
       hp: p.hp,
       turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
+      ...(state.modeId === "campaign_1v1" ? { hichNghiaLost: p.hichNghiaLost === true, permanentHandLimit: p.permanentHandLimit ?? null } : {}),
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),
       extraSlashLimit: Math.max(0, Number(p.extraSlashLimit) || 0),
       isAlly: p.isAlly === true,

@@ -63,6 +63,7 @@ var _campaign_subscribe_at := 0
 var _campaign_last_reply_at := 0
 var _campaign_subscribing := false
 var _campaign_generation := 0
+var _campaign_retired_rooms: Array[String] = []
 var last_heartbeat_time: float = 0.0
 var last_processed_action_seq: int = -1
 
@@ -317,8 +318,8 @@ func _handle_server_message(raw_json: String) -> void:
 		if bool(data.get("actionComplete", false)):
 			_campaign_request_busy = false
 		if data.get("reply") is Dictionary:
-			apply_campaign_reply(data.reply)
-			if data.reply.get("completedBattle") is Dictionary:
+			var applied := apply_campaign_reply(data.reply)
+			if applied and data.reply.get("completedBattle") is Dictionary:
 				stop_campaign_stream()
 		if not _campaign_request_busy and not _campaign_action_queue.is_empty():
 			_send_campaign_action(_campaign_action_queue.pop_front())
@@ -513,6 +514,7 @@ func _send_campaign_action(payload: Dictionary) -> void:
 		message["battleAction"] = message.action
 		message["action"] = "CAMPAIGN_ACTION"
 		message["expectedVersion"] = int(last_state.get("version", 0))
+		message["roomId"] = room_id
 		_campaign_request_busy = true
 		socket.send_text(JSON.stringify(message))
 		return
@@ -524,7 +526,7 @@ func _send_campaign_action(payload: Dictionary) -> void:
 	var action := str(payload.get("action", ""))
 	var request := {"action": "campaign_view", "activeBattle": true} if action == "GET_STATE" else payload.duplicate(true)
 	if action != "GET_STATE":
-		request.erase("roomId")
+		request["roomId"] = room_id
 		request.erase("seat")
 		request["battleAction"] = action
 		request["action"] = "campaign_act"
@@ -572,18 +574,25 @@ func stop_campaign_stream() -> void:
 	_campaign_generation += 1
 	_campaign_action_queue.clear()
 
-func apply_campaign_reply(reply: Dictionary) -> void:
+func apply_campaign_reply(reply: Dictionary) -> bool:
 	var state: Variant = reply.get("completedBattle")
 	if not (state is Dictionary):
 		state = reply.get("battleState")
-	if state is Dictionary and str(state.get("roomId", "")) == room_id and str(last_state.get("status", "")) == "PLAYING" and int(state.get("version", 0)) < int(last_state.get("version", 0)):
-		return
+	if state is Dictionary:
+		var incoming_room := str(state.get("roomId", ""))
+		if incoming_room in _campaign_retired_rooms or (incoming_room == room_id and int(state.get("version", 0)) < int(last_state.get("version", 0))):
+			return false
 	campaign_state = reply
 	if state is Dictionary:
 		var next_room := str(state.get("roomId", ""))
 		var delta: Variant = state.get("delta")
 		var seq := int(delta.get("actionSeq", -1)) if delta is Dictionary else -1
 		if next_room != room_id:
+			if room_id.begins_with("campaign:"):
+				_campaign_retired_rooms.append(room_id)
+				if _campaign_retired_rooms.size() > 100:
+					_campaign_retired_rooms.pop_front()
+			_campaign_action_queue.clear()
 			_campaign_last_action_seq = seq
 		last_state = state
 		room_id = next_room
@@ -593,6 +602,7 @@ func apply_campaign_reply(reply: Dictionary) -> void:
 		if delta is Dictionary and seq > _campaign_last_action_seq:
 			_campaign_last_action_seq = seq
 			action_received.emit(delta)
+	return true
 
 func _chat_key(channel: String, target_room: String = "") -> String:
 	return "lobby" if channel == "lobby" else "battle:" + target_room

@@ -7,6 +7,12 @@ func _initialize() -> void:
 		push_error("Campaign UI test timed out")
 		quit(1))
 
+func _capture(stem: String) -> void:
+	if "--capture-campaign" in OS.get_cmdline_user_args():
+		await create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/%s-%dx%d.png" % [stem, root.size.x, root.size.y])) == OK)
+
 func _check() -> void:
 	assert("--screenshot-test-offline" in OS.get_cmdline_user_args())
 	root.get_node("AuthManager").disable_session_save = true
@@ -83,6 +89,26 @@ func _check() -> void:
 	old_reply["battleState"] = state
 	net.apply_campaign_reply(old_reply)
 	assert(net.last_state.version == 2, "Late HTTP poll rolled back the WebSocket state")
+	var chained := waiting_state.duplicate(true)
+	chained.roomId = "campaign:test:2"
+	chained.version = 5
+	chained.players[1].generalName = "Lính #2"
+	chained.players[1].elite = false
+	battle.generals_data[2].is_alive = false
+	battle.generals_data[2].avatar_node.set_defeated(true)
+	net._campaign_action_queue.append({"action":"END_TURN"})
+	var chain_reply: Dictionary = net.campaign_state.duplicate(true)
+	chain_reply.battleState = chained
+	chain_reply.completedBattle = null
+	assert(net.apply_campaign_reply(chain_reply))
+	battle._on_network_game_state_updated(chained)
+	assert(net._campaign_action_queue.is_empty(), "Previous opponent's queued action crossed the boundary")
+	assert(battle.generals_data[2].is_alive and not battle.generals_data[2].avatar_node.is_defeated)
+	assert(battle.generals_data[2].name == "Lính #2")
+	assert(not battle.is_game_over and not battle.has_node("CampaignBattleResult"))
+	assert(not net.apply_campaign_reply(old_reply), "Late previous opponent restored an old battle")
+	assert(net.last_state.roomId == chained.roomId)
+	battle.generals_data[2].elite = true
 	soldier_info.display_general(battle.generals_data[2], 1)
 	await process_frame
 	assert("rút thêm 1 lá" in soldier_info.skills_container.get_child(0).get_child(1).text)
@@ -114,8 +140,18 @@ func _check() -> void:
 	root.add_child(selector)
 	await process_frame
 	selector._populate_heroes()
+	selector._status.text = "Hà Nam · Lính #2 · còn 29 lính"
 	assert(selector._cards.size() > 0, "No hero can be selected")
 	var first_id: int = selector._cards.keys()[0]
+	net.campaign_state.player["foodKg"] = 300
+	net.campaign_state.player["heroes"] = {str(first_id):{"hp":1,"maxHp":4}, "3":{"hp":2,"maxHp":4,"hichNghiaRevived":false}}
+	selector._populate_heroes()
+	assert(selector._heal_controls.has(first_id))
+	assert(not selector._heal_controls.has(3), "Thi Sách's natural starting HP is not a wound")
+	assert(selector._heal_controls[first_id].amount.max_value == 3)
+	selector._heal_controls[first_id].amount.value = 2
+	assert(selector._heal_controls[first_id].button.text == "HỒI · 200 kg")
+	assert(not selector._heal_controls[first_id].button.disabled)
 	selector._cards[first_id].pressed.emit()
 	assert(selector.selected_hero_id == first_id and not selector._confirm.disabled)
 	assert(selector._preview.visible)
@@ -127,9 +163,24 @@ func _check() -> void:
 		assert(selector._grid.columns == (1 if viewport_size.x < 620 else (2 if viewport_size.x < 1200 else 4)))
 		for card in selector._cards.values():
 			assert(card.get_global_rect().end.x <= viewport_size.x + 1, "Hero card extends past screen")
+		var healing_button: Button = selector._heal_controls[first_id].button
+		assert(healing_button.get_global_rect().end.x <= viewport_size.x + 1, "Healing controls extend past screen")
+		assert(healing_button.size.y >= 44)
 		var preview_rect: Rect2 = selector._preview_panel.get_global_rect()
 		assert(preview_rect.position.x >= 0 and preview_rect.position.y >= 0 and preview_rect.end.x <= viewport_size.x + 1 and preview_rect.end.y <= viewport_size.y + 1, "Skill preview extends past screen")
 		assert(selector._preview_text.size.y >= 80, "Skill descriptions have too little reading space")
+		selector._preview.hide()
+		await _capture("campaign-healing")
+		selector._preview.show()
+	net.campaign_state.player.foodKg = 0
+	net.campaign_state.player.heroes["3"] = {"hp":1,"maxHp":4,"hichNghiaRevived":true}
+	net.campaign_state.player.heroes[str(first_id)].hp = 0
+	selector._populate_heroes()
+	assert(selector._heal_controls.has(3))
+	assert(selector._heal_controls[3].amount.max_value == 3)
+	assert(selector._heal_controls[3].button.disabled)
+	selector._select_hero(first_id)
+	assert(selector._confirm.disabled and selector._preview_choose.disabled, "A fallen hero can still deploy")
 	root.size = Vector2i(320, 568)
 	selector._select_hero(55)
 	for frame in range(4): await process_frame
@@ -140,6 +191,22 @@ func _check() -> void:
 	assert(selector._preview_text.get_v_scroll_bar().value > 0, "Phone swipe did not scroll skills")
 	selector.queue_free()
 	await process_frame
-	await create_timer(0.4).timeout
-	print("PASS campaign skill preview, phone swipe, soldier identity, idle refresh, layouts and final victory")
+	root.size = Vector2i(1280, 720)
+	var home = load("res://scenes/home.tscn").instantiate()
+	root.add_child(home)
+	for frame in range(4): await process_frame
+	var campaign_button: Button = home.find_child("CampaignButton", true, false)
+	assert(campaign_button != null and campaign_button.text == "CHIẾN DỊCH")
+	assert(campaign_button.get_global_rect().get_center().x > root.size.x * 0.65)
+	assert(campaign_button.size.x >= 300 and campaign_button.size.y >= 60)
+	for button in home.find_children("*", "Button", true, false):
+		assert(button.text != "XUẤT CHINH", "Old left campaign item still exists")
+	await _capture("campaign-home")
+	home.queue_free()
+	await process_frame
+	var audio_manager = root.get_node("AudioManager")
+	audio_manager.stop_bgm()
+	audio_manager.bgm_player.stream = null
+	await create_timer(1.5).timeout
+	print("PASS campaign chaining, saved health, healing costs, phone swipe, soldier identity, layouts and home button")
 	quit()

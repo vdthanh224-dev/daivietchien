@@ -9146,6 +9146,29 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	var server_version = int(state.get("version", -1))
 	if server_version >= 0 and server_version < last_server_version:
 		return
+	if NetworkClient.campaign_mode and not latest_server_state.is_empty() and str(state.get("roomId", "")) != str(latest_server_state.get("roomId", "")):
+		_clear_all_skill_targeting()
+		_clear_single_target()
+		selected_card_ui = null
+		pending_target_scroll.clear()
+		reaction_submission_pending = false
+		reaction_submission_version = -1
+		card_pick_submission_pending = false
+		card_pick_submitted_selection_id = ""
+		discard_submission_pending = false
+		pending_discard_card_ids.clear()
+		pending_damage_elements.clear()
+		pending_major_damage.clear()
+		recent_heal_seats.clear()
+		for modal in [dodge_modal, rescue_modal, card_pick_modal, general_info_modal]:
+			if is_instance_valid(modal): modal.hide()
+		if generals_data.has(2):
+			var opponent: Dictionary = generals_data[2]
+			opponent.is_alive = true
+			opponent.hp_synced = false
+			if is_instance_valid(opponent.get("avatar_node")):
+				opponent.avatar_node.set_defeated(false)
+		desc_text.text = str(state.get("delta", {}).get("description", "Đối thủ tiếp theo · Bạn đã rút 3 lá."))
 	if server_version > last_server_version:
 		last_server_version = server_version
 	latest_server_state = state
@@ -15364,6 +15387,11 @@ func _show_campaign_battle_result(state: Dictionary) -> void:
 		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue else "res://scenes/north_map.tscn")
 	)
 	column.add_child(continue_button)
+	if not won and can_continue:
+		info.text += " · Đang chuyển sang chọn tướng…"
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_inside_tree() and is_game_over:
+				continue_button.pressed.emit())
 	var map_button := Button.new()
 	map_button.text = "VỀ BẢN ĐỒ"
 	map_button.pressed.connect(_on_return_home_clicked)

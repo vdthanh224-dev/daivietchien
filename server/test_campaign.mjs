@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import geography from "./map_geography.json" with { type: "json" };
-import { campaignAction, canOccupy, refreshGarrison, travelSeconds } from "./campaign_store.js";
-import { hydrateGameState, handleEndTurn, tickGameState } from "./functions/game-engine/src/gameEngine.js";
+import { campaignAction, campaignHeroHealth, canOccupy, refreshGarrison, travelSeconds } from "./campaign_store.js";
+import { initGame, hydrateGameState, handleEndTurn, tickGameState } from "./functions/game-engine/src/gameEngine.js";
 import { createCard } from "./functions/game-engine/src/deck.js";
 
 const records = new Map();
@@ -14,6 +14,7 @@ const db = { transaction(work) {
     const tx = {
       get: async (collection, id) => structuredClone(staged.get(collection + "/" + id) || null),
       put: async (collection, id, value) => staged.set(collection + "/" + id, persisted(value)),
+      remove: async (collection, id) => staged.delete(collection + "/" + id),
     };
     const result = await work(tx);
     records.clear();
@@ -191,9 +192,21 @@ assert.equal(Object.keys(records.get("guilds/campaign_world").garrisons[trinhTar
 const firstPlayerView = await run("a", { action: "campaign_view" }, secondArrival + 1);
 assert.equal(firstPlayerView.player.battle.soldierNumber, 1);
 assert.equal(firstPlayerView.upcoming[0].number, 3);
+records.get(playerKey).battle.state.players[0].hp = 1;
+records.get(playerKey).battle.state.players[0].equipments = [createCard("campaign-keep-equip", "Giáp Đồng Sơn Vi", "Spade", 1, 1, 8, "")];
+const beforeChain = structuredClone(records.get(playerKey).battle.state);
 finishSoldier(playerKey, 1);
 view = await run("a", { action: "campaign_view" }, secondArrival + 2);
-assert.equal(view.completedBattle.result.isWinner, true);
+assert.equal(view.completedBattle, null, "A remaining opponent must enter immediately");
+assert.equal(view.battleState.status, "PLAYING");
+assert.equal(view.battleState.players[0].hp, 1);
+assert.equal(view.battleState.players[0].handCount, beforeChain.players[0].hand.length + 3);
+assert.equal(view.player.heroes[1].hp, 1);
+assert.equal(view.battleState.players[0].equipments[0].id, "campaign-keep-equip");
+assert(view.battleState.version > beforeChain.version);
+assert.notEqual(view.battleState.roomId, beforeChain.roomId);
+assert.equal(view.battleState.delta.type, "CAMPAIGN_NEXT_OPPONENT");
+await assert.rejects(run("a", {action:"campaign_act", battleAction:"END_TURN", roomId:beforeChain.roomId, expectedVersion:view.battleState.version}, secondArrival + 2), /Đối thủ đã thay đổi/);
 assert.equal(view.remaining, 29);
 assert.equal(view.currentSoldier.number, 3);
 assert.equal(view.upcoming.length, 5);
@@ -206,16 +219,63 @@ assert.equal(view.player.battle.soldierNumber, 2);
 assert.equal(view.battleState.version, records.get([...records.keys()].find(key => key.startsWith("guilds/p") && key !== playerKey && records.get(key).battle?.soldierNumber === 2)).battle.state.version);
 const secondPlayerKey = [...records.keys()].find(key => key.startsWith("guilds/p") && key !== playerKey && records.get(key).battle?.soldierNumber === 2);
 assert(secondPlayerKey);
+records.get(secondPlayerKey).battle.state.players[1].hp = 1;
+const defenderHand = records.get(secondPlayerKey).battle.state.players[1].hand.length;
 finishSoldier(secondPlayerKey, 2);
 view = await run("c", { action: "campaign_view" }, secondArrival + 5);
 assert.equal(view.completedBattle.result.isWinner, false);
 assert.equal(view.currentSoldier.number, 2);
 assert.equal(view.remaining, 29);
-view = await run("c", { action: "campaign_begin", heroId: 1 }, secondArrival + 6);
+assert.equal(view.player.heroes[1].hp, 0);
+await assert.rejects(run("c", {action:"campaign_begin", heroId:1}, secondArrival + 6), /đã gục/);
+view = await run("c", { action: "campaign_begin", heroId: 47 }, secondArrival + 6);
 assert.equal(view.player.battle.soldierNumber, 2);
+assert.equal(view.battleState.players[1].hp, 1);
+assert.equal(view.battleState.players[1].handCount, defenderHand + 3);
+finishSoldier(secondPlayerKey, 2);
+await run("c", {action:"campaign_view"}, secondArrival + 6);
+assert.equal([...records.keys()].filter(key=>key.startsWith("guilds/d")).length,1,"Repeated defender wins must update one row, not create duplicates");
+await run("c", {action:"campaign_begin",heroId:3}, secondArrival + 6);
 view = await run("c", { action: "campaign_retreat" }, secondArrival + 7);
 assert.equal(view.player.province, "Hà Nội");
-assert.equal(Object.keys(records.get("guilds/campaign_world").garrisons[trinhTarget].engaged).length, 0);
+assert.equal(Object.keys(records.get("guilds/campaign_world").garrisons[trinhTarget].engaged).length, 1);
+assert.deepEqual(campaignHeroHealth(3), {hp:2,maxHp:4,healthyHp:2,hichNghiaRevived:false});
+assert.equal(campaignHeroHealth(3,{hp:1,maxHp:4,hichNghiaRevived:true}).healthyHp,4);
+await assert.rejects(run("a",{action:"campaign_heal",heroId:1,amount:1,requestId:"heal_busy_1"}),/giao chiến/);
+records.get(secondPlayerKey).foodKg = 1000;
+records.get(secondPlayerKey).heroes[3] = {hp:1,maxHp:4,hichNghiaRevived:true};
+await assert.rejects(run("c",{action:"campaign_heal",heroId:3,amount:4,requestId:"heal_over_1"}),/không hợp lệ/);
+await assert.rejects(run("c",{action:"campaign_heal",heroId:3,amount:0.5,requestId:"heal_frac_1"}),/không hợp lệ/);
+const healing = {action:"campaign_heal",heroId:3,amount:1,requestId:"heal_once_1"};
+const concurrent = await Promise.allSettled([run("c",healing),run("c",healing)]);
+assert.equal(concurrent.filter(r=>r.status==="fulfilled").length,1);
+assert.equal(records.get(secondPlayerKey).foodKg,900);
+assert.equal(records.get(secondPlayerKey).heroes[3].hp,2);
+assert.equal(records.get(secondPlayerKey).heroes[3].hichNghiaRevived,true);
+view = await run("c",{action:"campaign_heal",heroId:3,amount:2,requestId:"heal_more_2",foodKg:999999,hp:99});
+assert.equal(view.player.heroes[3].hp,4);
+assert.equal(view.player.foodKg,700);
+assert.equal(view.player.healReceipts,undefined);
+records.get(secondPlayerKey).heroes[3] = {hp:2,maxHp:4,hichNghiaRevived:false};
+await assert.rejects(run("c",{action:"campaign_heal",heroId:3,amount:1,requestId:"heal_natural_1"}),/không hợp lệ/);
+records.get(secondPlayerKey).foodKg=0;
+await assert.rejects(run("c",{action:"campaign_heal",heroId:1,amount:1,requestId:"heal_poor_1"}),/Không đủ/);
+// Retreat/restart keeps wounds and Thi Sách's consumed resurrection.
+await run("a",{action:"campaign_retreat"},secondArrival+8);
+assert.equal(records.get(playerKey).heroes[1].hp,1);
+view=await run("c",{action:"campaign_move",target:trinhTarget},secondArrival+8);
+const healArrival=view.player.travel.arriveAt;
+await run("c",{action:"campaign_view"},healArrival);
+records.get(secondPlayerKey).heroes[3]={hp:1,maxHp:4,hichNghiaRevived:true};
+view=await run("c",{action:"campaign_begin",heroId:3},healArrival+1);
+assert.equal(view.battleState.players[0].hp,1);
+assert.equal(view.battleState.players[0].hichNghiaLost,true);
+assert.equal(view.battleState.players[0].permanentHandLimit,4);
+await run("c",{action:"campaign_retreat"},healArrival+2);
+assert.equal(records.get(secondPlayerKey).heroes[3].hichNghiaRevived,true);
+// Re-enter with another wounded hero; the final win captures the province.
+view=await run("a",{action:"campaign_move",target:trinhTarget},secondArrival+8);
+await run("a",{action:"campaign_view"},view.player.travel.arriveAt);
 const world = structuredClone(records.get("guilds/campaign_world"));
 world.garrisons[trinhTarget].soldiers = [{ number: 30, elite: false }];
 world.garrisons[trinhTarget].nextNumber = 31;
@@ -276,4 +336,20 @@ view = await run("b", { action: "campaign_join", side: "nguyen" });
 assert.equal(view.bonus, 0, "Reset must not pay the same faction reward again");
 assert.deepEqual(records.get("guild_members/b"), walletBeforeReset);
 assert.equal((await run("a", { action: "campaign_view" })).player.side, "trinh", "Ordinary views must not reset again");
+// Independent saved survivors can own copies of one deck card; each must
+// retain its effects while remaining separately selectable after JSON load.
+const base=initGame("carry-base",[{seat:1,heroId:"HERO_3"},{seat:2,heroId:"SOLDIER",maxHp:3,hp:3,isAI:true}],"campaign_1v1");
+const shared=structuredClone(base._deck[0]);
+const attacker={...base.players[0],hp:1,hichNghiaRevived:true,hichNghiaLost:true,lostSkills:["HICH_NGHIA"],permanentHandLimit:4,turnsTaken:3,hand:[shared],equipments:[]};
+const defender={...base.players[1],hp:1,hand:[structuredClone(shared)],equipments:[]};
+const carried=hydrateGameState(persisted(initGame("carry-next",[{seat:1,userId:"new-owner",heroId:"HERO_3"},{seat:2,heroId:"SOLDIER",maxHp:3,hp:3,isAI:true}],"campaign_1v1",{campaignCarryBySeat:{1:attacker,2:defender}})));
+assert.equal(carried.players[0].hp,1);
+assert.equal(carried.players[0].userId,"new-owner");
+assert.equal(carried.players[0].hichNghiaRevived,true);
+assert.equal(carried.players[0].permanentHandLimit,4);
+assert.equal(carried.players[0].hand.length,1);
+assert.equal(carried.players[1].hand.length,1);
+assert.notEqual(carried.players[0].hand[0].id,carried.players[1].hand[0].id);
+assert.equal(carried.players[1].hand[0].name,shared.name);
+assert(!carried._deck.some(card=>card.id===shared.id));
 console.log("test_campaign: PASS");

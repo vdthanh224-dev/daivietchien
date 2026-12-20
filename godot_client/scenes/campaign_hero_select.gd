@@ -12,6 +12,9 @@ var _preview: ColorRect
 var _preview_panel: PanelContainer
 var _preview_title: Label
 var _preview_text: RichTextLabel
+var _preview_choose: Button
+var _food: Label
+var _heal_controls: Dictionary = {}
 
 func _ready() -> void:
     NetworkClient.campaign_mode = false
@@ -55,7 +58,7 @@ func _build_ui() -> void:
     margin.add_child(column)
     var header := VBoxContainer.new()
     column.add_child(header)
-    var title := _label("CHỌN TƯỚNG XUẤT CHINH", 23, GOLD)
+    var title := _label("TƯỚNG CHIẾN DỊCH", 23, GOLD)
     title.size_flags_horizontal = SIZE_EXPAND_FILL
     header.add_child(title)
     var back := Button.new()
@@ -65,6 +68,8 @@ func _build_ui() -> void:
     header.add_child(back)
     _status = _label("Đang tải quân đóng tỉnh...", 15)
     column.add_child(_status)
+    _food = _label("Lương thảo: 0 kg · Hồi 1 máu: 100 kg", 14, GOLD)
+    column.add_child(_food)
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = SIZE_EXPAND_FILL
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -109,6 +114,7 @@ func _build_ui() -> void:
     _preview_text.add_theme_font_size_override("normal_font_size", 17)
     detail.add_child(_preview_text)
     var choose := Button.new()
+    _preview_choose = choose
     choose.text = "DÙNG TƯỚNG NÀY"
     choose.custom_minimum_size.y = 44
     choose.pressed.connect(func():
@@ -153,32 +159,43 @@ func _load_campaign() -> void:
         get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
         return
     var player: Dictionary = reply.get("player", {})
-    if not (player.get("assault") is Dictionary):
-        get_tree().change_scene_to_file("res://scenes/north_map.tscn")
+    _confirm.visible = player.get("assault") is Dictionary
+    if not _confirm.visible:
+        _status.text = "Máu và lượt hồi sinh được giữ riêng cho chiến dịch."
+        _populate_heroes()
         return
     var current: Variant = reply.get("currentSoldier")
     var target := str(player.assault.get("target", ""))
     if not (current is Dictionary):
         _status.text = "%s · Mọi lính đang giao chiến. Hãy thử lại sau hoặc rút quân trên bản đồ." % target
+        _populate_heroes()
+        _confirm.hide()
         return
     _status.text = "%s · Lính #%d%s · còn %d lính" % [target, int(current.get("number", 0)), " · TINH ANH" if bool(current.get("elite", false)) else "", int(reply.get("remaining", 0))]
     _populate_heroes()
 
 func _populate_heroes() -> void:
     for child in _grid.get_children():
+        _grid.remove_child(child)
         child.queue_free()
     _cards.clear()
+    _heal_controls.clear()
+    var food := int(NetworkClient.campaign_state.get("player", {}).get("foodKg", 0))
+    _food.text = "Lương thảo: %d kg · Hồi 1 máu: 100 kg" % food
     var heroes: Array[Dictionary] = HeroDatabase.get_available_pick_heroes()
     for hero in heroes:
         var hid := int(hero.get("id", 0))
         if hid < 1 or hid > 100:
             continue
         var card := Button.new()
-        card.custom_minimum_size = Vector2(150, 150)
+        card.custom_minimum_size = Vector2(150, 178)
         card.size_flags_horizontal = SIZE_EXPAND_FILL
         card.add_theme_stylebox_override("normal", _panel(Color(0.33, 0.43, 0.5)))
         card.add_theme_stylebox_override("hover", _panel(GOLD))
-        _grid.add_child(card)
+        var tile := VBoxContainer.new()
+        tile.size_flags_horizontal = SIZE_EXPAND_FILL
+        _grid.add_child(tile)
+        tile.add_child(card)
         var row := HBoxContainer.new()
         row.mouse_filter = MOUSE_FILTER_IGNORE
         card.add_child(row)
@@ -200,22 +217,61 @@ func _populate_heroes() -> void:
         row.add_child(text_column)
         text_column.add_child(_label(str(hero.get("name", "Tướng")), 16, GOLD))
         text_column.add_child(_label("Level %d" % AuthManager.get_hero_level(hid), 13))
+        var health := _hero_health(hid)
+        text_column.add_child(_label("Máu %d/%d" % [health.hp, health.maxHp], 15, Color(1.0, 0.56, 0.48) if health.hp < health.healthyHp else PALE))
+        if hid == 3:
+            text_column.add_child(_label("Hồi sinh: đã dùng" if health.hichNghiaRevived else "Hồi sinh: còn", 12))
         text_column.add_child(_label(HeroDatabase.get_skill_summary(hid), 14))
         text_column.add_child(_label("Chạm để xem kỹ năng", 12, Color(0.66, 0.77, 0.85)))
         card.pressed.connect(_select_hero.bind(hid))
         _cards[hid] = card
+        var missing := int(health.healthyHp) - int(health.hp)
+        if missing > 0:
+            var healing := HBoxContainer.new()
+            healing.add_theme_constant_override("separation", 6)
+            tile.add_child(healing)
+            var amount := SpinBox.new()
+            amount.min_value = 1
+            amount.max_value = missing
+            amount.step = 1
+            amount.value = 1
+            amount.suffix = "máu"
+            amount.custom_minimum_size = Vector2(96, 44)
+            amount.get_line_edit().virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            healing.add_child(amount)
+            var heal := Button.new()
+            heal.custom_minimum_size.y = 44
+            heal.size_flags_horizontal = SIZE_EXPAND_FILL
+            heal.add_theme_stylebox_override("normal", _panel())
+            healing.add_child(heal)
+            var refresh := func(_value: float = 1.0):
+                var cost := int(amount.value) * 100
+                heal.text = "HỒI · %d kg" % cost
+                heal.disabled = _busy or food < cost
+                heal.tooltip_text = "Không đủ lương thảo" if food < cost else "Hồi máu chiến dịch; không khôi phục lượt hồi sinh"
+            amount.value_changed.connect(refresh)
+            refresh.call()
+            heal.pressed.connect(func(): _heal_hero(hid, int(amount.value)))
+            _heal_controls[hid] = {"amount": amount, "button": heal}
     if heroes.is_empty():
         _status.text = "Chưa có tướng khả dụng để xuất chinh."
 
 func _select_hero(hid: int) -> void:
     selected_hero_id = hid
-    _confirm.disabled = false
+    var health := _hero_health(hid)
+    _confirm.disabled = _busy or health.hp <= 0
+    _preview_choose.visible = _confirm.visible
+    _preview_choose.disabled = _confirm.disabled
     for id in _cards:
         _cards[id].add_theme_stylebox_override("normal", _panel(GOLD if int(id) == hid else Color(0.33, 0.43, 0.5)))
     _confirm.text = "XUẤT CHIẾN · %s" % str(HeroDatabase.get_hero(hid).get("name", "Tướng"))
     _preview_title.text = "%s · Level %d" % [HeroDatabase.get_hero(hid).get("name", "Tướng"), AuthManager.get_hero_level(hid)]
     _preview_text.clear()
-    _preview_text.append_text("Máu: %d\n\n" % int(HeroDatabase.get_hero(hid).get("maxHp", 4)))
+    _preview_text.append_text("Máu chiến dịch: %d/%d\n\n" % [health.hp, health.maxHp])
+    if hid == 3:
+        _preview_text.add_text(("Hồi sinh: đã dùng, sẽ không được làm mới." if health.hichNghiaRevived else "Hồi sinh: chưa dùng. Khởi đầu 2/4 là bình thường; hồi phục tối đa đến 2 máu.") + "\n\n")
+    if health.hp <= 0:
+        _preview_text.add_text("Tướng đã gục. Hãy hồi phục trước khi giao chiến." + "\n\n")
     for skill in HeroDatabase.get_hero_skills(hid):
         _preview_text.push_color(GOLD)
         _preview_text.add_text(str(skill.get("name", "Kỹ năng")))
@@ -227,7 +283,7 @@ func _select_hero(hid: int) -> void:
     _preview.show()
 
 func _begin() -> void:
-    if _busy or selected_hero_id <= 0:
+    if _busy or selected_hero_id <= 0 or _hero_health(selected_hero_id).hp <= 0:
         return
     _busy = true
     _confirm.disabled = true
@@ -242,3 +298,31 @@ func _begin() -> void:
     NetworkClient.campaign_mode = true
     NetworkClient.apply_campaign_reply(reply)
     get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
+
+func _hero_health(hid: int) -> Dictionary:
+    var stats := HeroDatabase.get_hero_hp_stats(hid)
+    var saved: Dictionary = NetworkClient.campaign_state.get("player", {}).get("heroes", {}).get(str(hid), {})
+    var maximum := int(saved.get("maxHp", stats.max_hp))
+    var revived := bool(saved.get("hichNghiaRevived", false))
+    var healthy := mini(maximum, int(stats.starting_hp)) if hid == 3 and not revived else maximum
+    return {"hp": int(saved.get("hp", healthy)), "maxHp": maximum, "healthyHp": healthy, "hichNghiaRevived": revived}
+
+func _heal_hero(hid: int, amount: int) -> void:
+    if _busy:
+        return
+    _busy = true
+    _confirm.disabled = true
+    for controls in _heal_controls.values():
+        controls.button.disabled = true
+    var request_id := Crypto.new().generate_random_bytes(16).hex_encode()
+    var reply: Dictionary = await AuthManager.expedition_action({"action": "campaign_heal", "heroId": hid, "amount": amount, "requestId": request_id})
+    _busy = false
+    if not is_inside_tree():
+        return
+    if reply.has("error"):
+        _status.text = str(reply.error)
+    else:
+        NetworkClient.campaign_state = reply
+        _status.text = "Đã hồi %d máu · dùng %d kg lương thảo." % [amount, amount * 100]
+    _populate_heroes()
+    _confirm.disabled = selected_hero_id <= 0 or _hero_health(selected_hero_id).hp <= 0

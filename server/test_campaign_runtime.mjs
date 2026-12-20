@@ -117,7 +117,13 @@ try {
   now+=1000;await runtime.tick();
   assert.equal(transactions,failedTx,"Failed settlement retried before the backoff");
   failWrite=false; now+=4001;await runtime.tick();
-  assert.equal(received.at(-1).completedBattle.result.isWinner,true);
+  assert.equal(received.at(-1).completedBattle,null);
+  assert.equal(received.at(-1).battleState.status,"PLAYING");
+  assert.equal(received.at(-1).player.battle.soldierNumber,2);
+  assert.equal(received.at(-1).battleState.players[0].handCount,3);
+  const settledTx=transactions;
+  now+=250;await runtime.tick();
+  assert.equal(transactions,settledTx,"Chained opponent must continue in RAM");
   assert.equal(received.at(-1).remaining,29);
   await run({action:"campaign_view"});
   await runtime.flush();

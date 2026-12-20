@@ -137,9 +137,17 @@ func _build_ui() -> void:
     bar.name = "HeaderRow"
     bar.add_theme_constant_override("separation", 8)
     header.add_child(bar)
-    var title := _label("XUẤT CHINH · TRỊNH NGUYỄN PHÂN TRANH", 19, Color("#f1d291"))
+    var title := _label("CHIẾN DỊCH · TRỊNH NGUYỄN PHÂN TRANH", 19, Color("#f1d291"))
+    title.name = "CampaignTitle"
+    title.custom_minimum_size.x = 30
+    title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     title.size_flags_horizontal = SIZE_EXPAND_FILL
     bar.add_child(title)
+    var heroes_button := _button("TƯỚNG", "CampaignHeroes")
+    heroes_button.pressed.connect(func():
+        get_node("/root/NetworkClient").campaign_state = campaign
+        get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn"))
+    bar.add_child(heroes_button)
     var back := _button("VỀ SẢNH", "ReturnHome")
     back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/home.tscn"))
     bar.add_child(back)
@@ -277,7 +285,10 @@ func _layout() -> void:
     map_area.size = size
     var header: PanelContainer = get_node("MapHeader")
     header.position = Vector2(12, 8)
-    header.size = Vector2(maxf(310, size.x - 24), 52)
+    header.size = Vector2(maxf(0, size.x - 24), 52)
+    var title: Label = get_node("MapHeader/HeaderRow/CampaignTitle")
+    title.text = "CHIẾN DỊCH" if size.x < 620 else "CHIẾN DỊCH · TRỊNH NGUYỄN PHÂN TRANH"
+    title.add_theme_font_size_override("font_size", 14 if size.x < 620 else 19)
     var tools: HBoxContainer = get_node("ZoomControls")
     tools.position = Vector2(20, 74)
     source_label.position = Vector2(20, 119)
@@ -575,8 +586,8 @@ func _update_detail() -> void:
 func _open_assault() -> void:
     if not (campaign.get("player", {}).get("assault") is Dictionary):
         return
-    NetworkClient.campaign_state = campaign
-    NetworkClient.campaign_mode = false
+    get_node("/root/NetworkClient").campaign_state = campaign
+    get_node("/root/NetworkClient").campaign_mode = false
     get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
 
 func _retreat() -> void:
