@@ -44,6 +44,21 @@ func _check() -> void:
 	battle._on_network_game_state_updated(waiting_state)
 	assert(battle.campaign_queue_rows.get_child(0) == queue_title, "Idle poll rebuilt the soldier queue")
 	assert(battle.current_turn_timer == 31)
+	# Campaign HTTP actions must work while the lobby WebSocket is disconnected.
+	var socket_connected: bool = net.is_connected_to_server
+	net.is_connected_to_server = false
+	net._campaign_request_busy = true
+	battle._broadcast_player_battle_action("PLAY_CARD", "campaign-slash", 2)
+	assert(net._campaign_action_queue.back().action == "PLAY_CARD")
+	battle._submit_target_scroll({"id":"campaign-snatch", "name":"Đột Kích Trộm Lương"}, 2)
+	assert(net._campaign_action_queue.back().cardId == "campaign-snatch")
+	battle._on_general_skill_clicked(1, "che_no")
+	assert(net._campaign_action_queue.back().action == "TOGGLE_SKILL")
+	assert(net._campaign_action_queue.back().skillId == "Chế Nỏ")
+	assert(net._campaign_action_queue.size() == 3)
+	net._campaign_action_queue.clear()
+	net._campaign_request_busy = false
+	net.is_connected_to_server = socket_connected
 	waiting_state = state.duplicate(true)
 	waiting_state.version = 2
 	waiting_state.players[1].elite = true

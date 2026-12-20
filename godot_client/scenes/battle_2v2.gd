@@ -3418,7 +3418,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		g["che_no_active"] = not bool(g.get("che_no_active", false))
 		_set_local_che_no_hand(g["che_no_active"])
 		_refresh_local_skill_buttons(s_num)
-		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			NetworkClient.send_toggle_skill("Chế Nỏ")
 		var state_text = "bật" if g["che_no_active"] else "tắt"
 		desc_text.text = "🎯 [CHẾ NỎ] đã %s: lá bài Đen trên tay %s Nỏ Thần Kim Quy. Sử dụng để bốc 1 lá bài." % [state_text, "trở thành" if g["che_no_active"] else "trở lại"]
@@ -3543,7 +3543,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		if muu_dinh_used_this_turn:
 			desc_text.text = "⚠️ [MƯU ĐỊNH] chỉ dùng 1 lần mỗi lượt."
 			return
-		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			NetworkClient.send_use_skill("Mưu Định", 0)
 			desc_text.text = "📜 Đang phát động [MƯU ĐỊNH]..."
 		else:
@@ -3808,7 +3808,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			var morph_to = sample_to if sample_to != "" else "Đỡ"
 			_animate_tien_thoai_morph(my_seat, morph_from, morph_to, sample_card_info)
 			_add_log("✨ [TIẾN THOÁI] Lý Thường Kiệt đã hoán chuyển %d lá Trảm ⟷ Đỡ trên tay!" % converted_count)
-			if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+			if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 				NetworkClient.send_use_skill("Tiến Thoái", 0)
 			if is_waiting_dodge:
 				_set_reaction_hand_focus(true, current_reaction_required_type, dodge_attacker_seat if is_current_reaction_slash else 0, current_reaction_allow_dodge_as_slash, is_current_reaction_slash)
@@ -3830,7 +3830,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		selected_skill = skills[0]
 	if not selected_skill.is_empty():
 		skill_name = str(selected_skill.get("name", ""))
-	if is_network_mode and s_num == my_seat and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and s_num == my_seat and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		if "Chế Nỏ" in skill_name or "Chế Nỏ" in h_name:
 			NetworkClient.send_toggle_skill(skill_name if not skill_name.is_empty() else "Chế Nỏ")
 		else:
@@ -7685,7 +7685,7 @@ func _on_card_play_btn_clicked() -> void:
 			desc_text.text = "⚠️ [TRÁC LẠC] chỉ dùng cho lá bài màu Đen!"
 			return
 		is_using_trac_lac = false
-		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			NetworkClient.send_use_skill("Trác Lạc", 0, c_id)
 		else:
 			_execute_local_trac_lac(c_id, selected_card_ui, c_info)
@@ -8301,7 +8301,7 @@ func _on_card_play_btn_clicked() -> void:
 		_add_log("🎴 Bạn đã dùng [%s]." % c_name)
 
 func _submit_target_scroll(info: Dictionary, target: int, victim := 0) -> void:
-	if not NetworkClient or not NetworkClient.is_connected_to_server:
+	if not NetworkClient or (not NetworkClient.campaign_mode and not NetworkClient.is_connected_to_server):
 		desc_text.text = "Chờ kết nối lại để dùng lá."
 		return
 	var card := info.duplicate()
@@ -8327,7 +8327,7 @@ func _broadcast_player_battle_action(act_type: String, card_id: String, target_s
 		if is_trick and DailyQuestSystem:
 			DailyQuestSystem.record_progress("trick", 1)
 
-	if NetworkClient and NetworkClient.is_connected_to_server:
+	if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		if act_type == "PLAY_CARD":
 			NetworkClient.send_play_card_for_seat(c_seat, card_id, target_seat, target_seat2, target_seats, recast, lien_chau_card_id, pha_tong_card_id)
 		elif act_type == "END_TURN":
@@ -8619,7 +8619,7 @@ func _sync_player_hand_from_server(server_hand: Array) -> void:
 			generals_data[my_seat]["hand_count"] = server_hand.size()
 			if generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 				generals_data[my_seat]["avatar_node"].update_hand_count(server_hand.size())
-		if not hand_sync_recovery_sent and NetworkClient and NetworkClient.is_connected_to_server:
+		if not hand_sync_recovery_sent and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			hand_sync_recovery_sent = true
 			NetworkClient.send_get_state()
 		return
@@ -10524,7 +10524,7 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				"❤️ HỒI 1 MÁU"
 			)
 			custom_reaction_callback = func(choose_heal: bool, _card_info: Dictionary):
-				if NetworkClient and NetworkClient.is_connected_to_server:
+				if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 					NetworkClient.send_respond_action(choose_heal, "HEAL_1" if choose_heal else "DRAW_2")
 			turn_indicator.text = "⚔️ TRẬN TIỀN: CHỌN RÚT 2 LÁ HOẶC HỒI 1 MÁU (%ds)!" % server_waiting_timer
 		else:
@@ -10549,7 +10549,7 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				"🗡️ HỦY 2 LÁ CỦA MỤC TIÊU"
 			)
 			custom_reaction_callback = func(use_dao: bool, _card_info: Dictionary):
-				if NetworkClient and NetworkClient.is_connected_to_server:
+				if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 					NetworkClient.send_respond_action(use_dao, "")
 			turn_indicator.text = "🗡️ CHỌN HIỆU ỨNG ĐOẢN ĐAO (%ds)!" % server_waiting_timer
 		else:
@@ -20529,7 +20529,7 @@ func _on_card_pick_confirmed() -> void:
 		card_pick_current_selection.clear()
 		card_pick_modal.visible = false
 
-		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			NetworkClient.send_use_skill("Chuyên Chế", target_seat, cost_card_id, target_equip_id)
 		else:
 			_execute_local_chuyen_che(target_seat, cost_card_id, cost_card_node, item_name, opt)
@@ -20544,7 +20544,7 @@ func _on_card_pick_confirmed() -> void:
 		else:
 			target_token = "EQUIPMENT:%s" % opt.get("item_name", "")
 
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		card_pick_submission_pending = true
 		card_pick_submitted_selection_id = _get_target_card_selection_id(card_pick_current_selection)
 		reaction_submission_pending = true
@@ -20800,7 +20800,7 @@ func _hide_card_pick_modal() -> void:
 		)
 		return
 	if card_pick_effect_type == "THANG_MOC":
-		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 			reaction_submission_pending = true
 			card_pick_submission_pending = true
 			card_pick_submitted_selection_id = "THANG_MOC_SUBMITTED"
@@ -20870,7 +20870,7 @@ func _activate_ho_phu_skill() -> void:
 	var target = generals_data[selected_target_seat]
 	_play_smart_card_rays("Hổ Phù Trần Triều", my_seat, [selected_target_seat], selected_card_ui)
 	owner_data["ho_phu_used"] = true
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		NetworkClient.send_use_skill("Hổ Phù Trần Triều", selected_target_seat, given_id)
 	else:
 		_discard_player_card(selected_card_ui)
@@ -20923,7 +20923,7 @@ func _activate_drum_skill(target_seat: int) -> void:
 	_animate_showcase_card("Trống Đồng Đông Sơn", "🥁 Kích hoạt [Điểm Trống] lên %s!" % tgt_name)
 	_add_log("🥁 <b>%s</b> phát động [Điểm Trống] lên <b>%s</b>!" % [my_name, tgt_name])
 
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		owner_data["diem_trong_used"] = true
 		NetworkClient.send_use_skill("Điểm Trống", target_seat)
 	else:
@@ -22060,7 +22060,7 @@ func _on_doi_do_confirmed() -> void:
 		doi_do_modal.visible = false
 	doi_do_used_this_turn = true
 	var chosen = selected_doi_do_seats.duplicate()
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		var targets_str = ""
 		for i in range(chosen.size()):
 			targets_str += str(chosen[i]) if i == 0 else ("," + str(chosen[i]))
@@ -22073,7 +22073,7 @@ func _on_doi_do_declined() -> void:
 	if doi_do_modal and is_instance_valid(doi_do_modal):
 		doi_do_modal.visible = false
 	doi_do_used_this_turn = true
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		NetworkClient.send_use_skill("Dời Đô", 0, "DECLINE")
 	else:
 		_execute_local_doi_do([])
@@ -22642,7 +22642,7 @@ func _on_muu_dinh_confirmed() -> void:
 
 	muu_dinh_used_this_turn = true
 
-	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
 		var card_id = str(chosen_card.get("id", ""))
 		NetworkClient.send_respond_action(true, card_id, "", [], target_seat)
 	else:
@@ -23265,7 +23265,7 @@ func _on_phong_duyen_confirmed() -> void:
 	if selected_phong_duyen_card_ids.is_empty():
 		return
 	var chosen_ids := selected_phong_duyen_card_ids.duplicate()
-	if phong_duyen_is_local or not (is_network_mode and NetworkClient and NetworkClient.is_connected_to_server):
+	if phong_duyen_is_local or not (is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server)):
 		var chosen_cards: Array = []
 		var discarded_cards: Array = []
 		for c in phong_duyen_peeked_cards:
@@ -23283,7 +23283,7 @@ func _on_phong_duyen_confirmed() -> void:
 func _on_phong_duyen_skipped() -> void:
 	if not phong_duyen_modal or not phong_duyen_modal.visible or not phong_duyen_can_choose or phong_duyen_submission_pending:
 		return
-	if phong_duyen_is_local or not (is_network_mode and NetworkClient and NetworkClient.is_connected_to_server):
+	if phong_duyen_is_local or not (is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server)):
 		var discarded_cards := phong_duyen_peeked_cards.duplicate()
 		_close_phong_duyen_modal()
 		phong_duyen_local_resolved.emit({"chosen": [], "discarded": discarded_cards})
