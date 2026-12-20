@@ -22,6 +22,8 @@ var province_name: Label
 var owner_name: Label
 var province_stats: Label
 var action_button: Button
+var assault_button: Button
+var retreat_button: Button
 var status_label: Label
 var zoom_text: Label
 var source_label: Label
@@ -192,6 +194,14 @@ func _build_ui() -> void:
     action_button.visible = false
     action_button.pressed.connect(_submit_move)
     action_row.add_child(action_button)
+    assault_button = _button("CHỌN TƯỚNG GIAO CHIẾN", "AssaultButton")
+    assault_button.visible = false
+    assault_button.pressed.connect(_open_assault)
+    detail_rows.add_child(assault_button)
+    retreat_button = _button("RÚT QUÂN", "RetreatButton")
+    retreat_button.visible = false
+    retreat_button.pressed.connect(_retreat)
+    detail_rows.add_child(retreat_button)
 
     faction_overlay = ColorRect.new()
     faction_overlay.name = "FactionOverlay"
@@ -481,6 +491,7 @@ func _refresh_campaign() -> void:
     _apply_campaign(result)
 
 func _apply_campaign(result: Dictionary) -> void:
+    var just_arrived := campaign.get("player", {}).get("travel") is Dictionary and result.get("player", {}).get("assault") is Dictionary
     campaign = result
     _server_time_ms = int(result.get("serverTime", 0))
     _server_tick_ms = Time.get_ticks_msec()
@@ -499,6 +510,8 @@ func _apply_campaign(result: Dictionary) -> void:
     _update_detail()
     _place_marker()
     selection_layer.queue_redraw()
+    if just_arrived:
+        _open_assault()
 
 func _join_side(side: String) -> void:
     if _campaign_busy:
@@ -516,9 +529,12 @@ func _join_side(side: String) -> void:
         status_label.text = "Đã nhận 3.000 Bạc thưởng chọn phe ít người."
 
 func _update_detail() -> void:
-    detail.visible = selected_index != -1
+    detail.visible = selected_index != -1 or campaign.get("player", {}).get("assault") is Dictionary
     var player: Dictionary = campaign.get("player", {})
     var trip: Variant = player.get("travel")
+    var assault: Variant = player.get("assault")
+    assault_button.visible = assault is Dictionary
+    retreat_button.visible = assault is Dictionary
     if trip is Dictionary:
         status_label.text = "Đang hành quân đến %s · còn %s" % [str(trip.get("target", "")), _format_time(maxi(0, ceili((int(trip.get("arriveAt", 0)) - _campaign_now()) / 1000.0)))]
     else:
@@ -528,6 +544,10 @@ func _update_detail() -> void:
         owner_name.text = ""
         province_stats.text = ""
         action_button.visible = false
+        if assault is Dictionary:
+            status_label.text = "Đang chiếm đóng %s" % str(assault.get("target", ""))
+            if player.get("battle") is Dictionary:
+                status_label.text += " · lính #%d" % int(player.battle.get("soldierNumber", 0))
         return
     var name := str(provinces[selected_index]["name"])
     var states: Dictionary = campaign.get("provinces", {})
@@ -539,7 +559,7 @@ func _update_detail() -> void:
     province_stats.text = "Lính đóng quân: %d · Người chơi đóng quân: %d" % [int(state.get("soldiers", 0)), int(state.get("players", 0))]
     var side := str(player.get("side", ""))
     action_button.visible = false
-    if side.is_empty() or trip is Dictionary or name == str(player.get("province", "")):
+    if side.is_empty() or trip is Dictionary or assault is Dictionary or name == str(player.get("province", "")):
         return
     if owner == side:
         action_button.text = "ĐIỀU BINH"
@@ -551,6 +571,24 @@ func _update_detail() -> void:
                 action_button.text = "CHIẾM ĐÓNG (%s)" % _format_time(seconds)
                 action_button.visible = true
                 break
+
+func _open_assault() -> void:
+    if not (campaign.get("player", {}).get("assault") is Dictionary):
+        return
+    NetworkClient.campaign_state = campaign
+    NetworkClient.campaign_mode = false
+    get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
+
+func _retreat() -> void:
+    if _campaign_busy:
+        return
+    _campaign_busy = true
+    var result: Dictionary = await AuthManager.expedition_action({"action": "campaign_retreat"})
+    _campaign_busy = false
+    if result.has("error"):
+        status_label.text = str(result.error)
+        return
+    _apply_campaign(result)
 
 func _format_time(seconds: int) -> String:
     return "%02d:%02d" % [seconds / 60, seconds % 60]

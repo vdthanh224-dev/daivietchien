@@ -53,6 +53,11 @@ var pending_draft_opening := false
 var return_battle_mode := ""
 var queue_next_match := false
 var last_state: Dictionary = {}
+var campaign_mode := false
+var campaign_state: Dictionary = {}
+var _campaign_request_busy := false
+var _campaign_action_queue: Array[Dictionary] = []
+var _campaign_last_action_seq := -1
 var last_heartbeat_time: float = 0.0
 var last_processed_action_seq: int = -1
 
@@ -438,6 +443,9 @@ func _handle_server_message(raw_json: String) -> void:
 		log_received.emit(data["description"])
 
 func send_json(dict: Dictionary) -> void:
+	if campaign_mode and str(dict.get("action", "")) in ["GET_STATE", "PLAY_CARD", "RESPOND_ACTION", "USE_SKILL", "TOGGLE_SKILL", "END_TURN", "DISCARD_CARDS"]:
+		_send_campaign_action(dict)
+		return
 	if _chat_unavailable and dict.get("action", "") == "CHAT_UNSUBSCRIBE":
 		return
 	if socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
@@ -446,6 +454,55 @@ func send_json(dict: Dictionary) -> void:
 		socket.send_text(json_str)
 	else:
 		print("[NetworkClient] Cảnh báo: Socket chưa sẵn sàng để gửi!")
+
+func _send_campaign_action(payload: Dictionary) -> void:
+	if _campaign_request_busy:
+		if str(payload.get("action", "")) != "GET_STATE":
+			_campaign_action_queue.append(payload.duplicate(true))
+		return
+	_campaign_request_busy = true
+	var action := str(payload.get("action", ""))
+	var request := {"action": "campaign_view", "activeBattle": true} if action == "GET_STATE" else payload.duplicate(true)
+	if action != "GET_STATE":
+		request.erase("roomId")
+		request.erase("seat")
+		request["battleAction"] = action
+		request["action"] = "campaign_act"
+		request["expectedVersion"] = int(last_state.get("version", 0))
+	var reply: Dictionary = await AuthManager.expedition_action(request)
+	_campaign_request_busy = false
+	if not campaign_mode:
+		_campaign_action_queue.clear()
+		return
+	if reply.has("error"):
+		error_received.emit(str(reply.error))
+		if action != "GET_STATE":
+			_campaign_action_queue.clear()
+			_send_campaign_action({"action": "GET_STATE"})
+		return
+	apply_campaign_reply(reply)
+	if not _campaign_action_queue.is_empty():
+		_send_campaign_action(_campaign_action_queue.pop_front())
+
+func apply_campaign_reply(reply: Dictionary) -> void:
+	campaign_state = reply
+	var state: Variant = reply.get("completedBattle")
+	if not (state is Dictionary):
+		state = reply.get("battleState")
+	if state is Dictionary:
+		var next_room := str(state.get("roomId", ""))
+		var delta: Variant = state.get("delta")
+		var seq := int(delta.get("actionSeq", -1)) if delta is Dictionary else -1
+		if next_room != room_id:
+			_campaign_last_action_seq = seq
+		last_state = state
+		room_id = next_room
+		my_seat = 1
+		active_mode_id = "campaign_1v1"
+		game_state_updated.emit(state)
+		if delta is Dictionary and seq > _campaign_last_action_seq:
+			_campaign_last_action_seq = seq
+			action_received.emit(delta)
 
 func _chat_key(channel: String, target_room: String = "") -> String:
 	return "lobby" if channel == "lobby" else "battle:" + target_room

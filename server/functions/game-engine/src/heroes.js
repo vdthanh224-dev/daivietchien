@@ -7,6 +7,7 @@ export const FACTIONS = {
 };
 
 export const HEROES = {
+  SOLDIER: { id: 'SOLDIER', name: 'Lính đóng tỉnh', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: [] },
   HERO_1: { id: 'HERO_1', name: 'Cao Lỗ', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['CHE_NO'] },
   HERO_2: { id: 'HERO_2', name: 'Đào Hãn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['XA_THUAN', 'PHU_TRAN'] },
   HERO_3: { id: 'HERO_3', name: 'Thi Sách', faction: FACTIONS.DAI_VIET, maxHp: 4, startingHp: 2, skills: ['HICH_NGHIA', 'UAT_KHI'] },

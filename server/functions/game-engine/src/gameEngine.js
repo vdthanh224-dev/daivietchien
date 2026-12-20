@@ -506,9 +506,10 @@ export function hydrateGameState(rawState, roomId = "") {
       // The hero ID is authoritative. Older snapshots may retain the name of
       // a previously selected hero, which can make the client render the
       // wrong skill buttons (for example Trao Bào on Ỷ Lan).
-      generalName: state.bossId && seat === 4 ? BOSSES[state.bossId].name : hero?.name || rawPlayer.generalName || `Tướng Ghế ${seat}`,
+      generalName: state.bossId && seat === 4 ? BOSSES[state.bossId].name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
+      elite: modeRules.id === "campaign_1v1" && seat === 2 && rawPlayer.elite === true,
       ...masteryDisplay(rawPlayer),
       skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id),
       maxHp: Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 4,
@@ -871,6 +872,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       teamId: resolveRoleTeamId(modeRules, role, p.seat || index + 1) || resolvePlayerTeamId(modeRules, p, p.seat || index + 1),
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, p, p.seat || index + 1),
       isAI: !!p.isAI,
+      elite: modeRules.id === "campaign_1v1" && p.seat === 2 && p.elite === true,
       isAlive: true,
       isWineBuffActive: false,
       wineUsedThisTurn: false,
@@ -10438,7 +10440,8 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
         });
       }
     }
-    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich;
+    const eliteDraw = state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0;
+    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich + eliteDraw;
     drawCards(state, player.seat, coreDraw);
     if (firstTienPhongTurn) {
       initActivations.push({ name: "Tiên Phong", seat: player.seat });
@@ -10452,7 +10455,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   }
   const totalDrawn = skipDraw
     ? 0
-    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong;
+    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
   if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
     const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
     if (eligible) {
@@ -10620,6 +10623,7 @@ export function getMatchResult(state, requestingSeat) {
   const player = state.players.find((p) => p.seat === Number(requestingSeat));
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
+  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: 0 };
   const silver = isWinner ? 150 : 75;
   const exp = isWinner ? 20 : 12;
   const statsBySeat = buildPublicMatchStats(state);
