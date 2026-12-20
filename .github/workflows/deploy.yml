@@ -20,3 +20,9 @@ jobs:
 
       - name: Run Hero Skill Tests
         run: node server/test_heroes_29_40.mjs
+
+      - name: Run Campaign Tests
+        run: |
+          node server/test_campaign.mjs
+          node server/test_campaign_runtime.mjs
+          node server/test_heroes_41_50.mjs

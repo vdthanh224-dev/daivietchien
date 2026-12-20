@@ -5,6 +5,7 @@ import { hydrateGameState, handleEndTurn, tickGameState } from "./functions/game
 import { createCard } from "./functions/game-engine/src/deck.js";
 
 const records = new Map();
+const persisted = value => JSON.parse(JSON.stringify(value));
 let queue = Promise.resolve(), transactions = 0, directReads = 0;
 const db = { transaction(work) {
   const next = queue.then(async () => {
@@ -12,7 +13,7 @@ const db = { transaction(work) {
     const staged = new Map([...records].map(([key, value]) => [key, structuredClone(value)]));
     const tx = {
       get: async (collection, id) => structuredClone(staged.get(collection + "/" + id) || null),
-      put: async (collection, id, value) => staged.set(collection + "/" + id, structuredClone(value)),
+      put: async (collection, id, value) => staged.set(collection + "/" + id, persisted(value)),
     };
     const result = await work(tx);
     records.clear();

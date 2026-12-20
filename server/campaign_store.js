@@ -1,5 +1,5 @@
 import geography from "./map_geography.json" with { type: "json" };
-import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState } from "./functions/game-engine/src/gameEngine.js";
+import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState } from "./functions/game-engine/src/gameEngine.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 const WORLD_ID = "campaign_world";
@@ -25,12 +25,13 @@ function profileHeroLevel(user, heroId) {
   return levels && typeof levels === "object" && Number(levels[String(heroId)]) >= 2 ? 2 : 1;
 }
 
-function applyBattleAction(state, input) {
+export function applyBattleAction(state, input) {
   const action = input.battleAction;
   if (!BATTLE_ACTIONS.has(action)) fail("Hành động trận lính không hợp lệ.");
   if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 1) fail("Thiếu phiên bản trận lính.");
   const versionError = checkVersion(state, input.expectedVersion);
   if (versionError) fail(versionError.error);
+  const previousVersion = state.version;
   let result;
   if (action === "PLAY_CARD") result = handlePlayCard(state, 1, input.cardId, input.targetSeat, input);
   else if (action === "RESPOND_ACTION") result = handleRespondAction(state, 1, input.accepted, input.cardId, input.targetCardId, input.cardIds, input.targetSeat, input);
@@ -39,6 +40,7 @@ function applyBattleAction(state, input) {
   else if (action === "END_TURN") result = handleEndTurn(state, 1);
   else result = handleDiscardCards(state, 1, input.cardIds);
   if (result?.error) fail(result.error);
+  ensureMutationVersion(state, previousVersion);
   state.timerStartAt = Date.now();
 }
 
@@ -62,13 +64,13 @@ export function refreshGarrison(garrison, now, random = Math.random) {
   return true;
 }
 
-export async function campaignAction(db, user, input, now = Date.now(), random = Math.random) {
+export async function campaignAction(db, user, input, now = Date.now(), random = Math.random, runtime = null) {
   const uid = String(user?.$id || "");
   if (!uid || uid.length > 100 || !["campaign_view", "campaign_join", "campaign_move", "campaign_begin", "campaign_act", "campaign_retreat"].includes(input?.action)) fail("Thao tác không hợp lệ.");
   const id = await playerId(uid);
   // Countdown-only polls do not need a write transaction. Every gameplay change
   // still commits durably before being acknowledged, including AI actions.
-  if (input.action === "campaign_view" && input.activeBattle === true && db.get) {
+  if (!runtime && input.action === "campaign_view" && input.activeBattle === true && db.get) {
     const [world, player] = await Promise.all([db.get("guilds", WORLD_ID), db.get("guilds", id)]);
     if (world?.resetVersion === CAMPAIGN_RESET_VERSION && player?.resetVersion === CAMPAIGN_RESET_VERSION &&
         player.battle && world.owners[player.battle.province] !== player.side &&
@@ -96,6 +98,13 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     const playerReset = savedPlayer?.resetVersion !== CAMPAIGN_RESET_VERSION;
     const player = playerReset ? { resetVersion: CAMPAIGN_RESET_VERSION, side: "", province: "", travel: null, assault: null, battle: null, factionBonusClaimed: Boolean(savedPlayer?.factionBonusClaimed || savedPlayer?.side) } : savedPlayer;
     let changed = worldReset, playerChanged = playerReset, bonus = 0, completedBattle = null;
+    // Only the server runtime supplies this snapshot; never accept it from input.
+    if (runtime?.state) {
+      if (!player.battle || player.battle.state.matchId !== runtime.state.matchId || player.battle.state.version > runtime.state.version) fail("Trận xuất chinh đã thay đổi, hãy kết nối lại.");
+      player.battle.state = runtime.state;
+      player.battle.lastActiveAt = now;
+      playerChanged = true;
+    }
     for (const name of Object.keys(geography.centers)) {
       if (!world.garrisons[name]) { world.garrisons[name] = freshGarrison(now, random); changed = true; }
       else if (refreshGarrison(world.garrisons[name], now, random)) changed = true;
@@ -205,7 +214,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       } else {
         const state = hydrateGameState(structuredClone(player.battle.state));
         if (!state || state.modeId !== "campaign_1v1") fail("Trận lính không hợp lệ.");
-        if (state.status === "PLAYING" && (input.action === "campaign_act" || input.activeBattle === true)) {
+        if (!runtime && state.status === "PLAYING" && (input.action === "campaign_act" || input.activeBattle === true)) {
           if (input.action === "campaign_view" && (!player.battle.lastActiveAt || now - player.battle.lastActiveAt > 10000)) {
             state.timerStartAt = Date.now();
             player.battle.state = state;
@@ -233,7 +242,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       }
     }
     await Promise.all([changed && tx.put("guilds", WORLD_ID, world), playerChanged && tx.put("guilds", id, player)]);
-    return campaignView(world, player, bonus ? await tx.get("guild_members", uid) : member, bonus, completedBattle, now);
+    const reply = campaignView(world, player, bonus ? await tx.get("guild_members", uid) : member, bonus, completedBattle, now);
+    return runtime ? { ...reply, _battle: player.battle } : reply;
   });
 }
 

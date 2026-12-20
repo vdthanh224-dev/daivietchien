@@ -519,6 +519,7 @@ export function hydrateGameState(rawState, roomId = "") {
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, rawPlayer, seat),
       role,
       isAI: !!rawPlayer.isAI,
+      turnPlayedColors: [...(rawPlayer.turnPlayedColors instanceof Set ? rawPlayer.turnPlayedColors : Array.isArray(rawPlayer.turnPlayedColors) ? rawPlayer.turnPlayedColors : [])].filter(color => ["RED", "WHITE", "YELLOW", "BLACK"].includes(color)),
       usedSkills: persistedUsedSkills,
       isAlive: rawPlayer.isAlive !== undefined ? !!rawPlayer.isAlive : true,
       isWineBuffActive: !!rawPlayer.isWineBuffActive,
@@ -2950,9 +2951,9 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
   // DAI_VIET_CARD_PLAYED
   const playedCardColor = cardColor(selectedCard.suit);
   if (caster.turnPlayedColors) {
-    if (playedCardColor) caster.turnPlayedColors.add(playedCardColor);
+    if (playedCardColor && !caster.turnPlayedColors.includes(playedCardColor)) caster.turnPlayedColors.push(playedCardColor);
   } else {
-    caster.turnPlayedColors = new Set(playedCardColor ? [playedCardColor] : []);
+    caster.turnPlayedColors = playedCardColor ? [playedCardColor] : [];
   }
   if (heroHasSkill(caster, "DAI_VIET") && caster.daiVietColor && playedCardColor === caster.daiVietColor) {
     drawCards(state, casterSeat, 1);
@@ -6060,7 +6061,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       return { error: "Đại Việt: hãy chọn màu Đỏ, Trắng, Vàng hoặc Đen" };
     }
     respondent.daiVietColor = chosenColor;
-    respondent.turnPlayedColors = new Set();
+    respondent.turnPlayedColors = [];
     recordAction(state, {
       type: "DAI_VIET_COLOR_CHOSEN",
       casterSeat: respondentSeat,
@@ -6077,7 +6078,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     const color = String(token).replace(/^DAI_VIET:/, "").toUpperCase();
     if (!accepted || !["RED", "WHITE", "YELLOW", "BLACK"].includes(color)) return { error: "Đại Việt: hãy chọn một màu bài" };
     respondent.daiVietColor = color;
-    respondent.turnPlayedColors = new Set();
+    respondent.turnPlayedColors = [];
     state.targetCardSelection = null;
     resetWaitingState(state);
     recordAction(state, { type: "DAI_VIET_COLOR_CHOSEN", casterSeat: respondentSeat, color, skillActivations: [{ name: "Đại Việt", seat: respondentSeat }], description: `👑 <b>${respondent.generalName}</b> chọn màu <b>${color}</b> cho [Đại Việt].` });
@@ -9381,7 +9382,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
 
 function startThuPhap(state, player) {
   if (!heroHasSkill(player, "THU_PHAP") || player.usedSkills?.ThuPhapResolved
-      || (player.turnPlayedColors?.size || 0) < 3) return false;
+      || (player.turnPlayedColors?.length || 0) < 3) return false;
   player.usedSkills = player.usedSkills || {};
   player.usedSkills.ThuPhapResolved = true;
   drawCards(state, player.seat, 3);
@@ -9389,7 +9390,7 @@ function startThuPhap(state, player) {
     type: "THU_PHAP_DRAW",
     casterSeat: player.seat,
     skillActivations: [{ name: "Thủ Pháp", seat: player.seat }],
-    description: `📜 <b>${player.generalName}</b> kích hoạt [Thủ Pháp] (đã đánh ${player.turnPlayedColors.size} màu bài), rút 3 lá và bỏ 1 lá.`
+    description: `📜 <b>${player.generalName}</b> kích hoạt [Thủ Pháp] (đã đánh ${player.turnPlayedColors.length} màu bài), rút 3 lá và bỏ 1 lá.`
   });
   state.phase = "AWAIT_THU_PHAP_DISCARD";
   state.waitingTargetSeat = player.seat;
@@ -10238,7 +10239,7 @@ export function continueTurnStart(state) {
   if (!turnStart.daiVietResolved && heroHasSkill(player, "DAI_VIET")) {
     turnStart.daiVietResolved = true;
     player.daiVietColor = "";
-    player.turnPlayedColors = new Set();
+    player.turnPlayedColors = [];
     startDaiVietColorChoice(state, player);
     recordAction(state, {
       type: "DAI_VIET_PROMPT",

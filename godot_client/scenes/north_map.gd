@@ -471,7 +471,7 @@ func _process(_delta: float) -> void:
             _next_refresh_tick = Time.get_ticks_msec() + 10000
             _refresh_campaign()
     elif Time.get_ticks_msec() >= _next_refresh_tick and not _campaign_busy:
-        _next_refresh_tick = Time.get_ticks_msec() + 15000
+        _next_refresh_tick = Time.get_ticks_msec() + 60000
         _refresh_campaign()
 
 func _refresh_campaign() -> void:
@@ -480,7 +480,7 @@ func _refresh_campaign() -> void:
     _campaign_busy = true
     var result: Dictionary = await get_node("/root/AuthManager").expedition_action({"action": "campaign_view"})
     _campaign_busy = false
-    _next_refresh_tick = Time.get_ticks_msec() + 15000
+    _next_refresh_tick = Time.get_ticks_msec() + 60000
     if result.has("error"):
         status_label.text = str(result.error)
         if campaign.get("player", {}).is_empty():

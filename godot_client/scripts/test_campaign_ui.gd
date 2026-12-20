@@ -59,12 +59,30 @@ func _check() -> void:
 	net._campaign_action_queue.clear()
 	net._campaign_request_busy = false
 	net.is_connected_to_server = socket_connected
+	# Server-pushed countdowns keep the queue and soldier identity intact.
+	net._handle_server_message(JSON.stringify({"type":"CAMPAIGN_STATE", "reply":net.campaign_state}))
+	assert(net._campaign_stream_ready)
+	var subscription_deadline: int = net._campaign_subscribe_at
+	net._handle_server_message(JSON.stringify({"type":"CAMPAIGN_STATE", "reply":net.campaign_state}))
+	assert(net._campaign_subscribe_at == subscription_deadline, "Timer messages extended the authentication lease")
+	net._campaign_request_busy = true
+	net._handle_server_message(JSON.stringify({"type":"CAMPAIGN_STATE", "reply":net.campaign_state}))
+	assert(net._campaign_request_busy, "Timer push unlocked an in-flight action")
+	net._handle_server_message(JSON.stringify({"type":"CAMPAIGN_STATE", "reply":net.campaign_state, "actionComplete":true}))
+	assert(not net._campaign_request_busy)
+	net.stop_campaign_stream()
+	assert(not net._campaign_stream_ready)
 	waiting_state = state.duplicate(true)
 	waiting_state.version = 2
 	waiting_state.players[1].elite = true
 	waiting_state.players[1].generalName = "Lính tinh anh #1"
 	battle._apply_network_game_state(waiting_state)
 	assert(battle.generals_data[2].hero_id == 0 and battle.generals_data[2].elite)
+	net.last_state = waiting_state
+	var old_reply: Dictionary = net.campaign_state.duplicate(true)
+	old_reply["battleState"] = state
+	net.apply_campaign_reply(old_reply)
+	assert(net.last_state.version == 2, "Late HTTP poll rolled back the WebSocket state")
 	soldier_info.display_general(battle.generals_data[2], 1)
 	await process_frame
 	assert("rút thêm 1 lá" in soldier_info.skills_container.get_child(0).get_child(1).text)

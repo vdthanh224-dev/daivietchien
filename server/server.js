@@ -29,7 +29,7 @@ import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js"
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
-import { campaignAction } from "./campaign_store.js";
+import { createCampaignRuntime } from "./campaign_runtime.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -124,6 +124,7 @@ async function appwriteMatchmakingRequest(path, options = {}) {
 
 const guildKey = typeof Deno !== "undefined" && Deno.env?.get("APPWRITE_GUILD_KEY");
 const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
+const campaignRuntime = guildDb && createCampaignRuntime(guildDb);
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
@@ -557,6 +558,7 @@ const CUSTOM_ROOM_ACTIONS = new Set([
 const ALLOWED_WS_ACTIONS = new Set([
   "JOIN_ROOM", "INIT_GAME", "JOIN_DRAFT", "PICK_HERO", "HOVER_HERO", "GET_STATE", "PING",
   "MATCHMAKING_START", "MATCHMAKING_STOP",
+  "CAMPAIGN_SUBSCRIBE", "CAMPAIGN_ACTION", "CAMPAIGN_UNSUBSCRIBE",
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
   "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME",
   "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND",
@@ -1102,7 +1104,7 @@ if (typeof Deno !== "undefined" && typeof Deno.addSignalListener === "function" 
           lobbyChatFlushTimer = null;
         }
         try {
-          await flushLobbyChatMessages();
+          await Promise.all([flushLobbyChatMessages(), campaignRuntime?.flush()]);
         } catch (_err) {
           // Best-effort flush before process exit.
         }
@@ -1959,6 +1961,7 @@ function tickDraftRoom(roomId, room) {
 }
 
 setInterval(() => {
+  if (campaignRuntime) void campaignRuntime.tick();
   for (const expired of customRoomStore.pruneIdle()) {
     const rawClosed = JSON.stringify({ type: "CUSTOM_ROOM_CLOSED", code: expired.code, reason: "Phòng đã đóng do không hoạt động" });
     for (const ws of expired.sockets) {
@@ -2016,7 +2019,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
-      if(String(input.action).startsWith("campaign_")) return reply(await campaignAction(guildDb,account,input));
+      if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
@@ -2037,6 +2040,18 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     let messageQueue = Promise.resolve();
     let rateWindowStartedAt = Date.now();
     let rateWindowCount = 0;
+    let campaignAccount = null;
+    let campaignLease = null;
+    const campaignListener = reply => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "CAMPAIGN_STATE", reply }));
+    };
+    const leaveCampaign = async () => {
+      if (campaignLease) clearTimeout(campaignLease);
+      campaignLease = null;
+      const uid = campaignAccount?.$id;
+      campaignAccount = null;
+      if (uid && campaignRuntime) await campaignRuntime.unsubscribe(uid, campaignListener);
+    };
 
     socket.onopen = () => {};
 
@@ -2078,6 +2093,37 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const requestedRoomId = String(payload.roomId || "");
         const roomId = resolveMatchmakingRoomId(requestedRoomId);
         const requestSeat = normalizeSeat(payload.seat);
+
+        if (action.startsWith("CAMPAIGN_")) {
+          try {
+            if (!campaignRuntime) throw Error("Máy chủ chưa cấu hình xuất chinh.");
+            if (action === "CAMPAIGN_UNSUBSCRIBE") {
+              await leaveCampaign();
+            } else if (action === "CAMPAIGN_SUBSCRIBE") {
+              const account = await guildAccount(payload.accountJwt);
+              if (!account?.$id) throw Error("Vui lòng đăng nhập lại.");
+              if (socket.readyState !== WebSocket.OPEN) return;
+              if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
+              campaignAccount = account;
+              await campaignRuntime.subscribe(account, campaignListener);
+              if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
+              // Same account binding as the 2v2 draft; refresh it periodically.
+              if (campaignLease) clearTimeout(campaignLease);
+              campaignLease = setTimeout(() => { void leaveCampaign().catch(console.error); }, 12 * 60 * 1000);
+            } else {
+              if (!campaignAccount) throw Error("Cần kết nối lại trận xuất chinh.");
+              const reply = await campaignRuntime.action(campaignAccount, { ...payload, action: "campaign_act" });
+              socket.send(JSON.stringify({ type: "CAMPAIGN_STATE", reply, actionComplete: true }));
+            }
+          } catch (error) {
+            let reply;
+            if (action === "CAMPAIGN_ACTION" && campaignAccount) {
+              reply = await campaignRuntime.action(campaignAccount, { action:"campaign_view", activeBattle:true }).catch(() => null);
+            }
+            socket.send(JSON.stringify({ type: "CAMPAIGN_ERROR", error: error.message, reply }));
+          }
+          return;
+        }
 
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
@@ -2790,6 +2836,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     };
 
     socket.onclose = () => {
+      void leaveCampaign().catch(error => console.error("[Campaign disconnect]", error.message));
       unregisterMatchmakingSocket(socket);
       const leftCustom = customRoomStore.handleDisconnect(socket);
       if (leftCustom?.removed && leftCustom.room) broadcastCustomRoomState(leftCustom.room);
@@ -2959,6 +3006,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     uptime: `${uptimeSec}s`,
     activeRooms: rooms.size,
     activeConnections: totalConnections,
+    campaignTransport: "websocket-ram-v1",
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,

@@ -2514,7 +2514,7 @@ func _process(delta: float) -> void:
 		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue else "res://scenes/north_map.tscn")
 		return
 	if NetworkClient and NetworkClient.campaign_mode and not is_game_over and Time.get_ticks_msec() >= campaign_poll_at:
-		campaign_poll_at = Time.get_ticks_msec() + 1000
+		campaign_poll_at = Time.get_ticks_msec() + 5000
 		NetworkClient.send_get_state()
 	# Subtle background breathing animation
 	if not AudioManager.reduced_motion:
@@ -15223,6 +15223,7 @@ func _campaign_start() -> void:
 	if not is_inside_tree() or not NetworkClient or not NetworkClient.campaign_mode:
 		return
 	NetworkClient.apply_campaign_reply(NetworkClient.campaign_state)
+	NetworkClient.start_campaign_stream()
 	_campaign_refresh_queue()
 
 func _campaign_build_queue() -> void:
@@ -15855,6 +15856,8 @@ func _on_return_home_clicked(play_next := false) -> void:
 	get_tree().change_scene_to_file("res://scenes/home.tscn")
 
 func _exit_tree() -> void:
+	if NetworkClient.active_mode_id == "campaign_1v1":
+		NetworkClient.stop_campaign_stream()
 	AudioManager.stop_battle_voice()
 	Engine.time_scale = 1.0
 	ai_fast_forward_active = false

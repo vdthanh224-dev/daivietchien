@@ -46,7 +46,7 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   state.phase = "PLAY";
   state.turnSeat = 1;
   p1.daiVietColor = "RED";
-  p1.turnPlayedColors = new Set();
+  p1.turnPlayedColors = [];
   p1.hand = [
     { id: "CARD_RED_1", name: "Trảm", suit: "Heart", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
     { id: "CARD_BLACK_1", name: "Trảm", suit: "Spade", rank: 9, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
@@ -84,7 +84,7 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   assert.equal(playRes3.success, true);
 
   // Now p1 has played 3 colors (RED, BLACK, YELLOW)
-  assert.equal(p1.turnPlayedColors.size >= 3, true);
+  assert.equal(p1.turnPlayedColors.length >= 3, true);
 
   // End turn -> triggers Thủ Pháp (draws 3, discard 1)
   state.phase = "PLAY";
