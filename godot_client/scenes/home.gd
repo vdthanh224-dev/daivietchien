@@ -694,6 +694,7 @@ func _build_left_character_column() -> void:
 
 	left_box.add_child(_make_neon_left_button("KHO TƯỚNG", "res://assets/ui/icons/icon_heroes.svg", Color(0.20, 0.85, 1.0, 0.92), _show_fullscreen_heroes))
 	left_box.add_child(_make_neon_left_button("TÚI ĐỒ", "res://assets/ui/icons/icon_bag.svg", Color(1.0, 0.75, 0.25, 0.92), _open_inventory_modal))
+	left_box.add_child(_make_neon_left_button("XUẤT CHINH", "res://assets/ui/icons/icon_target.svg", Color(0.92, 0.73, 0.30, 0.94), _open_north_map))
 
 	_checkin_nav_btn = _make_neon_left_button("ĐIỂM DANH", "res://assets/ui/icons/icon_event.svg", Color(0.32, 0.92, 0.64, 0.90), _show_monthly_checkin_modal)
 	var ci_dot = PanelContainer.new()
@@ -720,6 +721,9 @@ func _build_left_character_column() -> void:
 
 func _refresh_left_character_cards() -> void:
 	pass
+
+func _open_north_map() -> void:
+	get_tree().change_scene_to_file("res://scenes/north_map.tscn")
 
 func _on_left_hero_prev_page() -> void:
 	pass

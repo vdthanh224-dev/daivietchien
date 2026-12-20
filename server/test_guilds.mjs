@@ -43,24 +43,24 @@ const request=async(path,options={})=>{
  const body=options.body?JSON.parse(options.body):{};
  calls.push({path,method,body});
  const response=(value,status=200)=>new Response(JSON.stringify(value),{status});
- if(url.pathname==="/databases/transactions") {
+ if(url.pathname==="/tablesdb/transactions") {
   const id="tx"+(++sequence);transactions.set(id,new Map(committed));return response({$id:id},201);
  }
- if(url.pathname.startsWith("/databases/transactions/")) {
+ if(url.pathname.startsWith("/tablesdb/transactions/")) {
   const id=url.pathname.split("/").at(-1);
   if(body.rollback){transactions.delete(id);return response({});}
   if(conflicts-->0)return response({},409);
   committed.clear();for(const [k,v] of transactions.get(id))committed.set(k,v);
   transactions.delete(id);return response({});
  }
- const parts=url.pathname.split("/"), collection=parts[4], id=parts[6]||body.documentId;
+ const parts=url.pathname.split("/"), collection=parts[4], id=parts[6]||body.rowId;
  if(method==="GET"&&!id) {
   const queries=url.searchParams.getAll("queries[]").map(JSON.parse);
   assert(queries.some(q=>q.method==="orderDesc"&&q.attribute==="score"));
-  return response({documents:[{displayName:"Đồng đội",score:50}]});
+  return response({rows:[{displayName:"Đồng đội",score:50}]});
  }
  const tid=method==="GET"?url.searchParams.get("transactionId"):body.transactionId;
- assert(tid&&transactions.has(tid),"Document operations belong to the transaction");
+ assert(tid&&transactions.has(tid),"Row operations belong to the transaction");
  const rows=transactions.get(tid), key=collection+"/"+id;
  if(method==="GET")return rows.has(key)?response(rows.get(key)):response({},404);
  if(method==="DELETE"){rows.delete(key);return response({});}
@@ -87,5 +87,7 @@ await assert.rejects(adapter.transaction(async tx=>{
 }));
 assert.equal(JSON.parse(committed.get("guild_members/x").data).bossPoints,60);
 assert.deepEqual(await adapter.ranking(),[{name:"Đồng đội",points:50}]);
+assert(calls.some(c=>c.path.startsWith("/tablesdb/game/tables/guild_members/rows")&&c.body.rowId==="x"));
+assert(calls.every(c=>!c.path.startsWith("/databases/")));
 console.log("PASS Appwrite staging, read-your-writes, commit conflict retry and rollback");
 console.log("PASS guild creation, join, leave, leader handover, concurrent donation, wallet, duplicate rewards and weekly rollover");

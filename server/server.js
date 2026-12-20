@@ -29,6 +29,7 @@ import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js"
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
+import { campaignAction } from "./campaign_store.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -2015,6 +2016,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      if(String(input.action).startsWith("campaign_")) return reply(await campaignAction(guildDb,account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);

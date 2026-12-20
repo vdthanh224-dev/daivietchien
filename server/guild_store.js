@@ -1,4 +1,4 @@
-// Private Appwrite collections. All mutations of a guild and its member wallets share a transaction.
+// Private Appwrite tables. All mutations of a guild and its member wallets share a transaction.
 const DAY = 86400000;
 const CHESTS = [1000,3000,6000,10000];
 const clean = (value, length) => typeof value === "string" ? value.trim().slice(0,length) : "";
@@ -104,24 +104,24 @@ export function appwriteGuildDb(request,key) {
   };
   return {transaction:async work=>{
     for(let attempt=0;;attempt++) {
-      const t=await call("/databases/transactions","POST",{ttl:60});
-      const tid=t.$id, root="/databases/game/collections/", seen=new Set();
-      const path=(c,id)=>root+c+"/documents/"+encodeURIComponent(id);
+      const t=await call("/tablesdb/transactions","POST",{ttl:60});
+      const tid=t.$id, root="/tablesdb/game/tables/", seen=new Set();
+      const path=(c,id)=>root+c+"/rows/"+encodeURIComponent(id);
       const tx={
         get:async(c,id)=>{try {const row=await call(path(c,id)+"?transactionId="+encodeURIComponent(tid));seen.add(c+"/"+id);return JSON.parse(row.data);} catch(e){if(e.status===404)return null;throw e;}},
         put:async(c,id,value)=>{
           const data={data:JSON.stringify(value),...(c==="guild_members"?{score:value.bossPoints||0,displayName:value.name||""}:{})};
           if(seen.has(c+"/"+id)) await call(path(c,id),"PATCH",{data,transactionId:tid});
-          else {await call(root+c+"/documents","POST",{documentId:id,data,transactionId:tid});seen.add(c+"/"+id);}
+          else {await call(root+c+"/rows","POST",{rowId:id,data,transactionId:tid});seen.add(c+"/"+id);}
         },
         remove:(c,id)=>call(path(c,id),"DELETE",{transactionId:tid})
       };
-      try {const out=await work(tx);await call("/databases/transactions/"+tid,"PATCH",{commit:true});return out;}
-      catch(e){await call("/databases/transactions/"+tid,"PATCH",{rollback:true}).catch(()=>{});if(e.status!==409 || attempt>=3)throw e;}
+      try {const out=await work(tx);await call("/tablesdb/transactions/"+tid,"PATCH",{commit:true});return out;}
+      catch(e){await call("/tablesdb/transactions/"+tid,"PATCH",{rollback:true}).catch(()=>{});if(e.status!==409 || attempt>=3)throw e;}
     }
   },ranking:async()=>{const queries=[{method:"greaterThan",attribute:"score",values:[0]},{method:"orderDesc",attribute:"score"},{method:"limit",values:[20]}];
     const params=new URLSearchParams();for(const q of queries) params.append("queries[]",JSON.stringify(q));
-    const data=await call("/databases/game/collections/guild_members/documents?"+params);
-    return data.documents.map(row=>({name:row.displayName,points:row.score}));
+    const data=await call("/tablesdb/game/tables/guild_members/rows?"+params);
+    return data.rows.map(row=>({name:row.displayName,points:row.score}));
   }};
 }
