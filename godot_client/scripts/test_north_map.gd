@@ -55,6 +55,12 @@ func _run() -> void:
     assert(map.faction_hint.text.contains("Vào phe Trịnh thưởng 3.000 Bạc"))
     assert(map.trinh_button.disabled and map.nguyen_button.disabled)
     assert(map.player_marker.visible)
+    assert(map.trinh_summary.text.contains("1 tỉnh · 1 người"))
+    assert(map.nguyen_summary.text.contains("1 tỉnh · 2 người"))
+    assert(not map.get_node("ZoomControls/LocatePlayer").disabled)
+    map._locate_player()
+    assert(map.province_name.text == "Hà Nội" and map.zoom >= 0.55)
+    map._fit_map()
     assert(map.player_marker.position + map.player_marker.size * 0.5 == map.map_offset + map._province_center("Hà Nội") * map.zoom)
     map._select_at(map._province_center("Hà Nội") * map.zoom + map.map_offset)
     assert(map.owner_name.text == "Đất Trịnh")
@@ -69,6 +75,8 @@ func _run() -> void:
     states["Bắc Ninh"]["burning"] = true
     map._update_fire_markers()
     assert(map.fire_markers.has("Bắc Ninh"))
+    map._update_overview()
+    assert(map.hot_spots.get_child_count() == 1 and map.hot_spots.get_child(0).text.contains("Bắc Ninh"))
     map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
     assert(map.watch_button.visible)
     map._select_at(map._province_center("Hà Nội") * map.zoom + map.map_offset)
@@ -197,12 +205,34 @@ func _run() -> void:
         assert(map.watch_button.get_global_rect().end.x <= map.size.x)
         assert(map.get_node("ZoomControls/CampaignEstate").get_global_rect().end.x <= map.size.x)
         assert(map.action_button.get_global_rect().end.x <= map.size.x)
+        assert(map.detail.get_rect().end.y <= map.size.y, "Province detail extends below screen")
+        assert(not map.overview.visible, "Overview obscures phone map")
+        assert(map.action_button.custom_minimum_size.y >= 44)
+        if phone_size.x == 320:
+            var touch := InputEventScreenTouch.new()
+            touch.pressed = true
+            touch.position = map.detail_scroll.get_global_rect().get_center()
+            root.push_input(touch)
+            await process_frame
+            var swipe_detail := InputEventScreenDrag.new()
+            swipe_detail.position = touch.position - Vector2(0, 80)
+            swipe_detail.relative = Vector2(0, -80)
+            root.push_input(swipe_detail)
+            await process_frame
+            touch.pressed = false
+            touch.position = swipe_detail.position
+            root.push_input(touch)
+            await process_frame
+            assert(map.detail_scroll.scroll_vertical > 0, "Phone swipe did not scroll province actions")
+            map.detail_scroll.scroll_vertical = 0
         if "--capture-map" in OS.get_cmdline_user_args():
             assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-map-%dx%d.png" % [phone_size.x, phone_size.y])) == OK)
     map.campaign.player["defeat"] = {"province":"Hà Nội", "role":"defend"}
     map._update_detail()
     assert(map.assault_button.visible and map.assault_button.text == "CHỌN TƯỚNG")
     assert(map.retreat_button.visible and not map.faction_overlay.visible)
+    map.detail.find_child("CloseProvince", true, false).pressed.emit()
+    assert(not map.detail.visible and map.selected_index == -1)
     var second_map = load("res://scenes/north_map.tscn").instantiate()
     second_map.auto_refresh = false
     root.add_child(second_map)

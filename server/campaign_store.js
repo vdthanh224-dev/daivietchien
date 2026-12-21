@@ -15,24 +15,29 @@ const freshGarrison = (now, random) => ({ soldiers: Array.from({ length: GARRISO
 export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side)};
 export function accrueEstateRice(estate, now) {
   let changed = false, produced = 0;
-  const kgInterval = 3600000 / 25;
+  const settle = (field, until, force = false) => {
+    if (!field.level) return;
+    if (!Number.isSafeInteger(field.riceAt)) { field.riceAt = until; changed = true; }
+    const elapsed = Math.max(0, until - field.riceAt);
+    if (!elapsed) return;
+    const units = (field.riceRemainder || 0) + elapsed * (25 + 3 * (field.level - 1));
+    const kg = Math.floor(units / 3600000), stored = (field.storedKg || 0) + kg;
+    if (!Number.isSafeInteger(units) || !Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
+    if (!kg && !force) return;
+    field.storedKg = stored;
+    field.riceRemainder = units % 3600000;
+    field.riceAt = until;
+    produced += kg; changed = true;
+  };
   for (const field of estate?.fields || []) {
     if (field.job && field.job.finishAt <= now) {
+      settle(field, field.job.finishAt, true);
       field.level = field.job.level;
       field.riceAt = field.job.finishAt;
       delete field.job;
       changed = true;
     }
-    if (!field.level) continue;
-    // Existing fields begin producing on their first sync after this update.
-    if (!Number.isSafeInteger(field.riceAt)) { field.riceAt = now; changed = true; }
-    const kg = Math.floor(Math.max(0, now - field.riceAt) / kgInterval);
-    if (kg) {
-      const stored = (field.storedKg || 0) + kg;
-      if (!Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
-      field.storedKg = stored;
-      produced += kg; field.riceAt += kg * kgInterval; changed = true;
-    }
+    settle(field, now);
   }
   return { changed, produced };
 }

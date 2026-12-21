@@ -8,6 +8,7 @@ const FIELD = preload("res://assets/ui/estate_field.svg")
 const RIPE = preload("res://assets/ui/estate_field_ripe.svg")
 const RICE = preload("res://assets/ui/estate_rice.svg")
 const LANDSCAPE = preload("res://assets/ui/estate_landscape.svg")
+const BUILD_SECONDS := [2, 60, 300, 900, 1800, 3600, 7200, 14400, 28800, 43200, 64800, 86400, 172800, 259200, 432000]
 var auto_refresh := true
 var data: Dictionary = {}
 var slots: Array[Dictionary] = []
@@ -197,7 +198,7 @@ func _add_slot(parent: Node, kind: String, index: int) -> void:
     var column := VBoxContainer.new()
     column.size_flags_horizontal = SIZE_EXPAND_FILL
     column.size_flags_vertical = SIZE_SHRINK_CENTER
-    column.add_theme_constant_override("separation", 7)
+    column.add_theme_constant_override("separation", 5)
     body.add_child(column)
     var heading := BoxContainer.new()
     heading.vertical = kind == "field"
@@ -213,7 +214,7 @@ func _add_slot(parent: Node, kind: String, index: int) -> void:
     heading.add_child(state)
     var art := TextureRect.new()
     art.texture = VILLA if kind == "villa" else FIELD
-    art.custom_minimum_size.y = 120 if kind == "villa" else 80
+    art.custom_minimum_size.y = 100 if kind == "villa" else 68
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE
@@ -231,18 +232,35 @@ func _add_slot(parent: Node, kind: String, index: int) -> void:
     progress.custom_minimum_size.y = 8
     progress.show_percentage = false
     progress.max_value = 1.0
-    progress.add_theme_stylebox_override("background", _style(Color("#10271f"), Color("#405a43")))
-    progress.add_theme_stylebox_override("fill", _style(Color("#d8b76b")))
+    for part in ["background", "fill"]:
+        var track := StyleBoxFlat.new()
+        track.bg_color = Color("#10271f") if part == "background" else GOLD
+        track.set_corner_radius_all(4)
+        progress.add_theme_stylebox_override(part, track)
     column.add_child(progress)
+    var upgrade_info := _label("", 12, Color("#b7c3a5"))
+    column.add_child(upgrade_info)
+    var actions := BoxContainer.new()
+    actions.vertical = size.x < 900
+    actions.add_theme_constant_override("separation", 6)
+    column.add_child(actions)
     var button := _button("")
+    button.size_flags_horizontal = SIZE_EXPAND_FILL
     _gold_button(button)
     button.icon = HAMMER
     button.expand_icon = true
     button.add_theme_constant_override("icon_max_width", 30)
-    button.accessibility_name = "Xây hoặc nâng cấp Biệt Viện" if kind == "villa" else "Xây thửa ruộng %d" % (index + 1)
+    button.accessibility_name = "Xây hoặc nâng cấp Biệt Viện" if kind == "villa" else "Xây thửa ruộng"
     button.pressed.connect(_build.bind(kind, index))
-    column.add_child(button)
-    slots.append({"kind":kind, "index":index, "panel":panel, "body":body, "title":title, "state":state, "art":art, "amount":amount, "info":info, "progress":progress, "button":button})
+    actions.add_child(button)
+    var upgrade := _button("NÂNG CẤP")
+    upgrade.size_flags_horizontal = SIZE_EXPAND_FILL
+    upgrade.icon = HAMMER
+    upgrade.expand_icon = true
+    upgrade.add_theme_constant_override("icon_max_width", 22)
+    upgrade.pressed.connect(_build.bind(kind, index, true))
+    actions.add_child(upgrade)
+    slots.append({"kind":kind, "index":index, "panel":panel, "body":body, "actions":actions, "title":title, "state":state, "art":art, "amount":amount, "info":info, "progress":progress, "button":button, "upgrade":upgrade, "upgrade_info":upgrade_info})
 
 func _layout() -> void:
     field_grid.columns = 1 if size.x < 380 else (2 if size.x < 900 else 4)
@@ -251,6 +269,8 @@ func _layout() -> void:
     grounds.size_flags_horizontal = SIZE_SHRINK_CENTER
     slots[0].body.vertical = size.x < 600
     slots[0].art.custom_minimum_size.x = 0 if size.x < 600 else 300
+    for slot in slots:
+        slot.actions.vertical = size.x < 900
 
 func _input(event: InputEvent) -> void:
     var target: ScrollContainer
@@ -277,9 +297,26 @@ func _apply_reply(reply: Dictionary) -> void:
         _harvest_feedback(int(reply.harvestedKg), reply.get("harvestedFields", []))
 
 func _field_rice(field: Dictionary) -> int:
-    if int(field.get("level", 0)) < 1:
-        return 0
-    return int(field.get("storedKg", 0)) + maxi(0, int((_now() - int(field.get("riceAt", _now()))) / 144000.0))
+    var level := int(field.get("level", 0))
+    var start := int(field.get("riceAt", _now()))
+    var units := int(field.get("riceRemainder", 0))
+    var job: Variant = field.get("job")
+    if job is Dictionary and int(job.finishAt) <= _now():
+        units += maxi(0, int(job.finishAt) - start) * _rate(level)
+        start = int(job.finishAt)
+        level = int(job.level)
+    units += maxi(0, _now() - start) * _rate(level)
+    return int(field.get("storedKg", 0)) + int(units / 3600000.0)
+
+func _rate(level: int) -> int:
+    return 25 + (level - 1) * 3 if level > 0 else 0
+
+func _duration(seconds: int) -> String:
+    if seconds < 60: return "%d giây" % seconds
+    if seconds < 3600: return "%d phút" % ceili(seconds / 60.0)
+    if seconds < 86400:
+        return "%d giờ" % (seconds / 3600) if seconds % 3600 == 0 else "%d giờ %d phút" % [seconds / 3600, (seconds % 3600) / 60]
+    return "%d ngày" % ceili(seconds / 86400.0)
 
 func _money(value: int) -> String:
     var text := str(value)
@@ -296,13 +333,15 @@ func _update_slots() -> void:
     silver_label.text = "Bạc: %s" % _money(available) if not data.is_empty() else "Bạc: đang tải…"
     var villa_level := int(estate.get("villa", {}).get("level", 0))
     var hourly := 0
+    var field_count := 0
     var pending := 0
     for field in estate.get("fields", []):
         if int(field.get("level", 0)) > 0:
-            hourly += 25
+            hourly += _rate(int(field.level))
+            field_count += 1
             pending += _field_rice(field)
     food_label.text = "Kho: %s kg lúa" % _money(int(data.get("foodKg", 0))) if not data.is_empty() else "Kho: đang tải…"
-    yield_label.text = "%d/4 ruộng · +%d kg/giờ" % [hourly / 25, hourly]
+    yield_label.text = "%d/4 ruộng · +%d kg/giờ" % [field_count, hourly]
     pending_label.text = "Lúa chờ thu\n%s kg" % _money(pending)
     harvest_all.disabled = _busy or pending < 1
     for slot in slots:
@@ -312,34 +351,55 @@ func _update_slots() -> void:
         var villa: bool = slot.kind == "villa"
         var locked := not villa and villa_level < 1
         var built := not villa and level > 0
-        var cost := 5000 * (level + 1) if villa else 2500
+        var maximum := level >= 15
+        var cost := (5000 if villa else 2500) * (level + 1)
+        var seconds: int = data.get("buildSeconds", BUILD_SECONDS)[mini(level, 14)]
+        var expense := "%s Bạc · %s" % [_money(cost), _duration(seconds)]
         var rice := _field_rice(building) if not villa else 0
-        slot.title.text = ("Biệt Viện Lv.%d" % level if level > 0 else "Biệt Viện · Chưa xây") if villa else "Thửa ruộng %d" % (slot.index + 1)
+        slot.title.text = ("Biệt Viện Lv.%d" % level if level > 0 else "Biệt Viện · Chưa xây") if villa else "Thửa ruộng"
         slot.art.texture = VILLA if villa else (RIPE if rice > 0 else FIELD)
         slot.art.modulate = Color.WHITE if level > 0 else Color(0.65, 0.69, 0.57, 0.6)
-        slot.button.disabled = _busy or data.is_empty() or locked or built or job is Dictionary or available < cost
+        slot.button.disabled = _busy or data.is_empty() or locked or built or job is Dictionary or available < cost or maximum
         slot.button.icon = null if built or locked else HAMMER
         slot.button.text = "ĐÃ XÂY" if built else ("CHƯA MỞ" if locked else ("NÂNG CẤP" if level > 0 else "XÂY DỰNG"))
-        slot.info.text = "Kinh phí: 2.500 Bạc · 2 giây\nCần Biệt Viện Lv.1" if locked else ("Sản lượng: 25 kg lúa/giờ" if built else "Kinh phí: %s Bạc · 2 giây" % _money(cost))
+        slot.info.text = "Kinh phí: %s\nCần Biệt Viện Lv.1" % expense if locked else "Kinh phí: %s" % expense
         slot.progress.visible = job is Dictionary
         slot.state.text = "ĐÃ MỞ" if villa and level > 0 else ("CHƯA MỞ" if locked else "CHỜ XÂY")
         slot.amount.text = "%s kg" % _money(rice) if built else ""
         slot.amount.visible = built
+        slot.upgrade.visible = built
+        slot.upgrade_info.visible = built
+        slot.upgrade.disabled = _busy or maximum or job is Dictionary or available < cost or level >= villa_level
+        slot.upgrade.text = "TỐI ĐA" if maximum else "Lv.%d ↑" % (level + 1)
+        slot.upgrade.accessibility_name = "Nâng thửa ruộng lên Lv.%d, %s" % [level + 1, expense] if not maximum else "Thửa ruộng đã đạt Lv.15"
+        slot.upgrade_info.text = "Sản lượng tối đa: 67 kg/giờ" if maximum else "%s\n%d → %d kg/giờ" % [expense, _rate(level), _rate(level + 1)]
+        if built and not maximum and level >= villa_level:
+            slot.upgrade_info.text += "\nCần Biệt Viện Lv.%d" % (level + 1)
+        if maximum and villa:
+            slot.button.text = "ĐẠT CẤP TỐI ĐA"
+            slot.info.text = "Lv.15 / 15 · Biệt Viện hoàn thiện"
         if built:
-            slot.state.text = "SẴN SÀNG" if rice > 0 else "ĐANG LỚN"
+            slot.state.text = "Lv.%d · %s" % [level, "SẴN SÀNG" if rice > 0 else "ĐANG LỚN"]
             slot.state.add_theme_color_override("font_color", GOLD if rice > 0 else Color("#b7c3a5"))
             slot.button.text = "THU HOẠCH" if rice > 0 else "ĐANG LỚN"
             slot.button.icon = RICE
             slot.button.disabled = _busy or rice < 1
-            slot.button.accessibility_name = "Thu %d kg lúa từ thửa ruộng %d" % [rice, int(slot.index) + 1]
-            var seconds := maxi(1, ceili((144000 - maxi(0, _now() - int(building.get("riceAt", _now()))) % 144000) / 1000.0))
-            slot.info.text = "25 kg lúa/giờ\n+1 kg sau %02d:%02d" % [seconds / 60, seconds % 60]
+            slot.button.accessibility_name = "Thu %d kg lúa từ thửa ruộng" % rice
+            var rate := _rate(level)
+            var units := int(building.get("riceRemainder", 0)) + maxi(0, _now() - int(building.get("riceAt", _now()))) * rate
+            var next_rice := maxi(1, ceili((3600000 - units % 3600000) / float(rate) / 1000.0))
+            slot.info.text = "%d kg lúa/giờ\n+1 kg sau %02d:%02d" % [rate, next_rice / 60, next_rice % 60]
         if job is Dictionary:
-            slot.state.text = "THI CÔNG"
+            slot.state.text = "THI CÔNG → Lv.%d" % int(job.level)
             var remaining := maxi(0, int(job.finishAt) - _now())
-            slot.progress.value = clampf(1.0 - remaining / 2000.0, 0, 1)
-            slot.button.text = "ĐANG XÂY" if level == 0 else "ĐANG NÂNG CẤP"
-            slot.info.text = "Kinh phí: %s Bạc · còn %.1f giây" % [_money(int(job.cost)), remaining / 1000.0] if remaining > 0 else "Đang xác nhận hoàn tất…"
+            slot.progress.value = clampf(1.0 - remaining / maxf(1, int(job.finishAt) - int(job.startedAt)), 0, 1)
+            var countdown := "Còn %s" % _duration(ceili(remaining / 1000.0)) if remaining > 0 else "Đang xác nhận hoàn tất…"
+            if built:
+                slot.upgrade.text = "NÂNG…"
+                slot.upgrade_info.text = countdown + "\nVẫn sản xuất %d kg/giờ" % _rate(level)
+            else:
+                slot.button.text = "ĐANG XÂY" if level == 0 else "ĐANG NÂNG CẤP"
+                slot.info.text = countdown
 
 func _process(delta: float) -> void:
     if toast.visible and Time.get_ticks_msec() >= _toast_until:
@@ -377,11 +437,11 @@ func _refresh() -> void:
     reply["availableSilver"] = AuthManager.current_silver
     _apply_reply(reply)
 
-func _build(kind: String, index: int) -> void:
+func _build(kind: String, index: int, upgrade := false) -> void:
     if _busy or data.is_empty() or _scroll_gesture.dragging or Time.get_ticks_msec() - _scroll_gesture.finished_msec < 180:
         return
     var building: Dictionary = data.estate.villa if kind == "villa" else data.estate.fields[index]
-    if kind == "field" and int(building.get("level", 0)) > 0:
+    if kind == "field" and int(building.get("level", 0)) > 0 and not upgrade:
         _harvest(index)
         return
     # Retry the same purchase after a lost response; never spend twice on a network retry.

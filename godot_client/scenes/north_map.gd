@@ -9,6 +9,7 @@ const PROVINCE := Color("#777d7d")
 const OUTLINE := Color("#c5c9c5")
 const TRINH := Color("#287abf")
 const NGUYEN := Color("#3aab69")
+const GOLD := Color("#e3c17d")
 
 var provinces: Array = MapData.new().provinces
 var selected_index := -1
@@ -18,6 +19,8 @@ var map_area: Control
 var canvas: Control
 var selection_layer: Control
 var detail: PanelContainer
+var detail_rows: VBoxContainer
+var detail_scroll: ScrollContainer
 var province_name: Label
 var owner_name: Label
 var province_stats: Label
@@ -30,6 +33,13 @@ var fire_markers: Dictionary = {}
 var status_label: Label
 var zoom_text: Label
 var source_label: Label
+var overview: PanelContainer
+var trinh_summary: Label
+var nguyen_summary: Label
+var journey: Label
+var hot_spots: VBoxContainer
+var campaign_hint: Label
+var capital_labels: Array[Label] = []
 var player_marker: Control
 var faction_overlay: ColorRect
 var faction_panel: PanelContainer
@@ -51,8 +61,11 @@ var _touches := {}
 var _pinch_distance := 0.0
 var _tap_origin := Vector2.ZERO
 var _tap_moved := false
+var _detail_gesture := preload("res://scripts/ui/scroll_gesture.gd").new()
 
 func _ready() -> void:
+    theme = Theme.new()
+    theme.default_font = preload("res://resources/themes/app_font.tres")
     _build_ui()
     resized.connect(_layout)
     _layout()
@@ -62,8 +75,10 @@ func _ready() -> void:
     set_process(auto_refresh)
 
 func _build_ui() -> void:
-    var background := ColorRect.new()
-    background.color = SEA
+    var background := TextureRect.new()
+    background.texture = preload("res://assets/ui/campaign_sea.svg")
+    background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.set_anchors_preset(PRESET_FULL_RECT)
     background.mouse_filter = MOUSE_FILTER_IGNORE
     add_child(background)
@@ -79,13 +94,6 @@ func _build_ui() -> void:
     canvas.size = MAP_SIZE
     canvas.mouse_filter = MOUSE_FILTER_IGNORE
     map_area.add_child(canvas)
-    var texture := TextureRect.new()
-    texture.texture = preload("res://assets/ui/vietnam_map.png")
-    texture.size = MAP_SIZE
-    texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    texture.stretch_mode = TextureRect.STRETCH_SCALE
-    texture.mouse_filter = MOUSE_FILTER_IGNORE
-    canvas.add_child(texture)
     selection_layer = Control.new()
     selection_layer.name = "SelectionLayer"
     selection_layer.size = MAP_SIZE
@@ -131,6 +139,13 @@ func _build_ui() -> void:
         player_marker.add_child(frame)
     _add_island_marker("QUẦN ĐẢO HOÀNG SA", Vector2(1650, 1260))
     _add_island_marker("QUẦN ĐẢO TRƯỜNG SA", Vector2(1890, 2080))
+    for capital in ["Hà Nội", "TP. Hồ Chí Minh"]:
+        var label := _label(capital, 13, GOLD)
+        label.add_theme_color_override("font_outline_color", Color("#10282d"))
+        label.add_theme_constant_override("outline_size", 5)
+        label.mouse_filter = MOUSE_FILTER_IGNORE
+        map_area.add_child(label)
+        capital_labels.append(label)
 
     var header := PanelContainer.new()
     header.name = "MapHeader"
@@ -142,6 +157,7 @@ func _build_ui() -> void:
     header.add_child(bar)
     var title := _label("CHIẾN DỊCH · TRỊNH NGUYỄN PHÂN TRANH", 19, Color("#f1d291"))
     title.name = "CampaignTitle"
+    title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
     title.custom_minimum_size.x = 30
     title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     title.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -181,29 +197,85 @@ func _build_ui() -> void:
     var estate_button := _button("DINH THỰ", "CampaignEstate")
     estate_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/estate.tscn"))
     tools.add_child(estate_button)
+    estate_button.icon = preload("res://assets/ui/estate_villa.svg")
+    estate_button.expand_icon = true
+    estate_button.add_theme_constant_override("icon_max_width", 36)
+    _accent(estate_button, GOLD)
+    var locate := _button("VỊ TRÍ CỦA TÔI", "LocatePlayer")
+    locate.pressed.connect(_locate_player)
+    tools.add_child(locate)
     source_label = _label("Ranh giới: geoBoundaries gbOpen VNM ADM1 (2008)", 10, Color("#afc2c1"))
     source_label.mouse_filter = MOUSE_FILTER_IGNORE
     add_child(source_label)
 
+    overview = PanelContainer.new()
+    overview.name = "CampaignOverview"
+    overview.add_theme_stylebox_override("panel", _panel_style())
+    add_child(overview)
+    var summary := VBoxContainer.new()
+    summary.add_theme_constant_override("separation", 12)
+    overview.add_child(summary)
+    var summary_title := _label("THẾ CỤC THIÊN HẠ", 18, GOLD)
+    summary_title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+    summary.add_child(summary_title)
+    for side in ["trinh", "nguyen"]:
+        var side_card := PanelContainer.new()
+        var side_style := _panel_style()
+        side_style.border_color = TRINH if side == "trinh" else NGUYEN
+        side_style.bg_color = Color("#183c4d") if side == "trinh" else Color("#173e34")
+        side_card.add_theme_stylebox_override("panel", side_style)
+        summary.add_child(side_card)
+        var label := _label("", 15, Color("#e6eee0"))
+        side_card.add_child(label)
+        if side == "trinh": trinh_summary = label
+        else: nguyen_summary = label
+    journey = _label("Đang tải vị trí…", 14, GOLD)
+    journey.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary.add_child(journey)
+    summary.add_child(HSeparator.new())
+    summary.add_child(_label("ĐIỂM NÓNG GIAO TRANH", 13, GOLD))
+    hot_spots = VBoxContainer.new()
+    hot_spots.add_theme_constant_override("separation", 6)
+    summary.add_child(hot_spots)
+    campaign_hint = _label("Chọn một tỉnh để điều binh hoặc chiếm đóng.\nXây Dinh Thự để tiếp tế lương thảo.", 13, Color("#b6c8c3"))
+    campaign_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary.add_child(campaign_hint)
+
     detail = PanelContainer.new()
     detail.name = "ProvinceDetail"
+    detail.custom_minimum_size.y = 116
     detail.add_theme_stylebox_override("panel", _panel_style())
     add_child(detail)
-    var detail_rows := VBoxContainer.new()
-    detail_rows.add_theme_constant_override("separation", 2)
-    detail.add_child(detail_rows)
-    var headline := HBoxContainer.new()
+    detail_scroll = ScrollContainer.new()
+    detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    detail.add_child(detail_scroll)
+    detail_rows = VBoxContainer.new()
+    detail_rows.size_flags_horizontal = SIZE_EXPAND_FILL
+    detail_rows.add_theme_constant_override("separation", 7)
+    detail_scroll.add_child(detail_rows)
+    detail_rows.minimum_size_changed.connect(_layout)
+    var headline := VBoxContainer.new()
     detail_rows.add_child(headline)
-    province_name = _label("Chạm một tỉnh để xem", 16, Color("#f6e4bc"))
+    var title_row := HBoxContainer.new()
+    headline.add_child(title_row)
+    province_name = _label("Chạm một tỉnh để xem", 21, Color("#f6e4bc"))
+    province_name.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
     province_name.size_flags_horizontal = SIZE_EXPAND_FILL
     province_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-    headline.add_child(province_name)
+    title_row.add_child(province_name)
+    var close := _button("×", "CloseProvince")
+    close.accessibility_name = "Đóng thông tin tỉnh"
+    close.pressed.connect(func():
+        selected_index = -1
+        detail.hide()
+        selection_layer.queue_redraw())
+    title_row.add_child(close)
     owner_name = _label("", 14, Color("#afc2c1"))
     headline.add_child(owner_name)
     province_stats = _label("", 13, Color("#dfebe6"))
     province_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     detail_rows.add_child(province_stats)
-    var action_row := HBoxContainer.new()
+    var action_row := VBoxContainer.new()
     detail_rows.add_child(action_row)
     status_label = _label("Đang tải chiến dịch...", 12, Color("#afc2c1"))
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -213,14 +285,17 @@ func _build_ui() -> void:
     action_button.visible = false
     action_button.pressed.connect(_submit_move)
     action_row.add_child(action_button)
+    _accent(action_button, GOLD)
     assault_button = _button("CHỌN TƯỚNG GIAO CHIẾN", "AssaultButton")
     assault_button.visible = false
     assault_button.pressed.connect(_open_assault)
     detail_rows.add_child(assault_button)
+    _accent(assault_button, GOLD)
     watch_button = _button("XEM CHIẾN ĐẤU", "WatchBattle")
     watch_button.hide()
     watch_button.pressed.connect(_watch_battle)
     detail_rows.add_child(watch_button)
+    _accent(watch_button, Color("#bd854a"))
     defend_button = _button("CHỌN TƯỚNG PHÒNG THỦ", "DefendProvince")
     defend_button.hide()
     defend_button.pressed.connect(func():
@@ -228,6 +303,7 @@ func _build_ui() -> void:
         get_node("/root/NetworkClient").campaign_state = campaign
         get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn"))
     detail_rows.add_child(defend_button)
+    _accent(defend_button, TRINH)
     retreat_button = _button("RÚT QUÂN", "RetreatButton")
     retreat_button.visible = false
     retreat_button.pressed.connect(_retreat)
@@ -264,9 +340,13 @@ func _build_ui() -> void:
     trinh_button = _button("VÀO PHE TRỊNH", "JoinTrinh")
     trinh_button.pressed.connect(func(): _join_side("trinh"))
     choice_buttons.add_child(trinh_button)
+    trinh_button.size_flags_horizontal = SIZE_EXPAND_FILL
+    _accent(trinh_button, TRINH)
     nguyen_button = _button("VÀO PHE NGUYỄN", "JoinNguyen")
     nguyen_button.pressed.connect(func(): _join_side("nguyen"))
     choice_buttons.add_child(nguyen_button)
+    nguyen_button.size_flags_horizontal = SIZE_EXPAND_FILL
+    _accent(nguyen_button, NGUYEN)
     retry_button = _button("TẢI LẠI", "RetryCampaign")
     retry_button.pressed.connect(_refresh_campaign)
     get_node("ZoomControls").add_child(retry_button)
@@ -276,29 +356,35 @@ func _build_ui() -> void:
     trinh_button.disabled = true
     nguyen_button.disabled = true
     retry_button.visible = false
+    _update_overview()
 
 func _draw_map() -> void:
     var states: Dictionary = campaign.get("provinces", {})
     for province in provinces:
         var side := str(states.get(province["name"], {}).get("owner", ""))
-        if side.is_empty():
-            continue
-        var tint := TRINH if side == "trinh" else NGUYEN
-        tint.a = 0.87
+        var tint := PROVINCE if side.is_empty() else (TRINH if side == "trinh" else NGUYEN)
         for polygon in province["polygons"]:
             if polygon.size() >= 3:
-                selection_layer.draw_colored_polygon(polygon, tint)
+                # One tiny source island has crossing edges; retain its outline without an invalid fill.
+                if not Geometry2D.triangulate_polygon(polygon).is_empty():
+                    selection_layer.draw_colored_polygon(polygon, tint)
                 var colored_border: PackedVector2Array = polygon.duplicate()
                 colored_border.append(polygon[0])
-                selection_layer.draw_polyline(colored_border, OUTLINE, 2.0, true)
-    if selected_index == -1:
-        return
-    for polygon in provinces[selected_index]["polygons"]:
-        if polygon.size() < 3:
-            continue
-        var border: PackedVector2Array = polygon.duplicate()
-        border.append(polygon[0])
-        selection_layer.draw_polyline(border, Color("#f6d18b"), 4.0, true)
+                selection_layer.draw_polyline(colored_border, Color("#b5c2ba"), 1.4, true)
+    if selected_index != -1:
+        for polygon in provinces[selected_index]["polygons"]:
+            if polygon.size() < 3:
+                continue
+            if not Geometry2D.triangulate_polygon(polygon).is_empty():
+                selection_layer.draw_colored_polygon(polygon, Color(0.96, 0.82, 0.55, 0.2))
+            var border: PackedVector2Array = polygon.duplicate()
+            border.append(polygon[0])
+            selection_layer.draw_polyline(border, GOLD, 5.0, true)
+    var trip: Variant = campaign.get("player", {}).get("travel")
+    if trip is Dictionary:
+        var origin := _province_center(str(trip.origin))
+        var target := _province_center(str(trip.target))
+        selection_layer.draw_dashed_line(origin, target, GOLD, 4.0, 20.0, true)
 
 func _layout() -> void:
     if not map_area:
@@ -307,32 +393,52 @@ func _layout() -> void:
     map_area.size = size
     var header: PanelContainer = get_node("MapHeader")
     header.position = Vector2(12, 8)
-    header.size = Vector2(maxf(0, size.x - 24), 52)
+    header.size = Vector2(maxf(0, size.x - 24), 56)
     var title: Label = get_node("MapHeader/HeaderRow/CampaignTitle")
     title.text = "CHIẾN DỊCH" if size.x < 620 else "CHIẾN DỊCH · TRỊNH NGUYỄN PHÂN TRANH"
-    title.add_theme_font_size_override("font_size", 14 if size.x < 620 else 19)
+    title.add_theme_font_size_override("font_size", 15 if size.x < 620 else 21)
     var tools: HFlowContainer = get_node("ZoomControls")
     tools.get_node("FitMap").text = "TOÀN BẢN ĐỒ" if size.x >= 620 else "TOÀN BỘ"
+    tools.get_node("LocatePlayer").text = "VỊ TRÍ CỦA TÔI" if size.x >= 620 else "VỊ TRÍ"
     tools.position = Vector2(20, 74)
     tools.size.x = maxf(0, size.x - 40)
     source_label.position = Vector2(20, tools.position.y + tools.size.y + 5)
     source_label.size.x = maxf(0, size.x - 40)
-    var detail_width := minf(430, maxf(0, size.x - 24))
-    var detail_top := maxf(144, source_label.position.y + 25) if size.x < 760 else 72.0
+    overview.visible = size.x >= 1000 and size.y >= 650
+    overview.position = Vector2(20, source_label.position.y + 28)
+    overview.size = Vector2(254, 0)
+    var detail_width := minf(308, maxf(0, size.x - 24))
+    var detail_top := maxf(144, source_label.position.y + 25)
     detail.offset_left = size.x - 12 - detail_width
-    detail.offset_top = detail_top
     detail.offset_right = size.x - 12
-    detail.offset_bottom = detail_top + 116
+    detail_rows.custom_minimum_size.x = maxf(0, detail_width - 34)
+    var detail_height := minf(detail_rows.get_combined_minimum_size().y + 20, maxf(116, size.y - detail_top - 20))
+    if size.x < 760:
+        detail_height = minf(detail_height, maxf(116, size.y * 0.4))
+        detail_top = maxf(detail_top, size.y - detail_height - 12)
+    detail.offset_top = detail_top
+    detail.offset_bottom = detail_top + maxf(116, detail_height)
     faction_panel.custom_minimum_size.x = minf(460, maxf(0, size.x - 24))
+    faction_panel.get_node("Choices").get_child(0).add_theme_font_size_override("font_size", 16 if size.x < 400 else 20)
     _apply_transform()
 
 func _fit_map() -> void:
     if not map_area or map_area.size.x <= 0:
         return
-    zoom = minf(map_area.size.x / MAP_SIZE.x, (map_area.size.y - 72) / MAP_SIZE.y) * 0.94
+    var map_top := source_label.position.y + 24
+    var map_height := maxf(1, map_area.size.y - map_top - 16)
+    zoom = minf((map_area.size.x - 32) / MAP_SIZE.x, map_height / MAP_SIZE.y) * 0.94
     zoom = maxf(MIN_ZOOM, zoom)
-    map_offset = Vector2((map_area.size.x - MAP_SIZE.x * zoom) * 0.5, (map_area.size.y + 64 - MAP_SIZE.y * zoom) * 0.5)
+    map_offset = Vector2((map_area.size.x - MAP_SIZE.x * zoom) * 0.5, map_top + (map_height - MAP_SIZE.y * zoom) * 0.5)
     _apply_transform()
+
+func _input(event: InputEvent) -> void:
+    var target: ScrollContainer
+    if not faction_overlay.visible and detail.visible and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
+        if detail_scroll.get_global_rect().has_point(event.position):
+            target = detail_scroll
+    if _detail_gesture.update(event, target):
+        get_viewport().set_input_as_handled()
 
 func _zoom_at(value: float, point: Vector2) -> void:
     var new_zoom := clampf(value, MIN_ZOOM, MAX_ZOOM)
@@ -350,8 +456,10 @@ func _apply_transform() -> void:
         map_offset.x = (map_area.size.x - scaled.x) * 0.5
     else:
         map_offset.x = clampf(map_offset.x, map_area.size.x - scaled.x, 0)
-    if scaled.y <= map_area.size.y - 72:
-        map_offset.y = (map_area.size.y + 64 - scaled.y) * 0.5
+    var map_top := source_label.position.y + 24
+    var map_height := maxf(1, map_area.size.y - map_top - 16)
+    if scaled.y <= map_height:
+        map_offset.y = map_top + (map_height - scaled.y) * 0.5
     else:
         map_offset.y = clampf(map_offset.y, map_area.size.y - scaled.y, 0)
     canvas.position = map_offset
@@ -360,6 +468,19 @@ func _apply_transform() -> void:
     _place_fires()
     for marker in island_markers:
         marker.position = map_offset + marker.get_meta("map_position") * zoom - marker.size * 0.5
+        var caption: Label = marker.get_node("Caption")
+        if size.x < 760:
+            caption.text = "QUẦN ĐẢO\nHOÀNG SA" if marker.name == "HoangSa" else "QUẦN ĐẢO\nTRƯỜNG SA"
+            caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            caption.position = Vector2((marker.size.x - caption.get_minimum_size().x) * 0.5, 46)
+        else:
+            caption.text = "QUẦN ĐẢO HOÀNG SA" if marker.name == "HoangSa" else "QUẦN ĐẢO TRƯỜNG SA"
+            caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+            caption.position = Vector2(-caption.get_minimum_size().x - 4 if marker.position.x + 53 + caption.get_minimum_size().x > map_area.size.x - 8 else 53, 12)
+    for label in capital_labels:
+        var center := map_offset + _province_center(label.text) * zoom
+        label.position = center + Vector2(24, -8)
+        label.visible = Rect2(Vector2.ZERO, map_area.size).has_point(center)
     if zoom_text:
         zoom_text.text = "%d%%" % roundi(zoom * 100)
 
@@ -545,6 +666,7 @@ func _apply_campaign(result: Dictionary) -> void:
     if trinh != nguyen:
         faction_hint.text += " | Vào phe %s thưởng 3.000 Bạc." % ("Trịnh" if trinh < nguyen else "Nguyễn")
     _update_fire_markers()
+    _update_overview()
     _update_detail()
     _place_marker()
     selection_layer.queue_redraw()
@@ -654,7 +776,7 @@ func _watch_battle() -> void:
         _watch_province(str(provinces[selected_index].name))
 
 func _watch_province(province_id: String) -> void:
-    if _campaign_busy:
+    if _campaign_busy or _detail_gesture.dragging or Time.get_ticks_msec() - _detail_gesture.finished_msec < 180:
         return
     _campaign_busy = true
     var reply: Dictionary = await AuthManager.expedition_action({"action":"campaign_watch", "province":province_id})
@@ -671,6 +793,8 @@ func _watch_province(province_id: String) -> void:
     get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
 
 func _open_assault() -> void:
+    if _detail_gesture.dragging or Time.get_ticks_msec() - _detail_gesture.finished_msec < 180:
+        return
     var player: Dictionary = campaign.get("player", {})
     if not (player.get("assault") is Dictionary or player.get("defeat") is Dictionary or not str(player.get("queueProvince", "")).is_empty()):
         return
@@ -680,7 +804,7 @@ func _open_assault() -> void:
     get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
 
 func _retreat() -> void:
-    if _campaign_busy:
+    if _campaign_busy or _detail_gesture.dragging or Time.get_ticks_msec() - _detail_gesture.finished_msec < 180:
         return
     _campaign_busy = true
     var result: Dictionary = await AuthManager.expedition_action({"action": "campaign_retreat"})
@@ -694,7 +818,7 @@ func _format_time(seconds: int) -> String:
     return "%02d:%02d" % [seconds / 60, seconds % 60]
 
 func _submit_move() -> void:
-    if _campaign_busy or selected_index == -1:
+    if _campaign_busy or selected_index == -1 or _detail_gesture.dragging or Time.get_ticks_msec() - _detail_gesture.finished_msec < 180:
         return
     _campaign_busy = true
     action_button.disabled = true
@@ -718,17 +842,67 @@ func _button(value: String, node_name: String) -> Button:
     var button := Button.new()
     button.name = node_name
     button.text = value
-    button.custom_minimum_size = Vector2(42, 40)
+    button.custom_minimum_size = Vector2(44, 44)
     button.add_theme_font_size_override("font_size", 14)
     button.add_theme_color_override("font_color", Color("#f7ebd1"))
     button.add_theme_stylebox_override("normal", _panel_style())
+    var hover := _panel_style()
+    hover.bg_color = Color("#315258")
+    hover.border_color = Color("#f2d99d")
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := _panel_style()
+    pressed.bg_color = Color("#0f252a")
+    button.add_theme_stylebox_override("pressed", pressed)
     return button
+
+func _accent(button: Button, color: Color) -> void:
+    var normal := _panel_style()
+    normal.bg_color = color.darkened(0.1)
+    normal.border_color = color.lightened(0.3)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_color_override("font_color", Color("#172b2b") if color == GOLD else Color("#fff0d4"))
+
+func _locate_player() -> void:
+    var current := str(campaign.get("player", {}).get("province", ""))
+    if current.is_empty(): return
+    zoom = maxf(zoom, 0.55)
+    map_offset = map_area.size * 0.5 - _player_map_position() * zoom
+    _apply_transform()
+    _select_at(map_offset + _province_center(current) * zoom)
+
+func _update_overview() -> void:
+    var states: Dictionary = campaign.get("provinces", {})
+    var trinh := 0
+    var nguyen := 0
+    var burning: Array[String] = []
+    for province in provinces:
+        var state: Dictionary = states.get(province.name, {})
+        if state.get("owner") == "trinh": trinh += 1
+        if state.get("owner") == "nguyen": nguyen += 1
+        if bool(state.get("burning", false)): burning.append(str(province.name))
+    trinh_summary.text = "PHE TRỊNH\n%d tỉnh · %d người" % [trinh, int(campaign.get("sides", {}).get("trinh", 0))]
+    nguyen_summary.text = "PHE NGUYỄN\n%d tỉnh · %d người" % [nguyen, int(campaign.get("sides", {}).get("nguyen", 0))]
+    var player: Dictionary = campaign.get("player", {})
+    journey.text = "%s · %s\nKho lương: %d kg" % ["Phe Trịnh" if player.get("side") == "trinh" else "Phe Nguyễn", str(player.get("province", "Chưa chọn phe")), int(player.get("foodKg", 0))] if not str(player.get("side", "")).is_empty() else "Chọn phe để bắt đầu hành trình."
+    for child in hot_spots.get_children():
+        hot_spots.remove_child(child)
+        child.queue_free()
+    for province_id in burning.slice(0, 3):
+        var button := _button("🔥 " + province_id, "HotSpot")
+        button.pressed.connect(_watch_province.bind(province_id))
+        hot_spots.add_child(button)
+    if burning.is_empty():
+        hot_spots.add_child(_label("Chưa có giao tranh.\nChọn lãnh thổ để mở chiến tuyến.", 13, Color("#b6c8c3")))
+    get_node("ZoomControls/LocatePlayer").disabled = str(player.get("province", "")).is_empty()
 
 func _panel_style() -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
-    style.bg_color = Color("#1b3037")
-    style.border_color = Color("#a68855")
+    style.bg_color = Color(0.065, 0.15, 0.17, 0.97)
+    style.border_color = Color("#ae935f")
     style.set_border_width_all(1)
-    style.set_corner_radius_all(6)
-    style.set_content_margin_all(7)
+    style.set_corner_radius_all(12)
+    style.set_content_margin_all(10)
+    style.shadow_color = Color(0, 0, 0, 0.25)
+    style.shadow_size = 5
+    style.shadow_offset = Vector2(0, 3)
     return style

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960">
+ <defs>
+  <radialGradient id="sea"><stop stop-color="#294c56"/><stop offset="1" stop-color="#0e252f"/></radialGradient>
+  <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0v100" fill="none" stroke="#95b9bd" stroke-opacity=".07"/></pattern>
+  <pattern id="waves" width="160" height="90" patternUnits="userSpaceOnUse"><path d="M15 45q12-8 24 0t24 0m42 35q10-6 20 0t20 0" fill="none" stroke="#9ac5c6" stroke-opacity=".05"/></pattern>
+ </defs>
+ <path d="M0 0h1440v960H0z" fill="url(#sea)"/>
+ <path d="M0 0h1440v960H0z" fill="url(#grid)"/>
+ <path d="M0 0h1440v960H0z" fill="url(#waves)"/>
+ <g transform="translate(1220 730)" stroke="#d1b578" stroke-opacity=".19" fill="none">
+  <circle r="125"/><circle r="119"/><circle r="88" stroke-dasharray="1 12" stroke-width="5"/>
+  <path d="m0-106 18 88 88 18-88 18-18 88-18-88-88-18 88-18z"/>
+  <path d="m-70-70 70 51 70-51-51 70 51 70-70-51-70 51 51-70z"/>
+  <path d="M0-110V110m-110-110h220"/><circle r="9"/>
+ </g>
+ <g fill="none" stroke="#cfb77b" stroke-opacity=".2"><path d="M18 65V18h47m1310 0h47v47M18 895v47h47m1310 0h47v-47" stroke-width="2"/><path d="M26 65V26h39m1310 0h39v39M26 895v39h39m1310 0h39v-39"/></g>
+</svg>

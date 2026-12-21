@@ -43,7 +43,7 @@ func _run() -> void:
     estate._update_slots()
     assert(estate.food_label.text == "Kho: 50 kg lúa", "Unharvested rice entered warehouse")
     assert(estate.slots[1].amount.text == "25 kg" and not estate.slots[1].button.disabled)
-    assert(estate.slots[1].state.text == "SẴN SÀNG" and not estate.harvest_all.disabled)
+    assert(estate.slots[1].state.text.contains("Lv.1 · SẴN SÀNG") and not estate.harvest_all.disabled)
     assert(estate.slots[1].art.texture == estate.RIPE)
     for i in range(4):
         reply.estate.fields[i] = {"level":1, "riceAt":1000000}
@@ -52,6 +52,32 @@ func _run() -> void:
     for field in reply.estate.fields: field["storedKg"] = 25
     estate._apply_reply(reply.duplicate(true))
     assert(estate.pending_label.text.ends_with("100 kg"))
+    assert(estate.slots[1].title.text == "Thửa ruộng")
+    assert(estate.slots[1].upgrade.disabled and estate.slots[1].upgrade_info.text.contains("Biệt Viện Lv.2"))
+    reply.estate.villa.level = 2
+    estate._apply_reply(reply.duplicate(true))
+    assert(not estate.slots[1].upgrade.disabled and estate.slots[1].upgrade_info.text.contains("1 phút"))
+    reply.estate.fields[0] = {"level":2,"riceAt":1000000,"storedKg":25,"riceRemainder":3000000}
+    estate._apply_reply(reply.duplicate(true))
+    assert(estate.slots[1].info.text.contains("28 kg lúa/giờ"))
+    estate._received_at -= 60000
+    estate._update_slots()
+    assert(estate.slots[1].amount.text == "26 kg")
+    reply.estate.fields[0] = {"level":15,"riceAt":1000000,"storedKg":25}
+    reply.estate.villa.level = 15
+    estate._apply_reply(reply.duplicate(true))
+    assert(estate.slots[1].info.text.contains("67 kg lúa/giờ") and estate.slots[1].upgrade.disabled)
+    assert(estate.slots[0].button.disabled and estate.slots[0].button.text == "ĐẠT CẤP TỐI ĐA")
+    reply.estate.fields[0] = {"level":1,"riceAt":1000000,"storedKg":25}
+    reply.estate.villa.level = 2
+    reply.estate.fields[0]["job"] = {"level":2,"startedAt":1000000,"finishAt":1060000,"cost":5000}
+    estate._apply_reply(reply.duplicate(true))
+    estate._received_at -= 30000
+    estate._update_slots()
+    assert(estate.slots[1].progress.value >= 0.5 and estate.slots[1].progress.value < 0.6)
+    assert(estate.slots[1].upgrade.disabled and not estate.slots[1].button.disabled, "Upgrade blocked harvesting")
+    reply.estate.fields[0].erase("job")
+    estate._apply_reply(reply.duplicate(true))
     estate._busy = true
     estate._update_slots()
     assert(estate.harvest_all.disabled)
@@ -66,9 +92,11 @@ func _run() -> void:
     for i in range(2, 5): assert(estate.slots[i].button.disabled)
     reply.availableSilver = 45000
     # Mixed states make the screenshot representative of a real estate.
-    reply.estate.villa = {"level":2}
+    reply.estate.villa = {"level":5}
+    reply.estate.fields[0] = {"level":3,"riceAt":1000000,"storedKg":25}
     reply.estate.fields[1] = {"level":1,"riceAt":1000000,"storedKg":12}
     reply.estate.fields[2] = {"level":1,"riceAt":1000000}
+    reply.estate.fields[2]["job"] = {"level":2,"startedAt":1000000,"finishAt":1060000,"cost":5000}
     estate._apply_reply(reply.duplicate(true))
     root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
     root.content_scale_size = Vector2i.ZERO
