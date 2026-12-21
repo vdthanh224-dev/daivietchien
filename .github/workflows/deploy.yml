@@ -25,5 +25,6 @@ jobs:
         run: |
           node server/test_campaign.mjs
           node server/test_campaign_runtime.mjs
+          node server/test_campaign_progress.mjs
           node server/test_estate.mjs
           node server/test_heroes_41_50.mjs

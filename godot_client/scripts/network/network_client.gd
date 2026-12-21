@@ -595,6 +595,8 @@ func apply_campaign_reply(reply: Dictionary, switching_view := false) -> bool:
 	var merged := campaign_state.duplicate()
 	merged.merge(reply, true)
 	campaign_state = merged
+	if reply.get("wallet") is Dictionary:
+		AuthManager.apply_guild_wallet(reply.wallet, int(reply.get("bossPoints", 0)))
 	if bool(reply.get("needsHero", false)):
 		my_seat = 0
 		_campaign_action_queue.clear()

@@ -1,5 +1,7 @@
 import { playerId, campaignPlayer, accrueEstateRice } from "./campaign_store.js";
 
+import {campaignAttributes, ricePolitics} from "./campaign_rules.js";
+
 const fail = message => { throw Error(message); };
 const parse = value => {
   if (typeof value === "string") { try { value = JSON.parse(value); } catch { return {}; } }
@@ -21,7 +23,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
     let availableSilver = Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
-    const rice = accrueEstateRice(estate, now);
+    const rice = accrueEstateRice(estate, now, ricePolitics(player));
     let changed = rice.changed;
     let harvestedKg = 0, harvestedFields = [];
     if (estate.villa.job && estate.villa.job.finishAt <= now) {
@@ -70,6 +72,6 @@ export async function estateAction(db, user, input, now = Date.now()) {
     if (changed) await tx.put("guilds", id, estate);
     if (harvestedKg) await tx.put("guilds", pid, player);
     const {harvestReceipts, ...publicEstate} = estate;
-    return { estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
   });
 }

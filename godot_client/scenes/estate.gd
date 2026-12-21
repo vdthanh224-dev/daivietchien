@@ -22,6 +22,13 @@ var harvest_all: Button
 var toast: Label
 var status: Label
 var retry: Button
+var estate_top: BoxContainer
+var attributes_panel: PanelContainer
+var attribute_values: Dictionary = {}
+var attribute_effects: Dictionary = {}
+var attribute_help: ColorRect
+var attribute_help_panel: PanelContainer
+var attribute_help_scroll: ScrollContainer
 var _busy := false
 var _server_time := 0
 var _received_at := 0
@@ -138,7 +145,11 @@ func _build_ui() -> void:
     grounds.size_flags_horizontal = SIZE_EXPAND_FILL
     grounds.add_theme_constant_override("separation", 12)
     center.add_child(grounds)
-    _add_slot(grounds, "villa", -1)
+    estate_top = BoxContainer.new()
+    estate_top.add_theme_constant_override("separation", 12)
+    grounds.add_child(estate_top)
+    _build_attributes(estate_top)
+    _add_slot(estate_top, "villa", -1)
     var field_header := HBoxContainer.new()
     grounds.add_child(field_header)
     var field_title := _label("ĐIỀN VIÊN", 18, GOLD)
@@ -184,6 +195,86 @@ func _build_ui() -> void:
     toast.add_theme_stylebox_override("normal", _style(Color("#152e27")))
     toast.hide()
     add_child(toast)
+
+func _build_attributes(parent: Node) -> void:
+    attributes_panel = PanelContainer.new()
+    attributes_panel.name = "PlayerAttributes"
+    attributes_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+    attributes_panel.add_theme_stylebox_override("panel", _style(Color("#142f27"), GOLD))
+    parent.add_child(attributes_panel)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    attributes_panel.add_child(column)
+    var heading := HBoxContainer.new()
+    column.add_child(heading)
+    var title := _label("CHỈ SỐ CHỦ TƯỚNG", 17, GOLD)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    title.size_flags_horizontal = SIZE_EXPAND_FILL
+    heading.add_child(title)
+    var help := _button("!")
+    help.name = "AttributeHelp"
+    help.custom_minimum_size = Vector2(44, 44)
+    help.accessibility_name = "Giải thích chỉ số chủ tướng"
+    help.pressed.connect(_show_attribute_help)
+    heading.add_child(help)
+    for stat in [["force", "Võ lực", "icon_match.svg"], ["intellect", "Trí lực", "icon_quests.svg"], ["politics", "Chính trị", "icon_shrine.svg"], ["command", "Thống soái", "icon_heroes.svg"]]:
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 10)
+        column.add_child(row)
+        var icon := TextureRect.new()
+        icon.texture = load("res://assets/ui/icons/" + str(stat[2]))
+        icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        icon.custom_minimum_size = Vector2(30, 36)
+        row.add_child(icon)
+        var text := VBoxContainer.new()
+        text.size_flags_horizontal = SIZE_EXPAND_FILL
+        row.add_child(text)
+        var label := _label(stat[1], 15)
+        label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+        text.add_child(label)
+        var effect := _label("", 12, Color("#b9c49e"))
+        effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+        text.add_child(effect)
+        attribute_effects[stat[0]] = effect
+        var value := _label("75", 24, GOLD)
+        value.custom_minimum_size.x = 48
+        row.add_child(value)
+        attribute_values[stat[0]] = value
+    attribute_help = ColorRect.new()
+    attribute_help.color = Color(0, 0, 0, 0.75)
+    attribute_help.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    add_child(attribute_help)
+    attribute_help.hide()
+    attribute_help_panel = PanelContainer.new()
+    attribute_help_panel.add_theme_stylebox_override("panel", _style(Color("#142f27"), GOLD))
+    attribute_help.add_child(attribute_help_panel)
+    attribute_help_panel.minimum_size_changed.connect(func(): _layout.call_deferred())
+    var help_column := VBoxContainer.new()
+    help_column.add_theme_constant_override("separation", 12)
+    attribute_help_panel.add_child(help_column)
+    help_column.add_child(_label("CHỈ SỐ CHỦ TƯỚNG", 19, GOLD))
+    attribute_help_scroll = ScrollContainer.new()
+    attribute_help_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+    attribute_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    help_column.add_child(attribute_help_scroll)
+    var explanation := _label("Võ lực: Cứ 25 điểm được học 1 skill đặc biệt; Võ lực cao hơn được ưu tiên đánh trước. Khi bằng nhau, bên công đi trước. Bộ skill sẽ được bổ sung sau.\n\nTrí lực: Cứ đủ 50 điểm, giai đoạn rút bài được rút thêm 1 lá.\n\nChính trị: Trên 75 điểm tăng sản lượng lúa trong Dinh Thự. Sản lượng = (Chính trị × 100 / 75)% mức cơ bản. 75 điểm = 100%; 100 điểm = 133,33%.\n\nThống soái: Mỗi 25 điểm vượt 75, máu và máu tối đa của tướng ra trận +1. 100 điểm: +1; 125 điểm: +2.\n\nHiệu ứng chiến đấu chỉ áp dụng trong Chiến Dịch.", 16)
+    explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    explanation.size_flags_horizontal = SIZE_EXPAND_FILL
+    attribute_help_scroll.add_child(explanation)
+    var close := _button("ĐÃ HIỂU")
+    close.name = "CloseAttributeHelp"
+    close.pressed.connect(attribute_help.hide)
+    help_column.add_child(close)
+    attribute_help.gui_input.connect(func(event: InputEvent):
+        if event is InputEventMouseButton and event.pressed and not attribute_help_panel.get_global_rect().has_point(event.global_position): attribute_help.hide())
+
+func _show_attribute_help() -> void:
+    attribute_help.show()
+    _layout()
+
+func _attributes() -> Dictionary:
+    return data.get("attributes", {"force":75,"intellect":75,"politics":75,"command":75})
 
 func _add_slot(parent: Node, kind: String, index: int) -> void:
     var panel := PanelContainer.new()
@@ -267,15 +358,21 @@ func _layout() -> void:
     var grounds: Control = field_grid.get_parent()
     grounds.custom_minimum_size.x = minf(1040, maxf(0, size.x - 36))
     grounds.size_flags_horizontal = SIZE_SHRINK_CENTER
-    slots[0].body.vertical = size.x < 600
-    slots[0].art.custom_minimum_size.x = 0 if size.x < 600 else 300
+    estate_top.vertical = size.x < 700
+    attributes_panel.custom_minimum_size.x = 0 if estate_top.vertical else 300
+    slots[0].body.vertical = size.x < 1000
+    slots[0].art.custom_minimum_size.x = 0 if size.x < 1000 else 220
     for slot in slots:
         slot.actions.vertical = size.x < 900
+    attribute_help_panel.size = Vector2(minf(480, size.x - 24), minf(560, size.y - 24))
+    attribute_help_panel.position = (size - attribute_help_panel.size) / 2
 
 func _input(event: InputEvent) -> void:
     var target: ScrollContainer
     if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
-        if estate_scroll.get_global_rect().has_point(event.position):
+        if attribute_help.visible:
+            if attribute_help_scroll.get_global_rect().has_point(event.position): target = attribute_help_scroll
+        elif estate_scroll.get_global_rect().has_point(event.position):
             target = estate_scroll
     if _scroll_gesture.update(event, target):
         get_viewport().set_input_as_handled()
@@ -290,6 +387,7 @@ func _apply_reply(reply: Dictionary) -> void:
     _finish_refresh_at = 0
     status.text = "Xây Biệt Viện để mở bốn thửa ruộng." if int(reply.get("estate", {}).get("villa", {}).get("level", 0)) < 1 else "Lúa vẫn lớn khi bạn rời Dinh Thự. Chạm Thu để đưa vào kho."
     if NetworkClient.campaign_state.get("player") is Dictionary:
+        NetworkClient.campaign_state.player["attributes"] = _attributes()
         NetworkClient.campaign_state.player["foodKg"] = int(reply.get("foodKg", 0))
     retry.hide()
     _update_slots()
@@ -299,17 +397,23 @@ func _apply_reply(reply: Dictionary) -> void:
 func _field_rice(field: Dictionary) -> int:
     var level := int(field.get("level", 0))
     var start := int(field.get("riceAt", _now()))
-    var units := int(field.get("riceRemainder", 0))
+    var units := int(field.get("riceRemainder75", int(field.get("riceRemainder", 0)) * 75))
     var job: Variant = field.get("job")
     if job is Dictionary and int(job.finishAt) <= _now():
-        units += maxi(0, int(job.finishAt) - start) * _rate(level)
+        units += maxi(0, int(job.finishAt) - start) * _base_rate(level) * maxi(75, int(_attributes().get("politics", 75)))
         start = int(job.finishAt)
         level = int(job.level)
-    units += maxi(0, _now() - start) * _rate(level)
-    return int(field.get("storedKg", 0)) + int(units / 3600000.0)
+    units += maxi(0, _now() - start) * _base_rate(level) * maxi(75, int(_attributes().get("politics", 75)))
+    return int(field.get("storedKg", 0)) + int(units / 270000000.0)
 
-func _rate(level: int) -> int:
+func _base_rate(level: int) -> int:
     return 25 + (level - 1) * 3 if level > 0 else 0
+
+func _rate(level: int) -> float:
+    return _base_rate(level) * maxi(75, int(_attributes().get("politics", 75))) / 75.0
+
+func _rate_text(level: int) -> String:
+    return String.num(_rate(level), 2).trim_suffix(".00").trim_suffix(".0").replace(".", ",")
 
 func _duration(seconds: int) -> String:
     if seconds < 60: return "%d giây" % seconds
@@ -332,7 +436,13 @@ func _update_slots() -> void:
     var available := int(data.get("availableSilver", 0))
     silver_label.text = "Bạc: %s" % _money(available) if not data.is_empty() else "Bạc: đang tải…"
     var villa_level := int(estate.get("villa", {}).get("level", 0))
-    var hourly := 0
+    var attrs := _attributes()
+    for key in attribute_values: attribute_values[key].text = str(attrs.get(key, 75))
+    attribute_effects.force.text = "%d ô kỹ năng · Chờ bổ sung" % (int(attrs.get("force", 75)) / 25)
+    attribute_effects.intellect.text = "+%d lá / giai đoạn rút" % (int(attrs.get("intellect", 75)) / 50)
+    attribute_effects.politics.text = "%s%% sản lượng cơ bản" % String.num(maxi(75, int(attrs.get("politics", 75))) * 100 / 75.0, 2).trim_suffix(".00").trim_suffix(".0").replace(".", ",")
+    attribute_effects.command.text = "+%d máu & máu tối đa" % (maxi(0, int(attrs.get("command", 75)) - 75) / 25)
+    var hourly := 0.0
     var field_count := 0
     var pending := 0
     for field in estate.get("fields", []):
@@ -341,7 +451,7 @@ func _update_slots() -> void:
             field_count += 1
             pending += _field_rice(field)
     food_label.text = "Kho: %s kg lúa" % _money(int(data.get("foodKg", 0))) if not data.is_empty() else "Kho: đang tải…"
-    yield_label.text = "%d/4 ruộng · +%d kg/giờ" % [field_count, hourly]
+    yield_label.text = "%d/4 ruộng · +%s kg/giờ" % [field_count, String.num(hourly, 2).trim_suffix(".00").trim_suffix(".0").replace(".", ",")]
     pending_label.text = "Lúa chờ thu\n%s kg" % _money(pending)
     harvest_all.disabled = _busy or pending < 1
     for slot in slots:
@@ -372,7 +482,7 @@ func _update_slots() -> void:
         slot.upgrade.disabled = _busy or maximum or job is Dictionary or available < cost or level >= villa_level
         slot.upgrade.text = "TỐI ĐA" if maximum else "Lv.%d ↑" % (level + 1)
         slot.upgrade.accessibility_name = "Nâng thửa ruộng lên Lv.%d, %s" % [level + 1, expense] if not maximum else "Thửa ruộng đã đạt Lv.15"
-        slot.upgrade_info.text = "Sản lượng tối đa: 67 kg/giờ" if maximum else "%s\n%d → %d kg/giờ" % [expense, _rate(level), _rate(level + 1)]
+        slot.upgrade_info.text = "Sản lượng tối đa: %s kg/giờ" % _rate_text(15) if maximum else "%s\n%s → %s kg/giờ" % [expense, _rate_text(level), _rate_text(level + 1)]
         if built and not maximum and level >= villa_level:
             slot.upgrade_info.text += "\nCần Biệt Viện Lv.%d" % (level + 1)
         if maximum and villa:
@@ -386,9 +496,9 @@ func _update_slots() -> void:
             slot.button.disabled = _busy or rice < 1
             slot.button.accessibility_name = "Thu %d kg lúa từ thửa ruộng" % rice
             var rate := _rate(level)
-            var units := int(building.get("riceRemainder", 0)) + maxi(0, _now() - int(building.get("riceAt", _now()))) * rate
-            var next_rice := maxi(1, ceili((3600000 - units % 3600000) / float(rate) / 1000.0))
-            slot.info.text = "%d kg lúa/giờ\n+1 kg sau %02d:%02d" % [rate, next_rice / 60, next_rice % 60]
+            var units := int(building.get("riceRemainder75", int(building.get("riceRemainder", 0)) * 75)) + maxi(0, _now() - int(building.get("riceAt", _now()))) * rate * 75
+            var next_rice := maxi(1, ceili((270000000 - int(units) % 270000000) / (rate * 75) / 1000.0))
+            slot.info.text = "%s kg lúa/giờ\n+1 kg sau %02d:%02d" % [_rate_text(level), next_rice / 60, next_rice % 60]
         if job is Dictionary:
             slot.state.text = "THI CÔNG → Lv.%d" % int(job.level)
             var remaining := maxi(0, int(job.finishAt) - _now())
@@ -396,7 +506,7 @@ func _update_slots() -> void:
             var countdown := "Còn %s" % _duration(ceili(remaining / 1000.0)) if remaining > 0 else "Đang xác nhận hoàn tất…"
             if built:
                 slot.upgrade.text = "NÂNG…"
-                slot.upgrade_info.text = countdown + "\nVẫn sản xuất %d kg/giờ" % _rate(level)
+                slot.upgrade_info.text = countdown + "\nVẫn sản xuất %s kg/giờ" % _rate_text(level)
             else:
                 slot.button.text = "ĐANG XÂY" if level == 0 else "ĐANG NÂNG CẤP"
                 slot.info.text = countdown

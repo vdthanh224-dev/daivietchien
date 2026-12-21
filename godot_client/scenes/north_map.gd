@@ -205,6 +205,12 @@ func _build_ui() -> void:
     estate_button.expand_icon = true
     estate_button.add_theme_constant_override("icon_max_width", 36)
     _accent(estate_button, GOLD)
+    var renown_button := _button("CHIẾN CÔNG", "CampaignRenown")
+    renown_button.icon = preload("res://assets/ui/icons/icon_event.svg")
+    renown_button.expand_icon = true
+    renown_button.add_theme_constant_override("icon_max_width", 24)
+    renown_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/campaign_renown.tscn"))
+    tools.add_child(renown_button)
     var locate := _button("VỊ TRÍ CỦA TÔI", "LocatePlayer")
     locate.pressed.connect(_locate_player)
     tools.add_child(locate)

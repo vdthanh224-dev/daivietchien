@@ -2,6 +2,9 @@ import geography from "./map_geography.json" with { type: "json" };
 import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState, drawCards, recordAction, applyCampaignFatigue } from "./functions/game-engine/src/gameEngine.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
+import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
+import {campaignAttributes, commandHp} from "./campaign_rules.js";
+
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
 // Bạc, tướng và vật phẩm tài khoản được giữ nguyên; mỗi tỉnh khởi tạo lại 15 lính.
@@ -12,20 +15,21 @@ const REGEN_MS = 15 * 60 * 1000;
 const validProvince = name => Object.hasOwn(geography.centers, name);
 const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: { "Hà Nội": "trinh", "TP. Hồ Chí Minh": "nguyen" }, players: {}, sides: { trinh: 0, nguyen: 0 }, moves: {}, garrisons: {} });
 const freshGarrison = (now, random) => ({ soldiers: Array.from({ length: GARRISON_SIZE }, (_, i) => ({ number: i + 1, elite: random() < 0.15 })), nextNumber: GARRISON_SIZE + 1, lastRegenAt: now, engaged: {} });
-export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed};
-export function accrueEstateRice(estate, now) {
+export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,attributes:campaignAttributes(saved),renownTotal:saved?.renownTotal||0};
+export function accrueEstateRice(estate, now, politics = 75) {
   let changed = false, produced = 0;
   const settle = (field, until, force = false) => {
     if (!field.level) return;
     if (!Number.isSafeInteger(field.riceAt)) { field.riceAt = until; changed = true; }
     const elapsed = Math.max(0, until - field.riceAt);
     if (!elapsed) return;
-    const units = (field.riceRemainder || 0) + elapsed * (25 + 3 * (field.level - 1));
-    const kg = Math.floor(units / 3600000), stored = (field.storedKg || 0) + kg;
+    const units = (field.riceRemainder75 ?? (field.riceRemainder || 0) * 75) + elapsed * (25 + 3 * (field.level - 1)) * politics;
+    const kg = Math.floor(units / 270000000), stored = (field.storedKg || 0) + kg;
     if (!Number.isSafeInteger(units) || !Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
     if (!kg && !force) return;
     field.storedKg = stored;
-    field.riceRemainder = units % 3600000;
+    field.riceRemainder75 = units % 270000000;
+    delete field.riceRemainder;
     field.riceAt = until;
     produced += kg; changed = true;
   };
@@ -47,14 +51,15 @@ export async function playerId(uid) {
 }
 const fail = message => { throw new Error(message); };
 const BATTLE_ACTIONS = new Set(["PLAY_CARD", "RESPOND_ACTION", "USE_SKILL", "TOGGLE_SKILL", "END_TURN", "DISCARD_CARDS"]);
-export function campaignHeroHealth(heroId, saved) {
+export function campaignHeroHealth(heroId, saved, attributes = campaignAttributes()) {
   const hero = getHeroById("HERO_" + heroId);
   if (!hero || !Number.isInteger(heroId) || heroId < 1 || heroId > 100) fail("Tướng không hợp lệ.");
-  const maxHp = Math.max(1, Number(saved?.maxHp) || hero.maxHp);
+  const commandBonus = commandHp(attributes), delta = commandBonus - (saved?.commandBonus || 0);
+  const maxHp = Math.max(1, (Number(saved?.maxHp) || hero.maxHp) + delta);
   const hichNghiaRevived = saved?.hichNghiaRevived === true;
-  const healthyHp = heroId === 3 && !hichNghiaRevived ? Math.min(maxHp, hero.startingHp) : maxHp;
-  const hp = Number.isFinite(saved?.hp) ? Math.max(0, Math.min(maxHp, saved.hp)) : healthyHp;
-  return { hp, maxHp, healthyHp, hichNghiaRevived };
+  const healthyHp = heroId === 3 && !hichNghiaRevived ? Math.min(maxHp, hero.startingHp + commandBonus) : maxHp;
+  const hp = Number.isFinite(saved?.hp) ? Math.max(0, Math.min(maxHp, saved.hp > 0 ? saved.hp + delta : 0)) : healthyHp;
+  return { hp, maxHp, healthyHp, hichNghiaRevived, commandBonus };
 }
 function profileHeroLevel(user, heroId) {
   const raw = user?.prefs?.heroLevels;
@@ -125,7 +130,7 @@ function rememberEntry(entry, actor, player) {
   if (!entry?.uid || !actor || !player) return;
   player.heroes ||= {};
   player.heroes[entry.heroId] = campaignHeroHealth(entry.heroId, { hp: actor.hp, maxHp: actor.maxHp,
-    hichNghiaRevived: !!(actor.hichNghiaRevived || actor.hichNghiaLost || actor.usedSkills?.HichNghiaLost) });
+    hichNghiaRevived: !!(actor.hichNghiaRevived || actor.hichNghiaLost || actor.usedSkills?.HichNghiaLost),commandBonus:actor.campaignCommandBonus||0 },campaignAttributes(player));
   entry.health = player.heroes[entry.heroId];
 }
 function publicEntry(entry, index) {
@@ -139,17 +144,18 @@ export function campaignArenaView(arena, uid, player, now = Date.now()) {
   const queued = attackIndex >= 0 || defenseIndex >= 0;
   const role = attackIndex >= 0 ? "attack" : defenseIndex >= 0 ? "defend" : "spectator";
   const { healReceipts, carry, battle, ...safePlayer } = player;
+  const attributes = campaignAttributes(player);
   const heroes = structuredClone(player.heroes || {});
   if (seat) {
     const actor = arena.state.players.find(p => p.seat === seat);
     const entry = seat === 1 ? arena.attackers[0] : arena.defenders[0];
-    heroes[entry.heroId] = campaignHeroHealth(entry.heroId, {hp: actor.hp, maxHp: actor.maxHp, hichNghiaRevived: !!(actor.hichNghiaLost || actor.hichNghiaRevived)});
+    heroes[entry.heroId] = campaignHeroHealth(entry.heroId, {hp: actor.hp, maxHp: actor.maxHp, hichNghiaRevived: !!(actor.hichNghiaLost || actor.hichNghiaRevived),commandBonus:actor.campaignCommandBonus||0},attributes);
   }
   const current = arena?.defenders[0];
   return { province: arena?.province || "", seat, spectating: seat === 0, queued, queueRole: role,
     fightsUntilTurn: queued ? (seat ? 0 : Math.max(0, role === "attack" ? attackIndex : defenseIndex)) : null,
     attackQueue: (arena?.attackers || []).map(publicEntry), defenseQueue: (arena?.defenders || []).map(publicEntry),
-    player: {...safePlayer, heroes, foodKg: player.foodKg || 0, battle: seat ? {province: arena.province, heroId: (seat === 1 ? arena.attackers[0] : current).heroId, soldierNumber: current?.number || 0} : null},
+    player: {...safePlayer, attributes, heroes, foodKg: player.foodKg || 0, battle: seat ? {province: arena.province, heroId: (seat === 1 ? arena.attackers[0] : current).heroId, soldierNumber: current?.number || 0} : null},
     battleState: arena?.state ? sanitizeGameStateForClient(arena.state, seat) : null, completedBattle: null,
     needsHero: !!player.defeat,
     currentSoldier: current && !current.uid ? {number:current.number,elite:current.elite} : null,
@@ -158,6 +164,10 @@ export function campaignArenaView(arena, uid, player, now = Date.now()) {
 async function startArena(tx, arena, now, random) {
   if (arena.state || !arena.attackers.length || !arena.defenders.length) return;
   const entries = [arena.attackers[0], arena.defenders[0]];
+  for(const entry of entries) if(entry.uid && !entry.attributes) {
+    entry.attributes=campaignAttributes(await tx.get("guilds",entry.pid));
+    entry.health=campaignHeroHealth(entry.heroId,entry.health,entry.attributes);
+  }
   // Import the surviving AI from the previous campaign format only once.
   if (!entries[1].uid && !entries[1].loaded) {
     const old = await tx.get("guilds", "d" + CAMPAIGN_RESET_VERSION + "_" + Object.keys(geography.centers).indexOf(arena.province) + "_" + entries[1].number);
@@ -167,13 +177,14 @@ async function startArena(tx, arena, now, random) {
     ? {seat:index+1,userId:entry.uid,userName:entry.name,heroId:"HERO_"+entry.heroId,heroLevel:entry.heroLevel,isAI:false}
     : {seat:index+1,userId:"bot_campaign_"+entry.number,heroId:"SOLDIER",isAI:true,hp:3,maxHp:3,elite:entry.elite});
   const state = initGame("campaign:"+arenaKey(arena.province)+":"+(++arena.sequence), actors, "campaign_1v1", {
+    campaignAttributesBySeat:{1:entries[0].attributes,2:entries[1].attributes},
     campaignCarryBySeat: {1:entries[0].carry,2:entries[1].carry}, campaignHealthBySeat:{1:entries[0].health,2:entries[1].health} });
   state.version = Math.max(state.version, (arena.version || 0) + 1);
   state.actionSeq = arena.actionSeq || 0;
   state.actionHistory = []; state.lastAction = null;
   state.timerStartAt = Date.now();
   if (!entries[1].uid) state.players[1].generalName = (entries[1].elite ? "Lính tinh anh #" : "Lính #") + entries[1].number;
-  recordAction(state,{type:"CAMPAIGN_NEXT_OPPONENT",casterSeat:1,targetSeat:2,description:"Giao chiến tại "+arena.province+" · Bên công đi trước. Bên thắng giữ trạng thái và rút 3 lá."});
+  recordAction(state,{type:"CAMPAIGN_NEXT_OPPONENT",casterSeat:1,targetSeat:2,description:"Giao chiến tại "+arena.province+" · "+state.players.find(p=>p.seat===state.turnSeat).generalName+" đi trước theo Võ lực. Bên thắng giữ trạng thái và rút 3 lá."});
   // Rolls belong to the new match and are saved before clients see it.
   state.campaignFatigueSeats = entries.flatMap((entry,index) => entry.uid && random() < chainProbability(entry.kills || 0) ? [index+1] : []);
   arena.state = state;
@@ -190,7 +201,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       (input.action === "campaign_view" && input.activeBattle === true) || input.action === "campaign_act" ? null : tx.get("guild_members",uid)]);
     const world = savedWorld?.resetVersion === CAMPAIGN_RESET_VERSION ? savedWorld : freshWorld();
     const player = campaignPlayer(savedPlayer);
-    const people = new Map([[uid,player]]);
+    const people = new Map([[uid,player]]), wallets = new Map();
+    if(member)wallets.set(uid,member);
     const getPerson = async entry => {
       if (!people.has(entry.uid)) people.set(entry.uid,await tx.get("guilds",entry.pid));
       return people.get(entry.uid);
@@ -283,7 +295,21 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const victim=state.players.find(p=>p.seat===(winnerSeat===1?2:1));
       const wonActor=state.players.find(p=>p.seat===winnerSeat);
       drawCards(state,winnerSeat,3);winner.carry=wonActor;
-      if(winner.uid && victim?.isAlive===false && !state.campaignForfeit && (state.matchStatsBySeat?.[winnerSeat]?.kills || 0) > 0) winner.kills=(winner.kills||0)+1;
+      if(winner.uid && victim?.isAlive===false && !state.campaignForfeit && (state.matchStatsBySeat?.[winnerSeat]?.kills || 0) > 0) {
+        winner.kills=(winner.kills||0)+1;
+        const person=await getPerson(winner);
+        const wallet=wallets.get(winner.uid) || await tx.get("guild_members",winner.uid) || {name:winner.name,silver:0,shards:{},bossPoints:0};
+        const silver=loser.uid?125:50, renown=loser.uid?108:47;
+        wallet.silver=(wallet.silver||0)+silver;
+        person.renownTotal=(person.renownTotal||0)+renown;
+        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};
+        const board=await renownBoard(tx,now);
+        const prior=board.entries[winner.uid];
+        board.entries[winner.uid]={uid:winner.uid,pid:winner.pid,name:winner.name,points:(prior?.points||0)+renown,scoredAt:now};
+        if(![wallet.silver,person.renownTotal,board.entries[winner.uid].points].every(Number.isSafeInteger))throw Error("Thưởng chiến dịch không hợp lệ.");
+        await tx.put("guilds",RENOWN_ID,board);
+        await tx.put("guild_members",winner.uid,wallet);wallets.set(winner.uid,wallet);
+      }
       if(loser?.uid) {
         const person=await getPerson(loser);person.queueProvince=null;person.lastBattle={province,won:false,at:now};
         if (!state.campaignForfeit) {
@@ -307,7 +333,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
         wallet.silver=(wallet.silver||0)+3000;await tx.put("guild_members",uid,wallet);bonus=3000;player.factionBonusClaimed=true;
       }
-      player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]++;changed=playerChanged=true;
+      player.attributes=campaignAttributes(player);player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]++;changed=playerChanged=true;
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
       if (!player.starterGiftClaimed) {
@@ -339,7 +365,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);world.moves[uid]=trip;player.travel=trip;changed=playerChanged=true;
     } else if(input.action==="campaign_heal") {
       if(player.queueProvince)fail("Không thể mua hồi máu khi đang giao chiến hoặc xếp hàng.");
-      const heroId=input.heroId,amount=input.amount,health=campaignHeroHealth(heroId,player.heroes?.[heroId]);
+      const heroId=input.heroId,amount=input.amount,health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
       if(!Number.isSafeInteger(amount)||amount<1||amount>health.healthyHp-health.hp)fail("Số máu hồi không hợp lệ.");
       if(!Number.isSafeInteger(player.foodKg)||player.foodKg<amount*100)fail("Không đủ lương thảo: cần 100 kg cho mỗi máu.");
       if(typeof input.requestId!=="string"||!/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId))fail("Thiếu mã giao dịch hồi phục.");
@@ -354,9 +380,9 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
-        const heroId=Number(input.heroId),health=campaignHeroHealth(heroId,player.heroes?.[heroId]);
+        const heroId=Number(input.heroId),health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
-        const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:profileHeroLevel(user,heroId),health,kills:0,side:player.side};
+        const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:profileHeroLevel(user,heroId),health,kills:0,side:player.side,attributes:campaignAttributes(player)};
         if(defending) {
           if(player.defeat) queueBehindHumans(arena.defenders,entry,!!arena.state);
           else insertDefender(arena.defenders,entry);
@@ -407,8 +433,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     const reply=campaignArenaView(arena,uid,player,now);
     reply.sides=world.sides;reply.bonus=bonus;reply.starterGranted=starterGranted;
     reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>[name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name]}]));
-    const wallet=bonus || starterGranted ? await tx.get("guild_members",uid) : member;
+    const wallet=bonus || starterGranted ? await tx.get("guild_members",uid) : wallets.get(uid);
     if(wallet) {reply.wallet={silver:wallet.silver,shards:wallet.shards||{}};reply.bossPoints=wallet.bossPoints||0;}
-    return runtime ? {...reply,_arena:arena,_people:Object.fromEntries(people)} : reply;
+    return runtime ? {...reply,_arena:arena,_people:Object.fromEntries(people),_wallets:Object.fromEntries(wallets)} : reply;
   });
 }

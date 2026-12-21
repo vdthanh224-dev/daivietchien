@@ -1,12 +1,34 @@
 import { campaignAction, applyBattleAction, campaignArenaView, campaignSeat, playerId } from "./campaign_store.js";
 import { hydrateGameState, tickGameState, ensureMutationVersion } from "./functions/game-engine/src/gameEngine.js";
 
+import {campaignRenownView,payRenownPrizes,renownDeadline} from "./campaign_renown.js";
+
 const CHECKPOINT_MS = 60000, IDLE_MS = 10000;
 // One RAM session per province, regardless of the number of spectators.
 // ponytail: unfinished fights can roll back 60s on process loss; use shared
 // live storage before scaling Render beyond one instance.
 export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}={}) {
   const sessions=new Map(), clients=new Map();
+  let nextRenownAt=0;
+  async function settleRenown() {
+    if(clock()<nextRenownAt)return;
+    try {await payRenownPrizes(db,clock());}
+    finally {
+      // Refresh committed balances even if a later payout batch failed.
+      const uids=new Set([...clients.keys(),...Array.from(sessions.values()).flatMap(s=>Object.keys(s.people))]);
+      for(const uid of uids) {
+        const [person,wallet]=await db.transaction(async tx=>Promise.all([
+          tx.get("guilds",await playerId(uid)),tx.get("guild_members",uid)]));
+        const c=clients.get(uid);
+        if(c) {c.player=person||{};c.loaded=true;}
+        for(const s of sessions.values()) if(s.people[uid]) {
+          s.people[uid]=person||{};
+          if(wallet)(s.wallets||={})[uid]=wallet;
+        }
+      }
+    }
+    nextRenownAt=renownDeadline(clock());
+  }
   // Serialize queue changes and checkpoints with live actions. No DB calls per tick.
   let tail=Promise.resolve();
   const serial=work=> {const next=tail.catch(()=>{}).then(work);tail=next.catch(()=>{});return next;};
@@ -18,12 +40,20 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
   function view(session,c,full=false) {
     const player=session.people[c.user.$id] || c.player;
     const reply=campaignArenaView(session.arena,c.user.$id,player,clock());
+    const wallet=session.wallets?.[c.user.$id];
+    const rewardId=walletRewardId(player);
+    if(wallet && rewardId && c.walletRewardId!==rewardId) {
+      reply.wallet={silver:wallet.silver,shards:wallet.shards||{}};reply.bossPoints=wallet.bossPoints||0;
+    }
     return full ? {...session.map,...reply} : reply;
   }
+  const walletRewardId=player=>player.lastCampaignReward || player.lastRenownReward
+    ? [player.lastCampaignReward?.id,player.lastRenownReward?.cycle].join(":") : "";
   function publish(session) {
     for(const c of clients.values()) if(c.province===session.arena.province && c.listeners.size) {
       const reply=view(session,c);
       for(const listener of c.listeners) try{listener(reply);}catch(e){c.listeners.delete(listener);onError("[Campaign send]",e.message);}
+      if(reply.wallet && c.listeners.size)c.walletRewardId=walletRewardId(reply.player);
     }
     session.lastSentAt=clock();
   }
@@ -42,14 +72,14 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     return connected;
   }
   function adopt(user,reply,bind=true) {
-    const c=client(user),{_arena,_people,...publicReply}=reply;
+    const c=client(user),{_arena,_people,_wallets,...publicReply}=reply;
     if(bind) {c.player=publicReply.player;c.loaded=true;c.lastSeenAt=clock();}
     if(!_arena) {if(bind)c.province="";return null;}
     if(bind)c.province=_arena.province;
     if(_arena.state) _arena.state=hydrateGameState(_arena.state);
     let session=sessions.get(_arena.province);
     if(!session) {session={user,lastSentAt:0};sessions.set(_arena.province,session);}
-    Object.assign(session,{arena:_arena,people:_people,map:{provinces:publicReply.provinces,sides:publicReply.sides},savedAt:clock(),dirty:false,retryAt:0});
+    Object.assign(session,{arena:_arena,people:_people,wallets:_wallets,map:{provinces:publicReply.provinces,sides:publicReply.sides},savedAt:clock(),dirty:false,retryAt:0});
     for(const other of clients.values()) if(_people[other.user.$id]) other.player=_people[other.user.$id];
     syncControllers(session);
     return session;
@@ -82,12 +112,21 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     if(s.arena.state) s.arena.state.timerStartAt=clock();
     return s;
   }
+  async function loadRewardWallet(s,c) {
+    const id=walletRewardId(s.people[c.user.$id]||c.player);
+    if(!id || c.walletRewardId===id)return;
+    const wallet=await db.transaction(tx=>tx.get("guild_members",c.user.$id));
+    if(wallet)(s.wallets||={})[c.user.$id]=wallet;
+  }
   async function action(user,input) {return serial(async()=> {
     const c=client(user);
+    await settleRenown();
+    if(input.action==="campaign_renown_view")return campaignRenownView(db,user,await playerId(user.$id),clock());
     await readPlayer(c);
     let s=sessions.get(c.province);
     if(input.action==="campaign_act" || (input.action==="campaign_view"&&input.activeBattle===true)) {
       s=await load(user,input.action==="campaign_act" ? c.player.queueProvince || input.province : input.province);c.lastSeenAt=c.battleSeenAt=clock();
+      await loadRewardWallet(s,c);
       syncControllers(s);
       if(input.action==="campaign_act") {
         if(s.arena.state?.status!=="PLAYING")throw Error("Trận đã kết thúc, đang lưu kết quả.");
@@ -98,7 +137,9 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
         if(next.status==="FINISHED")await save(s,true);
         publish(s);
       }
-      return view(s,c);
+      const reply=view(s,c);
+      if(reply.wallet)c.walletRewardId=walletRewardId(reply.player);
+      return reply;
     }
     // A joining player must checkpoint the province's live board first.
     // Read the authoritative player location after another request finished a trip.
@@ -110,10 +151,14 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     const reply=await campaignAction(db,user,input,clock(),Math.random,{});
     s=adopt(user,reply);if(s)publish(s);
     if(s && reply.battleState)reply.battleState=view(s,c).battleState;
-    const {_arena,_people,...safe}=reply;return safe;
+    const {_arena,_people,_wallets,...safe}=reply;
+    if(safe.wallet)c.walletRewardId=walletRewardId(safe.player);
+    return safe;
   });}
   async function subscribe(user,listener,province) {return serial(async()=> {
+    await settleRenown();
     const c=client(user),s=await load(user,province);
+    await loadRewardWallet(s,c);
     c.lastSeenAt=c.battleSeenAt=clock();c.listeners.add(listener);syncControllers(s);publish(s);
   });}
   async function unsubscribe(uid,listener) {return serial(async()=> {
@@ -124,6 +169,10 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     }
   });}
   async function tick() {return serial(async()=> {
+    if(clock()>=nextRenownAt) {
+      try {await settleRenown();}
+      catch(e){nextRenownAt=clock()+60000;onError("[Campaign renown]",e.message);}
+    }
     for(const [province,s] of sessions) {try {
       const watching=[...clients.values()].filter(c=>c.province===province&&(c.listeners.size||clock()-c.lastSeenAt<=IDLE_MS));
       if(!watching.length && !s.arena.state) {

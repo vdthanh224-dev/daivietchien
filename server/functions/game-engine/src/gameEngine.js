@@ -935,6 +935,12 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     for (let i = deck.length - 1; i >= 0; i--) if (held.has(deck[i].id)) deck.splice(i, 1);
   }
 
+  if (modeRules.id === "campaign_1v1") for(const player of players) {
+    const attributes=options.campaignAttributesBySeat?.[player.seat];
+    player.campaignAttributes=attributes || player.campaignAttributes || {force:0,intellect:0,command:75};
+    player.campaignCommandBonus=options.campaignHealthBySeat?.[player.seat]?.commandBonus || player.campaignCommandBonus || 0;
+  }
+  const campaignFirstSeat=modeRules.id==="campaign_1v1" && (players[1].campaignAttributes.force||0)>(players[0].campaignAttributes.force||0)?2:1;
   const initialState = {
     version: 1,
     roomId,
@@ -943,7 +949,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     mutatorId,
     bossId,
     status: "PLAYING", // "PLAYING" | "FINISHED"
-    turnSeat: 1,
+    turnSeat: campaignFirstSeat,
     phase: "PLAY", // "PLAY" | "AWAIT_NULLIFY" | "AWAIT_TARGET_CARD" | "AWAIT_SLASH_DEFENSE" | "AWAIT_AOE" | "AWAIT_DUEL" | "AWAIT_NEAR_DEATH" | "DISCARD"
     turnTimer: 40,
     waitingTargetSeat: 0,
@@ -10432,7 +10438,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
   player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
-  const drawCount = Math.max(0, Number(rawDrawCount) || 0);
+  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? Math.floor((player.campaignAttributes?.intellect || 0) / 50) : 0);
   const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
   const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
   const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);
@@ -12016,7 +12022,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         ? (p.role || "")
         : "",
       isAI: p.isAI,
-      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true } : {}),
+      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true, campaignAttributes:p.campaignAttributes, campaignCommandBonus:p.campaignCommandBonus||0 } : {}),
       isDisconnected: p.isDisconnected === true,
       isAiTakeover: p.isAiTakeover === true,
       isAlive: p.isAlive !== false,

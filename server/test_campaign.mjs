@@ -173,7 +173,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  // Fatigue bypasses armor and lethal loss uses normal resurrection/rescue.
  const exhausted=initGame("lethal-fatigue",[{seat:1,userId:"human",heroId:"HERO_3"},{seat:2,userId:"bot",heroId:"SOLDIER",isAI:true,maxHp:3,hp:3}],"campaign_1v1");
  exhausted.players[0].hp=1;exhausted.campaignFatigueSeats=[1];applyCampaignFatigue(exhausted);assert.equal(exhausted.phase,"AWAIT_HICH_NGHIA_REVIVE");
- assert.deepEqual(campaignHeroHealth(3),{hp:2,maxHp:4,healthyHp:2,hichNghiaRevived:false});
+ assert.deepEqual(campaignHeroHealth(3),{hp:2,maxHp:4,healthyHp:2,hichNghiaRevived:false,commandBonus:0});
  // Legacy independent battles retain both survivors and monotonic counters.
  const migrated=fixture(), legacyUser=user("legacy");
  await campaignAction(migrated.db,legacyUser,{action:"campaign_join",side:"trinh"},now,()=>.99);

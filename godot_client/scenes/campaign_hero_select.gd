@@ -315,7 +315,7 @@ func _select_hero(hid: int) -> void:
     _preview_text.clear()
     _preview_text.append_text("Máu chiến dịch: %d/%d\n\n" % [health.hp, health.maxHp])
     if hid == 3:
-        _preview_text.add_text(("Hồi sinh: đã dùng, sẽ không được làm mới." if health.hichNghiaRevived else "Hồi sinh: chưa dùng. Khởi đầu 2/4 là bình thường; hồi phục tối đa đến 2 máu.") + "\n\n")
+        _preview_text.add_text(("Hồi sinh: đã dùng, sẽ không được làm mới." if health.hichNghiaRevived else "Hồi sinh: chưa dùng. Khởi đầu %d/%d là bình thường; hồi phục tối đa đến %d máu." % [health.healthyHp, health.maxHp, health.healthyHp]) + "\n\n")
     if health.hp <= 0:
         _preview_text.add_text("Tướng đã gục. Hãy hồi phục trước khi giao chiến." + "\n\n")
     for skill in HeroDatabase.get_hero_skills(hid):
@@ -325,6 +325,8 @@ func _select_hero(hid: int) -> void:
         _preview_text.add_text("\n%s\n\n" % str(skill.get("desc", "")))
     if AuthManager.get_hero_level(hid) >= 2:
         _preview_text.add_text("Level 2: Lượt đầu rút thêm 1 lá; giới hạn trữ bài +1.")
+    var attributes: Dictionary = NetworkClient.campaign_state.get("player", {}).get("attributes", {})
+    _preview_text.add_text("\n\nChủ tướng · Võ lực %d: ưu tiên lượt đi. Trí lực %d: +%d lá mỗi giai đoạn rút. Thống soái %d: +%d máu và máu tối đa." % [int(attributes.get("force", 75)), int(attributes.get("intellect", 75)), int(attributes.get("intellect", 75)) / 50, int(attributes.get("command", 75)), maxi(0, int(attributes.get("command", 75)) - 75) / 25])
     _preview_text.scroll_to_line(0)
     _preview.show()
 
@@ -362,10 +364,14 @@ func _begin() -> void:
 func _hero_health(hid: int) -> Dictionary:
     var stats := HeroDatabase.get_hero_hp_stats(hid)
     var saved: Dictionary = NetworkClient.campaign_state.get("player", {}).get("heroes", {}).get(str(hid), {})
-    var maximum := int(saved.get("maxHp", stats.max_hp))
+    var command := int(NetworkClient.campaign_state.get("player", {}).get("attributes", {}).get("command", 75))
+    var bonus := maxi(0, command - 75) / 25
+    var delta := bonus - int(saved.get("commandBonus", 0))
+    var maximum := int(saved.get("maxHp", stats.max_hp)) + delta
     var revived := bool(saved.get("hichNghiaRevived", false))
-    var healthy := mini(maximum, int(stats.starting_hp)) if hid == 3 and not revived else maximum
-    return {"hp": int(saved.get("hp", healthy)), "maxHp": maximum, "healthyHp": healthy, "hichNghiaRevived": revived}
+    var healthy := mini(maximum, int(stats.starting_hp) + bonus) if hid == 3 and not revived else maximum
+    var hp := int(saved.get("hp", healthy - delta))
+    return {"hp": clampi(hp + delta if hp > 0 else 0, 0, maximum), "maxHp": maximum, "healthyHp": healthy, "hichNghiaRevived": revived}
 
 func _heal_hero(hid: int, amount: int) -> void:
     if _busy or _gesture.dragging or Time.get_ticks_msec() - _gesture.finished_msec < 180:
