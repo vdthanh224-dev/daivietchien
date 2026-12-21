@@ -397,7 +397,7 @@ func _build_starter_gift() -> void:
     rewards.alignment = BoxContainer.ALIGNMENT_CENTER
     rewards.add_theme_constant_override("separation", 30)
     column.add_child(rewards)
-    for reward in [[preload("res://assets/ui/estate_rice.svg"), "500 kg", "Lúa"], [preload("res://assets/ui/icon_gold.png"), "10.000", "Bạc"]]:
+    for reward in [[preload("res://assets/ui/estate_rice.svg"), "500 kg", "Lúa"], [preload("res://assets/ui/icon_silver.png"), "10.000", "Bạc"]]:
         var stack := VBoxContainer.new()
         stack.size_flags_horizontal = SIZE_EXPAND_FILL
         rewards.add_child(stack)
