@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140">
+ <defs>
+  <linearGradient id="soil" x2="0" y2="1"><stop stop-color="#a18346"/><stop offset="1" stop-color="#51432a"/></linearGradient>
+  <linearGradient id="crop" x2="0" y2="1"><stop stop-color="#dccb6b"/><stop offset="1" stop-color="#8b923e"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#e4c35c" stop-opacity=".25"/><stop offset="1" stop-color="#e4c35c" stop-opacity="0"/></radialGradient>
+  <g id="rice" stroke-linecap="round"><path d="M0 2q-2-14 2-25M0-4q-9-11-10-13M0-7q7-9 11-9" fill="none" stroke="#939c42" stroke-width="2"/><path d="M2-23q13-5 14 5" fill="none" stroke="#f3d777" stroke-width="2"/><g fill="#f5d06c"><ellipse cx="6" cy="-22" rx="2" ry="4" transform="rotate(-30 6 -22)"/><ellipse cx="11" cy="-20" rx="2" ry="4" transform="rotate(-35 11 -20)"/><ellipse cx="15" cy="-17" rx="2" ry="4" transform="rotate(-20 15 -17)"/></g></g>
+ </defs>
+ <ellipse cx="120" cy="77" rx="115" ry="62" fill="url(#glow)"/>
+ <ellipse cx="120" cy="120" rx="108" ry="12" fill="#071c17" opacity=".5"/>
+ <path d="m14 68 104-43 108 43v13l-108 46L14 81z" fill="url(#soil)" stroke="#bca16b" stroke-width="2"/>
+ <path d="m24 67 94-35 97 35-97 41z" fill="url(#crop)"/>
+ <g stroke="#e3cb74" stroke-opacity=".4" fill="none"><path d="m34 68 84 34 86-35m-149-8 63 25 63-25m-106-8 43 18 43-18"/></g>
+ <g><use href="#rice" x="47" y="70"/><use href="#rice" x="76" y="81"/><use href="#rice" x="105" y="94"/><use href="#rice" x="134" y="93"/><use href="#rice" x="163" y="80"/><use href="#rice" x="191" y="68"/><use href="#rice" x="88" y="64"/><use href="#rice" x="117" y="76"/><use href="#rice" x="146" y="63"/><use href="#rice" x="117" y="53"/></g>
+ <path d="M14 68v13l104 46v-18m0 0 108-41" fill="none" stroke="#e2c079" stroke-width="2"/>
+ <g fill="#ffe7a1"><path d="m32 37 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm172 51 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="179" cy="32" r="2"/></g>
+</svg>

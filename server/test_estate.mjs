@@ -60,28 +60,56 @@ const nullPrefs = await estateAction(db, { $id: "null-prefs", prefs: { workshop:
 assert.equal(nullPrefs.availableSilver, 5000);
 await assert.rejects(estateAction(db, { $id: "" }, { action: "estate_view" }, now), /không hợp lệ/);
 await assert.rejects(run({ action: "estate_reset" }), /không hợp lệ/);
-// Four fields produce 100 kg/hour, including offline time and fractional intervals.
+// Four fields keep 100 kg/hour on the fields until explicitly harvested.
+const harvest = (fieldIndex = -1, requestId = "harvest_all_0001") => ({ action: "estate_harvest", fieldIndex, requestId });
+const pid = await playerId(user.$id), estateId = "e" + pid.slice(1);
+await campaignAction(db, user, { action: "campaign_join", side: "trinh" }, now);
+rows.get("guilds/" + pid).foodKg = 17; // Existing warehouse stock survives this update.
 const started = now - 2000;
 now = started + 3600000;
-r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 100);
-assert(r.estate.fields.every(field => field.riceAt === now));
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 17);
+assert(r.estate.fields.every(field => field.riceAt === now && field.storedKg === 25));
+assert(!("harvestReceipts" in r.estate), "Internal receipts leaked into the public estate");
 writes = f.writes;
 await Promise.all([run({ action: "estate_view" }), run({ action: "estate_view" })]);
-assert.equal(f.writes, writes, "Repeated/concurrent reads duplicated rice or rewrote unchanged fields");
+assert.equal(f.writes, writes, "Idle reads rewrote unchanged fields");
+for (const fieldIndex of [-2, 4, "0", .5, null]) await assert.rejects(run(harvest(fieldIndex)), /Thửa ruộng/);
+for (const requestId of ["", "short", "has spaces", "x".repeat(65), 123]) await assert.rejects(run(harvest(-1, requestId)), /mã giao dịch/);
+r = await run(harvest(0, "harvest_first_01"));
+assert.equal(r.harvestedKg, 25); assert.deepEqual(r.harvestedFields, [0]); assert.equal(r.foodKg, 42);
+assert.equal(r.estate.fields[0].storedKg, 0); assert.equal(r.estate.fields[1].storedKg, 25);
+r = await run(harvest()); assert.equal(r.harvestedKg, 75); assert.equal(r.foodKg, 117);
+assert.deepEqual(r.harvestedFields, [1, 2, 3]);
+await assert.rejects(run(harvest(0, "empty_field_0001")), /Chưa có lúa/);
+writes = f.writes;
+r = await run(harvest()); assert.equal(r.harvestedKg, 0); assert.equal(r.foodKg, 117);
+assert.equal(f.writes, writes, "A duplicate receipt rewrote or awarded rice");
 now += 72000;
-r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 100);
+r = await run({ action: "estate_view" }); assert.equal(r.estate.fields[0].storedKg, 0);
 now += 72000;
-r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 104, "Frequent views lost partial production");
+r = await run({ action: "estate_view" }); assert(r.estate.fields.every(field => field.storedKg === 1));
+r = await run(harvest()); assert.equal(r.harvestedKg, 0); assert.equal(r.foodKg, 117);
+assert.equal(r.estate.fields[0].storedKg, 1, "A delayed retry harvested newly produced rice");
 now += 24 * 3600000;
-r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 2504, "Offline production was lost");
-const pid = await playerId(user.$id), estateId = "e" + pid.slice(1);
-const player = rows.get("guilds/" + pid);
-player.heroes = { 1: { hp: 1, maxHp: 4 } };
+r = await run({ action: "estate_view" }); assert(r.estate.fields.every(field => field.storedKg === 601), "Offline or fractional production was lost");
+const concurrentHarvest = await Promise.allSettled([run(harvest(-1, "concurrent_all_1")), run(harvest(-1, "concurrent_all_2"))]);
+assert.equal(concurrentHarvest.filter(v => v.status === "fulfilled").length, 1);
+assert.equal(rows.get("guilds/" + pid).foodKg, 2521);
+rows.get("guilds/" + pid).heroes = { 1: { hp: 1, maxHp: 4 } };
 now += 3600000;
 const healed = await campaignAction(db, user, { action: "campaign_heal", heroId: 1, amount: 1, requestId: "rice_healing_001" }, now, () => .99);
-assert.equal(healed.player.foodKg, 2504, "Healing did not accrue rice before spending 100 kg");
+assert.equal(healed.player.foodKg, 2421, "Healing must only spend rice already in the warehouse");
 assert.equal(healed.player.heroes[1].hp, 2);
-r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 2504, "Campaign and estate awarded the same rice twice");
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 2421); assert.equal(r.estate.fields[0].storedKg, 25);
+// The entire harvest rolls back if the warehouse write fails after the estate write.
+const beforeHarvest = structuredClone([...rows]);
+const failingDb = { transaction: work => db.transaction(tx => {
+  let puts = 0;
+  return work({ ...tx, put: async (...args) => { if (++puts === 2) throw Error("warehouse unavailable"); return tx.put(...args); } });
+}) };
+await assert.rejects(estateAction(failingDb, user, harvest(-1, "atomic_harvest_1"), now), /warehouse unavailable/);
+assert.deepEqual([...rows], beforeHarvest, "Failed harvest removed rice or stored its receipt");
+r = await run(harvest(-1, "atomic_harvest_1")); assert.equal(r.harvestedKg, 100); assert.equal(r.foodKg, 2521);
 // New fields accrue from actual completion, even if the first visit is much later.
 const newUser = { $id: "offline-farmer", prefs: {} }, npid = await playerId(newUser.$id);
 rows.set("guilds/e" + npid.slice(1), { villa: { level: 1 }, fields: [
@@ -91,11 +119,14 @@ rows.set("guilds/e" + npid.slice(1), { villa: { level: 1 }, fields: [
 let farm = await estateAction(db, newUser, { action: "estate_view" }, now + 1999);
 assert.equal(farm.foodKg, 0); assert.equal(farm.estate.fields[0].level, 0);
 farm = await estateAction(db, newUser, { action: "estate_view" }, now + 2000 + 3600000);
-assert.equal(farm.foodKg, 25); assert.equal(farm.estate.fields[0].level, 1);
+assert.equal(farm.foodKg, 0); assert.equal(farm.estate.fields[0].level, 1); assert.equal(farm.estate.fields[0].storedKg, 25);
+await campaignAction(db, newUser, { action: "campaign_join", side: "nguyen" }, now);
+rows.get("guilds/" + npid).heroes = { 1: { hp: 1, maxHp: 4 } };
+await assert.rejects(campaignAction(db, newUser, { action: "campaign_heal", heroId: 1, amount: 1, requestId: "unharvested_rice" }, now + 4 * 3600000), /Không đủ lương thảo/);
 // Legacy fields start on first sync; unbuilt fields never produce.
 rows.set("guilds/e" + npid.slice(1), { villa: { level: 1 }, fields: [{ level: 1 }, { level: 0 }, { level: 0 }, { level: 0 }] });
 farm = await estateAction(db, newUser, { action: "estate_view" }, now);
-assert.equal(farm.foodKg, 25); assert.equal(farm.estate.fields[0].riceAt, now);
+assert.equal(farm.foodKg, 0); assert.equal(farm.estate.fields[0].riceAt, now);
 const beforeRice = structuredClone([...rows]);
 f.failWrite = true;
 await assert.rejects(estateAction(db, newUser, { action: "estate_view" }, now + 3600000), /write unavailable/);
@@ -105,8 +136,10 @@ const [farmA, farmB] = await Promise.all([
   estateAction(db, newUser, { action: "estate_view" }, now + 3600000),
   campaignAction(db, newUser, { action: "campaign_view" }, now + 3600000, () => .99)
 ]);
-assert.equal(farmA.foodKg, 50); assert.equal(farmB.player.foodKg, 50);
+assert.equal(farmA.foodKg, 0); assert.equal(farmB.player.foodKg || 0, 0); assert.equal(farmA.estate.fields[0].storedKg, 25);
+farm = await estateAction(db, newUser, harvest(0, "other_farmer_01"), now + 3600000);
+assert.equal(farm.foodKg, 25);
 assert.equal((await run({ action: "estate_view" })).estate.fields.length, 4);
-assert.equal(rows.get("guilds/" + pid).foodKg, 2504, "Other account's rice leaked to this estate");
+assert.equal(rows.get("guilds/" + pid).foodKg, 2521, "Other account's rice leaked to this estate");
 assert.equal(rows.get("guilds/" + estateId).fields.length, 4);
-console.log("PASS estate builds, prices, rice/hour, offline completion, fractional carry, campaign healing, concurrency and atomic rollback");
+console.log("PASS estate builds, prices, manual individual/all harvest, retry receipts, offline rice, fractional carry, warehouse healing, concurrency and atomic rollback");

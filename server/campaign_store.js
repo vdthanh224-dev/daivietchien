@@ -13,7 +13,7 @@ const validProvince = name => Object.hasOwn(geography.centers, name);
 const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: { "Hà Nội": "trinh", "TP. Hồ Chí Minh": "nguyen" }, players: {}, sides: { trinh: 0, nguyen: 0 }, moves: {}, garrisons: {} });
 const freshGarrison = (now, random) => ({ soldiers: Array.from({ length: GARRISON_SIZE }, (_, i) => ({ number: i + 1, elite: random() < 0.15 })), nextNumber: GARRISON_SIZE + 1, lastRegenAt: now, engaged: {} });
 export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side)};
-export function accrueEstateRice(estate, player, now) {
+export function accrueEstateRice(estate, now) {
   let changed = false, produced = 0;
   const kgInterval = 3600000 / 25;
   for (const field of estate?.fields || []) {
@@ -27,12 +27,12 @@ export function accrueEstateRice(estate, player, now) {
     // Existing fields begin producing on their first sync after this update.
     if (!Number.isSafeInteger(field.riceAt)) { field.riceAt = now; changed = true; }
     const kg = Math.floor(Math.max(0, now - field.riceAt) / kgInterval);
-    if (kg) { produced += kg; field.riceAt += kg * kgInterval; changed = true; }
-  }
-  if (produced) {
-    const food = (player.foodKg || 0) + produced;
-    if (!Number.isSafeInteger(food) || food < 0) throw Error("Số lương thảo không hợp lệ.");
-    player.foodKg = food;
+    if (kg) {
+      const stored = (field.storedKg || 0) + kg;
+      if (!Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
+      field.storedKg = stored;
+      produced += kg; field.riceAt += kg * kgInterval; changed = true;
+    }
   }
   return { changed, produced };
 }
@@ -191,13 +191,6 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       return people.get(entry.uid);
     };
     let changed = world !== savedWorld, playerChanged = player !== savedPlayer, bonus = 0;
-    // Settle on map/hero/healing requests, never on battle ticks or checkpoints.
-    if (!runtime?.state && !input.activeBattle && input.action !== "campaign_act") {
-      const estateId = "e" + id.slice(1), estate = await tx.get("guilds", estateId);
-      const rice = accrueEstateRice(estate, player, now);
-      if (rice.changed) await tx.put("guilds", estateId, estate);
-      if (rice.produced) playerChanged = true;
-    }
     world.garrisons ||= {}; world.battles ||= {};
     for (const name of Object.keys(geography.centers)) {
       let g = world.garrisons[name];
