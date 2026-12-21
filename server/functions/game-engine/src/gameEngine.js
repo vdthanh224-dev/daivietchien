@@ -11525,13 +11525,26 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
 // Campaign exhaustion is HP loss, not damage: armor cannot prevent it.
 // Resolve one queued loss at a time so resurrection/rescue prompts stay intact.
 export function applyCampaignFatigue(state) {
+  return withCamLac(state, () => applyCampaignFatigueWithSkills(state));
+}
+
+function applyCampaignFatigueWithSkills(state) {
   if (state.modeId !== "campaign_1v1" || state.status !== "PLAYING" || state.phase !== "PLAY") return;
   while (state.campaignFatigueSeats?.length && state.phase === "PLAY" && state.status === "PLAYING") {
     const seat = state.campaignFatigueSeats.shift();
     const target = state.players.find(p => p.seat === seat);
     if (!target || target.isAlive === false) continue;
+    const cards = [];
+    for (let i = 0; i < 2 && target.hand.length + target.equipments.length > 0; i++) {
+      const index = Math.floor(Math.random() * (target.hand.length + target.equipments.length));
+      const zone = index < target.hand.length ? target.hand : target.equipments;
+      const card = zone.splice(zone === target.hand ? index : index - target.hand.length, 1)[0];
+      discardCard(state, card);
+      cards.push(cardSummary(card));
+    }
     target.hp--;
-    recordAction(state,{type:"CAMPAIGN_FATIGUE",casterSeat:seat,targetSeat:seat,description:target.generalName+" · Liên Trảm: tự mất 1 máu khi bắt đầu trận."});
+    recordAction(state,{type:"CAMPAIGN_FATIGUE",casterSeat:seat,targetSeat:seat,discardedCount:cards.length,cards,
+      description:`${target.generalName} · Liên Trảm: tự mất 1 máu và mất ngẫu nhiên ${cards.length} lá trên tay hoặc trang bị khi bắt đầu trận.`});
     triggerHichNghiaHpLoss(state,seat);
     if (target.hp > 0) continue;
     const loss = {targetSeat:seat,attackerSeat:0,finalDamage:1};

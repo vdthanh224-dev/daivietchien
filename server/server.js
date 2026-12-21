@@ -3007,7 +3007,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
-    campaignRules: "province-queues-v3",
+    campaignRules: "province-queues-v4",
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,

@@ -132,6 +132,8 @@ func _check() -> void:
 	chain_button.pressed.emit()
 	var chain_dialog: AcceptDialog = battle.get_child(battle.get_child_count() - 1)
 	assert(chain_dialog.dialog_text.contains("50.0%"))
+	assert(chain_dialog.dialog_text.contains("mất 1 máu và mất ngẫu nhiên 2 lá trên tay hoặc trang bị"))
+	assert(chain_dialog.dialog_text.contains("không đủ 2 lá"))
 	chain_dialog.hide()
 	chain_dialog.queue_free()
 	# A human replacing a soldier must regain their own portrait and skills.
@@ -185,6 +187,12 @@ func _check() -> void:
 		var badge_rect: Rect2 = current_chain.get_global_rect()
 		assert(badge_rect.size.y <= 30, "Lien Tram badge is too tall")
 		assert(badge_rect.size.x <= 90 and badge_rect.size.x > 60, "Lien Tram badge must fit its text")
+		current_chain.pressed.emit()
+		var help: AcceptDialog = battle.get_child(battle.get_child_count() - 1)
+		for frame in range(2): await process_frame
+		assert(help.dialog_autowrap and help.size.x <= viewport_size.x, "Lien Tram help exceeds the phone width")
+		help.hide()
+		help.queue_free()
 		await _capture("campaign-queues")
 	net.campaign_state = {"player":{"province":"Hà Nam", "assault":null, "lastBattle":{"province":"Hà Nam", "soldierNumber":30}, "lastSoldierNumber":30}, "remaining":0, "upcoming":[]}
 	battle._campaign_refresh_queue()

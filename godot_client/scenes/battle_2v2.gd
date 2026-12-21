@@ -15450,7 +15450,8 @@ func _campaign_fill_queue(rows: VBoxContainer, entries: Array, title: String, co
 func _campaign_chain_help(kills: int) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Liên Trảm: %d" % kills
-	dialog.dialog_text = "Có %.1f%% tỉ lệ tự mất 1 máu khi bắt đầu trận." % (100.0 * kills / (kills + 3.0))
+	dialog.dialog_autowrap = true
+	dialog.dialog_text = "Có %.1f%% tỉ lệ tự mất 1 máu và mất ngẫu nhiên 2 lá trên tay hoặc trang bị khi bắt đầu trận.\nNếu không đủ 2 lá, mất toàn bộ số lá đang có trong hai vùng này." % (100.0 * kills / (kills + 3.0))
 	add_child(dialog)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)

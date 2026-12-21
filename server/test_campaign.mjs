@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import geography from "./map_geography.json" with {type:"json"};
 import {campaignAction,arenaKey,insertDefender,chainProbability,campaignHeroHealth,canOccupy,refreshGarrison,playerId} from "./campaign_store.js";
-import {hydrateGameState,tickGameState,initGame,applyCampaignFatigue} from "./functions/game-engine/src/gameEngine.js";
+import {hydrateGameState,tickGameState,initGame,applyCampaignFatigue,sanitizeGameStateForClient} from "./functions/game-engine/src/gameEngine.js";
 import {createCard} from "./functions/game-engine/src/deck.js";
 export const json=value=>JSON.parse(JSON.stringify(value));
 export function fixture(){
@@ -73,6 +73,34 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(chainProbability(1),.25);assert.equal(chainProbability(3),.5);
  const fatigued=initGame("fatigue",[{seat:1,userId:"a",heroId:"HERO_47"},{seat:2,userId:"bot",heroId:"SOLDIER",isAI:true,maxHp:3,hp:3}],"campaign_1v1");
  fatigued.campaignFatigueSeats=[1];const hp=fatigued.players[0].hp;applyCampaignFatigue(fatigued);assert.equal(fatigued.players[0].hp,hp-1);applyCampaignFatigue(fatigued);assert.equal(fatigued.players[0].hp,hp-1);
+ // One fatigue roll loses HP and up to two distinct cards from the combined hand/equipment pool.
+ for(const [handCount,equipCount,roll,expected] of [
+   [3,2,0,["hand-0","hand-1"]], [3,2,.999,["equip-1","equip-0"]],
+   [1,2,0,["hand-0","equip-0"]], [0,3,.5,["equip-1","equip-2"]],
+   [1,0,.5,["hand-0"]], [0,1,.5,["equip-0"]], [0,0,.5,[]]
+ ]) {
+   const s=initGame("fatigue-cards",[{seat:1,userId:"a",heroId:"HERO_47"},{seat:2,userId:"bot",heroId:"SOLDIER",isAI:true,hp:3,maxHp:3}],"campaign_1v1");
+   const p=s.players[0];p.hand=Array.from({length:handCount},(_,i)=>createCard("hand-"+i,"Đỡ","Heart",2,0,3,""));
+   p.equipments=Array.from({length:equipCount},(_,i)=>createCard("equip-"+i,"Kiếm Thuận Thiên","Spade",2,1,6,""));
+   p.judgements=[createCard("keep-trap","Bãi Cọc Bạch Đằng","Spade",2,3,22,"")];
+   s.campaignFatigueSeats=[1];s._discard=[];const before=p.hp,random=Math.random;
+   try{Math.random=()=>roll;applyCampaignFatigue(s);}finally{Math.random=random;}
+   assert.equal(p.hp,before-1);assert.equal(p.hand.length+p.equipments.length,handCount+equipCount-expected.length);
+   assert.deepEqual(s._discard.map(c=>c.id),expected);assert.deepEqual(p.judgements.map(c=>c.id),["keep-trap"]);
+   const event=s.actionHistory.find(a=>a.type==="CAMPAIGN_FATIGUE");assert.equal(event.discardedCount,expected.length);
+   assert.deepEqual(event.cards.map(c=>c.id),expected);assert.match(event.description,/mất 1 máu và mất ngẫu nhiên/);
+   const publicEvent=sanitizeGameStateForClient(s,2).actionHistory.find(a=>a.type==="CAMPAIGN_FATIGUE");assert.deepEqual(publicEvent.cards.map(c=>c.id),expected);
+   const restored=hydrateGameState(json(s));applyCampaignFatigue(restored);
+   assert.equal(restored.players[0].hp,p.hp);assert.deepEqual(restored._discard.map(c=>c.id),expected);
+ }
+ // Losing yellow cards still triggers Cam Lac, after the two-card penalty is complete.
+ const cam=initGame("fatigue-cam-lac",[{seat:1,userId:"a",heroId:"HERO_56"},{seat:2,userId:"bot",heroId:"SOLDIER",isAI:true,hp:3,maxHp:3}],"campaign_1v1");
+ cam.players[0].hand=[createCard("yellow-hand","Đỡ","Club",2,0,3,"")];
+ cam.players[0].equipments=[createCard("yellow-equip","Kiếm Thuận Thiên","Club",2,1,6,"")];
+ cam._deck=[createCard("cam-extra","Đỡ","Heart",2,0,3,""),createCard("cam-equip","Kiếm Thuận Thiên","Heart",2,1,6,""),createCard("cam-first","Đỡ","Heart",2,0,3,"")];
+ cam.campaignFatigueSeats=[1];applyCampaignFatigue(cam);
+ assert.deepEqual(cam.players[0].hand.map(c=>c.id),["cam-first","cam-equip","cam-extra"]);assert.equal(cam.players[0].equipments.length,0);
+ assert.equal(cam.actionHistory.filter(a=>a.type==="CAM_LAC_DRAW").length,2);
  // Human defenders enter fourth; repeated joins are idempotent and preserve humans.
  // Refresh the committed world reference after transactions.
  rows.get("guilds/campaign_world").owners[target]="nguyen";
@@ -100,7 +128,9 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  const defense=rows.get("guilds/"+arenaKey(target)).defenders[0];defense.carry.hp=3;defense.health.hp=3;
  reply=await run("e",{action:"campaign_begin",heroId:1},()=>0);
  assert.equal(reply.battleState.players[1].hp,1,"Thi Sach fatigue loses one HP plus one Hich Nghia HP");
- const afterFatigue=reply.battleState.players[1].hp;reply=await run("b",{action:"campaign_view"},()=>0);assert.equal(reply.battleState.players[1].hp,afterFatigue);
+ const fatigueEvent=reply.battleState.actionHistory.find(a=>a.type==="CAMPAIGN_FATIGUE");assert.equal(fatigueEvent.discardedCount,2);assert.equal(fatigueEvent.cards.length,2);
+ const afterFatigue=reply.battleState.players[1].hp,afterFatigueHand=reply.battleState.players[1].handCount;
+ reply=await run("b",{action:"campaign_view"},()=>0);assert.equal(reply.battleState.players[1].hp,afterFatigue);assert.equal(reply.battleState.players[1].handCount,afterFatigueHand);
  // Preserve resurrection when a defender survives and chains to the next attacker.
  const activeDefense=rows.get("guilds/"+arenaKey(target)).state.players[1];activeDefense.hichNghiaRevived=activeDefense.hichNghiaLost=true;activeDefense.hp=1;
  await run("f",{action:"campaign_join",side:"trinh"});reply=await run("f",{action:"campaign_move",target});now=reply.player.travel.arriveAt;await run("f",{action:"campaign_view"});await run("f",{action:"campaign_begin",heroId:47});
