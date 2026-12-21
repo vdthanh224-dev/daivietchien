@@ -75,9 +75,9 @@ func _style(background: Color, border: Color) -> StyleBoxFlat:
 	return style
 
 func _style_button(button: Button) -> void:
-	button.add_theme_stylebox_override("normal", _style(Color(0.08, 0.12, 0.18, 0.98), Color(0.62, 0.48, 0.22)))
-	button.add_theme_stylebox_override("hover", _style(Color(0.16, 0.20, 0.26), Color(0.96, 0.80, 0.36)))
-	button.add_theme_stylebox_override("pressed", _style(Color(0.05, 0.08, 0.12), Color(0.96, 0.80, 0.36)))
+	button.add_theme_stylebox_override("normal", _style(Color(0.07, 0.18, 0.14, 0.98), Color(0.62, 0.48, 0.22)))
+	button.add_theme_stylebox_override("hover", _style(Color(0.16, 0.30, 0.21), Color(0.96, 0.80, 0.36)))
+	button.add_theme_stylebox_override("pressed", _style(Color(0.04, 0.12, 0.09), Color(0.96, 0.80, 0.36)))
 	button.add_theme_color_override("font_color", Color(1.0, 0.88, 0.54))
 	button.add_theme_font_size_override("font_size", 12)
 	button.focus_mode = FOCUS_NONE
@@ -106,7 +106,7 @@ func _build_ui() -> void:
 	panel.offset_right = 264 if channel == "battle" else 310
 	panel.offset_top = -202 if channel == "battle" else -166
 	panel.offset_bottom = -16 if channel == "battle" else -22
-	panel.add_theme_stylebox_override("panel", _style(Color(0.035, 0.045, 0.075, 0.96), Color(0.69, 0.55, 0.27, 0.9)))
+	panel.add_theme_stylebox_override("panel", _style(Color(0.035, 0.12, 0.085, 0.98), Color(0.69, 0.55, 0.27, 0.9)))
 	add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 4)

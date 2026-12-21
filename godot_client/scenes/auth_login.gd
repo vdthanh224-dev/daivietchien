@@ -3,9 +3,9 @@ extends Control
 const OnboardingModalScene = preload("res://scenes/components/onboarding_modal.tscn")
 
 # Theme Palette: Imperial Dark Lacquer & Royal Gold (Synced with home.gd)
-const COLOR_WHITE_BASE = Color(0.11, 0.08, 0.14, 0.90) # Regal Dark Lacquer base
-const COLOR_WHITE_HOVER = Color(0.18, 0.13, 0.22, 0.95)
-const COLOR_WHITE_PRESSED = Color(0.07, 0.05, 0.09, 0.98)
+const COLOR_WHITE_BASE = Color(0.075, 0.18, 0.14, 0.96) # Jade lacquer base
+const COLOR_WHITE_HOVER = Color(0.16, 0.30, 0.21, 0.98)
+const COLOR_WHITE_PRESSED = Color(0.04, 0.12, 0.09, 0.98)
 
 const COLOR_GOLD_PRIMARY = Color(0.92, 0.75, 0.26, 1.0)
 const COLOR_GOLD_ACCENT = Color(1.0, 0.88, 0.38, 1.0)
@@ -871,7 +871,7 @@ func _style_glass_action_button(btn: Button, radius: int = 14, border_col: Color
 	if not btn: return
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.10, 0.16, 0.88)
+	normal.bg_color = Color(0.07, 0.18, 0.14, 0.96)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
@@ -889,13 +889,13 @@ func _style_glass_action_button(btn: Button, radius: int = 14, border_col: Color
 	normal.content_margin_bottom = 5
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.14, 0.18, 0.28, 0.95)
+	hover.bg_color = Color(0.15, 0.29, 0.21, 0.98)
 	hover.border_color = COLOR_GOLD_ACCENT
 	hover.shadow_size = 10
 	hover.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.5)
 
 	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.05, 0.07, 0.11, 0.98)
+	pressed.bg_color = Color(0.04, 0.12, 0.09, 0.98)
 	pressed.shadow_size = 3
 
 	btn.add_theme_stylebox_override("normal", normal)
@@ -910,7 +910,7 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	if not btn: return
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.70, 0.12, 0.08, 0.96)
+	normal.bg_color = Color(0.17, 0.36, 0.24, 0.98)
 	normal.border_width_left = 2
 	normal.border_width_top = 2
 	normal.border_width_right = 2
@@ -920,7 +920,7 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	normal.corner_radius_top_right = 12
 	normal.corner_radius_bottom_right = 12
 	normal.corner_radius_bottom_left = 12
-	normal.shadow_color = Color(0.68, 0.10, 0.05, 0.65)
+	normal.shadow_color = Color(0.12, 0.27, 0.14, 0.4)
 	normal.shadow_size = 14
 	normal.shadow_offset = Vector2(0, 5)
 	normal.content_margin_left = 16
@@ -929,13 +929,13 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	normal.content_margin_bottom = 8
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.82, 0.16, 0.10, 1.0)
+	hover.bg_color = Color(0.25, 0.46, 0.30, 1.0)
 	hover.border_color = Color(1.0, 0.95, 0.55, 1.0)
 	hover.shadow_size = 20
 	hover.shadow_offset = Vector2(0, 6)
 
 	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.55, 0.08, 0.05, 1.0)
+	pressed.bg_color = Color(0.10, 0.25, 0.17, 1.0)
 	pressed.shadow_size = 4
 	pressed.shadow_offset = Vector2(0, 2)
 
@@ -1025,7 +1025,7 @@ func _setup_form_input_styling(group: Control, line_edit: LineEdit) -> void:
 	var box = group.get_node_or_null("Box") as PanelContainer
 	if box:
 		var normal_box = StyleBoxFlat.new()
-		normal_box.bg_color = Color(0.06, 0.05, 0.09, 0.92)
+		normal_box.bg_color = Color(0.035, 0.105, 0.08, 0.96)
 		normal_box.border_width_left = 1
 		normal_box.border_width_top = 1
 		normal_box.border_width_right = 1
@@ -1044,7 +1044,7 @@ func _setup_form_input_styling(group: Control, line_edit: LineEdit) -> void:
 		if line_edit:
 			line_edit.focus_entered.connect(func():
 				var focus_box = normal_box.duplicate() as StyleBoxFlat
-				focus_box.bg_color = Color(0.09, 0.07, 0.13, 0.98)
+				focus_box.bg_color = Color(0.09, 0.22, 0.16, 0.98)
 				focus_box.border_color = COLOR_GOLD_ACCENT
 				focus_box.shadow_color = Color(0.92, 0.75, 0.26, 0.35)
 				focus_box.shadow_size = 6
@@ -1061,7 +1061,7 @@ func _setup_form_input_styling(group: Control, line_edit: LineEdit) -> void:
 
 func _apply_royal_home_styling() -> void:
 	# 1. Background image & Dark Overlay
-	var home_bg_tex = load("res://assets/ui/home_background.png")
+	var home_bg_tex = load("res://assets/ui/estate_landscape.svg")
 	if home_bg_tex != null and background_img:
 		background_img.texture = home_bg_tex
 		background_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -1087,7 +1087,7 @@ func _apply_royal_home_styling() -> void:
 		top_header.custom_minimum_size = Vector2(1280, 64)
 		top_header.offset_bottom = 64
 		var hs = StyleBoxFlat.new()
-		hs.bg_color = Color(0.04, 0.05, 0.09, 0.82)
+		hs.bg_color = Color(0.035, 0.12, 0.085, 0.92)
 		hs.border_width_bottom = 1
 		hs.border_color = Color(0.20, 0.30, 0.50, 0.40)
 		top_header.add_theme_stylebox_override("panel", hs)
@@ -1101,7 +1101,7 @@ func _apply_royal_home_styling() -> void:
 	var v_badge = get_node_or_null("TopBarUtilities/LeftGroup/VersionBadge") as PanelContainer
 	if v_badge:
 		var vs = StyleBoxFlat.new()
-		vs.bg_color = Color(0.08, 0.10, 0.16, 0.88)
+		vs.bg_color = Color(0.07, 0.18, 0.14, 0.96)
 		vs.border_width_left = 1
 		vs.border_width_top = 1
 		vs.border_width_right = 1
@@ -1120,7 +1120,7 @@ func _apply_royal_home_styling() -> void:
 	var p_badge = get_node_or_null("TopBarUtilities/LeftGroup/PingBadge") as PanelContainer
 	if p_badge:
 		var ps = StyleBoxFlat.new()
-		ps.bg_color = Color(0.08, 0.10, 0.16, 0.88)
+		ps.bg_color = Color(0.07, 0.18, 0.14, 0.96)
 		ps.border_width_left = 1
 		ps.border_width_top = 1
 		ps.border_width_right = 1
@@ -1163,7 +1163,7 @@ func _apply_royal_home_styling() -> void:
 	if center_auth_card:
 		center_auth_card.custom_minimum_size = Vector2(460, 0)
 		var card_s = StyleBoxFlat.new()
-		card_s.bg_color = Color(0.08, 0.06, 0.11, 0.97)
+		card_s.bg_color = Color(0.055, 0.15, 0.115, 0.97)
 		card_s.border_width_left = 2
 		card_s.border_width_top = 2
 		card_s.border_width_right = 2
@@ -1192,7 +1192,7 @@ func _apply_royal_home_styling() -> void:
 			frame.custom_minimum_size = Vector2(56, 56)
 			frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			var fs = StyleBoxFlat.new()
-			fs.bg_color = Color(0.14, 0.10, 0.18, 0.95)
+			fs.bg_color = Color(0.12, 0.25, 0.18, 0.95)
 			fs.border_width_left = 2
 			fs.border_width_top = 2
 			fs.border_width_right = 2
@@ -1226,7 +1226,7 @@ func _apply_royal_home_styling() -> void:
 	# 7. Tab Track & Highlight
 	if tab_track:
 		var ts = StyleBoxFlat.new()
-		ts.bg_color = Color(0.05, 0.04, 0.08, 0.95)
+		ts.bg_color = Color(0.035, 0.12, 0.085, 0.95)
 		ts.border_width_left = 1
 		ts.border_width_top = 1
 		ts.border_width_right = 1
@@ -1310,7 +1310,7 @@ func _apply_royal_home_styling() -> void:
 	# 10. Modals Styling (Notice Modal & Dev Tester Drawer & Forgot Pass Modal)
 	if notice_modal:
 		var nms = StyleBoxFlat.new()
-		nms.bg_color = Color(0.08, 0.06, 0.11, 0.98)
+		nms.bg_color = Color(0.055, 0.15, 0.115, 0.98)
 		nms.border_width_left = 2
 		nms.border_width_top = 2
 		nms.border_width_right = 2
@@ -1338,7 +1338,7 @@ func _apply_royal_home_styling() -> void:
 
 	if is_instance_valid(forgot_pass_modal):
 		var fms = StyleBoxFlat.new()
-		fms.bg_color = Color(0.08, 0.06, 0.11, 0.98)
+		fms.bg_color = Color(0.055, 0.15, 0.115, 0.98)
 		fms.border_width_left = 2
 		fms.border_width_top = 2
 		fms.border_width_right = 2
@@ -1385,7 +1385,7 @@ func _apply_royal_home_styling() -> void:
 
 	if dev_tester_drawer:
 		var dds = StyleBoxFlat.new()
-		dds.bg_color = Color(0.08, 0.06, 0.11, 0.98)
+		dds.bg_color = Color(0.055, 0.15, 0.115, 0.98)
 		dds.border_width_left = 2
 		dds.border_width_top = 2
 		dds.border_width_right = 2

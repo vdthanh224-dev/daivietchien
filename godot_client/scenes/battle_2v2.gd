@@ -15487,7 +15487,7 @@ func _show_campaign_battle_result(state: Dictionary) -> void:
 	var overlay := ColorRect.new()
 	overlay.name = "CampaignBattleResult"
 	overlay.set_anchors_preset(PRESET_FULL_RECT)
-	overlay.color = Color(0.015, 0.035, 0.065, 0.85)
+	overlay.color = Color(0.015, 0.06, 0.035, 0.85)
 	overlay.z_index = 500
 	add_child(overlay)
 	var center := CenterContainer.new()
@@ -15496,7 +15496,7 @@ func _show_campaign_battle_result(state: Dictionary) -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(minf(420, size.x - 28), 200)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.09, 0.14)
+	style.bg_color = Color(0.07, 0.18, 0.14)
 	style.border_color = Color(0.92, 0.75, 0.38) if won else Color(0.84, 0.36, 0.36)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
@@ -15512,23 +15512,27 @@ func _show_campaign_battle_result(state: Dictionary) -> void:
 	title.add_theme_font_size_override("font_size", 21)
 	column.add_child(title)
 	var info := Label.new()
-	info.text = "%s · Chọn tướng khác để xếp lại hàng hoặc rút lui." % str(NetworkClient.campaign_state.get("player", {}).get("province", "tỉnh")) if not won else "Đã nhận 3 lá thưởng."
+	var player: Dictionary = NetworkClient.campaign_state.get("player", {})
+	var fallen := player.get("defeat") is Dictionary
+	var capital := "Hà Nội" if str(player.get("side", "trinh")) == "trinh" else "TP. Hồ Chí Minh"
+	info.text = "Đã trở về %s. Hồi phục tướng trước khi hành quân tiếp." % capital if fallen else ("Đã nhận 3 lá thưởng." if won else "Giao chiến đã kết thúc.")
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
 	var continue_button := Button.new()
-	var player: Dictionary = NetworkClient.campaign_state.get("player", {})
-	var can_continue := player.get("assault") is Dictionary or player.get("defeat") is Dictionary
-	continue_button.text = "CHỌN TƯỚNG" if can_continue else "VỀ BẢN ĐỒ"
+	var can_continue := player.get("assault") is Dictionary and not fallen
+	continue_button.text = "DƯỠNG QUÂN" if fallen else ("CHỌN TƯỚNG" if can_continue else "VỀ BẢN ĐỒ")
 	continue_button.custom_minimum_size.y = 44
 	continue_button.pressed.connect(func():
 		NetworkClient.campaign_mode = false
 		NetworkClient.room_id = ""
-		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue else "res://scenes/north_map.tscn")
+		if fallen: NetworkClient.campaign_role = "manage"
+		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue or fallen else "res://scenes/north_map.tscn")
 	)
 	column.add_child(continue_button)
 	var map_button := Button.new()
-	map_button.text = "VỀ BẢN ĐỒ"
+	map_button.text = "VỀ THỦ ĐÔ" if fallen else "VỀ BẢN ĐỒ"
+	map_button.custom_minimum_size.y = 44
 	map_button.pressed.connect(_on_return_home_clicked)
 	column.add_child(map_button)
 	if can_continue:

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import geography from "./map_geography.json" with {type:"json"};
-import {campaignAction,arenaKey,insertDefender,chainProbability,campaignHeroHealth,canOccupy,refreshGarrison,playerId} from "./campaign_store.js";
+import {campaignAction,travelSeconds,arenaKey,insertDefender,chainProbability,campaignHeroHealth,canOccupy,refreshGarrison,playerId} from "./campaign_store.js";
 import {hydrateGameState,tickGameState,initGame,applyCampaignFatigue,sanitizeGameStateForClient} from "./functions/game-engine/src/gameEngine.js";
 import {createCard} from "./functions/game-engine/src/deck.js";
 export const json=value=>JSON.parse(JSON.stringify(value));
@@ -22,7 +22,12 @@ export function finishArena(rows,province,winner){
 if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  let now=1000000;const realNow=Date.now;Date.now=()=>now;
  try{
- const f=fixture(),{rows,db}=f;const run=(id,input,random=()=>.99)=>campaignAction(db,user(id),input,now,random);
+ const f=fixture(),{rows,db}=f;const run=async(id,input,random=()=>.99)=>{
+   const r=await campaignAction(db,user(id),input,now,random);
+   if(input.action==="campaign_join")rows.get("guilds/"+await playerId(id)).foodKg=100000;
+   return r;
+ };
+ const returnToFront=async id=>{const trip=await run(id,{action:"campaign_move",target});now=trip.player.travel.arriveAt;await run(id,{action:"campaign_view"});};
  const names=Object.keys(geography.centers);assert.equal(names.length,63);
  for(const name of names)for(const n of geography.neighbors[name])assert(geography.neighbors[n].includes(name));
  let reply=await run("a",{action:"campaign_view"});assert(names.every(n=>reply.provinces[n].soldiers===15));
@@ -64,9 +69,10 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  const rewardHand=reply.battleState.players[0].handCount;
  assert.equal((await run("a",{action:"campaign_view"})).battleState.players[0].handCount,rewardHand,"Reload duplicated the reward");
  reply=await run("c",{action:"campaign_view"});assert(reply.needsHero);assert.equal(reply.player.defeat.role,"attack");assert.equal(reply.seat,0);
+ assert.equal(reply.player.province,"Hà Nội");await returnToFront("c");
  reply=await run("c",{action:"campaign_begin",heroId:1});assert(!reply.needsHero);assert.equal(reply.seat,0);assert.deepEqual(reply.attackQueue.map(e=>e.userId),["a","c"]);
  await assert.rejects(run("a",{action:"campaign_act",battleAction:"END_TURN",roomId:originalRoom,expectedVersion:reply.battleState.version}),/Đối thủ đã thay đổi/);
- finishArena(rows,target,2);reply=await run("a",{action:"campaign_view"});assert(reply.needsHero);assert.equal(reply.attackQueue[0].userId,"c");
+ finishArena(rows,target,2);reply=await run("a",{action:"campaign_view"});assert(reply.needsHero);assert.equal(reply.player.province,"Hà Nội");assert.equal(rows.get("guilds/"+arenaKey(target)).attackers[0].uid,"c");
  const a=rows.get(aKey);assert.equal(a.heroes[1].hp,0);a.foodKg=1000;
  const heal={action:"campaign_heal",heroId:1,amount:1,requestId:"once_heal_1"};
  const results=await Promise.allSettled([run("a",heal),run("a",heal)]);assert.equal(results.filter(r=>r.status==="fulfilled").length,1);assert.equal(rows.get(aKey).foodKg,900);
@@ -120,7 +126,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
    let moved=await run(defender,{action:"campaign_move",target});now=moved.player.travel.arriveAt;await run(defender,{action:"campaign_view"});
    await run(defender,{action:"campaign_begin",heroId:3});
  }
- reply=await run("a",{action:"campaign_begin",heroId:47});
+ await returnToFront("a");reply=await run("a",{action:"campaign_begin",heroId:47});
  assert.deepEqual(reply.defenseQueue.slice(0,6).map(e=>e.userId||e.number),[2,3,4,"b","d",5]);
  assert.equal(reply.attackQueue[0].userId,"a");
  await run("b",{action:"campaign_begin",heroId:47});
@@ -134,8 +140,8 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  finishArena(rows,target,2);reply=await run("b",{action:"campaign_view"});assert.equal(reply.defenseQueue[1].kills,1);
  assert.deepEqual(reply.defenseQueue.slice(0,3).map(e=>e.userId||e.number),["d","b",5]);
  await run("d",{action:"campaign_retreat"});
- // Losing defenders choose a replacement, behind waiting humans but ahead of soldiers.
- const replacement=fixture();const rr=(id,input)=>campaignAction(replacement.db,user(id),input,now,()=>.99);
+ // Defeated defenders return to their capital, then march back into the normal fourth slot.
+ const replacement=fixture();const rr=async(id,input)=>{const r=await campaignAction(replacement.db,user(id),input,now,()=>.99);if(input.action==="campaign_join")replacement.rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  for(const [id,side] of [["ra","trinh"],["rd","nguyen"],["re","nguyen"],["rf","nguyen"]])await rr(id,{action:"campaign_join",side});
  replacement.rows.get("guilds/campaign_world").owners[target]="nguyen";
  for(const id of ["ra","rd","re","rf"]) {
@@ -144,9 +150,11 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  }
  for(let i=0;i<4;i++){finishArena(replacement.rows,target,1);await rr("ra",{action:"campaign_view"});}
  let lost=await rr("rd",{action:"campaign_view"});assert(lost.needsHero);assert.equal(lost.player.defeat.role,"defend");
- const activeRoom=lost.battleState.roomId;
+ assert.equal(lost.player.province,"TP. Hồ Chí Minh");assert.equal(lost.player.heroes[47].hp,0);
+ const activeRoom=replacement.rows.get("guilds/"+arenaKey(target)).state.roomId;
+ let back=await rr("rd",{action:"campaign_move",target});now=back.player.travel.arriveAt;await rr("rd",{action:"campaign_view"});
  lost=await rr("rd",{action:"campaign_begin",heroId:1});assert(!lost.needsHero);assert.equal(lost.seat,0);assert.equal(lost.battleState.roomId,activeRoom);
- assert.deepEqual(lost.defenseQueue.slice(0,4).map(e=>e.userId||e.number),["re","rf","rd",4]);
+ assert.deepEqual(lost.defenseQueue.slice(0,4).map(e=>e.userId||e.number),["re","rf",4,"rd"]);
  finishArena(replacement.rows,target,2);lost=await rr("re",{action:"campaign_view"});
  assert.deepEqual(lost.defenseQueue.slice(0,4).map(e=>e.userId||e.number),["rf","rd","re",4]);
  await rr("ra",{action:"campaign_retreat"});assert(!(await rr("ra",{action:"campaign_view"})).needsHero);
@@ -191,7 +199,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert(migrated.rows.get("guilds/"+arenaKey(target)).state.actionSeq>=1900);
  assert.equal(mr.seat,0);assert.equal(mr.attackQueue.length,2);
  // Last soldier capture transfers allies to defense against the opposing queue.
- const captured=fixture();const cr=(id,input)=>campaignAction(captured.db,user(id),input,now,()=>.99);
+ const captured=fixture();const cr=async(id,input)=>{const r=await campaignAction(captured.db,user(id),input,now,()=>.99);if(input.action==="campaign_join")captured.rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  for(const [id,side] of [["red","trinh"],["ally","trinh"],["blue","nguyen"]])await cr(id,{action:"campaign_join",side});
  const cw=captured.rows.get("guilds/campaign_world");cw.garrisons[target].soldiers=[{number:8,elite:false}];cw.garrisons[target].lastRegenAt=now+86400000;
  cw.owners[geography.neighbors[target][0]]="nguyen";
@@ -217,6 +225,64 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  cap=await cr("red",{action:"campaign_view"});assert(names.every(n=>cap.provinces[n].soldiers===15));assert.equal(cap.player.side,"");
  await cr("red",{action:"campaign_join",side:"trinh"});cap=await cr("blue",{action:"campaign_join",side:"nguyen"});
  assert.equal(cap.bonus,0);assert.deepEqual(captured.rows.get("guild_members/blue"),walletBefore);
+ // Supplies are authoritative, claimable once, and atomic with the wallet.
+ const supplies=fixture(),sr=(id,input)=>campaignAction(supplies.db,user(id),input,now,()=>.99);
+ await assert.rejects(sr("new",{action:"campaign_claim_starter"}),/chọn phe/);
+ let fresh=await sr("new",{action:"campaign_join",side:"trinh"});
+ assert.equal(fresh.player.starterGiftClaimed,false);assert.equal(fresh.player.foodKg,0);
+ const np="guilds/"+await playerId("new");
+ supplies.rows.set("guild_members/new",{silver:7,shards:{1:9},bossPoints:13});
+ const claims=await Promise.all([sr("new",{action:"campaign_claim_starter",activeBattle:true}),sr("new",{action:"campaign_claim_starter"})]);
+ assert.equal(claims.filter(r=>r.starterGranted).length,1);
+ assert.equal(supplies.rows.get(np).foodKg,500);assert.equal(supplies.rows.get("guild_members/new").silver,10007);
+ assert.deepEqual(supplies.rows.get("guild_members/new").shards,{1:9});assert.equal(supplies.rows.get("guild_members/new").bossPoints,13);
+ assert.equal((await sr("new",{action:"campaign_view"})).player.starterGiftClaimed,true);
+ fresh=await sr("blue",{action:"campaign_join",side:"nguyen"});assert.equal(fresh.wallet.silver,3000);
+ fresh=await sr("blue",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,13000);assert.equal(fresh.player.foodKg,500);
+ await sr("rollback",{action:"campaign_join",side:"trinh"});const rp=await playerId("rollback");
+ const beforeRollback=json([...supplies.rows]);
+ const failing={transaction:work=>supplies.db.transaction(tx=>work({...tx,put:async(c,id,value)=>{
+   if(c==="guilds"&&id===rp)throw Error("player write failed");return tx.put(c,id,value);
+ }}))};
+ await assert.rejects(campaignAction(failing,user("rollback"),{action:"campaign_claim_starter"},now),/player write failed/);
+ assert.deepEqual([...supplies.rows],beforeRollback,"Partial gift survived a failed player save");
+ await sr("builder",{action:"campaign_join",side:"nguyen"});
+ supplies.rows.set("guild_members/builder",{silver:-5000,shards:{},bossPoints:0});
+ fresh=await sr("builder",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,5000);
+ assert.equal(fresh.player.foodKg,500);
+ // The fee is based on fixed map coordinates, regardless of client-supplied cost.
+ const fee=travelSeconds("Hà Nội",target),balance=supplies.rows.get(np).foodKg;
+ supplies.rows.get(np).foodKg=fee-1;
+ const beforeRejected=json([...supplies.rows]);
+ await assert.rejects(sr("new",{action:"campaign_move",target,foodCost:0}),/Không đủ lương thảo/);
+ assert.deepEqual([...supplies.rows],beforeRejected);
+ supplies.rows.get(np).foodKg=balance;
+ fresh=await sr("new",{action:"campaign_move",target,foodCost:0});
+ assert.equal(fresh.player.foodKg,balance-fee);assert.equal(fresh.player.travel.foodCost,fee);
+ assert.equal(fresh.player.travel.arriveAt-fresh.player.travel.departAt,fee*1000);
+ await assert.rejects(sr("new",{action:"campaign_move",target}),/hoàn tất/);
+ assert.equal(supplies.rows.get(np).foodKg,balance-fee);
+ now=fresh.player.travel.arriveAt;await sr("new",{action:"campaign_view"});
+ await sr("new",{action:"campaign_begin",heroId:47});finishArena(supplies.rows,target,2);
+ fresh=await sr("new",{action:"campaign_view"});
+ assert.equal(fresh.player.province,"Hà Nội");assert.equal(fresh.player.heroes[47].hp,0);
+ assert.equal(fresh.player.travel,null);assert.equal(fresh.player.assault,null);assert.equal(fresh.player.queueProvince,null);
+ assert.equal(fresh.player.foodKg,balance-fee);assert(fresh.needsHero);
+ assert.equal(fresh.provinces[target].players,0);assert.equal(fresh.provinces["Hà Nội"].players,2);
+ const writesBefore=supplies.writes;await sr("new",{action:"campaign_view"});
+ assert.equal(supplies.writes,writesBefore,"Idle defeated player rewrote world/player state");
+ fresh=await sr("new",{action:"campaign_watch",province:target});assert(!fresh.needsHero);
+ assert.equal(fresh.player.province,"Hà Nội");assert.equal(fresh.player.heroes[47].hp,0);
+ supplies.rows.get("guilds/campaign_world").owners[target]="trinh";
+ fresh=await sr("new",{action:"campaign_move",target});assert.equal(fresh.player.foodKg,balance-fee*2);
+ assert.equal(fresh.player.travel.occupation,false);assert.equal(fresh.player.defeat,undefined);
+ // A map reset preserves the one-time gift marker and wallet.
+ delete supplies.rows.get("guilds/campaign_world").resetVersion;delete supplies.rows.get(np).resetVersion;
+ fresh=await sr("new",{action:"campaign_view"});assert.equal(fresh.player.starterGiftClaimed,true);
+ await sr("new",{action:"campaign_join",side:"trinh"});
+ fresh=await sr("new",{action:"campaign_claim_starter"});assert.equal(fresh.starterGranted,false);
+ assert.equal(supplies.rows.get("guild_members/new").silver,10007);
+ console.log("PASS campaign starter gift, concurrent claims, rollback, exact movement fees and capital return");
  console.log("PASS campaign shared queues, hidden hands, two-hop reach, chaining, migration, capture, healing, regeneration and fatigue");
  } finally{Date.now=realNow;}
 }

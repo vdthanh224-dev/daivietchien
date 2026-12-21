@@ -47,6 +47,10 @@ var faction_hint: Label
 var retry_button: Button
 var trinh_button: Button
 var nguyen_button: Button
+var gift_overlay: ColorRect
+var gift_panel: PanelContainer
+var gift_claim: Button
+var gift_status: Label
 var campaign: Dictionary = {"provinces": {"Hà Nội": {"owner": "trinh"}, "TP. Hồ Chí Minh": {"owner": "nguyen"}}}
 var _server_time_ms := 0
 var _server_tick_ms := 0
@@ -356,7 +360,74 @@ func _build_ui() -> void:
     trinh_button.disabled = true
     nguyen_button.disabled = true
     retry_button.visible = false
+    _build_starter_gift()
     _update_overview()
+
+func _build_starter_gift() -> void:
+    gift_overlay = ColorRect.new()
+    gift_overlay.name = "StarterGift"
+    gift_overlay.color = Color(0.015, 0.045, 0.035, 0.9)
+    gift_overlay.set_anchors_preset(PRESET_FULL_RECT)
+    gift_overlay.hide()
+    add_child(gift_overlay)
+    var center := CenterContainer.new()
+    center.set_anchors_preset(PRESET_FULL_RECT)
+    gift_overlay.add_child(center)
+    gift_panel = PanelContainer.new()
+    gift_panel.custom_minimum_size.x = 380
+    gift_panel.add_theme_stylebox_override("panel", _panel_style())
+    center.add_child(gift_panel)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 14)
+    gift_panel.add_child(column)
+    var title := _label("QUÀ TÂN THỦ", 25, GOLD)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(title)
+    var hint := _label("Lương thảo đã sẵn. Khởi hành dựng nghiệp!", 14, Color("#c5d6b9"))
+    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(hint)
+    var rewards := HBoxContainer.new()
+    rewards.alignment = BoxContainer.ALIGNMENT_CENTER
+    rewards.add_theme_constant_override("separation", 30)
+    column.add_child(rewards)
+    for reward in [[preload("res://assets/ui/estate_rice.svg"), "500 kg", "Lúa"], [preload("res://assets/ui/icon_gold.png"), "10.000", "Bạc"]]:
+        var stack := VBoxContainer.new()
+        stack.size_flags_horizontal = SIZE_EXPAND_FILL
+        rewards.add_child(stack)
+        var icon := TextureRect.new()
+        icon.texture = reward[0]
+        icon.custom_minimum_size = Vector2(64, 64)
+        icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        stack.add_child(icon)
+        for value in [reward[1], reward[2]]:
+            var label := _label(value, 20 if value == reward[1] else 14, GOLD)
+            label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            stack.add_child(label)
+    gift_status = _label("Nhận một lần cho mỗi tài khoản.", 13, Color("#b5c8af"))
+    gift_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    gift_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(gift_status)
+    gift_claim = _button("NHẬN QUÀ", "ClaimStarterGift")
+    _accent(gift_claim, GOLD)
+    gift_claim.pressed.connect(_claim_starter_gift)
+    column.add_child(gift_claim)
+
+func _claim_starter_gift() -> void:
+    if _campaign_busy: return
+    _campaign_busy = true
+    gift_claim.disabled = true
+    var reply: Dictionary = await AuthManager.expedition_action({"action":"campaign_claim_starter"})
+    if not is_inside_tree(): return
+    _campaign_busy = false
+    gift_claim.disabled = false
+    if reply.has("error"):
+        gift_status.text = str(reply.error)
+        return
+    _apply_campaign(reply)
+    status_label.text = "Đã nhận 500 kg lúa và 10.000 Bạc."
+    AudioManager.play_exp_tick(1.1, -4)
 
 func _draw_map() -> void:
     var states: Dictionary = campaign.get("provinces", {})
@@ -419,6 +490,7 @@ func _layout() -> void:
     detail.offset_top = detail_top
     detail.offset_bottom = detail_top + maxf(116, detail_height)
     faction_panel.custom_minimum_size.x = minf(460, maxf(0, size.x - 24))
+    gift_panel.custom_minimum_size.x = minf(380, maxf(0, size.x - 24))
     faction_panel.get_node("Choices").get_child(0).add_theme_font_size_override("font_size", 16 if size.x < 400 else 20)
     _apply_transform()
 
@@ -434,7 +506,7 @@ func _fit_map() -> void:
 
 func _input(event: InputEvent) -> void:
     var target: ScrollContainer
-    if not faction_overlay.visible and detail.visible and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
+    if not faction_overlay.visible and not gift_overlay.visible and detail.visible and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
         if detail_scroll.get_global_rect().has_point(event.position):
             target = detail_scroll
     if _detail_gesture.update(event, target):
@@ -656,6 +728,7 @@ func _apply_campaign(result: Dictionary) -> void:
     var player: Dictionary = result.get("player", {})
     var side := str(player.get("side", ""))
     faction_overlay.visible = side.is_empty()
+    gift_overlay.visible = not side.is_empty() and not bool(player.get("starterGiftClaimed", false))
     trinh_button.disabled = not side.is_empty()
     nguyen_button.disabled = not side.is_empty()
     retry_button.visible = false
@@ -697,8 +770,8 @@ func _update_detail() -> void:
     defend_button.hide()
     assault_button.visible = assault is Dictionary or player.get("defeat") is Dictionary or not str(player.get("queueProvince", "")).is_empty()
     detail.visible = detail.visible or assault_button.visible
-    assault_button.text = "CHỌN TƯỚNG" if player.get("defeat") is Dictionary else "VÀO GIAO CHIẾN"
-    retreat_button.visible = assault_button.visible
+    assault_button.text = "DƯỠNG QUÂN" if player.get("defeat") is Dictionary else "VÀO GIAO CHIẾN"
+    retreat_button.visible = assault is Dictionary or not str(player.get("queueProvince", "")).is_empty()
     if trip is Dictionary:
         status_label.text = "Đang hành quân đến %s · còn %s" % [str(trip.get("target", "")), _format_time(maxi(0, ceili((int(trip.get("arriveAt", 0)) - _campaign_now()) / 1000.0)))]
     else:
@@ -727,16 +800,25 @@ func _update_detail() -> void:
         status_label.text += " · Đã xếp hàng giao chiến"
     defend_button.visible = not side.is_empty() and owner == side and name == str(player.get("province", "")) and not (trip is Dictionary) and not (assault is Dictionary) and str(player.get("queueProvince", "")).is_empty()
     action_button.visible = false
+    action_button.disabled = _campaign_busy
     if side.is_empty() or trip is Dictionary or assault is Dictionary or name == str(player.get("province", "")):
         return
+    var seconds := maxi(1, ceili(_province_center(str(player.get("province", ""))).distance_to(_province_center(name)) / 2.0))
+    action_button.icon = preload("res://assets/ui/estate_rice.svg")
+    action_button.expand_icon = true
+    action_button.add_theme_constant_override("icon_max_width", 22)
     if owner == side:
-        action_button.text = "ĐIỀU BINH"
+        action_button.text = "ĐIỀU BINH · %d kg" % seconds
         action_button.visible = true
     else:
         if _can_attack(name, side, states):
-            var seconds := maxi(1, ceili(_province_center(str(player.get("province", ""))).distance_to(_province_center(name)) / 2.0))
-            action_button.text = "CHIẾM ĐÓNG (%s)" % _format_time(seconds)
+            action_button.text = "CHIẾM ĐÓNG · %d kg" % seconds
             action_button.visible = true
+    if action_button.visible:
+        status_label.text += "\n◷ %s · %d kg lúa" % [_format_time(seconds), seconds]
+        if int(player.get("foodKg", 0)) < seconds:
+            action_button.disabled = true
+            status_label.text += " · Thiếu lúa"
 
 func _can_attack(target: String, side: String, states: Dictionary) -> bool:
     for neighbor in states.get(target, {}).get("neighbors", []):
@@ -800,7 +882,7 @@ func _open_assault() -> void:
         return
     get_node("/root/NetworkClient").campaign_state = campaign
     get_node("/root/NetworkClient").campaign_mode = false
-    get_node("/root/NetworkClient").campaign_role = str(player.get("defeat", {}).get("role", "attack")) if player.get("defeat") is Dictionary else "attack"
+    get_node("/root/NetworkClient").campaign_role = "manage" if player.get("defeat") is Dictionary else "attack"
     get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
 
 func _retreat() -> void:
@@ -847,11 +929,11 @@ func _button(value: String, node_name: String) -> Button:
     button.add_theme_color_override("font_color", Color("#f7ebd1"))
     button.add_theme_stylebox_override("normal", _panel_style())
     var hover := _panel_style()
-    hover.bg_color = Color("#315258")
+    hover.bg_color = Color("#31583e")
     hover.border_color = Color("#f2d99d")
     button.add_theme_stylebox_override("hover", hover)
     var pressed := _panel_style()
-    pressed.bg_color = Color("#0f252a")
+    pressed.bg_color = Color("#10281f")
     button.add_theme_stylebox_override("pressed", pressed)
     return button
 
@@ -897,7 +979,7 @@ func _update_overview() -> void:
 
 func _panel_style() -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
-    style.bg_color = Color(0.065, 0.15, 0.17, 0.97)
+    style.bg_color = Color(0.075, 0.18, 0.14, 0.97)
     style.border_color = Color("#ae935f")
     style.set_border_width_all(1)
     style.set_corner_radius_all(12)

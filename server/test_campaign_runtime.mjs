@@ -7,7 +7,7 @@ import {createCard} from "./functions/game-engine/src/deck.js";
 const f=fixture(),{db,rows}=f;let now=1000000;const actualNow=Date.now;Date.now=()=>now;
 try{
  const errors=[];let runtime=createCampaignRuntime(db,{clock:()=>now,onError:(...e)=>errors.push(e)});
- const run=(id,input)=>runtime.action(user(id),input);
+ const run=async(id,input)=>{const r=await runtime.action(user(id),input);if(input.action==="campaign_join")rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  let r=await run("a",{action:"campaign_join",side:"trinh"});
  const target=r.provinces["Hà Nội"].neighbors[0];
  r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;await run("a",{action:"campaign_view"});
@@ -84,7 +84,7 @@ try{
  // Cao Lo avoids unrelated random skill prompts in these takeover fixtures.
  // Unwatched matches keep taking paced AI steps in RAM, then return control immediately.
  const offline=fixture();let background=createCampaignRuntime(offline.db,{clock:()=>now,onError:(...e)=>errors.push(e)});
- const br=(id,input)=>background.action(user(id),input);
+ const br=async(id,input)=>{const r=await background.action(user(id),input);if(input.action==="campaign_join")offline.rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  let off=await br("away",{action:"campaign_join",side:"trinh"});
  assert.equal((await br("away",{action:"campaign_view"})).player.side,"trinh");
  const offlineTarget=off.provinces["Hà Nội"].neighbors[0],offlineKey="guilds/"+arenaKey(offlineTarget);
@@ -140,6 +140,7 @@ try{
  await background.flush();
  const reaction=hydrateGameState(offline.rows.get(offlineKey).state);
  reaction.phase="PLAY";reaction.turnSeat=2;reaction.waitingTargetSeat=0;reaction.slashesUsedThisTurn=0;
+ reaction.players[0].equipments=[];reaction.players[1].equipments=[];
  reaction.timerStartAt=now;reaction.players[0].hand=[createCard("offline-dodge","Đỡ","Heart",2,0,3,"")];
  reaction.players[1].hand=[createCard("offline-slash","Trảm","Heart",2,0,0,"")];
  assert(!handlePlayCard(reaction,2,"offline-slash",1)?.error);assert.equal(reaction.phase,"AWAIT_SLASH_DEFENSE");

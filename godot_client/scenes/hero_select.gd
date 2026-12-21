@@ -12,8 +12,8 @@ const DynastyRoleInfo = preload("res://scripts/dynasty_roles.gd")
 # Palette Màu Hoàng Triều
 const COLOR_GOLD_PRIMARY = Color(0.85, 0.70, 0.25, 1.0)
 const COLOR_GOLD_ACCENT  = Color(1.00, 0.88, 0.40, 1.0)
-const COLOR_BG_DARK      = Color(0.04, 0.07, 0.12, 1.0)
-const COLOR_PANEL_BG     = Color(0.06, 0.10, 0.18, 0.95)
+const COLOR_BG_DARK      = Color(0.035, 0.11, 0.08, 1.0)
+const COLOR_PANEL_BG     = Color(0.07, 0.18, 0.14, 0.97)
 const COLOR_DRAGON_CYAN  = Color(0.35, 0.78, 1.00, 1.0)
 const COLOR_PHOENIX_RED  = Color(1.00, 0.38, 0.45, 1.0)
 const COLOR_TEXT_MUTED   = Color(0.65, 0.72, 0.82, 1.0)
@@ -671,7 +671,7 @@ func _build_header() -> void:
 	header.set_anchors_preset(PRESET_TOP_WIDE)
 	header.offset_bottom = 44
 	var h_style = StyleBoxFlat.new()
-	h_style.bg_color = Color(0.03, 0.05, 0.10, 0.98)
+	h_style.bg_color = Color(0.035, 0.12, 0.085, 0.98)
 	h_style.border_width_bottom = 1
 	h_style.border_color = Color(0.85, 0.70, 0.25, 0.6)
 	header.add_theme_stylebox_override("panel", h_style)
@@ -728,7 +728,7 @@ func _build_header() -> void:
 	var timer_box = PanelContainer.new()
 	timer_box.custom_minimum_size = Vector2(96, 28)
 	var tb_style = StyleBoxFlat.new()
-	tb_style.bg_color = Color(0.08, 0.12, 0.22, 0.95)
+	tb_style.bg_color = Color(0.10, 0.24, 0.17, 0.95)
 	tb_style.border_width_left = 1
 	tb_style.border_width_top = 1
 	tb_style.border_width_right = 1
@@ -782,7 +782,7 @@ func _build_left_slots_column() -> Control:
 		slot_panel.custom_minimum_size = Vector2(0, 96 if draft_slots.size() <= 4 else 72)
 
 		var sp_style = StyleBoxFlat.new()
-		sp_style.bg_color = Color(0.06, 0.09, 0.16, 0.95)
+		sp_style.bg_color = Color(0.06, 0.17, 0.12, 0.95)
 		sp_style.border_width_left = 2
 		sp_style.border_width_top = 2
 		sp_style.border_width_right = 2
@@ -953,7 +953,7 @@ func _build_center_grid_column() -> Control:
 		var f_str: String = fac_name
 		var _apply_pill_style := func(b: Button, active: bool) -> void:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.18, 0.34, 0.52, 0.96) if active else Color(0.08, 0.11, 0.18, 0.88)
+			sb.bg_color = Color(0.18, 0.34, 0.52, 0.96) if active else Color(0.07, 0.19, 0.14, 0.96)
 			sb.border_color = COLOR_GOLD_ACCENT if active else Color(0.32, 0.42, 0.58, 0.65)
 			sb.set_border_width_all(1)
 			sb.set_corner_radius_all(6)
@@ -1028,7 +1028,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 
 	# Base Panel Style
 	var base_style = StyleBoxFlat.new()
-	base_style.bg_color = Color(0.06, 0.09, 0.16, 0.98)
+	base_style.bg_color = Color(0.06, 0.17, 0.12, 0.98)
 	base_style.border_width_left = 1
 	base_style.border_width_top = 1
 	base_style.border_width_right = 1
@@ -1196,7 +1196,7 @@ func _create_hero_grid_card(hero: Dictionary) -> Control:
 	var skill_bar = PanelContainer.new()
 	skill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb_s = StyleBoxFlat.new()
-	sb_s.bg_color = Color(0.08, 0.14, 0.24, 0.95)
+	sb_s.bg_color = Color(0.08, 0.22, 0.15, 0.95)
 	sb_s.corner_radius_top_left = 3
 	sb_s.corner_radius_top_right = 3
 	sb_s.corner_radius_bottom_right = 3
@@ -1285,7 +1285,7 @@ func _build_right_inspect_column() -> Control:
 	av_frame.custom_minimum_size = Vector2(96, 124)
 	av_frame.clip_contents = true
 	var af_s = StyleBoxFlat.new()
-	af_s.bg_color = Color(0.02, 0.04, 0.08, 0.9)
+	af_s.bg_color = Color(0.02, 0.10, 0.07, 0.96)
 	af_s.border_width_left = 2
 	af_s.border_width_top = 2
 	af_s.border_width_right = 2
@@ -1322,7 +1322,7 @@ func _build_right_inspect_column() -> Control:
 	var skill_panel = PanelContainer.new()
 	skill_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	var sp_s = StyleBoxFlat.new()
-	sp_s.bg_color = Color(0.03, 0.06, 0.12, 0.95)
+	sp_s.bg_color = Color(0.035, 0.13, 0.09, 0.95)
 	sp_s.border_width_left = 1
 	sp_s.border_width_top = 1
 	sp_s.border_width_right = 1
@@ -1383,7 +1383,7 @@ func _build_right_inspect_column() -> Control:
 	details_toggle.focus_mode = Control.FOCUS_NONE
 	details_toggle.add_theme_font_size_override("font_size", 11)
 	var dt_sb := StyleBoxFlat.new()
-	dt_sb.bg_color = Color(0.08, 0.12, 0.20, 0.90)
+	dt_sb.bg_color = Color(0.08, 0.21, 0.15, 0.96)
 	dt_sb.border_color = Color(0.55, 0.65, 0.80, 0.45)
 	dt_sb.set_border_width_all(1)
 	dt_sb.set_corner_radius_all(5)
@@ -1565,7 +1565,7 @@ func _show_no_server_modal(message: String = "", title_text := "⚠️ KHÔNG T�
 	var panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(480, 240)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.10, 0.16, 0.98)
+	style.bg_color = Color(0.07, 0.18, 0.14, 0.98)
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
@@ -2582,7 +2582,7 @@ func _show_battle_launch_dialog() -> void:
 	panel.custom_minimum_size = Vector2(560, 360)
 	panel.set_anchors_preset(PRESET_CENTER)
 	var p_style = StyleBoxFlat.new()
-	p_style.bg_color = Color(0.08, 0.12, 0.22, 0.98)
+	p_style.bg_color = Color(0.08, 0.22, 0.15, 0.98)
 	p_style.border_width_left = 2
 	p_style.border_width_top = 2
 	p_style.border_width_right = 2
@@ -2698,7 +2698,7 @@ func _on_exit_pressed() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(430, 190)
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.06, 0.09, 0.16, 0.98)
+	ps.bg_color = Color(0.06, 0.17, 0.12, 0.98)
 	ps.border_color = Color(0.95, 0.42, 0.42, 0.92)
 	ps.set_border_width_all(2)
 	ps.set_corner_radius_all(12)

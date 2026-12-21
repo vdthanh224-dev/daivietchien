@@ -6,6 +6,7 @@ func _initialize() -> void:
     create_timer(45).timeout.connect(func(): quit(1))
 
 func _run() -> void:
+    root.content_scale_size = Vector2i.ZERO
     var map = load("res://scenes/north_map.tscn").instantiate()
     map.auto_refresh = false
     root.add_child(map)
@@ -30,6 +31,7 @@ func _run() -> void:
     assert(map.get_node("ZoomControls/ZoomOut") != null)
     assert(map.get_node("ZoomControls/FitMap") != null)
     assert(map.get_node("ZoomControls/CampaignEstate").text == "DINH THỰ")
+    assert(not map.gift_overlay.visible)
     assert(map.PROVINCE == Color("#777d7d"))
     assert(map.detail.size.y >= 116)
     assert(not map.faction_overlay.visible)
@@ -50,8 +52,23 @@ func _run() -> void:
     if "--capture-map" in OS.get_cmdline_user_args():
         await process_frame
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-chon-phe-1280x720.png")) == OK)
-    map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
+    map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null, "starterGiftClaimed": true, "foodKg": 5000}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
     assert(not map.faction_overlay.visible)
+    map.campaign.player.starterGiftClaimed = false
+    map._apply_campaign(map.campaign.duplicate(true))
+    assert(map.gift_overlay.visible and not map.faction_overlay.visible)
+    assert(map.gift_claim.custom_minimum_size.y >= 44)
+    for gift_size in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(640, 360), Vector2i(1280, 720)]:
+        root.size = gift_size
+        for frame in range(4): await process_frame
+        var gift_rect: Rect2 = map.gift_panel.get_global_rect()
+        assert(Rect2(Vector2.ZERO, Vector2(gift_size)).grow(1).encloses(gift_rect), "Gift panel exceeds screen: %s at %s" % [gift_rect, gift_size])
+        if "--capture-map" in OS.get_cmdline_user_args():
+            assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-gift-%dx%d.png" % [gift_size.x, gift_size.y])) == OK)
+    map.campaign.player.starterGiftClaimed = true
+    map.campaign.provinces = states
+    map._apply_campaign(map.campaign)
+    assert(not map.gift_overlay.visible)
     assert(map.faction_hint.text.contains("Vào phe Trịnh thưởng 3.000 Bạc"))
     assert(map.trinh_button.disabled and map.nguyen_button.disabled)
     assert(map.player_marker.visible)
@@ -67,6 +84,13 @@ func _run() -> void:
     assert(map.province_stats.text.contains("Người chơi đóng quân: 1"))
     map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
     assert(map.action_button.visible and map.action_button.text.begins_with("CHIẾM ĐÓNG"))
+    assert(map.action_button.text.contains("kg") and not map.action_button.disabled)
+    map.campaign.player.foodKg = 0
+    map._update_detail()
+    assert(map.action_button.disabled and map.status_label.text.contains("Thiếu lúa"))
+    map.campaign.player.foodKg = 5000
+    map._update_detail()
+    assert(not map.action_button.disabled)
     map._select_at(map._province_center("TP. Hồ Chí Minh") * map.zoom + map.map_offset)
     assert(map.owner_name.text == "Đất Nguyễn")
     assert(not map.action_button.visible)
@@ -84,7 +108,7 @@ func _run() -> void:
     states["Bắc Ninh"]["owner"] = "trinh"
     map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
     assert(map.owner_name.text == "Đất Trịnh")
-    assert(map.action_button.visible and map.action_button.text == "ĐIỀU BINH")
+    assert(map.action_button.visible and map.action_button.text.begins_with("ĐIỀU BINH"))
     map.campaign["player"]["travel"] = {"origin": "Hà Nội", "target": "Bắc Ninh", "departAt": 1000, "arriveAt": 5000}
     map._server_time_ms = 3000
     map._server_tick_ms = Time.get_ticks_msec()
@@ -195,7 +219,7 @@ func _run() -> void:
         assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/trinh-nguyen-chon-phe-800x450.png")) == OK)
     for phone_size in [Vector2i(320, 568), Vector2i(390, 844)]:
         root.size = phone_size
-        map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
+        map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null, "starterGiftClaimed": true, "foodKg": 5000}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
         map._select_at(map._province_center("Bắc Ninh") * map.zoom + map.map_offset)
         await process_frame
         await process_frame
@@ -229,8 +253,8 @@ func _run() -> void:
             assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-map-%dx%d.png" % [phone_size.x, phone_size.y])) == OK)
     map.campaign.player["defeat"] = {"province":"Hà Nội", "role":"defend"}
     map._update_detail()
-    assert(map.assault_button.visible and map.assault_button.text == "CHỌN TƯỚNG")
-    assert(map.retreat_button.visible and not map.faction_overlay.visible)
+    assert(map.assault_button.visible and map.assault_button.text == "DƯỠNG QUÂN")
+    assert(not map.retreat_button.visible and not map.faction_overlay.visible)
     map.detail.find_child("CloseProvince", true, false).pressed.emit()
     assert(not map.detail.visible and map.selected_index == -1)
     var second_map = load("res://scenes/north_map.tscn").instantiate()

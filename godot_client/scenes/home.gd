@@ -3,9 +3,9 @@ extends Control
 const VietnameseSearch = preload("res://scripts/ui/vietnamese_search.gd")
 
 # Theme Palette: Imperial Dark Lacquer & Royal Gold
-const COLOR_WHITE_BASE = Color(0.11, 0.08, 0.14, 0.90) # Regal Dark Lacquer base
-const COLOR_WHITE_HOVER = Color(0.18, 0.13, 0.22, 0.95)
-const COLOR_WHITE_PRESSED = Color(0.07, 0.05, 0.09, 0.98)
+const COLOR_WHITE_BASE = Color(0.075, 0.18, 0.14, 0.96) # Jade lacquer base
+const COLOR_WHITE_HOVER = Color(0.16, 0.30, 0.21, 0.98)
+const COLOR_WHITE_PRESSED = Color(0.04, 0.12, 0.09, 0.98)
 
 const COLOR_GOLD_PRIMARY = Color(0.92, 0.75, 0.26, 1.0)
 const COLOR_GOLD_ACCENT = Color(1.0, 0.88, 0.38, 1.0)
@@ -205,7 +205,7 @@ func _build_ui() -> void:
 	bg_rect.custom_minimum_size = Vector2(1280, 720)
 	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var bg_tex = load("res://assets/ui/home_background.png")
+	var bg_tex = load("res://assets/ui/estate_landscape.svg")
 	if bg_tex == null:
 		bg_tex = load("res://assets/ui/login_background.png")
 	bg_rect.texture = bg_tex
@@ -216,7 +216,7 @@ func _build_ui() -> void:
 	dark_overlay = ColorRect.new()
 	dark_overlay.name = "DarkOverlay"
 	dark_overlay.set_anchors_preset(PRESET_FULL_RECT)
-	dark_overlay.color = Color(0.02, 0.03, 0.05, 0.22)
+	dark_overlay.color = Color(0.015, 0.06, 0.035, 0.12)
 	dark_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(dark_overlay)
 
@@ -270,7 +270,7 @@ func _build_top_header() -> void:
 	header_panel.offset_bottom = 50
 
 	var header_style = StyleBoxFlat.new()
-	header_style.bg_color = Color(0.04, 0.05, 0.09, 0.75)
+	header_style.bg_color = Color(0.035, 0.12, 0.085, 0.9)
 	header_style.border_width_bottom = 1
 	header_style.border_color = Color(0.2, 0.3, 0.5, 0.3)
 	header_panel.add_theme_stylebox_override("panel", header_style)
@@ -289,7 +289,7 @@ func _build_top_header() -> void:
 	var logo_panel = PanelContainer.new()
 	logo_panel.custom_minimum_size = Vector2(176, 36)
 	var lp_style = StyleBoxFlat.new()
-	lp_style.bg_color = Color("#321d1bec")
+	lp_style.bg_color = Color("#16392ff2")
 	lp_style.border_width_left = 1
 	lp_style.border_width_top = 1
 	lp_style.border_width_right = 1
@@ -321,7 +321,7 @@ func _build_top_header() -> void:
 	# 2. Profile Capsule Pill
 	var profile_btn = Button.new()
 	profile_btn.custom_minimum_size = Vector2(268, 36)
-	_style_glass_action_button(profile_btn, 18, Color(0.25, 0.45, 0.70, 0.75))
+	_style_glass_action_button(profile_btn, 18, Color(0.65, 0.57, 0.32, 0.75))
 	profile_btn.pressed.connect(_on_profile_clicked)
 
 	var p_hbox = HBoxContainer.new()
@@ -338,12 +338,12 @@ func _build_top_header() -> void:
 	var avatar_frame = PanelContainer.new()
 	avatar_frame.custom_minimum_size = Vector2(30, 30)
 	var af_style = StyleBoxFlat.new()
-	af_style.bg_color = Color(0.12, 0.16, 0.24, 1.0)
+	af_style.bg_color = Color(0.08, 0.20, 0.14, 1.0)
 	af_style.border_width_left = 1.5
 	af_style.border_width_top = 1.5
 	af_style.border_width_right = 1.5
 	af_style.border_width_bottom = 1.5
-	af_style.border_color = Color(0.2, 0.85, 1.0, 0.9)
+	af_style.border_color = Color(0.94, 0.78, 0.43, 0.9)
 	af_style.corner_radius_top_left = 15
 	af_style.corner_radius_top_right = 15
 	af_style.corner_radius_bottom_right = 15
@@ -399,13 +399,13 @@ func _build_top_header() -> void:
 	exp_bar.value = 0
 	exp_bar.show_percentage = false
 	var exp_bg = StyleBoxFlat.new()
-	exp_bg.bg_color = Color(0.12, 0.15, 0.22, 1.0)
+	exp_bg.bg_color = Color(0.06, 0.16, 0.12, 1.0)
 	exp_bg.corner_radius_top_left = 3
 	exp_bg.corner_radius_top_right = 3
 	exp_bg.corner_radius_bottom_right = 3
 	exp_bg.corner_radius_bottom_left = 3
 	var exp_fill = StyleBoxFlat.new()
-	exp_fill.bg_color = Color(0.20, 0.82, 0.98, 1.0)
+	exp_fill.bg_color = Color(0.57, 0.73, 0.38, 1.0)
 	exp_fill.corner_radius_top_left = 3
 	exp_fill.corner_radius_top_right = 3
 	exp_fill.corner_radius_bottom_right = 3
@@ -436,7 +436,7 @@ func _build_top_header() -> void:
 	var silver_btn = Button.new()
 	silver_btn.custom_minimum_size = Vector2(108, 34)
 	silver_btn.tooltip_text = "🪙 Bạc: %s" % _format_number(current_silver)
-	_style_glass_action_button(silver_btn, 17, Color(0.3, 0.45, 0.65, 0.7))
+	_style_glass_action_button(silver_btn, 17, Color(0.65, 0.57, 0.32, 0.7))
 	silver_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
 
 	var s_hbox = HBoxContainer.new()
@@ -474,7 +474,7 @@ func _build_top_header() -> void:
 	var gold_btn = Button.new()
 	gold_btn.custom_minimum_size = Vector2(100, 34)
 	gold_btn.tooltip_text = "💎 Kim Cương: %s" % _format_number(current_gold)
-	_style_glass_action_button(gold_btn, 17, Color(0.3, 0.45, 0.65, 0.7))
+	_style_glass_action_button(gold_btn, 17, Color(0.65, 0.57, 0.32, 0.7))
 	gold_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
 
 	var g_hbox = HBoxContainer.new()
@@ -566,7 +566,7 @@ func _make_svg_icon_rect(icon_path: String, icon_size: Vector2) -> TextureRect:
 func _make_neon_left_button(label_text: String, icon_path: String, border_col: Color, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(142, 38)
-	_style_glass_action_button(btn, 11, border_col)
+	_style_glass_action_button(btn, 11, Color(0.76, 0.65, 0.36, border_col.a))
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(PRESET_FULL_RECT)
 	row.offset_left = 10
@@ -657,7 +657,7 @@ func _build_hero_center_stage() -> void:
 	hero_dialogue_bubble.z_index = 12
 	hero_dialogue_bubble.mouse_filter = MOUSE_FILTER_IGNORE
 	var db_sb := StyleBoxFlat.new()
-	db_sb.bg_color = Color(0.06, 0.08, 0.16, 0.94)
+	db_sb.bg_color = Color(0.055, 0.15, 0.115, 0.97)
 	db_sb.border_color = Color(0.20, 0.88, 1.0, 0.92)
 	db_sb.set_border_width_all(2)
 	db_sb.set_corner_radius_all(10)
@@ -803,7 +803,7 @@ func _build_right_action_deck() -> void:
 	battle_card.size = Vector2(324, 122)
 
 	var bc_style = StyleBoxFlat.new()
-	bc_style.bg_color = Color("#592720f4")
+	bc_style.bg_color = Color("#20503df4")
 	bc_style.border_width_left = 2
 	bc_style.border_width_top = 2
 	bc_style.border_width_right = 2
@@ -843,7 +843,7 @@ func _build_right_action_deck() -> void:
 	bc_icon_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bc_icon_wrap.mouse_filter = MOUSE_FILTER_IGNORE
 	var bi_sb := StyleBoxFlat.new()
-	bi_sb.bg_color = Color("#38221bef")
+	bi_sb.bg_color = Color("#15382bef")
 	bi_sb.border_color = Color("#b99357")
 	bi_sb.set_border_width_all(2)
 	bi_sb.set_corner_radius_all(26)
@@ -875,7 +875,7 @@ func _build_right_action_deck() -> void:
 	mode_selector_btn.custom_minimum_size = Vector2(180, 28)
 	mode_selector_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var mode_btn_sb = StyleBoxFlat.new()
-	mode_btn_sb.bg_color = Color("#36241f")
+	mode_btn_sb.bg_color = Color("#1c4032")
 	mode_btn_sb.corner_radius_top_left = 10
 	mode_btn_sb.corner_radius_top_right = 10
 	mode_btn_sb.corner_radius_bottom_right = 10
@@ -886,7 +886,7 @@ func _build_right_action_deck() -> void:
 	mode_btn_sb.border_width_bottom = 1
 	mode_btn_sb.border_color = Color("#b7955d")
 	var mode_btn_hover = mode_btn_sb.duplicate() as StyleBoxFlat
-	mode_btn_hover.bg_color = Color("#6f4131")
+	mode_btn_hover.bg_color = Color("#3e6745")
 	mode_selector_btn.add_theme_stylebox_override("normal", mode_btn_sb)
 	mode_selector_btn.add_theme_stylebox_override("hover", mode_btn_hover)
 	mode_selector_btn.add_theme_stylebox_override("pressed", mode_btn_hover)
@@ -964,7 +964,7 @@ func _build_right_action_deck() -> void:
 		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 		var card_sb = StyleBoxFlat.new()
-		card_sb.bg_color = Color("#292622ef")
+		card_sb.bg_color = Color("#183b2fef")
 		card_sb.border_width_left = 2
 		card_sb.border_width_top = 2
 		card_sb.border_width_right = 2
@@ -1071,7 +1071,7 @@ func _build_right_action_deck() -> void:
 	mode_drawer_panel.visible = false
 	mode_drawer_panel.z_index = 50
 	var md_style = StyleBoxFlat.new()
-	md_style.bg_color = Color("#2e2420fa")
+	md_style.bg_color = Color("#14352bfa")
 	md_style.border_width_left = 2
 	md_style.border_width_top = 2
 	md_style.border_width_right = 2
@@ -1158,7 +1158,7 @@ func _build_15day_event_content() -> Control:
 	var banner = PanelContainer.new()
 	banner.custom_minimum_size = Vector2(0, 96)
 	var b_style = StyleBoxFlat.new()
-	b_style.bg_color = Color(0.12, 0.08, 0.18, 0.95)
+	b_style.bg_color = Color(0.075, 0.19, 0.14, 0.95)
 	b_style.border_width_left = 2
 	b_style.border_width_top = 2
 	b_style.border_width_right = 2
@@ -1229,7 +1229,7 @@ func _build_15day_event_content() -> Control:
 	# 2. Treasure Chest Container (Icon Hộp Phần Thưởng Thu Nhỏ - Bấm Để Mở Xem Chi Tiết)
 	var chest_box = PanelContainer.new()
 	var cb_style = StyleBoxFlat.new()
-	cb_style.bg_color = Color(0.14, 0.09, 0.05, 0.98) # Gỗ lim sơn son thếp vàng
+	cb_style.bg_color = Color(0.07, 0.18, 0.13, 0.98) # Gỗ lim sơn son thếp vàng
 	cb_style.border_width_left = 2
 	cb_style.border_width_top = 2
 	cb_style.border_width_right = 2
@@ -1354,7 +1354,7 @@ func _build_15day_event_content() -> Control:
 			"rank": "🎗️ RƯƠNG TOP 6 - 10 (TIÊN PHONG HÀO KIỆT)",
 			"reward": "1 Vé Quay Tướng",
 			"border": Color(0.75, 0.50, 0.95, 0.85),
-			"bg": Color(0.14, 0.10, 0.18, 0.95)
+			"bg": Color(0.12, 0.25, 0.18, 0.95)
 		}
 	]
 
@@ -1433,7 +1433,7 @@ func _build_15day_event_content() -> Control:
 	# 3. Your Current Rank Status (Theo Bậc và Sao như Bảng Xếp Hạng)
 	var my_status_card = PanelContainer.new()
 	var ms_style = StyleBoxFlat.new()
-	ms_style.bg_color = Color(0.08, 0.12, 0.18, 0.90)
+	ms_style.bg_color = Color(0.07, 0.18, 0.13, 0.96)
 	ms_style.border_width_left = 1
 	ms_style.border_width_top = 1
 	ms_style.border_width_right = 1
@@ -1474,7 +1474,7 @@ func _build_15day_event_content() -> Control:
 	# 4. Top 10 Live Preview (Theo Sao như Bảng Xếp Hạng)
 	var top10_panel = PanelContainer.new()
 	var tp_style = StyleBoxFlat.new()
-	tp_style.bg_color = Color(0.08, 0.06, 0.12, 0.90)
+	tp_style.bg_color = Color(0.055, 0.15, 0.115, 0.96)
 	tp_style.border_width_left = 1
 	tp_style.border_width_top = 1
 	tp_style.border_width_right = 1
@@ -1516,7 +1516,7 @@ func _build_15day_event_content() -> Control:
 	# Table Header Row
 	var th_row = PanelContainer.new()
 	var thr_sb = StyleBoxFlat.new()
-	thr_sb.bg_color = Color(0.12, 0.09, 0.16, 0.95)
+	thr_sb.bg_color = Color(0.075, 0.19, 0.14, 0.95)
 	thr_sb.border_width_bottom = 1
 	thr_sb.border_color = Color(0.40, 0.32, 0.20, 0.8)
 	thr_sb.corner_radius_top_left = 6
@@ -1888,20 +1888,20 @@ func _build_bottom_nav_dock() -> void:
 func _style_round_icon_button(btn: Button, radius: int) -> void:
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.10, 0.12, 0.20, 0.85)
+	normal.bg_color = Color(0.075, 0.20, 0.15, 0.95)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
 	normal.border_width_bottom = 1
-	normal.border_color = Color(0.3, 0.45, 0.65, 0.6)
+	normal.border_color = Color(0.65, 0.57, 0.32, 0.6)
 	normal.corner_radius_top_left = radius
 	normal.corner_radius_top_right = radius
 	normal.corner_radius_bottom_right = radius
 	normal.corner_radius_bottom_left = radius
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.18, 0.22, 0.35, 0.95)
-	hover.border_color = Color(0.2, 0.85, 1.0, 0.9)
+	hover.bg_color = Color(0.16, 0.32, 0.22, 0.98)
+	hover.border_color = Color(0.94, 0.78, 0.43, 0.9)
 
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
@@ -1913,7 +1913,7 @@ func _style_round_icon_button(btn: Button, radius: int) -> void:
 func _style_glass_action_button(btn: Button, radius: int, border_col: Color) -> void:
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.10, 0.16, 0.88)
+	normal.bg_color = Color(0.07, 0.18, 0.14, 0.96)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
@@ -1923,13 +1923,13 @@ func _style_glass_action_button(btn: Button, radius: int, border_col: Color) -> 
 	normal.corner_radius_top_right = radius
 	normal.corner_radius_bottom_right = radius
 	normal.corner_radius_bottom_left = radius
-	normal.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.3)
+	normal.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.12)
 	normal.shadow_size = 6
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.14, 0.18, 0.28, 0.95)
+	hover.bg_color = Color(0.15, 0.29, 0.21, 0.98)
 	hover.shadow_size = 10
-	hover.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.6)
+	hover.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.3)
 
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
@@ -1959,7 +1959,7 @@ func _style_transparent_button(btn: Button, keep_pointer_cursor: bool = true) ->
 
 func _style_bronze_drum_cta(btn: Button) -> void:
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.70, 0.12, 0.08, 0.96)
+	normal.bg_color = Color(0.17, 0.36, 0.24, 0.98)
 	normal.border_width_left = 2
 	normal.border_width_top = 2
 	normal.border_width_right = 2
@@ -1969,18 +1969,18 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	normal.corner_radius_top_right = 18
 	normal.corner_radius_bottom_right = 18
 	normal.corner_radius_bottom_left = 18
-	normal.shadow_color = Color(0.68, 0.10, 0.05, 0.65)
+	normal.shadow_color = Color(0.12, 0.27, 0.14, 0.4)
 	normal.shadow_size = 14
 	normal.shadow_offset = Vector2(0, 5)
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.82, 0.16, 0.10, 1.0)
+	hover.bg_color = Color(0.25, 0.46, 0.30, 1.0)
 	hover.border_color = Color(1.0, 0.95, 0.55, 1.0)
 	hover.shadow_size = 20
 	hover.shadow_offset = Vector2(0, 6)
 
 	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.55, 0.08, 0.05, 1.0)
+	pressed.bg_color = Color(0.10, 0.25, 0.17, 1.0)
 	pressed.shadow_size = 4
 	pressed.shadow_offset = Vector2(0, 2)
 
@@ -2066,7 +2066,7 @@ func _exit_tree() -> void:
 
 func _style_secondary_mode_button(btn: Button) -> void:
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.12, 0.09, 0.15, 0.92)
+	normal.bg_color = Color(0.075, 0.19, 0.14, 0.96)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
@@ -2077,7 +2077,7 @@ func _style_secondary_mode_button(btn: Button) -> void:
 	normal.corner_radius_bottom_right = 8
 	normal.corner_radius_bottom_left = 8
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.20, 0.15, 0.25, 1.0)
+	hover.bg_color = Color(0.16, 0.30, 0.21, 1.0)
 	hover.border_color = COLOR_GOLD_ACCENT
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
@@ -2251,7 +2251,7 @@ func _build_friends_content(status_text: String = "") -> Control:
 func _build_friend_row(data: Dictionary, is_incoming: bool, is_friend: bool) -> PanelContainer:
 	var panel = PanelContainer.new()
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.09, 0.16, 0.94)
+	style.bg_color = Color(0.075, 0.19, 0.14, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -2329,7 +2329,7 @@ func _build_modal_layer() -> void:
 	modal_panel.grow_vertical = GROW_DIRECTION_BOTH
 
 	var mp_style = StyleBoxFlat.new()
-	mp_style.bg_color = Color(0.08, 0.06, 0.11, 0.98) # Regal dark lacquer modal
+	mp_style.bg_color = Color(0.055, 0.15, 0.115, 0.98) # Jade lacquer modal
 	mp_style.border_width_left = 3
 	mp_style.border_width_top = 3
 	mp_style.border_width_right = 3
@@ -3368,7 +3368,7 @@ func _build_shard_progress_bar(shards: int, target: int = 100, bar_height: float
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	track.clip_contents = true
 	var tr_style = StyleBoxFlat.new()
-	tr_style.bg_color = Color(0.05, 0.07, 0.12, 0.96)
+	tr_style.bg_color = Color(0.045, 0.14, 0.10, 0.96)
 	tr_style.border_width_left = 1
 	tr_style.border_width_top = 1
 	tr_style.border_width_right = 1
@@ -3504,7 +3504,7 @@ func _collection_label(caption: String, font_size: int, tint: Color) -> Label:
 
 func _collection_backdrop(parent: Control) -> void:
 	var art := TextureRect.new()
-	art.texture = preload("res://assets/ui/home_background.png")
+	art.texture = preload("res://assets/ui/estate_landscape.svg")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3806,7 +3806,7 @@ void fragment() {
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 
 		var card_style = StyleBoxFlat.new()
-		card_style.bg_color = Color("#191e27")
+		card_style.bg_color = Color("#163429")
 		card_style.border_color = Color("#746444") if is_owned else Color("#3b4149")
 		card_style.set_border_width_all(1)
 		card_style.corner_radius_top_left = 8
@@ -3895,7 +3895,7 @@ void fragment() {
 		var status_chip := PanelContainer.new()
 		status_chip.position = Vector2(4, 4)
 		var chip_style := StyleBoxFlat.new()
-		chip_style.bg_color = Color("#14161eea")
+		chip_style.bg_color = Color("#102c23f2")
 		chip_style.set_corner_radius_all(3)
 		chip_style.content_margin_left = 6
 		chip_style.content_margin_right = 6
@@ -4061,7 +4061,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	portrait.size_flags_stretch_ratio = 0.82
 	columns.add_child(portrait)
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("#242027")
+	frame.bg_color = Color("#1c4032")
 	frame.border_color = Color("#bfa26d")
 	frame.set_border_width_all(2)
 	portrait.add_theme_stylebox_override("panel", frame)
@@ -4089,7 +4089,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	plaque.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	plaque.grow_vertical = GROW_DIRECTION_BEGIN
 	var plaque_style := StyleBoxFlat.new()
-	plaque_style.bg_color = Color("#18191ded")
+	plaque_style.bg_color = Color("#102c23f2")
 	plaque_style.border_color = Color("#a58a59")
 	plaque_style.border_width_top = 1
 	plaque_style.content_margin_left = 14
@@ -4321,7 +4321,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		var lv2_box = PanelContainer.new()
 		lv2_box.size_flags_horizontal = SIZE_EXPAND_FILL
 		var l2s = StyleBoxFlat.new()
-		l2s.bg_color = Color(0.22, 0.14, 0.32, 0.96) if is_lv2 else Color(0.14, 0.18, 0.28, 0.95)
+		l2s.bg_color = Color(0.22, 0.14, 0.32, 0.96) if is_lv2 else Color(0.15, 0.29, 0.21, 0.98)
 		l2s.border_color = Color(1.0, 0.85, 0.32, 0.95)
 		l2s.border_width_left = 2
 		l2s.border_width_top = 2
@@ -5417,7 +5417,7 @@ func _show_fullscreen_than_dien() -> void:
 	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.modulate = Color(0.4, 0.4, 0.5, 0.22)
-	var t_bg = load("res://assets/ui/home_background.png")
+	var t_bg = load("res://assets/ui/estate_landscape.svg")
 	if t_bg: bg_img.texture = t_bg
 	fs.add_child(bg_img)
 
@@ -7944,7 +7944,7 @@ func _build_quests_content(receipt := "") -> Control:
 	# ==========================================
 	var top_panel = PanelContainer.new()
 	var top_style = StyleBoxFlat.new()
-	top_style.bg_color = Color(0.12, 0.09, 0.16, 0.95)
+	top_style.bg_color = Color(0.075, 0.19, 0.14, 0.95)
 	top_style.border_width_left = 2
 	top_style.border_width_top = 2
 	top_style.border_width_right = 2

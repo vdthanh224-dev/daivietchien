@@ -194,9 +194,9 @@ func _check() -> void:
 		help.hide()
 		help.queue_free()
 		await _capture("campaign-queues")
-	# Defeat remains a player choice even after the next match has already started.
+	# Death returns to capital; the player can recover before the next march.
 	var defeated_reply := {"needsHero":true, "seat":0, "spectating":true, "queued":false,
-		"player":{"province":"Bắc Ninh", "assault":null, "defeat":{"province":"Bắc Ninh", "role":"defend"}},
+		"player":{"province":"Hà Nội", "side":"trinh", "assault":null, "defeat":{"province":"Bắc Ninh", "role":"defend"}},
 		"battleState":human_defense, "completedBattle":null}
 	assert(net.apply_campaign_reply(defeated_reply))
 	assert(net.my_seat == 0 and net._campaign_action_queue.is_empty())
@@ -204,7 +204,7 @@ func _check() -> void:
 	assert(battle.is_game_over and battle.has_node("CampaignBattleResult"))
 	var defeat_panel: Control = battle.get_node("CampaignBattleResult").get_child(0).get_child(0)
 	var defeat_buttons: Array = battle.get_node("CampaignBattleResult").find_children("*", "Button", true, false)
-	assert(defeat_buttons[0].text == "CHỌN TƯỚNG" and defeat_buttons[-1].text == "RÚT LUI")
+	assert(defeat_buttons[0].text == "DƯỠNG QUÂN" and defeat_buttons[-1].text == "VỀ THỦ ĐÔ")
 	assert(defeat_buttons[0].size.y >= 44 and defeat_buttons[-1].size.y >= 44)
 	for viewport_size in [Vector2i(320, 568), Vector2i(640, 360)]:
 		root.size = viewport_size
@@ -240,10 +240,11 @@ func _check() -> void:
 	net.campaign_state.player["heroes"] = {str(first_id):{"hp":1,"maxHp":4}, "3":{"hp":2,"maxHp":4,"hichNghiaRevived":false}}
 	selector._populate_heroes()
 	assert(selector._heal_controls.has(first_id))
+	assert(selector._cards[first_id].find_child("HeroHealth", true, false).get_child_count() == 4)
 	assert(not selector._heal_controls.has(3), "Thi Sách's natural starting HP is not a wound")
 	assert(selector._heal_controls[first_id].amount.max_value == 3)
 	selector._heal_controls[first_id].amount.value = 2
-	assert(selector._heal_controls[first_id].button.text == "HỒI · 200 kg")
+	assert(selector._heal_controls[first_id].button.text == "✚ 200 kg")
 	assert(not selector._heal_controls[first_id].button.disabled)
 	selector._cards[first_id].pressed.emit()
 	assert(selector.selected_hero_id == first_id and not selector._confirm.disabled)
@@ -262,9 +263,26 @@ func _check() -> void:
 		var preview_rect: Rect2 = selector._preview_panel.get_global_rect()
 		assert(preview_rect.position.x >= 0 and preview_rect.position.y >= 0 and preview_rect.end.x <= viewport_size.x + 1 and preview_rect.end.y <= viewport_size.y + 1, "Skill preview extends past screen")
 		assert(selector._preview_text.size.y >= 80, "Skill descriptions have too little reading space")
+		await _capture("campaign-skills")
 		selector._preview.hide()
 		await _capture("campaign-healing")
 		selector._preview.show()
+	selector._preview.hide()
+	root.size = Vector2i(390, 844)
+	for frame in range(4): await process_frame
+	var touch_list := InputEventScreenTouch.new()
+	touch_list.pressed = true
+	touch_list.position = selector._scroll.get_global_rect().get_center()
+	selector._input(touch_list)
+	var list_swipe := InputEventScreenDrag.new()
+	list_swipe.position = touch_list.position - Vector2(0, 100)
+	list_swipe.relative = Vector2(0, -100)
+	selector._input(list_swipe)
+	assert(selector._scroll.scroll_vertical > 0, "Phone swipe did not scroll hero list")
+	touch_list.pressed = false
+	touch_list.position = list_swipe.position
+	selector._input(touch_list)
+	await create_timer(0.2).timeout
 	net.campaign_state.player.foodKg = 0
 	net.campaign_state.player.heroes["3"] = {"hp":1,"maxHp":4,"hichNghiaRevived":true}
 	assert(net.campaign_state.player.heroes["3"].hichNghiaRevived)
