@@ -181,6 +181,10 @@ func _check() -> void:
 		assert(not attack_rect.intersects(rect))
 		assert(not attack_rect.intersects(player_rect) and not attack_rect.intersects(soldier_rect))
 		assert(attack_rect.position.x >= 0 and attack_rect.end.x <= viewport_size.x + 1)
+		var current_chain: Button = battle.campaign_attack_rows.get_child(1).get_child(1)
+		var badge_rect: Rect2 = current_chain.get_global_rect()
+		assert(badge_rect.size.y <= 30, "Lien Tram badge is too tall")
+		assert(badge_rect.size.x <= 90 and badge_rect.size.x > 60, "Lien Tram badge must fit its text")
 		await _capture("campaign-queues")
 	net.campaign_state = {"player":{"province":"Hà Nam", "assault":null, "lastBattle":{"province":"Hà Nam", "soldierNumber":30}, "lastSoldierNumber":30}, "remaining":0, "upcoming":[]}
 	battle._campaign_refresh_queue()

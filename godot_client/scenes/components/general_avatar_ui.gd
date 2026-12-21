@@ -2039,7 +2039,9 @@ var skill_banner: Label
 
 func show_skill_banner(skill_name: String, duration: float = 2.0, play_voice: bool = false) -> void:
 	if play_voice:
-		AudioManager.play_hero_quote(general_id)
+		var hero_key := general_id.to_lower().trim_prefix("hero_")
+		var hero_id := current_hero_num_id if current_hero_num_id > 0 else (hero_key.to_int() if hero_key.is_valid_int() else HeroDatabase.get_hero_id_by_avatar_path(hero_key))
+		AudioManager.play_hero_battle_quote(hero_id, "skill", skill_name)
 		AudioManager.play_skill()
 	skill_banner_queue.append({"name": skill_name, "duration": duration})
 	if not is_instance_valid(skill_banner):

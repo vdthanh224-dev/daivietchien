@@ -9,6 +9,10 @@ var voice_cache: Dictionary = {}
 var current_bgm_name: String = ""
 var _hero_quote_active := false
 var _pending_quotes: Array[Dictionary] = []
+var _quote_played_at: Dictionary = {}
+const QUOTE_REPEAT_MS := 45000
+var voice_gap_ms := 15000
+var _last_quote_started_ms := -15000
 
 const AUDIO_SETTINGS_PATH := "user://audio_settings.cfg"
 
@@ -340,13 +344,14 @@ func play_levelup(vol_db: float = 2.0) -> void:
 	play_sfx("sfx_levelup", vol_db)
 
 func play_voice(card_or_skill_name: String, is_female: bool = false) -> void:
-	if _hero_quote_active:
-		return
 	var key = _normalize_voice_key(card_or_skill_name)
 	var raw_lower = card_or_skill_name.to_lower().strip_edges()
 	var effective_female = is_female or FEMALE_SKILL_VOICE_KEYS.has(raw_lower) or FEMALE_SKILL_VOICE_KEYS.has(key)
 	var path := _voice_path(key, effective_female)
 	if path.is_empty():
+		return
+	if _hero_quote_active and voice_player.playing:
+		_queue_quote_path(path, "")
 		return
 	if not voice_cache.has(path):
 		voice_cache[path] = load(path)
@@ -360,9 +365,9 @@ func play_lobby_quote(hero_id: int, quote_index: int) -> float:
 		if not AuthManager.mastery_claimed(hero_id, 4): return 0.0
 		path = "res://assets/audio/hero_quotes/%s.ogg" % HeroDatabase.get_hero(hero_id).slug
 		if not ResourceLoader.exists(path): return 0.0
-	return _play_voice_stream(load(path) as AudioStream)
+	return _play_voice_stream(load(path) as AudioStream, true)
 
-func play_hero_quote(identifier: String) -> void:
+func play_hero_quote(identifier: String, fallback_name: String = "") -> void:
 	if is_muted or voice_volume <= 0.001:
 		return
 	var key := identifier.to_lower().trim_prefix("hero_")
@@ -372,16 +377,50 @@ func play_hero_quote(identifier: String) -> void:
 	var path := "res://assets/audio/hero_quotes/%s.ogg" % HeroDatabase.hero_dict[id]["slug"]
 	if not ResourceLoader.exists(path):
 		return
+	_play_quote_path(path, fallback_name, HeroDatabase.is_female_hero(id))
+
+func play_hero_battle_quote(hero_id: int, context: String, fallback_name: String = "") -> void:
+	if is_muted or voice_volume <= 0.001 or hero_id <= 0:
+		return
+	if not context in ["slash", "trick", "dodge", "skill", "kill", "mvp"]:
+		return
+	var path := "res://assets/audio/hero_battle_quotes/%d_%s.ogg" % [hero_id, context]
+	if not ResourceLoader.exists(path):
+		if context == "skill" or context == "mvp":
+			play_hero_quote("HERO_%d" % hero_id, fallback_name)
+		return
+	_play_quote_path(path, fallback_name, HeroDatabase.is_female_hero(hero_id))
+
+func _play_quote_path(path: String, fallback_name: String, is_female: bool) -> void:
+	var now := Time.get_ticks_msec()
+	var fallback_path := _voice_path(_normalize_voice_key(fallback_name), is_female)
+	if now - _last_quote_started_ms < voice_gap_ms:
+		_queue_quote_path(fallback_path, "")
+		return
+	if _quote_played_at.has(path) and now - int(_quote_played_at[path]) < QUOTE_REPEAT_MS:
+		_queue_quote_path(fallback_path, "")
+		return
 	if _hero_quote_active and voice_player.playing:
-		# During a combo, each general gets one callout while their skill names keep appearing.
 		if voice_player.stream.resource_path == path:
+			_queue_quote_path(fallback_path, "")
 			return
 		for pending in _pending_quotes:
 			if pending.path == path:
+				_queue_quote_path(fallback_path, "")
 				return
+		_queue_quote_path(path, fallback_path)
+	else:
+		_hero_quote_active = _play_voice_stream(load(path), true) > 0.0
+		if _hero_quote_active:
+			_quote_played_at[path] = now
+
+func _queue_quote_path(path: String, fallback_path: String) -> void:
+	if path.is_empty():
+		return
+	if _hero_quote_active and voice_player.playing:
 		if _pending_quotes.size() >= 2:
 			_pending_quotes.pop_front()
-		_pending_quotes.append({"path": path, "expires": Time.get_ticks_msec() + 4000})
+		_pending_quotes.append({"path": path, "fallback_path": fallback_path, "expires": Time.get_ticks_msec() + 4000})
 	else:
 		_hero_quote_active = _play_voice_stream(load(path)) > 0.0
 
@@ -390,8 +429,17 @@ func _on_voice_finished() -> void:
 	while not _pending_quotes.is_empty():
 		var pending: Dictionary = _pending_quotes.pop_front()
 		if Time.get_ticks_msec() <= pending.expires:
-			_hero_quote_active = _play_voice_stream(load(pending.path)) > 0.0
+			var path: String = pending.path
+			var is_quote := path.begins_with("res://assets/audio/hero_") and path.ends_with(".ogg")
+			var now := Time.get_ticks_msec()
+			if is_quote and (now - _last_quote_started_ms < voice_gap_ms or (_quote_played_at.has(path) and now - int(_quote_played_at[path]) < QUOTE_REPEAT_MS)):
+				path = str(pending.get("fallback_path", ""))
+			if path.is_empty():
+				continue
+			_hero_quote_active = _play_voice_stream(load(path), is_quote and path == pending.path) > 0.0
 			if _hero_quote_active:
+				if is_quote and path == pending.path:
+					_quote_played_at[path] = now
 				return
 	_apply_bgm_volume()
 
@@ -401,12 +449,17 @@ func stop_battle_voice() -> void:
 	voice_player.stop()
 	_apply_bgm_volume()
 
-func _play_voice_stream(stream: AudioStream) -> float:
+func _play_voice_stream(stream: AudioStream, is_quote := false) -> float:
 	if not stream or is_muted or voice_volume <= 0.001:
+		return 0.0
+	var now := Time.get_ticks_msec()
+	if is_quote and now - _last_quote_started_ms < voice_gap_ms:
 		return 0.0
 	voice_player.stream = stream
 	voice_player.volume_db = _effective_volume_db(2.0, voice_volume)
 	voice_player.play()
+	if is_quote:
+		_last_quote_started_ms = now
 	_apply_bgm_volume()
 	return stream.get_length()
 

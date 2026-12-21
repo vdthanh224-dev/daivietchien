@@ -15393,9 +15393,21 @@ func _campaign_fill_queue(rows: VBoxContainer, entries: Array, title: String, co
 		if not bool(item.get("isAI", true)) and kills > 0:
 			var chain := Button.new()
 			chain.text = "Liên Trảm: %d" % kills
-			chain.clip_text = true
-			chain.custom_minimum_size.y = 32 if compact else 40
-			chain.add_theme_font_size_override("font_size", 10 if compact else 12)
+			chain.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			chain.custom_minimum_size.y = 28 if compact else 30
+			chain.add_theme_font_size_override("font_size", 10 if compact else 11)
+			var badge := StyleBoxFlat.new()
+			badge.bg_color = Color("#3d2d1b")
+			badge.border_color = Color("#ad894a")
+			badge.set_border_width_all(1)
+			badge.set_corner_radius_all(5)
+			badge.content_margin_left = 6
+			badge.content_margin_right = 6
+			chain.add_theme_stylebox_override("normal", badge)
+			var hover := badge.duplicate()
+			hover.bg_color = Color("#604523")
+			chain.add_theme_stylebox_override("hover", hover)
+			chain.add_theme_stylebox_override("pressed", hover)
 			chain.pressed.connect(_campaign_chain_help.bind(kills))
 			line.add_child(chain)
 
