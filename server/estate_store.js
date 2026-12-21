@@ -1,4 +1,4 @@
-import { playerId } from "./campaign_store.js";
+import { playerId, campaignPlayer, accrueEstateRice } from "./campaign_store.js";
 
 const fail = message => { throw Error(message); };
 const parse = value => {
@@ -12,20 +12,20 @@ const vacant = () => ({ level: 0 });
 export async function estateAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
   if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
-  const id = "e" + (await playerId(uid)).slice(1);
+  const pid = await playerId(uid), id = "e" + pid.slice(1);
   return db.transaction(async tx => {
-    const [saved, member] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid)]);
+    const [saved, member, savedPlayer] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid), tx.get("guilds", pid)]);
     const estate = saved || { villa: vacant(), fields: Array.from({ length: 4 }, vacant) };
+    const player = campaignPlayer(savedPlayer);
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
     let availableSilver = Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
-    let changed = false;
-    for (const building of [estate.villa, ...estate.fields]) {
-      if (building.job && building.job.finishAt <= now) {
-        building.level = building.job.level;
-        delete building.job;
-        changed = true;
-      }
+    const rice = accrueEstateRice(estate, player, now);
+    let changed = rice.changed;
+    if (estate.villa.job && estate.villa.job.finishAt <= now) {
+      estate.villa.level = estate.villa.job.level;
+      delete estate.villa.job;
+      changed = true;
     }
     if (input.action === "estate_build") {
       if (!["villa", "field"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3))) fail("Công trình không hợp lệ.");
@@ -49,6 +49,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
       }
     }
     if (changed) await tx.put("guilds", id, estate);
-    return { estate, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+    if (rice.produced) await tx.put("guilds", pid, player);
+    return { estate, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
   });
 }

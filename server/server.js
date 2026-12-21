@@ -3010,7 +3010,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
     campaignRules: "province-queues-v5",
-    estateRules: "villa-fields-v1",
+    estateRules: "villa-fields-v2-rice",
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,

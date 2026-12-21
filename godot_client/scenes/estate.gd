@@ -10,6 +10,7 @@ var data: Dictionary = {}
 var slots: Array[Dictionary] = []
 var field_grid: GridContainer
 var silver_label: Label
+var food_label: Label
 var status: Label
 var retry: Button
 var _busy := false
@@ -85,6 +86,8 @@ func _build_ui() -> void:
     header.add_child(back)
     silver_label = _label("Bạc: đang tải…", 18, GOLD)
     column.add_child(silver_label)
+    food_label = _label("Lúa: đang tải…", 15, GOLD)
+    column.add_child(food_label)
     var scroll := ScrollContainer.new()
     scroll.name = "EstateScroll"
     scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -181,6 +184,13 @@ func _update_slots() -> void:
     var available := int(data.get("availableSilver", 0))
     silver_label.text = "Bạc: %s" % _money(available) if not data.is_empty() else "Bạc: đang tải…"
     var villa_level := int(estate.get("villa", {}).get("level", 0))
+    var food := int(data.get("foodKg", 0))
+    var hourly := 0
+    for field in estate.get("fields", []):
+        if int(field.get("level", 0)) > 0:
+            hourly += 25
+            food += maxi(0, int((_now() - int(field.get("riceAt", _now()))) / 144000.0))
+    food_label.text = "Lúa: %s kg · +%d kg/giờ" % [_money(food), hourly] if not data.is_empty() else "Lúa: đang tải…"
     for slot in slots:
         var building: Dictionary = estate.get("villa", {}) if slot.kind == "villa" else estate.get("fields", [{}, {}, {}, {}])[slot.index]
         var level := int(building.get("level", 0))
@@ -194,7 +204,7 @@ func _update_slots() -> void:
         slot.button.disabled = _busy or data.is_empty() or locked or built or job is Dictionary or available < cost
         slot.button.icon = null if built or locked else HAMMER
         slot.button.text = "ĐÃ XÂY" if built else ("CHƯA MỞ" if locked else ("NÂNG CẤP" if level > 0 else "XÂY DỰNG"))
-        slot.info.text = "Kinh phí: 2.500 Bạc · 2 giây\nCần Biệt Viện Lv.1" if locked else ("Đã hoàn thành" if built else "Kinh phí: %s Bạc · 2 giây" % _money(cost))
+        slot.info.text = "Kinh phí: 2.500 Bạc · 2 giây\nCần Biệt Viện Lv.1" if locked else ("Sản lượng: 25 kg lúa/giờ" if built else "Kinh phí: %s Bạc · 2 giây" % _money(cost))
         slot.progress.visible = job is Dictionary
         if job is Dictionary:
             var remaining := maxi(0, int(job.finishAt) - _now())

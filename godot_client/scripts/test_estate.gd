@@ -32,9 +32,21 @@ func _run() -> void:
     for i in range(1, 5):
         assert(not estate.slots[i].button.disabled and estate.slots[i].button.icon != null)
         assert(estate.slots[i].info.text.contains("2.500 Bạc"))
-    reply.estate.fields[0] = {"level":1}
+    reply.estate.fields[0] = {"level":1, "riceAt":1000000}
+    reply["foodKg"] = 50
     estate._apply_reply(reply.duplicate(true))
     assert(estate.slots[1].button.disabled and estate.slots[1].button.text == "ĐÃ XÂY")
+    assert(estate.slots[1].info.text.contains("25 kg lúa/giờ"))
+    assert(estate.food_label.text == "Lúa: 50 kg · +25 kg/giờ")
+    estate._received_at -= 3600000
+    estate._update_slots()
+    assert(estate.food_label.text == "Lúa: 75 kg · +25 kg/giờ", "Rice estimate did not progress with server time")
+    for i in range(4):
+        reply.estate.fields[i] = {"level":1, "riceAt":1000000}
+    estate._apply_reply(reply.duplicate(true))
+    assert(estate.food_label.text == "Lúa: 50 kg · +100 kg/giờ")
+    for i in range(1, 4):
+        reply.estate.fields[i] = {"level":0}
     reply.availableSilver = 1000
     estate._apply_reply(reply.duplicate(true))
     for slot in estate.slots:
@@ -73,5 +85,5 @@ func _run() -> void:
     assert(auth.current_silver == 35000)
     estate.queue_free()
     await process_frame
-    print("PASS estate hammer, costs, unlocks, build countdown, wallet spending and phone layouts")
+    print("PASS estate hammer, costs, rice production display, build countdown, wallet spending and phone layouts")
     quit()

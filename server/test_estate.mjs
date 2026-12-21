@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { estateAction } from "./estate_store.js";
 import { fixture } from "./test_campaign.mjs";
+import { campaignAction, playerId } from "./campaign_store.js";
 
 const f = fixture(), { db, rows } = f;
 let now = 1000000;
@@ -59,4 +60,53 @@ const nullPrefs = await estateAction(db, { $id: "null-prefs", prefs: { workshop:
 assert.equal(nullPrefs.availableSilver, 5000);
 await assert.rejects(estateAction(db, { $id: "" }, { action: "estate_view" }, now), /không hợp lệ/);
 await assert.rejects(run({ action: "estate_reset" }), /không hợp lệ/);
-console.log("PASS estate deadlines, four fields, prices, wallet reconciliation, retries, concurrency, privacy and atomic rollback");
+// Four fields produce 100 kg/hour, including offline time and fractional intervals.
+const started = now - 2000;
+now = started + 3600000;
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 100);
+assert(r.estate.fields.every(field => field.riceAt === now));
+writes = f.writes;
+await Promise.all([run({ action: "estate_view" }), run({ action: "estate_view" })]);
+assert.equal(f.writes, writes, "Repeated/concurrent reads duplicated rice or rewrote unchanged fields");
+now += 72000;
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 100);
+now += 72000;
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 104, "Frequent views lost partial production");
+now += 24 * 3600000;
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 2504, "Offline production was lost");
+const pid = await playerId(user.$id), estateId = "e" + pid.slice(1);
+const player = rows.get("guilds/" + pid);
+player.heroes = { 1: { hp: 1, maxHp: 4 } };
+now += 3600000;
+const healed = await campaignAction(db, user, { action: "campaign_heal", heroId: 1, amount: 1, requestId: "rice_healing_001" }, now, () => .99);
+assert.equal(healed.player.foodKg, 2504, "Healing did not accrue rice before spending 100 kg");
+assert.equal(healed.player.heroes[1].hp, 2);
+r = await run({ action: "estate_view" }); assert.equal(r.foodKg, 2504, "Campaign and estate awarded the same rice twice");
+// New fields accrue from actual completion, even if the first visit is much later.
+const newUser = { $id: "offline-farmer", prefs: {} }, npid = await playerId(newUser.$id);
+rows.set("guilds/e" + npid.slice(1), { villa: { level: 1 }, fields: [
+  { level: 0, job: { level: 1, startedAt: now, finishAt: now + 2000, cost: 2500 } },
+  { level: 0 }, { level: 0 }, { level: 0 }
+] });
+let farm = await estateAction(db, newUser, { action: "estate_view" }, now + 1999);
+assert.equal(farm.foodKg, 0); assert.equal(farm.estate.fields[0].level, 0);
+farm = await estateAction(db, newUser, { action: "estate_view" }, now + 2000 + 3600000);
+assert.equal(farm.foodKg, 25); assert.equal(farm.estate.fields[0].level, 1);
+// Legacy fields start on first sync; unbuilt fields never produce.
+rows.set("guilds/e" + npid.slice(1), { villa: { level: 1 }, fields: [{ level: 1 }, { level: 0 }, { level: 0 }, { level: 0 }] });
+farm = await estateAction(db, newUser, { action: "estate_view" }, now);
+assert.equal(farm.foodKg, 25); assert.equal(farm.estate.fields[0].riceAt, now);
+const beforeRice = structuredClone([...rows]);
+f.failWrite = true;
+await assert.rejects(estateAction(db, newUser, { action: "estate_view" }, now + 3600000), /write unavailable/);
+f.failWrite = false;
+assert.deepEqual([...rows], beforeRice, "Failed rice settlement moved the clock or lost food");
+const [farmA, farmB] = await Promise.all([
+  estateAction(db, newUser, { action: "estate_view" }, now + 3600000),
+  campaignAction(db, newUser, { action: "campaign_view" }, now + 3600000, () => .99)
+]);
+assert.equal(farmA.foodKg, 50); assert.equal(farmB.player.foodKg, 50);
+assert.equal((await run({ action: "estate_view" })).estate.fields.length, 4);
+assert.equal(rows.get("guilds/" + pid).foodKg, 2504, "Other account's rice leaked to this estate");
+assert.equal(rows.get("guilds/" + estateId).fields.length, 4);
+console.log("PASS estate builds, prices, rice/hour, offline completion, fractional carry, campaign healing, concurrency and atomic rollback");
