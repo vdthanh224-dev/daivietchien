@@ -666,6 +666,7 @@ var discard_submission_pending: bool = false
 var recent_heal_seats: Dictionary = {}
 var last_processed_network_action_sig: String = ""
 var last_processed_history_seq: int = -1
+var last_nullify_feedback_seq: int = -1
 
 # Dynamic Background & Embers
 var ember_particles: Array = []
@@ -9218,6 +9219,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		deck_count = max(0, int(state.get("deckCount", deck_count)))
 		_update_deck_hud()
 	var server_history = state.get("actionHistory", [])
+	var nullify_feedback: Array[Dictionary] = []
 	var current_delta = state.get("delta", {})
 	if not (current_delta is Dictionary):
 		current_delta = {}
@@ -9247,11 +9249,14 @@ func _apply_network_game_state(state: Dictionary) -> void:
 						"ACEDIA_TRIGGERED", "ACEDIA_PASSED",
 						"KHIEN_MAY_SUCCESS", "KHIEN_MAY_FAILED",
 						"BAI_COC_BACH_DANG_SAFE", "BAI_COC_BACH_DANG_TRIGGERED",
-						"NHIEP_CHINH_DUEL_RESULT"
+						"NHIEP_CHINH_DUEL_RESULT", "NULLIFY_PLAYED"
 					]
 					var should_replay_action := (not initial_history_sync or h_seq >= newest_history_seq - 1) and (should_replay_skill or is_judgement_or_discard)
 					if _should_replay_history_effect(h_type, current_delta) and should_replay_action:
-						_on_network_action_received(history_item)
+						if h_type == "NULLIFY_PLAYED":
+							nullify_feedback.append(history_item)
+						else:
+							_on_network_action_received(history_item)
 		while history_entries.size() > 50:
 			history_entries.pop_front()
 		_queue_history_refresh()
@@ -9508,6 +9513,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			g["avatar_node"].set_delayed_trick("cat_luong", has_cat_luong)
 			g["avatar_node"].set_delayed_trick("tram_ao", has_tram_ao)
 			g["avatar_node"].set_delayed_trick("bai_coc", has_bai_coc)
+
+	# Resolve response owners after hero/name sync, including reconnect and campaign chaining.
+	for response in nullify_feedback:
+		_on_network_action_received(response)
 
 	# 2. Đồng bộ Lượt và Giai đoạn (Authoritative Turn & Phase từ Server)
 	var server_turn_seat = int(state.get("turnSeat", 1))
@@ -12136,6 +12145,12 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		and attached_bai_coc_judge is Dictionary and not attached_bai_coc_judge.is_empty()
 	var is_visible_target_card_action = act_type in ["PLAY_SNATCH", "PLAY_DISMANTLE", "TRIEU_DANG_DESTROY", "THUONG_NGAU_DESTROY", "PLAY_FLAWLESS_DEFENSE", "BINH_SAN_DESTROY", "CO_LAU_DESTROY", "UU_THIEP_STEAL"]
 	var is_nullify_played = act_type == "NULLIFY_PLAYED"
+	if is_nullify_played:
+		var response_seq := int(delta.get("actionSeq", delta.get("seq", -1)))
+		if response_seq >= 0:
+			if response_seq <= last_nullify_feedback_seq:
+				return
+			last_nullify_feedback_seq = response_seq
 	var is_discard_event = act_type in ["DISCARD_CARDS", "THU_PHAP_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD"]
 	var is_duel_event = act_type == "NHIEP_CHINH_DUEL_RESULT"
 	# Giáp, Phán xét, Bỏ bài, Đấu điểm phải hiện cho tất cả người chơi (kể cả nạn nhân vừa ra bài / người đang phán xét / Cột Kinh).
@@ -12660,6 +12675,9 @@ func _show_remote_card_use(delta: Dictionary, action_label: String, show_self :=
 		card_payload["id"] = str(delta.get("cardId", ""))
 	if not card_payload.has("name") or str(card_payload.get("name", "")).is_empty():
 		card_payload["name"] = str(delta.get("cardName", ""))
+	if str(delta.get("type", delta.get("actionType", ""))) == "NULLIFY_PLAYED":
+		_show_nullify_card(seat, card_payload)
+		return
 	var card_name = _get_card_display_name(card_payload)
 	if card_name.is_empty():
 		card_name = "Bài"
@@ -12696,6 +12714,16 @@ func _show_remote_card_use(delta: Dictionary, action_label: String, show_self :=
 	_animate_showcase_card(card_name, banner, card_payload, -1.0, seat)
 	if AudioManager.has_voice(card_name):
 		_play_card_voice(card_name, seat)
+
+func _show_nullify_card(seat: int, card_info: Dictionary) -> void:
+	var actor: Dictionary = generals_data.get(seat, {})
+	var hero_name := str(actor.get("name", "Ghế %d" % seat))
+	var player_name := str(actor.get("player_name", "")).strip_edges()
+	var caption := hero_name if player_name.is_empty() or player_name == hero_name else "%s\n%s" % [player_name, hero_name]
+	_animate_showcase_card("Diệu Kế Phá Mưu", caption, card_info, 2.8, seat)
+	_show_hero_skill(seat, "Diệu Kế", false)
+	AudioManager.play_voice("Diệu Kế Phá Mưu", _is_seat_female(seat))
+	AudioManager.play_skill()
 
 func _relayout_hand_cards() -> void:
 	if not is_inside_tree() or not is_instance_valid(hand_container) or not hand_container.is_inside_tree():
@@ -13937,7 +13965,10 @@ func _on_dodge_confirmed() -> void:
 		var cb = custom_reaction_callback
 		custom_reaction_callback = Callable()
 		last_custom_reaction_card_info = card_info
-		_animate_showcase_card(c_name, "Bạn dùng [%s %s %s]." % [suit_sym, rank_str, c_name], card_info)
+		if "diệu kế" in c_name.to_lower():
+			_show_nullify_card(my_seat, card_info)
+		else:
+			_animate_showcase_card(c_name, "Bạn dùng [%s %s %s]." % [suit_sym, rank_str, c_name], card_info)
 		if DailyQuestSystem:
 			if "trảm" in c_name.to_lower():
 				DailyQuestSystem.record_progress("slash", 1)
@@ -13945,7 +13976,9 @@ func _on_dodge_confirmed() -> void:
 				DailyQuestSystem.record_progress("dodge", 1)
 			elif "diệu kế" in c_name.to_lower() or int(card_info.get("cat", -1)) in [2, 3]:
 				DailyQuestSystem.record_progress("trick", 1)
-		if AudioManager.has_voice(c_name):
+		if "diệu kế" in c_name.to_lower():
+			pass # The public card cue above already announces this response.
+		elif AudioManager.has_voice(c_name):
 			AudioManager.play_voice(c_name)
 		elif not current_reaction_required_type.is_empty() and AudioManager.has_voice(current_reaction_required_type):
 			AudioManager.play_voice(current_reaction_required_type)
@@ -13960,6 +13993,9 @@ func _on_dodge_confirmed() -> void:
 			NetworkClient.send_respond_action(true, str(card_id))
 			_add_log("⚔️ Bạn dùng lá [%s %s %s] theo Dẫn Cầu. Đang chờ Server đồng bộ..." % [suit_sym, rank_str, c_name])
 			_animate_showcase_card(c_name, "Bạn dùng [%s %s %s] đánh theo Dẫn Cầu." % [suit_sym, rank_str, c_name], card_info)
+			return
+		if current_server_phase == "AWAIT_NULLIFY":
+			NetworkClient.send_respond_action(true, str(card_id))
 			return
 		if current_server_phase == "AWAIT_DRUM_CHOICE":
 			NetworkClient.send_respond_action(true, card_id)
@@ -13989,7 +14025,7 @@ func _on_dodge_confirmed() -> void:
 		if DailyQuestSystem:
 			DailyQuestSystem.record_progress("slash", 1)
 	elif is_dieu_ke:
-		_animate_showcase_card(c_name, "Bạn dùng [%s %s %s] hóa giải mưu kế!" % [suit_sym, rank_str, c_name], card_info)
+		_show_nullify_card(my_seat, card_info)
 		_add_log("📜 Bạn đã dùng lá [%s %s %s] hóa giải mưu kế thành công!" % [suit_sym, rank_str, c_name])
 		if DailyQuestSystem:
 			DailyQuestSystem.record_progress("trick", 1)
@@ -14007,7 +14043,7 @@ func _on_dodge_confirmed() -> void:
 		if DailyQuestSystem:
 			DailyQuestSystem.record_progress("dodge", 1)
 
-	if not is_tien_thoai_dodge and not is_tien_thoai_slash:
+	if not is_tien_thoai_dodge and not is_tien_thoai_slash and not is_dieu_ke:
 		if AudioManager.has_voice(c_name):
 			AudioManager.play_voice(c_name)
 		elif not req_type.is_empty() and AudioManager.has_voice(req_type):
@@ -17923,7 +17959,7 @@ func _update_showcase_layout() -> void:
 		if is_instance_valid(entry):
 			entry.visible = not reacting or (entry == showcase_entries.back().node and record.has("banner"))
 			if record.has("banner"):
-				record.banner.visible = not reacting
+				record.banner.visible = not reacting or bool(record.get("public_response", false))
 
 func _ensure_showcase_layer() -> void:
 	if showcase_center and is_instance_valid(showcase_center):
@@ -18075,13 +18111,13 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	banner_panel.add_theme_stylebox_override("panel", banner_style)
 
 	var banner = Label.new()
-	banner.text = banner_text if c_name in banner_text else "%s · %s" % [c_name, banner_text]
+	banner.text = banner_text if c_name == "Diệu Kế Phá Mưu" or c_name in banner_text else "%s · %s" % [c_name, banner_text]
 	banner.max_lines_visible = 2
 	banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	banner.custom_minimum_size.y = 24.0
+	banner.custom_minimum_size.y = 34.0 if c_name == "Diệu Kế Phá Mưu" else 24.0
 	banner.add_theme_font_size_override("font_size", 11)
 	banner.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -18093,6 +18129,7 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	showcase_entries.append({
 		"node": entry,
 		"banner": banner_panel,
+		"public_response": c_name == "Diệu Kế Phá Mưu",
 		"expires_at": Time.get_ticks_msec() / 1000.0 + display_duration
 	})
 	showcase_center.visible = true
@@ -18105,7 +18142,15 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 		if origin != Vector2.ZERO:
 			arrival = (origin - showcase_center.global_position).limit_length(112.0)
 		var landing := card_ui.position
-		tw.tween_property(card_ui, "position", landing, 0.22).from(landing + arrival).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if c_name == "Diệu Kế Phá Mưu" and origin != Vector2.ZERO:
+			# Containers can move when the previous card is removed; keep the source anchored.
+			card_ui.position = art_slot.get_global_transform().affine_inverse() * origin - card_ui.pivot_offset
+			tw.tween_method(func(progress: float):
+				var departure := art_slot.get_global_transform().affine_inverse() * origin - card_ui.pivot_offset
+				card_ui.position = departure.lerp(art_slot.size * 0.5 - card_ui.pivot_offset, progress)
+			, 0.0, 1.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		else:
+			tw.tween_property(card_ui, "position", landing, 0.22).from(landing + arrival).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	return card_ui
 
 func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
@@ -19674,10 +19719,8 @@ func _maybe_local_nullify_delayed(actor: Dictionary, root_name: String, intent: 
 			cards.remove_at(idx)
 			actor["hand_count"] = cards.size()
 			actor["avatar_node"].update_hand_count(actor["hand_count"])
-			_animate_showcase_card("Diệu Kế Phá Mưu", "%s dùng [Diệu Kế Phá Mưu] để %s!" % [actor["name"], intent], info)
+			_show_nullify_card(int(actor.get("seat", 0)), info)
 			_add_log("🛡️ %s dùng [Diệu Kế Phá Mưu] để %s." % [actor["name"], intent])
-			AudioManager.play_voice("Diệu Kế Phá Mưu")
-			AudioManager.play_skill()
 			_trigger_local_cat_cu(int(actor.get("seat", 0)), "Diệu Kế Phá Mưu")
 			return true
 	return false
