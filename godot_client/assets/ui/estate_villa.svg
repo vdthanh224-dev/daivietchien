@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260">
+  <defs>
+    <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#c98155"/><stop offset="1" stop-color="#753b33"/></linearGradient>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#f6e8bb"/><stop offset="1" stop-color="#bca575"/></linearGradient>
+  </defs>
+  <ellipse cx="240" cy="228" rx="214" ry="22" fill="#0c2420" opacity=".45"/>
+  <path d="M40 204 240 137l200 67-200 50z" fill="#63735d" stroke="#94a17a"/>
+  <path d="m79 198 161-54 161 54-161 43z" fill="#c3b18b"/>
+  <g fill="#3c7254"><ellipse cx="58" cy="164" rx="27" ry="33"/><ellipse cx="413" cy="171" rx="24" ry="30"/></g>
+  <g stroke="#967847" stroke-width="5"><path d="M58 170v38m355-31v30"/></g>
+  <path d="M105 126h270v78H105z" fill="url(#wall)" stroke="#8c6942" stroke-width="2"/>
+  <path d="M94 199h292v11H94zm-13 12h318v10H81z" fill="#b4a47e" stroke="#726c54"/>
+  <path d="M112 129h256v8H112z" fill="#563e31"/>
+  <g fill="#6e4935" stroke="#d1b47b" stroke-width="2">
+    <path d="M126 143h37v42h-37zm52 0h32v42h-32zm92 0h32v42h-32zm47 0h37v42h-37z"/>
+    <path d="M221 144h38v60h-38z"/>
+  </g>
+  <g stroke="#c5a66f" stroke-width="2"><path d="M135 145v38m9-38v38m9-38v38m34-38v38m12-38v38m80-38v38m12-38v38m34-38v38m9-38v38m9-38v38"/></g>
+  <g fill="#874c38"><path d="M112 132h7v69h-7zm57 0h7v69h-7zm42 0h7v69h-7zm51 0h7v69h-7zm43 0h7v69h-7zm56 0h7v69h-7z"/></g>
+  <path d="M72 130c30-8 43-48 73-65h190c30 17 43 57 73 65-35 14-301 14-336 0z" fill="url(#roof)" stroke="#dab376" stroke-width="3"/>
+  <path d="M82 130h316M111 119h258M123 107h234M132 95h216M140 83h200" stroke="#e8b17e" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M144 65c26 5 166 5 192 0l-9-9H153z" fill="#dfb46c" stroke="#86613c" stroke-width="2"/>
+  <path d="M68 120q4 14 17 12m310 0q13 2 17-12" fill="none" stroke="#efcf88" stroke-width="4"/>
+  <path d="M220 217h40l36 24h-112z" fill="#ded0a8"/>
+  <g fill="#cfb475"><circle cx="78" cy="199" r="5"/><circle cx="403" cy="199" r="5"/></g>
+</svg>

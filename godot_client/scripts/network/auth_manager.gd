@@ -2524,7 +2524,7 @@ func expedition_action(input: Dictionary) -> Dictionary:
 	var uid := current_user_id
 	if _guild_busy: return {"error":"Đang xử lý giao dịch trước."}
 	_guild_busy = true
-	if input.get("action") == "donate":
+	if input.get("action") in ["donate", "estate_build"]:
 		var saved := [false]
 		_profile_last_save_ok = false
 		save_profile_to_appwrite(func(): saved[0] = true,true)
@@ -2533,7 +2533,7 @@ func expedition_action(input: Dictionary) -> Dictionary:
 			await get_tree().create_timer(0.05).timeout
 		if not saved[0] or not _profile_last_save_ok or uid != current_user_id:
 			_guild_busy = false
-			return {"error":"Chưa lưu được số mảnh mới nhất. Vui lòng thử lại."}
+			return {"error":"Chưa lưu được tài khoản mới nhất. Vui lòng thử lại."}
 	var jwt := await expedition_jwt()
 	if jwt.is_empty():
 		_guild_busy = false
@@ -2549,7 +2549,7 @@ func expedition_action(input: Dictionary) -> Dictionary:
 func _clean_guild_wallet(raw) -> Dictionary:
 	var wallet := {"silver":0,"shards":{}}
 	if not raw is Dictionary: return wallet
-	if raw.get("silver") is int or raw.get("silver") is float: wallet.silver = clampi(int(raw.silver),0,1000000000)
+	if raw.get("silver") is int or raw.get("silver") is float: wallet.silver = clampi(int(raw.silver),-1000000000,1000000000)
 	if raw.get("shards") is Dictionary:
 		for key in raw.shards:
 			var value = raw.shards[key]

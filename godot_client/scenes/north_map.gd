@@ -156,9 +156,12 @@ func _build_ui() -> void:
     back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/home.tscn"))
     bar.add_child(back)
 
-    var tools := HBoxContainer.new()
+    var tools := HFlowContainer.new()
     tools.name = "ZoomControls"
-    tools.add_theme_constant_override("separation", 6)
+    tools.add_theme_constant_override("h_separation", 6)
+    tools.add_theme_constant_override("v_separation", 6)
+    tools.minimum_size_changed.connect(_layout)
+    tools.resized.connect(_layout)
     add_child(tools)
     var minus := _button("−", "ZoomOut")
     minus.accessibility_name = "Thu nhỏ bản đồ"
@@ -175,6 +178,9 @@ func _build_ui() -> void:
     var fit := _button("TOÀN BẢN ĐỒ", "FitMap")
     fit.pressed.connect(_fit_map)
     tools.add_child(fit)
+    var estate_button := _button("DINH THỰ", "CampaignEstate")
+    estate_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/estate.tscn"))
+    tools.add_child(estate_button)
     source_label = _label("Ranh giới: geoBoundaries gbOpen VNM ADM1 (2008)", 10, Color("#afc2c1"))
     source_label.mouse_filter = MOUSE_FILTER_IGNORE
     add_child(source_label)
@@ -305,12 +311,14 @@ func _layout() -> void:
     var title: Label = get_node("MapHeader/HeaderRow/CampaignTitle")
     title.text = "CHIẾN DỊCH" if size.x < 620 else "CHIẾN DỊCH · TRỊNH NGUYỄN PHÂN TRANH"
     title.add_theme_font_size_override("font_size", 14 if size.x < 620 else 19)
-    var tools: HBoxContainer = get_node("ZoomControls")
+    var tools: HFlowContainer = get_node("ZoomControls")
+    tools.get_node("FitMap").text = "TOÀN BẢN ĐỒ" if size.x >= 620 else "TOÀN BỘ"
     tools.position = Vector2(20, 74)
-    source_label.position = Vector2(20, 119)
+    tools.size.x = maxf(0, size.x - 40)
+    source_label.position = Vector2(20, tools.position.y + tools.size.y + 5)
     source_label.size.x = maxf(0, size.x - 40)
     var detail_width := minf(430, maxf(0, size.x - 24))
-    var detail_top := 144.0 if size.x < 760 else 72.0
+    var detail_top := maxf(144, source_label.position.y + 25) if size.x < 760 else 72.0
     detail.offset_left = size.x - 12 - detail_width
     detail.offset_top = detail_top
     detail.offset_right = size.x - 12

@@ -29,6 +29,7 @@ func _run() -> void:
     assert(map.get_node("ZoomControls/ZoomIn") != null)
     assert(map.get_node("ZoomControls/ZoomOut") != null)
     assert(map.get_node("ZoomControls/FitMap") != null)
+    assert(map.get_node("ZoomControls/CampaignEstate").text == "DINH THỰ")
     assert(map.PROVINCE == Color("#777d7d"))
     assert(map.detail.size.y >= 116)
     assert(not map.faction_overlay.visible)
@@ -192,8 +193,9 @@ func _run() -> void:
         await process_frame
         assert(map.detail.position.x >= 0)
         assert(map.detail.get_rect().end.x <= map.size.x)
-        assert(map.detail.position.y >= map.get_node("ZoomControls").get_rect().end.y)
+        assert(map.detail.position.y >= map.get_node("ZoomControls").get_rect().end.y, "Detail %s overlaps tools %s at %s" % [map.detail.get_rect(), map.get_node("ZoomControls").get_rect(), phone_size])
         assert(map.watch_button.get_global_rect().end.x <= map.size.x)
+        assert(map.get_node("ZoomControls/CampaignEstate").get_global_rect().end.x <= map.size.x)
         assert(map.action_button.get_global_rect().end.x <= map.size.x)
         if "--capture-map" in OS.get_cmdline_user_args():
             assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-map-%dx%d.png" % [phone_size.x, phone_size.y])) == OK)

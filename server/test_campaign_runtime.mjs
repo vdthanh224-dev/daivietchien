@@ -81,6 +81,7 @@ try{
  let watchedProvince="";
  await isolated.subscribe(user("watch-home"),reply=>{watchedProvince=reply.province;},target);
  assert.equal(watchedProvince,target);
+ // Cao Lo avoids unrelated random skill prompts in these takeover fixtures.
  // Unwatched matches keep taking paced AI steps in RAM, then return control immediately.
  const offline=fixture();let background=createCampaignRuntime(offline.db,{clock:()=>now,onError:(...e)=>errors.push(e)});
  const br=(id,input)=>background.action(user(id),input);
@@ -88,7 +89,7 @@ try{
  assert.equal((await br("away",{action:"campaign_view"})).player.side,"trinh");
  const offlineTarget=off.provinces["Hà Nội"].neighbors[0],offlineKey="guilds/"+arenaKey(offlineTarget);
  off=await br("away",{action:"campaign_move",target:offlineTarget});now=off.player.travel.arriveAt;
- await br("away",{action:"campaign_view"});await br("away",{action:"campaign_begin",heroId:47});
+ await br("away",{action:"campaign_view"});await br("away",{action:"campaign_begin",heroId:1});
  const offState=offline.rows.get(offlineKey).state;
  offState.players[0].hand=[createCard("offline-armor","Giáp Đồng Sơn Vi","Spade",1,1,8,"")];
  offState.players[1].hand=[];offState.phase="PLAY";offState.turnSeat=1;offState.waitingTargetSeat=0;
@@ -123,7 +124,7 @@ try{
  // Background victory settles without a spectator and starts the next queued attacker.
  await br("next",{action:"campaign_join",side:"trinh"});
  off=await br("next",{action:"campaign_move",target:offlineTarget});now=off.player.travel.arriveAt;
- await br("next",{action:"campaign_view"});await br("next",{action:"campaign_begin",heroId:47});
+ await br("next",{action:"campaign_view"});await br("next",{action:"campaign_begin",heroId:1});
  await background.flush();finishArena(offline.rows,offlineTarget,1);
  background=createCampaignRuntime(offline.db,{clock:()=>now,onError:(...e)=>errors.push(e)});
  await background.subscribe(user("away"),back,offlineTarget);

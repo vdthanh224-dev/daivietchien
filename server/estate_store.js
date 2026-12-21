@@ -1,0 +1,54 @@
+import { playerId } from "./campaign_store.js";
+
+const fail = message => { throw Error(message); };
+const parse = value => {
+  if (typeof value === "string") { try { value = JSON.parse(value); } catch { return {}; } }
+  return value && typeof value === "object" ? value : {};
+};
+const integer = value => Number.isSafeInteger(value) ? value : 0;
+const vacant = () => ({ level: 0 });
+
+// Buildings use server deadlines; viewing/finishing construction never needs a ticking DB job.
+export async function estateAction(db, user, input, now = Date.now()) {
+  const uid = user?.$id;
+  if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
+  const id = "e" + (await playerId(uid)).slice(1);
+  return db.transaction(async tx => {
+    const [saved, member] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid)]);
+    const estate = saved || { villa: vacant(), fields: Array.from({ length: 4 }, vacant) };
+    const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
+    const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
+    let availableSilver = Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
+    let changed = false;
+    for (const building of [estate.villa, ...estate.fields]) {
+      if (building.job && building.job.finishAt <= now) {
+        building.level = building.job.level;
+        delete building.job;
+        changed = true;
+      }
+    }
+    if (input.action === "estate_build") {
+      if (!["villa", "field"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3))) fail("Công trình không hợp lệ.");
+      if (typeof input.requestId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId)) fail("Thiếu mã giao dịch xây dựng.");
+      const building = input.building === "villa" ? estate.villa : estate.fields[input.fieldIndex];
+      if (building.lastRequestId !== input.requestId) {
+        if (building.job) fail("Công trình đang thi công.");
+        if (!Number.isSafeInteger(input.expectedLevel) || input.expectedLevel !== building.level) fail("Cấp công trình đã thay đổi. Hãy tải lại Dinh Thự.");
+        if (input.building === "field" && estate.villa.level < 1) fail("Cần xây xong Biệt Viện Lv.1 để mở thửa ruộng.");
+        if (input.building === "field" && building.level > 0) fail("Thửa ruộng đã được xây.");
+        const level = building.level + 1, cost = input.building === "villa" ? 5000 * level : 2500;
+        if (!Number.isSafeInteger(cost) || cost > 1000000000) fail("Cấp công trình không hợp lệ.");
+        if (availableSilver < cost) fail("Không đủ Bạc: cần " + cost.toLocaleString("vi-VN") + " Bạc.");
+        if (integer(wallet.silver) - cost < -1000000000) fail("Vui lòng đồng bộ ví Bạc trước khi xây tiếp.");
+        wallet.silver = integer(wallet.silver) - cost;
+        availableSilver -= cost;
+        building.job = { level, startedAt: now, finishAt: now + 2000, cost };
+        building.lastRequestId = input.requestId;
+        await tx.put("guild_members", uid, wallet);
+        changed = true;
+      }
+    }
+    if (changed) await tx.put("guilds", id, estate);
+    return { estate, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+  });
+}

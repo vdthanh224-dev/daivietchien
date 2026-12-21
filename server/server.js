@@ -30,6 +30,7 @@ import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
+import { estateAction } from "./estate_store.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -2019,6 +2020,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="match") {
@@ -3008,6 +3010,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
     campaignRules: "province-queues-v5",
+    estateRules: "villa-fields-v1",
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,
