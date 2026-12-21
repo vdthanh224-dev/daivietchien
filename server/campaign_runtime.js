@@ -12,7 +12,7 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
   const serial=work=> {const next=tail.catch(()=>{}).then(work);tail=next.catch(()=>{});return next;};
   function client(user) {
     let c=clients.get(user.$id);
-    if(!c) {c={user,listeners:new Set(),province:"",player:{},lastSeenAt:clock()};clients.set(user.$id,c);}
+    if(!c) {c={user,listeners:new Set(),province:"",player:{},lastSeenAt:clock(),battleSeenAt:-Infinity};clients.set(user.$id,c);}
     c.user=user;return c;
   }
   function view(session,c,full=false) {
@@ -21,11 +21,25 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     return full ? {...session.map,...reply} : reply;
   }
   function publish(session) {
-    for(const c of clients.values()) if(c.province===session.arena.province) {
+    for(const c of clients.values()) if(c.province===session.arena.province && c.listeners.size) {
       const reply=view(session,c);
       for(const listener of c.listeners) try{listener(reply);}catch(e){c.listeners.delete(listener);onError("[Campaign send]",e.message);}
     }
     session.lastSentAt=clock();
+  }
+  function syncControllers(session) {
+    const connected=[...clients.values()].filter(c=>c.province===session.arena.province &&
+      (c.listeners.size || clock()-c.battleSeenAt<=IDLE_MS)).map(c=>campaignSeat(session.arena,c.user.$id)).filter(Boolean);
+    for(const actor of session.arena.state?.players || []) {
+      if(actor.isAI)continue;
+      const away=!connected.includes(actor.seat);
+      if(actor.isAiTakeover!==away || actor.isDisconnected!==away) {
+        actor.isAiTakeover=actor.isDisconnected=away;
+        ensureMutationVersion(session.arena.state,session.arena.state.version);
+        session.dirty=true;
+      }
+    }
+    return connected;
   }
   function adopt(user,reply,bind=true) {
     const c=client(user),{_arena,_people,...publicReply}=reply;
@@ -37,6 +51,7 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     if(!session) {session={user,lastSentAt:0};sessions.set(_arena.province,session);}
     Object.assign(session,{arena:_arena,people:_people,map:{provinces:publicReply.provinces,sides:publicReply.sides},savedAt:clock(),dirty:false,retryAt:0});
     for(const other of clients.values()) if(_people[other.user.$id]) other.player=_people[other.user.$id];
+    syncControllers(session);
     return session;
   }
   async function save(session,force=false) {
@@ -72,7 +87,8 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     await readPlayer(c);
     let s=sessions.get(c.province);
     if(input.action==="campaign_act" || (input.action==="campaign_view"&&input.activeBattle===true)) {
-      s=await load(user,input.action==="campaign_act" ? c.player.queueProvince || input.province : input.province);c.lastSeenAt=clock();
+      s=await load(user,input.action==="campaign_act" ? c.player.queueProvince || input.province : input.province);c.lastSeenAt=c.battleSeenAt=clock();
+      syncControllers(s);
       if(input.action==="campaign_act") {
         if(s.arena.state?.status!=="PLAYING")throw Error("Trận đã kết thúc, đang lưu kết quả.");
         const seat=campaignSeat(s.arena,user.$id);
@@ -87,25 +103,30 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
     // A joining player must checkpoint the province's live board first.
     // Read the authoritative player location after another request finished a trip.
     if(input.action === "campaign_view" && !input.province) {c.loaded=false;await readPlayer(c);}
+    c.battleSeenAt=-Infinity;
     const target=input.province || c.player.queueProvince || c.player.assault?.target || (c.player.travel?.arriveAt <= clock() ? c.player.travel.target : c.player.province);
     const affected=new Set([s,sessions.get(target)].filter(Boolean));
     for(const old of affected)await save(old);
     const reply=await campaignAction(db,user,input,clock(),Math.random,{});
     s=adopt(user,reply);if(s)publish(s);
+    if(s && reply.battleState)reply.battleState=view(s,c).battleState;
     const {_arena,_people,...safe}=reply;return safe;
   });}
   async function subscribe(user,listener,province) {return serial(async()=> {
     const c=client(user),s=await load(user,province);
-    c.lastSeenAt=clock();c.listeners.add(listener);listener(view(s,c));
+    c.lastSeenAt=c.battleSeenAt=clock();c.listeners.add(listener);syncControllers(s);publish(s);
   });}
   async function unsubscribe(uid,listener) {return serial(async()=> {
     const c=clients.get(uid);if(!c)return;c.listeners.delete(listener);
-    if(!c.listeners.size) {c.lastSeenAt=clock()-IDLE_MS-1;const s=sessions.get(c.province);if(s)await save(s,true);}
+    if(!c.listeners.size) {
+      c.lastSeenAt=clock()-IDLE_MS-1;c.battleSeenAt=-Infinity;
+      const s=sessions.get(c.province);if(s){syncControllers(s);await save(s,true);publish(s);}
+    }
   });}
   async function tick() {return serial(async()=> {
     for(const [province,s] of sessions) {try {
       const watching=[...clients.values()].filter(c=>c.province===province&&(c.listeners.size||clock()-c.lastSeenAt<=IDLE_MS));
-      if(!watching.length) {
+      if(!watching.length && !s.arena.state) {
         if(clock()>=s.retryAt)await save(s);
         if(clock()-s.savedAt>120000) {sessions.delete(province);for(const [uid,c]of clients)if(c.province===province&&!c.listeners.size)clients.delete(uid);}
         continue;
@@ -113,7 +134,7 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
       const state=s.arena.state;
       if(state) {
         const version=state.version;
-        const connected=watching.map(c=>campaignSeat(s.arena,c.user.$id)).filter(Boolean);
+        const connected=syncControllers(s);
         const result=tickGameState(state,connected);
         if(result.changed&&(state.version!==version||state.status==="FINISHED")) {ensureMutationVersion(state,version);s.dirty=true;}
         if(clock()>=s.retryAt&&(state.status==="FINISHED"||(s.dirty&&clock()-s.savedAt>=CHECKPOINT_MS)))await save(s,true);

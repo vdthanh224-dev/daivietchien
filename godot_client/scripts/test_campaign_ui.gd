@@ -194,6 +194,29 @@ func _check() -> void:
 		help.hide()
 		help.queue_free()
 		await _capture("campaign-queues")
+	# Defeat remains a player choice even after the next match has already started.
+	var defeated_reply := {"needsHero":true, "seat":0, "spectating":true, "queued":false,
+		"player":{"province":"Bắc Ninh", "assault":null, "defeat":{"province":"Bắc Ninh", "role":"defend"}},
+		"battleState":human_defense, "completedBattle":null}
+	assert(net.apply_campaign_reply(defeated_reply))
+	assert(net.my_seat == 0 and net._campaign_action_queue.is_empty())
+	battle._on_network_game_state_updated({})
+	assert(battle.is_game_over and battle.has_node("CampaignBattleResult"))
+	var defeat_panel: Control = battle.get_node("CampaignBattleResult").get_child(0).get_child(0)
+	var defeat_buttons: Array = battle.get_node("CampaignBattleResult").find_children("*", "Button", true, false)
+	assert(defeat_buttons[0].text == "CHỌN TƯỚNG" and defeat_buttons[-1].text == "RÚT LUI")
+	assert(defeat_buttons[0].size.y >= 44 and defeat_buttons[-1].size.y >= 44)
+	for viewport_size in [Vector2i(320, 568), Vector2i(640, 360)]:
+		root.size = viewport_size
+		for frame in range(4): await process_frame
+		var defeat_rect := defeat_panel.get_global_rect()
+		assert(defeat_rect.position.x >= 0 and defeat_rect.position.y >= 0 and defeat_rect.end.x <= viewport_size.x + 1 and defeat_rect.end.y <= viewport_size.y + 1, "Defeat choices exceed phone size")
+	await create_timer(1.3).timeout
+	assert(is_instance_valid(battle) and battle.is_inside_tree() and battle.has_node("CampaignBattleResult"), "Defeat automatically opened hero selection")
+	battle.get_node("CampaignBattleResult").free()
+	battle.match_result_recorded = false
+	battle.is_game_over = false
+	net.my_seat = 1
 	net.campaign_state = {"player":{"province":"Hà Nam", "assault":null, "lastBattle":{"province":"Hà Nam", "soldierNumber":30}, "lastSoldierNumber":30}, "remaining":0, "upcoming":[]}
 	battle._campaign_refresh_queue()
 	battle._show_campaign_battle_result({"result":{"isWinner":true}})

@@ -153,19 +153,22 @@ func _load_campaign() -> void:
         _status.text = str(reply.error)
         return
     NetworkClient.campaign_state = reply
-    if reply.get("battleState") is Dictionary and (int(reply.get("seat", 0)) > 0 or bool(reply.get("queued", false))):
+    if not bool(reply.get("needsHero", false)) and reply.get("battleState") is Dictionary and (int(reply.get("seat", 0)) > 0 or bool(reply.get("queued", false))):
         NetworkClient.campaign_mode = true
         NetworkClient.apply_campaign_reply(reply, true)
         get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
         return
     var player: Dictionary = reply.get("player", {})
-    _confirm.visible = player.get("assault") is Dictionary or (NetworkClient.campaign_role == "defend" and not str(player.get("side", "")).is_empty())
+    if player.get("defeat") is Dictionary:
+        NetworkClient.campaign_role = str(player.defeat.get("role", "attack"))
+    _confirm.visible = player.get("assault") is Dictionary or player.get("defeat") is Dictionary or (NetworkClient.campaign_role == "defend" and not str(player.get("side", "")).is_empty())
     if not _confirm.visible:
         _status.text = "Máu và lượt hồi sinh được giữ riêng cho chiến dịch."
         _populate_heroes()
         return
     var target := str(player.get("province", ""))
-    _status.text = "%s · %s · Công %d · Thủ %d" % [target, "Phòng thủ: xếp sau ba vị trí đầu; nhường người đã xếp hàng" if NetworkClient.campaign_role == "defend" else "Chọn tướng tham gia hàng công", reply.get("attackQueue", []).size(), reply.get("defenseQueue", []).size()]
+    var placement := "Chọn tướng mới: xếp sau người đang chờ, trước lính chưa ra trận" if player.get("defeat") is Dictionary else ("Phòng thủ: xếp sau ba vị trí đầu; nhường người đã xếp hàng" if NetworkClient.campaign_role == "defend" else "Chọn tướng tham gia hàng công")
+    _status.text = "%s · %s · Công %d · Thủ %d" % [target, placement, reply.get("attackQueue", []).size(), reply.get("defenseQueue", []).size()]
     _populate_heroes()
 
 func _populate_heroes() -> void:

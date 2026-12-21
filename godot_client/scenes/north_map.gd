@@ -232,7 +232,7 @@ func _build_ui() -> void:
     faction_overlay.color = Color(0.02, 0.06, 0.09, 0.75)
     faction_overlay.set_anchors_preset(PRESET_FULL_RECT)
     faction_overlay.mouse_filter = MOUSE_FILTER_STOP
-    faction_overlay.visible = auto_refresh
+    faction_overlay.hide()
     add_child(faction_overlay)
     var center_box := CenterContainer.new()
     center_box.set_anchors_preset(PRESET_FULL_RECT)
@@ -263,7 +263,7 @@ func _build_ui() -> void:
     choice_buttons.add_child(nguyen_button)
     retry_button = _button("TẢI LẠI", "RetryCampaign")
     retry_button.pressed.connect(_refresh_campaign)
-    choices.add_child(retry_button)
+    get_node("ZoomControls").add_child(retry_button)
     var leave_button := _button("VỀ SẢNH", "LeaveCampaign")
     leave_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/home.tscn"))
     choices.add_child(leave_button)
@@ -508,27 +508,27 @@ func _refresh_campaign() -> void:
         return
     _campaign_busy = true
     var result: Dictionary = await get_node("/root/AuthManager").expedition_action({"action": "campaign_view"})
+    if not is_inside_tree():
+        return
     _campaign_busy = false
     _next_refresh_tick = Time.get_ticks_msec() + 60000
     if result.has("error"):
         status_label.text = str(result.error)
-        if campaign.get("player", {}).is_empty():
-            faction_overlay.visible = true
-            faction_hint.text = "Không tải được chiến dịch: %s" % str(result.error)
-            retry_button.visible = true
+        retry_button.show()
         return
     _apply_campaign(result)
 
 func _apply_campaign(result: Dictionary) -> void:
     var just_arrived := campaign.get("player", {}).get("travel") is Dictionary and result.get("player", {}).get("assault") is Dictionary
     campaign = result
+    NetworkClient.campaign_state = result
     _server_time_ms = int(result.get("serverTime", 0))
     _server_tick_ms = Time.get_ticks_msec()
     var player: Dictionary = result.get("player", {})
     var side := str(player.get("side", ""))
     faction_overlay.visible = side.is_empty()
-    trinh_button.disabled = false
-    nguyen_button.disabled = false
+    trinh_button.disabled = not side.is_empty()
+    nguyen_button.disabled = not side.is_empty()
     retry_button.visible = false
     var sides: Dictionary = result.get("sides", {})
     var trinh := int(sides.get("trinh", 0))
@@ -565,8 +565,10 @@ func _update_detail() -> void:
     var assault: Variant = player.get("assault")
     watch_button.hide()
     defend_button.hide()
-    assault_button.visible = assault is Dictionary
-    retreat_button.visible = assault is Dictionary or not str(player.get("queueProvince", "")).is_empty()
+    assault_button.visible = assault is Dictionary or player.get("defeat") is Dictionary or not str(player.get("queueProvince", "")).is_empty()
+    detail.visible = detail.visible or assault_button.visible
+    assault_button.text = "CHỌN TƯỚNG" if player.get("defeat") is Dictionary else "VÀO GIAO CHIẾN"
+    retreat_button.visible = assault_button.visible
     if trip is Dictionary:
         status_label.text = "Đang hành quân đến %s · còn %s" % [str(trip.get("target", "")), _format_time(maxi(0, ceili((int(trip.get("arriveAt", 0)) - _campaign_now()) / 1000.0)))]
     else:
@@ -661,11 +663,12 @@ func _watch_province(province_id: String) -> void:
     get_tree().change_scene_to_file("res://scenes/battle_2v2.tscn")
 
 func _open_assault() -> void:
-    if not (campaign.get("player", {}).get("assault") is Dictionary):
+    var player: Dictionary = campaign.get("player", {})
+    if not (player.get("assault") is Dictionary or player.get("defeat") is Dictionary or not str(player.get("queueProvince", "")).is_empty()):
         return
     get_node("/root/NetworkClient").campaign_state = campaign
     get_node("/root/NetworkClient").campaign_mode = false
-    get_node("/root/NetworkClient").campaign_role = "attack"
+    get_node("/root/NetworkClient").campaign_role = str(player.get("defeat", {}).get("role", "attack")) if player.get("defeat") is Dictionary else "attack"
     get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn")
 
 func _retreat() -> void:

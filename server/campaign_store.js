@@ -82,6 +82,11 @@ export function insertDefender(queue, entry) {
   while (index < queue.length && queue[index].uid) index++;
   queue.splice(index, 0, entry);
 }
+function queueBehindHumans(queue, entry, active = false) {
+  const current = active ? queue.splice(0, 1) : [];
+  const humans = queue.filter(e => e.uid), soldiers = queue.filter(e => !e.uid);
+  queue.splice(0, queue.length, ...current, ...humans, entry, ...soldiers);
+}
 export const chainProbability = kills => Math.max(0, kills) / (Math.max(0, kills) + 3);
 export function campaignSeat(arena, uid) {
   if (!arena?.state || arena.state.status !== "PLAYING") return 0;
@@ -117,6 +122,7 @@ export function campaignArenaView(arena, uid, player, now = Date.now()) {
     attackQueue: (arena?.attackers || []).map(publicEntry), defenseQueue: (arena?.defenders || []).map(publicEntry),
     player: {...safePlayer, heroes, foodKg: player.foodKg || 0, battle: seat ? {province: arena.province, heroId: (seat === 1 ? arena.attackers[0] : current).heroId, soldierNumber: current?.number || 0} : null},
     battleState: arena?.state ? sanitizeGameStateForClient(arena.state, seat) : null, completedBattle: null,
+    needsHero: !!player.defeat && player.defeat.province === arena?.province,
     currentSoldier: current && !current.uid ? {number:current.number,elite:current.elite} : null,
     upcoming: (arena?.defenders || []).slice(1,6).map(publicEntry), remaining: arena?.defenders.length || 0, serverTime: now };
 }
@@ -183,7 +189,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     let province = input.province || player.queueProvince || player.assault?.target || player.province;
     if (player.queueProvince && input.action !== "campaign_watch" && input.action !== "campaign_view") province=player.queueProvince;
     let arena = validProvince(province) ? await tx.get("guilds",arenaKey(province)) : null;
-    let arenaChanged=false;
+    let arenaChanged=false, captureSide="";
     if (validProvince(province) && !arena) {arena={province,sequence:0,version:0,attackers:[],defenders:world.garrisons[province].soldiers.map(s=>({...s})),state:null};arenaChanged=true;}
     if (arena) {
       // Preserve queued humans and the active AI while trimming old 30-soldier queues.
@@ -237,8 +243,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const wonActor=state.players.find(p=>p.seat===winnerSeat);
       drawCards(state,winnerSeat,3);winner.carry=wonActor;
       if(winner.uid && victim?.isAlive===false && !state.campaignForfeit && (state.matchStatsBySeat?.[winnerSeat]?.kills || 0) > 0) winner.kills=(winner.kills||0)+1;
-      if(loser?.uid) {const person=await getPerson(loser);person.queueProvince=null;person.lastBattle={province,won:false,at:now};}
+      if(loser?.uid) {
+        const person=await getPerson(loser);person.queueProvince=null;person.lastBattle={province,won:false,at:now};
+        if (!state.campaignForfeit) person.defeat={province,role:winnerSeat===1?"defend":"attack",roomId:state.roomId,at:now};
+      }
       else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===GARRISON_SIZE-1)g.lastRegenAt=now;changed=true;}
+      if(winnerSeat===1 && !arena.defenders.length)captureSide=winner.side;
+      const winningQueue=winnerSeat===1?arena.attackers:arena.defenders;
+      if(winningQueue.slice(1).some(e=>e.uid)) {winningQueue.shift();queueBehindHumans(winningQueue,winner);}
       arena.version=state.version;arena.actionSeq=state.actionSeq;arena.lastBattle={roomId:state.roomId,winnerSeat,at:now};arena.state=null;arenaChanged=true;
 
     }
@@ -254,7 +266,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]++;changed=playerChanged=true;
     } else if(input.action==="campaign_move") {
       const target=input.target;
-      if(!player.side||player.travel||player.assault||player.queueProvince)fail("Cần hoàn tất giao chiến hoặc rút quân trước khi hành quân.");
+      if(!player.side||player.travel||player.assault||player.queueProvince||player.defeat)fail("Cần hoàn tất giao chiến hoặc rút quân trước khi hành quân.");
       if(!validProvince(target)||target===player.province)fail("Điểm đến không hợp lệ.");
       const occupation=world.owners[target]!==player.side;
       if(occupation&&!canOccupy(world,player.side,target))fail("Chỉ có thể tiến đánh trong hai tỉnh tiếp giáp đất phe mình.");
@@ -273,7 +285,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     } else if(input.action==="campaign_begin") {
       if(!arena||player.travel||player.province!==province||!player.side)fail("Chưa đến tỉnh để giao chiến.");
       const defending=world.owners[province]===player.side;
-      if(!defending&&(!player.assault||!canOccupy(world,player.side,province)))fail("Không có cuộc chiếm đóng hợp lệ.");
+      if(!defending&&(!(player.assault||player.defeat?.province===province)||!canOccupy(world,player.side,province)))fail("Không có cuộc chiếm đóng hợp lệ.");
       if(player.queueProvince && player.queueProvince!==province)fail("Bạn đã xếp hàng ở tỉnh khác.");
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
@@ -281,7 +293,11 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const heroId=Number(input.heroId),health=campaignHeroHealth(heroId,player.heroes?.[heroId]);
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
         const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:profileHeroLevel(user,heroId),health,kills:0,side:player.side};
-        if(defending)insertDefender(arena.defenders,entry);else arena.attackers.push(entry);
+        if(defending) {
+          if(player.defeat) queueBehindHumans(arena.defenders,entry,!!arena.state);
+          else insertDefender(arena.defenders,entry);
+        } else arena.attackers.push(entry);
+        delete player.defeat;
         player.queueProvince=province;player.selectedHeroId=heroId;playerChanged=arenaChanged=true;
       }
     } else if(input.action==="campaign_act") {
@@ -289,7 +305,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!seat)fail("Bạn đang chờ hoặc xem trận, không thể điều khiển.");
       applyBattleAction(arena.state,input,seat);arenaChanged=true;
     } else if(input.action==="campaign_retreat") {
-      if(!player.assault&&!player.queueProvince)fail("Không có cuộc giao chiến để rút quân.");
+      if(!player.assault&&!player.queueProvince&&!player.defeat)fail("Không có cuộc giao chiến để rút quân.");
       const seat=campaignSeat(arena,uid);
       if(seat) {
         // Leaving concedes this fight, but preserves the hero's actual wounds.
@@ -297,6 +313,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       }
       if(arena) {arena.attackers=arena.attackers.filter(e=>e.uid!==uid);arena.defenders=arena.defenders.filter(e=>e.uid!==uid);arenaChanged=true;}
       player.queueProvince=null;
+      delete player.defeat;
       if(player.assault) {world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);player.province=player.assault.origin;world.players[player.province]=(world.players[player.province]||0)+1;player.assault=null;changed=true;}
       playerChanged=true;
     }
@@ -304,7 +321,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!runtime && arena.state && (input.action==="campaign_act"||input.activeBattle)) {tickGameState(arena.state,arena.state.players.filter(p=>!p.isAI).map(p=>p.seat));arenaChanged=true;}
       await settle();
       if(!arena.defenders.length && arena.attackers.length) {
-        const side=arena.attackers[0].side;
+        const side=captureSide || arena.attackers[0].side;
         world.owners[province]=side;
         const allies=arena.attackers.filter(e=>e.side===side);
         arena.attackers=arena.attackers.filter(e=>e.side!==side);

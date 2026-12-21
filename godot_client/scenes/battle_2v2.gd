@@ -2513,6 +2513,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_campaign_read_only()
+	if NetworkClient and NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("needsHero", false)):
+		_show_campaign_battle_result({"result":{"isWinner":false}})
 	if NetworkClient and NetworkClient.campaign_mode and not is_game_over and NetworkClient.campaign_state.has("battleState") and not (NetworkClient.campaign_state.get("battleState") is Dictionary) and not (NetworkClient.campaign_state.get("completedBattle") is Dictionary):
 		var can_continue := NetworkClient.campaign_state.get("player", {}).get("assault") is Dictionary
 		NetworkClient.campaign_mode = false
@@ -9068,6 +9070,9 @@ func _enter_discard_phase(excess: int) -> void:
 	_add_log("⚠️ [BỎ BÀI]: Bạn cần chọn %d lá bài thừa trên tay để bỏ và kết thúc lượt!" % cards_to_discard_count)
 
 func _on_network_game_state_updated(state: Dictionary) -> void:
+	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("needsHero", false)):
+		_show_campaign_battle_result({"result":{"isWinner":false}})
+		return
 	if NetworkClient.campaign_mode and campaign_view_seat >= 0 and campaign_view_seat != NetworkClient.my_seat:
 		campaign_view_seat = -1
 		get_tree().call_deferred("reload_current_scene")
@@ -15502,36 +15507,34 @@ func _show_campaign_battle_result(state: Dictionary) -> void:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 	var title := Label.new()
-	title.text = "ĐÃ HẠ LÍNH" if won else "GIAO CHIẾN THẤT BẠI"
+	title.text = "GIAO CHIẾN THẮNG LỢI" if won else "GIAO CHIẾN THẤT BẠI"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 21)
 	column.add_child(title)
 	var info := Label.new()
-	info.text = "Lính #%d · còn %d đối thủ trong %s" % [int(NetworkClient.campaign_state.get("player", {}).get("lastSoldierNumber", 0)), int(NetworkClient.campaign_state.get("remaining", 0)), str(NetworkClient.campaign_state.get("player", {}).get("province", "tỉnh"))]
+	info.text = "%s · Chọn tướng khác để xếp lại hàng hoặc rút lui." % str(NetworkClient.campaign_state.get("player", {}).get("province", "tỉnh")) if not won else "Đã nhận 3 lá thưởng."
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
 	var continue_button := Button.new()
-	var can_continue := NetworkClient.campaign_state.get("player", {}).get("assault") is Dictionary
-	continue_button.text = ("CHỌN TƯỚNG ĐẤU LÍNH KẾ" if won else "CHỌN TƯỚNG ĐÁNH LẠI") if can_continue else "VỀ BẢN ĐỒ"
+	var player: Dictionary = NetworkClient.campaign_state.get("player", {})
+	var can_continue := player.get("assault") is Dictionary or player.get("defeat") is Dictionary
+	continue_button.text = "CHỌN TƯỚNG" if can_continue else "VỀ BẢN ĐỒ"
+	continue_button.custom_minimum_size.y = 44
 	continue_button.pressed.connect(func():
 		NetworkClient.campaign_mode = false
 		NetworkClient.room_id = ""
 		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue else "res://scenes/north_map.tscn")
 	)
 	column.add_child(continue_button)
-	if not won and can_continue:
-		info.text += " · Đang chuyển sang chọn tướng…"
-		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_inside_tree() and is_game_over:
-				continue_button.pressed.emit())
 	var map_button := Button.new()
 	map_button.text = "VỀ BẢN ĐỒ"
 	map_button.pressed.connect(_on_return_home_clicked)
 	column.add_child(map_button)
-	if NetworkClient.campaign_state.get("player", {}).get("assault") is Dictionary:
+	if can_continue:
 		var retreat := Button.new()
-		retreat.text = "RÚT QUÂN"
+		retreat.text = "RÚT LUI"
+		retreat.custom_minimum_size.y = 44
 		retreat.pressed.connect(func():
 			var reply: Dictionary = await AuthManager.expedition_action({"action": "campaign_retreat"})
 			if reply.has("error"):

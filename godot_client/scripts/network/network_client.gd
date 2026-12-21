@@ -595,6 +595,11 @@ func apply_campaign_reply(reply: Dictionary, switching_view := false) -> bool:
 	var merged := campaign_state.duplicate()
 	merged.merge(reply, true)
 	campaign_state = merged
+	if bool(reply.get("needsHero", false)):
+		my_seat = 0
+		_campaign_action_queue.clear()
+		game_state_updated.emit({})
+		return true
 	if state is Dictionary:
 		var next_room := str(state.get("roomId", ""))
 		var delta: Variant = state.get("delta")

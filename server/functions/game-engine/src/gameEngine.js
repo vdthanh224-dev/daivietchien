@@ -10732,6 +10732,7 @@ function checkGameOver(state) {
 function shouldFastForwardAiBattle(state) {
   if (!state || state.status === "FINISHED") return false;
   if (state.fastForwardAiRequested === true) return true;
+  if (state.modeId === "campaign_1v1") return false;
   const allInitialPlayersAI = state.players.length > 0 && state.players.every((player) => isAiPlayerSlot(player));
   return allInitialPlayersAI;
 }

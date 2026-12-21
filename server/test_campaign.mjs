@@ -30,6 +30,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,3000);
  assert.equal((await run("b",{action:"campaign_view"})).bonus,0);
  await assert.rejects(run("a",{action:"campaign_join",side:"nguyen"}));
+ for(let i=0;i<3;i++)assert.equal((await run("a",{action:"campaign_view"})).player.side,"trinh");
  const world=rows.get("guilds/campaign_world");
  const first=geography.neighbors["Hà Nội"][0];
  const second=geography.neighbors[first].find(n=>n!=="Hà Nội"&&!geography.neighbors["Hà Nội"].includes(n));
@@ -53,10 +54,19 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  arena.state.players[0].hp=2;const hand=arena.state.players[0].hand.length;
  arena.state.players[0].equipments=[createCard("keep-equip","Giáp Đồng Sơn Vi","Spade",1,1,8,"")];
  finishArena(rows,target,1);reply=await run("a",{action:"campaign_view"});
- assert.equal(reply.attackQueue[0].kills,1);assert.equal(reply.remaining,14);assert.equal(reply.currentSoldier.number,2);assert.equal(reply.battleState.players[0].hp,2);
- assert.equal(reply.battleState.players[0].handCount,hand+3);assert.equal(reply.battleState.players[0].equipments[0].id,"keep-equip");assert.notEqual(reply.battleState.roomId,originalRoom);
+ assert.deepEqual(reply.attackQueue.map(e=>e.userId),["c","a"]);assert.equal(reply.seat,0);assert.equal(reply.attackQueue[1].kills,1);
+ assert.equal(reply.remaining,14);assert.equal(reply.currentSoldier.number,2);assert.notEqual(reply.battleState.roomId,originalRoom);
+ let carry=rows.get("guilds/"+arenaKey(target)).attackers[1].carry;
+ assert.equal(carry.hp,2);assert.equal(carry.hand.length,hand+3);assert.equal(carry.equipments[0].id,"keep-equip");
+ await assert.rejects(run("a",{action:"campaign_act",battleAction:"END_TURN",roomId:originalRoom,expectedVersion:reply.battleState.version}),/đang chờ/);
+ finishArena(rows,target,2);reply=await run("a",{action:"campaign_view"});assert.equal(reply.seat,1);assert.equal(reply.attackQueue[0].userId,"a");
+ assert.equal(reply.battleState.players[0].hp,2);assert.equal(reply.battleState.players[0].handCount,hand+3);assert.equal(reply.battleState.players[0].equipments[0].id,"keep-equip");
+ const rewardHand=reply.battleState.players[0].handCount;
+ assert.equal((await run("a",{action:"campaign_view"})).battleState.players[0].handCount,rewardHand,"Reload duplicated the reward");
+ reply=await run("c",{action:"campaign_view"});assert(reply.needsHero);assert.equal(reply.player.defeat.role,"attack");assert.equal(reply.seat,0);
+ reply=await run("c",{action:"campaign_begin",heroId:1});assert(!reply.needsHero);assert.equal(reply.seat,0);assert.deepEqual(reply.attackQueue.map(e=>e.userId),["a","c"]);
  await assert.rejects(run("a",{action:"campaign_act",battleAction:"END_TURN",roomId:originalRoom,expectedVersion:reply.battleState.version}),/Đối thủ đã thay đổi/);
- finishArena(rows,target,2);reply=await run("c",{action:"campaign_view"});assert.equal(reply.seat,1);assert.equal(reply.attackQueue[0].userId,"c");assert.equal(reply.currentSoldier.number,2);
+ finishArena(rows,target,2);reply=await run("a",{action:"campaign_view"});assert(reply.needsHero);assert.equal(reply.attackQueue[0].userId,"c");
  const a=rows.get(aKey);assert.equal(a.heroes[1].hp,0);a.foodKg=1000;
  const heal={action:"campaign_heal",heroId:1,amount:1,requestId:"once_heal_1"};
  const results=await Promise.allSettled([run("a",heal),run("a",heal)]);assert.equal(results.filter(r=>r.status==="fulfilled").length,1);assert.equal(rows.get(aKey).foodKg,900);
@@ -121,8 +131,25 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert(reply.battleState.players[1].hand.every(c=>c.id!=="HIDDEN"));assert(reply.battleState.players[0].hand.every(c=>c.id==="HIDDEN"));
  const live=rows.get("guilds/"+arenaKey(target));live.state.phase="PLAY";live.state.turnSeat=2;live.state.waitingTargetSeat=0;live.state.players[1].hand=[];
  reply=await run("b",{action:"campaign_act",battleAction:"END_TURN",seat:1,expectedVersion:live.state.version});assert.equal(reply.battleState.turnSeat,1);
- finishArena(rows,target,2);reply=await run("b",{action:"campaign_view"});assert.equal(reply.defenseQueue[0].kills,1);
- assert.equal(reply.defenseQueue[0].userId,"b");assert.equal(reply.defenseQueue[1].userId,"d");
+ finishArena(rows,target,2);reply=await run("b",{action:"campaign_view"});assert.equal(reply.defenseQueue[1].kills,1);
+ assert.deepEqual(reply.defenseQueue.slice(0,3).map(e=>e.userId||e.number),["d","b",5]);
+ await run("d",{action:"campaign_retreat"});
+ // Losing defenders choose a replacement, behind waiting humans but ahead of soldiers.
+ const replacement=fixture();const rr=(id,input)=>campaignAction(replacement.db,user(id),input,now,()=>.99);
+ for(const [id,side] of [["ra","trinh"],["rd","nguyen"],["re","nguyen"],["rf","nguyen"]])await rr(id,{action:"campaign_join",side});
+ replacement.rows.get("guilds/campaign_world").owners[target]="nguyen";
+ for(const id of ["ra","rd","re","rf"]) {
+   let travel=await rr(id,{action:"campaign_move",target});now=travel.player.travel.arriveAt;
+   await rr(id,{action:"campaign_view"});await rr(id,{action:"campaign_begin",heroId:47});
+ }
+ for(let i=0;i<4;i++){finishArena(replacement.rows,target,1);await rr("ra",{action:"campaign_view"});}
+ let lost=await rr("rd",{action:"campaign_view"});assert(lost.needsHero);assert.equal(lost.player.defeat.role,"defend");
+ const activeRoom=lost.battleState.roomId;
+ lost=await rr("rd",{action:"campaign_begin",heroId:1});assert(!lost.needsHero);assert.equal(lost.seat,0);assert.equal(lost.battleState.roomId,activeRoom);
+ assert.deepEqual(lost.defenseQueue.slice(0,4).map(e=>e.userId||e.number),["re","rf","rd",4]);
+ finishArena(replacement.rows,target,2);lost=await rr("re",{action:"campaign_view"});
+ assert.deepEqual(lost.defenseQueue.slice(0,4).map(e=>e.userId||e.number),["rf","rd","re",4]);
+ await rr("ra",{action:"campaign_retreat"});assert(!(await rr("ra",{action:"campaign_view"})).needsHero);
  // A fresh attacker triggers the survivor's fatigue once, even across reconnect.
  await run("e",{action:"campaign_join",side:"trinh"});reply=await run("e",{action:"campaign_move",target});now=reply.player.travel.arriveAt;await run("e",{action:"campaign_view"});
  const defense=rows.get("guilds/"+arenaKey(target)).defenders[0];defense.carry.hp=3;defense.health.hp=3;
@@ -168,14 +195,14 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  for(const [id,side] of [["red","trinh"],["ally","trinh"],["blue","nguyen"]])await cr(id,{action:"campaign_join",side});
  const cw=captured.rows.get("guilds/campaign_world");cw.garrisons[target].soldiers=[{number:8,elite:false}];cw.garrisons[target].lastRegenAt=now+86400000;
  cw.owners[geography.neighbors[target][0]]="nguyen";
- for(const id of ["red","ally","blue"]) {
+ for(const id of ["red","blue","ally"]) {
    let travel=await cr(id,{action:"campaign_move",target});now=travel.player.travel.arriveAt;
    await cr(id,{action:"campaign_view"});await cr(id,{action:"campaign_begin",heroId:47});
  }
  finishArena(captured.rows,target,1);let cap=await cr("red",{action:"campaign_view"});
- assert.equal(cap.provinces[target].owner,"trinh");assert.equal(cap.seat,2);
- assert.deepEqual(cap.defenseQueue.map(e=>e.userId),["red","ally"]);assert.deepEqual(cap.attackQueue.map(e=>e.userId),["blue"]);
- assert.equal(cap.player.assault,null);assert.equal(cap.defenseQueue[0].kills,1);
+ assert.equal(cap.provinces[target].owner,"trinh");assert.equal(cap.seat,0);
+ assert.deepEqual(cap.defenseQueue.map(e=>e.userId),["ally","red"]);assert.deepEqual(cap.attackQueue.map(e=>e.userId),["blue"]);
+ assert.equal(cap.player.assault,null);assert.equal(cap.defenseQueue[1].kills,1);
  finishArena(captured.rows,target,2);cap=await cr("red",{action:"campaign_view"});
  assert.equal(cap.battleState,null);assert(!cap.provinces[target].burning);assert.equal(cap.player.queueProvince,target);
  await cr("red",{action:"campaign_retreat"});assert.equal((await cr("red",{action:"campaign_view"})).player.queueProvince,null);

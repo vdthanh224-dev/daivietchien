@@ -52,7 +52,7 @@ func _run() -> void:
     map._apply_campaign({"player": {"side": "trinh", "province": "Hà Nội", "travel": null}, "provinces": states, "sides": {"trinh": 1, "nguyen": 2}, "serverTime": 1000})
     assert(not map.faction_overlay.visible)
     assert(map.faction_hint.text.contains("Vào phe Trịnh thưởng 3.000 Bạc"))
-    assert(not map.trinh_button.disabled and not map.nguyen_button.disabled)
+    assert(map.trinh_button.disabled and map.nguyen_button.disabled)
     assert(map.player_marker.visible)
     assert(map.player_marker.position + map.player_marker.size * 0.5 == map.map_offset + map._province_center("Hà Nội") * map.zoom)
     map._select_at(map._province_center("Hà Nội") * map.zoom + map.map_offset)
@@ -197,6 +197,18 @@ func _run() -> void:
         assert(map.action_button.get_global_rect().end.x <= map.size.x)
         if "--capture-map" in OS.get_cmdline_user_args():
             assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.review/campaign-map-%dx%d.png" % [phone_size.x, phone_size.y])) == OK)
+    map.campaign.player["defeat"] = {"province":"Hà Nội", "role":"defend"}
+    map._update_detail()
+    assert(map.assault_button.visible and map.assault_button.text == "CHỌN TƯỚNG")
+    assert(map.retreat_button.visible and not map.faction_overlay.visible)
+    var second_map = load("res://scenes/north_map.tscn").instantiate()
+    second_map.auto_refresh = false
+    root.add_child(second_map)
+    await process_frame
+    assert(not second_map.faction_overlay.visible, "Re-entering campaign flashed faction choice while loading")
+    second_map._apply_campaign(map.campaign.duplicate(true))
+    assert(not second_map.faction_overlay.visible, "Chosen faction was offered again")
+    second_map.queue_free()
     assert(map.get_node("MapHeader/HeaderRow/CampaignHeroes").text == "TƯỚNG")
     assert(FileAccess.get_file_as_string("res://scenes/home.gd").contains("CHIẾN DỊCH"))
     print("test_north_map: PASS")
