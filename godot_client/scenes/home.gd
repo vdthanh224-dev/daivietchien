@@ -3805,51 +3805,19 @@ void fragment() {
 		card.name = "Hero%d" % hid
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 
-		var card_style = StyleBoxFlat.new()
-		card_style.bg_color = Color("#163429")
-		card_style.border_color = Color("#746444") if is_owned else Color("#3b4149")
-		card_style.set_border_width_all(1)
-		card_style.corner_radius_top_left = 8
-		card_style.corner_radius_top_right = 8
-		card_style.corner_radius_bottom_right = 8
-		card_style.corner_radius_bottom_left = 8
-		card_style.content_margin_left = 8
-		card_style.content_margin_right = 8
-		card_style.content_margin_top = 8
-		card_style.content_margin_bottom = 8
+		var card_style = StyleBoxEmpty.new()
+		card_style.set_content_margin_all(8)
 		card.add_theme_stylebox_override("panel", card_style)
 
 		var cv = VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 4)
 		card.add_child(cv)
 
-		# Portrait image (wrap children in plain Control so overlay badge never stretches inside PanelContainer)
-		var img_box = PanelContainer.new()
-		img_box.custom_minimum_size = Vector2(0, 172)
-		img_box.clip_contents = true
-		var ib_style = StyleBoxFlat.new()
-		ib_style.bg_color = Color(0.04, 0.05, 0.07, 0.8)
-		ib_style.corner_radius_top_left = 6
-		ib_style.corner_radius_top_right = 6
-		ib_style.corner_radius_bottom_right = 6
-		ib_style.corner_radius_bottom_left = 6
-		img_box.add_theme_stylebox_override("panel", ib_style)
-
 		var portrait_stage = Control.new()
 		portrait_stage.custom_minimum_size = Vector2(0, 172)
 		portrait_stage.clip_contents = true
 		portrait_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		img_box.add_child(portrait_stage)
-
-		var card_bg = TextureRect.new()
-		card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		card_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		card_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_bg.texture = preload("res://assets/ui/hero_backgrounds/bg_hero_white.png")
-		if not is_owned:
-			card_bg.material = gray_mat
-		portrait_stage.add_child(card_bg)
+		cv.add_child(portrait_stage)
 
 		var img = TextureRect.new()
 		img.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3861,8 +3829,6 @@ void fragment() {
 		if not is_owned:
 			img.material = gray_mat
 		portrait_stage.add_child(img)
-
-		cv.add_child(img_box)
 
 		# Name
 		var name_lbl = Label.new()
@@ -3935,7 +3901,6 @@ void fragment() {
 		hero_card_records.append({
 			"card": card,
 			"img_node": img,
-			"background": card_bg,
 			"stats": stats_lbl,
 			"status": status_lbl, "reward_dot": reward_dot,
 			"name": hname,
@@ -3972,7 +3937,6 @@ void fragment() {
 			var has_hero := bool(state.is_owned)
 			owned += int(has_hero)
 			item.img_node.material = null if has_hero else gray_mat
-			item.background.material = item.img_node.material
 			var status: Label = item.status
 			item.reward_dot.visible = AuthManager.mastery_ready(int(item.id))
 			status.text = _hero_status(has_hero, int(state.level))
@@ -4060,21 +4024,10 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	portrait.size_flags_horizontal = SIZE_EXPAND_FILL
 	portrait.size_flags_stretch_ratio = 0.82
 	columns.add_child(portrait)
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("#1c4032")
-	frame.border_color = Color("#bfa26d")
-	frame.set_border_width_all(2)
-	portrait.add_theme_stylebox_override("panel", frame)
+	portrait.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var stage := Control.new()
 	stage.clip_contents = true
 	portrait.add_child(stage)
-	var scenery := TextureRect.new()
-	scenery.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	scenery.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scenery.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	scenery.texture = preload("res://assets/ui/hero_backgrounds/bg_hero_white.png")
-	scenery.mouse_filter = MOUSE_FILTER_IGNORE
-	stage.add_child(scenery)
 	var hid := int(hero.id)
 	var hero_skins := HeroDatabase.get_hero_skins(hid)
 	var big_img := TextureRect.new()
@@ -4464,17 +4417,8 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		tile.button_group = thumbnails
 		tile.set_meta("skin_index", index)
 		tile.tooltip_text = "Xem thử %s" % skin.name
-		var border := StyleBoxFlat.new()
-		border.bg_color = Color("#282a33")
-		border.border_color = Color("#586a83")
-		border.set_border_width_all(1)
-		border.set_corner_radius_all(4)
-		var selected := border.duplicate() as StyleBoxFlat
-		selected.border_color = Color("#edc978")
-		selected.set_border_width_all(3)
-		tile.add_theme_stylebox_override("normal", border)
-		tile.add_theme_stylebox_override("pressed", selected)
-		tile.add_theme_stylebox_override("hover_pressed", selected)
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		skin_list.add_child(tile)
 		var thumb := TextureRect.new()
 		thumb.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -4487,6 +4431,14 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		thumb.texture = HeroDatabase.get_skin_texture(hid, str(skin.id))
 		thumb.mouse_filter = MOUSE_FILTER_IGNORE
 		tile.add_child(thumb)
+		var selected_mark := _collection_label("✓", 20, Color("#edc978"))
+		selected_mark.name = "SkinSelected"
+		selected_mark.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+		selected_mark.position = Vector2(-28, 4)
+		selected_mark.mouse_filter = MOUSE_FILTER_IGNORE
+		selected_mark.visible = false
+		tile.add_child(selected_mark)
+		tile.toggled.connect(selected_mark.set_visible)
 		var caption := _collection_label(str(skin.name), 13, Color("#f1e6cc"))
 		caption.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 		caption.offset_left = 4
