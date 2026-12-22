@@ -1,6 +1,7 @@
 extends Control
 
 const VietnameseSearch = preload("res://scripts/ui/vietnamese_search.gd")
+const HeroLevelBadge = preload("res://scripts/ui/hero_level_badge.gd")
 
 # Theme Palette: Imperial Dark Lacquer & Royal Gold
 const COLOR_WHITE_BASE = Color(0.075, 0.18, 0.14, 0.96) # Jade lacquer base
@@ -3805,13 +3806,20 @@ void fragment() {
 		card.name = "Hero%d" % hid
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 
-		var card_style = StyleBoxEmpty.new()
-		card_style.set_content_margin_all(8)
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color("#102b24e8") if is_owned else Color("#15251fe0")
+		card_style.shadow_color = Color(0, 0, 0, 0.3)
+		card_style.shadow_size = 4
 		card.add_theme_stylebox_override("panel", card_style)
-
+		var padding := MarginContainer.new()
+		for edge in ["left", "top", "right", "bottom"]:
+			padding.add_theme_constant_override("margin_" + edge, 12)
+		card.add_child(padding)
 		var cv = VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 4)
-		card.add_child(cv)
+		cv.add_theme_constant_override("separation", 5)
+		padding.add_child(cv)
+		var gilded := HeroLevelBadge.GildedFrame.new(1, is_owned)
+		card.add_child(gilded)
 
 		var portrait_stage = Control.new()
 		portrait_stage.custom_minimum_size = Vector2(0, 172)
@@ -3859,16 +3867,8 @@ void fragment() {
 		cv.add_child(skill_lbl)
 
 		var status_chip := PanelContainer.new()
-		status_chip.position = Vector2(4, 4)
-		var chip_style := StyleBoxFlat.new()
-		chip_style.bg_color = Color("#102c23f2")
-		chip_style.set_corner_radius_all(3)
-		chip_style.content_margin_left = 6
-		chip_style.content_margin_right = 6
-		status_chip.add_theme_stylebox_override("panel", chip_style)
-		var status_lbl := Label.new()
-		status_lbl.name = "HeroStatus"
-		status_lbl.add_theme_font_size_override("font_size", 13)
+		status_chip.position = Vector2(2, 4)
+		var status_lbl := HeroLevelBadge.new()
 		status_chip.add_child(status_lbl)
 		portrait_stage.add_child(status_chip)
 		var reward_dot := _collection_label("●", 19, Color("#ff655d"))
@@ -3900,7 +3900,7 @@ void fragment() {
 					skills_text += " " + str(sk.get("name", "")) + " " + str(sk.get("desc", ""))
 		hero_card_records.append({
 			"card": card,
-			"img_node": img,
+			"img_node": img, "gilded": gilded,
 			"stats": stats_lbl,
 			"status": status_lbl, "reward_dot": reward_dot,
 			"name": hname,
@@ -3937,10 +3937,9 @@ void fragment() {
 			var has_hero := bool(state.is_owned)
 			owned += int(has_hero)
 			item.img_node.material = null if has_hero else gray_mat
-			var status: Label = item.status
 			item.reward_dot.visible = AuthManager.mastery_ready(int(item.id))
-			status.text = _hero_status(has_hero, int(state.level))
-			status.add_theme_color_override("font_color", Color("#ffe1a1") if has_hero else Color("#d3dce6"))
+			item.status.set_level(has_hero, int(state.level))
+			item.gilded.set_level(has_hero, int(state.level))
 			var eligible := status_index == 0 or (status_index == 1 and has_hero) or (status_index == 2 and bool(state.can_upgrade)) or (status_index == 3 and not has_hero)
 			var matches: bool = query.is_empty() or VietnameseSearch.matches(item.name, query) or VietnameseSearch.matches(item.faction, query) or VietnameseSearch.matches(item.skills, query) or VietnameseSearch.matches(item.id, query)
 			item.card.visible = eligible and matches and (faction == factions[0] or faction == item.faction)
@@ -4036,7 +4035,13 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	big_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	big_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	big_img.mouse_filter = MOUSE_FILTER_IGNORE
+	big_img.offset_left = 10
+	big_img.offset_top = 10
+	big_img.offset_right = -10
+	big_img.offset_bottom = -10
 	stage.add_child(big_img)
+	var portrait_rim := HeroLevelBadge.GildedFrame.new()
+	portrait_rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var plaque := PanelContainer.new()
 	stage.add_child(plaque)
 	plaque.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
@@ -4058,9 +4063,11 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	name_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_row.add_child(name_lbl)
-	var level_lbl := _collection_label("", 16, Color("#edd198"))
-	level_lbl.name = "HeroStatus"
-	name_row.add_child(level_lbl)
+	var level_chip := PanelContainer.new()
+	level_chip.size_flags_vertical = SIZE_SHRINK_CENTER
+	name_row.add_child(level_chip)
+	var level_lbl := HeroLevelBadge.new()
+	level_chip.add_child(level_lbl)
 	var vitals := HBoxContainer.new()
 	legends.add_child(vitals)
 	var faction := str(hero.get("faction", "Đại Việt"))
@@ -4075,7 +4082,8 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	legends.add_child(skin_badge_lbl)
 	var refresh_detail_hero_stats := func():
 		var state := AuthManager.can_upgrade_hero_to_lv2(hid)
-		level_lbl.text = _hero_status(bool(state.is_owned), int(state.level))
+		level_lbl.set_level(bool(state.is_owned), int(state.level))
+		portrait_rim.set_level(bool(state.is_owned), int(state.level))
 		var hp := HeroDatabase.get_hero_hp_stats(hid, int(state.level))
 		hp_lbl.text = "%d/%d máu" % [hp.starting_hp, hp.max_hp]
 		for old_icon in lotus.get_children():
@@ -4088,6 +4096,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			icon.texture = preload("res://assets/ui/lotus_full.png") if index < int(hp.starting_hp) else preload("res://assets/ui/lotus_empty.png")
 			lotus.add_child(icon)
 	refresh_detail_hero_stats.call()
+	stage.add_child(portrait_rim)
 
 	var right_col := VBoxContainer.new()
 	right_col.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -4422,15 +4431,20 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		skin_list.add_child(tile)
 		var thumb := TextureRect.new()
 		thumb.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		thumb.offset_left = 4
-		thumb.offset_top = 4
-		thumb.offset_right = -4
+		thumb.offset_left = 10
+		thumb.offset_top = 10
+		thumb.offset_right = -10
 		thumb.offset_bottom = -52
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.texture = HeroDatabase.get_skin_texture(hid, str(skin.id))
 		thumb.mouse_filter = MOUSE_FILTER_IGNORE
 		tile.add_child(thumb)
+		var skin_rim := HeroLevelBadge.GildedFrame.new()
+		skin_rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		skin_rim.offset_bottom = -48
+		tile.add_child(skin_rim)
+		tile.toggled.connect(skin_rim.set_selected)
 		var selected_mark := _collection_label("✓", 20, Color("#edc978"))
 		selected_mark.name = "SkinSelected"
 		selected_mark.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
