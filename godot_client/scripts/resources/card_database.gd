@@ -216,7 +216,7 @@ static func create_deck_80() -> Array:
 	list.append(_make_card_dict("D80_VK_CJ_TruongDao", "Trường Đao Nam Sơn", "Club", 8, 1, 6, "Tầm 3. Khi Trảm bị Đỡ, xem như chưa sử dụng lượt Trảm trong lượt chơi này", 3))
 	list.append(_make_card_dict("D80_VK_DQ_ThuongNgau", "Thương Ngâu Lãng Bạc", "Diamond", 8, 1, 6, "Tầm 4. Khi Trảm trúng, hủy 1 lá trên tay hoặc trang bị", 4))
 	list.append(_make_card_dict("D80_VK_SA_SungThanCong", "Súng Thần Công Hồ Triều", "Spade", 0, 1, 6, "Tầm 5. Mục tiêu không được dùng Đỡ nhỏ hơn 5", 5))
-	list.append(_make_card_dict("D80_VK_C5_HoaMai", "Hỏa Mai Tây Sơn", "Club", 3, 1, 6, "Tầm 4. Trảm Thường có thể xem như Trảm Hỏa", 4))
+	list.append(_make_card_dict("D80_VK_C5_HoaMai", "Thủy Kích Bạch Đằng", "Club", 3, 1, 6, "Tầm 4. Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy", 4))
 	list.append(_make_card_dict("D80_VK_D9_LiemDao", "Liêm Đao Đống Đa", "Diamond", 6, 1, 6, "Tầm 2. Lần đầu mỗi lượt gây sát thương, rút 1 lá", 2))
 	list.append(_make_card_dict("D80_VK_S7_DoanDao", "Đoản Đao Lam Sơn", "Spade", 5, 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", 2))
 
@@ -434,11 +434,11 @@ static func create_card_from_id(id: String) -> Resource:
 		c.attack_range = 2
 		c.description = "Tầm 2. Trảm bỏ qua Trang bị Giáp của mục tiêu"
 	elif id.contains("HoaMai"):
-		c.card_name = "Hỏa Mai Tây Sơn"
+		c.card_name = "Thủy Kích Bạch Đằng"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.VU_KHI
 		c.attack_range = 4
-		c.description = "Tầm 4. Trảm Thường có thể xem như Trảm Hỏa"
+		c.description = "Tầm 4. Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy"
 	elif id.contains("LiemDao"):
 		c.card_name = "Liêm Đao Đống Đa"
 		c.category = CardResourceScript.CardCategory.TRANG_BI

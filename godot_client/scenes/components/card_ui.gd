@@ -95,7 +95,7 @@ static func _infer_sub_type_from_name(p_name: String) -> int:
 	if "bánh chưng" in n: return CardResourceScript.CardSubType.BANH_CHUNG
 	if "rượu" in n: return CardResourceScript.CardSubType.HU_RUOU
 	if "khiên mây" in n or "áo bào" in n or "giáp đồng" in n or "giáp tây" in n: return CardResourceScript.CardSubType.AO_GIAP
-	if "thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "liêm đao" in n or "đoản đao" in n: return CardResourceScript.CardSubType.VU_KHI
+	if "thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "thủy kích" in n or "liêm đao" in n or "đoản đao" in n: return CardResourceScript.CardSubType.VU_KHI
 	if "ngựa trắng" in n: return CardResourceScript.CardSubType.NGUA_CONG
 	if "voi chiến" in n: return CardResourceScript.CardSubType.NGUA_THU
 	if "trống đồng" in n or "hổ phù" in n or "bảo vật" in n: return CardResourceScript.CardSubType.BRONZE_DRUM
@@ -123,7 +123,7 @@ static func _infer_sub_type_from_name(p_name: String) -> int:
 
 static func _infer_category_from_name(p_name: String) -> int:
 	var n = p_name.to_lower()
-	if "khiên mây" in n or "áo bào" in n or "giáp đồng" in n or "giáp tây" in n or "thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "liêm đao" in n or "đoản đao" in n or "ngựa trắng" in n or "voi chiến" in n or "thuyền bạch" in n or "trống đồng" in n or "hổ phù" in n or "bảo vật" in n:
+	if "khiên mây" in n or "áo bào" in n or "giáp đồng" in n or "giáp tây" in n or "thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "thủy kích" in n or "liêm đao" in n or "đoản đao" in n or "ngựa trắng" in n or "voi chiến" in n or "thuyền bạch" in n or "trống đồng" in n or "hổ phù" in n or "bảo vật" in n:
 		return CardResourceScript.CardCategory.TRANG_BI
 	if "đại hồng thủy" in n or "cắt lương" in n or "trầm ảo" in n or "bãi cọc" in n:
 		return CardResourceScript.CardCategory.TRI_HOAN

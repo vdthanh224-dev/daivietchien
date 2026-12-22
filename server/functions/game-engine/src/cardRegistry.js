@@ -3,11 +3,11 @@ import { CARD_SUBTYPES } from './deck.js';
 // Card rules are pure hooks. The engine owns zones, prompts, timers, and state mutation.
 const EQUIPMENT_RULES = Object.freeze([
   {
-    id: 'hoa_mai_tay_son',
-    name: 'Hỏa Mai Tây Sơn',
-    match: (card) => card?.subType === CARD_SUBTYPES.WEAPON && card?.name === 'Hỏa Mai Tây Sơn',
+    id: 'thuy_kich_bach_dang',
+    name: 'Thủy Kích Bạch Đằng',
+    match: (card) => card?.subType === CARD_SUBTYPES.WEAPON && ['Thủy Kích Bạch Đằng','Hỏa Mai Tây Sơn'].includes(card?.name),
     hooks: {
-      slashElement: ({ slash }) => slash?.subType === CARD_SUBTYPES.ATTACK_NORMAL ? 'FIRE' : null
+      optionalWaterSlash: ({ slash }) => slash?.subType === CARD_SUBTYPES.ATTACK_NORMAL
     }
   },
   {

@@ -228,7 +228,7 @@ func _run() -> void:
 	current_scene.queue_free()
 	await process_frame
 	var ai_script := GDScript.new()
-	ai_script.source_code = "extends \"res://scenes/battle_2v2.gd\"\nfunc _next_turn() -> void:\n\tset_meta(\"ended\", true)\nfunc _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: int = 1, damage_element: String = \"NORMAL\", slash_card_suit: String = \"\") -> void:\n\tgenerals_data[target_seat].hp -= damage_amount\n"
+	ai_script.source_code = "extends \"res://scenes/battle_2v2.gd\"\nfunc _next_turn() -> void:\n\tset_meta(\"ended\", true)\nfunc _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: int = 1, damage_element: String = \"NORMAL\", slash_card_suit: String = \"\", element_resolved: bool = false) -> void:\n\tgenerals_data[target_seat].hp -= damage_amount\n"
 	assert(ai_script.reload() == OK)
 	var ai_board = load("res://scenes/battle_2v2.tscn").instantiate()
 	ai_board.set_script(ai_script)

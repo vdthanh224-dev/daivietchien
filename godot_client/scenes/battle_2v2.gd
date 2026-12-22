@@ -544,6 +544,8 @@ var last_played_card_info: Dictionary = {}
 var latest_server_state: Dictionary = {}
 var last_played_scroll_card: Dictionary = {}
 var pending_damage_elements: Dictionary = {}
+var damage_feedback_room := ""
+var damage_feedback_seq := -1
 var pending_major_damage: Dictionary = {}
 var bai_coc_judgement_visual_until_msec: int = 0
 const BAI_COC_JUDGEMENT_VISUAL_MSEC := 4300
@@ -3928,6 +3930,7 @@ func _boss_tax() -> void:
 	var cards := _get_local_hand_cards_for_seat(g.seat)
 	if cards.is_empty():
 		g.hp -= 1
+		_trigger_damage_effects(g.seat, 1)
 		g.avatar_node.update_hp(g.hp,g.max_hp)
 		_trigger_hich_nghia_on_hp_loss(g.seat)
 		if g.hp <= 0:
@@ -4500,7 +4503,7 @@ func _is_weapon_card_item(c_info: Dictionary, node: Control = null) -> bool:
 	if int(c_info.get("subType", -1)) == 6:
 		return true
 	var c_name = str(c_info.get("name", ""))
-	if c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Hỏa Mai Tây Sơn", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
+	if c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 		return true
 	var n = c_name.to_lower()
 	return "kiếm thuận thiên" in n or "song cung" in n or "nỏ thần" in n or "trường đao" in n or "thương ngâu" in n or "súng thần công" in n or "hỏa mai" in n or "liêm đao" in n or "đoản đao" in n
@@ -6119,6 +6122,7 @@ func _apply_action_buttons_layout(is_van_sach: bool = false) -> void:
 		action_btn_box.queue_sort()
 
 func _update_action_btn() -> void:
+	if current_server_phase == "AWAIT_WATER_WEAPON": return
 	drop_mode = DropMode.NONE
 	if not target_skill.is_empty():
 		card_play_btn.visible = true
@@ -6843,6 +6847,11 @@ func _resolve_local_hich_tuong_si(target_seat: int) -> void:
 			_add_log("📣 %s không có bài để nhận [SỤC SÔI]." % target.get("name", "Mục tiêu"))
 
 func _on_card_play_btn_clicked() -> void:
+	if current_server_phase == "AWAIT_WATER_WEAPON" and current_waiting_seat == my_seat:
+		NetworkClient.send_respond_action(true, "")
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
 	if not target_skill.is_empty():
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat or selected_target_seat <= 0 or _skill_target_cue(selected_target_seat).is_empty():
 			return
@@ -7777,7 +7786,7 @@ func _on_card_play_btn_clicked() -> void:
 			slash_dmg += 1
 			is_wine_buff_active = false
 		var elem = _brawl_element(my_seat)
-		if "Hỏa" in c_name or p_gen.get("equipped_weapon", "") == "Hỏa Mai Tây Sơn": elem = "FIRE"
+		if "Hỏa" in c_name: elem = "FIRE"
 		elif "Thủy" in c_name or "Lôi" in c_name or is_coc_ngam_hero: elem = "WATER" # Accept old card names.
 		slashes_used_this_turn += 1
 		var lien_targets: Array = [tgt["seat"]]
@@ -8241,7 +8250,7 @@ func _on_card_play_btn_clicked() -> void:
 		_animate_showcase_card(c_name, "Đặt [%s] lên %s!" % [c_name, tgt["name"]], c_info)
 		_add_log("⏳ Bạn đặt Cẩm Nang Trì Hoãn [%s] vào khu phán xét của %s (Ghế %d)!" % [c_name, tgt["name"], tgt["seat"]])
 
-	elif c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Hỏa Mai Tây Sơn", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
+	elif c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 		p_gen = generals_data[my_seat]
 		p_gen["equipped_weapon"] = c_name
 		_record_local_equipment_card(c_info)
@@ -8413,9 +8422,10 @@ func _execute_slash_attack_action(tgt_seat: int, slash_card_ui: Control, c_info:
 		var slash_suit = c_info.get("suit", "")
 		if not pha_tong_card_id.is_empty() and generals_data.has(my_seat):
 			generals_data[my_seat]["pha_tong_active"] = true
-		await _handle_slash_attack(my_seat, tgt["seat"], slash_dmg, elem, slash_suit)
+		elem = await _choose_slash_element(my_seat, elem)
+		await _handle_slash_attack(my_seat, tgt["seat"], slash_dmg, elem, slash_suit, true)
 		if lien_targets.size() == 2:
-			await _handle_slash_attack(my_seat, lien_targets[1], slash_dmg, elem, slash_suit)
+			await _handle_slash_attack(my_seat, lien_targets[1], slash_dmg, elem, slash_suit, true)
 		if generals_data.has(my_seat):
 			generals_data[my_seat]["pha_tong_active"] = false
 
@@ -8986,7 +8996,7 @@ func _sync_player_equipments_from_server(seat: int, equips: Array) -> void:
 				if int(canonical_equipment.category) != 1:
 					continue
 		# Resolve the known equipment names before using stale subtype metadata.
-		if e_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Hỏa Mai Tây Sơn", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
+		if e_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 			st = 6
 		elif e_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
 			st = 7
@@ -9202,6 +9212,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	latest_server_state = state
 	_sync_match_stats_from_state(state)
 	if str(state.get("status", "")) == "FINISHED":
+		_sync_damage_feedback(state)
 		_sync_table_cards(state)
 		_show_authoritative_match_result(state)
 		return
@@ -9381,7 +9392,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				var is_major_damage = bool(pending_major_damage.get(seat, false))
 				pending_damage_elements.erase(seat)
 				pending_major_damage.erase(seat)
-				if not just_healed or has_explicit_damage:
+				if not state.has("damageEvents") and (not just_healed or has_explicit_damage):
 					_trigger_damage_effects(seat, dmg, effect_element, is_major_damage)
 			elif not is_first_sync and server_hp > old_hp:
 				pending_damage_elements.erase(seat)
@@ -9526,6 +9537,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			g["avatar_node"].set_delayed_trick("tram_ao", has_tram_ao)
 			g["avatar_node"].set_delayed_trick("bai_coc", has_bai_coc)
 
+	_sync_damage_feedback(state)
+	pending_damage_elements.clear()
+	pending_major_damage.clear()
 	# Resolve response owners after hero/name sync, including reconnect and campaign chaining.
 	_sync_table_cards(state)
 	for response in nullify_feedback:
@@ -9632,7 +9646,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if is_waiting_rescue:
 			_close_rescue_modal()
 		reaction_submission_pending = false
-	elif previous_server_phase != server_phase and server_phase in ["AWAIT_NEAR_DEATH", "AWAIT_BORROW_SWORD"]:
+	elif previous_server_phase != server_phase and server_phase in ["AWAIT_NEAR_DEATH", "AWAIT_BORROW_SWORD", "AWAIT_WATER_WEAPON"]:
 		_close_dodge_reaction_state()
 	elif previous_server_phase in ["AWAIT_SLASH_DEFENSE", "AWAIT_OAI_NHUOC", "AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD", "AWAIT_DRUM_CHOICE", "AWAIT_SONG_CUNG_FOLLOW_UP", "AWAIT_DAN_CAU", "AWAIT_CAN_GIAN", "AWAIT_THU_PHAP_DISCARD"] and server_phase != previous_server_phase and (is_waiting_dodge or is_waiting_song_cung):
 		_close_song_cung_modal()
@@ -9915,6 +9929,17 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
 			turn_indicator.text = "🌉 ĐANG CHỜ %s PHẢN ỨNG DẪN CẦU (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
 			desc_text.text = "🌉 %s đang chọn Trảm mục tiêu chỉ định hoặc chấp nhận để Kiều Công Tiễn cướp 2 lá..." % wait_name
+
+	elif server_phase == "AWAIT_WATER_WEAPON":
+		is_player_turn = false
+		card_play_btn.visible = server_waiting_seat == my_seat
+		end_turn_btn.visible = server_waiting_seat == my_seat
+		card_play_btn.disabled = false
+		end_turn_btn.disabled = false
+		card_play_btn.text = "🌊 KÍCH TRẢM THỦY"
+		end_turn_btn.text = "GIỮ TRẢM THƯỜNG"
+		turn_indicator.text = "🌊 THỦY KÍCH BẠCH ĐẰNG (%ds)" % server_waiting_timer
+		desc_text.text = "Có muốn đổi đòn Trảm thường này thành Trảm Thủy không?" if server_waiting_seat == my_seat else "Đang chờ người dùng chọn thuộc tính Trảm."
 
 	elif server_phase == "AWAIT_OAI_NHUOC":
 		is_player_turn = false
@@ -12074,7 +12099,7 @@ func _get_friendly_card_name(card_id: String) -> String:
 	if "truongdao" in cid or "tdao" in cid: return "Trường Đao Nam Sơn"
 	if "thuongngau" in cid: return "Thương Ngâu Lãng Bạc"
 	if "sungthancong" in cid or "stc" in cid: return "Súng Thần Công Hồ Triều"
-	if "hoamai" in cid: return "Hỏa Mai Tây Sơn"
+	if "hoamai" in cid: return "Thủy Kích Bạch Đằng"
 	if "liemdao" in cid: return "Liêm Đao Đống Đa"
 	if "doandao" in cid: return "Đoản Đao Lam Sơn"
 	if "giapdong" in cid or "gd" in cid: return "Giáp Đồng Sơn Vi"
@@ -12108,6 +12133,7 @@ func _get_friendly_card_name(card_id: String) -> String:
 	return card_id
 
 func _get_card_display_name(card: Dictionary) -> String:
+	if bool(card.get("waterWeaponConvert", false)): return "Trảm Thủy"
 	var name = str(card.get("name", card.get("cardName", ""))).strip_edges()
 	var card_id = str(card.get("id", "")).strip_edges()
 	var friendly = _get_friendly_card_name(card_id).strip_edges()
@@ -13279,7 +13305,29 @@ func _restore_truong_dao_slash_allowance(attacker_seat: int) -> void:
 	slashes_used_this_turn -= 1
 	_add_log("🗡️ [Trường Đao Nam Sơn] Trảm vừa bị Đỡ, lượt Trảm của bạn được hoàn lại.")
 
-func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: int = 1, damage_element: String = "NORMAL", slash_card_suit: String = "") -> void:
+func _choose_slash_element(attacker_seat: int, damage_element: String) -> String:
+	if boss_id == "O_MA_NHI" and attacker_seat == 4: damage_element = "WATER"
+	elif damage_element == "NORMAL": damage_element = _brawl_element(attacker_seat)
+	if not is_network_mode and damage_element == "NORMAL" and str(generals_data.get(attacker_seat, {}).get("equipped_weapon", "")) in ["Thủy Kích Bạch Đằng", "Hỏa Mai Tây Sơn"]:
+		var activate := attacker_seat != my_seat
+		if attacker_seat == my_seat:
+			activate = await _prompt_custom_reaction_async("🌊 THỦY KÍCH BẠCH ĐẰNG", "Đổi đòn Trảm thường này thành Trảm Thủy?", "NONE", "GIỮ TRẢM THƯỜNG", "KÍCH TRẢM THỦY")
+		if activate:
+			damage_element = "WATER"
+			_add_log("🌊 [Thủy Kích Bạch Đằng] Đổi đòn Trảm thường này thành Trảm Thủy.")
+			for index in range(showcase_entries.size()-1, -1, -1):
+				var record: Dictionary = showcase_entries[index]
+				if str(record.get("card_name", "")) != "Trảm" or int(record.get("source_seat", 0)) != attacker_seat: continue
+				var face := record.node.find_children("*", "CardUI", true, false).front() as CardUI
+				var info: Resource = face.card_data
+				face.setup_card_data(info.id, "Trảm Thủy", info.rank, info.suit, 0, "Gây sát thương Thủy.", 2, true)
+				record.card_name = "Trảm Thủy"
+				break
+	return damage_element
+
+func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: int = 1, damage_element: String = "NORMAL", slash_card_suit: String = "", element_resolved: bool = false) -> void:
+	if not element_resolved:
+		damage_element = await _choose_slash_element(attacker_seat, damage_element)
 	if not is_network_mode:
 		for index in range(showcase_entries.size()-1, -1, -1):
 			var record: Dictionary = showcase_entries[index]
@@ -13288,8 +13336,6 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 				record["local_slash"] = true
 				record["source_seat"] = attacker_seat
 				break
-	if boss_id == "O_MA_NHI" and attacker_seat == 4: damage_element = "WATER"
-	elif damage_element == "NORMAL": damage_element = _brawl_element(attacker_seat)
 	var tgt = generals_data[target_seat]
 	var atk = generals_data.get(attacker_seat, {})
 	if not is_network_mode and attacker_seat == current_turn_seat and generals_data.has(attacker_seat):
@@ -14292,7 +14338,7 @@ func _get_attack_range(seat_num: int) -> int:
 
 func _get_weapon_range(weapon_name: String) -> int:
 	if "Súng Thần Công" in weapon_name: return 5
-	if "Thương Ngâu" in weapon_name or "Hỏa Mai" in weapon_name: return 4
+	if "Thương Ngâu" in weapon_name or "Thủy Kích" in weapon_name: return 4
 	if "Trường Đao" in weapon_name: return 3
 	if "Liêm Đao" in weapon_name or "Đoản Đao" in weapon_name or "Kiếm Thuận Thiên" in weapon_name or "Song Cung" in weapon_name: return 2
 	return 1
@@ -14395,7 +14441,22 @@ func _play_damage_cue_delayed() -> void:
 	)
 
 func _canonical_damage_element(damage_element: String) -> String:
-	return "WATER" if damage_element.to_upper() == "LIGHTNING" else damage_element.to_upper()
+	var element := damage_element.strip_edges().to_upper()
+	return "WATER" if element == "LIGHTNING" else element if element in ["WATER", "FIRE"] else "NORMAL"
+
+func _sync_damage_feedback(state: Dictionary) -> void:
+	if not state.get("damageEvents") is Array: return
+	var room := str(state.get("roomId", ""))
+	var first := damage_feedback_seq < 0 or damage_feedback_room != room
+	damage_feedback_room = room
+	for event in state.damageEvents:
+		var seq := int(event.get("seq", 0))
+		if seq <= damage_feedback_seq and not first: continue
+		if not first:
+			var element := _canonical_damage_element(str(event.get("element", "NORMAL")))
+			_trigger_damage_effects(int(event.targetSeat), int(event.damage), element, bool(event.get("isMajorDamage", false)))
+		damage_feedback_seq = seq
+	if first and state.damageEvents.is_empty(): damage_feedback_seq = 0
 
 func _trigger_damage_effects(target_seat: int, amount: int, damage_element: String = "NORMAL", is_major_damage: bool = false) -> void:
 	if not generals_data.has(target_seat):
@@ -14447,6 +14508,7 @@ func _trigger_hich_nghia_on_hp_loss(damaged_seat: int) -> void:
 		if int(g.get("hp", 0)) <= 0:
 			continue
 		g["hp"] = max(0, int(g["hp"]) - 1)
+		_trigger_damage_effects(s_num, 1)
 		g["avatar_node"].update_hp(g["hp"], g["max_hp"])
 		for _i in range(3):
 			var hich_card = _draw_card_from_pile()
@@ -16485,7 +16547,7 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 			AudioManager.play_skill()
 			_animate_showcase_card(card_name, "%s phá hủy 1 lá của %s!" % [caster["name"], tgt_v["name"]], used_card)
 			_add_log("🌾 %s dùng [%s] phá hủy 1 lá bài của %s!" % [caster["name"], card_name, tgt_v["name"]])
-	elif card_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Hỏa Mai Tây Sơn", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
+	elif card_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 		caster["equipped_weapon"] = card_name
 		caster["avatar_node"].set_equipment("weapon", card_name, "")
 		_play_card_voice(card_name, caster_seat)
@@ -16704,7 +16766,7 @@ func _execute_ai_turn(ai_seat: int) -> void:
 	for idx in range(ai_gen["hand_cards"].size()):
 		var c = ai_gen["hand_cards"][idx]
 		var c_name = c.get("name", "")
-		if c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Hỏa Mai Tây Sơn", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
+		if c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 			equip_idx = idx
 			ai_gen["equipped_weapon"] = c_name
 			ai_gen["avatar_node"].set_equipment("weapon", c_name, "")
@@ -17286,6 +17348,11 @@ func _get_general_hand_limit(general: Dictionary) -> int:
 	return limit
 
 func _on_end_turn_btn_clicked() -> void:
+	if current_server_phase == "AWAIT_WATER_WEAPON" and current_waiting_seat == my_seat:
+		NetworkClient.send_respond_action(false, "")
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
 	if not pending_target_scroll.is_empty():
 		return
 	if current_server_phase == "AWAIT_NGHICH_Y" and current_waiting_seat == my_seat:
@@ -17441,6 +17508,7 @@ func _resolve_local_bao_no_end_turn(seat_num: int) -> bool:
 		return false
 	g["bao_no_resolved_this_turn"] = true
 	g["hp"] = max(0, int(g.get("hp", 0)) - 1)
+	_trigger_damage_effects(seat_num, 1)
 	if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 		g["avatar_node"].update_hp(g["hp"], g["max_hp"])
 	for _i in range(2):
@@ -18075,6 +18143,10 @@ func _sync_table_cards(state: Dictionary) -> void:
 					AudioManager.play_skill()
 			creating_table_card = false
 		if record.is_empty(): continue
+		if str(record.get("card_name", "")) != str(item.card.name):
+			var face := record.node.find_children("*", "CardUI", true, false).front() as CardUI
+			face.setup_card_data(str(item.card.id), str(item.card.name), item.card.get("rank", 0), str(item.card.get("suit", "Spade")), int(item.card.get("category", 0)), str(item.card.get("desc", "")), int(item.card.get("subType", -1)), true)
+			record.card_name = str(item.card.name)
 		if record.get("targets", []) != targets:
 			creating_table_card = true
 			_play_smart_card_rays(str(item.card.name), caster, targets)
@@ -19565,7 +19637,7 @@ func _get_equipment_description(item_name: String) -> String:
 		"Trường Đao Nam Sơn": return "Tầm 3; khi Trảm bị Đỡ, xem như chưa sử dụng lượt Trảm trong lượt chơi này."
 		"Thương Ngâu Lãng Bạc": return "Tầm 4; Trảm trúng hủy 1 lá tay hoặc trang bị."
 		"Súng Thần Công Hồ Triều": return "Tầm 5; mục tiêu không được dùng Đỡ nhỏ hơn 5."
-		"Hỏa Mai Tây Sơn": return "Tầm 4; Trảm Thường có thể xem như Trảm Hỏa."
+		"Thủy Kích Bạch Đằng": return "Tầm 4; Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy."
 		"Liêm Đao Đống Đa": return "Tầm 2; lần đầu mỗi lượt gây sát thương, rút 1 lá."
 		"Đoản Đao Lam Sơn": return "Tầm 2; Trảm trúng có thể hủy 2 lá trên tay hoặc trang bị của mục tiêu thay vì gây sát thương."
 		"Giáp Đồng Sơn Vi": return "Vô hiệu hóa Trảm Thường."
@@ -23154,7 +23226,7 @@ func _execute_local_skill_converted_slash(skill_label: String, tgt_seat: int, ch
 	if is_wine_buff_active:
 		slash_dmg += 1
 		is_wine_buff_active = false
-	var elem := "FIRE" if is_son_chien else ("FIRE" if str(p_gen.get("equipped_weapon", "")) == "Hỏa Mai Tây Sơn" else "NORMAL")
+	var elem := "FIRE" if is_son_chien else "NORMAL"
 	slashes_used_this_turn += 1
 	if _hero_has_skill(p_gen, "phu_tran") and str(p_gen.get("equipped_weapon", "")).is_empty():
 		for _d in range(3):

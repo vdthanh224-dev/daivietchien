@@ -174,6 +174,7 @@ function mapLegacyRank(rank) {
 
 function getCardName(card) {
   if (!card || typeof card !== "object") return "";
+  if (card.waterWeaponConvert) return "Trảm Thủy";
   // Card IDs are canonical across clients. A persisted or networked card can
   // still carry an old generic name, so resolve the deck definition first.
   const canonical = findCardByIdInDeck(card.id);
@@ -1323,6 +1324,10 @@ function discardCard(state, card, reveal = true) {
     if (!card) return;
     if (card.virtual || card.isVirtual) return;
     if (card.originalCardId) { const orig = findCardByIdInDeck(card.originalCardId); if (orig) card = orig; }
+    if (card.waterWeaponResolved) {
+      const { waterWeaponResolved, waterWeaponConvert, ...physical } = card;
+      card = waterWeaponConvert ? { ...physical, name:"Trảm", subType:CARD_SUBTYPES.ATTACK_NORMAL, element:"NORMAL" } : physical;
+    }
     if (card.orig_name) {
         card.name = card.orig_name;
         card.subType = card.orig_subType;
@@ -2219,6 +2224,20 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     putTableCard(state,slashCard,casterSeat,cardTableTargets(state,slashCard,casterSeat,targetSeat));
   }
 
+  if (!slashCard.waterWeaponResolved && !options.skipSlashInit && firstEquipmentHook(caster, 'optionalWaterSlash', { slash: slashCard })?.value) {
+    state.pendingWaterSlash = { slashCard, casterSeat, targetSeat, options };
+    state.phase = "AWAIT_WATER_WEAPON";
+    state.waitingTargetSeat = casterSeat;
+    state.waitingReactionType = "WATER_WEAPON";
+    state.waitingTimer = 40;
+    state.timerStartAt = Date.now();
+    state.activeCard = { cardId:slashCard.id, cardName:slashCard.name, casterSeat, targetSeat };
+    recordAction(state, { type:"WATER_WEAPON_PROMPT", casterSeat, targetSeat,
+      description:`🌊 ${caster.generalName}: có muốn kích hoạt [Thủy Kích Bạch Đằng], đổi đòn Trảm thường này thành Trảm Thủy?` });
+    return { success:true, state };
+  }
+  options = { ...options, inheritedActiveCard:{ ...options.inheritedActiveCard, waterWeaponResolved:slashCard.waterWeaponResolved === true, waterWeaponConvert:slashCard.waterWeaponConvert === true } };
+
   const isSlashResumingAfterPreTrigger = options.skipSlashInit === true;
   if (!isSlashResumingAfterPreTrigger) {
     if (options.discardSlash !== false) discardCard(state, slashCard);
@@ -2342,7 +2361,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   const damageElement = slashCard.subType === CARD_SUBTYPES.ATTACK_FIRE
     ? "FIRE"
     : slashCard.subType === CARD_SUBTYPES.ATTACK_WATER ? "WATER"
-      : firstEquipmentHook(caster, 'slashElement', { slash: slashCard })?.value || "NORMAL";
+      : "NORMAL";
   const cocNgamBonus = damageElement === "WATER" && heroHasSkill(caster, "COC_NGAM")
     && (target.judgements || []).some((judgement) => judgement.subType === CARD_SUBTYPES.BAI_COC_BACH_DANG);
   const totalDamage = damage + (cocNgamBonus ? 1 : 0);
@@ -2501,10 +2520,12 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   }
   recordAction(state, {
     type: options.actionType || "PLAY_SLASH",
+    ...(slashCard.waterWeaponConvert ? { card:slashCard } : {}),
     casterSeat,
     targetSeat,
     cardId: slashCard.id,
     cardName: slashCard.name,
+    waterWeaponConvert: slashCard.waterWeaponConvert === true,
     originalCardName: isTienThoaiSlash ? "Đỡ" : "",
     tienThoaiConvert: isTienThoaiSlash ? { from: "Đỡ", to: "Trảm" } : (slashCard.tienThoaiConvert || null),
     damage: totalDamage,
@@ -4742,6 +4763,7 @@ function cardSummary(card) {
   const normalized = normalizeCardRank(card);
   return {
     id: normalized.id,
+    ...(card.waterWeaponConvert ? { waterWeaponConvert:true } : {}),
     name: getCardName(normalized),
     suit: normalized.suit,
     rank: normalized.rank,
@@ -6129,6 +6151,24 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   const respondent = state.players.find(x => x.seat === respondentSeat);
   if (!respondent) return { error: "Người chơi không hợp lệ" };
 
+  if (state.phase === "AWAIT_WATER_WEAPON") {
+    const pending = state.pendingWaterSlash;
+    if (!pending || pending.casterSeat !== respondentSeat) return { error:"Đòn Trảm chờ kích hoạt không còn hợp lệ" };
+    state.pendingWaterSlash = null;
+    const slash = { ...pending.slashCard, waterWeaponResolved:true };
+    if (accepted && firstEquipmentHook(respondent, 'optionalWaterSlash', { slash })?.value) {
+      Object.assign(slash, { name:"Trảm Thủy", subType:CARD_SUBTYPES.ATTACK_WATER, element:"WATER", waterWeaponConvert:true });
+      const entry = state.tableCards?.findLast(e=>e.pending && e.card.id===slash.id);
+      if (entry) Object.assign(entry.card, { name:slash.name, subType:slash.subType });
+    }
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    state.activeCard = null;
+    recordAction(state, { type:"WATER_WEAPON_CHOICE", casterSeat:respondentSeat, targetSeat:pending.targetSeat,
+      description:slash.subType===CARD_SUBTYPES.ATTACK_WATER ? `🌊 ${respondent.generalName} kích hoạt [Thủy Kích Bạch Đằng]: Trảm Thủy!` : `${respondent.generalName} giữ đòn Trảm thường.` });
+    return startSlashResolution(state, slash, pending.casterSeat, pending.targetSeat, pending.options);
+  }
+
   // HEROES_41_50_RESPOND_ACTIONS_REAL
   if (state.phase === "AWAIT_DAI_VIET_COLOR") {
     const rawColor = String(targetCardId || payload?.targetCardId || payload?.color || cardId || "").trim().toUpperCase();
@@ -7300,6 +7340,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     state.trungKienQueue.shift();
     if (accepted) {
       respondent.hp -= 1;
+      recordDamageFeedback(state, respondent.seat, 1);
       triggerHichNghiaHpLoss(state, respondent.seat);
       const beforeHp = target.hp;
       target.hp = 1;
@@ -7471,6 +7512,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     turnStart.truQuanResolved = true;
     if (accepted) {
       respondent.hp -= 1;
+      recordDamageFeedback(state, respondent.seat, 1);
       triggerHichNghiaHpLoss(state, respondent.seat);
       turnStart.drawCount = (Number(turnStart.drawCount) || 2) + 3;
       recordAction(state, {
@@ -9075,6 +9117,7 @@ export function triggerHichNghiaHpLoss(state, damagedSeat, options = {}) {
   );
   for (const player of livingPlayers) {
     player.hp -= 1;
+    recordDamageFeedback(state, player.seat, 1);
     drawCards(state, player.seat, 3, true);
     recordAction(state, {
       type: "HICH_NGHIA_TRIGGERED",
@@ -9104,11 +9147,20 @@ export function triggerHichNghiaHpLoss(state, damagedSeat, options = {}) {
 /**
  * Áp dụng sát thương lên người chơi và kích hoạt pha Hấp Hối (Near Death) nếu HP <= 0
  */
+function recordDamageFeedback(state, targetSeat, damage, element = "NORMAL", isMajorDamage = false) {
+  if (!(damage > 0)) return;
+  const events = state.damageEvents ||= [];
+  events.push({ seq:(state.damageSeq=(state.damageSeq||0)+1), targetSeat, damage, isMajorDamage,
+    element:element === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(element) ? element : "NORMAL" });
+  if (events.length > 32) events.splice(0, events.length-32);
+}
+
 export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
   return withCamLac(state, () => applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription, damageElement, isDirectSlashDamage, options));
 }
 
 function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
+  damageElement = damageElement === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(damageElement) ? damageElement : "NORMAL";
   const target = state.players.find(x => x.seat === targetSeat);
   if (!target || target.hp <= 0) return { finalDamage: 0, enteredNearDeath: false };
 
@@ -9245,12 +9297,14 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
   if (targetSeat === 4 && state.bossId === "THOAT_HOAN" && damageElement !== "FIRE") finalDamage = Math.min(2, finalDamage);
   target.hp -= finalDamage;
+  recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
   if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
     const living = state.players.filter(p => p.seat !== 4 && isLivingPlayer(p));
     const taxed = living[Math.floor(Math.random() * living.length)];
     if (taxed?.hand.length) discardCard(state, taxed.hand.splice(Math.floor(Math.random()*taxed.hand.length),1)[0]);
     else if (taxed) {
       taxed.hp--;
+      recordDamageFeedback(state, taxed.seat, 1);
       triggerHichNghiaHpLoss(state, taxed.seat);
       if (taxed.hp <= 0) {
         const loss = { targetSeat: taxed.seat, attackerSeat: 4, finalDamage: 1 };
@@ -9792,6 +9846,7 @@ function tryResolveBaoNoEndTurn(state, p) {
   p.usedSkills.BaoNoResolved = true;
 
   p.hp -= 1;
+  recordDamageFeedback(state, p.seat, 1);
   if (p.isAlive !== false && state.status !== "FINISHED") {
     drawCards(state, p.seat, 2, true);
   }
@@ -10561,7 +10616,7 @@ function continueLienChau(state) {
   if (!nextTarget) return false;
   const caster = state.players.find((player) => player.seat === activeCard.casterSeat);
   if (!caster || !isLivingPlayer(state.players.find((player) => player.seat === nextTarget))) return continueLienChau(state);
-  const slash = { id: activeCard.cardId, name: activeCard.cardName, subType: activeCard.subType, category: activeCard.category, suit: activeCard.suit };
+  const slash = { id: activeCard.cardId, name: activeCard.cardName, subType: activeCard.subType, category: activeCard.category, suit: activeCard.suit, waterWeaponResolved:activeCard.waterWeaponResolved, waterWeaponConvert:activeCard.waterWeaponConvert };
   startSlashResolution(state, slash, caster.seat, nextTarget, { countsTowardTurnSlashLimit: false, discardSlash: false, inheritedActiveCard: { lienChauTargets: activeCard.lienChauTargets, isVanKiep: activeCard.isVanKiep }, actionType: activeCard.isVanKiep ? "VAN_KIEP_SLASH" : "LIEN_CHAU_SLASH", description: activeCard.isVanKiep ? `⚔️ ${caster.generalName} dùng [Vạn Kiếp] Trảm tiếp mục tiêu thứ hai!` : `🏹 ${caster.generalName} dùng [Liên Châu] Trảm tiếp mục tiêu thứ hai!` });
   return true;
 }
@@ -11146,6 +11201,10 @@ function handleAIReactionWithSkills(state, aiSeat) {
     return handleRespondAction(state, aiSeat, false, null);
   }
 
+  if (state.phase === "AWAIT_WATER_WEAPON" && state.waitingTargetSeat === aiSeat) {
+    return handleRespondAction(state, aiSeat, true, null);
+  }
+
   if (state.phase === "AWAIT_CAN_VE" && state.waitingTargetSeat === aiSeat) {
     const active = state.activeCard || {};
     const originalTargetSeat = active.canVeOriginalTargetSeat || active.targetSeat;
@@ -11535,6 +11594,8 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "AWAIT_NAM_SON_FOLLOW_UP") {
     return handleRespondAction(state, waitingSeat, false, null);
+  } else if (state.phase === "AWAIT_WATER_WEAPON") {
+    return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "AWAIT_SONG_CUNG_FOLLOW_UP") {
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "AWAIT_UAT_KHI") {
@@ -11582,6 +11643,7 @@ function applyCampaignFatigueWithSkills(state) {
       cards.push(cardSummary(card));
     }
     target.hp--;
+    recordDamageFeedback(state, target.seat, 1);
     recordAction(state,{type:"CAMPAIGN_FATIGUE",casterSeat:seat,targetSeat:seat,discardedCount:cards.length,cards,
       description:`${target.generalName} · Liên Trảm: tự mất 1 máu và mất ngẫu nhiên ${cards.length} lá trên tay hoặc trang bị khi bắt đầu trận.`});
     triggerHichNghiaHpLoss(state,seat);
@@ -11923,6 +11985,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       ? Object.fromEntries(Object.entries(state.activeCard).filter(([key]) => key !== "nullifyBySeat"))
       : state.activeCard,
     tableCards: settleTableCards(state),
+    damageEvents: state.damageEvents || [],
     harvestPool: (state.harvestPool || []).map(c => ({
       id: c.id,
       name: getCardName(c),

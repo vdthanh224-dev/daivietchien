@@ -1497,7 +1497,7 @@ func _shorten_equipment_name(item_name: String) -> String:
 		"Nỏ Thần Kim Quy": "Nỏ Thần KQ",
 		"Trường Đao Nam Sơn": "Trường Đao NS",
 		"Thương Ngâu Lãng Bạc": "Thương NL B",
-		"Hỏa Mai Tây Sơn": "Hỏa Mai TS",
+		"Thủy Kích Bạch Đằng": "Thủy Kích BĐ",
 		"Liêm Đao Đống Đa": "Liêm Đao ĐĐ",
 		"Đoản Đao Lam Sơn": "Đoản Đao LS",
 		"Giáp Đồng Sơn Vi": "Giáp ĐSV",

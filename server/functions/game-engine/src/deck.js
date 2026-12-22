@@ -161,7 +161,7 @@ export function createDeck80() {
   list.push(createCard("D80_VK_CJ_TruongDao", "Trường Đao Nam Sơn", "Club", 8, 1, 6, "Tầm 3. Khi Trảm bị Đỡ, xem như chưa sử dụng lượt Trảm trong lượt chơi này", 3));
   list.push(createCard("D80_VK_DQ_ThuongNgau", "Thương Ngâu Lãng Bạc", "Diamond", 8, 1, 6, "Tầm 4. Khi Trảm trúng, hủy 1 lá trên tay hoặc trang bị đối phương", 4));
   list.push(createCard("D80_VK_SA_SungThanCong", "Súng Thần Công Hồ Triều", "Spade", 0, 1, 6, "Tầm 5. Mục tiêu không được dùng Đỡ nhỏ hơn 5", 5));
-  list.push(createCard("D80_VK_C5_HoaMai", "Hỏa Mai Tây Sơn", "Club", 3, 1, 6, "Tầm 4. Trảm Thường có thể xem như Trảm Hỏa", 4));
+  list.push(createCard("D80_VK_C5_HoaMai", "Thủy Kích Bạch Đằng", "Club", 3, 1, 6, "Tầm 4. Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy", 4));
   list.push(createCard("D80_VK_D9_LiemDao", "Liêm Đao Đống Đa", "Diamond", 6, 1, 6, "Tầm 2. Lần đầu mỗi lượt gây sát thương, rút 1 lá", 2));
   list.push(createCard("D80_VK_S7_DoanDao", "Đoản Đao Lam Sơn", "Spade", 5, 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", 2));
 

@@ -77,6 +77,7 @@ func get_artwork_path() -> String:
 	elif "thuận thiên" in n: return "res://assets/ui/cards/card_weapon_thuan_thien.png"
 	elif "trường đao" in n: return "res://assets/ui/cards/card_weapon_truong_dao.png"
 	elif "thương ngâu" in n: return "res://assets/ui/cards/card_weapon_thuong_ngau.png"
+	elif "thủy kích" in n: return "res://assets/ui/cards/card_weapon_thuong_ngau.png"
 	elif "súng thần công" in n: return "res://assets/ui/cards/card_weapon_sung_than_cong.png"
 	elif "voi chiến" in n: return "res://assets/ui/cards/card_mount_voi_chien.png"
 	elif "ngựa trắng" in n: return "res://assets/ui/cards/card_mount_ngua_trang.png"
