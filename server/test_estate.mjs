@@ -15,15 +15,16 @@ await assert.rejects(run(build("field", 0, 0, "field_locked_01")), /Biệt Việ
 const simultaneous = await Promise.allSettled([run(build()), run(build("villa", 0, -1, "another_request_1"))]);
 assert.equal(simultaneous.filter(v => v.status === "fulfilled").length, 1);
 r = simultaneous.find(v => v.status === "fulfilled").value;
+const firstBuild = { ...build(), requestId: r.estate.villa.lastRequestId };
 assert.equal(r.estate.villa.level, 0); assert.equal(r.estate.villa.job.finishAt, now + 2000);
 assert.equal(r.estate.villa.job.cost, 5000); assert.equal(r.wallet.silver, -5000); assert.equal(r.availableSilver, 45000);
-r = await run(build()); assert.equal(r.wallet.silver, -5000, "Retry charged twice");
+r = await run(firstBuild); assert.equal(r.wallet.silver, -5000, "Retry charged twice");
 now += 1999;
 r = await run({ action: "estate_view" }); assert.equal(r.estate.villa.level, 0);
 await assert.rejects(run(build("field", 0, 0, "field_too_early")), /Biệt Viện Lv.1/);
 now++;
 r = await run({ action: "estate_view" }); assert.equal(r.estate.villa.level, 1); assert(!r.estate.villa.job);
-r = await run(build()); assert.equal(r.estate.villa.level, 1); assert.equal(r.wallet.silver, -5000, "Completed request charged again");
+r = await run(firstBuild); assert.equal(r.estate.villa.level, 1); assert.equal(r.wallet.silver, -5000, "Completed request charged again");
 await assert.rejects(run(build("villa", 0, -1, "stale_level_0001")), /Cấp công trình/);
 r = await run(build("villa", 1, -1, "upgrade_villa_02"));
 assert.equal(r.estate.villa.job.cost, 10000); assert.equal(r.estate.villa.job.level, 2); assert.equal(r.availableSilver, 35000);

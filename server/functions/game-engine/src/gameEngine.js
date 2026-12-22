@@ -6,6 +6,7 @@ import { BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash } from "./bos
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
+import {cardTableTargets,putTableCard,tableCardResponse,settleTableCards} from './tableCards.js';
 
 // Give every AI-controlled action the same deliberate thinking window.
 export const AI_THINK_DELAY_MS = 2500;
@@ -256,7 +257,14 @@ function settleCamLac(state) {
   }
 }
 
+const tableActions = new WeakSet();
 function withCamLac(state, action) {
+  if(!state||tableActions.has(state))return withCamLacInner(state,action);
+  tableActions.add(state);
+  try {return withCamLacInner(state,action);}
+  finally {tableActions.delete(state);settleTableCards(state);}
+}
+function withCamLacInner(state, action) {
   if (!state) return action();
   if (camLacActions.has(state)) {
     settleCamLac(state);
@@ -1246,6 +1254,7 @@ export function recordAction(state, action) {
       action.cardName = canonicalCardName;
     }
   }
+  tableCardResponse(state,action,action.card);
   state.actionSeq = (state.actionSeq || 0) + 1;
   action.seq = state.actionSeq;
   action.timestamp = Date.now();
@@ -2206,6 +2215,10 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     return { error: "Mục tiêu Trảm không còn hợp lệ" };
   }
 
+  if(!state.tableCards?.some(e=>e.pending&&e.card.id===slashCard.id)) {
+    putTableCard(state,slashCard,casterSeat,cardTableTargets(state,slashCard,casterSeat,targetSeat));
+  }
+
   const isSlashResumingAfterPreTrigger = options.skipSlashInit === true;
   if (!isSlashResumingAfterPreTrigger) {
     if (options.discardSlash !== false) discardCard(state, slashCard);
@@ -2961,6 +2974,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     realCard = caster.hand.splice(realCardIdx >= 0 ? realCardIdx : cardIndex, 1)[0];
   }
   if (playTrack) { playTrack.executed = true; playTrack.card = selectedCard; }
+  putTableCard(state,selectedCard,casterSeat,cardTableTargets(state,selectedCard,casterSeat,targetSeat));
   if (selectedCard.isVanKiep) {
     recordAction(state, { type: "VAN_KIEP_TRIGGERED", casterSeat, targetSeat: selectedCard.lienChauTargets[0],
       skillActivations: [{ name: "Vạn Kiếp", seat: casterSeat }], description: `${caster.generalName} dùng Vạn Kiếp để Trảm hai mục tiêu.` });
@@ -3301,6 +3315,10 @@ export function startNullifyChain(state, card, casterSeat, targetSeat = 0, conti
     whoUsedLast: null,
     continuation
   };
+  state.nullifyChain.tableChainId=(state.tableChainSeq=(state.tableChainSeq||0)+1);
+  if(!state.tableCards?.some(e=>e.pending&&e.card.id===card.id)) {
+    putTableCard(state,card,casterSeat,cardTableTargets(state,card,casterSeat,targetSeat));
+  }
   state.waitingTargetSeat = querySeats[0];
   state.waitingReactionType = "FLAWLESS_DEFENSE";
   state.waitingTimer = 40;
@@ -3577,6 +3595,9 @@ function beginSlashAfterDodge(state, caster, targetSeat, defenseName = "Đỡ", 
       type: "DODGE_PARTIAL",
       casterSeat: targetSeat,
       targetSeat,
+      cardId:defenseName==='Khiên Mây Bện'||defenseSkill==='Ẩn Tích'?"":defenseCard?.id||"",
+      card:defenseName==='Khiên Mây Bện'||defenseSkill==='Ẩn Tích'?null:defenseCard||null,
+      cardName:defenseSkill==='Ẩn Tích'?"Ẩn Tích":isTienThoaiDodge?"Đỡ":defenseCard?.name,defenseSkill,
       tienThoaiConvert: isTienThoaiDodge ? { from: "Trảm", to: "Đỡ" } : null,
       originalCardName: isTienThoaiDodge ? (defenseCard?.name || "Trảm") : "",
       skillActivations: defenseSkill ? [{ name: defenseSkill, seat: targetSeat }] : [],
@@ -3633,6 +3654,8 @@ function beginSlashAfterDodge(state, caster, targetSeat, defenseName = "Đỡ", 
       skillActivations: [{ name: "Song Cung Mường Nhạ", seat: caster.seat }],
       description: `🏹 [Song Cung Mường Nhạ]: ${defenseName} đã hóa giải đòn đánh! ${caster.generalName} có thể bỏ 2 lá để bỏ qua Đỡ; Trảm vẫn gây ${Number(state.activeCard?.damage) || 1} sát thương. (40s)`
     });
+    if(defenseCard&&defenseName!=="Khiên Mây Bện")tableCardResponse(state,{type:"DODGE_SUCCESS",casterSeat:targetSeat,defenseSkill,
+      tienThoaiConvert:isTienThoaiDodge?{from:defenseCard.name,to:"Đỡ"}:null},defenseCard);
     return;
   }
 
@@ -4815,7 +4838,10 @@ function beginThuyTrieuRutTransfer(state, selection) {
  * Thực thi hiệu ứng cẩm nang sau khi chuỗi Diệu Kế kết thúc và không bị hóa giải
  */
 export function executeCardEffect(state, card, casterSeat, targetSeat = 0, payload = {}) {
-  return withCamLac(state, () => executeCardEffectWithSkills(state, card, casterSeat, targetSeat, payload));
+  return withCamLac(state, () => {
+    if(!state.tableCards?.some(e=>e.pending&&e.card.id===card.id))putTableCard(state,card,casterSeat,cardTableTargets(state,card,casterSeat,targetSeat));
+    return executeCardEffectWithSkills(state, card, casterSeat, targetSeat, payload);
+  });
 }
 
 function executeCardEffectWithSkills(state, card, casterSeat, targetSeat = 0, payload = {}) {
@@ -7691,12 +7717,16 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           || (c.name && c.name.includes("Diệu Kế"))));
       if (idx < 0) return { error: "Lá Diệu Kế Phá Mưu không còn hợp lệ" };
       {
+        const counteredSeat=Number(chain.whoUsedLast)||chain.casterSeat;
+        const counteredCardId=chain.lastCardId||rootCard.id;
+        const counteredTableKey=state.tableCards?.findLast(e=>e.pending&&e.card.id===counteredCardId)?.key||0;
         const nullifyCard = respondent.hand.splice(idx, 1)[0];
         discardCard(state, nullifyCard);
         triggerCatCuForInstantSingleScroll(state, nullifyCard, respondentSeat, 0);
 
         chain.isCanceled = !chain.isCanceled;
         chain.whoUsedLast = respondentSeat;
+        chain.lastCardId=nullifyCard.id;
         state.activeCard = {
           ...state.activeCard,
           isCanceled: chain.isCanceled
@@ -7730,6 +7760,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
             recordAction(state, {
               type: "NULLIFY_PLAYED",
               casterSeat: respondentSeat,
+              targetSeat:counteredSeat,counteredCardId,counteredTableKey,
               cardId: nullifyCard.id,
               cardName: nullifyCard.name,
               description: `🛡️ <b>${respondent.generalName}</b> đã tung <color=#55FF55><b>[Diệu Kế Phá Mưu]</b></color>! Trạng thái mưu kế ${formatCardText(rootCard)}: ${chain.isCanceled ? '<color=#FF5555>BỊ VÔ HIỆU HÓA</color>' : '<color=#55FF55>ĐƯỢC BẢO VỆ THÀNH CÔNG</color>'}. Đang chờ người chơi phản hồi tiếp theo (40s)...`
@@ -7739,6 +7770,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
             recordAction(state, {
               type: "NULLIFY_PLAYED",
               casterSeat: respondentSeat,
+              targetSeat:counteredSeat,counteredCardId,counteredTableKey,
               cardId: nullifyCard.id,
               cardName: nullifyCard.name,
               description: `🛡️ <b>${respondent.generalName}</b> đã tung <color=#55FF55><b>[Diệu Kế Phá Mưu]</b></color>! Trạng thái mưu kế ${formatCardText(rootCard)}: ${chain.isCanceled ? '<color=#FF5555>BỊ VÔ HIỆU HÓA</color>' : '<color=#55FF55>ĐƯỢC BẢO VỆ THÀNH CÔNG</color>'}. Không ai khác có Diệu Kế, tiến hành thực thi.`
@@ -11890,6 +11922,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
     activeCard: state.phase === "AWAIT_NULLIFY" && state.activeCard
       ? Object.fromEntries(Object.entries(state.activeCard).filter(([key]) => key !== "nullifyBySeat"))
       : state.activeCard,
+    tableCards: settleTableCards(state),
     harvestPool: (state.harvestPool || []).map(c => ({
       id: c.id,
       name: getCardName(c),

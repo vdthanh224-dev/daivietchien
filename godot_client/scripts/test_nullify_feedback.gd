@@ -106,12 +106,13 @@ func _check() -> void:
 	audio.reduced_motion = false
 	battle._show_nullify_card(2, _response(2, 105).card)
 	card = battle.showcase_entries.back().node.get_child(0).get_child(0)
+	var flying: Control = battle.card_fx_layer.get_node("FlyingTableCard")
 	var origin: Vector2 = battle._get_seat_ray_anchor(2)
 	var closest := INF
 	var deadline := Time.get_ticks_msec() + 500
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		closest = minf(closest, (card.get_global_transform() * card.pivot_offset).distance_to(origin))
+		if is_instance_valid(flying): closest = minf(closest, (flying.get_global_transform() * flying.pivot_offset).distance_to(origin))
 	assert(closest < 50.0, "Diệu Kế did not depart from the caster: closest distance %s" % closest)
 	await create_timer(0.2).timeout
 	var center: Vector2 = card.get_global_transform() * card.pivot_offset

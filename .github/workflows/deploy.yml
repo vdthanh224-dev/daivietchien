@@ -21,6 +21,9 @@ jobs:
       - name: Run Hero Skill Tests
         run: node server/test_heroes_29_40.mjs
 
+      - name: Run Card Resolution Tests
+        run: node server/test_table_cards.mjs
+
       - name: Run Campaign Tests
         run: |
           node server/test_campaign.mjs

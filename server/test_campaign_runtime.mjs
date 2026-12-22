@@ -141,6 +141,7 @@ try{
  const reaction=hydrateGameState(offline.rows.get(offlineKey).state);
  reaction.phase="PLAY";reaction.turnSeat=2;reaction.waitingTargetSeat=0;reaction.slashesUsedThisTurn=0;
  reaction.players[0].equipments=[];reaction.players[1].equipments=[];
+ reaction.players[0].judgements=[];reaction.players[1].judgements=[];
  reaction.timerStartAt=now;reaction.players[0].hand=[createCard("offline-dodge","Đỡ","Heart",2,0,3,"")];
  reaction.players[1].hand=[createCard("offline-slash","Trảm","Heart",2,0,0,"")];
  assert(!handlePlayCard(reaction,2,"offline-slash",1)?.error);assert.equal(reaction.phase,"AWAIT_SLASH_DEFENSE");

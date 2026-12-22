@@ -558,6 +558,12 @@ var hand_sync_recovery_sent: bool = false
 var showcase_center: CenterContainer = null
 var showcase_row: HBoxContainer = null
 var showcase_entries: Array = []
+var showcase_scroll: ScrollContainer
+var table_cards_seen: Dictionary = {}
+var table_cards_room := ""
+var table_cards_initialized := false
+var creating_table_card := false
+var table_scroll_gesture := preload("res://scripts/ui/scroll_gesture.gd").new()
 var card_fx_layer: Control = null
 var last_slash_card_ray_origin: Vector2 = Vector2.ZERO
 var last_slash_card_ray_time: int = 0
@@ -9196,6 +9202,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	latest_server_state = state
 	_sync_match_stats_from_state(state)
 	if str(state.get("status", "")) == "FINISHED":
+		_sync_table_cards(state)
 		_show_authoritative_match_result(state)
 		return
 	if reaction_submission_pending and reaction_submission_version >= 0 and server_version > reaction_submission_version:
@@ -9520,6 +9527,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			g["avatar_node"].set_delayed_trick("bai_coc", has_bai_coc)
 
 	# Resolve response owners after hero/name sync, including reconnect and campaign chaining.
+	_sync_table_cards(state)
 	for response in nullify_feedback:
 		_on_network_action_received(response)
 
@@ -11405,6 +11413,7 @@ func _test_combat_showcase() -> bool:
 	var card := entry.find_children("*", "CardUI", true, false).front() as CardUI
 	await get_tree().create_timer(0.26).timeout
 	checks["source_face"] = card.card_name == "Đỡ"
+	await get_tree().create_timer(0.28).timeout
 	var face := card.get_global_rect()
 	var hand_top := hand_container.get_global_rect().position.y
 	checks["center"] = absf(face.get_center().x - get_global_rect().get_center().x) < 6.0 and face.get_center().y > hand_top * 0.5 and face.get_center().y < hand_top * 0.82 and face.end.y < hand_top
@@ -11439,9 +11448,9 @@ func _test_combat_showcase() -> bool:
 	var evicted: Control = showcase_entries.back().node
 	_animate_showcase_card("Trảm", "Trảm", {}, 0.36, my_seat)
 	_animate_showcase_card("Đỡ", "Đỡ", {}, 0.36, 2)
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(1.0).timeout
 	checks["interrupted_flip"] = not is_instance_valid(evicted)
-	checks["expired"] = showcase_entries.is_empty() and showcase_row.get_child_count() == 0 and not showcase_center.visible
+	checks["expired"] = not is_instance_valid(entry) and showcase_entries.all(func(record): return str(record.get("card_name", "")) not in ["Trảm", "Đỡ"])
 	AudioManager.reduced_motion = true
 	_animate_tien_thoai_morph(my_seat, "Trảm", "Đỡ", {}, 0.35)
 	var quiet_entry: Control = showcase_entries.back().node
@@ -12726,6 +12735,7 @@ func _show_nullify_card(seat: int, card_info: Dictionary) -> void:
 	var player_name := str(actor.get("player_name", "")).strip_edges()
 	var caption := hero_name if player_name.is_empty() or player_name == hero_name else "%s\n%s" % [player_name, hero_name]
 	_animate_showcase_card("Diệu Kế Phá Mưu", caption, card_info, 2.8, seat)
+	if is_network_mode and latest_server_state.has("tableCards"): return
 	_show_hero_skill(seat, "Diệu Kế", false)
 	AudioManager.play_voice("Diệu Kế Phá Mưu", _is_seat_female(seat))
 	AudioManager.play_skill()
@@ -13082,7 +13092,11 @@ func _play_card_target_ray(start_global: Vector2, end_global: Vector2, color: Co
 	cleanup.tween_callback(impact.queue_free)
 
 func _play_smart_card_rays(card_name: String, caster_seat: int, target_seats: Array, source_card: Control = null) -> void:
-	var source = source_card.get_global_rect().get_center() if source_card and is_instance_valid(source_card) else _get_seat_ray_anchor(caster_seat)
+	if is_network_mode and latest_server_state.has("tableCards") and not creating_table_card:
+		if is_instance_valid(source_card): return
+		for item in latest_server_state.tableCards:
+			if str(item.card.name) == card_name: return
+	var source = _get_seat_ray_anchor(caster_seat)
 	if source == Vector2.ZERO:
 		return
 	var ray_color = _get_ray_color(card_name)
@@ -13090,8 +13104,6 @@ func _play_smart_card_rays(card_name: String, caster_seat: int, target_seats: Ar
 	for raw_seat in target_seats:
 		var target_seat = int(raw_seat)
 		if target_seat <= 0 or target_seat == caster_seat or not generals_data.has(target_seat):
-			continue
-		if not generals_data[target_seat].get("is_alive", false):
 			continue
 		_play_card_target_ray(source, _get_seat_ray_anchor(target_seat), ray_color, ray_index * 0.07)
 		ray_index += 1
@@ -13107,7 +13119,9 @@ func _get_aoe_ray_targets(caster_seat: int) -> Array:
 	return targets
 
 func _play_dodge_response_ray(card_node: Control = null, responder_seat: int = 0) -> void:
-	var source = card_node.get_global_rect().get_center() if card_node and is_instance_valid(card_node) else _get_seat_ray_anchor(responder_seat)
+	if is_network_mode and latest_server_state.has("tableCards"):
+		return
+	var source = _get_seat_ray_anchor(responder_seat)
 	var destination = last_slash_card_ray_origin
 	if Time.get_ticks_msec() - last_slash_card_ray_time > 45000 or destination == Vector2.ZERO:
 		destination = _get_seat_ray_anchor(dodge_attacker_seat)
@@ -13236,6 +13250,10 @@ func _set_action_clock(seat: int, seconds: int, action: String) -> void:
 				avatar.update_turn_timer(seconds, action)
 
 func _restore_turn_timer_to_attacker(attacker_seat: int, _victim_seat: int = 0) -> void:
+	if not is_network_mode:
+		for record in showcase_entries:
+			if bool(record.get("local_slash", false)) and int(record.get("source_seat", 0)) == attacker_seat:
+				_finish_local_table_effect(record)
 	current_waiting_seat = 0
 	current_waiting_timer = 0.0
 	_set_action_clock(attacker_seat, 40, "Ra bài")
@@ -13262,6 +13280,14 @@ func _restore_truong_dao_slash_allowance(attacker_seat: int) -> void:
 	_add_log("🗡️ [Trường Đao Nam Sơn] Trảm vừa bị Đỡ, lượt Trảm của bạn được hoàn lại.")
 
 func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: int = 1, damage_element: String = "NORMAL", slash_card_suit: String = "") -> void:
+	if not is_network_mode:
+		for index in range(showcase_entries.size()-1, -1, -1):
+			var record: Dictionary = showcase_entries[index]
+			if str(record.get("card_name", "")).begins_with("Trảm"):
+				record["pending"] = true
+				record["local_slash"] = true
+				record["source_seat"] = attacker_seat
+				break
 	if boss_id == "O_MA_NHI" and attacker_seat == 4: damage_element = "WATER"
 	elif damage_element == "NORMAL": damage_element = _brawl_element(attacker_seat)
 	var tgt = generals_data[target_seat]
@@ -17950,24 +17976,28 @@ func _update_showcase_layout() -> void:
 		return
 	var reacting := dodge_modal.is_visible_in_tree()
 	var band := _showcase_band()
-	var middle := Vector2(get_global_rect().get_center().x, (band.x + band.y) * 0.5)
-	var offset := get_global_transform().affine_inverse() * middle - size * 0.5
-	if reacting:
-		var box := $DodgeModal/Dim/Box as Control
-		var rect := box.get_global_rect()
-		var dock := Vector2(rect.position.x - 74.0, rect.get_center().y)
-		offset = get_global_transform().affine_inverse() * dock - size * 0.5
-	showcase_center.set_anchors_preset(Control.PRESET_CENTER)
-	showcase_center.offset_left = offset.x
-	showcase_center.offset_right = offset.x
-	showcase_center.offset_top = offset.y
-	showcase_center.offset_bottom = offset.y
-	for record in showcase_entries:
-		var entry: Control = record.node
-		if is_instance_valid(entry):
-			entry.visible = not reacting or (entry == showcase_entries.back().node and record.has("banner"))
-			if record.has("banner"):
-				record.banner.visible = not reacting or bool(record.get("public_response", false))
+	if is_instance_valid(showcase_scroll):
+		showcase_scroll.visible = not showcase_entries.is_empty()
+		var row_height := 166.0
+		var center_y := (band.x + band.y) * 0.5
+		if reacting:
+			var box := $DodgeModal/Dim/Box as Control
+			center_y = minf(center_y, box.global_position.y - row_height * 0.5 - 8)
+		var top := maxf(24, center_y - row_height * 0.5)
+		var margin := 24.0
+		var inverse := get_global_transform().affine_inverse()
+		for avatar in battle_seat_nodes.values():
+			var rect: Rect2 = inverse * avatar.get_global_rect()
+			if rect.end.y <= top or rect.position.y >= top+row_height: continue
+			if rect.get_center().x < size.x*0.25: margin = maxf(margin, rect.end.x+12)
+			elif rect.get_center().x > size.x*0.75: margin = maxf(margin, size.x-rect.position.x+12)
+		margin = minf(margin, (size.x-140)*0.5)
+		showcase_scroll.position = Vector2(margin, top)
+		showcase_scroll.size = Vector2(size.x-2*margin, row_height)
+		for record in showcase_entries:
+			if is_instance_valid(record.node): record.node.show()
+			if record.has("banner"): record.banner.show()
+		return
 
 func _ensure_showcase_layer() -> void:
 	if showcase_center and is_instance_valid(showcase_center):
@@ -17975,19 +18005,102 @@ func _ensure_showcase_layer() -> void:
 		return
 	showcase_center = CenterContainer.new()
 	showcase_center.name = "ShowcaseCenter"
-	showcase_center.use_top_left = true
+	showcase_center.use_top_left = false
 	showcase_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	showcase_center.z_as_relative = false
 	showcase_center.z_index = 280
-	add_child(showcase_center)
-	_update_showcase_layout()
 	showcase_row = HBoxContainer.new()
 	showcase_row.name = "ShowcaseRow"
 	showcase_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	showcase_row.add_theme_constant_override("separation", 14)
 	showcase_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	showcase_scroll = ScrollContainer.new()
+	showcase_scroll.name = "TableCardScroll"
+	showcase_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	showcase_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	showcase_scroll.z_as_relative = false
+	showcase_scroll.z_index = 280
+	showcase_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(showcase_scroll)
+	showcase_scroll.add_child(showcase_center)
+	showcase_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	showcase_center.add_child(showcase_row)
+	_update_showcase_layout()
 	center_showcase.visible = false
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(showcase_scroll) or not showcase_scroll.is_visible_in_tree(): return
+	var target: ScrollContainer
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
+		if showcase_scroll.get_global_rect().has_point(event.position): target = showcase_scroll
+	if table_scroll_gesture.update(event, target): get_viewport().set_input_as_handled()
+
+func _sync_table_cards(state: Dictionary) -> void:
+	if not state.get("tableCards") is Array: return
+	var room := str(state.get("roomId", ""))
+	var first := not table_cards_initialized or table_cards_room != room
+	table_cards_initialized = true
+	if table_cards_room != room:
+		for record in showcase_entries:
+			if is_instance_valid(record.node): record.node.queue_free()
+		showcase_entries.clear()
+		table_cards_seen.clear()
+		table_cards_room = room
+	var incoming_keys: Array = []
+	for item in state.tableCards:
+		var key := int(item.key)
+		incoming_keys.append(key)
+		var record: Dictionary = {}
+		var caster := int(item.casterSeat)
+		var targets: Array = item.get("targetSeats", [])
+		var actor_data: Dictionary = generals_data.get(caster, {})
+		var actor := str(actor_data.get("player_name", actor_data.get("name", "Ghế %d" % caster)))
+		var destinations: PackedStringArray = []
+		for target in targets: destinations.append(str(generals_data.get(int(target), {}).get("name", "Ghế %s" % target)))
+		var caption := actor + ("\n→ " + ("Toàn bàn" if targets.size() == battle_seat_count else "Các tướng khác" if targets.size() == battle_seat_count-1 else ", ".join(destinations)) if not destinations.is_empty() else " · Đổi lá")
+		for old in showcase_entries:
+			if int(old.get("table_key", -1)) == key or (not old.has("table_key") and str(old.get("card_id", "")) == str(item.card.id)):
+				record = old
+				break
+		if record.is_empty() and not table_cards_seen.has(key):
+			table_cards_seen[key] = true
+			if first and not bool(item.pending): continue
+			creating_table_card = true
+			var card := _animate_showcase_card(str(item.card.name), caption, item.card, -1, caster, true)
+			if is_instance_valid(card):
+				record = showcase_entries.back()
+				if str(item.card.name) == "Diệu Kế Phá Mưu" and not first:
+					_show_hero_skill(caster, "Diệu Kế", false)
+					AudioManager.play_voice("Diệu Kế Phá Mưu", _is_seat_female(caster))
+					AudioManager.play_skill()
+			creating_table_card = false
+		if record.is_empty(): continue
+		if record.get("targets", []) != targets:
+			creating_table_card = true
+			_play_smart_card_rays(str(item.card.name), caster, targets)
+			creating_table_card = false
+			record["targets"] = targets.duplicate()
+		if record.has("banner"):
+			record.banner.get_child(0).text = caption
+			record.banner.get_child(0).custom_minimum_size.y = 34
+		record.table_key = key
+		table_cards_seen[key] = true
+		if bool(item.pending):
+			record["pending"] = true
+			record.expires_at = INF
+			record.node.modulate.a = 1.0
+		elif bool(record.get("pending", false)) or not record.has("settled"):
+			record["pending"] = false
+			record["settled"] = true
+			record.expires_at = Time.get_ticks_msec() / 1000.0 + 1.1
+	for record in showcase_entries:
+		if record.has("table_key") and int(record.table_key) not in incoming_keys and bool(record.get("pending", false)):
+			record.pending = false
+			record.expires_at = Time.get_ticks_msec() / 1000.0 + 0.3
+	if table_cards_seen.size() > 100:
+		for key in table_cards_seen.keys():
+			if key not in incoming_keys: table_cards_seen.erase(key)
+	_update_showcase_layout()
 
 func _make_card_display_only(card_ui: CardUI) -> void:
 	if not card_ui:
@@ -17998,6 +18111,20 @@ func _make_card_display_only(card_ui: CardUI) -> void:
 		click_button.disabled = true
 		click_button.focus_mode = Control.FOCUS_NONE
 		click_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _begin_local_table_effect(card_name: String) -> Dictionary:
+	for index in range(showcase_entries.size()-1, -1, -1):
+		var record: Dictionary = showcase_entries[index]
+		if str(record.get("card_name", "")) == card_name:
+			record["pending"] = true
+			return record
+	return {}
+
+func _finish_local_table_effect(record: Dictionary) -> void:
+	if record.is_empty(): return
+	record["pending"] = false
+	record["local_slash"] = false
+	record["expires_at"] = Time.get_ticks_msec()/1000.0 + 1.1
 
 func _get_showcase_card_info(c_name: String, card_info: Dictionary = {}) -> Dictionary:
 	var info = card_info.duplicate()
@@ -18023,10 +18150,13 @@ func _get_showcase_card_info(c_name: String, card_info: Dictionary = {}) -> Dict
 
 func _process_showcase_queue() -> void:
 	if showcase_entries.is_empty():
+		if is_instance_valid(showcase_scroll): showcase_scroll.hide()
 		return
 	var now = Time.get_ticks_msec() / 1000.0
 	for idx in range(showcase_entries.size() - 1, -1, -1):
 		var entry = showcase_entries[idx]
+		if bool(entry.get("pending", false)) or (not is_network_mode and (is_waiting_dodge or is_waiting_rescue or (is_instance_valid(harvest_modal) and harvest_modal.visible))):
+			continue
 		var remaining: float = float(entry.get("expires_at", 0.0)) - now
 		if remaining <= 0.0:
 			var node = entry.get("node")
@@ -18037,6 +18167,7 @@ func _process_showcase_queue() -> void:
 			entry.node.modulate.a = minf(entry.node.modulate.a, remaining / 0.18)
 	if showcase_entries.is_empty() and showcase_center and is_instance_valid(showcase_center):
 		showcase_center.visible = false
+		if is_instance_valid(showcase_scroll): showcase_scroll.hide()
 
 func _save_viewport_screenshot(path: String) -> void:
 	if DisplayServer.get_name().to_lower().contains("headless"):
@@ -18058,13 +18189,13 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	if ai_fast_forward_active:
 		return null
 	_ensure_showcase_layer()
-
-	# Giới hạn tối đa 2 lá bài cùng lúc giữa bàn để không tràn sang hai bên che khuất các tướng
-	while showcase_entries.size() >= 2:
-		var old = showcase_entries.pop_front()
-		var old_node = old.get("node")
-		if old_node and is_instance_valid(old_node):
-			old_node.queue_free()
+	if is_network_mode and latest_server_state.has("tableCards") and not creating_table_card:
+		var id := str(card_info.get("id", ""))
+		for item in latest_server_state.tableCards:
+			if str(item.card.id) == id:
+				for record in showcase_entries:
+					if int(record.get("table_key", -1)) == int(item.key): return record.node.find_children("*", "CardUI", true, false).front() as CardUI
+				return null
 
 	var info = _get_showcase_card_info(c_name, card_info)
 	var entry = VBoxContainer.new()
@@ -18088,6 +18219,7 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	card_ui.pivot_offset = card_ui.size * 0.5
 	card_ui.position = art_slot.custom_minimum_size * 0.5 - card_ui.pivot_offset
 	card_ui.scale = target_scale
+	art_slot.resized.connect(func(): card_ui.position = art_slot.size * 0.5 - card_ui.pivot_offset)
 	card_ui.setup_card_data(
 		str(info.get("id", "showcase")),
 		str(info.get("name", c_name)),
@@ -18136,6 +18268,9 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	var display_duration = duration_override if duration_override > 0.0 else (3.0 if "Phán xét" in banner_text or "Lật [" in banner_text else (3.0 if _is_aoe_showcase(c_name, banner_text) else 2.0))
 	showcase_entries.append({
 		"node": entry,
+		"card_id":str(info.get("id", "")),
+		"card_name":c_name,
+		"source_seat":source_seat,
 		"banner": banner_panel,
 		"public_response": c_name == "Diệu Kế Phá Mưu",
 		"expires_at": Time.get_ticks_msec() / 1000.0 + display_duration
@@ -18150,13 +18285,31 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 		if origin != Vector2.ZERO:
 			arrival = (origin - showcase_center.global_position).limit_length(112.0)
 		var landing := card_ui.position
-		if c_name == "Diệu Kế Phá Mưu" and origin != Vector2.ZERO:
-			# Containers can move when the previous card is removed; keep the source anchored.
-			card_ui.position = art_slot.get_global_transform().affine_inverse() * origin - card_ui.pivot_offset
+		if source_seat > 0 and origin != Vector2.ZERO:
+			# Fly above the scroll clipping region; the original card stays in its table slot.
+			_ensure_card_fx_layer()
+			var flying := card_ui.duplicate() as CardUI
+			flying.name = "FlyingTableCard"
+			card_fx_layer.add_child(flying)
+			flying.scale = target_scale
+			card_ui.hide()
+			var slot_ref: WeakRef = weakref(art_slot)
+			var card_ref: WeakRef = weakref(card_ui)
+			flying.position = card_fx_layer.get_global_transform().affine_inverse() * origin - flying.pivot_offset
 			tw.tween_method(func(progress: float):
-				var departure := art_slot.get_global_transform().affine_inverse() * origin - card_ui.pivot_offset
-				card_ui.position = departure.lerp(art_slot.size * 0.5 - card_ui.pivot_offset, progress)
+				var slot: Control = slot_ref.get_ref()
+				if not is_instance_valid(slot) or not is_instance_valid(flying): return
+				var inverse := card_fx_layer.get_global_transform().affine_inverse()
+				flying.position = (inverse * origin).lerp(inverse * slot.get_global_rect().get_center(), progress) - flying.pivot_offset
 			, 0.0, 1.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			var landing_tween := flying.create_tween()
+			landing_tween.tween_interval(0.48)
+			landing_tween.tween_callback(func():
+				var arrived: Control = card_ref.get_ref()
+				if is_instance_valid(arrived):
+					arrived.position = arrived.get_parent().size * 0.5 - arrived.pivot_offset
+					arrived.show()
+				flying.queue_free())
 		else:
 			tw.tween_property(card_ui, "position", landing, 0.22).from(landing + arrival).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	return card_ui
@@ -18167,10 +18320,11 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	_ensure_showcase_layer()
 
 	for entry in showcase_entries:
+		if bool(entry.get("pending", false)): continue
 		var node = entry.get("node")
 		if node and is_instance_valid(node):
 			node.queue_free()
-	showcase_entries.clear()
+	showcase_entries = showcase_entries.filter(func(record): return bool(record.get("pending", false)))
 
 	var dvn_seat: int = int(data.get("casterSeat", 0))
 	var opp_seat: int = int(data.get("targetSeat", 0))
@@ -18278,14 +18432,19 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	var col_opp = _build_duel_card_column(opp_name, opp_card_data, not dvn_won, false)
 	duel_row.add_child(col_opp)
 
-	showcase_row.add_child(duel_wrapper)
+	var duel_slot := Control.new()
+	duel_slot.custom_minimum_size = Vector2(410,255)*duel_scale
+	duel_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	duel_slot.add_child(duel_wrapper)
+	showcase_row.add_child(duel_slot)
 	showcase_center.visible = true
 
 	var display_duration := 4.2
 	showcase_entries.append({
-		"node": duel_wrapper,
+		"node": duel_slot,
 		"expires_at": Time.get_ticks_msec() / 1000.0 + display_duration
 	})
+	_update_showcase_layout()
 
 	_add_log(str(data.get("description", "👑 [Nhiếp Chính] Đấu điểm!")))
 	if not is_network_mode:
@@ -18393,6 +18552,9 @@ func _build_duel_card_column(general_name: String, card_data: Dictionary, is_win
 	return col
 
 func _animate_tien_thoai_morph(caster_seat: int, from_name: String, to_name: String, card_info: Dictionary = {}, duration_override: float = 3.4) -> void:
+	if is_network_mode and latest_server_state.has("tableCards"):
+		for item in latest_server_state.tableCards:
+			if str(item.card.id) == str(card_info.get("id", "")): return
 	var source := _get_showcase_card_info(from_name)
 	var result := _get_showcase_card_info(to_name)
 	source["suit"] = card_info.get("suit", source.get("suit", "Heart"))
@@ -18400,6 +18562,7 @@ func _animate_tien_thoai_morph(caster_seat: int, from_name: String, to_name: Str
 	var card := _animate_showcase_card(from_name, "%s → %s" % [from_name, to_name], source, duration_override, caster_seat, true)
 	if not is_instance_valid(card):
 		return
+	showcase_entries.back()["card_name"] = to_name
 	if not is_network_mode:
 		_show_hero_skill(caster_seat, "Tiến Thoái")
 
@@ -19420,6 +19583,7 @@ func _get_equipment_description(item_name: String) -> String:
 # 🌪️ CẨM NANG DIỆN RỘNG (AOE): BÃI CỌC NGẦM & MƯA TÊN LIÊN CHÂU
 # ==========================================================
 func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name: String, damage_amount: int = 1) -> void:
+	var table_record := _begin_local_table_effect(aoe_name)
 	var caster = generals_data.get(caster_seat, {})
 	var caster_name = caster.get("name", "Tướng")
 	var incoming_damage = max(1, damage_amount)
@@ -19487,6 +19651,7 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 
 			if satisfied:
 				_animate_showcase_card(required_card_name, "Bạn né [%s] thành công!" % aoe_name, last_custom_reaction_card_info)
+				_play_smart_card_rays(required_card_name, my_seat, [caster_seat])
 				_add_log("🛡️ Bạn đã né [%s] thành công!" % aoe_name)
 				_play_card_voice("Trảm" if is_giac_toi else (required_card_name if AudioManager.has_voice(required_card_name) else "Đỡ"), my_seat)
 				AudioManager.play_parry()
@@ -19552,6 +19717,7 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 
 			if not used_c.is_empty():
 				_animate_showcase_card(required_card_name, "%s dùng [%s] né [%s]!" % [tgt["name"], required_card_name, aoe_name], used_c)
+				_play_smart_card_rays(required_card_name, target_seat, [caster_seat])
 				_add_log("🛡️ %s đã đánh 1 lá [%s] né [%s]!" % [tgt["name"], required_card_name, aoe_name])
 				_play_card_voice(required_card_name, target_seat)
 				AudioManager.play_parry()
@@ -19564,6 +19730,8 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 				await get_tree().process_frame
 
 # ==========================================================
+	_finish_local_table_effect(table_record)
+
 # ⚔️ HUYẾT CHIẾN (DUEL): ĐỐI KHÁNG 1v1 LUÂN PHIÊN ĐÁNH TRẢM
 # ==========================================================
 func _execute_duel(caster_seat: int, target_seat: int) -> void:
@@ -19573,6 +19741,7 @@ func _execute_duel(caster_seat: int, target_seat: int) -> void:
 	var target_name = target.get("name", "Tướng")
 
 	_animate_showcase_card("Huyết Chiến", "⚔️ HUYẾT CHIẾN: %s ⚔️ %s!" % [caster_name, target_name])
+	var table_record := _begin_local_table_effect("Huyết Chiến")
 	_add_log("⚔️ <b>HUYẾT CHIẾN PHÁT ĐỘNG!</b> %s huyết chiến %s! Hai bên luân phiên đánh Trảm." % [caster_name, target_name])
 	_play_card_voice("Huyết Chiến", caster_seat)
 	AudioManager.play_slash()
@@ -19621,6 +19790,7 @@ func _execute_duel(caster_seat: int, target_seat: int) -> void:
 					AudioManager.play_slash()
 					slash_played = true
 			if slash_played:
+				_play_smart_card_rays("Trảm", current_duelist, [other_duelist])
 				played_slash = true
 				if cur_gen["isPlayer"]:
 					_animate_showcase_card("Trảm", "Bạn đáp trả 1 lá [Trảm] trong Huyết Chiến!", last_custom_reaction_card_info)
@@ -19644,12 +19814,15 @@ func _execute_duel(caster_seat: int, target_seat: int) -> void:
 			await get_tree().create_timer(0.6).timeout
 
 # ==========================================================
+	_finish_local_table_effect(table_record)
+
 # 🌾 MỞ KHO CỨU TẾ: CHIA ĐỀU BÀI CHO TOÀN BỘ NGƯỜI CHƠI
 # ==========================================================
 func _execute_harvest(caster_seat: int) -> void:
 	var caster = generals_data.get(caster_seat, {})
 	_trigger_local_hoi_nghi_on_harvest()
 	_animate_showcase_card("Mở Kho Cứu Tế", "Mở kho phát lương cho tất cả người chơi!")
+	var table_record := _begin_local_table_effect("Mở Kho Cứu Tế")
 	_add_log("🌾 <b>%s</b> thi triển [Mở Kho Cứu Tế]! Lật bài cho từng người còn sống tự chọn 1 lá." % caster.get("name", "Người chơi"))
 	AudioManager.play_voice("Mở Kho Cứu Tế")
 	AudioManager.play_skill()
@@ -19699,8 +19872,34 @@ func _execute_harvest(caster_seat: int) -> void:
 			await get_tree().process_frame
 	_hide_harvest_modal()
 	pool.clear()
+	_finish_local_table_effect(table_record)
 
 func _maybe_local_nullify_delayed(actor: Dictionary, root_name: String, intent: String) -> bool:
+	if not await _try_local_nullify(actor, root_name, intent): return false
+	var canceled := true
+	var last_seat := int(actor.get("seat", 0))
+	var chain_records: Array[Dictionary] = []
+	var first_record := _begin_local_table_effect("Diệu Kế Phá Mưu")
+	chain_records.append(first_record)
+	while not is_game_over:
+		var countered := false
+		for offset in range(1, battle_seat_count):
+			var seat := ((last_seat-1+offset)%battle_seat_count)+1
+			var candidate: Dictionary = generals_data.get(seat, {})
+			if candidate.is_empty() or not bool(candidate.get("is_alive", false)): continue
+			if not bool(candidate.get("isPlayer", false)) and bool(candidate.get("isDragon", false)) == bool(generals_data.get(last_seat, {}).get("isDragon", false)): continue
+			if await _try_local_nullify(candidate, "Diệu Kế Phá Mưu", "phá Diệu Kế vừa dùng"):
+				_play_smart_card_rays("Diệu Kế Phá Mưu", seat, [last_seat])
+				chain_records.append(_begin_local_table_effect("Diệu Kế Phá Mưu"))
+				last_seat = seat
+				canceled = not canceled
+				countered = true
+				break
+		if not countered: break
+	for record in chain_records: _finish_local_table_effect(record)
+	return canceled
+
+func _try_local_nullify(actor: Dictionary, root_name: String, intent: String) -> bool:
 	if ai_fast_forward_active or actor.is_empty() or not actor.get("is_alive", false):
 		return false
 	if actor.get("isPlayer", false):

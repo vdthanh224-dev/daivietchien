@@ -2,9 +2,11 @@ extends SceneTree
 
 const CardResourceScript = preload("res://scripts/resources/card_resource.gd")
 const CardDatabaseScript = preload("res://scripts/resources/card_database.gd")
-const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 
-func _init() -> void:
+func _initialize() -> void:
+	call_deferred("_check")
+
+func _check() -> void:
 	print("==========================================================")
 	print("  TỔNG RÀ SOÁT 35 LÁ BÀI — ĐẠI VIỆT CHIẾN (GODOT ENGINE)")
 	print("==========================================================")
@@ -68,6 +70,7 @@ func _init() -> void:
 		if card.card_name != item["name"] or card.sub_type != item["sub"] or item["desc"] not in card.description:
 			errors.append("❌ Dữ liệu lá không chuẩn: %s" % item["id"])
 
+	var am = root.get_node("AudioManager")
 	for item in expected_cards:
 		var c_name = item["name"]
 		var c = CardResourceScript.new()
@@ -85,7 +88,6 @@ func _init() -> void:
 			continue
 
 		# 2. Kiểm tra Voice mapping
-		var am = AudioManagerScript.new()
 		var voice_key = am._normalize_voice_key(c_name)
 		if item.get("voice", true) and voice_key == "":
 			errors.append("❌ [%s]: Chưa có voice key mapping trong AudioManager!" % c_name)
