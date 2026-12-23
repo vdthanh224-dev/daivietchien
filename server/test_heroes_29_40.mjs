@@ -425,7 +425,7 @@ console.log("=== Testing Heroes 29-40 Skills ===");
   p1.hp = 2; // <= 2 Máu qualifies for Trác Lạc
   p1.hand = [
     { id: "black_c1", name: "Trảm Thường", suit: "Spade", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL },
-    { id: "black_c2", name: "Huyết Chiến", suit: "Club", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }
+    { id: "black_c2", name: "Huyết Chiến", suit: "Spade", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.BLOOD_BATTLE }
   ];
 
   // Test 9a: Dùng lá Đen làm Rượu khi HP <= 2

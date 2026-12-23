@@ -4649,8 +4649,19 @@ func _over_open_table(gpos: Vector2) -> bool:
 	var board := get_global_rect()
 	return board.has_point(gpos) and gpos.y >= deck_hud.get_global_rect().end.y and gpos.y < action_btn_box.get_global_rect().position.y
 
+func _ngoa_trieu_target_issue(card_name: String, seat: int) -> String:
+	var target: Dictionary = generals_data.get(seat, {})
+	if int(target.get("hp", 0)) <= 1 and _hero_has_skill(target, "ngoa_trieu") and card_name in ["Đột Kích Trộm Lương", "Vườn Không Nhà Trống", "Thủy Triều Rút", "Cắt Đường Lương", "Trầm Ảo Sa Bẫy", "Xích Tâm Tỏa", "Hịch Tướng Sĩ", "Phủ Để Trừu Tân"]:
+		return "Miễn nhiễm · Ngọa Triều"
+	return ""
+
 func _drag_target_issue(seat: int) -> String:
+	if not target_skill.is_empty():
+		return "" if not _skill_target_cue(seat).is_empty() else "Mục tiêu không hợp lệ cho kỹ năng"
 	var card_name: String = selected_card_ui.card_name
+	var ngoa_trieu_issue := _ngoa_trieu_target_issue(card_name, seat)
+	if not ngoa_trieu_issue.is_empty():
+		return ngoa_trieu_issue
 	if drop_mode == DropMode.TARGET and card_name in CARD_REMOVAL_SCROLLS:
 		return _removal_target_issue(card_name, seat)
 	if drop_mode == DropMode.MULTIPLE and card_name == BORROW_SWORD:
@@ -4681,8 +4692,6 @@ func _drag_target_issue(seat: int) -> String:
 				return "Miễn nhiễm · Thiên Cảm"
 			if card_name == "Bãi Cọc Bạch Đằng" and _hero_has_skill(target, "thuy_chien"):
 				return "Miễn nhiễm · Thủy Chiến"
-		if target.hp <= 1 and card_name in ["Thủy Triều Rút", "Cắt Đường Lương", "Trầm Ảo Sa Bẫy"] and _hero_has_skill(target, "ngoa_trieu"):
-			return "Miễn nhiễm · Ngọa Triều"
 	return ""
 
 func _has_cards_in_play(target: Dictionary) -> bool:
@@ -4784,7 +4793,7 @@ func _on_hand_card_drag_moved(card_ui: Control, gpos: Vector2) -> void:
 			elif drop_mode == DropMode.SLASH and _is_da_trach_slash_blocked(hit):
 				hint = "%s · Dạ Trạch" % hero_name
 			else:
-				var action: String = "Trảm" if drop_mode == DropMode.SLASH else card_ui.card_name
+				var action: String = card_play_btn.text if not target_skill.is_empty() else ("Trảm" if drop_mode == DropMode.SLASH else card_ui.card_name)
 				hint = "%s → %s" % [action, hero_name]
 		else:
 			hint = "Thả giữa bàn để dùng lá"
@@ -5469,6 +5478,9 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		if seat_num == my_seat or seat_num == nghich_caster_seat or _calculate_distance(my_seat, seat_num) > _get_attack_range(my_seat):
 			desc_text.text = "⚠️ [NGHỊCH Ý] phải chọn người khác (không phải người ra Trảm) trong Tầm đánh."
 			return
+		if _is_da_trach_slash_blocked(seat_num):
+			desc_text.text = "🌙 [DẠ TRẠCH] mục tiêu không có bài trên tay nên không thể bị Trảm chỉ định."
+			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 		selected_target_seat = seat_num
@@ -5749,6 +5761,10 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 	if selected_card_ui and is_instance_valid(selected_card_ui):
 		var cur_info = _get_card_info_from_ui(selected_card_ui)
 		if cur_info.get("name", "") == "Xích Tâm Tỏa":
+			var ngoa_trieu_issue := _ngoa_trieu_target_issue("Xích Tâm Tỏa", seat_num)
+			if seat_num not in selected_chain_seats and not ngoa_trieu_issue.is_empty():
+				_reject_scroll_target(ngoa_trieu_issue)
+				return
 			AudioManager.play_card_select()
 			var replaced_name := ""
 			if seat_num in selected_chain_seats:
@@ -6125,6 +6141,8 @@ func _update_action_btn() -> void:
 	if current_server_phase == "AWAIT_WATER_WEAPON": return
 	drop_mode = DropMode.NONE
 	if not target_skill.is_empty():
+		if is_instance_valid(selected_card_ui):
+			drop_mode = DropMode.TARGET
 		card_play_btn.visible = true
 		card_play_btn.text = {"bon_toc": "Xem bài", "van_don": "Dùng Vân Đồn", "phuc_kich": "Dùng Phục Kích", "thau_thuy": "Đánh Trảm Thủy"}[target_skill]
 		card_play_btn.disabled = selected_target_seat <= 0 or _skill_target_cue(selected_target_seat).is_empty()
@@ -6278,7 +6296,9 @@ func _update_action_btn() -> void:
 		var son_card_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
 		var is_eq := not son_card_info.is_empty() and (int(son_card_info.get("cat", son_card_info.get("category", -1))) == 1 or selected_card_ui.has_meta("son_chien_equipped_preview"))
 		var target_issue := ""
-		if selected_target_seat > 0:
+		if slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]):
+			target_issue = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
+		elif selected_target_seat > 0:
 			target_issue = _slash_target_issue("Trảm Hỏa", selected_target_seat)
 			if target_issue.is_empty() and _is_da_trach_slash_blocked(selected_target_seat):
 				target_issue = "🌙 Dạ Trạch chặn Trảm"
@@ -6299,7 +6319,9 @@ func _update_action_btn() -> void:
 		var tc_card_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
 		var is_hand_card := not tc_card_info.is_empty() and not bool(tc_card_info.get("is_equipped", false))
 		var target_issue := ""
-		if selected_target_seat > 0:
+		if slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]):
+			target_issue = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
+		elif selected_target_seat > 0:
 			target_issue = _slash_target_issue("Trảm", selected_target_seat)
 			if target_issue.is_empty() and _is_da_trach_slash_blocked(selected_target_seat):
 				target_issue = "🌙 Dạ Trạch chặn Trảm"
@@ -6393,7 +6415,7 @@ func _update_action_btn() -> void:
 		var bat_na_card = _get_card_info_from_ui(selected_card_ui) if (selected_card_ui != null and is_instance_valid(selected_card_ui)) else {}
 		var bat_na_card_valid = not bat_na_card.is_empty()
 		var card_cat = int(bat_na_card.get("cat", -1))
-		var card_sub = int(bat_na_card.get("sub", -1))
+		var card_sub = int(bat_na_card.get("subType", -1))
 		var is_weapon = (card_cat == 1 and card_sub == 6)
 		var is_armor = (card_cat == 1 and card_sub == 7)
 		var is_scroll = (card_cat == 2 or card_cat == 3)
@@ -7294,6 +7316,9 @@ func _on_card_play_btn_clicked() -> void:
 			return
 		var sc_target_seat := selected_target_seat
 		var sc_card_id := str(sc_info.get("id", sc_info.get("name", "")))
+		if slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]):
+			desc_text.text = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
+			return
 		if is_network_mode:
 			NetworkClient.send_use_skill(skill_label, sc_target_seat, sc_card_id)
 			is_targeting_son_chien = false
@@ -7305,10 +7330,6 @@ func _on_card_play_btn_clicked() -> void:
 			selected_card_ui = null
 			_refresh_local_skill_buttons(my_seat)
 			card_play_btn.disabled = true
-			return
-		var sc_p_gen: Dictionary = generals_data.get(my_seat, {})
-		if slashes_used_this_turn >= _get_max_slashes_allowed(sc_p_gen):
-			desc_text.text = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
 			return
 		await _execute_local_skill_converted_slash(skill_label, sc_target_seat, chosen_node, sc_info, use_son_chien)
 		return
@@ -7492,7 +7513,7 @@ func _on_card_play_btn_clicked() -> void:
 			return
 		var bat_na_card = _get_card_info_from_ui(selected_card_ui)
 		var card_cat = int(bat_na_card.get("cat", -1))
-		var card_sub = int(bat_na_card.get("sub", -1))
+		var card_sub = int(bat_na_card.get("subType", -1))
 		var is_weapon = (card_cat == 1 and card_sub == 6)
 		if not is_weapon and _calculate_distance(my_seat, selected_target_seat) > _get_attack_range(my_seat):
 			desc_text.text = "⚠️ [BÁT NẠ] mục tiêu ngoài tầm đánh (chỉ bài Vũ Khí mới không giới hạn khoảng cách)."
@@ -7721,6 +7742,13 @@ func _on_card_play_btn_clicked() -> void:
 		_update_action_btn()
 		_refresh_local_skill_buttons(my_seat)
 		return
+
+	var scroll_target_seats: Array = selected_chain_seats if c_name == "Xích Tâm Tỏa" else [selected_target_seat]
+	for target in scroll_target_seats:
+		var ngoa_trieu_issue := _ngoa_trieu_target_issue(c_name, int(target))
+		if not ngoa_trieu_issue.is_empty():
+			_reject_scroll_target(ngoa_trieu_issue)
+			return
 
 	var p_gen = generals_data[my_seat]
 	var is_tien_thoai_hero = p_gen.get("hero_id", -1) == 47 or _hero_has_skill(p_gen, "tien_thoai")
@@ -12925,7 +12953,7 @@ func _is_choosing_skill_target() -> bool:
 	var waiting := current_waiting_seat == my_seat
 	if not _in_drag_play_phase() and not waiting and not uat_khi_pending and not huynh_truong_pending:
 		return false
-	var choosing := not target_skill.is_empty() or is_targeting_bat_na or is_targeting_hung_suc or is_targeting_van_an or is_targeting_binh_san or is_targeting_tay_phu or is_targeting_dinh_quoc or is_targeting_trao_bao or is_targeting_nhiep_chinh_y_lan or is_targeting_dinh_trieu or is_targeting_chuyen_che or is_targeting_trieu_dang or is_targeting_dan_cau or is_targeting_thuy_chien or is_targeting_coc_ngam or is_targeting_nghich_y or is_targeting_chinh_thong or is_targeting_khoan_hoa or is_targeting_ho_phu_skill or is_targeting_drum_skill or huynh_truong_pending or uat_khi_pending
+	var choosing := not target_skill.is_empty() or is_targeting_bat_na or is_targeting_hung_suc or is_targeting_van_an or is_targeting_binh_san or is_targeting_tay_phu or is_targeting_dinh_quoc or is_targeting_trao_bao or is_targeting_nhiep_chinh_y_lan or is_targeting_dinh_trieu or is_targeting_chuyen_che or is_targeting_trieu_dang or is_targeting_dan_cau or is_targeting_thuy_chien or is_targeting_coc_ngam or is_targeting_nghich_y or is_targeting_chinh_thong or is_targeting_khoan_hoa or is_targeting_ho_phu_skill or is_targeting_drum_skill or is_targeting_son_chien or is_targeting_than_chinh or is_targeting_dien_hong or huynh_truong_pending or uat_khi_pending
 	return choosing or (waiting and current_server_phase in ["AWAIT_NAM_QUOC_SON_HA", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_COT_KINH_TARGET", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_NHIEP_CHINH"])
 
 func _skill_target_cue(seat: int) -> String:
@@ -12947,6 +12975,16 @@ func _skill_target_cue(seat: int) -> String:
 			return ""
 	if target_skill == "phuc_kich":
 		if not is_instance_valid(selected_card_ui) or not _removal_target_issue("Đột Kích Trộm Lương", seat).is_empty():
+			return ""
+	if is_targeting_son_chien or is_targeting_than_chinh:
+		var cost := _get_card_info_from_ui(selected_card_ui)
+		if cost.is_empty() or (is_targeting_son_chien and int(cost.get("cat", -1)) != 1) or (is_targeting_than_chinh and bool(cost.get("is_equipped", false))):
+			return ""
+		if slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]) or _is_da_trach_slash_blocked(seat) or not _slash_target_issue("Trảm Hỏa" if is_targeting_son_chien else "Trảm", seat).is_empty():
+			return ""
+	if is_targeting_dien_hong:
+		var cost := _get_card_info_from_ui(selected_card_ui)
+		if cost.is_empty() or bool(cost.get("is_equipped", false)) or (int(cost.get("cat", -1)) not in [2, 3] and not _is_scroll_card_name(str(cost.get("name", "")))):
 			return ""
 	if waiting and current_server_phase == "AWAIT_NHIEP_CHINH_HEAL" and target.hp >= target.max_hp:
 		return ""
@@ -12971,7 +13009,7 @@ func _skill_target_cue(seat: int) -> String:
 	if is_targeting_nghich_y:
 		var active = latest_server_state.get("activeCard")
 		var caster := int(active.get("casterSeat", current_turn_seat)) if active is Dictionary else current_turn_seat
-		if seat == caster or _calculate_distance(my_seat, seat) > _get_attack_range(my_seat):
+		if seat == caster or _is_da_trach_slash_blocked(seat) or _calculate_distance(my_seat, seat) > _get_attack_range(my_seat):
 			return ""
 	if is_targeting_dan_cau and selected_target_seat > 0 and seat != selected_target_seat:
 		if _calculate_distance(selected_target_seat, seat) > _get_attack_range(selected_target_seat):
@@ -14302,7 +14340,7 @@ func _calculate_distance(seat_a: int, seat_b: int) -> int:
 	var from_pho_vuong := _hero_has_skill(generals_data[seat_a], "pho_vuong")
 	var to_pho_vuong := _hero_has_skill(generals_data[seat_b], "pho_vuong")
 	if from_pho_vuong or to_pho_vuong:
-		var max_equips := 1
+		var max_equips := 0
 		for seat in living_seats:
 			max_equips = maxi(max_equips, _equipped_count(generals_data[seat]))
 		if from_pho_vuong and _equipped_count(generals_data[seat_a]) == max_equips:
@@ -19689,20 +19727,6 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 		if not tgt["is_alive"] or tgt["hp"] <= 0:
 			continue
 
-		# 1. Kiểm tra Miễn Nhiễm Tướng đối với Giặc Tới (Nam Man Nhập Xâm):
-		# Phạm Tu (Hero 13 - Khang Dũng), Ngô Quyền (Hero 22 - Thủy Trận), Yết Kiêu (Hero 60 - Thủy Chiến)
-		if aoe_name == "Giặc Tới":
-			var hero_id = tgt.get("hero_id", -1)
-			if hero_id in [13, 22, 60]:
-				var skill_reason = "Khang Dũng" if hero_id == 13 else ("Thủy Trận" if hero_id == 22 else "Thủy Chiến")
-				_animate_showcase_card("Miễn Nhiễm", "%s miễn nhiễm Giặc Tới nhờ [%s]!" % [tgt["name"], skill_reason])
-				_add_log("🛡️ [Miễn Nhiễm] %s miễn nhiễm sát thương từ [Giặc Tới] nhờ kỹ năng [%s]!" % [tgt["name"], skill_reason])
-				if not ai_fast_forward_active:
-					await get_tree().create_timer(0.6).timeout
-				else:
-					await get_tree().process_frame
-				continue
-
 		# Hỏi Diệu Kế riêng cho từng nạn nhân trước khi hỏi lá phản ứng AOE.
 		if aoe_name != "Sóng Dữ" and await _maybe_local_nullify_delayed(tgt, aoe_name, "hủy tác động riêng lên %s" % tgt["name"]):
 			_add_log("🛡️ Diệu Kế Phá Mưu đã hủy tác động [%s] lên %s." % [aoe_name, tgt["name"]])
@@ -20320,6 +20344,10 @@ func _toggle_chain_selection(s: int) -> void:
 	if s in selected_chain_seats:
 		selected_chain_seats.erase(s)
 	else:
+		var ngoa_trieu_issue := _ngoa_trieu_target_issue("Xích Tâm Tỏa", s)
+		if not ngoa_trieu_issue.is_empty():
+			_reject_scroll_target(ngoa_trieu_issue)
+			return
 		if selected_chain_seats.size() >= 2:
 			desc_text.text = "⚠️ Xích Tâm Tỏa chỉ được chọn tối đa 2 tướng!"
 			return
@@ -20342,6 +20370,7 @@ func _update_iron_chain_ui() -> void:
 			var item_box = iron_chain_grid.get_child(child_idx) as PanelContainer
 			var vbox = item_box.get_child(0).get_child(0) as VBoxContainer
 			var check_btn = vbox.get_child(4) as Button
+			check_btn.disabled = not _ngoa_trieu_target_issue("Xích Tâm Tỏa", s).is_empty()
 			var is_sel = (s in selected_chain_seats)
 			var style = item_box.get_theme_stylebox("panel") as StyleBoxFlat
 			if is_sel:
@@ -20362,6 +20391,11 @@ func _on_iron_chain_confirmed() -> void:
 	if c_info.is_empty():
 		desc_text.text = "⚠️ Hãy chọn lá [Xích Tâm Tỏa] trước khi xác nhận."
 		return
+	for target in selected_chain_seats:
+		var ngoa_trieu_issue := _ngoa_trieu_target_issue("Xích Tâm Tỏa", int(target))
+		if not ngoa_trieu_issue.is_empty():
+			_reject_scroll_target(ngoa_trieu_issue)
+			return
 	var is_chain_recast = selected_chain_seats.is_empty()
 	var c_id = str(c_info.get("id", "Xích Tâm Tỏa"))
 	if c_id.is_empty(): c_id = "Xích Tâm Tỏa"
@@ -22553,6 +22587,9 @@ func _execute_local_trao_bao(target_seat: int, card_ui_node: Control, card_info:
 		if card_ui_node != null and is_instance_valid(card_ui_node):
 			_discard_player_card(card_ui_node)
 	var target = generals_data[target_seat]
+	var received_card := card_info.duplicate(true)
+	received_card.erase("is_equipped")
+	_give_local_stolen_card(target_seat, received_card)
 	_apply_local_heal(target_seat, 1, my_seat)
 	var drawn_card = _draw_card_from_pile()
 	_add_card_to_player_hand(drawn_card)
@@ -22572,6 +22609,7 @@ func _execute_local_dinh_trieu(target_seat: int, card_ui_node: Control, card_inf
 	if card_ui_node != null and is_instance_valid(card_ui_node):
 		_discard_player_card(card_ui_node)
 	var target = generals_data[target_seat]
+	_give_local_stolen_card(target_seat, card_info.duplicate(true))
 	var drawn_card = _draw_card_from_pile()
 	_add_card_to_player_hand(drawn_card)
 	var my_g = generals_data[my_seat]
@@ -22620,28 +22658,19 @@ func _execute_local_chuyen_che(target_seat: int, cost_card_id: String, cost_card
 				break
 
 	var target = generals_data[target_seat]
-	var removed = false
 	for slot in ["equipped_weapon", "equipped_armor", "equipped_def_horse", "equipped_off_horse", "equipped_treasure"]:
 		if str(target.get(slot, "")) == item_name:
 			target[slot] = ""
-			removed = true
+			if target.has("avatar_node") and is_instance_valid(target["avatar_node"]):
+				target["avatar_node"].set_equipment(slot.replace("equipped_", ""), "", "")
 			break
-	if not removed:
-		var eq_cards = target.get("equipment_cards", []) as Array
-		for i in range(eq_cards.size()):
-			var eq = eq_cards[i]
-			if str(eq.get("name", "")) == item_name or str(eq.get("id", "")) == str(opt.get("token", "")).replace("EQUIPMENT:", ""):
-				eq_cards.remove_at(i)
-				target["equipment_cards"] = eq_cards
-				break
-	if target.has("avatar_node") and is_instance_valid(target["avatar_node"]):
-		target["avatar_node"].update_equipments(
-			target.get("equipped_weapon", ""),
-			target.get("equipped_armor", ""),
-			target.get("equipped_def_horse", ""),
-			target.get("equipped_off_horse", ""),
-			target.get("equipped_treasure", "")
-		)
+	var eq_cards = target.get("equipment_cards", []) as Array
+	for i in range(eq_cards.size()):
+		var eq = eq_cards[i]
+		if str(eq.get("name", "")) == item_name or str(eq.get("id", "")) == str(opt.get("token", "")).replace("EQUIPMENT:", ""):
+			eq_cards.remove_at(i)
+			target["equipment_cards"] = eq_cards
+			break
 
 	var my_g = generals_data[my_seat]
 	_animate_showcase_card("Chuyên Chế", "%s hủy [%s] của %s!" % [my_g.get("name", "Trần Thủ Độ"), item_name, target.get("name", "mục tiêu")], opt.get("card", {}))
@@ -22673,8 +22702,21 @@ func _execute_local_chuyen_che(target_seat: int, cost_card_id: String, cost_card
 			_add_log("⚔️ %s ra 1 lá [%s] để hóa giải [Chuyên Chế]!" % [target.get("name", "Mục tiêu"), sc.get("name", "Trảm")])
 			AudioManager.play_slash()
 		else:
-			_add_log("🩸 %s không có Trảm, nhận 1 sát thương từ [Chuyên Chế]!" % target.get("name", "Mục tiêu"))
-			_apply_damage_to_general(target_seat, 1, my_seat, "NORMAL")
+			_add_log("🩸 %s không có Trảm, tự mất 1 Máu từ [Chuyên Chế]!" % target.get("name", "Mục tiêu"))
+			target["hp"] = int(target.get("hp", 0)) - 1
+			_trigger_damage_effects(target_seat, 1)
+			if target.has("avatar_node") and is_instance_valid(target["avatar_node"]):
+				target["avatar_node"].update_hp(target["hp"], target["max_hp"])
+			_trigger_hich_nghia_on_hp_loss(target_seat)
+			if int(target["hp"]) <= 0:
+				if _hero_has_skill(target, "hich_nghia"):
+					_revive_hich_nghia(target_seat)
+					_check_victory_condition()
+				else:
+					near_death_attacker_seat = my_seat
+					_prompt_near_death_check(target_seat)
+			else:
+				_check_victory_condition()
 
 func _execute_local_doi_do(chosen_seats: Array) -> void:
 	var g = generals_data.get(my_seat, {})
@@ -22684,7 +22726,7 @@ func _execute_local_doi_do(chosen_seats: Array) -> void:
 	# Bỏ toàn bộ bài trên tay
 	var discarded_count = hand_container.get_child_count()
 	for child in hand_container.get_children():
-		child.queue_free()
+		_discard_player_card(child)
 	# Rút lại số lượng tương đương + 1
 	for k in range(discarded_count + 1):
 		_add_card_to_player_hand(_draw_card_from_pile())
@@ -23168,7 +23210,7 @@ func _count_hand_slashes() -> int:
 		for child in hand_container.get_children():
 			var info = _get_card_info_from_ui(child)
 			var c_name = str(info.get("name", ""))
-			var c_sub = int(info.get("sub", -1))
+			var c_sub = int(info.get("subType", -1))
 			if "Trảm" in c_name or c_sub in [0, 1, 2]:
 				count += 1
 	return count

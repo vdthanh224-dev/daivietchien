@@ -410,6 +410,7 @@ function createTestState(heroIds = ["HERO_41", "HERO_42", "HERO_43", "HERO_44"])
   state.phase = "PLAY";
   state.turnSeat = 1;
   state.slashesUsedThisTurn = 0;
+  state.players[0].equipments = [{ id: "DP_RANGE", name: "Kiếm Thuận Thiên", category: CARD_CATEGORIES.EQUIPMENT, subType: CARD_SUBTYPES.WEAPON, range: 2 }];
   state.players[0].hand = [{ id: "SLASH_DP", name: "Trảm", suit: "Spade", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
   const sPlay = handlePlayCard(state, 1, "SLASH_DP", 2);
   assert.equal(sPlay.success, true);

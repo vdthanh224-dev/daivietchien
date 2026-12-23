@@ -220,10 +220,12 @@ assert.equal(HERO_MAX_HP[7], 4);
   assert.equal(state.waitingTargetSeat, 2);
   assert.equal(state.waitingTimer, 40);
 
-  // Thi Sách picks ally (Seat 4) - finishes immediately as no other living allies remain
+  // A human can stop after one target or choose a second living person.
   assert.equal(handleRespondAction(state, 2, true, "4").success, true);
   assert.equal(state.players[3].hp, 3, "Đồng đội được hồi 1 máu");
   assert.equal(state.players[3].hand.length, allyHandBefore + 2, "Đồng đội được rút 2 lá");
+  assert.equal(state.phase, "AWAIT_UAT_KHI_TARGET");
+  assert.equal(handleRespondAction(state, 2, false, null).success, true);
   assert.equal(state.phase, "PLAY");
   assert.equal(state.uatKhiPending, null);
 }
