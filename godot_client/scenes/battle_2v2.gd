@@ -15328,8 +15328,6 @@ func _sync_match_stats_from_state(state: Dictionary) -> void:
 				_record_match_stats_from_action(item)
 
 func _show_authoritative_match_result(state: Dictionary) -> void:
-	if match_result_recorded:
-		return
 	if NetworkClient and NetworkClient.campaign_mode:
 		_show_campaign_battle_result(state)
 		return
@@ -15353,11 +15351,17 @@ func _show_authoritative_match_result(state: Dictionary) -> void:
 		general.max_hp = int(player.get("maxHp", general.max_hp))
 		general.is_alive = bool(player.get("isAlive", general.is_alive))
 		var own_role := str(player.get("role", ""))
-		if not own_role.is_empty():
+		if _is_dynasty_battle() and DynastyRoleInfo.COLORS.has(own_role):
 			general.role = own_role
+			general["role_guess"] = ""
+			if is_instance_valid(general.get("avatar_node")):
+				general.avatar_node.set_revealed_role(own_role)
 		if is_instance_valid(general.get("avatar_node")):
 			general.avatar_node.update_hp(general.hp, general.max_hp, true)
 			general.avatar_node.set_defeated(not general.is_alive)
+	# Late final snapshots still update roles without rebuilding results or rewards.
+	if match_result_recorded:
+		return
 	var result = state.get("result", {})
 	if result is Dictionary and not result.is_empty():
 		pending_match_result = result.duplicate(true)
@@ -15689,6 +15693,16 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		return
 	match_result_recorded = true
 	is_game_over = true
+	if _is_dynasty_battle():
+		for general in generals_data.values():
+			var role := str(general.get("role", ""))
+			general["role_guess"] = ""
+			if not is_instance_valid(general.get("avatar_node")):
+				continue
+			if DynastyRoleInfo.COLORS.has(role):
+				general.avatar_node.set_revealed_role(role)
+			else:
+				general.avatar_node.set_role_guess_enabled(false)
 	if pending_match_result.is_empty():
 		var fallback_winner := ("Đội Rồng" if (my_team_is_dragon == is_win) else "Đội Phượng") if not battle_mode_id.begins_with("dynasty_") else ""
 		if not boss_id.is_empty(): fallback_winner = "Quân Hộ Quốc" if is_win else "Chủ tướng địch"

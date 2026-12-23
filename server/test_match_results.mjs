@@ -41,13 +41,19 @@ for (const modeId of ["dynasty_5", "dynasty_8"]) {
         assert.deepEqual(snapshot.result, result);
         assert.equal(snapshot.modeId, modeId);
         assert.equal(snapshot.winningRole, expected);
-        if ((expected === "KING" && mask === 1) || expected === "SPY" || mask === 0) fixtures.push({modeId,seat:p.seat,state:snapshot});
+        assert.deepEqual(snapshot.players.map(player => player.role), state.players.map(player => player.role), "Final results reveal every true role, including living opponents");
+        if ((expected === "KING" && mask === 1) || expected === "SPY" || mask === 0 || (expected === "REBELS" && mask === 2 ** rules.maxPlayers - 2)) fixtures.push({modeId,seat:p.seat,state:snapshot});
       }
+      assert.deepEqual(sanitizeGameStateForClient(state, 0).players.map(player => player.role), state.players.map(player => player.role), "Spectators see final roles too");
       const gameOverCount = state.actionHistory.filter(a => a.type === "GAME_OVER").length;
       assert.equal(gameOverCount, 1);
       tickGameState(state);
       assert.equal(state.actionHistory.filter(a => a.type === "GAME_OVER").length, 1);
-    } else assert.equal(getMatchResult(state, 1), null);
+    } else {
+      assert.equal(getMatchResult(state, 1), null);
+      const snapshot = sanitizeGameStateForClient(state, 1);
+      for (const player of snapshot.players) if (player.seat !== 1 && player.isAlive) assert.equal(player.role, "", "Unfinished matches must keep living opponents' roles private");
+    }
     cases++;
   }
   // A dying king still has a rescue opportunity before being declared dead.
@@ -73,6 +79,7 @@ for (const winningTeamId of ["dragon", "phoenix"]) {
     const snapshot = sanitizeGameStateForClient(state,p.seat);
     assert.equal(snapshot.result.isWinner,p.teamId===winningTeamId);
     assert.equal(snapshot.result.silver,p.teamId===winningTeamId?150:75);
+    assert.ok(snapshot.players.every(player => player.role === ""), "Team modes have no Dynasty roles");
     fixtures.push({modeId:"2v2",seat:p.seat,state:snapshot});
   }
 }

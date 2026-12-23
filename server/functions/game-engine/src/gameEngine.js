@@ -12108,13 +12108,11 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),
       extraSlashLimit: Math.max(0, Number(p.extraSlashLimit) || 0),
       isAlly: p.isAlly === true,
-      // A role stays private while a player is alive. Once a Dynasty player
-      // dies, reveal it to every viewer so the role badge on that avatar can
-      // identify the fallen player's allegiance.
+      // Living roles stay private until the match ends; fallen roles are public.
       // Team modes (2v2) do not have Dynasty roles.  The engine keeps a
       // legacy fallback role internally for compatibility, but never expose
       // it to clients or it will be rendered as “Phản Tặc”.
-      role: isDynastyMode && (viewerSeat === p.seat || p.isAlive === false)
+      role: isDynastyMode && (state.status === "FINISHED" || viewerSeat === p.seat || p.isAlive === false)
         ? (p.role || "")
         : "",
       isAI: p.isAI,
