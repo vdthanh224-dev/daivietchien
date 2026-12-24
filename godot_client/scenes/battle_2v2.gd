@@ -19776,16 +19776,24 @@ func _judgement_rule_text(judgement_name: String) -> String:
 		_: return ""
 
 func _show_general_info_modal(seat_num: int) -> void:
-	if seat_num == 4 and not boss_id.is_empty():
-		_show_boss_rule()
-		return
 	if dodge_modal.visible or rescue_modal.visible:
 		return
 	var g = generals_data.get(seat_num, null)
 	if not g:
 		return
 	if general_info_modal.has_method("display_general"):
-		general_info_modal.display_general(g, my_seat)
+		var avatar = g.get("avatar_node")
+		var role_revealed := bool(avatar.role_revealed) if is_instance_valid(avatar) else not str(g.get("role", "")).is_empty()
+		var boss_enemy := seat_num == 4 and not boss_id.is_empty()
+		var context := {"dynasty": _is_dynasty_battle(), "role_revealed": role_revealed}
+		if boss_enemy:
+			context["team"] = "Chủ tướng địch"
+			context["boss_enemy"] = true
+			context["skills"] = [
+				{"name": "Quy tắc Boss", "desc": str(Boss.BOSSES[boss_id][2])},
+				{"name": "Lợi thế quân ta", "desc": "Cắt Đường Lương giảm 1 lá rút. Trầm Ảo giảm 1 sát thương đòn kế tiếp."}
+			]
+		general_info_modal.display_general(g, my_seat, context)
 	else:
 		general_info_modal.visible = true
 
