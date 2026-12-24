@@ -32,12 +32,17 @@ func _label(value: String, pixels := 16, color := Color("#f2e9d0")) -> Label:
 
 func _build_ui() -> void:
     var art := TextureRect.new()
-    art.texture = preload("res://assets/ui/estate_landscape.svg")
+    art.texture = preload("res://assets/ui/campaign_frontline.webp")
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
     art.mouse_filter = MOUSE_FILTER_IGNORE
     add_child(art)
+    var veil := ColorRect.new()
+    veil.color = Color(0.03, 0.08, 0.1, 0.62)
+    veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    veil.mouse_filter = MOUSE_FILTER_IGNORE
+    add_child(veil)
     var margin := MarginContainer.new()
     margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
     for edge in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + edge, 12)
@@ -47,18 +52,43 @@ func _build_ui() -> void:
     margin.add_child(column)
     var heading := HBoxContainer.new()
     column.add_child(heading)
-    var title := _label("CHIẾN CÔNG", 24, GOLD)
+    var title := _label("CHIẾN CÔNG · BẢNG VÀNG", 24, GOLD)
+    title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
     title.size_flags_horizontal = SIZE_EXPAND_FILL
     heading.add_child(title)
+    refresh = Button.new()
+    refresh.text = "↻ TẢI LẠI"
+    refresh.custom_minimum_size.y = 44
+    refresh.pressed.connect(_load_scores)
+    heading.add_child(refresh)
     var back := Button.new()
-    back.text = "‹ BẢN ĐỒ"
+    back.text = "‹ CHIẾN DỊCH"
     back.custom_minimum_size.y = 44
     back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/north_map.tscn"))
     heading.add_child(back)
     countdown = _label("Mỗi đợt 4 ngày · Chốt lúc 00:00 giờ Việt Nam", 14, GOLD)
     column.add_child(countdown)
     summary = _label("Đang tải chiến công…", 17, GOLD)
-    column.add_child(summary)
+    var own := PanelContainer.new()
+    var own_style := StyleBoxFlat.new()
+    own_style.bg_color = Color(0.08, 0.19, 0.18, 0.94)
+    own_style.border_color = GOLD
+    own_style.set_border_width_all(1)
+    own_style.set_corner_radius_all(10)
+    own_style.set_content_margin_all(10)
+    own.add_theme_stylebox_override("panel", own_style)
+    var own_row := HBoxContainer.new()
+    own_row.add_theme_constant_override("separation", 12)
+    own.add_child(own_row)
+    summary.size_flags_horizontal = SIZE_EXPAND_FILL
+    own_row.add_child(summary)
+    var frontline := Button.new()
+    frontline.text = "RA CHIẾN TUYẾN"
+    frontline.custom_minimum_size = Vector2(160, 44)
+    frontline.tooltip_text = "Về bản đồ để điều binh và ghi thêm chiến công"
+    frontline.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/north_map.tscn"))
+    own_row.add_child(frontline)
+    column.add_child(own)
     tabs = TabContainer.new()
     tabs.size_flags_vertical = SIZE_EXPAND_FILL
     tabs.add_theme_font_size_override("font_size", 16)
@@ -75,17 +105,11 @@ func _build_ui() -> void:
         scroll.add_child(list)
         if caption == "BẢNG TOP": rows = list
         else: prizes = list
-    refresh = Button.new()
-    refresh.text = "TẢI LẠI"
-    refresh.custom_minimum_size.y = 44
-    refresh.pressed.connect(_load_scores)
-    column.add_child(refresh)
-
 func _row(parent: VBoxContainer, rank: String, caption: String, score: String, own := false) -> void:
     var panel := PanelContainer.new()
     var style := StyleBoxFlat.new()
-    style.bg_color = Color("#284c36") if own else Color("#142f28f5")
-    style.border_color = GOLD if own else Color("#617453")
+    style.bg_color = Color("#203935") if own else Color("#142c31")
+    style.border_color = GOLD if own else Color("#746448")
     style.set_border_width_all(1)
     style.set_corner_radius_all(10)
     style.set_content_margin_all(10)
