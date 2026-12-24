@@ -1,9 +1,10 @@
-[gd_scene load_steps=13 format=3 uid="uid://cgeneralavatar123"]
+[gd_scene load_steps=14 format=3 uid="uid://cgeneralavatar123"]
 
 [ext_resource type="Theme" uid="uid://d4af37royalgold" path="res://resources/themes/royal_gold_theme.tres" id="1_theme"]
 [ext_resource type="Script" path="res://scenes/components/general_avatar_ui.gd" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://c332mcgi33wje" path="res://assets/ui/game_avatar.png" id="4_avatar_def"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_target.svg" id="5_target"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_chained.svg" id="6_chain"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avatar_bg"]
 bg_color = Color(0.12, 0.09, 0.07, 1)
@@ -178,6 +179,23 @@ mouse_filter = 2
 texture = ExtResource("4_avatar_def")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="ChainOverlay" type="TextureRect" parent="Frame/Portrait"]
+visible = false
+z_index = 6
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 0.46
+anchor_right = 1.0
+anchor_bottom = 0.46
+offset_left = -34.0
+offset_top = -14.0
+offset_right = -6.0
+offset_bottom = 14.0
+mouse_filter = 2
+texture = ExtResource("6_chain")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="TargetMarker" type="TextureRect" parent="Frame"]
 visible = false

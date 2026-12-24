@@ -20,6 +20,17 @@ func _check() -> void:
 		state.players.append({"seat":seat, "heroId":"HERO_1", "hp":4, "maxHp":4, "isAlive":true,
 			"turnsTaken":2, "extraSlashLimit":0, "hand":[slash] if seat == 1 else [], "equipments":[]})
 	battle._apply_network_game_state(state)
+	var chained_avatar: Control = battle.generals_data[2].avatar_node
+	var chain: TextureRect = chained_avatar.chain_overlay
+	assert(not chain.visible)
+	state.players[1].isChained = true
+	battle._apply_network_game_state(state)
+	await process_frame
+	assert(chain.visible and chain.texture != null and chain.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	assert(chain.size.x <= 28 and chained_avatar.portrait_rect.get_global_rect().encloses(chain.get_global_rect()))
+	state.players[1].isChained = false
+	battle._apply_network_game_state(state)
+	assert(not chain.visible)
 	battle.hand_container.get_child(0).click_button.pressed.emit()
 	battle._on_general_avatar_clicked(2)
 	assert(battle.card_play_btn.visible and not battle.card_play_btn.disabled, "Second Van Tien Slash must remain playable")
@@ -100,5 +111,5 @@ func _check() -> void:
 	battle.queue_free()
 	await process_frame
 	await create_timer(0.4).timeout
-	print("PASS Van Tien limits, Tau Vi repeated snapshots and responsive results")
+	print("PASS chain badge, Van Tien limits, Tau Vi repeated snapshots and responsive results")
 	quit()

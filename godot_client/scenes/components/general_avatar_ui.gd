@@ -9,6 +9,7 @@ signal info_clicked()
 signal role_guess_changed(guess: String)
 
 @onready var portrait_rect: TextureRect = $Frame/Portrait
+@onready var chain_overlay: TextureRect = $Frame/Portrait/ChainOverlay
 @onready var background_rect: TextureRect = $Frame.get_node_or_null("Background")
 
 const BG_DRAGON_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_green.png")
@@ -82,7 +83,6 @@ var turn_outline: ReferenceRect
 var turn_timer_badge: PanelContainer = null
 var turn_timer_label: Label = null
 var is_chained: bool = false
-var chain_overlay: Control = null
 var delayed_tricks_container: Container = null
 var compact_table_layout: bool = false
 var active_delayed_tricks: Dictionary = {}
@@ -761,29 +761,7 @@ func update_turn_timer(seconds_left: int, action: String = "") -> void:
 
 func set_chained(chained: bool) -> void:
 	is_chained = chained
-	if chained:
-		if not chain_overlay:
-			chain_overlay = Control.new()
-			chain_overlay.name = "ChainOverlay"
-			chain_overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-			chain_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chain_overlay.tooltip_text = "Xích Liên Hoàn: cùng nhận sát thương nguyên tố với các tướng đang xích."
-			chain_overlay.z_index = 5
-			var chain_icon := TextureRect.new()
-			chain_icon.texture = preload("res://assets/ui/chain_padlock_icon.png")
-			chain_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			chain_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			chain_icon.custom_minimum_size = Vector2(32, 32)
-			chain_icon.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-			chain_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chain_overlay.add_child(chain_icon)
-			portrait_rect.add_child(chain_overlay)
-		chain_overlay.visible = true
-		chain_overlay.scale = Vector2(1.05, 1.05)
-		create_tween().tween_property(chain_overlay, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
-	else:
-		if chain_overlay:
-			chain_overlay.visible = false
+	chain_overlay.visible = is_chained and not is_defeated
 
 func set_near_death(active: bool) -> void:
 	active = active and not is_defeated

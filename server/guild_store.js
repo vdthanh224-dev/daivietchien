@@ -1,6 +1,9 @@
 // Private Appwrite tables. All mutations of a guild and its member wallets share a transaction.
 const DAY = 86400000;
 const CHESTS = [1000,3000,6000,10000];
+const GUILD_CAPACITY = 50;
+const GUILD_PAGE_SIZE = 25;
+const GUILD_ID = /^g_[A-Z0-9]{3,4}$/;
 const clean = (value, length) => typeof value === "string" ? value.trim().slice(0,length) : "";
 const fail = message => { throw new Error(message); };
 const num = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -15,6 +18,11 @@ async function receiptId(uid,match) {
 export async function guildAction(db,user,input,match=null,now=Date.now()) {
   const uid=user.$id, week=guildWeek(now), day=Math.floor((now+7*3600000)/DAY);
   const action=input.action;
+  if (action === "directory") {
+    const cursor = input.cursor ?? "";
+    if (typeof cursor !== "string" || (cursor && !GUILD_ID.test(cursor))) fail("Mốc danh sách quân đoàn không hợp lệ.");
+    return db.directory(cursor);
+  }
   if (!["view","create","join","leave","request","donate","chest","match"].includes(action)) fail("Thao tác không hợp lệ.");
   return db.transaction(async tx=>{
     const readMember = async id => {
@@ -37,7 +45,7 @@ export async function guildAction(db,user,input,match=null,now=Date.now()) {
         if(g) fail("Thẻ đã được dùng.");
         g={name,tag,leader:uid,week,points:0,members:[],banner:"dong_son",createdAt:now};
       }
-      if(!g || !Array.isArray(g.members) || g.members.length>=50) fail("Quân đoàn đã đầy hoặc không tồn tại.");
+      if(!g || !Array.isArray(g.members) || g.members.length>=GUILD_CAPACITY) fail("Quân đoàn đã đầy hoặc không tồn tại.");
       g.members.push(uid); m.guild=guildId; m.role=g.leader===uid?"LEADER":"MEMBER";
     } else if(action==="leave") {
       if(!m.guild || !g) fail("Bạn chưa có quân đoàn.");
@@ -90,8 +98,12 @@ export async function guildAction(db,user,input,match=null,now=Date.now()) {
       const p=id===uid?m:await readMember(id);
       return {id,name:p.name,role:p.role,points:p.points,hero:p.asked,received:p.received};
     }));
-    return {guild:guild && {id:m.guild,name:g.name,tag:g.tag,points:g.points,level:1+Math.floor(g.points/1000)},members,role:m.role,points:m.points,claimed:m.claimed,asked:m.asked,received:m.received,bossPoints:m.bossPoints,wallet:{shards:m.shards,silver:m.silver}};
+    return {guild:guild && {...guildSummary(m.guild,guild),points:g.points,level:1+Math.floor(g.points/1000)},capacity:GUILD_CAPACITY,members,role:m.role,points:m.points,claimed:m.claimed,asked:m.asked,received:m.received,bossPoints:m.bossPoints,wallet:{shards:m.shards,silver:m.silver}};
   });
+}
+
+function guildSummary(id, guild) {
+  return {id, name:guild.name, tag:guild.tag, memberCount:guild.members.length, capacity:GUILD_CAPACITY};
 }
 
 export function appwriteGuildDb(request,key) {
@@ -122,6 +134,22 @@ export function appwriteGuildDb(request,key) {
       try {const out=await work(tx);await call("/tablesdb/transactions/"+tid,"PATCH",{commit:true});return out;}
       catch(e){await call("/tablesdb/transactions/"+tid,"PATCH",{rollback:true}).catch(()=>{});if(e.status!==409 || attempt>=3)throw e;}
     }
+  },directory:async cursor=>{
+    const queries = [
+      {method:"startsWith",attribute:"$id",values:["g_"]},
+      {method:"orderAsc",attribute:"$id"},
+      {method:"limit",values:[GUILD_PAGE_SIZE + 1]},
+    ];
+    if (cursor) queries.push({method:"greaterThan",attribute:"$id",values:[cursor]});
+    const params = new URLSearchParams();
+    for (const query of queries) params.append("queries[]",JSON.stringify(query));
+    const {rows} = await call("/tablesdb/game/tables/guilds/rows?" + params);
+    const page = rows.slice(0,GUILD_PAGE_SIZE);
+    const guilds = page.filter(row=>GUILD_ID.test(row.$id)).map(row=>{
+      const guild = JSON.parse(row.data);
+      return guildSummary(row.$id,guild);
+    });
+    return {guilds,capacity:GUILD_CAPACITY,nextCursor:rows.length > GUILD_PAGE_SIZE ? page.at(-1).$id : ""};
   },ranking:async()=>{const queries=[{method:"greaterThan",attribute:"score",values:[0]},{method:"orderDesc",attribute:"score"},{method:"limit",values:[20]}];
     const params=new URLSearchParams();for(const q of queries) params.append("queries[]",JSON.stringify(q));
     const data=await call("/tablesdb/game/tables/guild_members/rows?"+params);

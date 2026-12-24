@@ -12,6 +12,11 @@ func _capture(stem: String) -> void:
 
 func _run() -> void:
 	var auth = root.get_node("AuthManager")
+	if "--test-guild-directory" in OS.get_cmdline_user_args():
+		assert(await _check_guild_directory())
+		print("PASS guild directory rows, capacity, pagination, empty and error states")
+		quit()
+		return
 	if "--test-mobile-ui" in OS.get_cmdline_user_args():
 		var ui = root.get_node("UIScaleManager")
 		ui.current_scale = ui.MOBILE_SCALE
@@ -123,11 +128,12 @@ func _run() -> void:
 	home._close_mode_drawer()
 	home._show_guild_data({"guild":null})
 	await _capture("quan-doan-tao")
-	home._show_guild_data({"guild":{"tag":"DSON","name":"Đông Sơn","points":3200,"level":4},"points":400,"role":"LEADER","asked":47,"received":2,"claimed":[1000],"members":[{"id":"a","name":"Đoàn trưởng","role":"LEADER","points":400,"hero":47,"received":2},{"id":"b","name":"Người đồng đội có tên dài","role":"MEMBER","points":100,"hero":47,"received":1}]})
+	home._show_guild_data({"guild":{"tag":"DSON","name":"Đông Sơn","points":3200,"level":4,"memberCount":2,"capacity":50},"points":400,"role":"LEADER","asked":47,"received":2,"claimed":[1000],"members":[{"id":"a","name":"Đoàn trưởng","role":"LEADER","points":400,"hero":47,"received":2},{"id":"b","name":"Người đồng đội có tên dài","role":"MEMBER","points":100,"hero":47,"received":1}]})
 	assert(home.modal_content_container.find_children("*","Button",true,false).any(func(button): return button.text.contains("Tặng 1 mảnh")))
 	var requested = home.modal_content_container.find_children("*","OptionButton",true,false).back()
 	assert(requested.disabled and requested.get_selected_id() == 47)
 	assert(home.modal_content_container.find_children("*","Label",true,false).any(func(lbl): return lbl.text.contains("2/5")))
+	assert(home.modal_content_container.find_children("*","Label",true,false).any(func(lbl): return lbl.text == "2/50 thành viên"))
 	await _capture("quan-doan")
 	home._show_guild_data({"ranking":[{"name":"Đồng đội kiên cường","points":150}]})
 	await _capture("bang-cong-boss")
@@ -146,3 +152,57 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	print("PASS three bosses, practice entry, teams, relics, phases, guild wallet and custom lobby")
 	quit()
+
+func _check_guild_directory() -> bool:
+	var auth = root.get_node("AuthManager")
+	auth.reset_to_defaults()
+	auth.disable_session_save = true
+	root.get_node("AudioManager").is_muted = true
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.content_scale_size = Vector2i.ZERO
+	root.size = Vector2i(640, 360)
+	var ui = root.get_node("UIScaleManager")
+	ui.current_scale = ui.MOBILE_SCALE
+	ui._apply_theme_scale()
+	change_scene_to_file("res://scenes/home.tscn")
+	await scene_changed
+	var home = current_scene
+	var data := {"guilds":[
+		{"id":"g_DSON", "tag":"DSON", "name":"Đông Sơn", "memberCount":17, "capacity":50},
+		{"id":"g_SONG", "tag":"SONG", "name":"Bạch Đằng", "memberCount":50, "capacity":50}
+	], "nextCursor":"g_SONG"}
+	home._show_guild_directory(data, true)
+	await create_timer(0.25).timeout
+	var within_screen := Rect2(Vector2.ZERO, Vector2(root.size)).encloses(home.modal_panel.get_global_rect())
+	var labels: Array = home.modal_content_container.find_children("*", "Label", true, false)
+	var buttons: Array = home.modal_content_container.find_children("*", "Button", true, false)
+	var has_capacity := labels.any(func(label): return label.text == "17/50 thành viên") and labels.any(func(label): return label.text == "50/50 thành viên")
+	var can_join := buttons.any(func(button): return button.text == "Gia nhập" and not button.disabled and button.size.y >= 44)
+	var full := buttons.any(func(button): return button.text == "Đã đầy" and button.disabled)
+	var can_advance := buttons.any(func(button): return button.text == "Trang sau")
+	await _capture("danh-sach-quan-doan")
+
+	var later_page: Array[String] = ["", "g_PREV"]
+	home._show_guild_directory(data, false, later_page)
+	await process_frame
+	buttons = home.modal_content_container.find_children("*", "Button", true, false)
+	var has_back := buttons.any(func(button): return button.text == "Trang trước")
+	var current_member_can_browse := buttons.any(func(button): return button.text == "Quân đoàn của tôi")
+	var current_member_cannot_join := not buttons.any(func(button): return button.text == "Gia nhập")
+
+	home._show_guild_directory({"guilds":[]}, true)
+	await process_frame
+	labels = home.modal_content_container.find_children("*", "Label", true, false)
+	var shows_empty := labels.any(func(label): return label.text == "Chưa có quân đoàn nào.")
+
+	home._show_guild_directory({"error":"Mất kết nối thử"}, true)
+	await process_frame
+	labels = home.modal_content_container.find_children("*", "Label", true, false)
+	buttons = home.modal_content_container.find_children("*", "Button", true, false)
+	var shows_error := labels.any(func(label): return label.text == "Mất kết nối thử")
+	var can_retry := buttons.any(func(button): return button.text == "Tải lại danh sách")
+	home.queue_free()
+	await process_frame
+	root.get_node("AudioManager").stop_bgm()
+	return (within_screen and has_capacity and can_join and full and can_advance and has_back
+		and current_member_can_browse and current_member_cannot_join and shows_empty and shows_error and can_retry)

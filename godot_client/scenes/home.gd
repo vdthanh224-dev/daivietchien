@@ -7596,14 +7596,95 @@ func _open_expedition(boss := "") -> void:
 	_progress_button(box,"Quân Đoàn",_guild_refresh)
 	_show_modal("HỘ QUỐC CÔNG BOSS",box)
 
-func _guild_refresh(input := {"action":"view"}) -> void:
+func _guild_refresh(input := {"action":"view"}, discover := true) -> void:
 	var waiting := VBoxContainer.new()
-	waiting.add_child(_collection_label("Đang tải…",18,Color.WHITE))
-	_show_modal("QUÂN ĐOÀN",waiting)
+	_home_label(waiting, "Đang tải Quân Đoàn…", 18)
+	_show_modal("QUÂN ĐOÀN", waiting, Vector2(840, 570))
 	var seq := _modal_open_seq
 	var data := await AuthManager.expedition_action(input)
 	if seq != _modal_open_seq or not modal_overlay.visible: return
-	_show_guild_data(data)
+	if discover and data.has("guild") and data.guild == null:
+		_open_guild_directory(true)
+	else:
+		_show_guild_data(data)
+
+func _open_guild_directory(can_join: bool, pages: Array[String] = [""]) -> void:
+	var waiting := VBoxContainer.new()
+	_home_label(waiting, "Đang tải danh sách quân đoàn…", 18)
+	_show_modal("QUÂN ĐOÀN", waiting, Vector2(840, 570))
+	var seq := _modal_open_seq
+	var data := await AuthManager.expedition_action({"action":"directory", "cursor":pages.back()})
+	if seq == _modal_open_seq and modal_overlay.visible:
+		_show_guild_directory(data, can_join, pages)
+
+func _show_guild_directory(data: Dictionary, can_join: bool, pages: Array[String] = [""]) -> void:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	margin.add_child(box)
+
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	var heading := _home_label(header, "Danh sách quân đoàn", 19, Color("#ffdc92"))
+	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var back := _home_button(header, "Lập đoàn / Nhập thẻ" if can_join else "Quân đoàn của tôi",
+		_guild_refresh.bind({"action":"view"}, false))
+	back.custom_minimum_size.y = 44
+	UIScaleManager.scale_node_font(back, 14)
+
+	if not data.get("guilds") is Array:
+		var error := _home_label(box, str(data.get("error", "Chưa tải được danh sách quân đoàn.")), 16, Color("#ffb397"))
+		error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_home_button(box, "Tải lại danh sách", _open_guild_directory.bind(can_join, pages)).custom_minimum_size.y = 44
+	else:
+		var guilds: Array = data.guilds
+		if guilds.is_empty():
+			_home_label(box, "Chưa có quân đoàn nào." if pages.size() == 1 else "Trang này không còn quân đoàn.", 16)
+		for guild in guilds:
+			if not guild is Dictionary or not guild.get("id") is String:
+				continue
+			var member_count = guild.get("memberCount")
+			var member_limit = guild.get("capacity")
+			if not (member_count is int or member_count is float) or not (member_limit is int or member_limit is float):
+				continue
+			var count := int(member_count)
+			var capacity := int(member_limit)
+			if count < 0 or capacity <= 0:
+				continue
+			var full := count >= capacity
+			var card := _make_row_card(Color("#536953"), Color("#142c31"), 8)
+			box.add_child(card)
+			var row := HBoxContainer.new()
+			card.add_child(row)
+			var details := VBoxContainer.new()
+			details.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(details)
+			var caption := _home_label(details, "[%s] %s" % [guild.get("tag", ""), guild.get("name", "")], 16, Color("#f3dfad"))
+			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_home_label(details, "%d/%d thành viên" % [count, capacity], 14, Color("#adcec1"))
+			if can_join:
+				var join := _home_button(row, "Đã đầy" if full else "Gia nhập",
+					_guild_refresh.bind({"action":"join", "guild":guild.id}), not full)
+				join.custom_minimum_size = Vector2(92, 44)
+				join.size_flags_vertical = SIZE_SHRINK_CENTER
+				join.disabled = full
+				UIScaleManager.scale_node_font(join, 14)
+
+	var next_cursor := str(data.get("nextCursor", ""))
+	if pages.size() > 1 or (not next_cursor.is_empty() and not pages.has(next_cursor)):
+		var navigation := HBoxContainer.new()
+		box.add_child(navigation)
+		if pages.size() > 1:
+			_home_button(navigation, "Trang trước", _open_guild_directory.bind(can_join, pages.slice(0, -1))).custom_minimum_size.y = 44
+		if not next_cursor.is_empty() and not pages.has(next_cursor):
+			var next_pages := pages.duplicate()
+			next_pages.append(next_cursor)
+			_home_button(navigation, "Trang sau", _open_guild_directory.bind(can_join, next_pages)).custom_minimum_size.y = 44
+	_show_modal("QUÂN ĐOÀN", margin, Vector2(840, 570))
+	modal_scroll.scroll_vertical = 0
 
 func _show_guild_data(data: Dictionary) -> void:
 	var box := VBoxContainer.new()
@@ -7618,6 +7699,7 @@ func _show_guild_data(data: Dictionary) -> void:
 		for i in data.ranking.size():
 			box.add_child(_collection_label("%d.  %s   ·   %d điểm" % [i+1,data.ranking[i].name,data.ranking[i].points],17,Color.WHITE))
 	elif not guild is Dictionary:
+		_progress_button(box, "Danh sách quân đoàn", _open_guild_directory.bind(true))
 		var name_input := LineEdit.new()
 		name_input.placeholder_text = "Tên quân đoàn"
 		name_input.max_length = 40
@@ -7630,6 +7712,9 @@ func _show_guild_data(data: Dictionary) -> void:
 		_progress_button(box,"Gia nhập theo thẻ",func(): _guild_refresh({"action":"join","guild":"g_"+tag_input.text.strip_edges().to_upper()}))
 	else:
 		box.add_child(_collection_label("[%s] %s   ·   %d điểm tuần" % [guild.tag,guild.name,guild.points],21,Color("#ffdc92")))
+		if guild.has("capacity"):
+			_home_label(box, "%d/%d thành viên" % [int(guild.memberCount), int(guild.capacity)], 16, Color("#adcec1"))
+		_progress_button(box, "Danh sách quân đoàn", _open_guild_directory.bind(false))
 		box.add_child(_collection_label("Cống hiến của bạn · %d" % data.points,16,Color.WHITE))
 		for tier in [1000,3000,6000,10000]:
 			var claimed := (data.claimed as Array).has(float(tier)) or (data.claimed as Array).has(tier)
@@ -7660,7 +7745,8 @@ func _show_guild_data(data: Dictionary) -> void:
 	_progress_button(box,"Hộ Quốc Công Boss",_open_expedition)
 	for label in box.find_children("*","Label",true,false): label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for button in box.find_children("*","Button",true,false): button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_show_modal("QUÂN ĐOÀN",box)
+	_show_modal("QUÂN ĐOÀN", box, Vector2(840, 570))
+	modal_scroll.scroll_vertical = 0
 
 func _home_style(background: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

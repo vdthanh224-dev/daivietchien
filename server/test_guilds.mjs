@@ -11,7 +11,14 @@ const user={$id:"a",name:"Đoàn trưởng",prefs:{heroShards:JSON.stringify({47
 const run=(u,input,match=null,time=now)=>guildAction(db,u,input,match,time);
 let out=await run(user,{action:"create",name:"Đông Sơn",tag:"DSON"});assert.equal(out.guild.id,"g_DSON");
 await assert.rejects(run(user,{action:"create",name:"abc",tag:"ABC"}));
-await run(other,{action:"join",guild:"g_DSON"});
+out=await run(other,{action:"join",guild:"g_DSON"});
+assert.equal(out.capacity,50);
+assert.equal(out.guild.capacity,out.capacity);
+assert.equal(out.guild.memberCount,2);
+const originalGuild=records.get("guilds/g_DSON");
+records.set("guilds/g_DSON",{...originalGuild,members:[...originalGuild.members,...Array(48).fill("extra")]});
+await assert.rejects(run({$id:"late",name:"Late joiner"},{action:"join",guild:"g_DSON"}),/đã đầy/);
+records.set("guilds/g_DSON",originalGuild);
 await run(other,{action:"request",hero:47});
 await Promise.all(Array.from({length:4},()=>run(user,{action:"donate",to:"b",hero:47}).catch(e=>e)));
 out=await run(user,{action:"view"});assert.equal(out.wallet.shards[47],-2);assert.equal(out.wallet.silver,100);
@@ -37,6 +44,11 @@ await assert.rejects(run(user,{action:"join",guild:"../invalid"}));
 await assert.rejects(run(user,{action:"match"}));
 // The HTTP adapter stages every mutation and retries a conflicting commit as a unit.
 const committed=new Map(), transactions=new Map(), calls=[];
+const directoryRows=Array.from({length:30},(_,i)=>{
+ const tag="D"+String(i).padStart(2,"0");
+ return {$id:"g_"+tag,data:JSON.stringify({tag,name:"Đoàn "+tag,members:Array(i+1).fill("private-account"),leader:"private-leader"})};
+});
+directoryRows.push({$id:"rreceipt",data:JSON.stringify({receipt:true})});
 let sequence=0, conflicts=1;
 const request=async(path,options={})=>{
  const url=new URL("https://appwrite.test"+path), method=options.method||"GET";
@@ -56,6 +68,13 @@ const request=async(path,options={})=>{
  const parts=url.pathname.split("/"), collection=parts[4], id=parts[6]||body.rowId;
  if(method==="GET"&&!id) {
   const queries=url.searchParams.getAll("queries[]").map(JSON.parse);
+  if(collection==="guilds") {
+   const cursor=queries.find(q=>q.method==="greaterThan"&&q.attribute==="$id")?.values[0] || "";
+   const limit=queries.find(q=>q.method==="limit").values[0];
+   assert(queries.some(q=>q.method==="startsWith"&&q.attribute==="$id"&&q.values[0]==="g_"));
+   assert(queries.some(q=>q.method==="orderAsc"&&q.attribute==="$id"));
+   return response({rows:directoryRows.filter(row=>row.$id.startsWith("g_")&&row.$id>cursor).slice(0,limit)});
+  }
   assert(queries.some(q=>q.method==="orderDesc"&&q.attribute==="score"));
   return response({rows:[{displayName:"Đồng đội",score:50}]});
  }
@@ -90,7 +109,22 @@ await assert.rejects(adapter.transaction(async tx=>{
 }));
 assert.equal(JSON.parse(committed.get("guild_members/x").data).bossPoints,60);
 assert.deepEqual(await adapter.ranking(),[{name:"Đồng đội",points:50}]);
+const firstPage=await guildAction(adapter,user,{action:"directory"});
+assert.equal(firstPage.capacity,50);
+assert.equal(firstPage.guilds.length,25);
+assert.deepEqual(firstPage.guilds[0],{id:"g_D00",name:"Đoàn D00",tag:"D00",memberCount:1,capacity:50});
+assert.equal(firstPage.nextCursor,"g_D24");
+directoryRows.splice(24,1); // The guild used as the page boundary may dissolve between requests.
+const lastPage=await guildAction(adapter,user,{action:"directory",cursor:firstPage.nextCursor});
+assert.equal(lastPage.guilds.length,5);
+assert.equal(lastPage.guilds[0].id,"g_D25");
+assert.equal(lastPage.guilds.at(-1).memberCount,30);
+assert.equal(lastPage.nextCursor,"");
+await assert.rejects(guildAction(adapter,user,{action:"directory",cursor:"rreceipt"}),/không hợp lệ/);
+await assert.rejects(guildAction(adapter,user,{action:"directory",cursor:42}),/không hợp lệ/);
+assert.deepEqual(await guildAction(adapter,user,{action:"directory",cursor:"g_END"}),{guilds:[],capacity:50,nextCursor:""});
 assert(calls.some(c=>c.path.startsWith("/tablesdb/game/tables/guild_members/rows")&&c.body.rowId==="x"));
 assert(calls.every(c=>!c.path.startsWith("/databases/")));
+console.log("PASS guild directory paging, public member counts and capacity");
 console.log("PASS Appwrite staging, read-your-writes, commit conflict retry and rollback");
 console.log("PASS guild creation, join, leave, leader handover, concurrent donation, wallet, duplicate rewards and weekly rollover");
