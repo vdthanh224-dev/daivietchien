@@ -4,16 +4,20 @@ const Season = preload("res://scripts/resources/season_database.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
+	create_timer(90).timeout.connect(func(): quit(1))
 
 func _capture(stem: String) -> void:
 	if "--capture-season" in OS.get_cmdline_user_args():
-		await create_timer(0.85).timeout
+		await create_timer(0.3).timeout
 		await RenderingServer.frame_post_draw
 		var path := "res://.review/%s-%dx%d.png" % [stem, root.size.x, root.size.y]
 		assert(root.get_texture().get_image().save_png(ProjectSettings.globalize_path(path)) == OK)
 
 func _run() -> void:
 	assert("--screenshot-test-offline" in OS.get_cmdline_user_args())
+	if "--test-season-layout" in OS.get_cmdline_user_args():
+		await _check_season_layout()
+		return
 	var auth = root.get_node("AuthManager")
 	var quests = root.get_node("DailyQuestSystem")
 	var heroes = root.get_node("HeroDatabase")
@@ -144,30 +148,35 @@ func _run() -> void:
 		await scene_changed
 		var home = current_scene
 		if law == "VAN_TIEN":
+			assert(home.season_nav.get_node("RewardDot").visible)
 			home.season_nav.pressed.emit()
-			home._open_season("season", 1)
 			await process_frame
 			var claim = home.modal_content_container.find_child("SeasonTier19", true, false)
-			assert(claim and not claim.disabled and home.season_nav.get_node("RewardDot").visible)
+			assert(claim and not claim.disabled)
 			claim.pressed.emit()
 			assert(auth.season_pass_data.claimedTiers.has(19))
-			home._open_season("season", 3)
+			home._open_season("season", 19)
 			await create_timer(0.3).timeout
+			var rewards_scroll = home.modal_content_container.find_child("SeasonRewardsScroll", true, false) as ScrollContainer
+			var rewards_row = home.modal_content_container.find_child("SeasonRewardsRow", true, false) as HBoxContainer
+			assert(rewards_scroll and rewards_row and rewards_row.get_child_count() == 40)
+			assert(rewards_row.get_child(0).get_global_rect().position.x < rewards_row.get_child(1).get_global_rect().position.x)
 			await _capture("chieu-chi-mua")
+			var start_scroll: int = rewards_scroll.scroll_horizontal
 			var touch := InputEventScreenTouch.new()
-			touch.position = home.modal_scroll.get_global_rect().get_center()
+			touch.position = rewards_scroll.get_global_rect().get_center()
 			touch.pressed = true
 			root.push_input(touch, true)
 			var drag := InputEventScreenDrag.new()
-			drag.position = touch.position - Vector2(0, 110)
-			drag.relative = Vector2(0, -110)
+			drag.position = touch.position - Vector2(110, 0)
+			drag.relative = Vector2(-110, 0)
 			root.push_input(drag, true)
 			touch.pressed = false
 			touch.position = drag.position
 			root.push_input(touch, true)
 			await process_frame
-			assert(home.modal_scroll.scroll_vertical > 0)
-			home.modal_scroll.scroll_vertical = home.modal_scroll.get_v_scroll_bar().max_value
+			assert(rewards_scroll.scroll_horizontal > start_scroll, "Dragging the rewards track must scroll horizontally from tier 19")
+			home._open_season_collection()
 			await _capture("qua-mua-cap-40")
 			home._open_season("weekly")
 			await _capture("nhiem-vu-tuan")
@@ -260,3 +269,105 @@ func _run() -> void:
 	await create_timer(0.4).timeout
 	print("PASS season tiers 1–40, daily and weekly quests, cosmetics, rollover and five brawl practice modes")
 	quit()
+
+func _check_season_layout() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.content_scale_size = Vector2i.ZERO
+	var auth = root.get_node("AuthManager")
+	var ui = root.get_node("UIScaleManager")
+	root.get_node("AudioManager").is_muted = true
+	auth.reset_to_defaults()
+	auth.disable_session_save = true
+	var home = load("res://scenes/home.tscn").instantiate()
+	root.add_child(home)
+	current_scene = home
+	await create_timer(0.3).timeout
+	for dimensions in [Vector2i(640, 360), Vector2i(915, 412), Vector2i(1280, 720)]:
+		root.size = dimensions
+		await create_timer(0.25).timeout
+		for text_scale in [1.0, 1.18]:
+			ui.current_scale = text_scale
+			ui._apply_theme_scale()
+			for state in ["new", "ready", "complete"]:
+				auth.ensure_season_data()
+				auth.season_pass_data.seasonXp = 80 if state == "new" else 1780 if state == "ready" else 4000
+				auth.season_pass_data.claimedTiers.clear()
+				for tier in range(1, 14 if state == "ready" else 41 if state == "complete" else 1):
+					auth.season_pass_data.claimedTiers.append(tier)
+				home._open_season()
+				await create_timer(0.25).timeout
+				var bounds: Rect2 = home.modal_scroll.get_global_rect().grow(1)
+				var content: Control = home.modal_content_container
+				var claim := content.find_child("SeasonClaimAll", true, false) as Button
+				var collection := content.find_child("SeasonCollection", true, false) as Button
+				var art := content.find_child("SeasonHeroArt", true, false) as TextureRect
+				var scroll := content.find_child("SeasonRewardsScroll", true, false) as ScrollContainer
+				var row := content.find_child("SeasonRewardsRow", true, false) as HBoxContainer
+				var message := "%s scale %s state %s" % [dimensions, text_scale, state]
+				var viewport_bounds := Rect2(Vector2.ZERO, Vector2(dimensions))
+				assert(viewport_bounds.encloses(home.modal_panel.get_global_rect()), message)
+				assert(home.modal_panel.get_global_rect().encloses(home.modal_title_label.get_global_rect()), message)
+				assert(home.modal_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, message)
+				assert(bounds.encloses(claim.get_global_rect()) and bounds.encloses(collection.get_global_rect()), message)
+				assert(bounds.intersects(scroll.get_global_rect()) and art.size.y >= 50, message)
+				assert(claim.size.y >= 44 and collection.size.y >= 44 and row.get_child_count() == 40, message)
+				assert(home.modal_scroll.get_h_scroll_bar().max_value <= home.modal_scroll.get_h_scroll_bar().page, message)
+				for tier in range(1, 41):
+					var button := row.find_child("SeasonTier%d" % tier, true, false) as Button
+					assert(button.get_global_rect().end.y <= scroll.get_global_rect().end.y + 1 and button.size.y >= 44, message)
+				var vertical_bar: ScrollBar = home.modal_scroll.get_v_scroll_bar()
+				home.modal_scroll.scroll_vertical = int(vertical_bar.max_value)
+				await process_frame
+				assert(bounds.encloses(collection.get_global_rect()), message)
+				home.modal_scroll.scroll_vertical = 0
+				await _capture("season-%s-scale%d" % [state, roundi(text_scale * 100)])
+				if state == "ready":
+					var silver_before: int = auth.current_silver
+					claim.pressed.emit()
+					await create_timer(0.25).timeout
+					assert(auth.season_pass_data.claimedTiers.size() == 17 and auth.current_silver == silver_before + 600)
+					assert(not auth.claim_season_tier(16), "Batch claim must remain idempotent")
+			for section in ["weekly", "brawl"]:
+				home._open_season(section)
+				await create_timer(0.25).timeout
+				var play := home.modal_content_container.find_child("SeasonPlay", true, false) as Button
+				assert(home.modal_scroll.get_global_rect().grow(1).encloses(play.get_global_rect()))
+				assert(play.size.y >= 44 and home.modal_scroll.get_h_scroll_bar().max_value <= home.modal_scroll.get_h_scroll_bar().page)
+				await _capture("season-%s-scale%d" % [section, roundi(text_scale * 100)])
+			assert(await _check_friends_empty_layout(home, text_scale), "Friends empty layout at %s scale %s" % [dimensions, text_scale])
+	auth.pending_season_shards = 5
+	auth.season_cosmetics.assign(["season_back", "season_kim_diem", "season_title"])
+	home._open_season_collection()
+	await create_timer(0.25).timeout
+	var choice := home.modal_content_container.find_child("SeasonShardChoice", true, false) as OptionButton
+	var hero_id := choice.get_selected_id()
+	var before: int = auth.get_hero_shards(hero_id)
+	home.modal_content_container.find_child("SeasonShardClaim", true, false).pressed.emit()
+	await process_frame
+	assert(auth.pending_season_shards == 0 and auth.get_hero_shards(hero_id) == before + 5)
+	var preview := home.modal_content_container.find_child("SeasonSkinPreview", true, false) as Button
+	preview.pressed.emit()
+	await create_timer(0.25).timeout
+	assert(home._fullscreen_heroes_panel.find_children("*", "Label", true, false).any(func(label): return label.text.begins_with("Xem thử · Kim Diễm") and label.is_visible_in_tree()))
+	home.queue_free()
+	await process_frame
+	root.get_node("AudioManager").stop_bgm()
+	print("PASS season layout at three sizes and two text scales, season actions, batch claim, shard choice, cosmetic preview and friend search focus")
+	quit()
+
+func _check_friends_empty_layout(home: Control, text_scale: float) -> bool:
+	home._social_friends.clear()
+	home._social_incoming.clear()
+	home._social_search_results.clear()
+	home._last_friend_search_query = ""
+	home._show_friends_modal()
+	await create_timer(0.25).timeout
+	await _capture("friends-empty-scale%d" % roundi(text_scale * 100))
+	var find_friend := home.modal_content_container.find_child("FriendsEmptySearch", true, false) as Button
+	var bounds: Rect2 = home.modal_scroll.get_global_rect().grow(1)
+	if not find_friend or find_friend.size.y < 44 or not bounds.encloses(find_friend.get_global_rect()):
+		return false
+	find_friend.pressed.emit()
+	await process_frame
+	var search := home.modal_content_container.find_children("*", "LineEdit", true, false)[0] as LineEdit
+	return search.has_focus() and bounds.encloses(search.get_global_rect())
