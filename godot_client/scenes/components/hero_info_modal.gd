@@ -1,641 +1,318 @@
 extends Control
 
-signal closed()
+signal closed
 
-@onready var dark_mask: ColorRect = $DarkMask
-@onready var modal_box: PanelContainer = $Dim/Box
-@onready var modal_title: Label = $Dim/Box/Margin/VBox/HeaderHBox/ModalTitle
-@onready var team_badge: PanelContainer = $Dim/Box/Margin/VBox/HeaderHBox/TeamBadge
-@onready var team_badge_label: Label = $Dim/Box/Margin/VBox/HeaderHBox/TeamBadge/Label
-@onready var close_x_btn: Button = $Dim/Box/Margin/VBox/HeaderHBox/CloseXBtn
+const LevelBadge = preload("res://scripts/ui/hero_level_badge.gd")
+const Card = preload("res://scripts/resources/card_resource.gd")
+const GOLD := Color("#efd296")
+const INK := Color("#0c1a18")
+const PAPER := Color("#f4eddb")
+const MUTED := Color("#adbbb1")
+const JADE := Color("#84cdb0")
+const RED := Color("#f7a8a0")
+const LOTUS_FULL = preload("res://assets/ui/lotus_full.png")
+const LOTUS_EMPTY = preload("res://assets/ui/lotus_empty.png")
+const BOLD = preload("res://assets/fonts/main_font_bold.ttf")
+const BG_DRAGON = preload("res://assets/ui/hero_backgrounds/bg_hero_green.png")
+const BG_PHOENIX = preload("res://assets/ui/hero_backgrounds/bg_hero_red.png")
+const BG_NEUTRAL = preload("res://assets/ui/hero_backgrounds/bg_hero_white.png")
+const EQUIPMENT := [
+	["Vũ khí", "weapon", "weapon", Card.CardSubType.VU_KHI],
+	["Giáp", "armor", "armor", Card.CardSubType.AO_GIAP],
+	["Ngựa +1", "def_horse", "defensive_mount", Card.CardSubType.NGUA_THU],
+	["Ngựa −1", "off_horse", "offensive_mount", Card.CardSubType.NGUA_CONG],
+	["Bảo vật", "treasure", "treasure", Card.CardSubType.BRONZE_DRUM],
+]
+const JUDGMENTS := {
+	"dai_hong_thuy": ["Đại Hồng Thủy", "Đầu lượt, lật 1 lá. Bài Đen từ 1 đến 6 gây 3 sát thương Thủy. Nếu trượt, chuyển lá này sang ghế kế tiếp đủ điều kiện.", "has_dai_hong_thuy", ["dai_hong_thuy", "lightning", "19", "8", "đại hồng thủy"]],
+	"cat_luong": ["Cắt Đường Lương", "Đầu lượt, lật 1 lá. Nếu lá đó không phải màu Vàng, bỏ qua giai đoạn Rút Bài.", "has_cat_luong", ["cat_luong", "supply_shortage", "20", "12", "cắt đường lương"]],
+	"tram_ao": ["Trầm Ảo Sa Bẫy", "Đầu lượt, lật 1 lá. Nếu lá đó không phải màu Đỏ, bỏ qua giai đoạn Ra Bài.", "has_tram_ao", ["tram_ao", "acedia", "21", "13", "trầm ảo sa bẫy"]],
+	"bai_coc": ["Bãi Cọc Bạch Đằng", "Khi dùng Trảm hoặc Chiến Mã, lật 1 lá rồi bỏ Bãi Cọc. Bài Vàng hoặc Đen hủy hành động và gây 1 sát thương. Bài Đỏ hoặc Trắng cho phép tiếp tục.", "has_bai_coc", ["bai_coc", "bai_coc_bach_dang", "22", "bãi cọc bạch đằng"]],
+}
 
-# Left Column (Hero Card)
-@onready var portrait_card: PanelContainer = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard
-@onready var card_background: TextureRect = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard/CardBg
-@onready var hero_portrait: TextureRect = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard/HeroPortrait
-@onready var dynasty_badge: PanelContainer = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard/DynastyBadge
-@onready var dynasty_label: Label = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard/DynastyBadge/Label
-@onready var hero_name_label: Label = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/PortraitCard/NameBanner/Margin/HeroName
-
-# Stats
-@onready var hp_icons_label: Label = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/StatsPanel/Margin/VBox/HpRow/HpIcons
-@onready var hp_text_label: Label = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/StatsPanel/Margin/VBox/HpRow/HpText
-@onready var hand_label: Label = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/StatsPanel/Margin/VBox/HandRow/HandLabel
-@onready var status_badges_container: HBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/LeftCol/StatsPanel/Margin/VBox/StatusRow
-
-# Right Column (Skills & Equipment)
-@onready var skills_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsPage/SkillsList
-@onready var skills_scroll: ScrollContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/SkillsPage
-@onready var eq_weapon_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotWeapon/Margin/RichText
-@onready var eq_armor_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotArmor/Margin/RichText
-@onready var eq_off_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotOffHorse/Margin/RichText
-@onready var eq_def_horse_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotDefHorse/Margin/RichText
-@onready var eq_treasure_label: RichTextLabel = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/EquipSection/EquipGrid/SlotTreasure/Margin/RichText
-@onready var judgment_container: VBoxContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage/Sections/JudgmentSection/JudgmentList
-
-@onready var close_modal_btn: Button = $Dim/Box/Margin/VBox/FooterHBox/CloseModalBtn
-
-const BG_DRAGON_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_green.png")
-const BG_PHOENIX_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_red.png")
-
-var is_animating := false
-@onready var pages: TabContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol
-@onready var loadout_scroll: ScrollContainer = $Dim/Box/Margin/VBox/ContentHBox/RightCol/LoadoutPage
-var swipe_index := -1
-var swipe_origin_y := 0.0
-var initial_scroll := 0
-var swipe_view: ScrollContainer
+@onready var modal_box: PanelContainer = %Box
+@onready var content_layout: BoxContainer = $Dim/Box/Margin/VBox/ContentHBox
+@onready var left_column: BoxContainer = $Dim/Box/Margin/VBox/ContentHBox/LeftCol
+@onready var portrait_card: PanelContainer = %PortraitCard
+@onready var hero_portrait: TextureRect = %HeroPortrait
+@onready var stats_panel: PanelContainer = %Stats
+@onready var pages: TabContainer = %Pages
+@onready var skills_scroll: ScrollContainer = %SkillsPage
+@onready var level_badge: Label = LevelBadge.new()
+var transition: Tween
 
 func _ready() -> void:
-	visible = false
-	pages.set_tab_title(0, "Kỹ năng")
-	pages.set_tab_title(1, "Trang bị và phán xét")
-	var bar := pages.get_tab_bar()
-	bar.add_theme_font_size_override("font_size", 20)
-	for state in ["tab_selected", "tab_unselected", "tab_hovered"]:
-		var tab_style := bar.get_theme_stylebox(state).duplicate() as StyleBox
-		tab_style.content_margin_top = 10
-		tab_style.content_margin_bottom = 10
-		bar.add_theme_stylebox_override(state, tab_style)
-	var page_style := pages.get_theme_stylebox("panel").duplicate() as StyleBox
-	page_style.content_margin_top = 14
-	page_style.content_margin_left = 14
-	page_style.content_margin_right = 12
-	page_style.content_margin_bottom = 12
-	pages.add_theme_stylebox_override("panel", page_style)
-	pages.tab_changed.connect(func(_tab: int): swipe_index = -1)
-	visibility_changed.connect(func(): swipe_index = -1)
+	hide()
+	%Level.add_child(level_badge)
+	for tab in pages.get_child_count():
+		pages.set_tab_title(tab, ["Kỹ năng", "Trang bị", "Phán xét"][tab])
+	pages.add_theme_font_override("font", BOLD)
+	pages.add_theme_color_override("font_selected_color", GOLD)
+	pages.add_theme_color_override("font_unselected_color", MUTED)
+	pages.add_theme_color_override("font_hovered_color", PAPER)
+	var selected := _surface(Color("#224438"), Color("#a48a55"), 14, 7)
+	selected.border_width_bottom = 2
+	pages.add_theme_stylebox_override("tab_selected", selected)
+	pages.add_theme_stylebox_override("tab_hovered", _surface(Color("#182b24"), Color("#425749"), 14, 7))
+	pages.add_theme_stylebox_override("tab_unselected", _surface(INK, Color("#35473c"), 14, 7))
+	pages.add_theme_stylebox_override("panel", _surface(INK, Color("#3e5245"), 9, 9))
+	%HeroName.add_theme_font_override("font", BOLD)
+	%Mask.gui_input.connect(_on_mask_input)
+	%CloseXBtn.pressed.connect(close_modal)
+	visibility_changed.connect(_reset_transition)
 	resized.connect(_fit_panel)
 	_fit_panel()
-	if is_instance_valid(skills_scroll):
-		skills_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		skills_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		skills_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	if is_instance_valid(close_x_btn):
-		close_x_btn.pressed.connect(close_modal)
-	if is_instance_valid(close_modal_btn):
-		close_modal_btn.pressed.connect(close_modal)
-	if is_instance_valid(dark_mask):
-		dark_mask.gui_input.connect(_on_dark_mask_gui_input)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+func _fit_panel() -> void:
+	var portrait_layout := size.x < 700 and size.y > size.x
+	var compact := size.y < 480 or size.x < 700
+	modal_box.custom_minimum_size = Vector2(minf(1096, size.x - 24), minf(638, size.y - 20))
+	%LeftCol.custom_minimum_size.x = clampf(size.x * 0.265, 142, 304)
+	content_layout.vertical = portrait_layout
+	left_column.vertical = not portrait_layout
+	if portrait_layout:
+		%LeftCol.custom_minimum_size = Vector2(0, 158)
+		portrait_card.custom_minimum_size = Vector2(clampf(size.x * 0.36, 124, 164), 0)
+		portrait_card.size_flags_horizontal = SIZE_FILL
+	else:
+		%LeftCol.custom_minimum_size.y = 0
+		portrait_card.custom_minimum_size = Vector2(0, 78)
+		portrait_card.size_flags_horizontal = SIZE_EXPAND_FILL
+	%HeroName.add_theme_font_size_override("font_size", 24 if compact else 34)
+	%CloseXBtn.custom_minimum_size = Vector2(48, 44) if compact else Vector2(88, 78)
+	%Identity.add_theme_font_size_override("font_size", 14 if compact else 19)
+	%Hp.add_theme_font_size_override("font_size", 19 if compact else 26)
+	%Hand.add_theme_font_size_override("font_size", 14 if compact else 19)
+	pages.add_theme_font_size_override("font_size", 16 if compact else 24)
+	for state in ["tab_selected", "tab_hovered", "tab_unselected"]:
+		var style := pages.get_theme_stylebox(state)
+		style.content_margin_top = 10 if compact else 20
+		style.content_margin_bottom = style.content_margin_top
+	# The tab body is scrollable, so the left column sets the compact height.
+	%Header.add_theme_constant_override("separation", 8 if compact else 14)
+
+func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close_modal()
 
-func _fit_panel() -> void:
-	modal_box.custom_minimum_size = Vector2(minf(1120, size.x * 0.94), minf(620, size.y * 0.91))
-
-func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
-		return
-	var page := skills_scroll if pages.current_tab == 0 else loadout_scroll
-	if event is InputEventScreenTouch:
-		if event.pressed and swipe_index == -1 and page.get_global_rect().has_point(event.position):
-			swipe_index = event.index
-			swipe_view = page
-			swipe_origin_y = event.position.y
-			initial_scroll = page.scroll_vertical
-			get_viewport().set_input_as_handled()
-		elif not event.pressed and event.index == swipe_index:
-			swipe_index = -1
-			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and event.index == swipe_index and swipe_view == page:
-		page.scroll_vertical = initial_scroll + roundi(swipe_origin_y - event.position.y)
-		get_viewport().set_input_as_handled()
-
-func _on_dark_mask_gui_input(event: InputEvent) -> void:
+func _on_mask_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		close_modal()
 
-func open_modal() -> void:
-	if is_animating:
-		return
-	is_animating = true
-	visible = true
-	modulate.a = 0.0
-
-	if is_instance_valid(modal_box):
-		modal_box.scale = Vector2(0.92, 0.92)
-		modal_box.pivot_offset = modal_box.size * 0.5
-
-	var tw = create_tween().set_parallel(true)
-	tw.tween_property(self, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if is_instance_valid(modal_box):
-		tw.tween_property(modal_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_callback(func(): is_animating = false)
-
-	var audio_mgr = get_node_or_null("/root/AudioManager")
-	if audio_mgr and audio_mgr.has_method("play_card_select"):
-		audio_mgr.play_card_select()
+func _reset_transition() -> void:
+	if not visible:
+		if transition and transition.is_valid():
+			transition.kill()
+		modulate.a = 1.0
 
 func close_modal() -> void:
-	if not visible or is_animating:
-		return
-	is_animating = true
-	var tw = create_tween().set_parallel(true)
-	tw.tween_property(self, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if is_instance_valid(modal_box):
-		tw.tween_property(modal_box, "scale", Vector2(0.94, 0.94), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(func():
-		visible = false
-		is_animating = false
+	if visible:
+		AudioManager.play_card_select()
+		hide()
 		closed.emit()
-	)
-	var audio_mgr = get_node_or_null("/root/AudioManager")
-	if audio_mgr and audio_mgr.has_method("play_card_select"):
-		audio_mgr.play_card_select()
 
-# Main Entry Point to display hero information
-func display_general(g: Dictionary, my_seat: int = 1) -> void:
+func display_general(g: Dictionary, my_seat: int = 1, context: Dictionary = {}) -> void:
 	if g.is_empty():
 		return
+	var seat := int(g.get("seat", 1))
+	var own := seat == my_seat or bool(g.get("isPlayer", false))
+	var dragon := bool(g.get("isDragon", true))
+	var team := str(context.get("team", "Phe Rồng" if dragon else "Phe Phượng"))
+	var relationship := str(context.get("relationship", "Đồng minh" if (seat % 2) == (my_seat % 2) else "Đối thủ"))
+	var accent: Color = context.get("accent", JADE if dragon else RED)
+	var hp := int(g.get("hp", 4))
+	var max_hp := int(g.get("max_hp", 4))
+	var alive := bool(g.get("is_alive", true))
+	var soldier := bool(g.get("is_campaign_soldier", false))
+	var hero: Dictionary = g.get("hero_data", {})
+	var hero_id := int(g.get("hero_id", hero.get("id", str(g.get("heroId", "")).trim_prefix("HERO_"))))
+	var avatar = g.get("avatar_node")
 
-	var seat_num = int(g.get("seat", 1))
-	var is_dragon = bool(g.get("isDragon", true))
-	var is_player = bool(g.get("isPlayer", false)) or (seat_num == my_seat)
-	var hero_name = str(g.get("name", "Vô Danh"))
-	var faction = str(g.get("faction", "Đại Việt"))
-	var hero_id = int(g.get("hero_id", 0))
-	if hero_id <= 0:
-		var h_data = g.get("hero_data", {})
-		if h_data is Dictionary:
-			hero_id = int(h_data.get("id", 0))
-	if hero_id <= 0 and g.has("heroId"):
-		var raw_hid = str(g.get("heroId", ""))
-		if raw_hid.begins_with("HERO_"):
-			hero_id = int(raw_hid.trim_prefix("HERO_"))
-		elif raw_hid.is_valid_int():
-			hero_id = int(raw_hid)
-	var is_soldier := bool(g.get("is_campaign_soldier", false))
-	if hero_id <= 0 and not is_soldier:
-		hero_id = 47
-	var current_hp = int(g.get("hp", 4))
-	var max_hp = int(g.get("max_hp", 4))
-	var hand_count = int(g.get("hand_count", 0))
-	var is_chained = bool(g.get("is_chained", false))
-	var is_alive = bool(g.get("is_alive", true))
+	if hero.is_empty() and hero_id > 0:
+		hero = HeroDatabase.get_hero(hero_id)
+	%HeroName.text = str(g.get("name", hero.get("name", "Vô danh")))
+	var player := str(g.get("player_name", "")).strip_edges()
+	var identity := ["Ghế %d" % seat, "Bạn" if own else relationship, team, player if not own else ""]
+	%Identity.text = " · ".join(identity.filter(func(part): return not part.is_empty()))
+	%Identity.add_theme_color_override("font_color", accent)
+	%Faction.text = str(g.get("faction", hero.get("faction", "Đại Việt")))
+	%Level.visible = hero_id > 0 and not soldier
+	if %Level.visible:
+		level_badge.set_level(true, int(g.get("hero_level", 1)))
+	%PortraitBg.texture = BG_NEUTRAL if bool(context.get("neutral", false)) else BG_DRAGON if dragon else BG_PHOENIX
+	var frame := _surface(INK, accent.darkened(0.35), 2, 2)
+	frame.set_border_width_all(2)
+	portrait_card.add_theme_stylebox_override("panel", frame)
+	# The avatar is the authoritative portrait for campaign units, bosses and equipped skins.
+	hero_portrait.texture = avatar.portrait_rect.texture if is_instance_valid(avatar) else null
+	if not hero_portrait.texture:
+		var skin := str(g.get("skin_id", g.get("skinId", "default")))
+		hero_portrait.texture = preload("res://assets/ui/campaign_soldier.svg") if soldier else HeroDatabase.get_avatar_texture_for_skin(str(hero.get("avatar", "")), hero_id, skin)
+	hero_portrait.self_modulate = Color.WHITE if alive else Color("#a5aaa6")
 
-	# 1. Header & Team Badge
-	var role_name := ""
-	if is_player:
-		role_name = "BẠN"
-	elif (seat_num % 2) == (my_seat % 2):
-		role_name = "ĐỒNG MINH"
-	else:
-		role_name = "ĐỐI THỦ"
-
-	var team_title = "PHE RỒNG" if is_dragon else "PHE PHƯỢNG"
-	var team_icon = "🐉" if is_dragon else "🦅"
-	if is_instance_valid(team_badge_label):
-		team_badge_label.text = "%s %s • GHẾ %d (%s)" % [team_icon, team_title, seat_num, role_name]
-
-	_style_team_badge(is_dragon)
-
-	# 2. Left Column: Hero Card & Texture
-	var slug := ""
-	var hero_db = get_node_or_null("/root/HeroDatabase")
-	if not is_soldier and hero_db and hero_db.has_method("get_hero"):
-		var db_h = hero_db.get_hero(hero_id)
-		if db_h is Dictionary:
-			slug = str(db_h.get("slug", ""))
-			if faction == "Đại Việt" or faction == "":
-				faction = str(db_h.get("faction", faction))
-	if slug.is_empty():
-		slug = str(hero_id)
-
-	# Faction Background behind portrait
-	if is_instance_valid(card_background):
-		card_background.texture = BG_DRAGON_TEX if is_dragon else BG_PHOENIX_TEX
-
-	# Hero Portrait (Ưu tiên trang phục đã trang bị -> bản tách nền trong suốt)
-	var skin_id := str(g.get("skin_id", g.get("skinId", "default"))).strip_edges()
-	var trans_path = "res://assets/heroes_transparent/" + slug + ".png"
-	var standard_path = "res://assets/ui/" + slug + ".png"
-	if is_instance_valid(hero_portrait):
-		var skin_tex: Texture2D = null
-		if skin_id != "" and skin_id != "default" and hero_db and hero_db.has_method("get_skin_texture"):
-			skin_tex = hero_db.get_skin_texture(hero_id, skin_id)
-		if is_soldier:
-			hero_portrait.texture = preload("res://assets/ui/campaign_soldier.svg")
-		elif skin_tex:
-			hero_portrait.texture = skin_tex
-		elif ResourceLoader.exists(trans_path):
-			hero_portrait.texture = load(trans_path)
-		elif ResourceLoader.exists(standard_path):
-			hero_portrait.texture = load(standard_path)
-		elif hero_db and hero_db.has_method("get_avatar_texture_for_skin"):
-			hero_portrait.texture = hero_db.get_avatar_texture_for_skin("", hero_id, "default")
-
-	# Dynasty & Hero Name
-	if is_instance_valid(dynasty_label):
-		dynasty_label.text = faction
-	if is_instance_valid(hero_name_label):
-		var hero_lv := int(g.get("hero_level", 1))
-		hero_name_label.text = ("%s  ★Lv.2" % hero_name) if hero_lv >= 2 else hero_name
-
-	# HP Blossoms Display
-	_update_hp_display(current_hp, max_hp)
-
-	# Hand count
-	if is_instance_valid(hand_label):
-		hand_label.text = "🎴 Bài trên tay: %d lá" % hand_count
-
-	# Status Badges
-	_update_status_badges(is_alive, current_hp, max_hp, is_chained)
-
-	# 3. Right Column: Skills
+	_populate_stats(g, context, hp, max_hp, own, alive)
+	_populate_skills(g, context, hero_id)
+	_populate_equipment(g, avatar)
+	_populate_judgments(g, avatar, bool(context.get("boss_enemy", false)))
 	pages.current_tab = 0
-	skills_scroll.scroll_vertical = 0
-	loadout_scroll.scroll_vertical = 0
-	_populate_skills(hero_id, g)
+	for page in pages.get_children():
+		page.set_deferred("scroll_vertical", 0)
+	if not visible:
+		show()
+		if not AudioManager.reduced_motion:
+			modulate.a = 0.0
+			transition = create_tween()
+			transition.tween_property(self, "modulate:a", 1.0, 0.13)
+		AudioManager.play_card_select()
 
-	# 4. Right Column: Equipment
-	_populate_equipments(g)
+func _populate_stats(g: Dictionary, context: Dictionary, hp: int, max_hp: int, own: bool, alive: bool) -> void:
+	%Hp.text = "%d/%d" % [maxi(0, hp), max_hp]
+	%Hp.add_theme_color_override("font_color", RED if hp <= 1 else GOLD)
+	%Hand.text = "%d lá" % int(g.get("hand_count", 0))
+	_clear(%Lotuses)
+	if max_hp < 6:
+		for index in maxi(0, max_hp):
+			var blossom := TextureRect.new()
+			blossom.texture = LOTUS_FULL if index < hp else LOTUS_EMPTY
+			blossom.custom_minimum_size = Vector2(14, 14)
+			blossom.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			blossom.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			blossom.mouse_filter = MOUSE_FILTER_IGNORE
+			%Lotuses.add_child(blossom)
+	%Lotuses.visible = %Lotuses.get_child_count() > 0
+	var status := "Tử trận" if not alive else "Cận tử" if hp <= 0 else "Nguy cấp" if hp == 1 else ""
+	var chained := alive and bool(g.get("is_chained", false))
+	%Status.visible = not status.is_empty() or chained
+	%StatusText.text = " · ".join([status, "Đang bị xích" if chained else ""].filter(func(part): return not part.is_empty()))
+	%Chain.visible = chained
+	%Range.visible = context.has("attack_range") and alive
+	var attack_range := int(context.get("attack_range", 1))
+	var range_text := "Tầm đánh  %s" % ("∞" if attack_range >= 999 else str(attack_range))
+	if alive and not own and context.has("distance"):
+		range_text += "   ·   Cự ly %d" % int(context.distance)
+	%Range.text = range_text
 
-	# 5. Right Column: Judgments (Delayed Tricks)
-	_populate_judgments(g)
-
-	open_modal()
-
-func _style_team_badge(is_dragon: bool) -> void:
-	if not is_instance_valid(team_badge):
-		return
-	var style = StyleBoxFlat.new()
-	if is_dragon:
-		style.bg_color = Color(0.06, 0.22, 0.16, 0.95)
-		style.border_color = Color(0.32, 0.85, 0.58, 1.0)
-		if is_instance_valid(team_badge_label):
-			team_badge_label.add_theme_color_override("font_color", Color(0.65, 0.98, 0.82, 1.0))
-	else:
-		style.bg_color = Color(0.28, 0.08, 0.1, 0.95)
-		style.border_color = Color(0.95, 0.35, 0.42, 1.0)
-		if is_instance_valid(team_badge_label):
-			team_badge_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.8, 1.0))
-	style.border_width_left = 1
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
-	style.corner_radius_top_left = 12
-	style.corner_radius_top_right = 12
-	style.corner_radius_bottom_right = 12
-	style.corner_radius_bottom_left = 12
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
-	team_badge.add_theme_stylebox_override("panel", style)
-
-func _update_hp_display(current_hp: int, max_hp: int) -> void:
-	if is_instance_valid(hp_icons_label):
-		var lotus_str := ""
-		for i in range(max_hp):
-			if i < current_hp:
-				lotus_str += "🪷 "
-			else:
-				lotus_str += "🥀 "
-		hp_icons_label.text = lotus_str.strip_edges()
-	if is_instance_valid(hp_text_label):
-		hp_text_label.text = "%d/%d đóa sen" % [current_hp, max_hp]
-		var col = Color(0.4, 0.95, 0.6) if current_hp > 1 else Color(1.0, 0.35, 0.35)
-		hp_text_label.add_theme_color_override("font_color", col)
-
-func _update_status_badges(is_alive: bool, current_hp: int, max_hp: int, is_chained: bool) -> void:
-	if not is_instance_valid(status_badges_container):
-		return
-	for c in status_badges_container.get_children():
-		c.queue_free()
-
-	if not is_alive or current_hp <= 0:
-		_add_status_pill("⚠️ CẬN TỬ", Color(0.85, 0.15, 0.2, 0.9), Color(1, 0.4, 0.4))
-	elif current_hp == 1:
-		_add_status_pill("⚡ NGUY CẤP", Color(0.8, 0.45, 0.1, 0.9), Color(1, 0.8, 0.4))
-	elif current_hp < max_hp:
-		_add_status_pill("⚔️ BỊ THƯƠNG", Color(0.65, 0.35, 0.1, 0.9), Color(1.0, 0.65, 0.3))
-	else:
-		_add_status_pill("🛡️ KHỎE MẠNH", Color(0.08, 0.32, 0.18, 0.9), Color(0.5, 0.95, 0.65))
-
-	if is_chained:
-		_add_status_pill("⛓️ XÍCH TỎA", Color(0.65, 0.3, 0.05, 0.95), Color(1, 0.7, 0.2))
-
-func _add_status_pill(text: String, bg_col: Color, border_col: Color) -> void:
-	var panel = PanelContainer.new()
-	var style = StyleBoxFlat.new()
-	style.bg_color = bg_col
-	style.border_color = border_col
-	style.border_width_left = 1
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_right = 8
-	style.corner_radius_bottom_left = 8
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 2
-	style.content_margin_bottom = 2
-	panel.add_theme_stylebox_override("panel", style)
-
-	var lbl = Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 10)
-	lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
-	panel.add_child(lbl)
-	status_badges_container.add_child(panel)
-
-func _populate_skills(hero_id: int, g: Dictionary) -> void:
-	if not is_instance_valid(skills_container):
-		return
-	for c in skills_container.get_children():
-		c.queue_free()
-
-	var skills = []
-	var hero_db = get_node_or_null("/root/HeroDatabase")
-	if bool(g.get("is_campaign_soldier", false)):
-		var description := "3 máu · Không có kỹ năng."
-		if bool(g.get("elite", false)):
-			description += " Mỗi giai đoạn rút bài được rút thêm 1 lá."
-		skills_container.add_child(_create_skill_card_ui("Lính tinh anh" if bool(g.get("elite", false)) else "Lính đóng tỉnh", description, ""))
-		return
-	if hero_db and hero_db.has_method("get_hero_skills"):
-		skills = hero_db.get_hero_skills(hero_id)
-
-	if skills.is_empty():
-		# Default fallback skill
-		skills = [{
-			"name": "Dũng Tướng",
-			"desc": "Tướng lĩnh uy phong lẫm liệt, dốc lòng vì giang sơn Đại Việt.",
-			"type": "BỊ ĐỘNG"
-		}]
-
+func _populate_skills(g: Dictionary, context: Dictionary, hero_id: int) -> void:
+	_clear(%SkillsList)
+	var skills: Array = context.get("skills", HeroDatabase.get_hero_skills(hero_id) if hero_id > 0 else [])
+	if bool(g.get("is_campaign_soldier", false)) and bool(g.get("elite", false)) and skills.is_empty():
+		skills = [{"name": "Lính tinh anh", "desc": "Mỗi giai đoạn Rút Bài, rút thêm 1 lá."}]
 	for skill in skills:
-		if not (skill is Dictionary):
+		if skill is Dictionary:
+			%SkillsList.add_child(_entry(str(skill.get("name", "Kỹ năng")), str(skill.get("desc", "")), str(skill.get("type", ""))))
+	if %SkillsList.get_child_count() == 0:
+		%SkillsList.add_child(_text("Tướng này chưa có kỹ năng hiển thị.", 21, MUTED))
+
+func _populate_equipment(g: Dictionary, avatar: Variant) -> void:
+	_clear(%EquipmentList)
+	var equipped: Dictionary = avatar.equipped_items if is_instance_valid(avatar) else {}
+	var catalog := CardDatabase.create_deck_80()
+	# ponytail: look up the displayed equipment for these five slots. Index by name if other views need this lookup too.
+	for slot in EQUIPMENT:
+		var item := str(g.get("equipped_" + slot[1], ""))
+		if item.is_empty():
+			item = str(equipped.get(slot[1], equipped.get(slot[2], "")))
+		if item.is_empty() or item == "(Chưa trang bị)":
+			%EquipmentList.add_child(_entry(slot[0] + "  ·  Trống", ""))
 			continue
-		var s_name = str(skill.get("name", "Kỹ năng"))
-		var s_desc = str(skill.get("desc", ""))
-		var s_type := str(skill.get("type", "")).strip_edges()
+		for part in item.split(" + ", false):
+			var shown := str(part).strip_edges()
+			var name_text := shown
+			var desc := ""
+			var info := {"name": name_text, "subType": slot[3], "category": 1}
+			for candidate in catalog:
+				var candidate_name := str(candidate.get("name", ""))
+				if not candidate_name.is_empty() and shown.ends_with(candidate_name):
+					info = candidate
+					desc = str(candidate.get("desc", ""))
+					break
+			var card = CardDatabase.create_card_from_dict(info)
+			%EquipmentList.add_child(_entry(name_text, desc, slot[0], card.get_artwork_path()))
 
-		var card = _create_skill_card_ui(s_name, s_desc, s_type)
-		skills_container.add_child(card)
+func _populate_judgments(g: Dictionary, avatar: Variant, boss_enemy: bool) -> void:
+	_clear(%JudgmentList)
+	var active: Array = avatar.active_delayed_tricks.keys() if is_instance_valid(avatar) else []
+	for pending in g.get("judgements", []):
+		if pending is Dictionary:
+			active.append(str(pending.get("subType", "")).to_lower())
+			active.append(str(pending.get("name", "")).to_lower())
+		else:
+			active.append(str(pending).to_lower())
+	for data in JUDGMENTS.values():
+		var found := bool(g.get(data[2], false))
+		for alias in data[3]:
+			found = found or alias in active
+		if not found and data[2] == "has_dai_hong_thuy":
+			found = bool(g.get("has_lightning", false))
+		if not found:
+			continue
+		var rule: String = data[1]
+		if boss_enemy and data[2] == "has_cat_luong":
+			rule = "Chủ tướng địch giảm 1 lá rút."
+		elif boss_enemy and data[2] == "has_tram_ao":
+			rule = "Chủ tướng địch giảm 1 sát thương đòn kế tiếp."
+		var card := Card.new()
+		card.card_name = data[0]
+		%JudgmentList.add_child(_entry(data[0], rule, "", card.get_artwork_path()))
+	if %JudgmentList.get_child_count() == 0:
+		%JudgmentList.add_child(_text("Không có lá phán xét.", 21, MUTED))
 
-func _create_skill_card_ui(s_name: String, s_desc: String, s_type: String) -> Control:
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 6)
-	section.mouse_filter = MOUSE_FILTER_PASS
-	var heading := HBoxContainer.new()
-	section.add_child(heading)
-	var title := Label.new()
-	title.text = s_name
-	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 23)
-	title.add_theme_color_override("font_color", Color("#ffdf91"))
-	heading.add_child(title)
-	if not s_type.is_empty():
-		var kind := Label.new()
-		kind.text = s_type
-		kind.add_theme_font_size_override("font_size", 15)
-		kind.add_theme_color_override("font_color", Color("#b8d9e9"))
-		heading.add_child(kind)
-	var description := Label.new()
-	description.text = s_desc
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.add_theme_font_size_override("font_size", 21)
-	description.add_theme_constant_override("line_spacing", 5)
-	description.add_theme_color_override("font_color", Color("#f0ede5"))
-	section.add_child(description)
-	section.add_child(HSeparator.new())
-	return section
-
-func _populate_equipments(g: Dictionary) -> void:
-	var w = str(g.get("equipped_weapon", ""))
-	var a = str(g.get("equipped_armor", ""))
-	var om = str(g.get("equipped_off_horse", ""))
-	var dm = str(g.get("equipped_def_horse", ""))
-	var tr = str(g.get("equipped_treasure", ""))
-
-	# Also check avatar_node if fields in g are empty
-	var avatar = g.get("avatar_node", null)
-	if is_instance_valid(avatar) and avatar.get("equipped_items") is Dictionary:
-		var items: Dictionary = avatar.equipped_items
-		if w.is_empty(): w = str(items.get("weapon", ""))
-		if a.is_empty(): a = str(items.get("armor", ""))
-		if om.is_empty(): om = str(items.get("off_horse", items.get("offensive_mount", "")))
-		if dm.is_empty(): dm = str(items.get("def_horse", items.get("defensive_mount", "")))
-		if tr.is_empty(): tr = str(items.get("treasure", ""))
-
-	_format_slot(eq_weapon_label, "🗡️", "Vũ Khí", w, "#FFD54F")
-	_format_slot(eq_armor_label, "🛡️", "Phòng Cụ", a, "#4FC3F7")
-	_format_slot(eq_off_horse_label, "🐎", "Chiến Mã (Công -1)", om, "#FF8A65")
-	_format_slot(eq_def_horse_label, "🐘", "Chiến Mã (Thủ +1)", dm, "#81C784")
-	_format_slot(eq_treasure_label, "👑", "Thần Khí", tr, "#BA68C8")
-
-func _format_slot(label: RichTextLabel, icon: String, slot_title: String, item_str: String, accent_hex: String) -> void:
-	if not is_instance_valid(label):
-		return
-	var clean: String = item_str.strip_edges()
-	if clean.is_empty() or clean == "(Chưa trang bị)":
-		label.text = "[color=#cad4dd]%s %s · Trống[/color]" % [icon, slot_title]
-		return
-
-	var parts = clean.split(" ", false, 1)
-	var suit_part: String = ""
-	var name_part: String = clean
-	if parts.size() >= 2:
-		var p0_lower = parts[0].to_lower()
-		if "đen" in p0_lower or "đỏ" in p0_lower or "trắng" in p0_lower or "vàng" in p0_lower or parts[0].begins_with("♠") or parts[0].begins_with("♥") or parts[0].begins_with("♦") or parts[0].begins_with("♣"):
-			suit_part = parts[0]
-			name_part = parts[1]
-
-	var formatted_name := ""
-	if suit_part != "":
-		suit_part = suit_part.replace("♠", "Đen ").replace("♥", "Đỏ ").replace("♦", "Trắng ").replace("♣", "Vàng ").strip_edges()
-		var s_lower = suit_part.to_lower()
-		var suit_col = "#FF5252" if ("đỏ" in s_lower or "red" in s_lower) else ("#FAFAFA" if ("trắng" in s_lower or "white" in s_lower) else ("#FFD54F" if ("vàng" in s_lower or "yellow" in s_lower) else "#B0BEC5"))
-		formatted_name = "[color=%s][b][%s][/b][/color] [color=%s][b]%s[/b][/color]" % [suit_col, suit_part, accent_hex, name_part]
-	else:
-		formatted_name = "[color=%s][b]%s[/b][/color]" % [accent_hex, name_part]
-
-	var desc = _get_equipment_description(name_part)
-	label.text = "[b][color=%s]%s %s:[/color][/b] %s\n[color=#90CAF9]↳ %s[/color]" % [accent_hex, icon, slot_title, formatted_name, desc]
-
-func _get_equipment_description(item_name: String) -> String:
-	match item_name:
-		"Kiếm Thuận Thiên": return "Tầm 2 • Trảm bỏ qua giáp mục tiêu."
-		"Song Cung Mường Nhạ": return "Tầm 2 • Trảm bị Đỡ, bỏ 2 lá để bỏ qua Đỡ (Trảm vẫn trúng)."
-		"Nỏ Thần Kim Quy": return "Tầm 1 • Không giới hạn số lá Trảm trong lượt."
-		"Trường Đao Nam Sơn": return "Tầm 3 • Khi Trảm bị Đỡ, không mất lượt dùng Trảm."
-		"Thương Ngâu Lãng Bạc": return "Tầm 4 • Trảm trúng hủy 1 lá trên tay hoặc trang bị."
-		"Súng Thần Công Hồ Triều": return "Tầm 5 • Mục tiêu không được dùng Đỡ nhỏ hơn 5."
-		"Thủy Kích Bạch Đằng": return "Tầm 4 • Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy."
-		"Liêm Đao Đống Đa": return "Tầm 2 • Lần đầu mỗi lượt gây sát thương, rút 1 lá."
-		"Đoản Đao Lam Sơn": return "Tầm 2 • Trảm trúng có thể hủy 2 lá bài thay vì gây sát thương."
-		"Giáp Đồng Sơn Vi": return "Vô hiệu hóa toàn bộ Trảm Thường."
-		"Giáp Tây Sơn": return "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng."
-		"Khiên Mây Bện": return "Khi cần Đỡ: phán xét bài Đỏ hoặc bài Trắng tự động Đỡ, bài Vàng hoặc bài Đen thất bại."
-		"Áo Bào Hoàng Tộc": return "Chặn tối đa 2 sát thương, sau đó bị hủy."
-		"Voi Chiến Đại Việt": return "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."
-		"Ngựa Trắng Thuần Nông": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1."
-		"Thuyền Bạch Đằng": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách."
-		"Trống Đồng Đông Sơn": return "Điểm Trống: Buộc mục tiêu bỏ 1 lá hoặc lộ bài."
-		"Hổ Phù Trần Triều": return "Cho 1 lá bài; nếu họ dùng trước lượt kế tiếp, bạn rút 1 lá."
-		_:
-			if "đao" in item_name.to_lower() or "kiếm" in item_name.to_lower():
-				return "Vũ khí cận chiến sắc bén, gia tăng uy lực đòn Trảm."
-			elif "giáp" in item_name.to_lower() or "khiên" in item_name.to_lower():
-				return "Bảo vệ danh tướng, triệt tiêu sát thương từ đòn đánh đối phương."
-			elif "ngựa" in item_name.to_lower() or "voi" in item_name.to_lower():
-				return "Chiến thú trợ trận, cải thiện khoảng cách chiến lược."
-			return "Bảo vật linh thiêng phù trợ tướng quân trong chiến trận."
-
-func _populate_judgments(g: Dictionary) -> void:
-	if not is_instance_valid(judgment_container):
-		return
-	for c in judgment_container.get_children():
-		c.queue_free()
-
-	var active_tricks: Array[String] = []
-	var avatar = g.get("avatar_node", null)
-	if is_instance_valid(avatar) and avatar.get("active_delayed_tricks") is Dictionary:
-		for k in avatar.active_delayed_tricks.keys():
-			var sk = str(k).to_lower().strip_edges()
-			if not sk in active_tricks:
-				active_tricks.append(sk)
-
-	if bool(g.get("has_dai_hong_thuy", false)) or bool(g.get("has_lightning", false)):
-		if not "dai_hong_thuy" in active_tricks: active_tricks.append("dai_hong_thuy")
-	if bool(g.get("has_cat_luong", false)):
-		if not "cat_luong" in active_tricks: active_tricks.append("cat_luong")
-	if bool(g.get("has_tram_ao", false)):
-		if not "tram_ao" in active_tricks: active_tricks.append("tram_ao")
-	if bool(g.get("has_bai_coc", false)):
-		if not "bai_coc" in active_tricks: active_tricks.append("bai_coc")
-
-	if g.has("judgements") and g["judgements"] is Array:
-		for j in g["judgements"]:
-			var j_sub = ""
-			var j_name = ""
-			if j is Dictionary:
-				j_sub = str(j.get("subType", "")).to_lower()
-				j_name = str(j.get("name", "")).to_lower()
-			elif j is String:
-				j_name = j.to_lower()
-			if "hong_thuy" in j_sub or "hong_thuy" in j_name or "dai_hong_thuy" in j_sub:
-				if not "dai_hong_thuy" in active_tricks: active_tricks.append("dai_hong_thuy")
-			elif "supply" in j_sub or "luong" in j_name or "cat_luong" in j_sub:
-				if not "cat_luong" in active_tricks: active_tricks.append("cat_luong")
-			elif "acedia" in j_sub or "tram_ao" in j_name:
-				if not "tram_ao" in active_tricks: active_tricks.append("tram_ao")
-			elif "bai_coc" in j_sub or "bai_coc" in j_name:
-				if not "bai_coc" in active_tricks: active_tricks.append("bai_coc")
-
-	if active_tricks.is_empty():
-		var empty_panel = PanelContainer.new()
-		var empty_style = StyleBoxFlat.new()
-		empty_style.bg_color = Color(0.045, 0.065, 0.11, 0.9)
-		empty_style.border_color = Color(0.4, 0.5, 0.6, 0.35)
-		empty_style.border_width_left = 1
-		empty_style.border_width_top = 1
-		empty_style.border_width_right = 1
-		empty_style.border_width_bottom = 1
-		empty_style.corner_radius_top_left = 6
-		empty_style.corner_radius_top_right = 6
-		empty_style.corner_radius_bottom_right = 6
-		empty_style.corner_radius_bottom_left = 6
-		empty_style.content_margin_left = 8
-		empty_style.content_margin_top = 4
-		empty_style.content_margin_right = 8
-		empty_style.content_margin_bottom = 4
-		empty_panel.add_theme_stylebox_override("panel", empty_style)
-
-		var empty_lbl = RichTextLabel.new()
-		empty_lbl.bbcode_enabled = true
-		empty_lbl.text = "Chưa có lá phán xét trên tướng này."
-		empty_lbl.fit_content = true
-		empty_lbl.scroll_active = false
-		empty_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		empty_lbl.add_theme_font_size_override("normal_font_size", 17)
-		empty_panel.add_child(empty_lbl)
-		judgment_container.add_child(empty_panel)
-		return
-
-	for key in active_tricks:
-		var card_ui = _create_judgment_card_ui(key)
-		if card_ui:
-			judgment_container.add_child(card_ui)
-
-func _create_judgment_card_ui(key: String) -> Control:
-	var desc = ""
-	var tag_title = ""
-	var tag_bg = Color(0.2, 0.2, 0.2, 0.95)
-	var tag_border = Color(0.7, 0.7, 0.7, 1.0)
-	var tag_text_col = Color(1.0, 1.0, 1.0)
-
-	match key:
-		"dai_hong_thuy":
-			tag_title = "🌊 ĐẠI HỒNG THỦY"
-			tag_bg = Color(0.08, 0.16, 0.32, 0.95)
-			tag_border = Color(0.25, 0.75, 1.0, 0.95)
-			tag_text_col = Color(0.65, 0.95, 1.0)
-			desc = "[b][color=#40C4FF]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu là bài [b][color=#FF5252]màu Đen hoặc màu Vàng[/color][/b] có điểm từ [b]1 đến 6[/b]: Lập tức chịu [b][color=#EF5350]3 sát thương Thủy[/color][/b]. Nếu không trúng: Chuyển lá bài này sang Vùng Phán Xét của người chơi kế tiếp theo chiều kim đồng hồ."
-		"cat_luong":
-			tag_title = "🌾 CẮT ĐƯỜNG LƯƠNG"
-			tag_bg = Color(0.28, 0.18, 0.05, 0.95)
-			tag_border = Color(1.0, 0.82, 0.25, 0.95)
-			tag_text_col = Color(1.0, 0.9, 0.4)
-			desc = "[b][color=#FFD54F]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI màu Vàng[/color][/b]: Danh tướng bị cắt đứt nguồn tiếp tế, [b][color=#EF5350]bỏ qua Giai đoạn Rút Bài[/color][/b] trong lượt này. (Nếu lật trúng bài màu Vàng: Thoát hiệu ứng và rút bài bình thường)."
-		"tram_ao":
-			tag_title = "🕸️ TRẦM ẢO SA BẪY"
-			tag_bg = Color(0.24, 0.08, 0.28, 0.95)
-			tag_border = Color(0.9, 0.45, 0.9, 0.95)
-			tag_text_col = Color(1.0, 0.7, 0.95)
-			desc = "[b][color=#CE93D8]Hiệu ứng:[/color][/b] Phán xét ở đầu lượt tướng này: Lật 1 lá từ xấp bài. Nếu kết quả [b][color=#FF5252]KHÔNG PHẢI màu Đỏ[/color][/b]: Danh tướng bị mê hoặc trầm luân, [b][color=#EF5350]bỏ qua Giai đoạn Ra Bài[/color][/b] trong lượt này. (Nếu lật trúng bài màu Đỏ: Thoát hiệu ứng và ra bài bình thường)."
-		"bai_coc":
-			tag_title = "🪵 BÃI CỌC BẠCH ĐẰNG"
-			tag_bg = Color(0.08, 0.24, 0.18, 0.95)
-			tag_border = Color(0.3, 0.85, 0.65, 0.95)
-			tag_text_col = Color(0.65, 1.0, 0.85)
-			desc = "[b][color=#69F0AE]Hiệu ứng:[/color][/b] Bẫy cọc sông hiểm địa: Mỗi khi danh tướng sử dụng [b][color=#FFB74D]Trảm[/color][/b] hoặc gắn/dùng [b][color=#81D4FA]Chiến Mã[/color][/b]: Phải lật 1 lá bài phán xét. Nếu ra bài [b][color=#FF5252]màu Vàng hoặc Đen[/color][/b]: Hành động bị hủy bỏ và chịu ngay [b][color=#EF5350]1 sát thương[/color][/b]. Nếu ra bài màu Đỏ hoặc Trắng: Hành động tiếp tục bình thường."
-		_:
-			tag_title = "⚖️ " + key.to_upper()
-			desc = "[color=#CFD8DC]Cẩm nang trì hoãn đang chờ phán xét tại lượt tướng này.[/color]"
-
-	var panel = PanelContainer.new()
-	var style = StyleBoxFlat.new()
-	style.bg_color = tag_bg
-	style.border_color = tag_border
-	style.border_width_left = 2
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_right = 6
-	style.corner_radius_bottom_left = 6
-	style.content_margin_left = 8
-	style.content_margin_top = 4
-	style.content_margin_right = 8
-	style.content_margin_bottom = 4
+func _entry(title: String, detail: String, kind: String = "", art_path: String = "") -> Control:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = MOUSE_FILTER_IGNORE
+	var style := _surface(Color("#132620"), Color("#344a3e"), 11, 8)
+	if not detail.is_empty():
+		style.border_width_left = 2
 	panel.add_theme_stylebox_override("panel", style)
-
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	panel.add_child(vbox)
-
-	var header_lbl = Label.new()
-	header_lbl.text = "⚠️ " + tag_title + " (ĐANG ĐẶT TRÊN TƯỚNG)"
-	header_lbl.add_theme_font_size_override("font_size", 17)
-	header_lbl.add_theme_color_override("font_color", tag_text_col)
-	vbox.add_child(header_lbl)
-
-	var desc_lbl = RichTextLabel.new()
-	desc_lbl.bbcode_enabled = true
-	desc_lbl.text = desc
-	desc_lbl.fit_content = true
-	desc_lbl.scroll_active = false
-	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	desc_lbl.add_theme_font_size_override("normal_font_size", 18)
-	vbox.add_child(desc_lbl)
-
+	var row := HBoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	if not art_path.is_empty() and ResourceLoader.exists(art_path):
+		var art := TextureRect.new()
+		art.texture = load(art_path)
+		art.custom_minimum_size = Vector2(48, 58)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.size_flags_vertical = SIZE_SHRINK_BEGIN
+		art.mouse_filter = MOUSE_FILTER_IGNORE
+		row.add_child(art)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = SIZE_EXPAND_FILL
+	text.mouse_filter = MOUSE_FILTER_IGNORE
+	text.add_theme_constant_override("separation", 4)
+	row.add_child(text)
+	var compact := size.y < 480
+	if not kind.is_empty():
+		text.add_child(_text(kind, 13 if compact else 19, JADE))
+	text.add_child(_text(title, 18 if compact else 26, GOLD if title != "Trống" else MUTED))
+	if not detail.is_empty():
+		text.add_child(_text(detail, 16 if compact else 23, PAPER))
 	return panel
+
+func _text(content: String, font_size: int, ink: Color) -> Label:
+	var label := Label.new()
+	label.text = content
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_constant_override("line_spacing", 3)
+	label.add_theme_color_override("font_color", ink)
+	return label
+
+func _surface(background: Color, border: Color, horizontal: int, vertical: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = horizontal
+	style.content_margin_right = horizontal
+	style.content_margin_top = vertical
+	style.content_margin_bottom = vertical
+	return style
+
+func _clear(container: Container) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()

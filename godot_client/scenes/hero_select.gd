@@ -2677,11 +2677,14 @@ func _on_exit_pressed() -> void:
 	if not is_draft_active or OS.has_feature("headless"):
 		_confirm_exit_draft()
 		return
+	_show_draft_exit_confirm_modal()
+
+func _show_draft_exit_confirm_modal() -> void:
 	if draft_exit_confirm_modal and is_instance_valid(draft_exit_confirm_modal):
 		draft_exit_confirm_modal.visible = true
 		return
 	draft_exit_confirm_modal = Control.new()
-	draft_exit_confirm_modal.set_anchors_preset(PRESET_FULL_RECT)
+	draft_exit_confirm_modal.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	draft_exit_confirm_modal.z_index = 400
 	draft_exit_confirm_modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(draft_exit_confirm_modal)
@@ -2691,12 +2694,10 @@ func _on_exit_pressed() -> void:
 	dim.color = Color(0.01, 0.02, 0.05, 0.80)
 	draft_exit_confirm_modal.add_child(dim)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(PRESET_FULL_RECT)
-	draft_exit_confirm_modal.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(430, 190)
+	var panel := Panel.new()
+	panel.name = "DraftExitPanel"
+	panel.set_anchors_preset(PRESET_TOP_LEFT)
+	panel.custom_minimum_size = Vector2.ZERO
 	var ps := StyleBoxFlat.new()
 	ps.bg_color = Color(0.06, 0.17, 0.12, 0.98)
 	ps.border_color = Color(0.95, 0.42, 0.42, 0.92)
@@ -2707,10 +2708,15 @@ func _on_exit_pressed() -> void:
 	ps.content_margin_top = 16
 	ps.content_margin_bottom = 16
 	panel.add_theme_stylebox_override("panel", ps)
-	center.add_child(panel)
+	draft_exit_confirm_modal.add_child(panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
+	vb.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	vb.offset_left = 20
+	vb.offset_right = -20
+	vb.offset_top = 16
+	vb.offset_bottom = -16
 	panel.add_child(vb)
 
 	var t := Label.new()
@@ -2721,6 +2727,7 @@ func _on_exit_pressed() -> void:
 
 	var d := Label.new()
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.size_flags_horizontal = SIZE_EXPAND_FILL
 	d.text = "Nếu thoát ngay bây giờ, quá trình chọn tướng của bạn sẽ bị hủy và quay lại Sảnh chính."
 	d.add_theme_font_size_override("font_size", 13)
 	d.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98, 1.0))
@@ -2728,12 +2735,13 @@ func _on_exit_pressed() -> void:
 
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_END
+	hb.size_flags_horizontal = SIZE_EXPAND_FILL
 	hb.add_theme_constant_override("separation", 10)
 	vb.add_child(hb)
 
 	var stay := Button.new()
 	stay.text = "Ở LẠI CHỌN TƯỚNG"
-	stay.custom_minimum_size = Vector2(160, 36)
+	stay.custom_minimum_size = Vector2(0, 44)
 	stay.pressed.connect(func():
 		if is_instance_valid(draft_exit_confirm_modal):
 			draft_exit_confirm_modal.visible = false
@@ -2742,10 +2750,30 @@ func _on_exit_pressed() -> void:
 
 	var leave := Button.new()
 	leave.text = "RỜI PHÒNG"
-	leave.custom_minimum_size = Vector2(120, 36)
+	leave.custom_minimum_size = Vector2(0, 44)
 	_style_cancel_small_btn(leave)
 	leave.pressed.connect(_confirm_exit_draft)
 	hb.add_child(leave)
+	for button in [stay, leave]:
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 12)
+	var fit_actions := func():
+		var compact := panel.size.x < 400.0
+		stay.custom_minimum_size.x = 0.0 if compact else 160.0
+		leave.custom_minimum_size.x = 0.0 if compact else 120.0
+		stay.size_flags_horizontal = SIZE_EXPAND_FILL if compact else SIZE_SHRINK_END
+		leave.size_flags_horizontal = SIZE_EXPAND_FILL if compact else SIZE_SHRINK_END
+	panel.resized.connect(fit_actions)
+	var fit_panel := func():
+		draft_exit_confirm_modal.set_size(get_viewport_rect().size)
+		draft_exit_confirm_modal.position = Vector2.ZERO
+		var panel_width := minf(430.0, maxf(0.0, get_viewport_rect().size.x - 32.0))
+		panel.size = Vector2(panel_width, 190.0)
+		panel.position = (get_viewport_rect().size - panel.size) * 0.5
+		fit_actions.call()
+	get_viewport().size_changed.connect(fit_panel)
+	fit_panel.call()
+
 
 func _confirm_exit_draft() -> void:
 	is_draft_active = false

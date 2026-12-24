@@ -659,6 +659,10 @@ var phong_duyen_can_choose: bool = false
 
 # Drum Reveal Modal (Trống Đồng Đông Sơn - Điểm Trống xem toàn bộ bài trên tay)
 var drum_reveal_modal: Control = null
+var drum_reveal_panel: PanelContainer = null
+var drum_reveal_scroll: ScrollContainer = null
+var drum_reveal_margin: MarginContainer = null
+var drum_reveal_vbox: VBoxContainer = null
 var drum_reveal_cards_box: HBoxContainer = null
 var drum_reveal_title_lbl: Label = null
 var drum_reveal_desc_lbl: Label = null
@@ -21779,6 +21783,7 @@ func _ensure_drum_reveal_modal() -> void:
 	dim.add_child(center)
 
 	var panel = PanelContainer.new()
+	drum_reveal_panel = panel
 	panel.custom_minimum_size = Vector2(840, 440)
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.1, 0.18, 0.98)
@@ -21798,6 +21803,7 @@ func _ensure_drum_reveal_modal() -> void:
 	center.add_child(panel)
 
 	var margin = MarginContainer.new()
+	drum_reveal_margin = margin
 	margin.add_theme_constant_override("margin_left", 24)
 	margin.add_theme_constant_override("margin_right", 24)
 	margin.add_theme_constant_override("margin_top", 18)
@@ -21805,6 +21811,7 @@ func _ensure_drum_reveal_modal() -> void:
 	panel.add_child(margin)
 
 	var vbox = VBoxContainer.new()
+	drum_reveal_vbox = vbox
 	vbox.add_theme_constant_override("separation", 12)
 	margin.add_child(vbox)
 
@@ -21823,7 +21830,8 @@ func _ensure_drum_reveal_modal() -> void:
 	vbox.add_child(drum_reveal_desc_lbl)
 
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 215)
+	drum_reveal_scroll = scroll
+	scroll.custom_minimum_size = Vector2(0, 215)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
@@ -21868,8 +21876,84 @@ func _ensure_drum_reveal_modal() -> void:
 			drum_reveal_modal.visible = false
 	)
 	btn_hbox.add_child(drum_reveal_close_btn)
+	_layout_drum_reveal_modal()
 
 	drum_reveal_modal.visible = false
+
+func _layout_drum_reveal_modal() -> void:
+	if not is_instance_valid(drum_reveal_panel):
+		return
+	var viewport := get_viewport_rect().size
+	var compact := viewport.x < 700.0 or viewport.y < 480.0
+	drum_reveal_panel.custom_minimum_size = Vector2(minf(840.0, maxf(280.0, viewport.x - 24.0)), minf(440.0, maxf(220.0, viewport.y - 24.0)))
+	drum_reveal_margin.add_theme_constant_override("margin_left", 12 if compact else 24)
+	drum_reveal_margin.add_theme_constant_override("margin_right", 12 if compact else 24)
+	drum_reveal_margin.add_theme_constant_override("margin_top", 10 if compact else 18)
+	drum_reveal_margin.add_theme_constant_override("margin_bottom", 10 if compact else 18)
+	drum_reveal_vbox.add_theme_constant_override("separation", 6 if compact else 12)
+	drum_reveal_scroll.custom_minimum_size = Vector2(0, clampf(viewport.y * 0.38, 84.0, 215.0))
+	drum_reveal_title_lbl.add_theme_font_size_override("font_size", 15 if compact else 20)
+	drum_reveal_close_btn.custom_minimum_size = Vector2(minf(240.0, viewport.x - 56.0), 42.0)
+
+
+func _fit_centered_battle_popup(panel: Control, base_size: Vector2) -> void:
+	if not is_instance_valid(panel):
+		return
+	var viewport := get_viewport_rect().size
+	panel.custom_minimum_size = Vector2(
+		minf(base_size.x, maxf(280.0, viewport.x - 24.0)),
+		minf(base_size.y, maxf(220.0, viewport.y - 24.0))
+	)
+
+
+func _first_popup_panel(popup: Control) -> Control:
+	if not is_instance_valid(popup):
+		return null
+	var panels := popup.find_children("*", "PanelContainer", true, false)
+	return panels[0] as Control if not panels.is_empty() else null
+
+
+func _layout_phong_duyen_modal() -> void:
+	if not is_instance_valid(phong_duyen_panel):
+		return
+	var viewport := get_viewport_rect().size
+	var compact := viewport.x < 700.0 or viewport.y < 480.0
+	phong_duyen_panel.custom_minimum_size.x = minf(620.0, maxf(280.0, viewport.x - 24.0))
+	phong_duyen_panel.custom_minimum_size.y = minf(470.0, maxf(220.0, viewport.y - 24.0))
+	var content_margin := phong_duyen_panel.get_child(0) as MarginContainer
+	var content := content_margin.get_child(0) as VBoxContainer
+	var header := content.get_child(0) as HBoxContainer
+	if compact:
+		content_margin.add_theme_constant_override("margin_left", 12)
+		content_margin.add_theme_constant_override("margin_right", 12)
+		content_margin.add_theme_constant_override("margin_top", 8)
+		content_margin.add_theme_constant_override("margin_bottom", 8)
+		header.add_theme_constant_override("separation", 4)
+		phong_duyen_confirm_btn.custom_minimum_size.x = 0.0
+		phong_duyen_skip_btn.custom_minimum_size.x = 0.0
+		phong_duyen_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		phong_duyen_skip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := header.get_child(0) as Label
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size.x = 0.0
+		title.clip_text = true
+		title.add_theme_font_size_override("font_size", 14)
+		phong_duyen_confirm_btn.text = "CHỌN"
+		phong_duyen_skip_btn.text = "BỎ QUA"
+	else:
+		content_margin.add_theme_constant_override("margin_left", 20)
+		content_margin.add_theme_constant_override("margin_right", 20)
+		content_margin.add_theme_constant_override("margin_top", 12)
+		content_margin.add_theme_constant_override("margin_bottom", 14)
+		header.add_theme_constant_override("separation", 10)
+		var title := header.get_child(0) as Label
+		title.add_theme_font_size_override("font_size", 18)
+	var scroll := phong_duyen_cards_box.get_parent() as ScrollContainer
+	if is_instance_valid(scroll):
+		scroll.custom_minimum_size.y = clampf(viewport.y * 0.38, 84.0, 232.0)
+	phong_duyen_confirm_btn.custom_minimum_size.y = 44.0 if compact else 36.0
+	phong_duyen_skip_btn.custom_minimum_size.y = 44.0 if compact else 36.0
+
 
 func _show_drum_reveal_modal(target_seat: int, cards: Array, reveal_source: String = "🥁 ĐIỂM TRỐNG") -> void:
 	_ensure_drum_reveal_modal()
@@ -22732,6 +22816,16 @@ func _show_doi_do_modal() -> void:
 		doi_do_grid.add_child(item_box)
 
 	_update_doi_do_ui()
+	var panel := _first_popup_panel(doi_do_modal)
+	_fit_centered_battle_popup(panel, Vector2(820, 360))
+	var scrolls := doi_do_modal.find_children("*", "ScrollContainer", true, false)
+	if not scrolls.is_empty():
+		(scrolls[0] as ScrollContainer).custom_minimum_size.x = 0.0
+	for button in [doi_do_confirm_btn, doi_do_decline_btn, doi_do_cancel_btn]:
+		button.custom_minimum_size.x = 0.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_text = true
+		button.add_theme_font_size_override("font_size", 10)
 	doi_do_modal.visible = true
 
 func _toggle_doi_do_selection(s: int) -> void:
@@ -23283,6 +23377,7 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		muu_dinh_cancel_btn.visible = not is_network_mode
 	_update_muu_dinh_ui()
 	muu_dinh_modal.visible = true
+	_fit_centered_battle_popup(_first_popup_panel(muu_dinh_modal), Vector2(560, 470))
 
 func _select_muu_dinh_card(idx: int) -> void:
 	selected_muu_dinh_card_idx = idx
@@ -23920,6 +24015,7 @@ func _show_phong_duyen_modal(cards: Array, can_choose: bool, local_mode: bool, w
 		phong_duyen_status_lbl.text = "%s đang chọn các lá khác màu nhau từ %d lá đã lật..." % [actor_name, cards.size()]
 	_refresh_phong_duyen_selection_ui()
 	phong_duyen_modal.visible = true
+	_layout_phong_duyen_modal()
 
 func _on_phong_duyen_card_toggled(cid: String, color_key: String) -> void:
 	if not phong_duyen_modal or not phong_duyen_modal.visible or not phong_duyen_can_choose or phong_duyen_submission_pending:
