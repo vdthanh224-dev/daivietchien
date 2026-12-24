@@ -202,7 +202,7 @@ func _check_guild_directory() -> bool:
 	var shows_error := labels.any(func(label): return label.text == "Mất kết nối thử")
 	var can_retry := buttons.any(func(button): return button.text == "Tải lại danh sách")
 	home.queue_free()
-	await process_frame
 	root.get_node("AudioManager").stop_bgm()
+	await create_timer(0.3).timeout
 	return (within_screen and has_capacity and can_join and full and can_advance and has_back
 		and current_member_can_browse and current_member_cannot_join and shows_empty and shows_error and can_retry)
