@@ -2582,6 +2582,8 @@ func _process(delta: float) -> void:
 	if generals_data.has(current_waiting_seat):
 		current_waiting_timer -= delta
 		var sec_wait = max(0, int(ceil(current_waiting_timer)))
+		if card_pick_modal.visible and card_pick_effect_type == "AN_DAN":
+			card_pick_status_lbl.text = "%s · %ds" % ["Chuyển đến" if not selected_card_pick_option.is_empty() else "Chuyển từ", sec_wait]
 		if generals_data.has(current_waiting_seat) and generals_data[current_waiting_seat].has("avatar_node") and is_instance_valid(generals_data[current_waiting_seat]["avatar_node"]):
 			generals_data[current_waiting_seat]["avatar_node"].update_turn_timer(sec_wait)
 		if is_instance_valid(phong_duyen_modal) and phong_duyen_modal.visible and not phong_duyen_is_local and is_instance_valid(phong_duyen_timer_lbl):
@@ -9581,6 +9583,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	var server_waiting_timer = int(state.get("waitingTimer", 0))
 
 	current_server_phase = server_phase
+	if server_phase != "AWAIT_NULLIFY":
+		var waiting_judgement := get_node_or_null("JudgementRevealRoot")
+		if waiting_judgement and waiting_judgement.has_meta("judgement_waiting_card_id"):
+			waiting_judgement.queue_free()
 	if not target_skill.is_empty() and (server_phase != "PLAY" or int(state.get("turnSeat", 0)) != my_seat):
 		_clear_all_skill_targeting()
 	if not pending_target_scroll.is_empty():
@@ -10525,6 +10531,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if not (root_c is Dictionary):
 			root_c = {}
 		var root_name = root_c.get("name", "Mưu kế")
+		var continuation: Dictionary = chain.get("continuation", {}) if chain.get("continuation", {}) is Dictionary else {}
+		if continuation.get("type", "") == "TURN_JUDGEMENT":
+			_show_judgement_waiting(root_c)
 		var is_canceled = bool(chain.get("isCanceled", false))
 		var root_caster_seat = int(chain.get("casterSeat", 0))
 		var root_target_seat = int(chain.get("targetSeat", 0))
@@ -11428,11 +11437,16 @@ func _test_action_clock() -> bool:
 	checks.reduced_motion = victim.near_death_tween == null and victim.near_death_halo.visible
 	victim.set_near_death(false)
 	_on_network_action_received({"type":"SUPPLY_SHORTAGE_TRIGGERED", "targetSeat":2, "actionSeq":977})
-	var judgement := get_node("JudgementRevealRoot/JudgementCenter")
-	checks.judge_event = judgement.find_children("*", "Label", true, false).any(func(l): return "Bỏ qua bước rút bài" in l.text) and judgement.find_children("*", "CardUI", true, false).is_empty()
+	var root_card := {"id":"D80_TH_S9_CatDuongLuong", "name":"Cắt Đường Lương", "suit":"Club", "rank":8, "subType":20}
+	NetworkClient.campaign_mode = false
+	latest_server_state.clear()
+	_show_judgement_waiting(root_card)
+	var judgement := get_node("JudgementRevealRoot/JudgementBanner/JudgementCenter")
+	checks.judge_waiting = judgement.get_node("JudgementRevealedCard").get_child_count() == 1 and judgement.find_children("*", "Label", true, false).any(func(l): return "Không phải bài Vàng" in l.text)
 	_show_judgement_result(true, "Bãi Cọc Bạch Đằng", {"id":"D80_TH_S9_BaiCocBachDang", "name":"Bãi Cọc Bạch Đằng", "suit":"Trắng", "rank":4})
-	judgement = get_node("JudgementRevealRoot/JudgementCenter")
-	var face := judgement.find_children("*", "CardUI", true, false)[0] as CardUI
+	judgement = get_node("JudgementRevealRoot/JudgementBanner/JudgementCenter")
+	var revealed_column := judgement.get_node("JudgementRevealedCard") as VBoxContainer
+	var face := revealed_column.get_child(1) as CardUI
 	checks.judge_card = face.card_data.get_suit_name() == "Trắng" and face.card_data.rank == 4 and judgement.find_children("*", "Label", true, false).any(func(l): return "Tiếp tục hành động" in l.text)
 	AudioManager.reduced_motion = motion_before
 	if false in checks.values():
@@ -11642,6 +11656,17 @@ func _test_table_card_choices() -> bool:
 	var bow := card_pick_equipment_hbox.get_child(0) as CardUI
 	bow.click_button.pressed.emit()
 	checks.equipment = bow.is_selected and selected_card_pick_option.token == "EQUIPMENT:bow" and card_pick_confirm_btn.text == "Cướp Nỏ Thần Kim Quy"
+	_show_card_pick_modal(false, 2, {"options": [weapon]})
+	var an_dan := {"effectType":"AN_DAN", "options":[
+		{"token":"AN_DAN|2|trap_a|3", "card":{"id":"trap_a","name":"Bãi Cọc Bạch Đằng","suit":"Spade","rank":7}, "label":"Chuyển đến Ghế 3"},
+		{"token":"AN_DAN|2|trap_a|4", "card":{"id":"trap_a","name":"Bãi Cọc Bạch Đằng","suit":"Spade","rank":7}, "label":"Chuyển đến Ghế 4"},
+		{"token":"AN_DAN|3|trap_b|1", "card":{"id":"trap_b","name":"Cắt Đường Lương","suit":"Club","rank":3}, "label":"Chuyển đến Ghế 1"}
+	]}
+	_show_card_pick_modal(false, my_seat, an_dan)
+	var source_card := (card_pick_options_hbox.get_child(0) as VBoxContainer).get_child(1) as CardUI
+	var destination_card := (card_pick_equipment_hbox.get_child(1) as VBoxContainer).get_child(1) as CardUI
+	destination_card.click_button.pressed.emit()
+	checks.an_dan_transfer = source_card.click_button.disabled == false and destination_card.is_selected and selected_card_pick_option.token == "AN_DAN|2|trap_a|4" and card_pick_confirm_btn.visible and card_pick_cancel_btn.visible
 	_show_card_pick_modal(false, 2, {"options": [weapon]})
 	_show_card_pick_modal(false, 2, {"options": [hidden]})
 	await get_tree().process_frame
@@ -19503,55 +19528,51 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 	if not AudioManager.reduced_motion:
 		_create_judgement_visual_effect(root, judgement_name, is_success, effect_rank)
 
-	# 1. Hộp trung tâm chứa Title, CardUI, và Stamp kết quả
-	var center = VBoxContainer.new()
+	var compact := size.x < 700 or size.y < 500
+	var card_size := Vector2(64, 86) if compact else Vector2(104, 144)
+	var banner := PanelContainer.new()
+	banner.name = "JudgementBanner"
+	banner.set_anchors_preset(PRESET_FULL_RECT)
+	banner.anchor_bottom = 0.48
+	banner.offset_bottom = 0
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var banner_style := StyleBoxFlat.new()
+	banner_style.bg_color = Color(0.015, 0.02, 0.035, 0.78)
+	banner.add_theme_stylebox_override("panel", banner_style)
+	root.add_child(banner)
+
+	var center := HBoxContainer.new()
 	center.name = "JudgementCenter"
+	center.set_anchors_preset(PRESET_FULL_RECT)
+	center.add_theme_constant_override("separation", 14 if compact else 28)
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.set_anchors_preset(PRESET_CENTER)
-	center.offset_left = -110
-	center.offset_top = -160
-	center.offset_right = 110
-	center.offset_bottom = 160
-	center.pivot_offset = Vector2(110, 160)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.modulate.a = 0.0
 	center.scale = Vector2(0.3, 0.3)
-	center.rotation = -0.15
-	root.add_child(center)
+	center.pivot_offset = Vector2(size.x / 2.0, size.y * 0.24)
+	banner.add_child(center)
 
-	# Tiêu đề phán xét
-	var j_title = judgement_name if not judgement_name.is_empty() else "PHÁN XÉT"
-	var title_lbl = Label.new()
-	title_lbl.text = "Phán xét · %s" % judgement_name if not judgement_name.is_empty() else "Phán xét"
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 15)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3, 1.0))
-	title_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.95))
-	title_lbl.add_theme_constant_override("outline_size", 5)
-	center.add_child(title_lbl)
+	var j_title := judgement_name if not judgement_name.is_empty() else "PHÁN XÉT"
+	var source_info := _get_showcase_card_info(j_title)
+	var source_column := _make_judgement_card_column("LÁ ĐANG XÉT", source_info, card_size)
+	center.add_child(source_column)
 
-	# Lá bài bay ra (CardUI)
-	var card_container = Control.new()
-	card_container.custom_minimum_size = Vector2(140, 174)
-	card_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(card_container)
-
-	if not judge_card.is_empty():
-		var card_ui: CardUI = CardUIScene.instantiate()
-		_make_card_display_only(card_ui)
-		card_container.add_child(card_ui)
-		card_ui.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	var revealed_info := judge_card.duplicate(true)
+	if not revealed_info.is_empty():
 		var color := _get_card_color(str(judge_card.get("suit", "")).strip_edges())
 		var suit: String = {"RED": "Heart", "WHITE": "Diamond", "YELLOW": "Club", "BLACK": "Spade"}.get(color, "")
 		var id := str(judge_card.get("id", "judge_card"))
 		var info: Dictionary = CardDatabase.get_card_info(id) if id.begins_with("D80_") or id.begins_with("D150_") else {}
-		card_ui.setup_card_data(id, str(info.get("name", judge_card.get("name", "Bài phán xét"))),
-				judge_card.get("rank", info.get("rank", 0)), suit if not suit.is_empty() else str(info.get("suit", "")),
-				int(info.get("category", 0)), str(info.get("desc", j_title)), int(info.get("subType", -1)), true)
-		if not judge_card.has("rank") and info.is_empty():
-			card_ui.suit_rank_lbl.text = card_ui.card_data.get_suit_name()
-	else:
-		card_container.custom_minimum_size.y = 0
+		revealed_info["id"] = id
+		revealed_info["name"] = str(info.get("name", judge_card.get("name", "Bài phán xét")))
+		revealed_info["rank"] = judge_card.get("rank", info.get("rank", 0))
+		revealed_info["suit"] = suit if not suit.is_empty() else str(info.get("suit", ""))
+		revealed_info["category"] = int(info.get("category", 0))
+		revealed_info["desc"] = str(info.get("desc", j_title))
+		revealed_info["subType"] = int(info.get("subType", -1))
+	var revealed_column := _make_judgement_card_column("LÁ VỪA LẬT", revealed_info, card_size)
+	revealed_column.name = "JudgementRevealedCard"
+	center.add_child(revealed_column)
 
 	# The event already contains the outcome, including skill overrides and reconnects.
 	var stamp_is_green := is_success
@@ -19573,7 +19594,21 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 		_:
 			stamp_text = "✓ Thành công" if is_success else "✗ Thất bại"
 
-	# 3. Panel Con Dấu (Stamp) dập lên mặt lá bài
+	# 3. Kết quả nằm cạnh lá bài vừa lật như trong dải phán xét của video.
+	var result_column := VBoxContainer.new()
+	result_column.name = "JudgementResult"
+	result_column.custom_minimum_size.x = 148 if compact else 240
+	result_column.add_theme_constant_override("separation", 8)
+	result_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(result_column)
+	var title_lbl := Label.new()
+	title_lbl.text = "KẾT QUẢ PHÁN XÉT"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 12 if compact else 16)
+	title_lbl.add_theme_color_override("font_color", Color(0.9, 0.88, 0.78))
+	result_column.add_child(title_lbl)
+
+	# Con dấu kết quả giữ màu sắc để phân biệt thành công và thất bại.
 	var stamp_panel = PanelContainer.new()
 	stamp_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stamp_style = StyleBoxFlat.new()
@@ -19588,22 +19623,31 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 	stamp_style.corner_radius_bottom_left = 8
 	stamp_style.corner_radius_bottom_right = 8
 	stamp_panel.add_theme_stylebox_override("panel", stamp_style)
-	stamp_panel.custom_minimum_size = Vector2(220, 32)
+	stamp_panel.custom_minimum_size = Vector2(148, 32) if compact else Vector2(240, 38)
 	stamp_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stamp_panel.pivot_offset = stamp_panel.custom_minimum_size / 2
 	stamp_panel.modulate.a = 0.0
 	stamp_panel.scale = Vector2(1.15, 1.15)
-	center.add_child(stamp_panel)
+	result_column.add_child(stamp_panel)
 
 	var stamp_lbl = Label.new()
 	stamp_lbl.text = stamp_text
 	stamp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stamp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stamp_lbl.add_theme_font_size_override("font_size", 13)
+	stamp_lbl.add_theme_font_size_override("font_size", 11 if compact else 14)
 	stamp_lbl.add_theme_color_override("font_color", Color(0.96, 0.96, 0.94))
 	stamp_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	stamp_lbl.add_theme_constant_override("outline_size", 4)
 	stamp_panel.add_child(stamp_lbl)
+
+	var rule_lbl := Label.new()
+	rule_lbl.name = "JudgementRule"
+	rule_lbl.text = _judgement_rule_text(judgement_name)
+	rule_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rule_lbl.add_theme_font_size_override("font_size", 10 if compact else 13)
+	rule_lbl.add_theme_color_override("font_color", Color(0.87, 0.88, 0.9))
+	result_column.add_child(rule_lbl)
 
 	# 4. Âm thanh hiệu ứng
 	if stamp_is_green:
@@ -19619,7 +19663,6 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 	var tw = create_tween()
 	if AudioManager.reduced_motion:
 		center.scale = Vector2.ONE
-		center.rotation = 0
 		center.modulate.a = 1
 		stamp_panel.scale = Vector2.ONE
 		stamp_panel.modulate.a = 1
@@ -19628,7 +19671,6 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 		return tw
 	tw.tween_property(center, "modulate:a", 1.0, 0.18)
 	tw.parallel().tween_property(center, "scale", Vector2(1.12, 1.12), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(center, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(center, "scale", Vector2(1.0, 1.0), 0.08)
 
 	tw.tween_property(stamp_panel, "modulate:a", 1.0, 0.12)
@@ -19639,6 +19681,95 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 	tw.tween_property(root, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(root.queue_free)
 	return tw
+
+func _show_judgement_waiting(judgement_card: Dictionary) -> void:
+	var old := get_node_or_null("JudgementRevealRoot")
+	if old and old.has_meta("judgement_waiting_card_id") and str(old.get_meta("judgement_waiting_card_id")) == str(judgement_card.get("id", "")):
+		return
+	if old:
+		remove_child(old)
+		old.queue_free()
+	var root := Control.new()
+	root.name = "JudgementRevealRoot"
+	root.set_anchors_preset(PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.z_as_relative = false
+	root.z_index = 330
+	root.set_meta("judgement_waiting_card_id", str(judgement_card.get("id", "")))
+	add_child(root)
+	var compact := size.x < 700 or size.y < 500
+	var card_size := Vector2(64, 86) if compact else Vector2(104, 144)
+	var banner := PanelContainer.new()
+	banner.name = "JudgementBanner"
+	banner.set_anchors_preset(PRESET_FULL_RECT)
+	banner.anchor_bottom = 0.48
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.02, 0.035, 0.78)
+	banner.add_theme_stylebox_override("panel", style)
+	root.add_child(banner)
+	var center := HBoxContainer.new()
+	center.name = "JudgementCenter"
+	center.set_anchors_preset(PRESET_FULL_RECT)
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_theme_constant_override("separation", 14 if compact else 28)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(center)
+	center.add_child(_make_judgement_card_column("LÁ ĐANG XÉT", judgement_card, card_size))
+	var empty_result := VBoxContainer.new()
+	empty_result.name = "JudgementRevealedCard"
+	empty_result.alignment = BoxContainer.ALIGNMENT_CENTER
+	empty_result.custom_minimum_size = Vector2(card_size.x, card_size.y + 18)
+	var result_label := Label.new()
+	result_label.text = "CHỜ DIỆU KẾ"
+	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_label.add_theme_font_size_override("font_size", 10 if compact else 13)
+	result_label.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
+	empty_result.add_child(result_label)
+	center.add_child(empty_result)
+	var rule_column := VBoxContainer.new()
+	rule_column.name = "JudgementResult"
+	rule_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	rule_column.custom_minimum_size.x = 148 if compact else 240
+	var rule := Label.new()
+	rule.name = "JudgementRule"
+	rule.text = _judgement_rule_text(str(judgement_card.get("name", "")))
+	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rule.add_theme_font_size_override("font_size", 10 if compact else 13)
+	rule.add_theme_color_override("font_color", Color(0.87, 0.88, 0.9))
+	rule_column.add_child(rule)
+	center.add_child(rule_column)
+
+func _make_judgement_card_column(label_text: String, card_info: Dictionary, card_size: Vector2) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	var heading := Label.new()
+	heading.text = label_text
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 10 if card_size.x < 80 else 13)
+	heading.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3))
+	column.add_child(heading)
+	if card_info.is_empty():
+		return column
+	var card_ui: CardUI = CardUIScene.instantiate()
+	card_ui.custom_minimum_size = card_size
+	_make_card_display_only(card_ui)
+	card_ui.setup_card_data(str(card_info.get("id", "judge_card")), str(card_info.get("name", "Bài phán xét")),
+		card_info.get("rank", 0), str(card_info.get("suit", "Spade")), int(card_info.get("category", 0)),
+		str(card_info.get("desc", "")), int(card_info.get("subType", -1)), true)
+	column.add_child(card_ui)
+	return column
+
+func _judgement_rule_text(judgement_name: String) -> String:
+	match judgement_name:
+		"Bãi Cọc Bạch Đằng": return "Đỏ hoặc Trắng: tiếp tục · Vàng hoặc Đen: hủy và mất 1 Máu"
+		"Khiên Mây Bện": return "Đỏ hoặc Trắng: tự động Đỡ · Vàng hoặc Đen: thất bại"
+		"Đại Hồng Thủy": return "Bài Đen từ 1 đến 6 gây 3 sát thương Thủy"
+		"Cắt Đường Lương": return "Không phải bài Vàng: bỏ qua bước rút bài"
+		"Trầm Ảo Sa Bẫy": return "Không phải bài Đỏ: bỏ qua bước ra bài"
+		_: return ""
 
 func _show_general_info_modal(seat_num: int) -> void:
 	if seat_num == 4 and not boss_id.is_empty():
@@ -20624,9 +20755,8 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 		card_pick_confirm_btn.text = "🌾 BỎ VÀ HỒI 1 MÁU"
 		card_pick_desc.text = "💡 Chọn 1 Trang bị bất kỳ của bạn để bỏ."
 	elif effect_type == "AN_DAN":
-		card_pick_title.text = "🏘️ AN DÂN: DI CHUYỂN CẨM NANG"
-		card_pick_confirm_btn.text = "🏘️ XÁC NHẬN DI CHUYỂN"
-		card_pick_desc.text = "💡 Chọn một phương án chuyển Cẩm Nang Trì Hoãn sang người khác."
+		_show_an_dan_transfer(selection_data.get("options", []))
+		return
 	elif effect_type == "DAN_CAU_STEAL":
 		card_pick_title.text = "🌉 DẪN CẦU: CHỌN LÁ BỊ CƯỚP TỪ %s" % tgt["name"].to_upper()
 		card_pick_confirm_btn.text = "🌉 XÁC NHẬN CƯỚP"
@@ -20815,6 +20945,95 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 	card_pick_status_lbl.text = "Chưa chọn"
 	card_pick_confirm_btn.disabled = true
 	card_pick_modal.visible = true
+
+
+func _show_an_dan_transfer(options: Array) -> void:
+	card_pick_title.text = "An Dân"
+	card_pick_desc.text = "Chọn lá Cẩm Nang Trì Hoãn cần chuyển"
+	card_pick_confirm_btn.text = "Xác nhận"
+	card_pick_confirm_btn.disabled = true
+	card_pick_cancel_btn.text = "Hủy"
+	card_pick_cancel_btn.show()
+	card_pick_submission_pending = false
+	reaction_submission_pending = false
+	var sources := {}
+	for option in options:
+		var token := str(option.get("token", ""))
+		var parts := token.split("|")
+		if parts.size() != 4 or parts[0] != "AN_DAN" or not option.get("card") is Dictionary:
+			continue
+		var key := token.get_slice("|", 1) + "|" + parts[2]
+		if not sources.has(key):
+			sources[key] = []
+		sources[key].append(option)
+	for group: Array in sources.values():
+		var first: Dictionary = group[0]
+		var source_seat := int(str(first.token).get_slice("|", 1))
+		var column := _add_an_dan_card(card_pick_options_hbox, source_seat, first.card)
+		var card := column.get_child(1) as CardUI
+		card.card_clicked.connect(_select_an_dan_source.bind(group))
+	var first_column := card_pick_options_hbox.get_child(0) as VBoxContainer
+	if first_column:
+		var first_card := first_column.get_child(1) as CardUI
+		# Open with an active source so both rows have a stable layout.
+		_select_an_dan_source(first_card, sources.values()[0], true)
+	else:
+		card_pick_status_lbl.text = "Không còn lá nào có thể chuyển"
+		_layout_card_pick_rows()
+	card_pick_modal.show()
+	current_waiting_timer = maxf(current_waiting_timer, 0.0)
+	card_pick_status_lbl.text = "Chuyển đến · %ds" % int(ceil(current_waiting_timer))
+
+func _add_an_dan_card(row: HBoxContainer, seat: int, info: Dictionary) -> VBoxContainer:
+	var card_size := Vector2(66, 88) if size.y < 500 else Vector2(96, 130)
+	var general_name := str(generals_data.get(seat, {}).get("name", "Ghế %d" % seat))
+	var column := _make_judgement_card_column(general_name, info, card_size)
+	var caption := column.get_child(0) as Label
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.tooltip_text = general_name
+	var card := column.get_child(1) as CardUI
+	card.lift_on_interaction = false
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	(card.get_node("ClickButton") as Button).disabled = false
+	card.tooltip_text = "%s · %s" % [general_name, str(info.get("name", ""))]
+	row.add_child(column)
+	return column
+
+func _select_an_dan_source(card: CardUI, group: Array, opening := false) -> void:
+	if card_pick_submission_pending:
+		return
+	if not opening:
+		AudioManager.play_card_select()
+	for column in card_pick_options_hbox.get_children():
+		column.get_child(1).set_selected(column.get_child(1) == card)
+	for column in card_pick_equipment_hbox.get_children():
+		card_pick_equipment_hbox.remove_child(column)
+		column.queue_free()
+	selected_card_pick_option.clear()
+	card_pick_confirm_btn.disabled = true
+	card_pick_status_lbl.text = "Chuyển đến"
+	for option: Dictionary in group:
+		var destination_seat := int(str(option.token).get_slice("|", 3))
+		var column := _add_an_dan_card(card_pick_equipment_hbox, destination_seat, option.card)
+		var destination_card := column.get_child(1) as CardUI
+		destination_card.modulate.a = 0.6
+		destination_card.card_clicked.connect(_select_an_dan_destination.bind(option))
+	var source_scroll := card_pick_hand_scroll.scroll_horizontal
+	_layout_card_pick_rows()
+	card_pick_hand_scroll.scroll_horizontal = source_scroll
+	card_pick_status_lbl.text = "Chuyển đến · %ds" % int(ceil(current_waiting_timer))
+
+func _select_an_dan_destination(card: CardUI, option: Dictionary) -> void:
+	if card_pick_submission_pending:
+		return
+	for column in card_pick_equipment_hbox.get_children():
+		var candidate := column.get_child(1) as CardUI
+		candidate.set_selected(candidate == card)
+		candidate.modulate.a = 1.0 if candidate == card else 0.6
+	AudioManager.play_card_select()
+	selected_card_pick_option = {"type": "judgement", "token": option.token}
+	card_pick_status_lbl.text = str(option.get("label", "Chuyển đến"))
+	card_pick_confirm_btn.disabled = false
 
 func _find_general_equipment_card(general: Dictionary, item_name: String) -> Dictionary:
 	if general.has("equipment_cards") and general["equipment_cards"] is Array:
@@ -21316,6 +21535,8 @@ func _hide_card_pick_modal() -> void:
 		reaction_submission_version = last_server_version
 		if card_pick_effect_type == "UU_THIEP":
 			NetworkClient.send_respond_action(false)
+		elif card_pick_effect_type == "AN_DAN":
+			NetworkClient.send_respond_action(false, "")
 	elif not is_network_mode and card_pick_effect_type == "UU_THIEP":
 		_add_log("🐎 [ƯU THIẾP] Bạn đã bỏ qua kích hoạt Ưu Thiếp.")
 		_reset_player_turn_timer()

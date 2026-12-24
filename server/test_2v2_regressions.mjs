@@ -1792,6 +1792,20 @@ for (const [subType, name] of [
   assert.equal(resAnDanStart.success, true);
   assert.equal(stateAnDan.phase, "AWAIT_TARGET_CARD");
   assert.equal(stateAnDan.targetCardSelection.effectType, "AN_DAN");
+  assert.equal(stateAnDan.turnStart.skipDraw, false);
+  assert.ok(handleRespondAction(stateAnDan, 2, false, null).error);
+  assert.equal(stateAnDan.phase, "AWAIT_TARGET_CARD");
+
+  for (const legacySkipDraw of [false, true]) {
+    const canceled = structuredClone(stateAnDan);
+    const handBefore = canceled.players[0].hand.length;
+    canceled.turnStart.skipDraw = legacySkipDraw;
+    assert.equal(handleRespondAction(canceled, 1, false, null).success, true);
+    assert.equal(canceled.phase, "PLAY");
+    assert.equal(canceled.targetCardSelection, null);
+    assert.equal(canceled.players[0].hand.length, handBefore + 2);
+    assert.deepEqual(canceled.players[3].judgements, [trapCard, supplyCard]);
+  }
 
   const options = stateAnDan.targetCardSelection.options;
   // Option chuyển Bãi Cọc sang Ngô Quyền (seat 2) PHẢI KHÔNG CÓ
@@ -1812,6 +1826,7 @@ for (const [subType, name] of [
   assert.equal(resGood.success, true);
   assert.equal(stateAnDan.players[2].judgements.some((j) => j.id === "TRAP_SEAT4"), true);
   assert.equal(stateAnDan.phase, "AWAIT_AN_DAN_DUEL");
+  assert.equal(stateAnDan.turnStart.skipDraw, true);
 }
 
 {

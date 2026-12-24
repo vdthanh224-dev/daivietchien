@@ -4491,6 +4491,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
   }
 
   if (selection.effectType === "AN_DAN") {
+    if (state.turnStart?.seat !== chooserSeat) return { error: "An Dân không còn hiệu lực" };
     const option = selection.options?.find((candidate) => candidate.token === token);
     const [, rawSourceSeat, cardId, rawDestinationSeat] = String(token || "").split("|");
     const source = state.players.find((player) => player.seat === Number(rawSourceSeat));
@@ -4502,6 +4503,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
         || (heroHasSkill(destination, "THIEN_CAM") && destination.hp <= 1)) {
       return { error: "Lựa chọn An Dân không còn hợp lệ" };
     }
+    state.turnStart.skipDraw = true;
     const movedCard = source.judgements.splice(cardIndex, 1)[0];
     destination.judgements = destination.judgements || [];
     destination.judgements.push(movedCard);
@@ -6681,10 +6683,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (!state.turnStart || state.turnStart.seat !== respondentSeat || !heroHasSkill(respondent, "AN_DAN")) {
       return { error: "An Dân không còn hiệu lực" };
     }
-    if (accepted) {
-      state.turnStart.skipDraw = true;
-      return startAnDanSelection(state, respondent);
-    }
+    state.turnStart.anDanResolved = true;
+    if (accepted) return startAnDanSelection(state, respondent);
     recordAction(state, { type: "AN_DAN_DECLINED", casterSeat: respondentSeat, skillActivations: [{ name: "An Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} không kích hoạt [An Dân].` });
     return continueTurnStart(state);
   }
@@ -8130,6 +8130,15 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   if (state.phase === "AWAIT_TARGET_CARD") {
     if (!accepted && state.targetCardSelection?.effectType === "HICH_TUONG") return completeTargetCardSelection(state, respondentSeat, "HICH_DONE");
     if (!accepted) {
+      if (state.targetCardSelection?.effectType === "AN_DAN") {
+        if (state.targetCardSelection.chooserSeat !== respondentSeat || state.turnStart?.seat !== respondentSeat) {
+          return { error: "An Dân không còn hiệu lực" };
+        }
+        // Older pending selections already set skipDraw when opening the picker.
+        state.turnStart.skipDraw = false;
+        resetTargetCardSelection(state);
+        return continueTurnStart(state);
+      }
       if (state.targetCardSelection?.effectType === "UU_THIEP") {
         const chooser = state.players.find((p) => p.seat === respondentSeat);
         const uuThiepSlash = state.targetCardSelection.uuThiepSlash || null;
