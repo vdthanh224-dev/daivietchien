@@ -4,6 +4,7 @@ extends Control
 signal player_profile_requested(player_data: Dictionary)
 
 var channel: String = "lobby"
+var compact_toggle := false
 var panel: PanelContainer
 var toggle_button: Button
 var messages_view: RichTextLabel
@@ -16,12 +17,15 @@ var _pending_text: String = ""
 var _send_started_at: int = 0
 var _network_ready: bool = false
 var _meta_cache: Array = []
+var _keyboard_shift := 0.0
+var _window_height_on_focus := 0
 
 func _ready() -> void:
 	name = "ChatPanel"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_build_ui()
+	set_process(false)
 	if not _connect_network():
 		return
 	if AuthManager and AuthManager.has_signal("profile_updated") and not AuthManager.profile_updated.is_connected(_on_profile_updated):
@@ -106,7 +110,7 @@ func _build_ui() -> void:
 	panel.offset_right = 264 if channel == "battle" else 310
 	panel.offset_top = -202 if channel == "battle" else -166
 	panel.offset_bottom = -16 if channel == "battle" else -22
-	panel.add_theme_stylebox_override("panel", _style(Color(0.035, 0.12, 0.085, 0.98), Color(0.69, 0.55, 0.27, 0.9)))
+	panel.add_theme_stylebox_override("panel", _style(Color("#10272bfa"), Color("#ae935f")))
 	add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 4)
@@ -134,8 +138,8 @@ func _build_ui() -> void:
 	messages_view.bbcode_enabled = true
 	messages_view.scroll_following = true
 	messages_view.selection_enabled = true
-	messages_view.add_theme_font_size_override("normal_font_size", 11)
-	messages_view.add_theme_font_size_override("bold_font_size", 11)
+	messages_view.add_theme_font_size_override("normal_font_size", 13)
+	messages_view.add_theme_font_size_override("bold_font_size", 13)
 	messages_view.add_theme_font_size_override("italics_font_size", 11)
 	messages_view.add_theme_font_size_override("bold_italics_font_size", 11)
 	messages_view.add_theme_font_size_override("mono_font_size", 11)
@@ -149,7 +153,7 @@ func _build_ui() -> void:
 		status_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		status_label.clip_text = true
 		status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	status_label.add_theme_font_size_override("font_size", 9)
+	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
 	content.add_child(status_label)
 	var composer := HBoxContainer.new()
@@ -158,23 +162,44 @@ func _build_ui() -> void:
 	input = LineEdit.new()
 	input.name = "ChatInput"
 	input.size_flags_horizontal = SIZE_EXPAND_FILL
-	input.custom_minimum_size = Vector2(0, 30)
+	input.custom_minimum_size = Vector2(0, 40)
 	input.max_length = 280
 	input.editable = true
 	input.placeholder_text = "Nhập tin nhắn..."
-	input.add_theme_font_size_override("font_size", 11)
+	input.add_theme_font_size_override("font_size", 13)
 	input.add_theme_stylebox_override("normal", _style(Color(0.02, 0.03, 0.05), Color(0.28, 0.34, 0.44)))
 	input.add_theme_stylebox_override("focus", _style(Color(0.04, 0.06, 0.09), Color(0.96, 0.80, 0.36)))
 	composer.add_child(input)
 	input.text_submitted.connect(func(_text: String): _send_message())
+	input.focus_entered.connect(func():
+		_window_height_on_focus = get_window().size.y
+		set_process(DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)))
+	input.focus_exited.connect(func():
+		_shift_for_keyboard(0.0)
+		set_process(false))
 	send_button = Button.new()
 	send_button.text = "Gửi"
 	send_button.disabled = true
-	send_button.custom_minimum_size = Vector2(44, 30)
+	send_button.custom_minimum_size = Vector2(44, 40)
 	_style_button(send_button)
 	composer.add_child(send_button)
 	send_button.pressed.connect(_send_message)
 	_set_open(channel == "lobby")
+
+func _process(_delta: float) -> void:
+	var window_height := maxf(1.0, get_window().size.y)
+	var overlap := maxf(0.0, DisplayServer.virtual_keyboard_get_height() - maxf(0.0, _window_height_on_focus - window_height))
+	var logical_height := get_viewport_rect().size.y
+	var available := maxf(0.0, panel.position.y + _keyboard_shift - 8.0)
+	_shift_for_keyboard(minf(available, overlap / window_height * logical_height))
+
+func _shift_for_keyboard(inset: float) -> void:
+	var offset := _keyboard_shift - inset
+	if is_zero_approx(offset):
+		return
+	panel.offset_top += offset
+	panel.offset_bottom += offset
+	_keyboard_shift = inset
 
 func _set_open(open: bool) -> void:
 	panel.visible = open
@@ -193,7 +218,7 @@ func set_battle_seat_count(seat_count: int) -> void:
 	panel.offset_right = panel.offset_left + 250
 
 func _update_toggle() -> void:
-	toggle_button.text = "CHAT TRẬN" if channel == "battle" else "TRÒ CHUYỆN"
+	toggle_button.text = "Chat" if compact_toggle else ("CHAT TRẬN" if channel == "battle" else "TRÒ CHUYỆN")
 	if unread_count > 0:
 		toggle_button.text += " (%d)" % mini(unread_count, 99)
 	toggle_button.tooltip_text = "Mở / thu gọn trò chuyện"

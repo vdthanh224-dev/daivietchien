@@ -11,7 +11,7 @@ export function fixture(){
  rows.clear();for(const[k,v]of copy)rows.set(k,v);return reply;});tail=next.catch(()=>{});return next;}};
  return {db,rows,get transactions(){return transactions;},get writes(){return writes;},get reads(){return reads;},set failWrite(v){failWrite=v;}};
 }
-export const user=id=>({$id:id,name:id,prefs:{heroLevels:{1:2}}});
+export const user=id=>({$id:id,name:id,prefs:{level:8,heroLevels:{1:2}}});
 export function playerRow(rows,uid){return [...rows.values()].find(p=>p.testUid===uid);}
 export function finishArena(rows,province,winner){
  const arena=rows.get("guilds/"+arenaKey(province));

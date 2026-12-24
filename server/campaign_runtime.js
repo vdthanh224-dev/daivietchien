@@ -1,4 +1,4 @@
-import { campaignAction, applyBattleAction, campaignArenaView, campaignSeat, playerId } from "./campaign_store.js";
+import { campaignAction, applyBattleAction, campaignArenaView, campaignSeat, playerId, requireCampaignAccess } from "./campaign_store.js";
 import { hydrateGameState, tickGameState, ensureMutationVersion } from "./functions/game-engine/src/gameEngine.js";
 
 import {campaignRenownView,payRenownPrizes,renownDeadline} from "./campaign_renown.js";
@@ -103,6 +103,7 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
   async function load(user,province) {
     const c=client(user);
     await readPlayer(c);
+    requireCampaignAccess(user, c.player, "campaign_view");
     c.province=province || c.province || c.player.queueProvince || c.player.assault?.target || c.player.province;
     let s=sessions.get(c.province);
     if(s) return s;
@@ -120,6 +121,8 @@ export function createCampaignRuntime(db, {clock=Date.now,onError=console.error}
   }
   async function action(user,input) {return serial(async()=> {
     const c=client(user);
+    await readPlayer(c);
+    requireCampaignAccess(user, c.player, input.action);
     await settleRenown();
     if(input.action==="campaign_renown_view")return campaignRenownView(db,user,await playerId(user.$id),clock());
     await readPlayer(c);

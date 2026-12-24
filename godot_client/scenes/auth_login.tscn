@@ -1,9 +1,8 @@
-[gd_scene load_steps=19 format=3 uid="uid://jycfpv85uu5w"]
+[gd_scene load_steps=18 format=3 uid="uid://jycfpv85uu5w"]
 
 [ext_resource type="Theme" uid="uid://b05m7n22yifmf" path="res://resources/themes/royal_gold_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://b1654gmj5f23n" path="res://scenes/auth_login.gd" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://7cvwr40xn6ig" path="res://assets/ui/login_background.png" id="3_bg"]
-[ext_resource type="Texture2D" uid="uid://c332mcgi33wje" path="res://assets/ui/game_avatar.png" id="4_avatar"]
 [ext_resource type="Texture2D" uid="uid://cfv5te0xo246c" path="res://assets/ui/divider_gold.png" id="6_divider"]
 [ext_resource type="Texture2D" uid="uid://1jjcmnng8mkd" path="res://assets/ui/icon_input_user.png" id="8_icon_user"]
 [ext_resource type="Texture2D" uid="uid://dvh1yesix8jfx" path="res://assets/ui/icon_input_mail.png" id="9_icon_mail"]
@@ -67,14 +66,17 @@ shadow_size = 36
 shadow_offset = Vector2(0, 12)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_track"]
-bg_color = Color(0.04, 0.03, 0.06, 0.7)
-border_width_bottom = 1
-border_color = Color(0.65, 0.5, 0.18, 0.5)
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.033, 0.076, 0.088, 0.95)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_highlight"]
-bg_color = Color(0.68, 0.12, 0.08, 0.4)
-border_width_bottom = 3
-border_color = Color(0.95, 0.8, 0.3, 1)
+[sub_resource type="ButtonGroup" id="ButtonGroup_account_mode"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_input_box"]
 content_margin_left = 12.0
@@ -336,30 +338,10 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="DrumHeader" type="VBoxContainer" parent="CenterAuthCard/FormScroll/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 2
-alignment = 1
-
-[node name="DrumEmblem" type="TextureRect" parent="CenterAuthCard/FormScroll/VBox/DrumHeader"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-size_flags_horizontal = 4
-texture = ExtResource("4_avatar")
-expand_mode = 1
-stretch_mode = 5
-
 [node name="TabTrack" type="PanelContainer" parent="CenterAuthCard/FormScroll/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_tab_track")
-
-[node name="TabHighlight" type="Panel" parent="CenterAuthCard/FormScroll/VBox/TabTrack"]
-custom_minimum_size = Vector2(190, 34)
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_tab_highlight")
 
 [node name="TabBar" type="HBoxContainer" parent="CenterAuthCard/FormScroll/VBox/TabTrack"]
 layout_mode = 2
@@ -369,33 +351,37 @@ alignment = 1
 [node name="TabLoginBtn" type="Button" parent="CenterAuthCard/FormScroll/VBox/TabTrack/TabBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "ĐĂNG NHẬP"
-flat = true
+toggle_mode = true
+button_group = SubResource("ButtonGroup_account_mode")
+text = "Đăng nhập"
 
 [node name="TabRegisterBtn" type="Button" parent="CenterAuthCard/FormScroll/VBox/TabTrack/TabBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "TẠO TÀI KHOẢN"
-flat = true
+toggle_mode = true
+button_group = SubResource("ButtonGroup_account_mode")
+text = "Đăng ký"
 
 [node name="Form" type="VBoxContainer" parent="CenterAuthCard/FormScroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="NameGroup" type="VBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
+[node name="NameGroup" type="BoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
 visible = false
 layout_mode = 2
+vertical = true
 theme_override_constants/separation = 4
 
 [node name="Label" type="Label" parent="CenterAuthCard/FormScroll/VBox/Form/NameGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
 theme_override_font_sizes/font_size = 11
-text = "DANH XƯNG CHIẾN TƯỚNG"
+text = "Tên hiển thị"
 
 [node name="Box" type="PanelContainer" parent="CenterAuthCard/FormScroll/VBox/Form/NameGroup"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_input_box")
 
 [node name="HBox" type="HBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form/NameGroup/Box"]
@@ -414,22 +400,23 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
-placeholder_text = "Nhập danh xưng tướng quân..."
 flat = true
 
-[node name="EmailGroup" type="VBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
+[node name="EmailGroup" type="BoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
 layout_mode = 2
+vertical = true
 theme_override_constants/separation = 4
 
 [node name="Label" type="Label" parent="CenterAuthCard/FormScroll/VBox/Form/EmailGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
 theme_override_font_sizes/font_size = 11
-text = "THƯ ĐIỆN TỬ (EMAIL)"
+text = "Email"
 
 [node name="Box" type="PanelContainer" parent="CenterAuthCard/FormScroll/VBox/Form/EmailGroup"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_input_box")
 
 [node name="HBox" type="HBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form/EmailGroup/Box"]
@@ -448,22 +435,23 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
-placeholder_text = "you@example.com"
 flat = true
 
-[node name="PassGroup" type="VBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
+[node name="PassGroup" type="BoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form"]
 layout_mode = 2
+vertical = true
 theme_override_constants/separation = 4
 
 [node name="Label" type="Label" parent="CenterAuthCard/FormScroll/VBox/Form/PassGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.78, 0.32, 1)
 theme_override_font_sizes/font_size = 11
-text = "MẬT MÃ (PASSWORD)"
+text = "Mật khẩu"
 
 [node name="Box" type="PanelContainer" parent="CenterAuthCard/FormScroll/VBox/Form/PassGroup"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_input_box")
 
 [node name="HBox" type="HBoxContainer" parent="CenterAuthCard/FormScroll/VBox/Form/PassGroup/Box"]
@@ -482,7 +470,6 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
-placeholder_text = "Tối thiểu 8 ký tự..."
 flat = true
 secret = true
 

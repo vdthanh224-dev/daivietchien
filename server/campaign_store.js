@@ -192,6 +192,16 @@ async function startArena(tx, arena, now, random) {
   for (const entry of entries) delete entry.carry;
 }
 
+export const CAMPAIGN_MIN_LEVEL = 8;
+export function requireCampaignAccess(user, player, action) {
+  const level = Number(user?.prefs?.level);
+  if (Number.isSafeInteger(level) && level >= CAMPAIGN_MIN_LEVEL) return;
+  // Existing expeditions may finish or retreat after the gate is introduced.
+  if ((player?.battle || player?.queueProvince || player?.travel || player?.assault) &&
+      ["campaign_view", "campaign_act", "campaign_retreat"].includes(action)) return;
+  throw Error("Chiến Dịch mở ở cấp tài khoản 8.");
+}
+
 export async function campaignAction(db, user, input, now = Date.now(), random = Math.random, runtime = null) {
   const uid = String(user?.$id || "");
   if (!uid || uid.length > 100 || !["campaign_view","campaign_join","campaign_claim_starter","campaign_move","campaign_begin","campaign_act","campaign_retreat","campaign_heal","campaign_watch"].includes(input?.action)) fail("Thao tác không hợp lệ.");
@@ -201,6 +211,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       (input.action === "campaign_view" && input.activeBattle === true) || input.action === "campaign_act" ? null : tx.get("guild_members",uid)]);
     const world = savedWorld?.resetVersion === CAMPAIGN_RESET_VERSION ? savedWorld : freshWorld();
     const player = campaignPlayer(savedPlayer);
+    requireCampaignAccess(user, savedPlayer, input.action);
     const people = new Map([[uid,player]]), wallets = new Map();
     if(member)wallets.set(uid,member);
     const getPerson = async entry => {

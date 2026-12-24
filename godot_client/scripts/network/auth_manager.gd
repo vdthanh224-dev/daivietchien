@@ -26,6 +26,8 @@ var is_deleting_session: bool = false
 var last_recovery_user_id: String = ""
 
 # Player Profile & Progression (Synced with Appwrite /account/prefs)
+enum ProfileSync { IDLE, LOADING, READY, FAILED }
+var profile_sync := ProfileSync.IDLE
 var current_level: int = 1
 var current_exp: int = 0
 var current_silver: int = 5000
@@ -1078,7 +1080,9 @@ func claim_tutorial_reward(exp_amt: int = 20, silver_amt: int = 5000, gold_amt: 
 
 # --- Appwrite Account Prefs Sync ---
 func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
+	var uid := current_user_id
 	var http = HTTPRequest.new()
+	http.timeout = 15.0
 	add_child(http)
 
 	var url = ENDPOINT + "/account/prefs"
@@ -1086,6 +1090,9 @@ func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
 
 	http.request_completed.connect(func(result, response_code, resp_headers, resp_body):
 		http.queue_free()
+		if uid != current_user_id or not is_logged_in:
+			return
+		profile_sync = ProfileSync.FAILED
 		if response_code == 200:
 			var json = JSON.new()
 			if json.parse(resp_body.get_string_from_utf8()) == OK:
@@ -1311,6 +1318,7 @@ func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
 						print("[AuthManager] Tài khoản mới hoặc thiếu prefs Appwrite -> Đang khởi tạo chuẩn: Rank 0 Dân Binh, 0 sao, 0 điểm!")
 						save_profile_to_appwrite()
 
+					profile_sync = ProfileSync.READY
 					profile_updated.emit()
 					sync_leaderboard_entry()
 					print("[AuthManager] Đồng bộ Appwrite thành công! User: %s, Level: %d, Exp: %d, Bạc: %d, Vé: %d, 2v2: Rank %d (%s), %d sao, %d/100 điểm tích lũy" % [
@@ -1322,7 +1330,11 @@ func fetch_profile_from_appwrite(on_completed: Callable = Callable()) -> void:
 			on_completed.call()
 	)
 
-	http.request(url, headers, HTTPClient.METHOD_GET)
+	if http.request(url, headers, HTTPClient.METHOD_GET) != OK:
+		http.queue_free()
+		profile_sync = ProfileSync.FAILED
+		if on_completed.is_valid():
+			on_completed.call()
 
 func save_profile_to_appwrite(on_completed: Callable = Callable(), immediate: bool = false) -> void:
 	if disable_session_save:
@@ -1835,6 +1847,7 @@ func update_admin_giftcode_to_appwrite(new_code: String, new_reward: String, on_
 
 
 func reset_to_defaults() -> void:
+	profile_sync = ProfileSync.IDLE
 	current_user_name = "Đại Tướng Quân"
 	current_user_email = ""
 	current_user_id = ""
@@ -2075,7 +2088,13 @@ func _handle_login_response(result: int, response_code: int, headers: PackedStri
 		login_failed.emit(err_msg)
 
 func fetch_account_info() -> void:
+	if not is_logged_in or profile_sync == ProfileSync.LOADING:
+		return
+	profile_sync = ProfileSync.LOADING
+	profile_updated.emit()
+	var uid := current_user_id
 	var http = HTTPRequest.new()
+	http.timeout = 15.0
 	add_child(http)
 
 	var url = ENDPOINT + "/account"
@@ -2083,6 +2102,8 @@ func fetch_account_info() -> void:
 
 	http.request_completed.connect(func(result, response_code, resp_headers, resp_body):
 		http.queue_free()
+		if uid != current_user_id or not is_logged_in:
+			return
 		if response_code == 200:
 			var json = JSON.new()
 			json.parse(resp_body.get_string_from_utf8())
@@ -2108,7 +2129,12 @@ func fetch_account_info() -> void:
 		)
 	)
 
-	http.request(url, headers, HTTPClient.METHOD_GET)
+	if http.request(url, headers, HTTPClient.METHOD_GET) != OK:
+		http.queue_free()
+		profile_sync = ProfileSync.FAILED
+		# Login starts waiting for this signal in the same call stack.
+		profile_updated.emit()
+		profile_loaded.emit()
 
 func _parse_error_msg(body: PackedByteArray, response_code: int = 0) -> String:
 	var json = JSON.new()

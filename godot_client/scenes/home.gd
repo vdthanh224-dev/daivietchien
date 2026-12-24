@@ -8,8 +8,8 @@ const COLOR_WHITE_BASE = Color(0.075, 0.18, 0.14, 0.96) # Jade lacquer base
 const COLOR_WHITE_HOVER = Color(0.16, 0.30, 0.21, 0.98)
 const COLOR_WHITE_PRESSED = Color(0.04, 0.12, 0.09, 0.98)
 
-const COLOR_GOLD_PRIMARY = Color(0.92, 0.75, 0.26, 1.0)
-const COLOR_GOLD_ACCENT = Color(1.0, 0.88, 0.38, 1.0)
+const COLOR_GOLD_PRIMARY = Color("#c5a36c")
+const COLOR_GOLD_ACCENT = Color("#f0d39e")
 const COLOR_GOLD_BORDER = Color(0.85, 0.68, 0.22, 0.85)
 const COLOR_GOLD_DARK = Color(0.60, 0.44, 0.10, 1.0)
 
@@ -20,6 +20,41 @@ const COLOR_TEXT_GOLD = Color(0.96, 0.82, 0.32, 1.0)
 const COLOR_SHADOW = Color(0.0, 0.0, 0.0, 0.45)
 const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.65)
 
+const CAMPAIGN_MIN_LEVEL := 8
+const MATCHMAKING_TITLES := {
+	"2v2": "2v2 Xếp hạng",
+	"dynasty_5": "Vương Triều 5 người",
+	"dynasty_8": "Vương Triều 8 người",
+	"brawl_weekly": "Loạn Đấu Tuần",
+	"boss_coop": "Hộ Quốc Công Boss",
+}
+const MATCHMAKING_BADGE_NAMES := {
+	"2v2": "2v2",
+	"dynasty_5": "Vương Triều 5",
+	"dynasty_8": "Vương Triều 8",
+	"brawl_weekly": "Loạn Đấu Tuần",
+	"boss_coop": "Hộ Quốc Công",
+}
+var _home_original_canvas := Vector2i.ZERO
+var _home_header: Panel
+var _home_profile: Button
+var _home_utilities: HBoxContainer
+var _home_footer: HBoxContainer
+var _home_deck: Control
+var _home_battle_panel: Panel
+var _home_battle_subtitle: Label
+var _home_mode_row: HBoxContainer
+var _home_campaign: Button
+var _home_campaign_title: Label
+var _home_campaign_name: Label
+var _campaign_intro_status: Label
+var _campaign_intro_action: Button
+var _home_campaign_status: Label
+var _home_hero_name: Label
+var _home_avatar_button: Button
+var _home_kicker: Label
+var _home_reward_dot: Control
+var _home_chat: Control
 var bg_rect: TextureRect
 var dark_overlay: ColorRect
 var embers_layer: Control
@@ -39,7 +74,6 @@ var modal_panel: PanelContainer
 var modal_title_label: Label
 var modal_scroll: ScrollContainer
 var modal_content_container: VBoxContainer
-var _modal_preferred_size := Vector2.ZERO
 var _modal_open_seq: int = 0
 var _modal_tween: Tween = null
 var mail_badge: Control = null
@@ -61,15 +95,20 @@ var _leaderboard_cached_players: Array = []
 var _leaderboard_is_loading: bool = false
 var _inventory_current_tab: int = 0
 var _inventory_selected_item_id: String = "hero_ticket"
+var _inventory_scroll_position := 0
 
 # Matchmaking 2v2 State
 var is_matchmaking_active: bool = false
-var mm_is_cancelled: bool = false
 var mm_active_room_id: String = ""
 var mm_is_host: bool = false
 var mm_current_room: Dictionary = {}
 var mm_session_user_id: String = ""
 var mm_search_started_at_ms: int = 0
+var _matchmaking_content: Control
+var _matchmaking_mode := "2v2"
+var _matchmaking_title := ""
+var _matchmaking_badge: Button
+var _matchmaking_elapsed := "00:00"
 
 # Embers particle pool
 var ember_particles: Array = []
@@ -111,6 +150,7 @@ var _checkin_nav_btn: Button = null
 var _checkin_badge_dot: Control = null
 var _custom_room_nav_btn: Button = null
 var _custom_room_create_mode: String = "2v2"
+var _custom_room_request_pending := false
 var _custom_room_status_lbl: Label = null
 var _custom_room_copy_feedback_lbl: Label = null
 var _custom_room_code_input: LineEdit = null
@@ -161,7 +201,7 @@ func _ready() -> void:
 		if DailyQuestSystem.has_method("ensure_today_quests"):
 			DailyQuestSystem.ensure_today_quests()
 	_update_quest_nav_indicator()
-	_start_ambient_effects()
+	# The landscape supplies the atmosphere; keep the portrait still.
 
 	# Check for automated screenshot argument
 	var args = OS.get_cmdline_user_args()
@@ -200,360 +240,367 @@ func _ready() -> void:
 			_check_active_match_reconnect()
 
 func _build_ui() -> void:
-	# 1. Background
 	bg_rect = TextureRect.new()
 	bg_rect.name = "Background"
-	bg_rect.set_anchors_preset(PRESET_FULL_RECT)
-	bg_rect.custom_minimum_size = Vector2(1280, 720)
+	bg_rect.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var bg_tex = load("res://assets/ui/estate_landscape.svg")
-	if bg_tex == null:
-		bg_tex = load("res://assets/ui/login_background.png")
-	bg_rect.texture = bg_tex
+	bg_rect.texture = preload("res://assets/ui/son_ha_background.webp")
 	bg_rect.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg_rect)
-
-	# 2. Dark Overlay for high contrast & atmosphere
 	dark_overlay = ColorRect.new()
-	dark_overlay.name = "DarkOverlay"
-	dark_overlay.set_anchors_preset(PRESET_FULL_RECT)
-	dark_overlay.color = Color(0.015, 0.06, 0.035, 0.12)
+	dark_overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dark_overlay.color = Color(0.015, 0.035, 0.04, 0.20)
 	dark_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(dark_overlay)
-
-	# 3. Embers layer
-	embers_layer = Control.new()
-	embers_layer.anchors_preset = PRESET_FULL_RECT
-	embers_layer.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(embers_layer)
-
-	# 4. Center: Standing Hero Stage
 	_build_hero_center_stage()
-
-	# 5. Left: Character Selection Column
 	_build_left_character_column()
-
-	# 6. Right: Tactical Deck ("Tìm trận" & 2x2 Feature Grid)
 	_build_right_action_deck()
-
-	# 7. Top Header Bar
 	_build_top_header()
-
-	# 8. Modal Overlay Layer
-	var chat = preload("res://scenes/components/chat_panel.gd").new()
-	chat.channel = "lobby"
-	chat.player_profile_requested.connect(func(p_data: Dictionary):
-		_show_player_profile(p_data)
-	)
-	add_child(chat)
+	_home_chat = preload("res://scenes/components/chat_panel.gd").new()
+	_home_chat.channel = "lobby"
+	_home_chat.player_profile_requested.connect(_show_player_profile)
+	add_child(_home_chat)
+	_home_chat._set_open(false)
+	_home_chat.z_index = 60
 	_build_modal_layer()
-	
-	# 9. Disclaimer Watermark Banner (Thử nghiệm nội bộ / Phi thương mại)
-	var disclaimer_lbl = Label.new()
-	disclaimer_lbl.name = "DisclaimerNotice"
-	disclaimer_lbl.text = "⚖️ Game Thử nghiệm nội bộ • Phi thương mại"
-	disclaimer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	disclaimer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	disclaimer_lbl.set_anchors_preset(PRESET_BOTTOM_WIDE)
-	disclaimer_lbl.offset_top = -24
-	disclaimer_lbl.offset_bottom = -6
-	disclaimer_lbl.add_theme_font_size_override("font_size", 11)
-	disclaimer_lbl.add_theme_color_override("font_color", Color(0.85, 0.80, 0.70, 0.65))
-	disclaimer_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	disclaimer_lbl.add_theme_constant_override("shadow_offset_y", 1)
-	disclaimer_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(disclaimer_lbl)
+	_home_original_canvas = get_window().content_scale_size
+	get_window().size_changed.connect(_resize_home_canvas)
+	_resize_home_canvas.call_deferred()
+
+func _resize_home_canvas() -> void:
+	if not is_inside_tree(): return
+	# Render compact UI at its native canvas size so small text stays sharp.
+	var window_size := get_window().size
+	if window_size.x < 320 or window_size.y < 180: window_size = Vector2i(get_viewport_rect().size)
+	var height := clampi(window_size.y, 360, 720)
+	var target := Vector2i(roundi(float(window_size.x) * height / maxf(1, window_size.y)), height)
+	if get_window().content_scale_size != target: get_window().content_scale_size = target
+	_layout_home.call_deferred()
+	if is_instance_valid(modal_overlay) and modal_overlay.visible: _fit_home_modal.call_deferred()
+
+func _fit_home_modal() -> void:
+	if not is_inside_tree():
+		return
+	var requested: Vector2 = modal_panel.get_meta("home_requested_size", Vector2(840, 530))
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x < 1 or viewport_size.y < 1:
+		viewport_size = Vector2(get_window().size)
+	var bounds := requested.min(viewport_size - Vector2(24, 28))
+	bounds.x = maxf(280.0, bounds.x)
+	bounds.y = maxf(240.0, bounds.y)
+	modal_panel.custom_minimum_size = Vector2.ZERO
+	modal_panel.size = bounds
+	modal_panel.offset_left = -bounds.x * 0.5
+	modal_panel.offset_top = -bounds.y * 0.5
+	modal_panel.offset_right = bounds.x * 0.5
+	modal_panel.offset_bottom = bounds.y * 0.5
+	# Anchor math can leave a centered modal a few pixels above the viewport on compact canvases.
+	modal_panel.position = (size - bounds) * 0.5
+
+func _home_style(background: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	return style
+
+func _home_label(parent: Node, text: String, font_size: int, color: Color = Color("#f1e8d8")) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	return label
+
+func _home_button(parent: Node, text: String, callback: Callable, primary: bool = false) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 42
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color("#fff2da"))
+	button.add_theme_stylebox_override("normal", _home_style(Color("#943b2d") if primary else Color("#122a2ce8"), Color("#b98e59") if primary else Color("#6d726565")))
+	button.add_theme_stylebox_override("hover", _home_style(Color("#ae4b36") if primary else Color("#284449"), Color("#ddbb81")))
+	button.add_theme_stylebox_override("pressed", _home_style(Color("#6a2c26") if primary else Color("#0b1c20"), Color("#ddbb81")))
+	button.add_theme_stylebox_override("focus", _home_style(Color.TRANSPARENT, Color("#f5d395")))
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
+
+func _home_dot(parent: Control, dot_name: String = "RewardDot") -> Control:
+	var dot := Panel.new()
+	dot.name = dot_name
+	dot.size = Vector2(8, 8)
+	dot.set_anchors_preset(PRESET_TOP_RIGHT)
+	dot.position = Vector2(-15, 7)
+	dot.add_theme_stylebox_override("panel", _home_style(Color("#e77d53"), Color("#f0c895"), 4))
+	dot.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(dot)
+	return dot
+
+func _layout_home() -> void:
+	if not is_inside_tree() or not is_instance_valid(_home_deck): return
+	var view := size
+	var margin := 16.0 if view.x < 1000 else 32.0
+	var width := minf(view.x - margin * 2.0, 1320.0)
+	var left := (view.x - width) * 0.5
+	var compact := view.y < 540
+	var header_h := 58.0 if compact else 76.0
+	var footer_h := 58.0 if compact else 76.0
+	_home_header.size = Vector2(view.x, header_h)
+	_home_profile.position = Vector2(left, 8)
+	_home_profile.size = Vector2(clampf(width * 0.31, 170, 310), header_h - 16)
+	for child in _home_utilities.get_children():
+		child.custom_minimum_size.x = 64 if compact else 88
+		child.custom_minimum_size.y = 38 if compact else 42
+		if child is Button: UIScaleManager.scale_node_font(child, 12 if compact else 14)
+		if child.get_child_count() > 0 and child.get_child(0) is HBoxContainer:
+			for amount in child.get_child(0).get_children():
+				if amount is Label: UIScaleManager.scale_node_font(amount, 12 if compact else 15)
+	_home_utilities.add_theme_constant_override("separation", 4 if compact else 6)
+	_home_utilities.size = _home_utilities.get_combined_minimum_size()
+	_home_utilities.position = Vector2(left + width - _home_utilities.size.x, (header_h - _home_utilities.size.y) * 0.5)
+	var badge_left := _home_profile.position.x + _home_profile.size.x
+	var badge_gap := _home_utilities.position.x - badge_left
+	_matchmaking_badge.size = Vector2(clampf(badge_gap - 12.0, 68.0, 184.0), 40.0)
+	_matchmaking_badge.position = Vector2(badge_left + (badge_gap - _matchmaking_badge.size.x) * 0.5, (header_h - 40.0) * 0.5)
+	_update_matchmaking_badge()
+	_home_footer.position = Vector2(left, view.y - footer_h + 6)
+	_home_footer.size = Vector2(width, footer_h - 12)
+	var available := view.y - header_h - footer_h - (24 if compact else 32)
+	var deck_width := clampf(width * 0.44, 280, 480)
+	var deck_height := minf(available, 404)
+	var deck_y := header_h + (view.y - header_h - footer_h - deck_height) * 0.5
+	_home_deck.position = Vector2(left + width - deck_width, deck_y)
+	_home_deck.size = Vector2(deck_width, deck_height)
+	var campaign_h := 72.0 if view.y < 390 else (90.0 if compact else 132.0)
+	var battle_h := deck_height - campaign_h - 12
+	_home_battle_panel.size = Vector2(deck_width, battle_h)
+	var inset := 14.0 if compact else 20.0
+	_battle_card_title_lbl.position = Vector2(inset, 10 if compact else 20)
+	_battle_card_title_lbl.size.x = deck_width - inset * 2
+	UIScaleManager.scale_node_font(_battle_card_title_lbl, 20 if compact else 32)
+	_battle_card_title_lbl.size.y = _battle_card_title_lbl.get_combined_minimum_size().y
+	_home_battle_subtitle.visible = current_selected_mode == "2v2" and view.y >= 400
+	_home_battle_subtitle.position = Vector2(inset, 39 if compact else 70)
+	_home_battle_subtitle.size.x = deck_width - inset * 2
+	UIScaleManager.scale_node_font(_home_battle_subtitle, 13 if compact else 16)
+	_home_battle_subtitle.size.y = _home_battle_subtitle.get_combined_minimum_size().y
+	rank_label.visible = not compact
+	rank_label.position = Vector2(inset, 100)
+	rank_label.size.x = deck_width - inset * 2
+	var mode_height := 33.0 if compact else 40.0
+	var cta_height := 42.0 if compact else 56.0
+	var bottom_padding := 9.0 if compact else 18.0
+	var mode_y := battle_h - mode_height - bottom_padding
+	battle_cta_btn.position = Vector2(inset, mode_y - cta_height - 7)
+	battle_cta_btn.size = Vector2(deck_width - inset * 2, cta_height)
+	_home_mode_row.position = Vector2(inset, mode_y)
+	_home_mode_row.size = Vector2(deck_width - inset * 2, mode_height)
+	_home_campaign.position = Vector2(0, battle_h + 12)
+	_home_campaign.size = Vector2(deck_width, campaign_h)
+	UIScaleManager.scale_node_font(_home_campaign_title, 16 if compact else 25)
+	UIScaleManager.scale_node_font(_home_campaign_name, 12 if compact else 17)
+	UIScaleManager.scale_node_font(_home_campaign_status, 11 if compact else 15)
+	var campaign_lines := [_home_campaign_title, _home_campaign_name, _home_campaign_status]
+	var text_height := 0.0
+	for label in campaign_lines:
+		label.size = Vector2(deck_width - inset * 2, label.get_combined_minimum_size().y)
+		text_height += label.size.y
+	var gap := 0.0 if view.y < 390 else (1.0 if compact else 4.0)
+	var campaign_y := maxf(2, (campaign_h - text_height - gap * 2) * 0.5)
+	for label in campaign_lines:
+		label.position = Vector2(inset, campaign_y)
+		campaign_y += label.size.y + gap
+	mode_drawer_panel.position = _home_deck.position + Vector2(0, 4)
+	mode_drawer_panel.size = Vector2(deck_width, minf(available, 390))
+	var portrait_h := minf(318.0, deck_height - 76)
+	var stage_w := portrait_h * 210.0 / 282.0
+	var left_width := width - deck_width - 20
+	hero_stage_container.position = Vector2(left + (left_width - stage_w) * 0.5, deck_y)
+	hero_stage_container.size = Vector2(stage_w, portrait_h + 76)
+	hero_sprite.size = Vector2(stage_w, portrait_h)
+	hero_stage_container.get_node("PortraitTap").size = hero_sprite.size
+	_home_hero_name.position = Vector2(-50, portrait_h + 4)
+	_home_hero_name.size = Vector2(stage_w + 100, 28)
+	UIScaleManager.scale_node_font(_home_hero_name, 17 if compact else 22)
+	UIScaleManager.scale_node_font(battle_cta_btn, 18 if compact else 22)
+	UIScaleManager.scale_node_font(player_name_label, 14 if compact else 17)
+	exp_text_label.visible = not compact
+	exp_bar.visible = view.x >= 850
+	for button in _home_footer.get_children():
+		UIScaleManager.scale_node_font(button, 14 if compact else 17)
+		button.add_theme_constant_override("icon_max_width", 18 if compact else 22)
+	_home_avatar_button.position = Vector2((stage_w - 142) * 0.5, portrait_h + 37)
+	_home_avatar_button.size = Vector2(142, 39)
+	_home_kicker.visible = not compact
+	_home_kicker.position = Vector2(left, header_h + 10)
+	hero_dialogue_bubble.position = Vector2(-20, 10)
+	hero_dialogue_bubble.custom_minimum_size.x = stage_w + 40
+	if is_instance_valid(_home_chat):
+		_home_chat.toggle_button.offset_top = -footer_h - 44
+		_home_chat.toggle_button.offset_bottom = -footer_h - 6
+		_home_chat.toggle_button.offset_left = left
+		_home_chat.toggle_button.offset_right = left + (64 if compact else 142)
+		_home_chat.compact_toggle = compact
+		_home_chat._update_toggle()
+		_home_chat.panel.offset_bottom = -footer_h - 6
+		_home_chat.panel.offset_top = -footer_h - 206
+		_home_chat.panel.offset_left = left
+		_home_chat.panel.offset_right = left + minf(360, width)
+
+func _open_reward_hub() -> void:
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	var activities := [
+		["Nhiệm vụ", DailyQuestSystem.has_unclaimed_rewards(), _open_quests_modal, "quests"],
+		["Điểm danh tháng", AuthManager.can_claim_any_monthly_reward(), _show_monthly_checkin_modal, "checkin"],
+		["Chiếu chỉ mùa", AuthManager.season_has_rewards(), _open_season, "season"],
+	]
+	for ready in [true, false]:
+		for entry in activities:
+			if entry[1] != ready:
+				continue
+			var button := _home_button(content, entry[0], entry[2], ready)
+			button.custom_minimum_size.y = 44
+			button.accessibility_name = "%s%s" % [entry[0], " · Có thể nhận thưởng" if ready else ""]
+			var dot := _home_dot(button)
+			match entry[3]:
+				"quests":
+					quest_nav_btn = button
+					_quest_badge_dot = dot
+				"checkin":
+					_checkin_nav_btn = button
+					_checkin_badge_dot = dot
+				"season":
+					season_nav = button
+	_home_button(content, "Sự kiện · Đua top 2v2", func(): _show_modal("SỰ KIỆN: ĐUA TOP 2v2 (15 NGÀY)", _build_15day_event_content())).custom_minimum_size.y = 44
+	_show_modal("NHẬN THƯỞNG", content)
+	_update_checkin_button_status()
+	_update_quest_nav_indicator()
+
+func _campaign_entry_status() -> String:
+	if not AuthManager.is_logged_in:
+		return "Cần đăng nhập"
+	match AuthManager.profile_sync:
+		AuthManager.ProfileSync.IDLE, AuthManager.ProfileSync.LOADING:
+			return "Đang tải hồ sơ…"
+		AuthManager.ProfileSync.FAILED:
+			return "Chưa tải được hồ sơ"
+	if AuthManager.current_level < CAMPAIGN_MIN_LEVEL:
+		return "Mở ở Lv.%d" % CAMPAIGN_MIN_LEVEL
+	return ""
+
+func _update_campaign_entry() -> void:
+	var status := _campaign_entry_status()
+	_home_campaign_status.text = status if not status.is_empty() else "Vào chiến dịch  →"
+	_home_campaign.accessibility_name = "Chiến Dịch Trịnh–Nguyễn. " + _home_campaign_status.text
+	if not is_instance_valid(_campaign_intro_action):
+		return
+	if not AuthManager.is_logged_in:
+		_campaign_intro_status.text = "Đăng nhập để xác nhận cấp tài khoản và vào Chiến Dịch."
+		_campaign_intro_action.text = "Đăng nhập"
+		_campaign_intro_action.disabled = false
+	elif AuthManager.profile_sync == AuthManager.ProfileSync.FAILED:
+		_campaign_intro_status.text = "Chưa tải được cấp tài khoản. Kiểm tra kết nối rồi thử lại."
+		_campaign_intro_action.text = "Tải lại hồ sơ"
+		_campaign_intro_action.disabled = false
+	elif AuthManager.profile_sync != AuthManager.ProfileSync.READY:
+		_campaign_intro_status.text = "Đang tải hồ sơ để kiểm tra cấp tài khoản."
+		_campaign_intro_action.text = "Đang tải hồ sơ…"
+		_campaign_intro_action.disabled = true
+	elif not status.is_empty():
+		_campaign_intro_status.text = "Bạn đang ở Lv.%d. Đạt Lv.%d tài khoản để tham gia." % [AuthManager.current_level, CAMPAIGN_MIN_LEVEL]
+		_campaign_intro_action.text = "Đã hiểu"
+		_campaign_intro_action.disabled = false
+	else:
+		_campaign_intro_status.text = "Tài khoản đã đủ cấp tham gia."
+		_campaign_intro_action.text = "Vào chiến dịch  →"
+		_campaign_intro_action.disabled = false
+
+func _update_home_rewards() -> void:
+	if is_instance_valid(_home_reward_dot):
+		_home_reward_dot.visible = AuthManager.can_claim_any_monthly_reward() or AuthManager.season_has_rewards() or DailyQuestSystem.has_unclaimed_rewards()
 
 func _build_top_header() -> void:
-	var header_panel = Panel.new()
-	header_panel.custom_minimum_size = Vector2(1280, 50)
-	header_panel.set_anchors_preset(PRESET_TOP_WIDE)
-	header_panel.offset_bottom = 50
-
-	var header_style = StyleBoxFlat.new()
-	header_style.bg_color = Color(0.035, 0.12, 0.085, 0.9)
-	header_style.border_width_bottom = 1
-	header_style.border_color = Color(0.2, 0.3, 0.5, 0.3)
-	header_panel.add_theme_stylebox_override("panel", header_style)
-	add_child(header_panel)
-
-	var header_hbox = HBoxContainer.new()
-	header_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	header_hbox.offset_left = 16
-	header_hbox.offset_right = -16
-	header_hbox.offset_top = 6
-	header_hbox.offset_bottom = -6
-	header_hbox.add_theme_constant_override("separation", 10)
-	header_panel.add_child(header_hbox)
-
-	# 1. Game Logo ("ĐẠI VIỆT CHIẾN") + Disclaimer tag
-	var logo_panel = PanelContainer.new()
-	logo_panel.custom_minimum_size = Vector2(176, 36)
-	var lp_style = StyleBoxFlat.new()
-	lp_style.bg_color = Color("#16392ff2")
-	lp_style.border_width_left = 1
-	lp_style.border_width_top = 1
-	lp_style.border_width_right = 1
-	lp_style.border_width_bottom = 1
-	lp_style.border_color = Color("#947749")
-	lp_style.corner_radius_top_left = 12
-	lp_style.corner_radius_top_right = 12
-	lp_style.corner_radius_bottom_right = 12
-	lp_style.corner_radius_bottom_left = 12
-	lp_style.shadow_color = Color("#20161255")
-	lp_style.shadow_size = 8
-	logo_panel.add_theme_stylebox_override("panel", lp_style)
-
-	var logo_vbox = VBoxContainer.new()
-	logo_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	logo_vbox.add_theme_constant_override("separation", 1)
-
-	var logo_lbl = Label.new()
-	logo_lbl.text = "👑 ĐẠI VIỆT CHIẾN"
-	logo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	logo_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	logo_lbl.add_theme_font_size_override("font_size", 13)
-	logo_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45, 1.0))
-	logo_vbox.add_child(logo_lbl)
-
-	logo_panel.add_child(logo_vbox)
-	header_hbox.add_child(logo_panel)
-
-	# 2. Profile Capsule Pill
-	var profile_btn = Button.new()
-	profile_btn.custom_minimum_size = Vector2(268, 36)
-	_style_glass_action_button(profile_btn, 18, Color(0.65, 0.57, 0.32, 0.75))
-	profile_btn.pressed.connect(_on_profile_clicked)
-
-	var p_hbox = HBoxContainer.new()
-	p_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	p_hbox.offset_left = 4
-	p_hbox.offset_right = -10
-	p_hbox.offset_top = 3
-	p_hbox.offset_bottom = -3
-	p_hbox.add_theme_constant_override("separation", 8)
-	p_hbox.mouse_filter = MOUSE_FILTER_IGNORE
-	profile_btn.add_child(p_hbox)
-
-	# Circular Avatar
-	var avatar_frame = PanelContainer.new()
-	avatar_frame.custom_minimum_size = Vector2(30, 30)
-	var af_style = StyleBoxFlat.new()
-	af_style.bg_color = Color(0.08, 0.20, 0.14, 1.0)
-	af_style.border_width_left = 1.5
-	af_style.border_width_top = 1.5
-	af_style.border_width_right = 1.5
-	af_style.border_width_bottom = 1.5
-	af_style.border_color = Color(0.94, 0.78, 0.43, 0.9)
-	af_style.corner_radius_top_left = 15
-	af_style.corner_radius_top_right = 15
-	af_style.corner_radius_bottom_right = 15
-	af_style.corner_radius_bottom_left = 15
-	avatar_frame.add_theme_stylebox_override("panel", af_style)
-	avatar_frame.clip_children = Control.CLIP_CHILDREN_ONLY
-
+	_home_header = Panel.new()
+	_home_header.add_theme_stylebox_override("panel", _home_style(Color("#0c1c22e8"), Color("#a18d6240"), 0))
+	add_child(_home_header)
+	_home_profile = _home_button(_home_header, "", _on_profile_clicked)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	row.offset_left = 5
+	row.offset_right = -8
+	row.offset_top = 3
+	row.offset_bottom = -3
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	_home_profile.add_child(row)
 	_top_avatar_rect = TextureRect.new()
-	_top_avatar_rect.set_anchors_preset(PRESET_FULL_RECT)
+	_top_avatar_rect.custom_minimum_size = Vector2(32, 36)
 	_top_avatar_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_top_avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var av_tex = load("res://assets/ui/ly_thuong_kiet.png")
-	if av_tex: _top_avatar_rect.texture = av_tex
-	avatar_frame.add_child(_top_avatar_rect)
-	var wave := TextureRect.new()
+	_top_avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_top_avatar_rect.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(_top_avatar_rect)
+	var wave := _make_svg_icon_rect("res://assets/ui/avatar_frame_bach_dang.png", Vector2.ZERO)
 	wave.name = "WaveFrame"
-	wave.texture = preload("res://assets/ui/avatar_frame_bach_dang.png")
-	wave.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wave.mouse_filter = MOUSE_FILTER_IGNORE
 	_top_avatar_rect.add_child(wave)
 	wave.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	wave.visible = AuthManager.equipped_avatar_frame == "avatar_frame_bach_dang"
-	p_hbox.add_child(avatar_frame)
-
-	# Name + Level & EXP VBox
-	var p_vbox = VBoxContainer.new()
-	p_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
-	p_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	p_vbox.add_theme_constant_override("separation", 1)
-	p_vbox.mouse_filter = MOUSE_FILTER_IGNORE
-
-	player_name_label = Label.new()
-	player_name_label.text = "Người Chơi"
-	player_name_label.add_theme_font_size_override("font_size", 12)
-	player_name_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	player_name_label.mouse_filter = MOUSE_FILTER_IGNORE
-	p_vbox.add_child(player_name_label)
-
-	var exp_row = HBoxContainer.new()
-	exp_row.add_theme_constant_override("separation", 5)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = SIZE_EXPAND_FILL
+	details.alignment = BoxContainer.ALIGNMENT_CENTER
+	details.add_theme_constant_override("separation", 0)
+	details.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(details)
+	player_name_label = _home_label(details, "Người chơi", 17)
+	player_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var exp_row := HBoxContainer.new()
 	exp_row.mouse_filter = MOUSE_FILTER_IGNORE
-
-	level_badge_label = Label.new()
-	level_badge_label.text = "Lv.1"
-	level_badge_label.add_theme_font_size_override("font_size", 10)
-	level_badge_label.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
-	level_badge_label.mouse_filter = MOUSE_FILTER_IGNORE
-	exp_row.add_child(level_badge_label)
-
+	details.add_child(exp_row)
+	level_badge_label = _home_label(exp_row, "Lv.1", 13, Color("#d9bc85"))
 	exp_bar = ProgressBar.new()
-	exp_bar.custom_minimum_size = Vector2(76, 6)
+	exp_bar.custom_minimum_size = Vector2(50, 4)
 	exp_bar.size_flags_vertical = SIZE_SHRINK_CENTER
-	exp_bar.value = 0
 	exp_bar.show_percentage = false
-	var exp_bg = StyleBoxFlat.new()
-	exp_bg.bg_color = Color(0.06, 0.16, 0.12, 1.0)
-	exp_bg.corner_radius_top_left = 3
-	exp_bg.corner_radius_top_right = 3
-	exp_bg.corner_radius_bottom_right = 3
-	exp_bg.corner_radius_bottom_left = 3
-	var exp_fill = StyleBoxFlat.new()
-	exp_fill.bg_color = Color(0.57, 0.73, 0.38, 1.0)
-	exp_fill.corner_radius_top_left = 3
-	exp_fill.corner_radius_top_right = 3
-	exp_fill.corner_radius_bottom_right = 3
-	exp_fill.corner_radius_bottom_left = 3
-	exp_bar.add_theme_stylebox_override("background", exp_bg)
-	exp_bar.add_theme_stylebox_override("fill", exp_fill)
 	exp_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	exp_bar.add_theme_stylebox_override("background", _home_style(Color("#304244"), Color.TRANSPARENT, 2))
+	exp_bar.add_theme_stylebox_override("fill", _home_style(Color("#bf9a60"), Color.TRANSPARENT, 2))
 	exp_row.add_child(exp_bar)
-
-	exp_text_label = Label.new()
-	exp_text_label.text = "0/20 EXP"
-	exp_text_label.add_theme_font_size_override("font_size", 9)
-	exp_text_label.add_theme_color_override("font_color", Color(0.65, 0.72, 0.85, 0.8))
-	exp_text_label.mouse_filter = MOUSE_FILTER_IGNORE
-	exp_row.add_child(exp_text_label)
-
-	p_vbox.add_child(exp_row)
-	p_hbox.add_child(p_vbox)
-	header_hbox.add_child(profile_btn)
-
-	# Center Spacer
-	var center_spacer = Control.new()
-	center_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	header_hbox.add_child(center_spacer)
-
-	# 3. Currencies & Quick Action Icons
-	# Silver Capsule
-	var silver_btn = Button.new()
-	silver_btn.custom_minimum_size = Vector2(108, 34)
-	silver_btn.tooltip_text = "🪙 Bạc: %s" % _format_number(current_silver)
-	_style_glass_action_button(silver_btn, 17, Color(0.65, 0.57, 0.32, 0.7))
-	silver_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
-
-	var s_hbox = HBoxContainer.new()
-	s_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	s_hbox.offset_left = 8
-	s_hbox.offset_right = -8
-	s_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	s_hbox.add_theme_constant_override("separation", 5)
-	s_hbox.mouse_filter = MOUSE_FILTER_IGNORE
-
-	var s_icon = TextureRect.new()
-	s_icon.custom_minimum_size = Vector2(16, 16)
-	s_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	s_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var s_tex = load("res://assets/ui/icon_silver.png")
-	if s_tex: s_icon.texture = s_tex
-	s_hbox.add_child(s_icon)
-
-	silver_label = Label.new()
-	silver_label.text = _format_number(current_silver)
-	silver_label.add_theme_font_size_override("font_size", 12)
-	silver_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	s_hbox.add_child(silver_label)
-
-	var s_plus = Label.new()
-	s_plus.text = "＋"
-	s_plus.add_theme_font_size_override("font_size", 12)
-	s_plus.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
-	s_hbox.add_child(s_plus)
-
-	silver_btn.add_child(s_hbox)
-	header_hbox.add_child(silver_btn)
-
-	# Diamond Capsule
-	var gold_btn = Button.new()
-	gold_btn.custom_minimum_size = Vector2(100, 34)
-	gold_btn.tooltip_text = "💎 Kim Cương: %s" % _format_number(current_gold)
-	_style_glass_action_button(gold_btn, 17, Color(0.65, 0.57, 0.32, 0.7))
-	gold_btn.pressed.connect(func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
-
-	var g_hbox = HBoxContainer.new()
-	g_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	g_hbox.offset_left = 8
-	g_hbox.offset_right = -8
-	g_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	g_hbox.add_theme_constant_override("separation", 5)
-	g_hbox.mouse_filter = MOUSE_FILTER_IGNORE
-
-	var g_icon = TextureRect.new()
-	g_icon.custom_minimum_size = Vector2(16, 16)
-	g_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var g_tex = load("res://assets/ui/icon_diamond.png")
-	if g_tex: g_icon.texture = g_tex
-	g_hbox.add_child(g_icon)
-
-	gold_label = Label.new()
-	gold_label.text = _format_number(current_gold)
-	gold_label.add_theme_font_size_override("font_size", 12)
-	gold_label.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
-	g_hbox.add_child(gold_label)
-
-	var g_plus = Label.new()
-	g_plus.text = "＋"
-	g_plus.add_theme_font_size_override("font_size", 12)
-	g_plus.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0, 1.0))
-	g_hbox.add_child(g_plus)
-
-	gold_btn.add_child(g_hbox)
-	header_hbox.add_child(gold_btn)
-
-	# Friends Button (🤝)
-	var friend_btn = Button.new()
-	friend_btn.custom_minimum_size = Vector2(34, 34)
-	friend_btn.text = "🤝"
-	_style_round_icon_button(friend_btn, 12)
-	friend_btn.pressed.connect(func():
-		AudioManager.play_card_select()
-		_show_friends_modal()
-	)
-	friend_nav_btn = friend_btn
-	header_hbox.add_child(friend_btn)
-
-	# Mail Button (✉️) with red dot badge
-	var mail_btn = Button.new()
-	mail_btn.custom_minimum_size = Vector2(34, 34)
-	mail_btn.text = "✉️"
-	_style_round_icon_button(mail_btn, 12)
-	mail_btn.pressed.connect(func():
-		AudioManager.play_card_select()
-		_open_mailbox_modal()
-	)
-
-	mail_badge = PanelContainer.new()
-	mail_badge.custom_minimum_size = Vector2(8, 8)
-	mail_badge.position = Vector2(22, 3)
-	var m_dot_sb = StyleBoxFlat.new()
-	m_dot_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-	m_dot_sb.corner_radius_top_left = 4
-	m_dot_sb.corner_radius_top_right = 4
-	m_dot_sb.corner_radius_bottom_right = 4
-	m_dot_sb.corner_radius_bottom_left = 4
-	mail_badge.add_theme_stylebox_override("panel", m_dot_sb)
-	mail_badge.mouse_filter = MOUSE_FILTER_IGNORE
-	mail_btn.add_child(mail_badge)
-
-	header_hbox.add_child(mail_btn)
-
-	# Settings Button (⚙️)
-	var settings_btn = Button.new()
-	settings_btn.custom_minimum_size = Vector2(34, 34)
-	settings_btn.text = "⚙️"
-	_style_round_icon_button(settings_btn, 12)
-	settings_btn.pressed.connect(func(): _show_modal("THIẾT LẬP CHIẾN TRƯỜNG", _build_settings_content()))
-	header_hbox.add_child(settings_btn)
+	exp_text_label = _home_label(exp_row, "", 12, Color("#a6b6b2"))
+	_home_utilities = HBoxContainer.new()
+	_home_utilities.add_theme_constant_override("separation", 6)
+	_home_header.add_child(_home_utilities)
+	for currency in ["silver", "gold"]:
+		var button := _home_button(_home_utilities, "", func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content()))
+		button.custom_minimum_size.x = 88
+		button.tooltip_text = "Bạc" if currency == "silver" else "Kim cương"
+		var values := HBoxContainer.new()
+		values.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		values.alignment = BoxContainer.ALIGNMENT_CENTER
+		values.mouse_filter = MOUSE_FILTER_IGNORE
+		button.add_child(values)
+		values.add_child(_make_svg_icon_rect("res://assets/ui/icon_silver.png" if currency == "silver" else "res://assets/ui/icon_diamond.png", Vector2(18, 18)))
+		var amount := _home_label(values, "0", 15)
+		if currency == "silver": silver_label = amount
+		else: gold_label = amount
+	friend_nav_btn = _home_button(_home_utilities, "Bạn bè", _show_friends_modal)
+	UIScaleManager.scale_node_font(friend_nav_btn, 14)
+	var mail := _home_button(_home_utilities, "Thư", _open_mailbox_modal)
+	UIScaleManager.scale_node_font(mail, 14)
+	mail_badge = _home_dot(mail)
+	var settings := _home_button(_home_utilities, "Cài đặt", func(): _show_modal("THIẾT LẬP CHIẾN TRƯỜNG", _build_settings_content()))
+	UIScaleManager.scale_node_font(settings, 14)
+	_matchmaking_badge = _home_button(_home_header, "", _restore_matchmaking)
+	_matchmaking_badge.name = "MatchmakingBadge"
+	_matchmaking_badge.custom_minimum_size.y = 40
+	_matchmaking_badge.clip_text = true
+	_matchmaking_badge.add_theme_font_size_override("font_size", 14)
+	_matchmaking_badge.add_theme_stylebox_override("normal", _home_style(Color("#17383a"), Color("#b98e59")))
+	_matchmaking_badge.tooltip_text = "Đang tìm trận · Bấm để xem hoặc hủy tìm"
+	_matchmaking_badge.hide()
 
 func _make_svg_icon_rect(icon_path: String, icon_size: Vector2) -> TextureRect:
 	var tr := TextureRect.new()
@@ -592,139 +639,113 @@ func _make_neon_left_button(label_text: String, icon_path: String, border_col: C
 	return btn
 
 func _build_hero_center_stage() -> void:
-	var stage := Control.new()
-	stage.name = "HeroCenterStage"
-	stage.position = Vector2(290, 56)
-	stage.size = Vector2(515, 616)
-	stage.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(stage)
-
-	# Vành đồng sau chân dung.
-	var aura_panel := Panel.new()
-	aura_panel.position = Vector2(62, 92)
-	aura_panel.size = Vector2(390, 390)
-	aura_panel.mouse_filter = MOUSE_FILTER_IGNORE
-	var aura_sb := StyleBoxFlat.new()
-	aura_sb.bg_color = Color("#382a1d30")
-	aura_sb.border_color = Color("#bb935c52")
-	aura_sb.set_border_width_all(2)
-	aura_sb.set_corner_radius_all(195)
-	aura_sb.shadow_color = Color("#422c1d38")
-	aura_sb.shadow_size = 34
-	aura_panel.add_theme_stylebox_override("panel", aura_sb)
-	stage.add_child(aura_panel)
-
-	var inner_ring := Panel.new()
-	inner_ring.position = Vector2(94, 124)
-	inner_ring.size = Vector2(326, 326)
-	inner_ring.mouse_filter = MOUSE_FILTER_IGNORE
-	var ir_sb := StyleBoxFlat.new()
-	ir_sb.bg_color = Color.TRANSPARENT
-	ir_sb.border_color = Color("#bd9d672e")
-	ir_sb.set_border_width_all(1)
-	ir_sb.set_corner_radius_all(163)
-	inner_ring.add_theme_stylebox_override("panel", ir_sb)
-	stage.add_child(inner_ring)
-
-	# Standing Hero Portrait
+	_home_kicker = _home_label(self, "ĐẠI VIỆT CHIẾN", 14, Color("#e2c596"))
+	hero_stage_container = Control.new()
+	hero_stage_container.name = "HeroCenterStage"
+	hero_stage_container.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(hero_stage_container)
 	hero_sprite = TextureRect.new()
 	hero_sprite.name = "HeroStagePortrait"
-	hero_sprite.position = Vector2(68, 56)
-	hero_sprite.size = Vector2(380, 448)
 	hero_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero_sprite.pivot_offset = Vector2(190, 224)
 	hero_sprite.mouse_filter = MOUSE_FILTER_IGNORE
-	stage.add_child(hero_sprite)
-
-	# Subtle Neon Pedestal Shadow + Breathing Float Animation
-	var float_tw := hero_sprite.create_tween().set_loops()
-	float_tw.tween_property(hero_sprite, "position:y", 48.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	float_tw.tween_property(hero_sprite, "position:y", 56.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-
-	# Clickable hitbox over Hero Stage -> quote/voice reaction
-	var tap_btn := Button.new()
-	tap_btn.position = Vector2(95, 72)
-	tap_btn.size = Vector2(325, 420)
-	_style_transparent_button(tap_btn)
-	tap_btn.accessibility_name = "Nghe thoại Danh Tướng"
-	tap_btn.pressed.connect(_trigger_hero_interaction)
-	stage.add_child(tap_btn)
-
-	# Speech Dialogue Bubble
+	hero_stage_container.add_child(hero_sprite)
+	var tap := _home_button(hero_stage_container, "", _trigger_hero_interaction)
+	tap.name = "PortraitTap"
+	tap.custom_minimum_size = Vector2.ZERO
+	tap.add_theme_stylebox_override("normal", _home_style(Color.TRANSPARENT, Color("#c0a16b"), 2))
+	tap.add_theme_stylebox_override("hover", _home_style(Color(1, 0.9, 0.7, 0.04), Color("#f0d09a"), 2))
+	tap.add_theme_stylebox_override("pressed", _home_style(Color(0, 0, 0, 0.12), Color("#f0d09a"), 2))
+	tap.accessibility_name = "Nghe thoại tướng đang làm avatar"
+	_home_hero_name = _home_label(hero_stage_container, "", 21)
+	_home_hero_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_home_hero_name.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	_home_hero_name.add_theme_color_override("font_outline_color", Color("#0c1c22"))
+	_home_hero_name.add_theme_constant_override("outline_size", 4)
+	_home_avatar_button = _home_button(hero_stage_container, "Đổi avatar", _show_profile_bg_selection_modal)
+	_home_avatar_button.tooltip_text = "Đổi tướng hiển thị ở sảnh và hồ sơ"
+	_home_avatar_button.custom_minimum_size.y = 39
+	UIScaleManager.scale_node_font(_home_avatar_button, 14)
 	hero_dialogue_bubble = PanelContainer.new()
-	hero_dialogue_bubble.position = Vector2(276, 56)
-	hero_dialogue_bubble.custom_minimum_size = Vector2(216, 48)
 	hero_dialogue_bubble.visible = false
 	hero_dialogue_bubble.z_index = 12
 	hero_dialogue_bubble.mouse_filter = MOUSE_FILTER_IGNORE
-	var db_sb := StyleBoxFlat.new()
-	db_sb.bg_color = Color(0.055, 0.15, 0.115, 0.97)
-	db_sb.border_color = Color(0.20, 0.88, 1.0, 0.92)
-	db_sb.set_border_width_all(2)
-	db_sb.set_corner_radius_all(10)
-	db_sb.content_margin_left = 10
-	db_sb.content_margin_right = 10
-	db_sb.content_margin_top = 6
-	db_sb.content_margin_bottom = 6
-	db_sb.shadow_color = Color(0.15, 0.85, 1.0, 0.35)
-	db_sb.shadow_size = 10
-	hero_dialogue_bubble.add_theme_stylebox_override("panel", db_sb)
-	stage.add_child(hero_dialogue_bubble)
-
-	hero_dialogue_label = Label.new()
-	hero_dialogue_label.custom_minimum_size = Vector2(196, 0)
+	var bubble_style := _home_style(Color("#10262bf5"), Color("#c0a16b"))
+	bubble_style.content_margin_left = 12
+	bubble_style.content_margin_right = 12
+	bubble_style.content_margin_top = 8
+	bubble_style.content_margin_bottom = 8
+	hero_dialogue_bubble.add_theme_stylebox_override("panel", bubble_style)
+	hero_stage_container.add_child(hero_dialogue_bubble)
+	hero_dialogue_label = _home_label(hero_dialogue_bubble, "", 14)
 	hero_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero_dialogue_label.add_theme_font_size_override("font_size", 11)
-	hero_dialogue_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0, 1.0))
-	hero_dialogue_bubble.add_child(hero_dialogue_label)
-
-	var init_bg_id: int = AuthManager.current_profile_bg if AuthManager else 0
-	_select_hero_by_id(init_bg_id if init_bg_id > 0 else 47)
+	_select_hero_by_id(AuthManager.current_profile_bg)
 
 func _build_left_character_column() -> void:
-	var col = Control.new()
-	col.anchors_preset = PRESET_FULL_RECT
-	col.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(col)
-
-	var left_box = VBoxContainer.new()
-	left_box.position = Vector2(18, 66)
-	left_box.custom_minimum_size = Vector2(142, 220)
-	left_box.add_theme_constant_override("separation", 8)
-	col.add_child(left_box)
-
-	left_box.add_child(_make_neon_left_button("KHO TƯỚNG", "res://assets/ui/icons/icon_heroes.svg", Color(0.20, 0.85, 1.0, 0.92), _show_fullscreen_heroes))
-	left_box.add_child(_make_neon_left_button("TÚI ĐỒ", "res://assets/ui/icons/icon_bag.svg", Color(1.0, 0.75, 0.25, 0.92), _open_inventory_modal))
-
-	_checkin_nav_btn = _make_neon_left_button("ĐIỂM DANH", "res://assets/ui/icons/icon_event.svg", Color(0.32, 0.92, 0.64, 0.90), _show_monthly_checkin_modal)
-	var ci_dot = PanelContainer.new()
-	ci_dot.custom_minimum_size = Vector2(10, 10)
-	ci_dot.position = Vector2(124, 6)
-	var ci_sb = StyleBoxFlat.new()
-	ci_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-	ci_sb.set_corner_radius_all(5)
-	ci_sb.shadow_color = Color(1.0, 0.2, 0.2, 0.7)
-	ci_sb.shadow_size = 4
-	ci_dot.add_theme_stylebox_override("panel", ci_sb)
-	ci_dot.mouse_filter = MOUSE_FILTER_IGNORE
-	_checkin_badge_dot = ci_dot
-	_checkin_nav_btn.add_child(ci_dot)
-	left_box.add_child(_checkin_nav_btn)
-
-	_custom_room_nav_btn = _make_neon_left_button("PHÒNG ĐẤU", "res://assets/ui/icons/icon_match.svg", Color(1.0, 0.45, 0.78, 0.92), _open_custom_room_hub_modal)
-	left_box.add_child(_custom_room_nav_btn)
-	season_nav = _make_neon_left_button("CHIẾU CHỈ MÙA", "res://assets/ui/icons/icon_event.svg", Color("#efc77f"), _open_season)
-	var season_dot := ci_dot.duplicate() as PanelContainer
-	season_dot.name = "RewardDot"
-	season_nav.add_child(season_dot)
-	left_box.add_child(season_nav)
+	_home_footer = HBoxContainer.new()
+	_home_footer.name = "MainNavigation"
+	_home_footer.add_theme_constant_override("separation", 8)
+	add_child(_home_footer)
+	var entries := [
+		["Tướng", "icon_heroes", _show_fullscreen_heroes],
+		["Túi đồ", "icon_bag", _open_inventory_modal],
+		["Chiêu mộ", "icon_shrine", _show_fullscreen_than_dien],
+		["Cửa hàng", "icon_shop", func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content())],
+		["Nhận thưởng", "icon_event", _open_reward_hub]
+	]
+	for entry in entries:
+		var button := _home_button(_home_footer, entry[0], entry[2])
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		var path := "res://assets/ui/icons/%s.svg" % entry[1]
+		if ResourceLoader.exists(path):
+			button.icon = load(path)
+			button.expand_icon = true
+			button.add_theme_color_override("icon_normal_color", Color("#d3b47e"))
+			button.add_theme_constant_override("icon_max_width", 22)
+		if entry[0] == "Nhận thưởng": _home_reward_dot = _home_dot(button)
 
 func _refresh_left_character_cards() -> void:
 	pass
 
 func _open_north_map() -> void:
-	get_tree().change_scene_to_file("res://scenes/north_map.tscn")
+	if _campaign_entry_status().is_empty():
+		get_tree().change_scene_to_file("res://scenes/north_map.tscn")
+		return
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	var banner := TextureRect.new()
+	banner.texture = preload("res://assets/ui/campaign_frontline.webp")
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	banner.custom_minimum_size.y = 86 if size.y < 480 else 142
+	banner.mouse_filter = MOUSE_FILTER_IGNORE
+	content.add_child(banner)
+	var inset := MarginContainer.new()
+	inset.add_theme_constant_override("margin_left", 16)
+	inset.add_theme_constant_override("margin_right", 16)
+	content.add_child(inset)
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 9)
+	inset.add_child(details)
+	var description := _home_label(details, "Chọn phe Trịnh hoặc Nguyễn. Điều quân trên bản đồ, đánh chiếm và bảo vệ các tỉnh cho phe mình.", 16)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_campaign_intro_status = _home_label(details, "", 15, Color("#f2d9aa"))
+	_campaign_intro_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_campaign_intro_action = _home_button(details, "", func():
+		if _campaign_entry_status().is_empty():
+			_open_north_map()
+		elif not AuthManager.is_logged_in:
+			_request_campaign_login()
+		elif AuthManager.is_logged_in and AuthManager.profile_sync == AuthManager.ProfileSync.FAILED:
+			AuthManager.fetch_account_info()
+		else:
+			_hide_modal()
+	, true)
+	_update_campaign_entry()
+	_show_modal("TRỊNH–NGUYỄN PHÂN TRANH", content)
+
+func _request_campaign_login() -> void:
+	get_tree().change_scene_to_file("res://scenes/auth_login.tscn")
 
 func _on_left_hero_prev_page() -> void:
 	pass
@@ -746,6 +767,7 @@ func _select_hero_by_id(hero_id: int) -> void:
 			target_id = int(hd.get("id", target_id))
 			slug = str(hd.get("slug", slug))
 			avatar_path = str(hd.get("avatarPath", avatar_path))
+	_home_hero_name.text = str(HeroDatabase.get_hero(target_id).get("name", "Danh tướng")) if is_instance_valid(_home_hero_name) else ""
 	_active_hero_id = target_id
 	_active_hero_slug = slug
 	if prev_id != _active_hero_id:
@@ -793,1089 +815,198 @@ func _on_hero_skin_equipped(hero_id: int, _skin_id: String) -> void:
 		_select_hero_by_id(_active_hero_id)
 
 func _build_right_action_deck() -> void:
-	var deck = Control.new()
-	deck.anchors_preset = PRESET_FULL_RECT
-	deck.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(deck)
-
-	# Tìm trận.
-	var battle_card = Panel.new()
-	battle_card.position = Vector2(936, 66)
-	battle_card.custom_minimum_size = Vector2(324, 122)
-	battle_card.size = Vector2(324, 122)
-
-	var bc_style = StyleBoxFlat.new()
-	bc_style.bg_color = Color("#20503df4")
-	bc_style.border_width_left = 2
-	bc_style.border_width_top = 2
-	bc_style.border_width_right = 2
-	bc_style.border_width_bottom = 2
-	bc_style.border_color = Color("#edc16e")
-	bc_style.corner_radius_top_left = 16
-	bc_style.corner_radius_top_right = 16
-	bc_style.corner_radius_bottom_right = 16
-	bc_style.corner_radius_bottom_left = 16
-	bc_style.shadow_color = Color("#2c171489")
-	bc_style.shadow_size = 12
-	bc_style.shadow_offset = Vector2(0, 3)
-	battle_card.add_theme_stylebox_override("panel", bc_style)
-	deck.add_child(battle_card)
-
-	battle_cta_btn = Button.new()
-	battle_cta_btn.set_anchors_preset(PRESET_FULL_RECT)
-	_style_transparent_button(battle_cta_btn)
-	battle_cta_btn.pressed.connect(_on_battle_cta_pressed)
-	battle_card.add_child(battle_cta_btn)
-
-	var bc_hbox = HBoxContainer.new()
-	bc_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	bc_hbox.offset_left = 16
-	bc_hbox.offset_right = -16
-	bc_hbox.offset_top = 10
-	bc_hbox.offset_bottom = -10
-	bc_hbox.add_theme_constant_override("separation", 12)
-	bc_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	bc_hbox.mouse_filter = MOUSE_FILTER_IGNORE
-	battle_card.add_child(bc_hbox)
-
-	var bc_icon_wrap := PanelContainer.new()
-	bc_icon_wrap.custom_minimum_size = Vector2(52, 52)
-	bc_icon_wrap.size = Vector2(52, 52)
-	bc_icon_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bc_icon_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bc_icon_wrap.mouse_filter = MOUSE_FILTER_IGNORE
-	var bi_sb := StyleBoxFlat.new()
-	bi_sb.bg_color = Color("#15382bef")
-	bi_sb.border_color = Color("#b99357")
-	bi_sb.set_border_width_all(2)
-	bi_sb.set_corner_radius_all(26)
-	bi_sb.content_margin_left = 8
-	bi_sb.content_margin_right = 8
-	bi_sb.content_margin_top = 8
-	bi_sb.content_margin_bottom = 8
-	bc_icon_wrap.add_theme_stylebox_override("panel", bi_sb)
-	bc_icon_wrap.add_child(_make_svg_icon_rect("res://assets/ui/icons/icon_match.svg", Vector2(34, 34)))
-	bc_hbox.add_child(bc_icon_wrap)
-
-	var bc_vbox = VBoxContainer.new()
-	bc_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
-	bc_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	bc_vbox.add_theme_constant_override("separation", 6)
-	bc_vbox.mouse_filter = MOUSE_FILTER_IGNORE
-
-	_battle_card_title_lbl = Label.new()
-	_battle_card_title_lbl.text = "Tìm trận"
-	_battle_card_title_lbl.add_theme_font_size_override("font_size", 26)
-	_battle_card_title_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	_battle_card_title_lbl.add_theme_color_override("font_shadow_color", Color("#25120f"))
-	_battle_card_title_lbl.add_theme_constant_override("shadow_offset_x", 0)
-	_battle_card_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
-	_battle_card_title_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-	bc_vbox.add_child(_battle_card_title_lbl)
-
-	mode_selector_btn = Button.new()
-	mode_selector_btn.custom_minimum_size = Vector2(180, 28)
-	mode_selector_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var mode_btn_sb = StyleBoxFlat.new()
-	mode_btn_sb.bg_color = Color("#1c4032")
-	mode_btn_sb.corner_radius_top_left = 10
-	mode_btn_sb.corner_radius_top_right = 10
-	mode_btn_sb.corner_radius_bottom_right = 10
-	mode_btn_sb.corner_radius_bottom_left = 10
-	mode_btn_sb.border_width_left = 1
-	mode_btn_sb.border_width_top = 1
-	mode_btn_sb.border_width_right = 1
-	mode_btn_sb.border_width_bottom = 1
-	mode_btn_sb.border_color = Color("#b7955d")
-	var mode_btn_hover = mode_btn_sb.duplicate() as StyleBoxFlat
-	mode_btn_hover.bg_color = Color("#3e6745")
-	mode_selector_btn.add_theme_stylebox_override("normal", mode_btn_sb)
-	mode_selector_btn.add_theme_stylebox_override("hover", mode_btn_hover)
-	mode_selector_btn.add_theme_stylebox_override("pressed", mode_btn_hover)
-	mode_selector_btn.add_theme_stylebox_override("focus", mode_btn_hover)
-	mode_selector_btn.pressed.connect(_toggle_mode_drawer)
-
-	mode_title_lbl = Label.new()
-	mode_title_lbl.name = "ModeTitle"
-	mode_title_lbl.set_anchors_preset(PRESET_FULL_RECT)
-	mode_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mode_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mode_title_lbl.text = "Đấu Trường 2v2 ▾"
-	mode_title_lbl.add_theme_font_size_override("font_size", 11)
-	mode_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.96, 1.0))
-	mode_selector_btn.add_child(mode_title_lbl)
-	bc_vbox.add_child(mode_selector_btn)
-
-	bc_hbox.add_child(bc_vbox)
-
-	# 2. 2x2 Feature Grid (Added BEFORE mode_drawer_panel so mode_drawer_panel renders ON TOP)
-	var grid = GridContainer.new()
-	grid.position = Vector2(936, 200)
-	grid.custom_minimum_size = Vector2(324, 224)
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	deck.add_child(grid)
-
-	var cards_data = [
-		{
-			"id": "shop",
-			"title": "Cửa hàng",
-			"sub": "Trân Bảo Các",
-			"icon_path": "res://assets/ui/icons/icon_shop.svg",
-			"border_color": Color(1.0, 0.65, 0.15, 1.0),
-			"bg_color": Color(0.14, 0.10, 0.08, 0.92),
-			"glow_color": Color(1.0, 0.65, 0.15, 0.45),
-			"action": func(): _show_modal("TRÂN BẢO CÁC", _build_shop_content())
-		},
-		{
-			"id": "than_dien",
-			"title": "Thần Điện",
-			"sub": "Chiêu Mộ Tướng",
-			"icon_path": "res://assets/ui/icons/icon_shrine.svg",
-			"border_color": Color(0.15, 0.85, 1.0, 1.0),
-			"bg_color": Color(0.08, 0.12, 0.18, 0.92),
-			"glow_color": Color(0.15, 0.85, 1.0, 0.45),
-			"action": func(): _show_fullscreen_than_dien()
-		},
-		{
-			"id": "quests",
-			"title": "Nhiệm vụ",
-			"sub": "Quân Lệnh",
-			"icon_path": "res://assets/ui/icons/icon_quests.svg",
-			"border_color": Color(0.20, 0.75, 1.0, 1.0),
-			"bg_color": Color(0.08, 0.11, 0.18, 0.92),
-			"glow_color": Color(0.20, 0.75, 1.0, 0.45),
-			"action": func(): _open_quests_modal()
-		},
-		{
-			"id": "events",
-			"title": "Sự kiện",
-			"sub": "Đua Top 15 Ngày",
-			"icon_path": "res://assets/ui/icons/icon_event.svg",
-			"border_color": Color(0.85, 0.30, 0.98, 1.0),
-			"bg_color": Color(0.14, 0.08, 0.18, 0.92),
-			"glow_color": Color(0.85, 0.30, 0.98, 0.45),
-			"action": func(): _show_modal("SỰ KIỆN: ĐUA TOP 2v2 (15 NGÀY)", _build_15day_event_content())
-		}
-	]
-
-	for c in cards_data:
-		var card_btn = Button.new()
-		card_btn.custom_minimum_size = Vector2(157, 106)
-		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-		var card_sb = StyleBoxFlat.new()
-		card_sb.bg_color = Color("#183b2fef")
-		card_sb.border_width_left = 2
-		card_sb.border_width_top = 2
-		card_sb.border_width_right = 2
-		card_sb.border_width_bottom = 2
-		card_sb.border_color = Color("#86704b")
-		card_sb.corner_radius_top_left = 12
-		card_sb.corner_radius_top_right = 12
-		card_sb.corner_radius_bottom_right = 12
-		card_sb.corner_radius_bottom_left = 12
-		card_sb.shadow_color = Color("#18161388")
-		card_sb.shadow_size = 3
-		card_sb.shadow_offset = Vector2(0, 2)
-
-		var card_hover = card_sb.duplicate() as StyleBoxFlat
-		card_hover.shadow_size = 5
-		card_hover.shadow_color = Color("#45382188")
-		card_hover.border_width_left = 2
-		card_hover.border_width_top = 2
-		card_hover.border_width_right = 2
-		card_hover.border_width_bottom = 2
-
-		card_btn.add_theme_stylebox_override("normal", card_sb)
-		card_btn.add_theme_stylebox_override("hover", card_hover)
-		card_btn.add_theme_stylebox_override("pressed", card_hover)
-		card_btn.add_theme_stylebox_override("focus", card_hover)
-
-		var c_vbox = VBoxContainer.new()
-		c_vbox.set_anchors_preset(PRESET_FULL_RECT)
-		c_vbox.offset_left = 8
-		c_vbox.offset_right = -8
-		c_vbox.offset_top = 8
-		c_vbox.offset_bottom = -8
-		c_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		c_vbox.add_theme_constant_override("separation", 4)
-		c_vbox.mouse_filter = MOUSE_FILTER_IGNORE
-
-		var icon_center := CenterContainer.new()
-		icon_center.mouse_filter = MOUSE_FILTER_IGNORE
-		icon_center.add_child(_make_svg_icon_rect(str(c["icon_path"]), Vector2(32, 32)))
-		c_vbox.add_child(icon_center)
-
-		var title_lbl = Label.new()
-		title_lbl.text = c["title"]
-		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title_lbl.add_theme_font_size_override("font_size", 14)
-		title_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-		title_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-		c_vbox.add_child(title_lbl)
-
-		if str(c["sub"]).strip_edges() != "":
-			var sub_lbl = Label.new()
-			sub_lbl.text = c["sub"]
-			sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sub_lbl.add_theme_font_size_override("font_size", 10)
-			sub_lbl.add_theme_color_override("font_color", Color("#cfc3aa"))
-			sub_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-			c_vbox.add_child(sub_lbl)
-
-		card_btn.add_child(c_vbox)
-
-		if c["id"] == "quests":
-			quest_nav_btn = card_btn
-			var badge = PanelContainer.new()
-			badge.custom_minimum_size = Vector2(12, 12)
-			badge.position = Vector2(137, 8)
-			var b_sb = StyleBoxFlat.new()
-			b_sb.bg_color = Color(1.0, 0.2, 0.2, 1.0)
-			b_sb.corner_radius_top_left = 6
-			b_sb.corner_radius_top_right = 6
-			b_sb.corner_radius_bottom_right = 6
-			b_sb.corner_radius_bottom_left = 6
-			b_sb.shadow_color = Color(1.0, 0.2, 0.2, 0.7)
-			b_sb.shadow_size = 4
-			badge.add_theme_stylebox_override("panel", b_sb)
-			badge.mouse_filter = MOUSE_FILTER_IGNORE
-			_quest_badge_dot = badge
-			card_btn.add_child(badge)
-			_update_quest_nav_indicator()
-
-		var action_fn = c["action"]
-		card_btn.pressed.connect(func():
-			AudioManager.play_card_select()
-			action_fn.call()
-		)
-		grid.add_child(card_btn)
-
-	var campaign_button := Button.new()
-	campaign_button.name = "CampaignButton"
-	campaign_button.text = "CHIẾN DỊCH"
-	campaign_button.icon = preload("res://assets/ui/icons/icon_target.svg")
-	campaign_button.expand_icon = true
-	campaign_button.add_theme_constant_override("icon_max_width", 30)
-	campaign_button.position = Vector2(936, 438)
-	campaign_button.size = Vector2(324, 62)
-	_style_glass_action_button(campaign_button, 12, Color(0.92, 0.73, 0.30))
-	campaign_button.add_theme_font_size_override("font_size", 23)
-	campaign_button.pressed.connect(_open_north_map)
-	deck.add_child(campaign_button)
-
-	# 3. Popover Mode Drawer (Added AFTER grid with z_index=50 so it is NEVER covered)
+	_home_deck = Control.new()
+	_home_deck.name = "PlayDeck"
+	_home_deck.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_home_deck)
+	_home_battle_panel = Panel.new()
+	_home_battle_panel.add_theme_stylebox_override("panel", _home_style(Color("#10272bed"), Color("#aa956272"), 10))
+	_home_deck.add_child(_home_battle_panel)
+	_battle_card_title_lbl = _home_label(_home_battle_panel, "ĐẤU TRƯỜNG 2v2", 32)
+	_battle_card_title_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	_home_battle_subtitle = _home_label(_home_battle_panel, "Đấu hạng cùng đồng đội", 16, Color("#b7c8c2"))
+	_home_battle_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	rank_label = _home_label(_home_battle_panel, "", 14, Color("#d9bc85"))
+	rank_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	battle_cta_btn = _home_button(_home_battle_panel, "TÌM TRẬN 2v2  →", _on_battle_cta_pressed, true)
+	battle_cta_btn.name = "BattleCTA"
+	battle_cta_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	UIScaleManager.scale_node_font(battle_cta_btn, 21)
+	_home_mode_row = HBoxContainer.new()
+	_home_mode_row.add_theme_constant_override("separation", 8)
+	_home_battle_panel.add_child(_home_mode_row)
+	mode_selector_btn = _home_button(_home_mode_row, "Đổi chế độ  ▾", _toggle_mode_drawer)
+	mode_selector_btn.custom_minimum_size.y = 32
+	mode_selector_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+	UIScaleManager.scale_node_font(mode_selector_btn, 14)
+	_custom_room_nav_btn = _home_button(_home_mode_row, "Phòng đấu", _open_custom_room_hub_modal)
+	_custom_room_nav_btn.custom_minimum_size.y = 32
+	_custom_room_nav_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+	UIScaleManager.scale_node_font(_custom_room_nav_btn, 14)
+	_home_campaign = _home_button(_home_deck, "", _open_north_map)
+	_home_campaign.name = "CampaignButton"
+	_home_campaign.clip_contents = true
+	var art := TextureRect.new()
+	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art.texture = preload("res://assets/ui/campaign_frontline.webp")
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = MOUSE_FILTER_IGNORE
+	_home_campaign.add_child(art)
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.56, 1.0])
+	gradient.colors = PackedColorArray([Color("#0b1c23f5"), Color("#0b1c23ad"), Color("#0b1c232b")])
+	var fade := GradientTexture2D.new()
+	fade.gradient = gradient
+	fade.width = 256
+	fade.height = 1
+	var shade := TextureRect.new()
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	shade.texture = fade
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	_home_campaign.add_child(shade)
+	var frame := Panel.new()
+	frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	var border := _home_style(Color.TRANSPARENT, Color("#a78c6399"), 0)
+	frame.add_theme_stylebox_override("panel", border)
+	_home_campaign.add_child(frame)
+	_home_campaign.mouse_entered.connect(func(): border.border_color = Color("#eed1a4"))
+	_home_campaign.mouse_exited.connect(func(): border.border_color = Color("#a78c6399"))
+	_home_campaign_title = _home_label(_home_campaign, "CHIẾN DỊCH", 24)
+	_home_campaign_title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	_home_campaign_name = _home_label(_home_campaign, "Trịnh–Nguyễn phân tranh", 16)
+	_home_campaign_status = _home_label(_home_campaign, "", 14, Color("#f2d9aa"))
+	_home_campaign_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_update_campaign_entry()
 	mode_drawer_panel = PanelContainer.new()
-	mode_drawer_panel.custom_minimum_size = Vector2(324, 296)
-	mode_drawer_panel.position = Vector2(936, 194)
+	mode_drawer_panel.name = "ModeDrawer"
 	mode_drawer_panel.visible = false
 	mode_drawer_panel.z_index = 50
-	var md_style = StyleBoxFlat.new()
-	md_style.bg_color = Color("#14352bfa")
-	md_style.border_width_left = 2
-	md_style.border_width_top = 2
-	md_style.border_width_right = 2
-	md_style.border_width_bottom = 2
-	md_style.border_color = Color("#a88750")
-	md_style.corner_radius_top_left = 16
-	md_style.corner_radius_top_right = 16
-	md_style.corner_radius_bottom_right = 16
-	md_style.corner_radius_bottom_left = 16
-	md_style.shadow_color = Color(0, 0, 0, 0.8)
-	md_style.shadow_size = 18
-	md_style.shadow_offset = Vector2(0, 6)
-	mode_drawer_panel.add_theme_stylebox_override("panel", md_style)
-
-	var md_vbox = VBoxContainer.new()
-	md_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	md_vbox.offset_left = 10
-	md_vbox.offset_right = -10
-	md_vbox.offset_top = 8
-	md_vbox.offset_bottom = -8
-	md_vbox.add_theme_constant_override("separation", 4)
-
-	var md_hdr = Label.new()
-	md_hdr.text = "CHỌN CHIẾN TRƯỜNG TRANH HÙNG"
-	md_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	md_hdr.add_theme_font_size_override("font_size", 11)
-	md_hdr.add_theme_color_override("font_color", Color(0.98, 0.45, 0.75, 1.0))
-	md_vbox.add_child(md_hdr)
-
-	var modes_list = [
-		{"id": "2v2", "icon": "⚔️", "tex": "icon_duel", "title": "Đấu Trường 2v2", "sub": "Xếp Hạng (Người Chơi)"},
-		{"id": "dynasty_5", "icon": "👑", "tex": "rank_emperor", "title": "Vương Triều 5 người", "sub": "Vương Triều"},
-		{"id": "dynasty_8", "icon": "👑", "tex": "rank_emperor", "title": "Vương Triều 8 người", "sub": "Vương Triều"},
-		{"id": "brawl_weekly", "icon": "⚑", "tex": AuthManager.Rewards.mutator_visuals(AuthManager.Season.weekly_mutator()).icon, "title": "Loạn Đấu Tuần", "sub": AuthManager.Season.MUTATORS[AuthManager.Season.weekly_mutator()][0]},
-		{"id":"boss_coop","icon":"⚔","tex":"icon_duel","title":"Hộ Quốc Công Boss","sub":"Ba tướng đồng minh"},
-		{"id": "tutorial", "icon": "🎓", "tex": "icon_treasure", "title": "Hướng Dẫn Tân Thủ", "sub": "Hướng Dẫn Cơ Bản"}
-	]
-
-	for m in modes_list:
-		var m_btn = Button.new()
-		m_btn.custom_minimum_size = Vector2(0, 32)
-		m_btn.text = "%s — %s" % [m["title"], m["sub"]]
-		var mode_tex: Texture2D = AuthManager.Rewards.item_texture(str(m.get("tex", "")))
-		if mode_tex:
-			m_btn.icon = mode_tex
-			m_btn.expand_icon = true
-		m_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_style_secondary_mode_button(m_btn)
-		m_btn.add_theme_font_size_override("font_size", 11)
-		var mode_id = m["id"]
-		var m_title_str = m["title"]
-		m_btn.pressed.connect(func():
-			_select_mode(mode_id, m["icon"], m_title_str + " ▾")
-		)
-		if mode_id == "tutorial":
-			tutorial_mode_btn = m_btn
-		md_vbox.add_child(m_btn)
-
-	_progress_button(md_vbox, "Quân Đoàn", _guild_refresh)
-	var custom_room_shortcut = Button.new()
-	custom_room_shortcut.custom_minimum_size = Vector2(0, 30)
-	custom_room_shortcut.text = "🏰  Tạo / Vào Phòng Bằng ID (6 Chữ Số)"
-	custom_room_shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_style_secondary_mode_button(custom_room_shortcut)
-	custom_room_shortcut.add_theme_font_size_override("font_size", 11)
-	custom_room_shortcut.pressed.connect(func():
-		AudioManager.play_card_select()
-		if is_instance_valid(mode_drawer_panel):
-			mode_drawer_panel.visible = false
-		_open_custom_room_hub_modal()
-	)
-	md_vbox.add_child(custom_room_shortcut)
-
-	mode_drawer_panel.add_child(md_vbox)
-	deck.add_child(mode_drawer_panel)
+	var drawer_style := _home_style(Color("#10262b"), Color("#b89b68"))
+	drawer_style.content_margin_left = 10
+	drawer_style.content_margin_right = 10
+	drawer_style.content_margin_top = 10
+	drawer_style.content_margin_bottom = 10
+	mode_drawer_panel.add_theme_stylebox_override("panel", drawer_style)
+	add_child(mode_drawer_panel)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mode_drawer_panel.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 5)
+	scroll.add_child(list)
+	_home_button(list, "ĐÓNG  ×", _close_mode_drawer)
+	var season = AuthManager.Season
+	var rule_name := str(season.MUTATORS[season.weekly_mutator()][0])
+	for mode in [
+		["2v2", "Đấu trường 2v2", "Xếp hạng · 4 người"],
+		["dynasty_5", "Vương Triều 5 người", "Vai trò ẩn"],
+		["dynasty_8", "Vương Triều 8 người", "Vai trò ẩn"],
+		["brawl_weekly", "Loạn Đấu Tuần", rule_name],
+		["boss_coop", "Hộ Quốc Công Boss", "Phối hợp · 3 người"],
+		["tutorial", "Hướng dẫn tân thủ", "Học đánh và tập huấn"],
+	]:
+		var button := _home_button(list, "%s\n%s" % [mode[1], mode[2]], func(): _select_mode(mode[0], "", mode[1]))
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.y = 56
+		if mode[0] == "tutorial": tutorial_mode_btn = button
+	_home_button(list, "Quân Đoàn", _guild_refresh)
 	_update_tutorial_mode_visibility()
 
 func _build_15day_event_content() -> Control:
-	var container = VBoxContainer.new()
-	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	container.add_theme_constant_override("separation", 14)
-
-	# 1. Event Banner & Info
-	var banner = PanelContainer.new()
-	banner.custom_minimum_size = Vector2(0, 96)
-	var b_style = StyleBoxFlat.new()
-	b_style.bg_color = Color(0.075, 0.19, 0.14, 0.95)
-	b_style.border_width_left = 2
-	b_style.border_width_top = 2
-	b_style.border_width_right = 2
-	b_style.border_width_bottom = 2
-	b_style.border_color = Color(0.98, 0.28, 0.65, 0.9)
-	b_style.corner_radius_top_left = 14
-	b_style.corner_radius_top_right = 14
-	b_style.corner_radius_bottom_right = 14
-	b_style.corner_radius_bottom_left = 14
-	b_style.shadow_color = Color(0.98, 0.28, 0.65, 0.35)
-	b_style.shadow_size = 12
-	banner.add_theme_stylebox_override("panel", b_style)
-
-	var b_margin = MarginContainer.new()
-	b_margin.add_theme_constant_override("margin_left", 16)
-	b_margin.add_theme_constant_override("margin_right", 16)
-	b_margin.add_theme_constant_override("margin_top", 10)
-	b_margin.add_theme_constant_override("margin_bottom", 10)
-
-	var b_vbox = VBoxContainer.new()
-	b_vbox.add_theme_constant_override("separation", 4)
-
-	var title_lbl = Label.new()
-	title_lbl.text = "⚔️ ĐẠI CHIẾN HOÀNG TRIỀU: ĐUA TOP 2v2 (MÙA GIẢI 15 NGÀY)"
-	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38, 1.0))
-	b_vbox.add_child(title_lbl)
-
-	var desc_lbl = Label.new()
-	desc_lbl.text = "Tham gia Đấu Trường 2v2 Xếp Hạng để tích lũy Sao và thăng Bậc xếp hạng. Khi mùa giải 15 ngày kết thúc, triều đình sẽ phát rương báu phần thưởng vinh dự cho Top 10 cao thủ đứng đầu Bảng Phong Thần!"
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 12)
-	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95, 1.0))
-	b_vbox.add_child(desc_lbl)
-
-	var time_lbl = Label.new()
-	time_lbl.add_theme_font_size_override("font_size", 11)
-	time_lbl.add_theme_color_override("font_color", Color(0.25, 0.88, 1.0, 1.0))
-	b_vbox.add_child(time_lbl)
-
-	var update_countdown = func():
-		if not is_instance_valid(time_lbl):
-			return
-		var now_unix = int(Time.get_unix_time_from_system())
-		var end_unix = 1793466000 # 00:00:00 01/11/2026 GMT+7
-		var diff = end_unix - now_unix
-		if diff <= 0:
-			time_lbl.text = "🏁 Mùa giải 15 ngày đã khép lại (00:00 01/11/2026)! Triều đình đang tổng kết và trao thưởng."
-			time_lbl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
-		else:
-			var d = diff / 86400
-			var h = (diff % 86400) / 3600
-			var m = (diff % 3600) / 60
-			var s = diff % 60
-			time_lbl.text = "⏳ Kết thúc: 00:00 ngày 01/11/2026 • Còn lại: %d ngày %02d giờ %02d phút %02d giây" % [d, h, m, s]
-
-	update_countdown.call()
-	var cd_timer = Timer.new()
-	cd_timer.wait_time = 1.0
-	cd_timer.autostart = true
-	cd_timer.timeout.connect(update_countdown)
-	container.add_child(cd_timer)
-
-	b_margin.add_child(b_vbox)
-	banner.add_child(b_margin)
+	var container := VBoxContainer.new()
+	container.add_theme_constant_override("separation", 10)
+	var end_unix := 1793466000
+	var banner := _make_row_card(Color("#988057"), Color("#142c31"))
 	container.add_child(banner)
+	var info := VBoxContainer.new()
+	banner.add_child(info)
+	_home_label(info, "Đua Top 2v2 · Mùa 15 ngày", 20, COLOR_GOLD_PRIMARY)
+	var status := _home_label(info, "", 15)
+	status.name = "EventStatus"
+	var update_countdown := func():
+		var remaining := maxi(0, end_unix - int(Time.get_unix_time_from_system()))
+		status.text = "Đã kết thúc · 00:00 ngày 01/11/2026" if remaining == 0 else "Còn %d ngày %02d:%02d:%02d · Kết thúc 01/11/2026" % [remaining / 86400, (remaining % 86400) / 3600, (remaining % 3600) / 60, remaining % 60]
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	update_countdown.call()
+	if Time.get_unix_time_from_system() < end_unix:
+		var timer := Timer.new()
+		timer.autostart = true
+		timer.timeout.connect(update_countdown)
+		info.add_child(timer)
 
-	# 2. Treasure Chest Container (Icon Hộp Phần Thưởng Thu Nhỏ - Bấm Để Mở Xem Chi Tiết)
-	var chest_box = PanelContainer.new()
-	var cb_style = StyleBoxFlat.new()
-	cb_style.bg_color = Color(0.07, 0.18, 0.13, 0.98) # Gỗ lim sơn son thếp vàng
-	cb_style.border_width_left = 2
-	cb_style.border_width_top = 2
-	cb_style.border_width_right = 2
-	cb_style.border_width_bottom = 2
-	cb_style.border_color = Color(0.96, 0.78, 0.28, 1.0) # Viền kim loại hoàng kim
-	cb_style.corner_radius_top_left = 14
-	cb_style.corner_radius_top_right = 14
-	cb_style.corner_radius_bottom_right = 14
-	cb_style.corner_radius_bottom_left = 14
-	cb_style.shadow_color = Color(0.95, 0.65, 0.15, 0.35)
-	cb_style.shadow_size = 14
-	cb_style.shadow_offset = Vector2(0, 4)
-	chest_box.add_theme_stylebox_override("panel", cb_style)
-
-	var cb_vbox = VBoxContainer.new()
-	cb_vbox.add_theme_constant_override("separation", 6)
-
-	# Nút bấm hình Hộp quà / Rương báu
-	var chest_btn = Button.new()
-	_style_transparent_button(chest_btn)
-	chest_btn.custom_minimum_size = Vector2(0, 72)
-
-	var cl_margin = MarginContainer.new()
-	cl_margin.set_anchors_preset(PRESET_FULL_RECT)
-	cl_margin.add_theme_constant_override("margin_left", 14)
-	cl_margin.add_theme_constant_override("margin_right", 14)
-	cl_margin.add_theme_constant_override("margin_top", 8)
-	cl_margin.add_theme_constant_override("margin_bottom", 8)
-	cl_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var cl_hbox = HBoxContainer.new()
-	cl_hbox.add_theme_constant_override("separation", 12)
-	cl_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var c_emoji = Label.new()
-	c_emoji.text = "🎁"
-	c_emoji.add_theme_font_size_override("font_size", 24)
-	c_emoji.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cl_hbox.add_child(c_emoji)
-
-	var cl_text_vbox = VBoxContainer.new()
-	cl_text_vbox.add_theme_constant_override("separation", 2)
-	cl_text_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var cl_title = Label.new()
-	cl_title.text = "RƯƠNG BÁU PHẦN THƯỞNG MÙA GIẢI (TOP 1 - 10)"
-	cl_title.add_theme_font_size_override("font_size", 13)
-	cl_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
-	cl_text_vbox.add_child(cl_title)
-
-	var cl_sub = Label.new()
-	cl_sub.text = "👉 Nhấp vào hộp quà để mở xem chi tiết các Top được thưởng gì"
-	cl_sub.add_theme_font_size_override("font_size", 11)
-	cl_sub.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95, 0.85))
-	cl_text_vbox.add_child(cl_sub)
-	cl_hbox.add_child(cl_text_vbox)
-
-	var cl_spacer = Control.new()
-	cl_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cl_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl_hbox.add_child(cl_spacer)
-
-	var cl_status = Label.new()
-	cl_status.text = "🔍 XEM PHẦN THƯỞNG ▾"
-	cl_status.add_theme_font_size_override("font_size", 12)
-	cl_status.add_theme_color_override("font_color", Color(0.35, 0.90, 0.50, 1.0))
-	cl_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cl_hbox.add_child(cl_status)
-
-	cl_margin.add_child(cl_hbox)
-	chest_btn.add_child(cl_margin)
-	cb_vbox.add_child(chest_btn)
-
-	# Thân hộp rương (Thu nhỏ mặc định, ấn vào mới mở ra)
-	var cb_margin = MarginContainer.new()
-	cb_margin.add_theme_constant_override("margin_left", 14)
-	cb_margin.add_theme_constant_override("margin_right", 14)
-	cb_margin.add_theme_constant_override("margin_top", 4)
-	cb_margin.add_theme_constant_override("margin_bottom", 12)
-	cb_margin.visible = false # Mặc định thu nhỏ trong hộp
-
-	var cb_content_vbox = VBoxContainer.new()
-	cb_content_vbox.add_theme_constant_override("separation", 8)
-
-	var div_line = HSeparator.new()
-	var d_style = StyleBoxLine.new()
-	d_style.color = Color(0.96, 0.78, 0.28, 0.4)
-	div_line.add_theme_stylebox_override("separator", d_style)
-	cb_content_vbox.add_child(div_line)
-
-	var rewards_grid = GridContainer.new()
-	rewards_grid.columns = 2
-	rewards_grid.add_theme_constant_override("h_separation", 10)
-	rewards_grid.add_theme_constant_override("v_separation", 8)
-
-	var tiers = [
-		{
-			"rank": "🥇 RƯƠNG TOP 1 (ĐẠI QUỐC CÔNG)",
-			"reward": "10 Vé Quay Tướng + 1 Vé Quay Trang Phục",
-			"border": Color(1.0, 0.85, 0.25, 1.0),
-			"bg": Color(0.24, 0.17, 0.07, 0.95)
-		},
-		{
-			"rank": "🥈 RƯƠNG TOP 2 (THƯỢNG TƯỚNG QUÂN)",
-			"reward": "7 Vé Quay Tướng",
-			"border": Color(0.78, 0.88, 0.98, 1.0),
-			"bg": Color(0.12, 0.16, 0.22, 0.95)
-		},
-		{
-			"rank": "🥉 RƯƠNG TOP 3 (ĐẠI TƯỚNG QUÂN)",
-			"reward": "5 Vé Quay Tướng",
-			"border": Color(0.95, 0.65, 0.30, 1.0),
-			"bg": Color(0.18, 0.12, 0.08, 0.95)
-		},
-		{
-			"rank": "🎖️ RƯƠNG TOP 4 - 5 (TRUNG ĐẠI PHU)",
-			"reward": "3 Vé Quay Tướng",
-			"border": Color(0.25, 0.80, 0.95, 0.85),
-			"bg": Color(0.08, 0.14, 0.20, 0.95)
-		},
-		{
-			"rank": "🎗️ RƯƠNG TOP 6 - 10 (TIÊN PHONG HÀO KIỆT)",
-			"reward": "1 Vé Quay Tướng",
-			"border": Color(0.75, 0.50, 0.95, 0.85),
-			"bg": Color(0.12, 0.25, 0.18, 0.95)
-		}
+	var rewards := VBoxContainer.new()
+	rewards.name = "EventRewards"
+	rewards.hide()
+	var reward_btn := _home_button(container, "Xem phần thưởng Top 10", func(): rewards.visible = not rewards.visible)
+	reward_btn.toggle_mode = true
+	container.add_child(rewards)
+	var tiers := [
+		["Top 1 · Đại Quốc Công", "10 Vé Quay Tướng + 1 Vé Quay Trang Phục"],
+		["Top 2 · Thượng Tướng Quân", "7 Vé Quay Tướng"],
+		["Top 3 · Đại Tướng Quân", "5 Vé Quay Tướng"],
+		["Top 4–5 · Trung Đại Phu", "3 Vé Quay Tướng"],
+		["Top 6–10 · Tiên Phong Hào Kiệt", "1 Vé Quay Tướng"],
 	]
+	for tier in tiers:
+		var reward := _make_row_card(Color("#6f6148"), Color("#172b2b"), 8)
+		rewards.add_child(reward)
+		var detail := VBoxContainer.new()
+		reward.add_child(detail)
+		_home_label(detail, tier[0], 15, COLOR_GOLD_PRIMARY)
+		_home_label(detail, tier[1], 14).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_home_label(rewards, "Kênh nhận thưởng theo thể lệ · Hộp thư", 13, COLOR_TEXT_MUTED)
 
-	for t in tiers:
-		var card = PanelContainer.new()
-		card.custom_minimum_size = Vector2(340, 48)
-		var c_style = StyleBoxFlat.new()
-		c_style.bg_color = t["bg"]
-		c_style.border_width_left = 1
-		c_style.border_width_top = 1
-		c_style.border_width_right = 1
-		c_style.border_width_bottom = 1
-		c_style.border_color = t["border"]
-		c_style.corner_radius_top_left = 8
-		c_style.corner_radius_top_right = 8
-		c_style.corner_radius_bottom_right = 8
-		c_style.corner_radius_bottom_left = 8
-		card.add_theme_stylebox_override("panel", c_style)
-
-		var c_margin = MarginContainer.new()
-		c_margin.add_theme_constant_override("margin_left", 12)
-		c_margin.add_theme_constant_override("margin_right", 12)
-		c_margin.add_theme_constant_override("margin_top", 6)
-		c_margin.add_theme_constant_override("margin_bottom", 6)
-
-		var c_v = VBoxContainer.new()
-		c_v.add_theme_constant_override("separation", 2)
-
-		var r_lbl = Label.new()
-		r_lbl.text = t["rank"]
-		r_lbl.add_theme_font_size_override("font_size", 12)
-		r_lbl.add_theme_color_override("font_color", t["border"])
-		c_v.add_child(r_lbl)
-
-		var rew_lbl = Label.new()
-		rew_lbl.text = "🎁 %s" % t["reward"]
-		rew_lbl.add_theme_font_size_override("font_size", 11)
-		rew_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
-		c_v.add_child(rew_lbl)
-
-		c_margin.add_child(c_v)
-		card.add_child(c_margin)
-		rewards_grid.add_child(card)
-
-	cb_content_vbox.add_child(rewards_grid)
-
-	var chest_hint = Label.new()
-	chest_hint.text = "💡 Rương báu sẽ được trao tự động qua Hòm Thư cho Top 10 Tướng Quân sau khi mùa giải 15 ngày khép lại vào 00:00 01/11/2026."
-	chest_hint.add_theme_font_size_override("font_size", 10)
-	chest_hint.add_theme_color_override("font_color", Color(0.85, 0.78, 0.65, 0.85))
-	cb_content_vbox.add_child(chest_hint)
-
-	cb_margin.add_child(cb_content_vbox)
-	cb_vbox.add_child(cb_margin)
-	chest_box.add_child(cb_vbox)
-	container.add_child(chest_box)
-
-	# Bấm vào hộp để mở ra / đóng lại
-	chest_btn.pressed.connect(func():
-		if _scroll_gesture.dragging or (Time.get_ticks_msec() - _scroll_gesture.finished_msec < 180):
-			return
-		AudioManager.play_card_select()
-		cb_margin.visible = not cb_margin.visible
-		if cb_margin.visible:
-			c_emoji.text = "✨📦"
-			cl_sub.text = "Đang mở hộp: Danh sách phần thưởng dự kiến trao lúc 00:00 01/11/2026"
-			cl_status.text = "▲ THU GỌN"
-			cl_status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35, 1.0))
-		else:
-			c_emoji.text = "🎁"
-			cl_sub.text = "👉 Nhấp vào hộp quà để mở xem chi tiết các Top được thưởng gì"
-			cl_status.text = "🔍 XEM PHẦN THƯỞNG ▾"
-			cl_status.add_theme_color_override("font_color", Color(0.35, 0.90, 0.50, 1.0))
-	)
-
-	# 3. Your Current Rank Status (Theo Bậc và Sao như Bảng Xếp Hạng)
-	var my_status_card = PanelContainer.new()
-	var ms_style = StyleBoxFlat.new()
-	ms_style.bg_color = Color(0.07, 0.18, 0.13, 0.96)
-	ms_style.border_width_left = 1
-	ms_style.border_width_top = 1
-	ms_style.border_width_right = 1
-	ms_style.border_width_bottom = 1
-	ms_style.border_color = Color(0.20, 0.85, 1.0, 0.8)
-	ms_style.corner_radius_top_left = 10
-	ms_style.corner_radius_top_right = 10
-	ms_style.corner_radius_bottom_right = 10
-	ms_style.corner_radius_bottom_left = 10
-	my_status_card.add_theme_stylebox_override("panel", ms_style)
-
-	var ms_margin = MarginContainer.new()
-	ms_margin.add_theme_constant_override("margin_left", 14)
-	ms_margin.add_theme_constant_override("margin_right", 14)
-	ms_margin.add_theme_constant_override("margin_top", 8)
-	ms_margin.add_theme_constant_override("margin_bottom", 8)
-
-	var ms_hbox = HBoxContainer.new()
-	ms_hbox.add_theme_constant_override("separation", 16)
-
-	var my_status_lbl_left = Label.new()
-	my_status_lbl_left.add_theme_font_size_override("font_size", 12)
-	my_status_lbl_left.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	ms_hbox.add_child(my_status_lbl_left)
-
-	var ms_sp = Control.new()
-	ms_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ms_hbox.add_child(ms_sp)
-
-	var my_status_lbl_right = Label.new()
-	my_status_lbl_right.add_theme_font_size_override("font_size", 11)
-	ms_hbox.add_child(my_status_lbl_right)
-
-	ms_margin.add_child(ms_hbox)
-	my_status_card.add_child(ms_margin)
-	container.add_child(my_status_card)
-
-	# 4. Top 10 Live Preview (Theo Sao như Bảng Xếp Hạng)
-	var top10_panel = PanelContainer.new()
-	var tp_style = StyleBoxFlat.new()
-	tp_style.bg_color = Color(0.055, 0.15, 0.115, 0.96)
-	tp_style.border_width_left = 1
-	tp_style.border_width_top = 1
-	tp_style.border_width_right = 1
-	tp_style.border_width_bottom = 1
-	tp_style.border_color = Color(0.40, 0.32, 0.20, 0.60)
-	tp_style.corner_radius_top_left = 10
-	tp_style.corner_radius_top_right = 10
-	tp_style.corner_radius_bottom_right = 10
-	tp_style.corner_radius_bottom_left = 10
-	top10_panel.add_theme_stylebox_override("panel", tp_style)
-
-	var tp_margin = MarginContainer.new()
-	tp_margin.add_theme_constant_override("margin_left", 14)
-	tp_margin.add_theme_constant_override("margin_right", 14)
-	tp_margin.add_theme_constant_override("margin_top", 10)
-	tp_margin.add_theme_constant_override("margin_bottom", 10)
-
-	var tp_vbox = VBoxContainer.new()
-	tp_vbox.add_theme_constant_override("separation", 6)
-
-	var top10_hdr_box = HBoxContainer.new()
-	var top10_hdr = Label.new()
-	top10_hdr.text = "👑 BẢNG ANH HÀO TOP 10 (THEO SAO ĐẤU TRƯỜNG 2v2)"
-	top10_hdr.add_theme_font_size_override("font_size", 13)
-	top10_hdr.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35, 1.0))
-	top10_hdr_box.add_child(top10_hdr)
-
-	var th_sp = Control.new()
-	th_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top10_hdr_box.add_child(th_sp)
-
-	var live_tag = Label.new()
-	live_tag.text = "🟢"
-	live_tag.add_theme_font_size_override("font_size", 11)
-	live_tag.add_theme_color_override("font_color", Color(0.35, 0.85, 0.45, 1.0))
-	top10_hdr_box.add_child(live_tag)
-	tp_vbox.add_child(top10_hdr_box)
-
-	# Table Header Row
-	var th_row = PanelContainer.new()
-	var thr_sb = StyleBoxFlat.new()
-	thr_sb.bg_color = Color(0.075, 0.19, 0.14, 0.95)
-	thr_sb.border_width_bottom = 1
-	thr_sb.border_color = Color(0.40, 0.32, 0.20, 0.8)
-	thr_sb.corner_radius_top_left = 6
-	thr_sb.corner_radius_top_right = 6
-	thr_sb.corner_radius_bottom_right = 6
-	thr_sb.corner_radius_bottom_left = 6
-	th_row.add_theme_stylebox_override("panel", thr_sb)
-
-	var thr_margin = MarginContainer.new()
-	thr_margin.add_theme_constant_override("margin_left", 12)
-	thr_margin.add_theme_constant_override("margin_right", 12)
-	thr_margin.add_theme_constant_override("margin_top", 6)
-	thr_margin.add_theme_constant_override("margin_bottom", 6)
-
-	var thr_hbox = HBoxContainer.new()
-	thr_hbox.add_theme_constant_override("separation", 12)
-
-	var h_col1 = Label.new()
-	h_col1.custom_minimum_size = Vector2(75, 0)
-	h_col1.text = "HẠNG"
-	h_col1.add_theme_font_size_override("font_size", 11)
-	h_col1.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	thr_hbox.add_child(h_col1)
-
-	var h_col2 = Label.new()
-	h_col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_col2.text = "TƯỚNG QUÂN"
-	h_col2.add_theme_font_size_override("font_size", 11)
-	h_col2.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	thr_hbox.add_child(h_col2)
-
-	var h_col3 = Label.new()
-	h_col3.custom_minimum_size = Vector2(160, 0)
-	h_col3.text = "BẬC XẾP HẠNG"
-	h_col3.add_theme_font_size_override("font_size", 11)
-	h_col3.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	thr_hbox.add_child(h_col3)
-
-	var h_col4 = Label.new()
-	h_col4.custom_minimum_size = Vector2(160, 0)
-	h_col4.text = "SAO & TÍCH LŨY"
-	h_col4.add_theme_font_size_override("font_size", 11)
-	h_col4.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	thr_hbox.add_child(h_col4)
-
-	var h_col5 = Label.new()
-	h_col5.custom_minimum_size = Vector2(110, 0)
-	h_col5.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	h_col5.text = "THẮNG / BẠI"
-	h_col5.add_theme_font_size_override("font_size", 11)
-	h_col5.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	thr_hbox.add_child(h_col5)
-
-	thr_margin.add_child(thr_hbox)
-	th_row.add_child(thr_margin)
-	tp_vbox.add_child(th_row)
-
-	var top10_list = VBoxContainer.new()
-	top10_list.add_theme_constant_override("separation", 4)
-	tp_vbox.add_child(top10_list)
-
-	tp_margin.add_child(tp_vbox)
-	top10_panel.add_child(tp_margin)
-	container.add_child(top10_panel)
-
-	# Initial render
-	_populate_15day_top10(top10_list, my_status_lbl_left, my_status_lbl_right)
-
-	# Tự động tải Top 10 mới nhất
-	if AuthManager and AuthManager.has_method("fetch_leaderboard_players"):
-		AuthManager.fetch_leaderboard_players(func(fetched_players: Array):
-			if not fetched_players.is_empty():
-				_leaderboard_cached_players = fetched_players
-			if is_instance_valid(top10_list):
-				_populate_15day_top10(top10_list, my_status_lbl_left, my_status_lbl_right)
-		)
-
-	# 5. Bottom Navigation Action Buttons
-	var act_row = HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 12)
-	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	var enter_2v2_btn = Button.new()
-	enter_2v2_btn.text = "⚔️ VÀO ĐẤU TRƯỜNG 2v2 NGAY"
-	enter_2v2_btn.custom_minimum_size = Vector2(240, 44)
-	_style_bronze_drum_cta(enter_2v2_btn)
-	enter_2v2_btn.pressed.connect(func():
-		_hide_modal()
-		_start_mode_2v2()
-	)
-	act_row.add_child(enter_2v2_btn)
-
-	var checkin_btn = Button.new()
-	checkin_btn.text = "📅 Lịch Điểm Danh"
-	checkin_btn.custom_minimum_size = Vector2(170, 44)
-	_style_secondary_mode_button(checkin_btn)
-	checkin_btn.pressed.connect(func():
-		AudioManager.play_card_select()
-		_show_monthly_checkin_modal()
-	)
-	act_row.add_child(checkin_btn)
-	checkin_btn_ref = checkin_btn
-
-	var lb_full_btn = Button.new()
-	lb_full_btn.text = "👑 Bảng Phong Thần"
-	lb_full_btn.custom_minimum_size = Vector2(170, 44)
-	_style_secondary_mode_button(lb_full_btn)
-	lb_full_btn.pressed.connect(func():
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation", 8)
+	actions.add_theme_constant_override("v_separation", 6)
+	container.add_child(actions)
+	_home_button(actions, "Đấu Trường 2v2", _start_mode_2v2, true)
+	checkin_btn_ref = _home_button(actions, "Lịch Điểm Danh", _show_monthly_checkin_modal)
+	_home_button(actions, "Bảng Phong Thần", func():
+		_leaderboard_current_tab = 0
 		_show_modal("BẢNG PHONG THẦN", _build_leaderboard_content())
 	)
-	act_row.add_child(lb_full_btn)
-
-	container.add_child(act_row)
-	return container
-
-func _populate_15day_top10(top10_list: VBoxContainer, my_status_lbl_left: Label = null, my_status_lbl_right: Label = null) -> void:
-	if not is_instance_valid(top10_list):
-		return
-	for child in top10_list.get_children():
-		child.queue_free()
-
-	var players = _prepare_leaderboard_players(_leaderboard_cached_players)
-	_sort_leaderboard_players(players, 0)
-
-	var my_uid = AuthManager.current_user_id if AuthManager else ""
-	var my_email = AuthManager.current_user_email.to_lower() if AuthManager else ""
-	var my_name = AuthManager.current_user_name if AuthManager else ""
-	var my_rank_pos = -1
-
-	for i in range(players.size()):
-		var p = players[i]
-		var p_uid = str(p.get("user_id", ""))
-		var p_email = str(p.get("email", "")).to_lower()
-		var p_name = str(p.get("name", ""))
-		var is_self = false
-		if not my_uid.is_empty() and p_uid == my_uid:
-			is_self = true
-		elif not my_email.is_empty() and p_email == my_email:
-			is_self = true
-		elif my_uid.is_empty() and my_email.is_empty() and not my_name.is_empty() and p_name == my_name:
-			is_self = true
-		if is_self and my_rank_pos == -1:
-			my_rank_pos = i + 1
-			break
-
-	if is_instance_valid(my_status_lbl_left):
-		var my_rank_idx = AuthManager.current_2v2_rank_index if AuthManager else 0
-		var my_stars = AuthManager.current_2v2_stars if AuthManager else 0
-		var my_acc = AuthManager.current_2v2_accumulation_points if AuthManager else 0
-		var my_wins = AuthManager.current_wins if AuthManager else 0
-		var my_losses = AuthManager.current_losses if AuthManager else 0
-		var r_name = RankSystem.get_rank_name(my_rank_idx) if RankSystem else "Dân Binh"
-		var r_info = RankSystem.get_rank_info(my_rank_idx) if RankSystem else {}
-		var badge = str(r_info.get("badge", "🛡️"))
-		var s_text = ("👑 %d⭐ (Hoàng Tộc)" % my_stars) if my_rank_idx >= 11 else ("%d/5 ⭐" % my_stars)
-		my_status_lbl_left.text = "👤 Bạn: %s  |  %s %s • %s (%d/100 Tích Lũy)  |  %dT - %dB" % [
-			my_name, badge, r_name, s_text, my_acc, my_wins, my_losses
-		]
-
-	if is_instance_valid(my_status_lbl_right):
-		if my_rank_pos >= 1 and my_rank_pos <= 10:
-			my_status_lbl_right.text = "👑 Vị trí mùa giải: TOP %d (Đang trong nhóm nhận rương thưởng!)" % my_rank_pos
-			my_status_lbl_right.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25, 1.0))
-		elif my_rank_pos > 10:
-			my_status_lbl_right.text = "📍 Vị trí mùa giải: #%d (Ngoài Top 10 - Hãy đấu để lọt Top!)" % my_rank_pos
-			my_status_lbl_right.add_theme_color_override("font_color", Color(0.35, 0.85, 0.95, 1.0))
-		else:
-			my_status_lbl_right.text = "📍 Vị trí mùa giải: Chưa vào bảng (Hãy đấu 2v2 để ghi danh!)"
-			my_status_lbl_right.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-
-	var max_top = min(10, players.size())
-	if max_top == 0:
-		var empty_lbl = Label.new()
-		empty_lbl.text = "Đang đồng bộ dữ liệu Top 10 từ máy chủ Appwrite Singapore..."
-		empty_lbl.add_theme_font_size_override("font_size", 12)
-		empty_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		top10_list.add_child(empty_lbl)
-		return
-
-	for i in range(max_top):
-		var p = players[i]
-		var p_uid = str(p.get("user_id", ""))
-		var p_email = str(p.get("email", "")).to_lower()
-		var p_name = str(p.get("name", "Đại Tướng Quân")).strip_edges()
-		if p_name.contains("@"):
-			p_name = p_name.split("@")[0]
-		if p_name.is_empty():
-			p_name = "Đại Tướng Quân"
-
-		var is_self = false
-		if not my_uid.is_empty() and p_uid == my_uid:
-			is_self = true
-		elif not my_email.is_empty() and p_email == my_email:
-			is_self = true
-		elif my_uid.is_empty() and my_email.is_empty() and not my_name.is_empty() and p_name == my_name:
-			is_self = true
-
-		var rank_idx = int(p.get("rank_index", p.get("rank2v2Index", 0)))
-		var stars = int(p.get("rank_stars", p.get("rank2v2Stars", 0)))
-		var acc_pts = int(p.get("rank_acc", p.get("rank2v2AccPoints", 0)))
-		var wins = int(p.get("wins", 0))
-		var losses = int(p.get("losses", 0))
-		var lvl = int(p.get("level", 1))
-
-		var rank_name = str(p.get("rank_name", ""))
-		if rank_name.is_empty() and RankSystem:
-			rank_name = RankSystem.get_rank_name(rank_idx)
-		if rank_name.is_empty():
-			rank_name = "Dân Binh"
-
-		var rank_info = {}
-		if RankSystem:
-			rank_info = RankSystem.get_rank_info(rank_idx)
-		var tier_badge = str(rank_info.get("badge", "🛡️"))
-		var tier_color: Color = rank_info.get("color", Color(0.8, 0.8, 0.8))
-
-		var row_panel = PanelContainer.new()
-		var rp_sb = StyleBoxFlat.new()
-		rp_sb.corner_radius_top_left = 6
-		rp_sb.corner_radius_top_right = 6
-		rp_sb.corner_radius_bottom_right = 6
-		rp_sb.corner_radius_bottom_left = 6
-
-		if is_self:
-			rp_sb.bg_color = Color(0.24, 0.18, 0.08, 0.95)
-			rp_sb.border_width_left = 1
-			rp_sb.border_width_top = 1
-			rp_sb.border_width_right = 1
-			rp_sb.border_width_bottom = 1
-			rp_sb.border_color = Color(1.0, 0.85, 0.25, 0.9)
-		elif i == 0:
-			rp_sb.bg_color = Color(0.20, 0.15, 0.06, 0.92)
-			rp_sb.border_width_left = 1
-			rp_sb.border_width_top = 1
-			rp_sb.border_width_right = 1
-			rp_sb.border_width_bottom = 1
-			rp_sb.border_color = Color(1.0, 0.85, 0.25, 0.8)
-		elif i == 1:
-			rp_sb.bg_color = Color(0.12, 0.14, 0.18, 0.92)
-			rp_sb.border_width_left = 1
-			rp_sb.border_width_top = 1
-			rp_sb.border_width_right = 1
-			rp_sb.border_width_bottom = 1
-			rp_sb.border_color = Color(0.80, 0.86, 0.95, 0.8)
-		elif i == 2:
-			rp_sb.bg_color = Color(0.16, 0.12, 0.08, 0.92)
-			rp_sb.border_width_left = 1
-			rp_sb.border_width_top = 1
-			rp_sb.border_width_right = 1
-			rp_sb.border_width_bottom = 1
-			rp_sb.border_color = Color(0.92, 0.62, 0.35, 0.8)
-		else:
-			rp_sb.bg_color = Color(0.09, 0.07, 0.12, 0.80)
-			rp_sb.border_width_left = 1
-			rp_sb.border_width_top = 1
-			rp_sb.border_width_right = 1
-			rp_sb.border_width_bottom = 1
-			rp_sb.border_color = Color(0.25, 0.20, 0.30, 0.40)
-
-		row_panel.add_theme_stylebox_override("panel", rp_sb)
-
-		var row_margin = MarginContainer.new()
-		row_margin.add_theme_constant_override("margin_left", 12)
-		row_margin.add_theme_constant_override("margin_right", 12)
-		row_margin.add_theme_constant_override("margin_top", 6)
-		row_margin.add_theme_constant_override("margin_bottom", 6)
-
-		var row_hbox = HBoxContainer.new()
-		row_hbox.add_theme_constant_override("separation", 12)
-
-		# 1. Hạng
-		var r_badge = Label.new()
-		r_badge.custom_minimum_size = Vector2(75, 0)
-		var rank_str = "#%d" % (i + 1)
-		var r_color = Color(0.8, 0.85, 0.9)
-		if i == 0:
-			rank_str = "🥇 TOP 1"
-			r_color = Color(1.0, 0.85, 0.25, 1.0)
-		elif i == 1:
-			rank_str = "🥈 TOP 2"
-			r_color = Color(0.82, 0.88, 1.0, 1.0)
-		elif i == 2:
-			rank_str = "🥉 TOP 3"
-			r_color = Color(0.95, 0.65, 0.30, 1.0)
-		r_badge.text = rank_str
-		r_badge.add_theme_font_size_override("font_size", 12)
-		r_badge.add_theme_color_override("font_color", r_color)
-		row_hbox.add_child(r_badge)
-
-		# 2. Tướng quân & Danh hiệu
-		var p_name_box = HBoxContainer.new()
-		p_name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p_name_box.add_theme_constant_override("separation", 6)
-
-		var p_name_lbl = Label.new()
-		p_name_lbl.text = "%s (Lv.%d)%s" % [p_name, lvl, " (Bạn)" if is_self else ""]
-		p_name_lbl.add_theme_font_size_override("font_size", 12)
-		p_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0) if is_self else Color(1.0, 1.0, 1.0, 1.0))
-		p_name_box.add_child(p_name_lbl)
-
-		var p_title_id: String = str(p.get("title", "")).strip_edges().to_lower()
-		if p_title_id == "admin":
-			var tb = preload("res://scripts/ui/title_badge.gd").new("admin")
-			p_name_box.add_child(tb)
-		elif not p_title_id.is_empty():
-			var tb = preload("res://scripts/ui/title_badge.gd").new(p_title_id)
-			p_name_box.add_child(tb)
-
-		row_hbox.add_child(p_name_box)
-
-		# 3. Bậc xếp hạng
-		var tier_lbl = Label.new()
-		tier_lbl.custom_minimum_size = Vector2(160, 0)
-		tier_lbl.text = "%s %s" % [tier_badge, rank_name]
-		tier_lbl.add_theme_font_size_override("font_size", 12)
-		tier_lbl.add_theme_color_override("font_color", tier_color)
-		row_hbox.add_child(tier_lbl)
-
-		# 4. Sao & Tích lũy
-		var stars_lbl = Label.new()
-		stars_lbl.custom_minimum_size = Vector2(160, 0)
-		var s_disp = ("👑 %d⭐" % stars) if rank_idx >= 11 else ("%d/5 ⭐" % stars)
-		stars_lbl.text = "%s (%dđ)" % [s_disp, acc_pts]
-		stars_lbl.add_theme_font_size_override("font_size", 12)
-		stars_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3, 1.0))
-		row_hbox.add_child(stars_lbl)
-
-		# 5. Thắng / Bại
-		var rec_lbl = Label.new()
-		rec_lbl.custom_minimum_size = Vector2(110, 0)
-		rec_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var tot = wins + losses
-		var wr = int(float(wins) / float(tot) * 100.0) if tot > 0 else 0
-		rec_lbl.text = "%dT - %dB (%d%%)" % [wins, losses, wr]
-		rec_lbl.add_theme_font_size_override("font_size", 11)
-		rec_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 0.5) if wr >= 50 else COLOR_TEXT_MUTED)
-		row_hbox.add_child(rec_lbl)
-
-		row_margin.add_child(row_hbox)
-		row_panel.add_child(row_margin)
-
-		# Bấm vào dòng người chơi để xem chi tiết hồ sơ
-		var click_row_btn = Button.new()
-		click_row_btn.set_anchors_preset(PRESET_FULL_RECT)
-		_style_transparent_button(click_row_btn)
-		click_row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var cap_p = p.duplicate(true)
-		click_row_btn.pressed.connect(func():
-			if _scroll_gesture.dragging or (Time.get_ticks_msec() - _scroll_gesture.finished_msec < 180):
-				return
-			AudioManager.play_card_select()
-			_show_player_profile(cap_p)
+	_home_label(container, "Top 10 hiện tại · Đấu Trường 2v2", 18, COLOR_GOLD_PRIMARY)
+	var pin := _home_label(container, "", 14, Color("#ead8b6"))
+	pin.name = "EventRank"
+	var rows := VBoxContainer.new()
+	rows.name = "EventRanks"
+	container.add_child(rows)
+	var render_top := func():
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		var players := _prepare_leaderboard_players(_leaderboard_cached_players)
+		_sort_leaderboard_players(players, 0)
+		var my_id := AuthManager.current_user_id
+		var my_email := AuthManager.current_user_email.to_lower()
+		var my_rank := players.find_custom(func(player):
+			if not my_id.is_empty():
+				return str(player.get("user_id", "")) == my_id
+			if not my_email.is_empty():
+				return str(player.get("email", "")).to_lower() == my_email
+			return str(player.get("name", "")) == AuthManager.current_user_name
+		) + 1
+		pin.text = "Hạng hiện tại của bạn · #%d" % my_rank if my_rank > 0 else "Hạng hiện tại của bạn · Chưa xếp hạng"
+		for index in mini(10, players.size()):
+			rows.add_child(_create_leaderboard_player_row(index + 1, players[index], my_rank == index + 1, size.x < 1060, 0))
+		if players.is_empty():
+			_home_label(rows, "Chưa có dữ liệu xếp hạng.", 14, COLOR_TEXT_MUTED)
+	render_top.call()
+	# ponytail: The data source is live. A dated results view needs a stored season snapshot.
+	if not NetworkClient.screenshot_test_offline:
+		AuthManager.fetch_leaderboard_players(func(players: Array):
+			if not players.is_empty():
+				_leaderboard_cached_players = players
+			if is_instance_valid(rows):
+				render_top.call()
 		)
-		row_panel.add_child(click_row_btn)
-
-		top10_list.add_child(row_panel)
+	return container
 
 
 func _build_four_game_modes() -> void:
@@ -2007,11 +1138,25 @@ func _select_mode(mode_id: String, icon_str: String, title_str: String) -> void:
 
 func _set_home_mode(mode_id: String, title_str: String) -> void:
 	current_selected_mode = mode_id
-	_battle_card_title_lbl.text = "Hướng dẫn" if mode_id == "tutorial" else "Tìm trận"
+	_battle_card_title_lbl.text = "ĐẤU TRƯỜNG 2v2" if mode_id == "2v2" else title_str.replace(" ▾", "").to_upper()
+	_refresh_battle_cta()
+	_battle_card_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_battle_card_title_lbl.size.x = _home_deck.size.x - 40
+	_home_battle_subtitle.visible = mode_id == "2v2" and size.y >= 400
 	if is_instance_valid(mode_title_lbl):
 		mode_title_lbl.text = title_str
 	if is_instance_valid(mode_drawer_panel):
 		mode_drawer_panel.visible = false
+
+func _refresh_battle_cta() -> void:
+	match current_selected_mode:
+		"boss_coop": battle_cta_btn.text = "XEM BOSS  →"
+		"tutorial": battle_cta_btn.text = "VÀO HƯỚNG DẪN  →"
+		_:
+			if is_matchmaking_active:
+				battle_cta_btn.text = "XEM HÀNG CHỜ  →"
+			else:
+				battle_cta_btn.text = "TÌM TRẬN 2v2  →" if current_selected_mode == "2v2" else "TÌM TRẬN  →"
 
 func _on_battle_cta_pressed() -> void:
 	AudioManager.play_slash()
@@ -2064,7 +1209,11 @@ func _trigger_hero_interaction() -> void:
 		)
 
 func _exit_tree() -> void:
+	if is_matchmaking_active:
+		_cancel_matchmaking_internal()
+		_cancel_matchmaking_party()
 	AudioManager.stop_lobby_quote()
+	if is_instance_valid(get_window()): get_window().content_scale_size = _home_original_canvas
 
 func _style_secondary_mode_button(btn: Button) -> void:
 	var normal = StyleBoxFlat.new()
@@ -2100,48 +1249,50 @@ func _on_social_list_updated(friends: Array, incoming: Array) -> void:
 		_refresh_friends_modal()
 
 func _on_social_search_completed(results: Array) -> void:
+	if _last_friend_search_query.is_empty():
+		return
 	_social_search_results = results
 	if is_instance_valid(modal_title_label) and modal_title_label.text == "🤝 KẾT BẠN":
+		var status := modal_content_container.find_child("FriendStatus", true, false) as Label
+		if status:
+			status.hide()
 		_refresh_friends_modal()
 
 func _on_social_error(message: String) -> void:
 	if is_instance_valid(modal_title_label) and modal_title_label.text == "🤝 KẾT BẠN":
-		_show_friends_modal(message)
+		var status := modal_content_container.find_child("FriendStatus", true, false) as Label
+		if status:
+			status.text = message
+			status.show()
 
 func _update_friend_nav_indicator() -> void:
 	if is_instance_valid(friend_nav_btn):
-		friend_nav_btn.text = "🤝" if _social_incoming.is_empty() else "🤝(%d)" % _social_incoming.size()
+		friend_nav_btn.text = "Bạn bè" if _social_incoming.is_empty() else "Bạn bè (%d)" % _social_incoming.size()
 
 func _show_friends_modal(status_text: String = "") -> void:
 	if NetworkClient and NetworkClient.is_connected_to_server:
 		NetworkClient.register_social_profile()
 		NetworkClient.request_friend_list()
-	_show_modal("🤝 KẾT BẠN", _build_friends_content(status_text), Vector2(840, 530))
+	_show_modal("🤝 KẾT BẠN", _build_friends_content(status_text))
 
 func _refresh_friends_modal() -> void:
 	if not is_instance_valid(modal_content_container):
 		return
-	for child in modal_content_container.get_children():
-		child.queue_free()
-	modal_content_container.add_child(_build_friends_content())
+	var tabs := modal_content_container.find_child("FriendTabs", true, false) as TabContainer
+	if tabs:
+		_render_friend_lists(tabs)
 
 func _build_friends_content(status_text: String = "") -> Control:
-	var show_empty_state := _social_friends.is_empty() and _last_friend_search_query.is_empty()
 	var root = VBoxContainer.new()
 	root.size_flags_horizontal = SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 12)
-
-	if not show_empty_state:
-		var intro = Label.new()
-		intro.text = "Tìm Chiến Tướng trực tuyến, gửi lời mời và cùng kề vai chiến đấu."
-		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		intro.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-		root.add_child(intro)
+	root.size_flags_vertical = SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 8)
 
 	var search_row = HBoxContainer.new()
 	search_row.add_theme_constant_override("separation", 8)
 	var search_input = LineEdit.new()
-	search_input.placeholder_text = "Tên hoặc ID Chiến Tướng"
+	search_input.placeholder_text = "Tìm theo tên hoặc ID"
+	search_input.custom_minimum_size.y = 44
 	search_input.size_flags_horizontal = SIZE_EXPAND_FILL
 	search_input.add_theme_font_size_override("font_size", 13)
 	search_input.clear_button_enabled = true
@@ -2149,63 +1300,60 @@ func _build_friends_content(status_text: String = "") -> Control:
 	search_row.add_child(search_input)
 
 	var search_btn = Button.new()
-	search_btn.text = "🔎 TÌM"
-	search_btn.custom_minimum_size = Vector2(96, 44)
-	_style_white_gold_button(search_btn, 7, 3, Vector2(0, 2))
+	search_btn.text = "Tìm"
+	search_btn.custom_minimum_size = Vector2(60, 44)
+	_style_secondary_mode_button(search_btn)
 	search_row.add_child(search_btn)
 	root.add_child(search_row)
 
-	var execute_search = func(query: String):
+	var status := _home_label(root, status_text, 14, Color("#edbd92"))
+	status.name = "FriendStatus"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.visible = not status_text.is_empty()
+
+	var tabs := TabContainer.new()
+	tabs.name = "FriendTabs"
+	tabs.size_flags_vertical = SIZE_EXPAND_FILL
+	root.add_child(tabs)
+	for caption in ["Bạn bè", "Lời mời"]:
+		var scroll := ScrollContainer.new()
+		scroll.name = caption
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		tabs.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 6)
+		scroll.add_child(list)
+	var execute_search := func(query: String):
 		_last_friend_search_query = query.strip_edges()
-		if _last_friend_search_query.length() >= 1 and NetworkClient and NetworkClient.is_connected_to_server:
-			NetworkClient.search_friends(_last_friend_search_query)
-		elif _last_friend_search_query.is_empty():
-			_social_search_results.clear()
-			_refresh_friends_modal()
-
-	search_btn.pressed.connect(func():
-		execute_search.call(search_input.text)
-	)
-
-	search_input.text_submitted.connect(func(query: String):
-		execute_search.call(query)
-	)
-
-	search_input.text_changed.connect(func(new_text: String):
-		_last_friend_search_query = new_text.strip_edges()
 		if _last_friend_search_query.is_empty():
 			_social_search_results.clear()
-			_refresh_friends_modal()
+			status.hide()
+			_render_friend_lists(tabs)
 			return
+		tabs.current_tab = 0
 		if NetworkClient and NetworkClient.is_connected_to_server:
+			status.text = "Đang tìm người chơi…"
 			NetworkClient.search_friends(_last_friend_search_query)
-	)
+		else:
+			status.text = "Chưa kết nối. Thử tìm lại khi có mạng."
+		status.show()
+	search_btn.pressed.connect(func(): execute_search.call(search_input.text))
+	search_input.text_submitted.connect(execute_search)
+	search_input.text_changed.connect(execute_search)
+	tabs.set_meta("FriendSearchInput", search_input)
+	_render_friend_lists(tabs)
+	return root
 
-	if not status_text.is_empty():
-		var status = Label.new()
-		status.text = "⚠️ " + status_text
-		status.add_theme_color_override("font_color", Color(1.0, 0.65, 0.35, 1.0))
-		root.add_child(status)
-
-	if show_empty_state:
-		var empty_card := _make_row_card(COLOR_GOLD_BORDER, Color("#10272b"), 12)
-		var empty_content := VBoxContainer.new()
-		empty_content.add_theme_constant_override("separation", 6)
-		empty_card.add_child(empty_content)
-		var empty_title := _collection_label("Chưa có bạn bè", 16, COLOR_TEXT_GOLD)
-		empty_content.add_child(empty_title)
-		var hint := _collection_label("Tìm theo tên hoặc ID để gửi lời mời đầu tiên.", 13, COLOR_TEXT_MUTED)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_content.add_child(hint)
-		var find_friend := _progress_button(empty_content, "TÌM CHIẾN TƯỚNG", func():
-			search_input.grab_focus()
-			modal_scroll.ensure_control_visible(search_input)
-		)
-		find_friend.name = "FriendsEmptySearch"
-		find_friend.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		find_friend.custom_minimum_size.y = maxf(find_friend.custom_minimum_size.y, 44.0)
-		root.add_child(empty_card)
-
+func _render_friend_lists(tabs: TabContainer) -> void:
+	tabs.set_tab_title(0, "Bạn bè · %d" % _social_friends.size())
+	tabs.set_tab_title(1, "Lời mời · %d" % _social_incoming.size())
+	var root: VBoxContainer = tabs.get_tab_control(0).get_child(0)
+	var requests: VBoxContainer = tabs.get_tab_control(1).get_child(0)
+	for list in [root, requests]:
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
 	if not _social_search_results.is_empty():
 		var result_title = Label.new()
 		result_title.text = "🔍 KẾT QUẢ TÌM KIẾM (%d)" % _social_search_results.size()
@@ -2219,21 +1367,17 @@ func _build_friends_content(status_text: String = "") -> Control:
 		no_res_lbl.text = "Không tìm thấy Chiến Tướng nào với từ khóa: '%s'" % _last_friend_search_query
 		no_res_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		no_res_lbl.add_theme_font_size_override("font_size", 12)
+		no_res_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		root.add_child(no_res_lbl)
 
-	var pending_title = Label.new()
-	pending_title.text = "LỜI MỜI ĐẾN (%d)" % _social_incoming.size()
-	pending_title.add_theme_font_size_override("font_size", 15)
-	pending_title.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-	root.add_child(pending_title)
 	if _social_incoming.is_empty():
 		var empty_pending = Label.new()
 		empty_pending.text = "Chưa có lời mời kết bạn."
 		empty_pending.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-		root.add_child(empty_pending)
+		requests.add_child(empty_pending)
 	else:
 		for request in _social_incoming:
-			root.add_child(_build_friend_row(request, true, false))
+			requests.add_child(_build_friend_row(request, true, false))
 
 	# Filtered friends
 	var display_friends: Array = []
@@ -2246,9 +1390,6 @@ func _build_friends_content(status_text: String = "") -> Control:
 			if VietnameseSearch.matches(fname, _last_friend_search_query) or VietnameseSearch.matches(fuid, _last_friend_search_query):
 				display_friends.append(f)
 
-	if show_empty_state:
-		return root
-
 	var friend_title = Label.new()
 	if _last_friend_search_query.is_empty():
 		friend_title.text = "BẠN BÈ (%d)" % _social_friends.size()
@@ -2258,11 +1399,26 @@ func _build_friends_content(status_text: String = "") -> Control:
 	friend_title.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
 	root.add_child(friend_title)
 
-	if _social_friends.is_empty():
-		var empty_friends = Label.new()
-		empty_friends.text = "Chưa có bạn bè."
-		empty_friends.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-		root.add_child(empty_friends)
+	if _social_friends.is_empty() and _social_search_results.is_empty() and _last_friend_search_query.is_empty():
+		var empty_state := PanelContainer.new()
+		empty_state.name = "FriendsEmptyState"
+		empty_state.size_flags_horizontal = SIZE_EXPAND_FILL
+		empty_state.add_theme_stylebox_override("panel", _home_style(Color("#10272be8"), Color("#746448"), 8))
+		var empty_content := VBoxContainer.new()
+		empty_content.add_theme_constant_override("separation", 6)
+		empty_state.add_child(empty_content)
+		var empty_friends := _home_label(empty_content, "Chưa có bạn bè", 16, COLOR_TEXT_GOLD)
+		empty_friends.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var empty_hint := _home_label(empty_content, "Tìm theo tên hoặc ID để gửi lời mời đầu tiên.", 13, COLOR_TEXT_MUTED)
+		empty_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var friend_search_input := tabs.get_meta("FriendSearchInput", null) as LineEdit
+		var find_friend := _home_button(empty_content, "TÌM CHIẾN TƯỚNG", func():
+			if is_instance_valid(friend_search_input):
+				friend_search_input.grab_focus()
+		)
+		find_friend.name = "FriendsEmptySearch"
+		find_friend.custom_minimum_size.y = 44
+		root.add_child(empty_state)
 	elif display_friends.is_empty():
 		var no_friends_match = Label.new()
 		no_friends_match.text = "Không có người bạn nào khớp với từ khóa tìm kiếm."
@@ -2271,17 +1427,17 @@ func _build_friends_content(status_text: String = "") -> Control:
 	else:
 		for player in display_friends:
 			root.add_child(_build_friend_row(player, false, true))
-	return root
 
 func _build_friend_row(data: Dictionary, is_incoming: bool, is_friend: bool) -> PanelContainer:
 	var panel = PanelContainer.new()
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.075, 0.19, 0.14, 0.96)
+	style.bg_color = Color("#142c31")
+	style.set_content_margin_all(6)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = COLOR_GOLD_BORDER
+	style.border_color = Color("#746448")
 	style.corner_radius_top_left = 8
 	style.corner_radius_top_right = 8
 	style.corner_radius_bottom_left = 8
@@ -2290,37 +1446,45 @@ func _build_friend_row(data: Dictionary, is_incoming: bool, is_friend: bool) -> 
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
+	var avatar := TextureRect.new()
+	avatar.texture = preload("res://assets/ui/game_avatar.png")
+	avatar.custom_minimum_size = Vector2(34, 36)
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	avatar.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(avatar)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(identity)
 	var name = Label.new()
 	name.size_flags_horizontal = SIZE_EXPAND_FILL
 	var display_name = str(data.get("fromUserName", data.get("userName", "Chiến Tướng")))
 	var level = int(data.get("level", 1))
-	name.text = "👤 %s (Lv.%d)" % [display_name, level]
+	name.text = display_name
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.tooltip_text = display_name
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name.add_theme_font_size_override("font_size", 14)
-	row.add_child(name)
+	identity.add_child(name)
+	var online: bool = bool(data.get("online", false))
+	_home_label(identity, "Lv.%d" % level if is_incoming else "Lv.%d · %s" % [level, "Trực tuyến" if online else "Ngoại tuyến"], 12, Color("#a9dcb6") if online else COLOR_TEXT_MUTED)
 	if is_incoming:
 		var accept_btn = Button.new()
-		accept_btn.text = "ĐỒNG Ý"
+		accept_btn.text = "Đồng ý"
+		accept_btn.custom_minimum_size.y = 44
 		_style_white_gold_button(accept_btn, 6, 2, Vector2(0, 1))
 		accept_btn.pressed.connect(func(): NetworkClient.respond_friend_request(str(data.get("requestId", "")), true))
 		row.add_child(accept_btn)
 		var decline_btn = Button.new()
-		decline_btn.text = "TỪ CHỐI"
-		_style_white_gold_button(decline_btn, 6, 2, Vector2(0, 1))
+		decline_btn.text = "Từ chối"
+		decline_btn.custom_minimum_size.y = 44
+		_style_secondary_mode_button(decline_btn)
 		decline_btn.pressed.connect(func(): NetworkClient.respond_friend_request(str(data.get("requestId", "")), false))
 		row.add_child(decline_btn)
-	elif is_friend:
-		var online = Label.new()
-		online.text = "● ONLINE" if bool(data.get("online", false)) else "○ NGOẠI TUYẾN"
-		online.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55, 1.0) if bool(data.get("online", false)) else COLOR_TEXT_MUTED)
-		row.add_child(online)
-	else:
-		var online = Label.new()
-		online.text = "● ONLINE" if bool(data.get("online", false)) else "○ NGOẠI TUYẾN"
-		online.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55, 1.0) if bool(data.get("online", false)) else COLOR_TEXT_MUTED)
-		row.add_child(online)
+	elif not is_friend:
 		var add_btn = Button.new()
-		add_btn.text = "KẾT BẠN"
+		add_btn.text = "Kết bạn"
+		add_btn.custom_minimum_size.y = 44
 		_style_white_gold_button(add_btn, 6, 2, Vector2(0, 1))
 		add_btn.pressed.connect(func(): NetworkClient.send_friend_request(str(data.get("userId", ""))))
 		row.add_child(add_btn)
@@ -2329,7 +1493,7 @@ func _build_friend_row(data: Dictionary, is_incoming: bool, is_friend: bool) -> 
 func _build_modal_layer() -> void:
 	modal_overlay = ColorRect.new()
 	modal_overlay.set_anchors_preset(PRESET_FULL_RECT)
-	modal_overlay.color = Color(0.02, 0.04, 0.08, 0.75)
+	modal_overlay.color = Color("#060e14cc")
 	modal_overlay.z_index = 250
 	modal_overlay.visible = false
 	add_child(modal_overlay)
@@ -2337,8 +1501,6 @@ func _build_modal_layer() -> void:
 	# Click outside to close
 	modal_overlay.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			if is_matchmaking_active:
-				return
 			if is_instance_valid(modal_panel):
 				var rect = modal_panel.get_global_rect()
 				if rect.has_point(event.global_position):
@@ -2353,23 +1515,16 @@ func _build_modal_layer() -> void:
 	modal_panel.grow_horizontal = GROW_DIRECTION_BOTH
 	modal_panel.grow_vertical = GROW_DIRECTION_BOTH
 
-	var mp_style = StyleBoxFlat.new()
-	mp_style.bg_color = Color(0.055, 0.15, 0.115, 0.98) # Jade lacquer modal
-	mp_style.border_width_left = 3
-	mp_style.border_width_top = 3
-	mp_style.border_width_right = 3
-	mp_style.border_width_bottom = 3
-	mp_style.border_color = COLOR_GOLD_PRIMARY
-	mp_style.corner_radius_top_left = 14
-	mp_style.corner_radius_top_right = 14
-	mp_style.corner_radius_bottom_right = 14
-	mp_style.corner_radius_bottom_left = 14
-	mp_style.shadow_color = Color(0, 0, 0, 0.75)
-	mp_style.shadow_size = 24
-	mp_style.shadow_offset = Vector2(0, 10)
+	var mp_style := _home_style(Color("#102521"), Color("#9c7950"), 14)
+	mp_style.content_margin_left = 12
+	mp_style.content_margin_right = 12
+	mp_style.content_margin_top = 8
+	mp_style.content_margin_bottom = 12
+	mp_style.shadow_color = Color("#000000a0")
+	mp_style.shadow_size = 16
+	mp_style.shadow_offset = Vector2(0, 6)
 	modal_panel.add_theme_stylebox_override("panel", mp_style)
 	modal_overlay.add_child(modal_panel)
-	modal_overlay.resized.connect(_fit_modal_to_viewport)
 
 	var m_vbox = VBoxContainer.new()
 	m_vbox.set_anchors_preset(PRESET_FULL_RECT)
@@ -2385,30 +1540,32 @@ func _build_modal_layer() -> void:
 	modal_title_label = Label.new()
 	modal_title_label.text = "THÔNG TIN CHI TIẾT"
 	modal_title_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	modal_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	modal_title_label.tooltip_text = modal_title_label.text
 	modal_title_label.add_theme_font_size_override("font_size", 20)
-	modal_title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38, 1.0))
+	modal_title_label.add_theme_color_override("font_color", Color("#f2d69e"))
 	m_hdr.add_child(modal_title_label)
 
-	var close_btn = Button.new()
-	close_btn.custom_minimum_size = Vector2(36, 36)
-	close_btn.text = "✖"
-	_style_white_gold_button(close_btn, 8, 4, Vector2(0, 2))
-	close_btn.pressed.connect(_hide_modal)
-	m_hdr.add_child(close_btn)
+	var close_btn := _home_button(m_hdr, "Đóng", _hide_modal)
+	close_btn.name = "CloseHomeModal"
+	close_btn.custom_minimum_size = Vector2(64, 44)
+	close_btn.add_theme_font_size_override("font_size", 15)
 	m_vbox.add_child(m_hdr)
 
 	var m_div = ColorRect.new()
-	m_div.custom_minimum_size = Vector2(0, 2)
-	m_div.color = COLOR_GOLD_PRIMARY
+	m_div.custom_minimum_size = Vector2(0, 1)
+	m_div.color = Color("#9c7950")
+	m_div.mouse_filter = MOUSE_FILTER_IGNORE
 	m_vbox.add_child(m_div)
 
 	# Modal Scroll Container for content
 	modal_scroll = ScrollContainer.new()
 	modal_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 	modal_content_container = VBoxContainer.new()
 	modal_content_container.size_flags_horizontal = SIZE_EXPAND_FILL
+	modal_content_container.size_flags_vertical = SIZE_EXPAND_FILL
 	modal_content_container.add_theme_constant_override("separation", 10)
 	modal_scroll.add_child(modal_content_container)
 	m_vbox.add_child(modal_scroll)
@@ -2516,6 +1673,8 @@ func _refresh_user_profile_ui() -> void:
 	_load_user_data()
 
 func _load_user_data() -> void:
+	_update_campaign_entry()
+	_layout_home.call_deferred()
 	if AuthManager:
 		_update_tutorial_mode_visibility()
 		var name_str = AuthManager.current_user_name
@@ -2523,12 +1682,13 @@ func _load_user_data() -> void:
 			if AuthManager.current_user_email != "":
 				name_str = AuthManager.current_user_email.split("@")[0].to_upper()
 			else:
-				name_str = "LÝ THƯỜNG KIỆT"
+				name_str = "Người chơi"
 		if is_instance_valid(player_name_label):
 			player_name_label.text = name_str
 
 		if is_instance_valid(level_badge_label):
-			level_badge_label.text = "Lv.%d" % AuthManager.current_level
+			var loading := AuthManager.is_logged_in and AuthManager.profile_sync in [AuthManager.ProfileSync.IDLE, AuthManager.ProfileSync.LOADING]
+			level_badge_label.text = "Đang tải…" if loading else "Lv.%d" % AuthManager.current_level
 
 		var mil_info = AuthManager.get_military_rank_info()
 		if is_instance_valid(rank_label):
@@ -2666,12 +1826,17 @@ func _show_title_selection_modal() -> void:
 	_show_modal("DANH HIỆU TƯỚNG QUÂN", _build_title_selection_content())
 
 func _show_profile_bg_selection_modal() -> void:
-	_show_modal("CHỌN NỀN HỒ SƠ TƯỚNG", _build_profile_bg_selection_content())
+	_show_modal("CHỌN AVATAR", _build_profile_bg_selection_content())
 
 # --- Modal System ---
-func _cancel_matchmaking_internal() -> void:
-	mm_is_cancelled = true
+func _cancel_matchmaking_internal(keep_details := false) -> void:
 	is_matchmaking_active = false
+	_refresh_battle_cta()
+	_matchmaking_badge.hide()
+	if is_instance_valid(_matchmaking_content) and not keep_details:
+		_matchmaking_content.hide()
+		_matchmaking_content.queue_free()
+	_matchmaking_content = null
 	if NetworkClient and NetworkClient.has_method("send_matchmaking_stop"):
 		NetworkClient.send_matchmaking_stop()
 	var my_uid = mm_session_user_id
@@ -2683,6 +1848,7 @@ func _cancel_matchmaking_internal() -> void:
 		AppwriteMatchmaking.delete_room(mm_active_room_id)
 	elif mm_active_room_id != "" and my_uid != "":
 		AppwriteMatchmaking.leave_room_slot(mm_active_room_id, my_uid)
+	mm_active_room_id = ""
 
 ## Giữ đồng bộ z_index và thứ tự node con để overlay lớp trên luôn hiển thị và nhận thao tác chuột/chạm trước lớp dưới.
 func _sync_overlay_order() -> void:
@@ -2707,6 +1873,7 @@ func _close_mode_drawer() -> void:
 		mode_drawer_panel.visible = false
 
 func _hide_modal_immediate() -> void:
+	_park_matchmaking()
 	_modal_open_seq += 1
 	if _modal_tween != null and _modal_tween.is_valid():
 		_modal_tween.kill()
@@ -2725,16 +1892,9 @@ func _hide_modal_immediate() -> void:
 		for child in modal_content_container.get_children():
 			child.queue_free()
 
-func _fit_modal_to_viewport() -> void:
-	if not modal_overlay.visible or _modal_preferred_size == Vector2.ZERO:
-		return
-	var available := (modal_overlay.size - Vector2(24, 28)).max(Vector2.ZERO)
-	modal_panel.size = _modal_preferred_size.min(available)
-	modal_panel.position = (modal_overlay.size - modal_panel.size) * 0.5
-
-func _show_modal(title_text: String, content_node: Node, preferred_size := Vector2.ZERO) -> void:
-	if is_matchmaking_active and not title_text.begins_with("⚔️ TÌM TRẬN"):
-		_cancel_matchmaking_internal()
+func _show_modal(title_text: String, content_node: Node) -> void:
+	if content_node != _matchmaking_content:
+		_park_matchmaking()
 
 	_modal_open_seq += 1
 	if _modal_tween != null and _modal_tween.is_valid():
@@ -2747,6 +1907,7 @@ func _show_modal(title_text: String, content_node: Node, preferred_size := Vecto
 	AudioManager.play_card_draw()
 	if is_instance_valid(modal_title_label):
 		modal_title_label.text = title_text
+		modal_title_label.tooltip_text = title_text
 	if prev_title != title_text and is_instance_valid(modal_scroll):
 		modal_scroll.scroll_vertical = 0
 
@@ -2761,32 +1922,27 @@ func _show_modal(title_text: String, content_node: Node, preferred_size := Vecto
 	if is_instance_valid(modal_overlay):
 		modal_overlay.visible = true
 	_sync_overlay_order()
-	var restore_default_size := _modal_preferred_size != Vector2.ZERO and preferred_size == Vector2.ZERO
-	_modal_preferred_size = preferred_size
-	modal_content_container.size_flags_vertical = SIZE_EXPAND_FILL if preferred_size != Vector2.ZERO else SIZE_FILL
 	if is_instance_valid(modal_panel):
-		if preferred_size != Vector2.ZERO:
-			var title_padding := StyleBoxEmpty.new()
-			title_padding.content_margin_left = 10
-			modal_title_label.add_theme_stylebox_override("normal", title_padding)
-			modal_panel.custom_minimum_size = Vector2.ZERO
+		if content_node == _matchmaking_content and is_instance_valid(_matchmaking_content):
+			modal_panel.custom_minimum_size = Vector2(520, 260)
 			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-			_fit_modal_to_viewport()
-		elif title_text.begins_with("⚔️ TÌM TRẬN") or title_text == "TRẬN ĐẤU ĐANG DIỄN RA":
-			modal_panel.custom_minimum_size = Vector2(580, 310)
+		elif title_text == "TRẬN ĐẤU ĐANG DIỄN RA":
+			modal_panel.custom_minimum_size = Vector2(510, 230)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		elif title_text.begins_with("HỒ SƠ") or title_text.begins_with("CHỌN NỀN"):
+		elif title_text == "TRỊNH–NGUYỄN PHÂN TRANH":
+			modal_panel.custom_minimum_size = Vector2(580, 365)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		elif title_text.begins_with("HỒ SƠ") or title_text.begins_with("CHỌN AVATAR"):
 			modal_panel.custom_minimum_size = Vector2(1060, 600)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		elif title_text.begins_with("🏰 PHÒNG"):
-			var is_eight_player_room := title_text.contains("VƯƠNG TRIỀU 8")
-			modal_panel.custom_minimum_size = Vector2(960, 610 if is_eight_player_room else 520)
+			modal_panel.custom_minimum_size = Vector2(clampf(size.x - 36, 300, 860), clampf(size.y - 42, 270, 445))
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		elif title_text.begins_with("📅 LỊCH ĐIỂM DANH"):
-			modal_panel.custom_minimum_size = Vector2(980, 640)
+		elif title_text.begins_with("LỊCH ĐIỂM DANH"):
+			modal_panel.custom_minimum_size = Vector2(880, 610)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		elif title_text == "TRÂN BẢO CÁC":
@@ -2797,11 +1953,23 @@ func _show_modal(title_text: String, content_node: Node, preferred_size := Vecto
 			modal_panel.custom_minimum_size = Vector2(980, 590)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		elif title_text == "BẢNG PHONG THẦN" or title_text.begins_with("SỰ KIỆN"):
+		elif title_text in ["BẢNG PHONG THẦN", "🤝 KẾT BẠN", "HỘP THƯ TRIỀU ĐÌNH"]:
+			modal_panel.custom_minimum_size = Vector2(960, 560)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		elif title_text.begins_with("SỰ KIỆN"):
 			modal_panel.custom_minimum_size = Vector2(880, 560)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		elif title_text in ["HỘ QUỐC CÔNG BOSS","QUÂN ĐOÀN"]:
+		elif title_text == "HỘ QUỐC CÔNG BOSS":
+			modal_panel.custom_minimum_size = Vector2(1060, 570)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		elif title_text == "CHIẾU CHỈ THIÊN HẠ":
+			modal_panel.custom_minimum_size = Vector2(1120, 500 if content_node.find_child("SeasonRewardsScroll", true, false) else 570)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		elif title_text == "RỜI QUÂN ĐOÀN":
+			modal_panel.custom_minimum_size = Vector2(460, 188)
+			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		elif title_text == "QUÂN ĐOÀN":
 			modal_panel.custom_minimum_size = Vector2(1060, 635) if UIScaleManager.is_mobile_mode() else Vector2(840, 570)
 			modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		elif title_text == "QUÂN LỆNH TRIỀU ĐÌNH":
@@ -2812,10 +1980,9 @@ func _show_modal(title_text: String, content_node: Node, preferred_size := Vecto
 			modal_panel.custom_minimum_size = Vector2(840, 530)
 			if is_instance_valid(modal_scroll):
 				modal_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		if restore_default_size:
-			modal_title_label.remove_theme_stylebox_override("normal")
-			modal_panel.reset_size()
-			modal_panel.position = (modal_overlay.size - modal_panel.size) * 0.5
+		modal_panel.set_meta("home_requested_size", modal_panel.custom_minimum_size)
+		_fit_home_modal()
+		_fit_home_modal.call_deferred()
 		modal_panel.scale = Vector2(0.9, 0.9)
 		modal_panel.modulate.a = 0.0
 		var tw = create_tween().set_parallel(true)
@@ -2824,8 +1991,9 @@ func _show_modal(title_text: String, content_node: Node, preferred_size := Vecto
 		tw.tween_property(modal_panel, "modulate:a", 1.0, 0.15)
 
 func _hide_modal() -> void:
-	if is_matchmaking_active:
-		_cancel_matchmaking_internal()
+	if is_matchmaking_active and _is_matchmaking_modal():
+		_minimize_matchmaking()
+		return
 	if not _active_custom_room.is_empty():
 		_leave_active_custom_room()
 
@@ -2871,19 +2039,15 @@ func _build_reconnect_prompt_content(match_data: Dictionary) -> Control:
 	container.add_theme_constant_override("separation", 18)
 	container.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	var r_id = str(match_data.get("roomId", ""))
 	var seat = int(match_data.get("seat", 1))
 	var mode_id = str(match_data.get("modeId", "2v2"))
-	var mode_name = "Loạn Đấu Tuần" if mode_id == "brawl_weekly" else "Đấu Trường 2v2" if mode_id == "2v2" else ("Vương Triều 5 Người" if mode_id == "dynasty_5" else ("Vương Triều 8 Người" if mode_id == "dynasty_8" else mode_id))
+	var mode_name: String = MATCHMAKING_TITLES.get(mode_id, mode_id)
 
-	var icon_lbl = Label.new()
-	icon_lbl.text = "⚡ ⚔️ 🤖"
-	icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	icon_lbl.add_theme_font_size_override("font_size", 32)
-	container.add_child(icon_lbl)
+	var mode_label := _home_label(container, "%s · Ghế %d" % [mode_name, seat], 20, COLOR_GOLD_ACCENT)
+	mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var msg_lbl = Label.new()
-	msg_lbl.text = "Bạn có một trận đấu đang diễn ra chưa kết thúc!\n\nPhòng: [ %s ] | Chế độ: %s | Ghế của bạn: %d\n\nHiện tại Bot AI đang tạm thời đánh thay bạn để trận đấu không bị gián đoạn.\nBạn có muốn vào lại để tiếp tục trận chiến?" % [r_id, mode_name, seat]
+	msg_lbl.text = "AI đang tạm đánh thay. Vào lại để tiếp tục điều khiển."
 	msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg_lbl.add_theme_font_size_override("font_size", 14)
@@ -2896,7 +2060,7 @@ func _build_reconnect_prompt_content(match_data: Dictionary) -> Control:
 
 	# Reconnect button
 	var rejoin_btn = Button.new()
-	rejoin_btn.text = "⚡ VÀO LẠI TRẬN"
+	rejoin_btn.text = "Vào lại trận"
 	rejoin_btn.custom_minimum_size = Vector2(200, 48)
 	var rejoin_style = StyleBoxFlat.new()
 	rejoin_style.bg_color = COLOR_GOLD_PRIMARY
@@ -2915,7 +2079,7 @@ func _build_reconnect_prompt_content(match_data: Dictionary) -> Control:
 
 	# Abandon button
 	var abandon_btn = Button.new()
-	abandon_btn.text = "✕ BỎ TRẬN"
+	abandon_btn.text = "Bỏ trận"
 	abandon_btn.custom_minimum_size = Vector2(160, 48)
 	var abandon_style = StyleBoxFlat.new()
 	abandon_style.bg_color = Color(0.3, 0.12, 0.12, 0.9)
@@ -3090,6 +2254,7 @@ func _show_level_up_modal(old_lvl: int, new_lvl: int, on_close: Callable = Calla
 	levelup_overlay.z_index = 280
 	add_child(levelup_overlay)
 	_sync_overlay_order()
+	var viewport_size := get_viewport_rect().size
 
 	# 1. Dark Vignette Background
 	var bg_dim = ColorRect.new()
@@ -3099,7 +2264,7 @@ func _show_level_up_modal(old_lvl: int, new_lvl: int, on_close: Callable = Calla
 
 	# 2. Rotating Imperial Sunburst Rays behind modal
 	var rays_center = Control.new()
-	rays_center.position = Vector2(640, 360)
+	rays_center.position = viewport_size * 0.5
 	levelup_overlay.add_child(rays_center)
 
 	var num_rays = 16
@@ -3121,7 +2286,7 @@ func _show_level_up_modal(old_lvl: int, new_lvl: int, on_close: Callable = Calla
 		sp.text = "✦" if i % 3 == 0 else ("✨" if i % 3 == 1 else "⭐")
 		sp.add_theme_font_size_override("font_size", randi_range(12, 20))
 		sp.add_theme_color_override("font_color", Color(1.0, randf_range(0.8, 0.95), randf_range(0.3, 0.6), randf_range(0.5, 0.9)))
-		sp.position = Vector2(randf_range(300, 980), randf_range(150, 600))
+		sp.position = Vector2(randf_range(24.0, maxf(24.0, viewport_size.x - 24.0)), randf_range(24.0, maxf(24.0, viewport_size.y - 24.0)))
 		levelup_overlay.add_child(sp)
 
 		var float_tw = sp.create_tween().set_loops()
@@ -3137,6 +2302,10 @@ func _show_level_up_modal(old_lvl: int, new_lvl: int, on_close: Callable = Calla
 	box.set_anchors_preset(PRESET_CENTER)
 	box.grow_horizontal = GROW_DIRECTION_BOTH
 	box.grow_vertical = GROW_DIRECTION_BOTH
+	var available_size := viewport_size - Vector2(32.0, 32.0)
+	var modal_scale := minf(1.0, minf(available_size.x / 620.0, available_size.y / 470.0))
+	box.pivot_offset = box.custom_minimum_size * 0.5
+	box.scale = Vector2.ONE * modal_scale
 
 	var box_style = StyleBoxFlat.new()
 	box_style.bg_color = Color(0.98, 0.97, 0.93, 0.98)
@@ -3394,10 +2563,10 @@ func _show_level_up_modal(old_lvl: int, new_lvl: int, on_close: Callable = Calla
 	vbox.add_child(confirm_btn)
 
 	# Pop-in Animation
-	box.scale = Vector2(0.65, 0.65)
+	box.scale = Vector2.ONE * modal_scale * 0.65
 	box.modulate.a = 0.0
 	var pop_tw = create_tween().set_parallel(true)
-	pop_tw.tween_property(box, "scale", Vector2(1.0, 1.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop_tw.tween_property(box, "scale", Vector2.ONE * modal_scale, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop_tw.tween_property(box, "modulate:a", 1.0, 0.25)
 
 func _build_shard_progress_bar(shards: int, target: int = 100, bar_height: float = 16.0, show_text: bool = true, is_max_level: bool = false, compact: bool = false) -> Control:
@@ -3551,14 +2720,14 @@ func _collection_label(caption: String, font_size: int, tint: Color) -> Label:
 
 func _collection_backdrop(parent: Control) -> void:
 	var art := TextureRect.new()
-	art.texture = preload("res://assets/ui/estate_landscape.svg")
+	art.texture = preload("res://assets/ui/son_ha_background.webp")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	parent.add_child(art)
 	var shade := ColorRect.new()
-	shade.color = Color(0.07, 0.055, 0.085, 0.73)
+	shade.color = Color("#091c21e5")
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	parent.add_child(shade)
 
@@ -3604,7 +2773,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 		_fullscreen_heroes_panel.queue_free()
 		_fullscreen_heroes_panel = null
 
-	var fs = Control.new()
+	var fs := Control.new()
 	fs.name = "FullscreenHeroesPanel"
 	fs.set_anchors_preset(PRESET_FULL_RECT)
 	fs.z_index = 85
@@ -3629,7 +2798,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	var header_panel = PanelContainer.new()
 	header_panel.custom_minimum_size = Vector2(0, 64)
 	var hp_style = StyleBoxFlat.new()
-	hp_style.bg_color = Color(0.08, 0.09, 0.14, 0.98)
+	hp_style.bg_color = Color("#102529")
 	hp_style.border_width_bottom = 2
 	hp_style.border_color = Color(0.85, 0.72, 0.32, 0.5)
 	hp_style.content_margin_left = 28
@@ -3640,6 +2809,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	main_vbox.add_child(header_panel)
 
 	var header_hbox = HBoxContainer.new()
+	header_hbox.add_theme_constant_override("separation", 8)
 	header_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	header_panel.add_child(header_hbox)
 
@@ -3652,6 +2822,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	title_lbl.text = "Hào kiệt Thần Điện" if temple_only else "Kho danh tướng"
 	title_lbl.add_theme_font_size_override("font_size", 22)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
+	title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_vbox.add_child(title_lbl)
 
 	# Đếm số lượng tướng sở hữu và ưu tiên sắp xếp tướng đã sở hữu hiển thị trước, tiếp theo là ID tăng dần
@@ -3675,14 +2846,10 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	)
 
 	var count_lbl = Label.new()
+	count_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	count_lbl.add_theme_font_size_override("font_size", 13)
 	count_lbl.add_theme_color_override("font_color", Color(0.55, 0.88, 0.7, 1.0))
 	title_vbox.add_child(count_lbl)
-
-	# Spacer pushing close button to the far right
-	var spacer = Control.new()
-	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	header_hbox.add_child(spacer)
 
 	var chronicle := Button.new()
 	chronicle.name = "Chronicle"
@@ -3695,6 +2862,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	# Smart Search Panel in Gallery Header
 	var search_panel = PanelContainer.new()
 	search_panel.custom_minimum_size = Vector2(225, 38)
+	search_panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	var sp_search_style = StyleBoxFlat.new()
 	sp_search_style.bg_color = Color(0.12, 0.14, 0.20, 0.95)
 	sp_search_style.border_color = Color(0.85, 0.72, 0.32, 0.7)
@@ -3728,10 +2896,6 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 		if not factions.has(faction_name):
 			factions.append(faction_name)
 	factions.sort()
-	var right_gap = Control.new()
-	right_gap.custom_minimum_size = Vector2(16, 0)
-	header_hbox.add_child(right_gap)
-
 	# Close Button on the far right
 	var close_btn = Button.new()
 	close_btn.text = "✕ ĐÓNG"
@@ -3770,6 +2934,14 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	close_btn.pressed.connect(close_action)
 	header_hbox.add_child(close_btn)
 
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 10)
+	var filter_inset := MarginContainer.new()
+	filter_inset.add_theme_constant_override("margin_left", 12)
+	filter_inset.add_theme_constant_override("margin_right", 12)
+	filter_inset.add_theme_constant_override("margin_top", 5)
+	main_vbox.add_child(filter_inset)
+	filter_inset.add_child(filter_row)
 	var margins := MarginContainer.new()
 	margins.size_flags_vertical = SIZE_EXPAND_FILL
 	margins.add_theme_constant_override("margin_left", 18)
@@ -3781,13 +2953,19 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 	margins.add_child(body)
 	factions.insert(0, "Mọi phe")
 	var faction_filter := _collection_rail(body, "Triều đại", factions)
-	var scroll = ScrollContainer.new()
+	var scroll := ScrollContainer.new()
 	_heroes_gallery_scroll = scroll
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	body.add_child(scroll)
-	var status_filter := _collection_rail(body, "Sở hữu", ["Tất cả", "Đã có", "Có thể đột phá", "Chưa sở hữu"])
+	var statuses := PackedStringArray(["Tất cả", "Đã có", "Có thể đột phá", "Chưa sở hữu"])
+	var status_filter := _collection_rail(body, "Sở hữu", statuses)
+	var faction_rail := body.get_child(0) as VBoxContainer
+	var status_rail := body.get_child(2) as VBoxContainer
+	var faction_select := _collection_filter(filter_row, "Triều đại", factions, faction_filter)
+	var status_select := _collection_filter(filter_row, "Sở hữu", statuses, status_filter)
 
 	var scroll_margin = MarginContainer.new()
 	scroll_margin.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -3804,7 +2982,9 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 
 	var grid = GridContainer.new()
 	var resize_grid := func():
-		grid.columns = clampi(floori((scroll.size.x - 24 - scroll.get_v_scroll_bar().size.x + 14) / 176.0), 1, 4)
+		var gap := grid.get_theme_constant("h_separation")
+		var room := scroll.size.x - 24 - scroll.get_v_scroll_bar().get_combined_minimum_size().x
+		grid.columns = clampi(floori((room + gap) / (154.0 + gap)), 1, 4)
 	scroll.resized.connect(resize_grid)
 	resize_grid.call()
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -3814,6 +2994,7 @@ func _show_fullscreen_heroes(temple_only: bool = false) -> void:
 
 	var no_hero_lbl = Label.new()
 	no_hero_lbl.text = "Chưa có tướng phù hợp. Thử đổi bộ lọc hoặc xóa từ khóa."
+	no_hero_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	no_hero_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	no_hero_lbl.add_theme_font_size_override("font_size", 16)
 	no_hero_lbl.add_theme_color_override("font_color", Color(0.70, 0.72, 0.78, 0.8))
@@ -3913,10 +3094,11 @@ void fragment() {
 		cv.add_child(skill_lbl)
 
 		var status_chip := PanelContainer.new()
-		status_chip.position = Vector2(2, 4)
+		status_chip.grow_vertical = GROW_DIRECTION_BEGIN
 		var status_lbl := HeroLevelBadge.new()
 		status_chip.add_child(status_lbl)
 		portrait_stage.add_child(status_chip)
+		status_chip.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, PRESET_MODE_MINSIZE, 2)
 		var reward_dot := _collection_label("●", 19, Color("#ff655d"))
 		reward_dot.name = "MasteryReady"
 		reward_dot.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
@@ -3946,6 +3128,8 @@ void fragment() {
 					skills_text += " " + str(sk.get("name", "")) + " " + str(sk.get("desc", ""))
 		hero_card_records.append({
 			"card": card,
+			"stage": portrait_stage,
+			"padding": padding,
 			"img_node": img, "gilded": gilded,
 			"stats": stats_lbl,
 			"status": status_lbl, "reward_dot": reward_dot,
@@ -4003,8 +3187,34 @@ void fragment() {
 		hero_search_input.clear()
 		status_filter.get_buttons()[0].button_pressed = true
 		faction_filter.get_buttons()[0].button_pressed = true
+		faction_select.select(0)
+		status_select.select(0)
 		change_filter.call(0)
 	)
+	var last_compact := [null]
+	var fit_gallery := func():
+		var compact := fs.size.x < 1000 or fs.size.y < 500
+		if last_compact[0] == compact:
+			return
+		last_compact[0] = compact
+		filter_inset.visible = compact
+		faction_rail.visible = not compact
+		status_rail.visible = not compact
+		header_panel.custom_minimum_size.y = 52 if compact else 64
+		hp_style.content_margin_left = 12 if compact else 28
+		hp_style.content_margin_right = hp_style.content_margin_left
+		title_vbox.custom_minimum_size.x = 155 if compact else 184
+		chronicle.custom_minimum_size.x = 68 if compact else 95
+		search_panel.custom_minimum_size.x = 94 if compact else 225
+		close_btn.custom_minimum_size.x = 64 if compact else 110
+		title_lbl.text = ("Thần Điện" if temple_only else "Kho tướng") if compact else ("Hào kiệt Thần Điện" if temple_only else "Kho danh tướng")
+		UIScaleManager.scale_node_font(title_lbl, 16 if compact else 22)
+		for item in hero_card_records:
+			item.stage.custom_minimum_size.y = 126 if compact else 172
+			for edge in ["left", "top", "right", "bottom"]:
+				item.padding.add_theme_constant_override("margin_" + edge, 8 if compact else 12)
+	fs.resized.connect(fit_gallery)
+	fit_gallery.call()
 	AuthManager.profile_updated.connect(refresh_gallery)
 	fs.tree_exiting.connect(func():
 		AuthManager.profile_updated.disconnect(refresh_gallery)
@@ -4018,6 +3228,31 @@ void fragment() {
 	var tw = fs.create_tween()
 	tw.tween_property(fs, "modulate:a", 1.0, 0.18)
 
+func _collection_filter(row: HBoxContainer, caption: String, choices: PackedStringArray, group: ButtonGroup) -> OptionButton:
+	var label := _collection_label(caption, 13, Color("#e9cd95"))
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+	var selector := OptionButton.new()
+	selector.name = "DynastyFilter" if caption == "Triều đại" else "OwnershipFilter"
+	selector.custom_minimum_size = Vector2(102, 42)
+	selector.size_flags_horizontal = SIZE_EXPAND_FILL
+	selector.fit_to_longest_item = false
+	selector.clip_text = true
+	selector.add_theme_font_size_override("font_size", 13)
+	selector.add_theme_stylebox_override("normal", _home_style(Color("#142e31"), Color("#7c6949"), 6))
+	selector.add_theme_stylebox_override("hover", _home_style(Color("#1d393c"), Color("#d9bb80"), 6))
+	for choice in choices:
+		selector.add_item(choice)
+	selector.select(0)
+	row.add_child(selector)
+	var buttons := group.get_buttons()
+	selector.item_selected.connect(func(index: int):
+		buttons[index].button_pressed = true
+		group.pressed.emit(buttons[index])
+	)
+	group.pressed.connect(func(button: BaseButton): selector.select(int(button.get_meta("filter_index"))))
+	return selector
+
 # --- Hero Detail Popup (Opened from Fullscreen Gallery) ---
 func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Control, initial_tab: String = "skills", initial_skin: String = "") -> void:
 	if not is_instance_valid(parent_layer):
@@ -4027,7 +3262,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	if is_instance_valid(existing):
 		existing.queue_free()
 
-	var popup = Control.new()
+	var popup := Control.new()
 	popup.name = "HeroDetailPopup"
 	popup.set_anchors_preset(PRESET_FULL_RECT)
 	popup.z_index = 95
@@ -4068,11 +3303,16 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	var portrait := PanelContainer.new()
 	portrait.size_flags_horizontal = SIZE_EXPAND_FILL
 	portrait.size_flags_stretch_ratio = 0.82
+	portrait.custom_minimum_size.x = 162
 	columns.add_child(portrait)
-	portrait.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var stage := Control.new()
-	stage.clip_contents = true
+	portrait.add_theme_stylebox_override("panel", _home_style(Color("#102529"), Color("#847653"), 6))
+	var stage := VBoxContainer.new()
+	stage.add_theme_constant_override("separation", 0)
 	portrait.add_child(stage)
+	var art_stage := Control.new()
+	art_stage.size_flags_vertical = SIZE_EXPAND_FILL
+	art_stage.clip_contents = true
+	stage.add_child(art_stage)
 	var hid := int(hero.id)
 	var hero_skins := HeroDatabase.get_hero_skins(hid)
 	var big_img := TextureRect.new()
@@ -4085,15 +3325,15 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	big_img.offset_top = 10
 	big_img.offset_right = -10
 	big_img.offset_bottom = -10
-	stage.add_child(big_img)
+	art_stage.add_child(big_img)
 	var portrait_rim := HeroLevelBadge.GildedFrame.new()
 	portrait_rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art_stage.add_child(portrait_rim)
 	var plaque := PanelContainer.new()
+	plaque.name = "HeroPlaque"
 	stage.add_child(plaque)
-	plaque.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	plaque.grow_vertical = GROW_DIRECTION_BEGIN
 	var plaque_style := StyleBoxFlat.new()
-	plaque_style.bg_color = Color("#102c23f2")
+	plaque_style.bg_color = Color("#102c2ff2")
 	plaque_style.border_color = Color("#a58a59")
 	plaque_style.border_width_top = 1
 	plaque_style.content_margin_left = 14
@@ -4103,28 +3343,29 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	plaque.add_theme_stylebox_override("panel", plaque_style)
 	var legends := VBoxContainer.new()
 	plaque.add_child(legends)
-	var name_row := HBoxContainer.new()
-	legends.add_child(name_row)
 	var name_lbl := _collection_label(str(hero.name), 25, Color("#ffe6a9"))
-	name_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_row.add_child(name_lbl)
+	name_lbl.tooltip_text = str(hero.name)
+	legends.add_child(name_lbl)
 	var level_chip := PanelContainer.new()
-	level_chip.size_flags_vertical = SIZE_SHRINK_CENTER
-	name_row.add_child(level_chip)
+	level_chip.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	legends.add_child(level_chip)
 	var level_lbl := HeroLevelBadge.new()
 	level_chip.add_child(level_lbl)
 	var vitals := HBoxContainer.new()
 	legends.add_child(vitals)
 	var faction := str(hero.get("faction", "Đại Việt"))
-	vitals.add_child(_collection_label(faction, 15, HeroDatabase.get_faction_color(faction).lightened(0.35)))
-	vitals.add_spacer(false)
+	var faction_lbl := _collection_label(faction, 15, HeroDatabase.get_faction_color(faction).lightened(0.35))
+	faction_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	faction_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	vitals.add_child(faction_lbl)
 	var lotus := HBoxContainer.new()
 	lotus.add_theme_constant_override("separation", 1)
 	vitals.add_child(lotus)
 	var hp_lbl := _collection_label("", 14, Color("#e3e9dc"))
 	vitals.add_child(hp_lbl)
 	var skin_badge_lbl := _collection_label("", 14, Color("#dde6f2"))
+	skin_badge_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	legends.add_child(skin_badge_lbl)
 	var refresh_detail_hero_stats := func():
 		var state := AuthManager.can_upgrade_hero_to_lv2(hid)
@@ -4142,13 +3383,13 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			icon.texture = preload("res://assets/ui/lotus_full.png") if index < int(hp.starting_hp) else preload("res://assets/ui/lotus_empty.png")
 			lotus.add_child(icon)
 	refresh_detail_hero_stats.call()
-	stage.add_child(portrait_rim)
 
 	var right_col := VBoxContainer.new()
 	right_col.size_flags_horizontal = SIZE_EXPAND_FILL
 	right_col.add_theme_constant_override("separation", 8)
 	columns.add_child(right_col)
 	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 5)
 	right_col.add_child(tabs)
 	var group := ButtonGroup.new()
 	for caption in ["Kỹ năng", "Ngoại trang", "Đột phá", "Công Huân"]:
@@ -4158,6 +3399,12 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		tab.custom_minimum_size.y = 42
 		tab.toggle_mode = true
 		tab.button_group = group
+		tab.add_theme_font_size_override("font_size", 14)
+		tab.add_theme_stylebox_override("normal", _home_style(Color("#13282b"), Color("#776a53"), 5))
+		tab.add_theme_stylebox_override("hover", _home_style(Color("#244144"), Color("#bea273"), 5))
+		var active_style := _home_style(Color("#39463c"), Color("#e2bd79"), 5)
+		tab.add_theme_stylebox_override("pressed", active_style)
+		tab.add_theme_stylebox_override("hover_pressed", active_style)
 		tabs.add_child(tab)
 	var tab_skills_btn := tabs.get_child(0) as Button
 	var tab_skins_btn := tabs.get_child(1) as Button
@@ -4169,6 +3416,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	info.add_theme_stylebox_override("panel", info_style)
 	right_col.add_child(info)
 	var skill_scroll := ScrollContainer.new()
+	skill_scroll.name = "SkillsScroll"
 	skill_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	info.add_child(skill_scroll)
 	var skill_list := VBoxContainer.new()
@@ -4183,11 +3431,13 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	skin_info.add_theme_constant_override("separation", 8)
 	skin_info_scroll.add_child(skin_info)
 	var skin_title := _collection_label("", 22, Color("#ffe1a1"))
+	skin_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skin_info.add_child(skin_title)
 	var skin_desc := _collection_label("", 16, Color("#e4e5e9"))
 	skin_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skin_info.add_child(skin_desc)
 	var upgrade_scroll := ScrollContainer.new()
+	upgrade_scroll.name = "UpgradeScroll"
 	upgrade_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	info.add_child(upgrade_scroll)
 	var upgrade_vbox := VBoxContainer.new()
@@ -4226,6 +3476,30 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 	var skin_list := HBoxContainer.new()
 	skin_list.add_theme_constant_override("separation", 12)
 	strip.add_child(skin_list)
+	var fit_detail := func():
+		var compact := popup.size.x < 1000 or popup.size.y < 500
+		margin.add_theme_constant_override("margin_left", 12 if compact else 48)
+		margin.add_theme_constant_override("margin_right", 12 if compact else 48)
+		margin.add_theme_constant_override("margin_top", 6 if compact else 18)
+		margin.add_theme_constant_override("margin_bottom", 8 if compact else 20)
+		page.add_theme_constant_override("separation", 6 if compact else 10)
+		columns.add_theme_constant_override("separation", 8 if compact else 20)
+		portrait.size_flags_stretch_ratio = 0.5 if compact else 0.82
+		UIScaleManager.scale_node_font(name_lbl, 17 if compact else 25)
+		UIScaleManager.scale_node_font(faction_lbl, 12 if compact else 15)
+		UIScaleManager.scale_node_font(hp_lbl, 12 if compact else 14)
+		UIScaleManager.scale_node_font(skin_badge_lbl, 12 if compact else 14)
+		lotus.visible = not compact
+		skin_badge_lbl.visible = not compact or skin_info_scroll.visible
+		UIScaleManager.scale_node_font(skin_title, 18 if compact else 22)
+		plaque_style.content_margin_left = 8 if compact else 14
+		plaque_style.content_margin_right = plaque_style.content_margin_left
+		strip.visible = skin_info_scroll.visible or (not compact and skill_scroll.visible)
+		strip_header.visible = strip.visible
+		strip.custom_minimum_size.y = 124 if compact else 185
+		for tile in skin_list.get_children():
+			tile.custom_minimum_size = Vector2(124, 118) if compact else Vector2(150, 176)
+	popup.resized.connect(fit_detail)
 	var switch_to_tab := func(tab_name: String, play_sfx: bool = true):
 		if play_sfx:
 			AudioManager.play_card_select()
@@ -4234,10 +3508,9 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		upgrade_scroll.visible = tab_name == "upgrade"
 		var active := tab_upgrade_btn if upgrade_scroll.visible else (tab_skins_btn if skin_info_scroll.visible else tab_skills_btn)
 		mastery_scroll.visible = tab_name == "mastery"
-		strip.visible = not mastery_scroll.visible
-		strip_header.visible = strip.visible
 		if mastery_scroll.visible: active = mastery_tab
 		active.button_pressed = true
+		fit_detail.call()
 		refresh_mastery.call()
 	var refresh_upgrade_panel = func():
 		for child in upgrade_vbox.get_children():
@@ -4284,6 +3557,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 
 		var comp_hdr = Label.new()
 		comp_hdr.text = "👑 TƯỚNG ĐÃ ĐẠT CẤP ĐỘ TỐI ĐA (LEVEL 2)" if is_lv2 else "⚡ ĐỘT PHÁ DANH TƯỚNG LÊN LEVEL 2"
+		comp_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		comp_hdr.add_theme_font_size_override("font_size", 14)
 		comp_hdr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42, 1.0))
 		cc_v.add_child(comp_hdr)
@@ -4346,6 +3620,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		lv2_box.add_theme_stylebox_override("panel", l2s)
 		var l2_lbl = Label.new()
 		l2_lbl.text = "★ LEVEL 2\n🎴 Lượt đầu: rút thêm 1 lá · giữ thêm 1 lá"
+		l2_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l2_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l2_lbl.add_theme_font_size_override("font_size", 12)
 		l2_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48, 1.0))
@@ -4378,6 +3653,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 
 		var bar_title = Label.new()
 		bar_title.text = "🧩 TIẾN ĐỘ MẢNH TƯỚNG %s:" % str(hero.get("name", "TƯỚNG")).to_upper()
+		bar_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bar_title.add_theme_font_size_override("font_size", 12)
 		bar_title.add_theme_color_override("font_color", Color(0.62, 0.90, 1.0, 1.0))
 		rc_v.add_child(bar_title)
@@ -4388,6 +3664,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			var shard_row = Label.new()
 			var ok_sh := cur_sh >= req_sh
 			shard_row.text = "• Mảnh tướng: %d / %d %s" % [cur_sh, req_sh, ("✅ Đã đủ" if ok_sh else "(Thiếu %d)" % (req_sh - cur_sh))]
+			shard_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			shard_row.add_theme_font_size_override("font_size", 12)
 			shard_row.add_theme_color_override("font_color", Color(0.55, 0.96, 0.72, 1.0) if ok_sh else Color(0.86, 0.90, 0.96, 0.92))
 			rc_v.add_child(shard_row)
@@ -4395,6 +3672,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			var sil_row = Label.new()
 			var ok_sil := cur_sil >= req_sil
 			sil_row.text = "• Phí nâng cấp: %s / %s Bạc 🪙 %s" % [_format_number(cur_sil), _format_number(req_sil), ("✅ Đã đủ" if ok_sil else "(Thiếu %s Bạc)" % _format_number(req_sil - cur_sil))]
+			sil_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sil_row.add_theme_font_size_override("font_size", 12)
 			sil_row.add_theme_color_override("font_color", Color(0.55, 0.96, 0.72, 1.0) if ok_sil else Color(1.0, 0.62, 0.52, 0.95))
 			rc_v.add_child(sil_row)
@@ -4403,7 +3681,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			up_btn.custom_minimum_size = Vector2(0, 42)
 			up_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_up else Control.CURSOR_ARROW
 			if can_up:
-				up_btn.text = "⬆️ NÂNG TƯỚNG LÊN LEVEL 2 (-100 MẢNH, -50,000 BẠC)"
+				up_btn.text = "Nâng lên Level 2"
 				var u_s = StyleBoxFlat.new()
 				u_s.bg_color = Color(0.92, 0.70, 0.16, 1.0)
 				u_s.border_color = Color(1.0, 0.92, 0.55, 1.0)
@@ -4425,7 +3703,10 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 				up_btn.add_theme_font_size_override("font_size", 13)
 				up_btn.pressed.connect(_execute_hero_lv2_upgrade.bind(hid))
 			else:
-				up_btn.text = "🔒 CHƯA ĐỦ ĐIỀU KIỆN (%s)" % str(up_info.get("reason", ""))
+				up_btn.text = "Chưa đủ điều kiện"
+				var reason := _collection_label(str(up_info.get("reason", "")), 13, Color("#ebbd9c"))
+				reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				rc_v.add_child(reason)
 				up_btn.disabled = true
 				var ud_s = StyleBoxFlat.new()
 				ud_s.bg_color = Color(0.14, 0.15, 0.20, 0.82)
@@ -4462,9 +3743,9 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		var equipped := sid == HeroDatabase.get_equipped_skin_id(hid)
 		var available := HeroDatabase.is_hero_owned(hid) and HeroDatabase.is_skin_owned(hid, sid)
 		skin_badge_lbl.text = ("Đang mang · %s" if equipped and available else "Xem thử · %s") % skin.name
+		skin_badge_lbl.tooltip_text = skin_badge_lbl.text
 		equip.text = ("Đang mang" if equipped else "Trang bị") if available else "Chưa sở hữu"
 		equip.disabled = equipped or not available
-	var initial_tile: Button
 	for index in range(hero_skins.size()):
 		var skin: Dictionary = hero_skins[index]
 		var tile := Button.new()
@@ -4500,7 +3781,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		selected_mark.visible = false
 		tile.add_child(selected_mark)
 		tile.toggled.connect(selected_mark.set_visible)
-		var caption := _collection_label(str(skin.name), 13, Color("#f1e6cc"))
+		var caption := _collection_label(str(skin.name), 12, Color("#f1e6cc"))
 		caption.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 		caption.offset_left = 4
 		caption.offset_right = -4
@@ -4512,7 +3793,7 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		caption.add_theme_constant_override("line_spacing", 0)
 		caption.mouse_filter = MOUSE_FILTER_IGNORE
 		tile.add_child(caption)
-		var tier := _collection_label(str(skin.tier), 14, Color("#75baff"))
+		var tier := _collection_label(str(skin.tier), 12, Color("#75baff"))
 		tier.name = "SkinTier"
 		tier.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 		tier.offset_top = -23
@@ -4520,15 +3801,11 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 		tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tier.mouse_filter = MOUSE_FILTER_IGNORE
 		tile.add_child(tier)
-		if str(skin.id) == HeroDatabase.get_equipped_skin_id(hid):
+		if str(skin.id) == (initial_skin if not initial_skin.is_empty() else HeroDatabase.get_equipped_skin_id(hid)):
 			tile.button_pressed = true
-		if skin.id == initial_skin:
-			initial_tile = tile
-	if initial_tile:
-		initial_tile.button_pressed = true
-		strip.ensure_control_visible.call_deferred(initial_tile)
 	thumbnails.pressed.connect(preview_skin)
 	preview_skin.call(thumbnails.get_pressed_button())
+	fit_detail.call()
 	equip.pressed.connect(func():
 		var chosen := thumbnails.get_pressed_button()
 		var skin: Dictionary = hero_skins[int(chosen.get_meta("skin_index"))]
@@ -4577,13 +3854,11 @@ func _show_hero_detail_popup(hero: Dictionary, is_owned: bool, parent_layer: Con
 			var sk_hdr = HBoxContainer.new()
 			var name_tag = Label.new()
 			name_tag.text = "❖  " + sk_name
+			name_tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_tag.size_flags_horizontal = SIZE_EXPAND_FILL
 			name_tag.add_theme_font_size_override("font_size", 15)
 			name_tag.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
 			sk_hdr.add_child(name_tag)
-
-			var sk_spacer = Control.new()
-			sk_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-			sk_hdr.add_child(sk_spacer)
 
 			# Skill type pill
 			var lower_desc = (sk_name + " " + sk_desc).to_lower()
@@ -4695,6 +3970,7 @@ func _build_mastery_earn_guide() -> Control:
 	var hdr := HBoxContainer.new()
 	wrap.add_child(hdr)
 	var title := _collection_label("Cách kiếm Công Huân  ·  tối đa +65 / trận", 13, Color("#ffd988"))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	hdr.add_child(title)
 	var grid := GridContainer.new()
@@ -4721,6 +3997,8 @@ func _build_mastery_earn_guide() -> Control:
 		txt.add_theme_constant_override("separation", 0)
 		var l1 := _collection_label(item[1], 12, Color("#f2e4c8"))
 		var l2 := _collection_label(item[2], 12, Color("#9ee5c3"))
+		l1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		txt.add_child(l1)
 		txt.add_child(l2)
 		cell.add_child(txt)
@@ -4737,7 +4015,9 @@ func _fill_mastery(box: VBoxContainer, hid: int) -> void:
 	var xp := AuthManager.mastery_xp_for(hid)
 	var tier := AuthManager.Albums.tier(xp)
 	var next := int(AuthManager.Albums.XP[mini(9, tier)])
-	box.add_child(_collection_label("Bậc %d   ·   %d / %d Công Huân" % [tier, xp, next], 19, Color("#ffe1a1")))
+	var progress_title := _collection_label("Bậc %d   ·   %d / %d Công Huân" % [tier, xp, next], 19, Color("#ffe1a1"))
+	progress_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(progress_title)
 	box.add_child(_build_shard_progress_bar(xp, next, 10, false, tier == 10))
 	box.add_child(_build_mastery_earn_guide())
 	if AuthManager.mastery_shard_boxes > 0:
@@ -4749,6 +4029,8 @@ func _fill_mastery(box: VBoxContainer, hid: int) -> void:
 		for h in HeroDatabase.get_all_heroes(): pick.add_item(h.name, h.id)
 		pick.select(pick.get_item_index(hid))
 		pick.size_flags_horizontal = SIZE_EXPAND_FILL
+		pick.fit_to_longest_item = false
+		pick.clip_text = true
 		row.add_child(pick)
 		_progress_button(row, "Mở rương · 20 mảnh", func(): AuthManager.open_mastery_shard_box(pick.get_selected_id()))
 		box.add_child(row)
@@ -4776,6 +4058,27 @@ func _fill_mastery(box: VBoxContainer, hid: int) -> void:
 		claim.name = "ClaimTier%d" % reward_tier
 		box.add_child(row)
 
+func _card_back_preview(id: String, height: float = 100.0) -> TextureRect:
+	var preview := TextureRect.new()
+	preview.custom_minimum_size = Vector2(roundf(height * 0.72), height)
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.mouse_filter = MOUSE_FILTER_IGNORE
+	match id:
+		"card_back_dong_son":
+			preview.texture = preload("res://assets/ui/card_back_dong_son.png")
+		"season_back":
+			preview.texture = preload("res://assets/ui/card_back_chieu_chi.png")
+		_:
+			preview.texture = AuthManager.Albums.card_back(id.trim_prefix("album_back_")) if id.begins_with("album_back_") else preload("res://assets/ui/card_back_bg.png")
+	return preview
+
+func _card_back_action(id: String) -> String:
+	return "Đang dùng · Tháo" if AuthManager.equipped_card_back == id else "Dùng lưng bài"
+
+func _card_back_status(id: String, owned: bool) -> String:
+	return "Chưa sở hữu" if not owned else ("Đang dùng" if AuthManager.equipped_card_back == id else "Đã sở hữu")
+
 func _open_chronicle(page := "co_viet") -> void:
 	var db = AuthManager.Albums
 	var entry: Dictionary = db.PAGES[page]
@@ -4795,17 +4098,14 @@ func _open_chronicle(page := "co_viet") -> void:
 	var summary := HBoxContainer.new()
 	summary.add_theme_constant_override("separation", 14)
 	box.add_child(summary)
-	var back := TextureRect.new()
-	back.custom_minimum_size = Vector2(72, 100)
-	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	back.texture = db.card_back(page)
+	var back := _card_back_preview("album_back_" + page)
 	summary.add_child(back)
 	var heading := VBoxContainer.new()
 	heading.alignment = BoxContainer.ALIGNMENT_CENTER
 	summary.add_child(heading)
 	heading.add_child(_collection_label(entry.title, 22, Color("#ffe2a2")))
 	heading.add_child(_collection_label("Sở hữu %d/%d   ·   Tinh thông %d/%d" % [state.owned, state.total, state.trained, state.needed], 16, Color("#d9c6a3")))
+	heading.add_child(_collection_label(_card_back_status("album_back_" + page, AuthManager.album_claimed(page, "Vàng")), 14, Color("#a5d9ca")))
 	var reward_chips := [
 		[["silver", "1.000 Bạc"], ["hero_ticket", "1 Vé Tướng"]],
 		[["silver", "2.000 Bạc"], ["earn_bounty", "“%s”" % entry.emote]],
@@ -4852,7 +4152,7 @@ func _open_chronicle(page := "co_viet") -> void:
 		row.add_child(info_col)
 		var claimed := AuthManager.album_claimed(page, medal)
 		if claimed and medal == "Vàng":
-			_progress_button(row, "Tháo lưng bài" if AuthManager.equipped_card_back == "album_back_" + page else "Dùng lưng bài", func():
+			_progress_button(row, _card_back_action("album_back_" + page), func():
 				AuthManager.equip_album_back(page)
 				_open_chronicle(page)
 			)
@@ -4909,28 +4209,27 @@ func _format_short_silver(amount: int) -> String:
 		return ("%.1fK" % k).replace(".0K", "K")
 	return str(amount)
 
-func _format_compact_reward(reward: Dictionary) -> String:
-	var parts: Array[String] = []
-	var tickets := int(reward.get("tickets", 0))
-	var gold := int(reward.get("gold", 0))
-	var silver := int(reward.get("silver", 0))
-	if tickets > 0:
-		parts.append("📜%d" % tickets)
-	if gold > 0:
-		parts.append("💎%d" % gold)
-	if silver > 0:
-		parts.append("🪙%s" % _format_short_silver(silver))
-	return "  ".join(parts)
+func _monthly_reward_row(reward: Dictionary, full_names: bool = false) -> HFlowContainer:
+	var rewards := HFlowContainer.new()
+	rewards.add_theme_constant_override("h_separation", 6)
+	rewards.add_theme_constant_override("v_separation", 0)
+	for entry in [["tickets", "hero_ticket", "Vé tướng"], ["silver", "silver", "Bạc"], ["gold", "gold", "Kim Cương"]]:
+		var amount := int(reward.get(entry[0], 0))
+		if amount <= 0:
+			continue
+		var number := _format_number(amount) if full_names else (_format_short_silver(amount) if entry[0] == "silver" else str(amount))
+		var chip: HBoxContainer = AuthManager.Rewards.make_reward_chip(entry[1], "%s %s" % [number, entry[2]] if full_names else number, 18 if full_names else 12, Color("#f1e8d8"), 13 if full_names else 11)
+		chip.add_theme_constant_override("separation", 2)
+		chip.tooltip_text = "%s %s" % [_format_number(amount), entry[2]]
+		rewards.add_child(chip)
+	return rewards
 
-func _show_monthly_checkin_modal() -> void:
-	var ctx: Dictionary = AuthManager.get_monthly_calendar_context() if AuthManager and AuthManager.has_method("get_monthly_calendar_context") else {
-		"year": 2026, "month": 11, "day": 1
-	}
-	var m_num := int(ctx.get("month", 11))
-	var y_num := int(ctx.get("year", 2026))
-	_show_modal("📅 LỊCH ĐIỂM DANH THÁNG %02d/%d" % [m_num, y_num], _build_monthly_checkin_content())
+func _show_monthly_checkin_modal(notice: String = "") -> void:
+	var ctx := AuthManager.get_monthly_calendar_context()
+	_show_modal("LỊCH ĐIỂM DANH · %02d/%d" % [ctx.month, ctx.year], _build_monthly_checkin_content(notice))
 
 func _update_checkin_button_status() -> void:
+	_update_home_rewards()
 	var has_reward: bool = AuthManager.can_claim_any_monthly_reward() if AuthManager and AuthManager.has_method("can_claim_any_monthly_reward") else false
 	if is_instance_valid(_checkin_badge_dot):
 		_checkin_badge_dot.visible = has_reward
@@ -4947,352 +4246,113 @@ func _update_checkin_button_status() -> void:
 func _build_7day_rewards_content() -> Control:
 	return _build_monthly_checkin_content()
 
-func _build_monthly_checkin_content() -> Control:
-	var container = VBoxContainer.new()
-	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	container.add_theme_constant_override("separation", 10)
+func _build_monthly_checkin_content(notice: String = "") -> Control:
+	var container := VBoxContainer.new()
+	container.name = "MonthlyCheckinContent"
+	container.add_theme_constant_override("separation", 8)
 
-	var ctx: Dictionary = AuthManager.get_monthly_calendar_context() if AuthManager and AuthManager.has_method("get_monthly_calendar_context") else {
-		"year": 2026, "month": 11, "day": 26, "days_in_month": 30, "first_weekday_idx": 6
-	}
-	var year_num: int = int(ctx.get("year", 2026))
-	var month_num: int = int(ctx.get("month", 11))
-	var today_day: int = int(ctx.get("day", 1))
-	var days_in_month: int = int(ctx.get("days_in_month", 30))
-	var first_weekday_idx: int = int(ctx.get("first_weekday_idx", 0))
-	var claimed_count: int = AuthManager.monthly_checkin_days.size() if AuthManager else 0
-	var can_claim_today: bool = AuthManager.can_claim_monthly_checkin_today() if AuthManager and AuthManager.has_method("can_claim_monthly_checkin_today") else false
+	var ctx := AuthManager.get_monthly_calendar_context()
+	var month_num: int = ctx.month
+	var today_day: int = ctx.day
+	var days_in_month: int = ctx.days_in_month
+	var first_weekday_idx: int = ctx.first_weekday_idx
+	var claimed_count := AuthManager.monthly_checkin_days.size()
+	var can_claim_today := AuthManager.can_claim_monthly_checkin_today()
 
-	# 1. Header Banner (Tháng / Năm + Tổng tiến trình + Nút Điểm Danh Hôm Nay)
-	var status_panel = PanelContainer.new()
-	var sp_style = StyleBoxFlat.new()
-	sp_style.bg_color = Color(0.08, 0.11, 0.18, 0.96)
-	sp_style.border_color = Color(0.22, 0.84, 1.0, 0.72)
-	sp_style.set_border_width_all(2)
-	sp_style.set_corner_radius_all(12)
-	sp_style.content_margin_left = 14
-	sp_style.content_margin_right = 14
-	sp_style.content_margin_top = 10
-	sp_style.content_margin_bottom = 10
-	status_panel.add_theme_stylebox_override("panel", sp_style)
-
-	var status_hbox = HBoxContainer.new()
-	status_hbox.add_theme_constant_override("separation", 14)
-
-	var info_vbox = VBoxContainer.new()
-	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.add_theme_constant_override("separation", 3)
-
-	var month_hdr = Label.new()
-	month_hdr.text = "🗓️ THÁNG %02d · NĂM %d  —  ĐIỂM DANH MỖI NGÀY" % [month_num, year_num]
-	month_hdr.add_theme_font_size_override("font_size", 14)
-	month_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40, 1.0))
-	info_vbox.add_child(month_hdr)
-
-	var sub_lbl = Label.new()
-	sub_lbl.text = "Hôm nay: %02d/%02d/%d   •   Đã điểm danh: %d/%d ngày trong tháng" % [today_day, month_num, year_num, claimed_count, days_in_month]
-	sub_lbl.add_theme_font_size_override("font_size", 12)
-	sub_lbl.add_theme_color_override("font_color", Color(0.75, 0.86, 0.96, 0.95))
-	info_vbox.add_child(sub_lbl)
-	status_hbox.add_child(info_vbox)
-
-	var claim_today_btn = Button.new()
-	claim_today_btn.custom_minimum_size = Vector2(215, 42)
-	if can_claim_today:
-		claim_today_btn.text = "🎁 ĐIỂM DANH NGÀY %02d" % today_day
-		_style_bronze_drum_cta(claim_today_btn)
-		claim_today_btn.pressed.connect(func():
-			claim_today_btn.disabled = true
-			if AuthManager:
-				AuthManager.claim_monthly_checkin_today()
+	var status_panel := _make_row_card(Color("#aa8756"), Color("#193433"), 9)
+	container.add_child(status_panel)
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 8)
+	status_panel.add_child(status_row)
+	var summary := VBoxContainer.new()
+	summary.add_theme_constant_override("separation", 2)
+	summary.size_flags_horizontal = SIZE_EXPAND_FILL
+	status_row.add_child(summary)
+	_home_label(summary, "Quà hôm nay · %02d/%02d" % [today_day, month_num], 16, Color("#ffdda1"))
+	var today_reward := _monthly_reward_row(AuthManager.get_monthly_day_reward(today_day, days_in_month), true)
+	today_reward.name = "CheckinTodayReward"
+	summary.add_child(today_reward)
+	var result := _home_label(summary, notice if not notice.is_empty() else "Đã điểm danh %d / %d ngày" % [claimed_count, days_in_month], 12, Color("#b8cfbf"))
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var claim_today := _home_button(status_row, "Nhận quà hôm nay" if can_claim_today else "Đã nhận hôm nay", func():
+		var received := AuthManager.claim_monthly_checkin_today()
+		if received.success:
 			AudioManager.play_victory()
 			_refresh_user_profile_ui()
 			_update_checkin_button_status()
-			_show_monthly_checkin_modal()
-		)
-	else:
-		claim_today_btn.text = "✓ ĐÃ ĐIỂM DANH HÔM NAY"
-		claim_today_btn.disabled = true
-		_style_white_gold_button(claim_today_btn, 8, 1, Vector2.ZERO)
-	status_hbox.add_child(claim_today_btn)
+		_show_monthly_checkin_modal("Đã nhận quà ngày %02d" % today_day if received.success else str(received.message))
+	, can_claim_today)
+	claim_today.name = "CheckinToday"
+	claim_today.custom_minimum_size.y = 44
+	claim_today.size_flags_vertical = SIZE_SHRINK_CENTER
+	claim_today.disabled = not can_claim_today
+	UIScaleManager.scale_node_font(claim_today, 14)
 
-	status_panel.add_child(status_hbox)
-	container.add_child(status_panel)
-
-	# 2. Mốc tích lũy trong tháng (5 / 10 / 15 / 20 / 25 ngày)
-	var milestones_row = HBoxContainer.new()
-	milestones_row.add_theme_constant_override("separation", 8)
-	var milestones_list = AuthManager.MONTHLY_MILESTONES if AuthManager else []
-	for ms in milestones_list:
-		var target_d: int = int(ms["days"])
-		var ms_claimed: bool = AuthManager.is_monthly_milestone_claimed(target_d) if AuthManager else false
-		var ms_ready: bool = AuthManager.can_claim_monthly_milestone(target_d) if AuthManager else false
-
-		var ms_card = PanelContainer.new()
-		ms_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var ms_sb = StyleBoxFlat.new()
-		if ms_claimed:
-			ms_sb.bg_color = Color(0.08, 0.16, 0.13, 0.95)
-			ms_sb.border_color = Color(0.28, 0.82, 0.52, 0.72)
-		elif ms_ready:
-			ms_sb.bg_color = Color(0.20, 0.12, 0.08, 0.98)
-			ms_sb.border_color = Color(1.0, 0.84, 0.30, 1.0)
-		else:
-			ms_sb.bg_color = Color(0.06, 0.08, 0.13, 0.94)
-			ms_sb.border_color = Color(0.28, 0.34, 0.46, 0.55)
-		ms_sb.set_border_width_all(2 if ms_ready else 1)
-		ms_sb.set_corner_radius_all(8)
-		ms_sb.content_margin_left = 8
-		ms_sb.content_margin_right = 8
-		ms_sb.content_margin_top = 6
-		ms_sb.content_margin_bottom = 6
-		ms_card.add_theme_stylebox_override("panel", ms_sb)
-
-		var ms_hb = HBoxContainer.new()
-		ms_hb.add_theme_constant_override("separation", 6)
-
-		var ms_info = VBoxContainer.new()
-		ms_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ms_info.add_theme_constant_override("separation", 1)
-
-		var ms_title = Label.new()
-		ms_title.text = "🏆 %s" % str(ms.get("label", "%d Ngày" % target_d))
-		ms_title.add_theme_font_size_override("font_size", 11)
-		ms_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if not ms_claimed else Color(0.45, 0.92, 0.65))
-		ms_info.add_child(ms_title)
-
-		var ms_rew = Label.new()
-		ms_rew.text = _format_compact_reward(ms)
-		ms_rew.add_theme_font_size_override("font_size", 10)
-		ms_rew.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98))
-		ms_info.add_child(ms_rew)
-		ms_hb.add_child(ms_info)
-
-		var ms_btn = Button.new()
-		ms_btn.custom_minimum_size = Vector2(56, 28)
-		ms_btn.add_theme_font_size_override("font_size", 10)
-		if ms_claimed:
-			ms_btn.text = "✓"
-			ms_btn.disabled = true
-			_style_white_gold_button(ms_btn, 6, 1, Vector2.ZERO)
-		elif ms_ready:
-			ms_btn.text = "NHẬN"
-			_style_bronze_drum_cta(ms_btn)
-			var cap_d := target_d
-			ms_btn.pressed.connect(func():
-				ms_btn.disabled = true
-				if AuthManager:
-					AuthManager.claim_monthly_milestone(cap_d)
+	_home_label(container, "Mốc điểm danh", 14, Color("#efd19a"))
+	var milestones := HBoxContainer.new()
+	milestones.name = "CheckinMilestones"
+	milestones.add_theme_constant_override("separation", 5)
+	container.add_child(milestones)
+	for ms in AuthManager.MONTHLY_MILESTONES:
+		var target: int = ms.days
+		var taken := AuthManager.is_monthly_milestone_claimed(target)
+		var ready := AuthManager.can_claim_monthly_milestone(target)
+		var card := _make_row_card(Color("#c49b60") if ready else Color("#5e644f"), Color("#2f4336") if ready else Color("#162f2d"), 5)
+		card.size_flags_stretch_ratio = 1.0
+		milestones.add_child(card)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 3)
+		card.add_child(column)
+		_home_label(column, "%d ngày" % target, 13, Color("#f2d19a"))
+		column.add_child(_monthly_reward_row(ms))
+		var action := _home_button(column, "Đã nhận" if taken else ("Nhận" if ready else "%d / %d" % [claimed_count, target]), func():
+			var received := AuthManager.claim_monthly_milestone(target)
+			if received.success:
 				AudioManager.play_victory()
 				_refresh_user_profile_ui()
 				_update_checkin_button_status()
-				_show_monthly_checkin_modal()
-			)
-		else:
-			ms_btn.text = "%d/%d" % [mini(claimed_count, target_d), target_d]
-			ms_btn.disabled = true
-			_style_white_gold_button(ms_btn, 6, 1, Vector2.ZERO)
-		ms_hb.add_child(ms_btn)
+			_show_monthly_checkin_modal("Đã nhận quà mốc %d ngày" % target if received.success else str(received.message))
+		, ready)
+		action.name = "CheckinMilestone%d" % target
+		action.disabled = not ready
+		action.custom_minimum_size.y = 44 if ready else 28
+		UIScaleManager.scale_node_font(action, 11)
 
-		ms_card.add_child(ms_hb)
-		milestones_row.add_child(ms_card)
-	container.add_child(milestones_row)
-
-	# 3. Khung Cuốn Lịch Tháng (7 Cột: Thứ 2 -> Chủ Nhật)
-	var calendar_frame = PanelContainer.new()
-	var cf_style = StyleBoxFlat.new()
-	cf_style.bg_color = Color(0.045, 0.055, 0.095, 0.98)
-	cf_style.border_color = Color(0.85, 0.68, 0.25, 0.65)
-	cf_style.set_border_width_all(2)
-	cf_style.set_corner_radius_all(12)
-	cf_style.content_margin_left = 10
-	cf_style.content_margin_right = 10
-	cf_style.content_margin_top = 8
-	cf_style.content_margin_bottom = 10
-	calendar_frame.add_theme_stylebox_override("panel", cf_style)
-
-	var cal_vbox = VBoxContainer.new()
-	cal_vbox.add_theme_constant_override("separation", 6)
-
-	# Header thứ trong tuần
-	var weekday_hdr = GridContainer.new()
-	weekday_hdr.columns = 7
-	weekday_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weekday_hdr.add_theme_constant_override("h_separation", 6)
-	var weekday_names := ["THỨ 2", "THỨ 3", "THỨ 4", "THỨ 5", "THỨ 6", "THỨ 7", "CHỦ NHẬT"]
-	for w_idx in range(7):
-		var w_pill = PanelContainer.new()
-		w_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var wp_sb = StyleBoxFlat.new()
-		wp_sb.bg_color = Color(0.11, 0.14, 0.22, 0.95) if w_idx < 5 else Color(0.16, 0.11, 0.20, 0.95)
-		wp_sb.set_corner_radius_all(6)
-		wp_sb.content_margin_top = 4
-		wp_sb.content_margin_bottom = 4
-		w_pill.add_theme_stylebox_override("panel", wp_sb)
-		var w_lbl = Label.new()
-		w_lbl.text = weekday_names[w_idx]
-		w_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		w_lbl.add_theme_font_size_override("font_size", 11)
-		if w_idx == 5:
-			w_lbl.add_theme_color_override("font_color", Color(0.32, 0.88, 1.0, 1.0))
-		elif w_idx == 6:
-			w_lbl.add_theme_color_override("font_color", Color(1.0, 0.48, 0.65, 1.0))
-		else:
-			w_lbl.add_theme_color_override("font_color", Color(0.92, 0.84, 0.56, 1.0))
-		w_pill.add_child(w_lbl)
-		weekday_hdr.add_child(w_pill)
-	cal_vbox.add_child(weekday_hdr)
-
-	# Lưới các ngày trong tháng
-	var date_grid = GridContainer.new()
-	date_grid.columns = 7
-	date_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	date_grid.add_theme_constant_override("h_separation", 6)
-	date_grid.add_theme_constant_override("v_separation", 6)
-
-	var make_empty_cell := func() -> PanelContainer:
-		var filler = PanelContainer.new()
-		filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		filler.custom_minimum_size = Vector2(0, 52)
-		var fs = StyleBoxFlat.new()
-		fs.bg_color = Color(0.03, 0.035, 0.06, 0.55)
-		fs.border_color = Color(0.14, 0.16, 0.22, 0.35)
-		fs.set_border_width_all(1)
-		fs.set_corner_radius_all(8)
-		filler.add_theme_stylebox_override("panel", fs)
-		return filler
-
-	for _lead in range(first_weekday_idx):
-		date_grid.add_child(make_empty_cell.call())
-
-	for d_num in range(1, days_in_month + 1):
-		var reward := AuthManager.get_monthly_day_reward(d_num, days_in_month) if AuthManager else {"day": d_num, "silver": 1000}
-		var is_claimed: bool = AuthManager.is_monthly_day_claimed(d_num) if AuthManager else false
-		var is_today: bool = (d_num == today_day)
-		var is_claimable: bool = (is_today and can_claim_today)
-		var is_missed: bool = (d_num < today_day and not is_claimed)
-		var is_special: bool = bool(reward.get("special", false))
-		var col_idx: int = (first_weekday_idx + d_num - 1) % 7
-
-		var cell = PanelContainer.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.custom_minimum_size = Vector2(0, 52)
-		var cs = StyleBoxFlat.new()
-		if is_claimable:
-			cs.bg_color = Color(0.20, 0.13, 0.07, 0.98)
-			cs.border_color = Color(1.0, 0.84, 0.28, 1.0)
-			cs.set_border_width_all(2)
-			cs.shadow_color = Color(1.0, 0.72, 0.15, 0.45)
-			cs.shadow_size = 8
-		elif is_claimed:
-			cs.bg_color = Color(0.07, 0.16, 0.12, 0.96)
-			cs.border_color = Color(0.28, 0.82, 0.52, 0.78)
-			cs.set_border_width_all(2 if is_today else 1)
-		elif is_missed:
-			cs.bg_color = Color(0.05, 0.06, 0.09, 0.82)
-			cs.border_color = Color(0.18, 0.20, 0.26, 0.42)
-			cs.set_border_width_all(1)
-		elif is_special:
-			cs.bg_color = Color(0.11, 0.09, 0.17, 0.96)
-			cs.border_color = Color(0.86, 0.56, 0.96, 0.65)
-			cs.set_border_width_all(1)
-		else:
-			cs.bg_color = Color(0.07, 0.09, 0.14, 0.95)
-			cs.border_color = Color(0.24, 0.29, 0.39, 0.55)
-			cs.set_border_width_all(1)
-		cs.set_corner_radius_all(8)
-		cs.content_margin_left = 7
-		cs.content_margin_right = 7
-		cs.content_margin_top = 5
-		cs.content_margin_bottom = 5
-		cell.add_theme_stylebox_override("panel", cs)
-
-		var cv = VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 3)
-		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-		# Top line of date cell: date number + tag
-		var top_row = HBoxContainer.new()
-		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var num_lbl = Label.new()
-		num_lbl.text = "%02d" % d_num
-		num_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		num_lbl.add_theme_font_size_override("font_size", 13)
-		if is_claimable:
-			num_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.40, 1.0))
-		elif is_claimed:
-			num_lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.65, 1.0))
-		elif is_missed:
-			num_lbl.add_theme_color_override("font_color", Color(0.42, 0.46, 0.54, 0.75))
-		elif col_idx == 6:
-			num_lbl.add_theme_color_override("font_color", Color(1.0, 0.52, 0.68, 1.0))
-		elif col_idx == 5:
-			num_lbl.add_theme_color_override("font_color", Color(0.35, 0.88, 1.0, 1.0))
-		else:
-			num_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
-		top_row.add_child(num_lbl)
-
-		var tag_lbl = Label.new()
-		tag_lbl.add_theme_font_size_override("font_size", 9)
-		if is_claimable:
-			tag_lbl.text = "HÔM NAY"
-			tag_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25, 1.0))
-		elif is_claimed:
-			tag_lbl.text = "✓ NHẬN"
-			tag_lbl.add_theme_color_override("font_color", Color(0.40, 0.95, 0.60, 1.0))
-		elif is_missed:
-			tag_lbl.text = "Đã qua"
-			tag_lbl.add_theme_color_override("font_color", Color(0.45, 0.48, 0.56, 0.7))
-		elif is_special:
-			tag_lbl.text = "★ QUÀ LỚN"
-			tag_lbl.add_theme_color_override("font_color", Color(0.95, 0.72, 1.0, 0.95))
-		top_row.add_child(tag_lbl)
-		cv.add_child(top_row)
-
-		# Bottom line of date cell: rewards
-		var rew_lbl = Label.new()
-		rew_lbl.text = _format_compact_reward(reward)
-		rew_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rew_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		rew_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		rew_lbl.add_theme_font_size_override("font_size", 11)
-		if is_missed:
-			rew_lbl.add_theme_color_override("font_color", Color(0.48, 0.52, 0.60, 0.65))
-		elif is_claimed:
-			rew_lbl.add_theme_color_override("font_color", Color(0.65, 0.85, 0.74, 0.85))
-		elif is_claimable:
-			rew_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.68, 1.0))
-		else:
-			rew_lbl.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98, 0.95))
-		cv.add_child(rew_lbl)
-		cell.add_child(cv)
-
-		if is_claimable:
-			var tap_day = Button.new()
-			tap_day.set_anchors_preset(PRESET_FULL_RECT)
-			_style_transparent_button(tap_day)
-			tap_day.tooltip_text = "Nhấn để điểm danh ngày %02d/%02d" % [d_num, month_num]
-			tap_day.pressed.connect(func():
-				tap_day.disabled = true
-				if AuthManager:
-					AuthManager.claim_monthly_checkin_today()
-				AudioManager.play_victory()
-				_refresh_user_profile_ui()
-				_update_checkin_button_status()
-				_show_monthly_checkin_modal()
-			)
-			cell.add_child(tap_day)
-
-		date_grid.add_child(cell)
-
-	var total_cells := first_weekday_idx + days_in_month
-	var trailing := (7 - (total_cells % 7)) % 7
-	for _trail in range(trailing):
-		date_grid.add_child(make_empty_cell.call())
-
-	cal_vbox.add_child(date_grid)
-	calendar_frame.add_child(cal_vbox)
+	var calendar_frame := _make_row_card(Color("#827050"), Color("#102527"), 6)
 	container.add_child(calendar_frame)
+	var days := GridContainer.new()
+	days.name = "CheckinCalendar"
+	days.columns = 7
+	days.add_theme_constant_override("h_separation", 4)
+	days.add_theme_constant_override("v_separation", 4)
+	calendar_frame.add_child(days)
+	for weekday in ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]:
+		var label := _home_label(days, weekday, 12, Color("#dac39d"))
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
+	for day in range(1 - first_weekday_idx, days_in_month + 1):
+		if day < 1:
+			days.add_child(Control.new())
+			continue
+		var reward := AuthManager.get_monthly_day_reward(day, days_in_month)
+		var is_today := day == today_day
+		var taken := AuthManager.is_monthly_day_claimed(day)
+		var missed := day < today_day and not taken
+		var outline := Color("#e0b87b") if is_today else (Color("#6ba187") if taken else Color("#737158"))
+		var surface := Color("#46402a") if is_today else (Color("#203d33") if taken else Color("#152e30"))
+		var card := _make_row_card(outline, surface, 4)
+		card.name = "CheckinDay%d" % day
+		card.custom_minimum_size.y = 49
+		card.accessibility_name = ("Ngày %02d · " % day) + ("Đã nhận" if taken else ("Hôm nay" if is_today else ("Đã qua" if missed else "Sắp tới")))
+		card.tooltip_text = card.accessibility_name
+		days.add_child(card)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 1)
+		card.add_child(column)
+		_home_label(column, "%02d%s" % [day, " ✓" if taken else (" · Nay" if is_today else "")], 12, Color("#bcd9c5") if taken else Color("#f1d29e"))
+		column.add_child(_monthly_reward_row(reward))
+		if missed:
+			column.modulate.a = 0.62
 
 	# 4. Developer / Tester Helper Bar
 	if AuthManager and AuthManager.is_dev_machine():
@@ -5345,800 +4405,271 @@ func _build_monthly_checkin_content() -> Control:
 	return container
 
 # --- THẦN ĐIỆN (SANCTUARY / GACHA) BUTTON STYLES ---
-func _style_than_dien_summon_1_btn(btn: Button) -> void:
-	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.70, 0.12, 0.08, 0.96) # Royal lacquer scarlet
-	normal.border_width_left = 2
-	normal.border_width_top = 2
-	normal.border_width_right = 2
-	normal.border_width_bottom = 2
-	normal.border_color = Color(1.0, 0.86, 0.35, 1.0) # Bright gold
-	normal.corner_radius_top_left = 14
-	normal.corner_radius_top_right = 14
-	normal.corner_radius_bottom_right = 14
-	normal.corner_radius_bottom_left = 14
-	normal.shadow_color = Color(0.68, 0.10, 0.05, 0.55)
-	normal.shadow_size = 12
-	normal.shadow_offset = Vector2(0, 4)
-
-	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.82, 0.16, 0.10, 1.0)
-	hover.border_color = Color(1.0, 0.95, 0.55, 1.0)
-	hover.shadow_size = 18
-	hover.shadow_offset = Vector2(0, 5)
-
-	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.55, 0.08, 0.05, 1.0)
-	pressed.shadow_size = 4
-	pressed.shadow_offset = Vector2(0, 2)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("focus", hover)
-
-func _style_than_dien_summon_5_btn(btn: Button) -> void:
-	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.82, 0.54, 0.08, 0.96) # Imperial radiant gold
-	normal.border_width_left = 2
-	normal.border_width_top = 2
-	normal.border_width_right = 2
-	normal.border_width_bottom = 2
-	normal.border_color = Color(1.0, 0.95, 0.55, 1.0) # Bright celestial gold
-	normal.corner_radius_top_left = 14
-	normal.corner_radius_top_right = 14
-	normal.corner_radius_bottom_right = 14
-	normal.corner_radius_bottom_left = 14
-	normal.shadow_color = Color(0.92, 0.65, 0.10, 0.55)
-	normal.shadow_size = 14
-	normal.shadow_offset = Vector2(0, 4)
-
-	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.92, 0.62, 0.10, 1.0)
-	hover.border_color = Color(1.0, 1.0, 0.75, 1.0)
-	hover.shadow_size = 20
-	hover.shadow_offset = Vector2(0, 5)
-
-	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.65, 0.40, 0.05, 1.0)
-	pressed.shadow_size = 4
-	pressed.shadow_offset = Vector2(0, 2)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("focus", hover)
-
-# --- THẦN ĐIỆN (SANCTUARY / GACHA) ---
 func _show_fullscreen_than_dien() -> void:
 	_hide_modal_immediate()
 	if is_instance_valid(_fullscreen_than_dien_panel):
+		_fullscreen_than_dien_panel.hide()
 		_fullscreen_than_dien_panel.queue_free()
-		_fullscreen_than_dien_panel = null
 
-	var fs = Control.new()
+	var fs := Control.new()
 	fs.name = "FullscreenThanDienPanel"
-	fs.set_anchors_preset(PRESET_FULL_RECT)
-	fs.z_index = 85
+	fs.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_fullscreen_than_dien_panel = fs
 	add_child(fs)
 	_sync_overlay_order()
+	_collection_backdrop(fs)
 
-	# 1. Dark royal backdrop with temple atmosphere
-	var bg = ColorRect.new()
-	bg.set_anchors_preset(PRESET_FULL_RECT)
-	bg.color = Color(0.04, 0.045, 0.075, 0.985)
-	fs.add_child(bg)
+	var compact := size.x < 1000 or size.y < 500
+	var inset := 10 if compact else 24
+	var page := VBoxContainer.new()
+	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	page.add_theme_constant_override("separation", 0)
+	fs.add_child(page)
 
-	var bg_img = TextureRect.new()
-	bg_img.set_anchors_preset(PRESET_FULL_RECT)
-	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg_img.modulate = Color(0.4, 0.4, 0.5, 0.22)
-	var t_bg = load("res://assets/ui/estate_landscape.svg")
-	if t_bg: bg_img.texture = t_bg
-	fs.add_child(bg_img)
-
-	var main_vbox = VBoxContainer.new()
-	main_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	main_vbox.add_theme_constant_override("separation", 0)
-	fs.add_child(main_vbox)
-
-	# 2. Top Header Bar
-	var header_panel = PanelContainer.new()
-	header_panel.custom_minimum_size = Vector2(0, 64)
-	var hp_style = StyleBoxFlat.new()
-	hp_style.bg_color = Color(0.08, 0.09, 0.14, 0.98)
-	hp_style.border_width_bottom = 2
-	hp_style.border_color = Color(0.85, 0.72, 0.32, 0.5)
-	hp_style.content_margin_left = 28
-	hp_style.content_margin_right = 28
-	hp_style.content_margin_top = 8
-	hp_style.content_margin_bottom = 8
-	header_panel.add_theme_stylebox_override("panel", hp_style)
-	main_vbox.add_child(header_panel)
-
-	var header_hbox = HBoxContainer.new()
-	header_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	header_panel.add_child(header_hbox)
-
-	var title_vbox = VBoxContainer.new()
-	title_vbox.add_theme_constant_override("separation", 2)
-	header_hbox.add_child(title_vbox)
-
-	var title_lbl = Label.new()
-	title_lbl.text = "⛩️ THẦN ĐIỆN HIỆU TRIỆU"
-	title_lbl.add_theme_font_size_override("font_size", 22)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
-	title_vbox.add_child(title_lbl)
-
-	var shards_per_dupe_hd: int = AuthManager.SHARDS_PER_DUPLICATE_HERO if AuthManager else 10
-	var sub_title = Label.new()
-	sub_title.text = "Hiệu triệu 50 Hào Kiệt Đại Việt (Tướng 1 → 50) • Trùng tướng nhận +%d Mảnh tướng đó" % shards_per_dupe_hd
-	sub_title.add_theme_font_size_override("font_size", 12)
-	sub_title.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-	title_vbox.add_child(sub_title)
-
-	var h_spacer = Control.new()
-	h_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	header_hbox.add_child(h_spacer)
-
-	# Right Utilities in Header: Tickets, Silver, 7-Day gifts button, Close button
-	var ticket_pill = PanelContainer.new()
-	ticket_pill.custom_minimum_size = Vector2(140, 38)
-	var tps = StyleBoxFlat.new()
-	tps.bg_color = Color(0.18, 0.08, 0.08, 0.95)
-	tps.border_color = Color(0.95, 0.40, 0.25, 0.85)
-	tps.border_width_left = 1
-	tps.border_width_right = 1
-	tps.border_width_top = 1
-	tps.border_width_bottom = 1
-	tps.corner_radius_top_left = 8
-	tps.corner_radius_top_right = 8
-	tps.corner_radius_bottom_right = 8
-	tps.corner_radius_bottom_left = 8
-	tps.content_margin_left = 10
-	tps.content_margin_right = 10
-	ticket_pill.add_theme_stylebox_override("panel", tps)
-
-	var tp_lbl = Label.new()
-	tp_lbl.text = "📜 %d Vé Hiệu Triệu" % (AuthManager.current_hero_tickets if AuthManager else 0)
-	tp_lbl.add_theme_font_size_override("font_size", 13)
-	tp_lbl.add_theme_color_override("font_color", Color(1.0, 0.65, 0.45, 1.0))
-	ticket_pill.add_child(tp_lbl)
-	header_hbox.add_child(ticket_pill)
-
-	var silver_pill = PanelContainer.new()
-	silver_pill.custom_minimum_size = Vector2(140, 38)
-	var sps = StyleBoxFlat.new()
-	sps.bg_color = Color(0.10, 0.14, 0.20, 0.95)
-	sps.border_color = Color(0.40, 0.70, 0.90, 0.85)
-	sps.border_width_left = 1
-	sps.border_width_right = 1
-	sps.border_width_top = 1
-	sps.border_width_bottom = 1
-	sps.corner_radius_top_left = 8
-	sps.corner_radius_top_right = 8
-	sps.corner_radius_bottom_right = 8
-	sps.corner_radius_bottom_left = 8
-	sps.content_margin_left = 10
-	sps.content_margin_right = 10
-	silver_pill.add_theme_stylebox_override("panel", sps)
-
-	var sp_lbl = Label.new()
-	sp_lbl.text = "🪙 %s Bạc" % _format_number(AuthManager.current_silver if AuthManager else 0)
-	sp_lbl.add_theme_font_size_override("font_size", 13)
-	sp_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.50, 1.0))
-	silver_pill.add_child(sp_lbl)
-	header_hbox.add_child(silver_pill)
-
-	var btn_7d = Button.new()
-	btn_7d.custom_minimum_size = Vector2(146, 38)
-	btn_7d.text = "📅 Lịch Điểm Danh"
-	_style_white_gold_button(btn_7d, 6, 2, Vector2(0, 1))
-	btn_7d.pressed.connect(func():
+	var header := PanelContainer.new()
+	var bar_style := _home_style(Color("#10282cef"), Color("#827455"), 0)
+	bar_style.content_margin_left = inset
+	bar_style.content_margin_right = inset
+	bar_style.content_margin_top = 4 if compact else 8
+	bar_style.content_margin_bottom = bar_style.content_margin_top
+	header.add_theme_stylebox_override("panel", bar_style)
+	page.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 6 if compact else 12)
+	header.add_child(header_row)
+	var title := _home_label(header_row, "Thần Điện" if compact else "Thần Điện Hiệu Triệu", 19 if compact else 26, Color("#f2d59b"))
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var balances: Array[Label] = []
+	for i in range(2):
+		var chip := PanelContainer.new()
+		var chip_style := _home_style(Color("#0a1d22"), Color("#857254"))
+		chip_style.content_margin_left = 10
+		chip_style.content_margin_right = 10
+		chip.add_theme_stylebox_override("panel", chip_style)
+		header_row.add_child(chip)
+		var amount := _home_label(chip, "", 13 if compact else 15, Color("#efd5a4"))
+		amount.name = "TempleTickets" if i == 0 else "TempleSilver"
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		balances.append(amount)
+	var refresh_balances := func():
+		balances[0].text = "%s Vé" % _format_number(AuthManager.current_hero_tickets)
+		balances[1].text = "%s Bạc" % _format_number(AuthManager.current_silver)
+	refresh_balances.call()
+	AuthManager.profile_updated.connect(refresh_balances)
+	fs.tree_exiting.connect(func(): AuthManager.profile_updated.disconnect(refresh_balances))
+	var checkin := _home_button(header_row, "Điểm danh", func():
 		AudioManager.play_card_select()
 		_show_monthly_checkin_modal()
 	)
-	header_hbox.add_child(btn_7d)
-
-	var close_btn = Button.new()
-	close_btn.custom_minimum_size = Vector2(40, 40)
-	close_btn.text = "✖"
-	close_btn.add_theme_font_size_override("font_size", 18)
-	_style_white_gold_button(close_btn, 8, 3, Vector2(0, 2))
-	close_btn.pressed.connect(func():
+	UIScaleManager.scale_node_font(checkin, 13)
+	checkin.custom_minimum_size.y = 44
+	var close_btn := _home_button(header_row, "×", func():
 		AudioManager.play_card_select()
-		if is_instance_valid(_fullscreen_than_dien_panel):
-			_fullscreen_than_dien_panel.queue_free()
-			_fullscreen_than_dien_panel = null
+		fs.hide()
+		fs.queue_free()
+		_fullscreen_than_dien_panel = null
 	)
-	header_hbox.add_child(close_btn)
+	close_btn.custom_minimum_size = Vector2(44, 44)
+	close_btn.name = "TempleClose"
+	close_btn.tooltip_text = "Về sảnh"
 
-	# 3. Center Altar Main Stage (Balanced Two-Wing Temple Layout)
-	var stage_margin = MarginContainer.new()
-	stage_margin.size_flags_vertical = SIZE_EXPAND_FILL
-	stage_margin.size_flags_horizontal = SIZE_EXPAND_FILL
-	stage_margin.add_theme_constant_override("margin_left", 28)
-	stage_margin.add_theme_constant_override("margin_right", 28)
-	stage_margin.add_theme_constant_override("margin_top", 10)
-	stage_margin.add_theme_constant_override("margin_bottom", 10)
-	main_vbox.add_child(stage_margin)
+	var margin := MarginContainer.new()
+	margin.size_flags_vertical = SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", inset)
+	margin.add_theme_constant_override("margin_right", inset)
+	margin.add_theme_constant_override("margin_top", 6 if compact else 14)
+	margin.add_theme_constant_override("margin_bottom", 6 if compact else 14)
+	page.add_child(margin)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 8 if compact else 16)
+	margin.add_child(columns)
 
-	var stage_hbox = HBoxContainer.new()
-	stage_hbox.set_anchors_preset(PRESET_FULL_RECT)
-	stage_hbox.size_flags_horizontal = SIZE_EXPAND_FILL
-	stage_hbox.size_flags_vertical = SIZE_EXPAND_FILL
-	stage_hbox.add_theme_constant_override("separation", 20)
-	# Kỹ năng dài được cuộn trong sân khấu, giữ thanh hiệu triệu trong màn hình.
-	var stage_scroll = ScrollContainer.new()
-	stage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stage_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
-	stage_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	stage_margin.add_child(stage_scroll)
-	stage_scroll.add_child(stage_hbox)
+	var featured_ids := [3, 9, 22, 1, 4, 5, 10, 18, 29, 30, 31, 35, 36, 37, 38, 40]
+	var index := maxi(0, featured_ids.find(_than_dien_selected_hero_id))
+	var hero_id: int = featured_ids[index]
+	_than_dien_selected_hero_id = hero_id
+	var hero := HeroDatabase.get_hero(hero_id)
+	var owned := HeroDatabase.is_hero_owned(hero_id)
 
-	# --- WING 1: FEATURED HERO SPOTLIGHT ALTAR (LEFT, ~460px) ---
-	var featured_ids = [3, 9, 22, 1, 4, 5, 10, 18, 29, 30, 31, 35, 36, 37, 38, 40]
-	if not (_than_dien_selected_hero_id in featured_ids):
-		_than_dien_selected_hero_id = 3
+	var spotlight := PanelContainer.new()
+	spotlight.name = "TempleSpotlight"
+	spotlight.size_flags_horizontal = SIZE_EXPAND_FILL
+	spotlight.size_flags_stretch_ratio = 0.86
+	spotlight.custom_minimum_size.x = 202 if compact else 340
+	var stage_style := _home_style(Color("#132e31ed"), Color("#a78b5d"))
+	stage_style.set_content_margin_all(6 if compact else 12)
+	spotlight.add_theme_stylebox_override("panel", stage_style)
+	columns.add_child(spotlight)
+	var stage := VBoxContainer.new()
+	stage.add_theme_constant_override("separation", 2 if compact else 5)
+	spotlight.add_child(stage)
+	var art := Control.new()
+	art.size_flags_vertical = SIZE_EXPAND_FILL
+	art.custom_minimum_size.y = 90
+	art.clip_contents = true
+	stage.add_child(art)
 
-	var current_spotlight_hero = HeroDatabase.get_hero(_than_dien_selected_hero_id) if HeroDatabase else {}
-	var is_spotlight_owned = HeroDatabase.is_hero_owned(_than_dien_selected_hero_id) if HeroDatabase else false
-
-	var spotlight_panel = PanelContainer.new()
-	spotlight_panel.custom_minimum_size = Vector2(460, 0)
-	spotlight_panel.size_flags_vertical = SIZE_EXPAND_FILL
-
-	var sp_style = StyleBoxFlat.new()
-	sp_style.bg_color = Color(0.07, 0.08, 0.12, 0.96)
-	sp_style.border_width_left = 2
-	sp_style.border_width_top = 2
-	sp_style.border_width_right = 2
-	sp_style.border_width_bottom = 2
-	sp_style.border_color = Color(0.85, 0.72, 0.32, 0.85)
-	sp_style.corner_radius_top_left = 12
-	sp_style.corner_radius_top_right = 12
-	sp_style.corner_radius_bottom_right = 12
-	sp_style.corner_radius_bottom_left = 12
-	sp_style.shadow_color = Color(0, 0, 0, 0.55)
-	sp_style.shadow_size = 12
-	sp_style.content_margin_left = 14
-	sp_style.content_margin_right = 14
-	sp_style.content_margin_top = 10
-	sp_style.content_margin_bottom = 10
-	spotlight_panel.add_theme_stylebox_override("panel", sp_style)
-	stage_hbox.add_child(spotlight_panel)
-
-	var sp_vbox = VBoxContainer.new()
-	sp_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	sp_vbox.add_theme_constant_override("separation", 6)
-	spotlight_panel.add_child(sp_vbox)
-
-	# Spotlight Header row
-	var sp_top_row = HBoxContainer.new()
-	sp_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	sp_vbox.add_child(sp_top_row)
-
-	var sp_faction_pill = PanelContainer.new()
-	var sfp_style = StyleBoxFlat.new()
-	var faction_str = str(current_spotlight_hero.get("faction", "Đại Việt"))
-	sfp_style.bg_color = HeroDatabase.get_faction_color(faction_str) if HeroDatabase else Color(0.2, 0.6, 0.4)
-	sfp_style.bg_color.a = 0.25
-	sfp_style.border_color = HeroDatabase.get_faction_color(faction_str) if HeroDatabase else Color(0.4, 0.9, 0.6)
-	sfp_style.border_width_left = 1
-	sfp_style.border_width_top = 1
-	sfp_style.border_width_right = 1
-	sfp_style.border_width_bottom = 1
-	sfp_style.corner_radius_top_left = 4
-	sfp_style.corner_radius_top_right = 4
-	sfp_style.corner_radius_bottom_right = 4
-	sfp_style.corner_radius_bottom_left = 4
-	sfp_style.content_margin_left = 6
-	sfp_style.content_margin_right = 6
-	sfp_style.content_margin_top = 2
-	sfp_style.content_margin_bottom = 2
-	sp_faction_pill.add_theme_stylebox_override("panel", sfp_style)
-
-	var sp_fac_lbl = Label.new()
-	sp_fac_lbl.text = "〔 %s 〕" % faction_str
-	sp_fac_lbl.add_theme_font_size_override("font_size", 11)
-	sp_fac_lbl.add_theme_color_override("font_color", HeroDatabase.get_faction_color(faction_str) if HeroDatabase else Color.WHITE)
-	sp_faction_pill.add_child(sp_fac_lbl)
-	sp_top_row.add_child(sp_faction_pill)
-
-	var sp_title_lbl = Label.new()
-	sp_title_lbl.text = "⭐ DANH TƯỚNG TIÊU BIỂU ⭐"
-	sp_title_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
-	sp_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_title_lbl.add_theme_font_size_override("font_size", 12)
-	sp_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
-	sp_top_row.add_child(sp_title_lbl)
-
-	var sp_id_lbl = Label.new()
-	sp_id_lbl.text = "#%02d" % _than_dien_selected_hero_id
-	sp_id_lbl.add_theme_font_size_override("font_size", 12)
-	sp_id_lbl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85, 0.8))
-	sp_top_row.add_child(sp_id_lbl)
-
-	# Spotlight Visual Center Area (Rotating Lotus Halo + Hero Transparent Art + Navigation Arrows)
-	var sp_visual_ctrl = Control.new()
-	sp_visual_ctrl.custom_minimum_size = Vector2(0, 245)
-	sp_visual_ctrl.size_flags_vertical = SIZE_EXPAND_FILL
-	sp_vbox.add_child(sp_visual_ctrl)
-
-	# Rotating Halo in background of portrait
-	var sp_halo = TextureRect.new()
-	sp_halo.custom_minimum_size = Vector2(250, 250)
-	sp_halo.size = Vector2(250, 250)
-	sp_halo.set_anchors_preset(PRESET_CENTER)
-	sp_halo.pivot_offset = Vector2(125, 125)
-	sp_halo.grow_horizontal = GROW_DIRECTION_BOTH
-	sp_halo.grow_vertical = GROW_DIRECTION_BOTH
-	sp_halo.modulate = Color(1.0, 0.85, 0.3, 0.26)
-	sp_halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sp_halo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var h_tex = load("res://assets/ui/lotus_halo.png")
-	if h_tex: sp_halo.texture = h_tex
-	sp_visual_ctrl.add_child(sp_halo)
-
-	var sp_halo_tw = sp_visual_ctrl.create_tween().set_loops()
-	sp_halo_tw.tween_property(sp_halo, "rotation", TAU, 22.0).from(0.0)
-
-	# Hero Transparent Texture
-	var sp_hero_img = TextureRect.new()
-	sp_hero_img.set_anchors_preset(PRESET_FULL_RECT)
-	sp_hero_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sp_hero_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-
-	var sp_avatar_path = str(current_spotlight_hero.get("avatarPath", ""))
-	var sp_slug = str(current_spotlight_hero.get("slug", ""))
-	var sp_hero_tex: Texture2D = null
-	if HeroDatabase and sp_avatar_path != "":
-		sp_hero_tex = HeroDatabase.get_avatar_texture(sp_avatar_path)
-	if not sp_hero_tex and sp_slug != "":
-		var p1 = "res://assets/heroes_transparent/%s.png" % sp_slug
-		if ResourceLoader.exists(p1):
-			sp_hero_tex = load(p1)
-	if not sp_hero_tex and ResourceLoader.exists("res://assets/ui/game_avatar.png"):
-		sp_hero_tex = load("res://assets/ui/game_avatar.png")
-	if sp_hero_tex:
-		sp_hero_img.texture = sp_hero_tex
-	sp_visual_ctrl.add_child(sp_hero_img)
-
-	# Left/Right navigation arrows to browse featured heroes
-	var btn_prev_hero = Button.new()
-	btn_prev_hero.text = "◀"
-	btn_prev_hero.custom_minimum_size = Vector2(34, 52)
-	btn_prev_hero.set_anchors_preset(PRESET_CENTER_LEFT)
-	btn_prev_hero.grow_vertical = GROW_DIRECTION_BOTH
-	btn_prev_hero.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_white_gold_button(btn_prev_hero, 6, 2, Vector2.ZERO)
-	btn_prev_hero.pressed.connect(func():
-		AudioManager.play_card_select()
-		var curr_idx = featured_ids.find(_than_dien_selected_hero_id)
-		var next_idx = (curr_idx - 1 + featured_ids.size()) % featured_ids.size()
-		_than_dien_selected_hero_id = featured_ids[next_idx]
-		_show_fullscreen_than_dien()
-	)
-	sp_visual_ctrl.add_child(btn_prev_hero)
-
-	var btn_next_hero = Button.new()
-	btn_next_hero.text = "▶"
-	btn_next_hero.custom_minimum_size = Vector2(34, 52)
-	btn_next_hero.set_anchors_preset(PRESET_CENTER_RIGHT)
-	btn_next_hero.grow_vertical = GROW_DIRECTION_BOTH
-	btn_next_hero.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_white_gold_button(btn_next_hero, 6, 2, Vector2.ZERO)
-	btn_next_hero.pressed.connect(func():
-		AudioManager.play_card_select()
-		var curr_idx = featured_ids.find(_than_dien_selected_hero_id)
-		var next_idx = (curr_idx + 1) % featured_ids.size()
-		_than_dien_selected_hero_id = featured_ids[next_idx]
-		_show_fullscreen_than_dien()
-	)
-	sp_visual_ctrl.add_child(btn_next_hero)
-
-	# Hero Name & Lotus HP Row
-	var sp_name_lbl = Label.new()
-	sp_name_lbl.text = str(current_spotlight_hero.get("name", "Hào Kiệt"))
-	sp_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_name_lbl.add_theme_font_size_override("font_size", 20)
-	sp_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
-	sp_vbox.add_child(sp_name_lbl)
-
-	var sp_hp = int(current_spotlight_hero.get("maxHp", 4))
-	var sp_start_hp = int(current_spotlight_hero.get("starting_hp", current_spotlight_hero.get("startingHp", sp_hp)))
-	var lotus_text = ""
-	for i in range(sp_hp):
-		if i < sp_start_hp:
-			lotus_text += "🪷 "
-		else:
-			lotus_text += "🥀 "
-	var sp_hp_lbl = Label.new()
-	if sp_start_hp < sp_hp:
-		sp_hp_lbl.text = "%s (%d/%d Máu)" % [lotus_text.strip_edges(), sp_start_hp, sp_hp]
-	else:
-		sp_hp_lbl.text = "%s (%d Máu Tối Đa)" % [lotus_text.strip_edges(), sp_hp]
-	sp_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_hp_lbl.add_theme_font_size_override("font_size", 12)
-	sp_hp_lbl.add_theme_color_override("font_color", Color(0.4, 0.92, 0.60, 0.95))
-	sp_vbox.add_child(sp_hp_lbl)
-
-	# Hero Skill Details Card
-	var sp_skills = current_spotlight_hero.get("skills", [])
-	var sp_sk_name = "Võ Công"
-	var sp_sk_desc = "Hiệu triệu danh tướng để kích hoạt thần lực trên chiến trường."
-	if sp_skills is Array and not sp_skills.is_empty() and sp_skills[0] is Dictionary:
-		sp_sk_name = str(sp_skills[0].get("name", "Võ Công"))
-		sp_sk_desc = str(sp_skills[0].get("desc", ""))
-
-	var sp_skill_card = PanelContainer.new()
-	var spsc_style = StyleBoxFlat.new()
-	spsc_style.bg_color = Color(0.05, 0.06, 0.09, 0.92)
-	spsc_style.border_color = Color(0.85, 0.72, 0.32, 0.5)
-	spsc_style.border_width_left = 1
-	spsc_style.border_width_top = 1
-	spsc_style.border_width_right = 1
-	spsc_style.border_width_bottom = 1
-	spsc_style.corner_radius_top_left = 6
-	spsc_style.corner_radius_top_right = 6
-	spsc_style.corner_radius_bottom_right = 6
-	spsc_style.corner_radius_bottom_left = 6
-	spsc_style.content_margin_left = 8
-	spsc_style.content_margin_right = 8
-	spsc_style.content_margin_top = 6
-	spsc_style.content_margin_bottom = 6
-	sp_skill_card.add_theme_stylebox_override("panel", spsc_style)
-
-	var sp_sk_vbox = VBoxContainer.new()
-	sp_sk_vbox.add_theme_constant_override("separation", 2)
-	sp_skill_card.add_child(sp_sk_vbox)
-
-	var sp_sk_title = Label.new()
-	sp_sk_title.text = "❖ %s" % sp_sk_name
-	sp_sk_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_sk_title.add_theme_font_size_override("font_size", 13)
-	sp_sk_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
-	sp_sk_vbox.add_child(sp_sk_title)
-
-	var sp_sk_desc_lbl = Label.new()
-	sp_sk_desc_lbl.text = sp_sk_desc
-	sp_sk_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sp_sk_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_sk_desc_lbl.add_theme_font_size_override("font_size", 11)
-	sp_sk_desc_lbl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.95, 0.95))
-	sp_sk_vbox.add_child(sp_sk_desc_lbl)
-	sp_vbox.add_child(sp_skill_card)
-
-	# Ownership Pill
-	var sp_owned_panel = PanelContainer.new()
-	var spop_style = StyleBoxFlat.new()
-	if is_spotlight_owned:
-		spop_style.bg_color = Color(0.08, 0.28, 0.16, 0.95)
-		spop_style.border_color = Color(0.35, 0.88, 0.58, 0.9)
-	else:
-		spop_style.bg_color = Color(0.20, 0.14, 0.08, 0.95)
-		spop_style.border_color = Color(1.0, 0.75, 0.25, 0.9)
-	spop_style.border_width_left = 1
-	spop_style.border_width_top = 1
-	spop_style.border_width_right = 1
-	spop_style.border_width_bottom = 1
-	spop_style.corner_radius_top_left = 6
-	spop_style.corner_radius_top_right = 6
-	spop_style.corner_radius_bottom_right = 6
-	spop_style.corner_radius_bottom_left = 6
-	spop_style.content_margin_top = 4
-	spop_style.content_margin_bottom = 4
-	sp_owned_panel.add_theme_stylebox_override("panel", spop_style)
-
-	var sp_owned_lbl = Label.new()
-	sp_owned_lbl.text = _hero_status(is_spotlight_owned, AuthManager.get_hero_level(_than_dien_selected_hero_id))
-	sp_owned_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sp_owned_lbl.add_theme_font_size_override("font_size", 11)
-	sp_owned_lbl.add_theme_color_override("font_color", Color(0.65, 1.0, 0.8, 1.0) if is_spotlight_owned else Color(1.0, 0.88, 0.4, 1.0))
-	sp_owned_panel.add_child(sp_owned_lbl)
-	sp_vbox.add_child(sp_owned_panel)
-
-	# --- WING 2: SACRED SHRINE TABLET & POOL SHOWCASE (RIGHT, ~700px) ---
-	var tablet_panel = PanelContainer.new()
-	tablet_panel.size_flags_horizontal = SIZE_EXPAND_FILL
-	tablet_panel.size_flags_vertical = SIZE_EXPAND_FILL
-
-	var tp_style = StyleBoxFlat.new()
-	tp_style.bg_color = Color(0.06, 0.07, 0.11, 0.96)
-	tp_style.border_width_left = 2
-	tp_style.border_width_top = 2
-	tp_style.border_width_right = 2
-	tp_style.border_width_bottom = 2
-	tp_style.border_color = Color(0.85, 0.72, 0.32, 0.80)
-	tp_style.corner_radius_top_left = 12
-	tp_style.corner_radius_top_right = 12
-	tp_style.corner_radius_bottom_right = 12
-	tp_style.corner_radius_bottom_left = 12
-	tp_style.shadow_color = Color(0, 0, 0, 0.5)
-	tp_style.shadow_size = 12
-	tp_style.content_margin_left = 16
-	tp_style.content_margin_right = 16
-	tp_style.content_margin_top = 10
-	tp_style.content_margin_bottom = 10
-	tablet_panel.add_theme_stylebox_override("panel", tp_style)
-	stage_hbox.add_child(tablet_panel)
-
-	var tp_vbox = VBoxContainer.new()
-	tp_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	tp_vbox.add_theme_constant_override("separation", 10)
-	tablet_panel.add_child(tp_vbox)
-
-	# Section 1: Collection Progress Tablet ("Bách Tướng Đồ")
-	var owned_count_50 = 0
-	for hid in range(1, 51):
-		if HeroDatabase and HeroDatabase.is_hero_owned(hid):
-			owned_count_50 += 1
-
-	var prog_header = HBoxContainer.new()
-	tp_vbox.add_child(prog_header)
-
-	var prog_title = Label.new()
-	prog_title.text = "📜 BÁCH TƯỚNG BẢNG (TIẾN ĐỘ THU THẬP TƯỚNG 1 → 50)"
-	prog_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prog_title.size_flags_horizontal = SIZE_EXPAND_FILL
-	prog_title.add_theme_font_size_override("font_size", 13)
-	prog_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
-	prog_header.add_child(prog_title)
-
-	var prog_sp = Control.new()
-	prog_sp.size_flags_horizontal = SIZE_EXPAND_FILL
-	prog_header.add_child(prog_sp)
-
-	var prog_num_lbl = Label.new()
-	var pct = int((float(owned_count_50) / 50.0) * 100.0)
-	prog_num_lbl.text = "%d / 50 Danh Tướng (%d%%)" % [owned_count_50, pct]
-	prog_num_lbl.add_theme_font_size_override("font_size", 13)
-	prog_num_lbl.add_theme_color_override("font_color", Color(0.4, 0.92, 0.6, 1.0))
-	prog_header.add_child(prog_num_lbl)
-	var open_collection := Button.new()
-	open_collection.text = "Xem tướng"
-	open_collection.pressed.connect(_show_28_heroes_modal)
-	prog_header.add_child(open_collection)
-
-	# Progress Bar
-	var pbar = ProgressBar.new()
-	pbar.custom_minimum_size = Vector2(0, 12)
-	pbar.max_value = 50
-	pbar.value = owned_count_50
-	pbar.show_percentage = false
-
-	var pb_bg = StyleBoxFlat.new()
-	pb_bg.bg_color = Color(0.08, 0.10, 0.15, 0.95)
-	pb_bg.corner_radius_top_left = 6
-	pb_bg.corner_radius_top_right = 6
-	pb_bg.corner_radius_bottom_right = 6
-	pb_bg.corner_radius_bottom_left = 6
-
-	var pb_fill = StyleBoxFlat.new()
-	pb_fill.bg_color = Color(0.85, 0.70, 0.22, 1.0)
-	pb_fill.corner_radius_top_left = 6
-	pb_fill.corner_radius_top_right = 6
-	pb_fill.corner_radius_bottom_right = 6
-	pb_fill.corner_radius_bottom_left = 6
-
-	pbar.add_theme_stylebox_override("background", pb_bg)
-	pbar.add_theme_stylebox_override("fill", pb_fill)
-	tp_vbox.add_child(pbar)
-
-	# Section 2: Pool Showcase Roster (4 Mini Hero Cards)
-	var pool_hdr = Label.new()
-	pool_hdr.text = "⭐ MỘT SỐ HÀO KIỆT NỔI BẬT ĐANG CÓ MẶT TRONG BỂ HIỆU TRIỆU:"
-	pool_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pool_hdr.add_theme_font_size_override("font_size", 12)
-	pool_hdr.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-	tp_vbox.add_child(pool_hdr)
-
-	var pool_cards_hbox = HBoxContainer.new()
-	pool_cards_hbox.size_flags_horizontal = SIZE_EXPAND_FILL
-	pool_cards_hbox.add_theme_constant_override("separation", 10)
-	tp_vbox.add_child(pool_cards_hbox)
-
-	var sample_pool_ids = [1, 4, 9, 22] # Cao Lỗ, Lê Chân, Triệu Thị Trinh, Ngô Quyền
-	for hid in sample_pool_ids:
-		var hero_item = HeroDatabase.get_hero(hid) if HeroDatabase else {}
-		var is_item_owned = HeroDatabase.is_hero_owned(hid) if HeroDatabase else false
-
-		var mc = PanelContainer.new()
-		mc.size_flags_horizontal = SIZE_EXPAND_FILL
-		mc.custom_minimum_size = Vector2(0, 160)
-
-		var mc_style = StyleBoxFlat.new()
-		mc_style.bg_color = Color(0.08, 0.09, 0.14, 0.95)
-		mc_style.border_color = Color(0.85, 0.72, 0.32, 0.7) if hid == _than_dien_selected_hero_id else Color(0.35, 0.40, 0.50, 0.5)
-		mc_style.border_width_left = 2 if hid == _than_dien_selected_hero_id else 1
-		mc_style.border_width_top = 2 if hid == _than_dien_selected_hero_id else 1
-		mc_style.border_width_right = 2 if hid == _than_dien_selected_hero_id else 1
-		mc_style.border_width_bottom = 2 if hid == _than_dien_selected_hero_id else 1
-		mc_style.corner_radius_top_left = 8
-		mc_style.corner_radius_top_right = 8
-		mc_style.corner_radius_bottom_right = 8
-		mc_style.corner_radius_bottom_left = 8
-		mc_style.content_margin_left = 6
-		mc_style.content_margin_right = 6
-		mc_style.content_margin_top = 6
-		mc_style.content_margin_bottom = 6
-		mc.add_theme_stylebox_override("panel", mc_style)
-
-		var mcv = VBoxContainer.new()
-		mcv.add_theme_constant_override("separation", 3)
-		mc.add_child(mcv)
-
-		# Top mini tag
-		var m_top = HBoxContainer.new()
-		var m_id = Label.new()
-		m_id.text = "#%02d" % hid
-		m_id.add_theme_font_size_override("font_size", 10)
-		m_id.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 0.8))
-		m_top.add_child(m_id)
-
-		var m_sp = Control.new()
-		m_sp.size_flags_horizontal = SIZE_EXPAND_FILL
-		m_top.add_child(m_sp)
-
-		var m_fac = Label.new()
-		m_fac.text = str(hero_item.get("faction", "Đại Việt"))
-		m_fac.add_theme_font_size_override("font_size", 9)
-		m_fac.add_theme_color_override("font_color", HeroDatabase.get_faction_color(m_fac.text) if HeroDatabase else Color.WHITE)
-		m_top.add_child(m_fac)
-		mcv.add_child(m_top)
-
-		# Mini Portrait
-		var m_img = TextureRect.new()
-		m_img.custom_minimum_size = Vector2(0, 90)
-		m_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		m_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		var m_av = str(hero_item.get("avatarPath", ""))
-		var m_tex: Texture2D = null
-		if HeroDatabase and m_av != "":
-			m_tex = HeroDatabase.get_avatar_texture(m_av)
-		if not m_tex and ResourceLoader.exists("res://assets/ui/game_avatar.png"):
-			m_tex = load("res://assets/ui/game_avatar.png")
-		if m_tex: m_img.texture = m_tex
-		mcv.add_child(m_img)
-
-		# Name
-		var m_name = Label.new()
-		m_name.text = str(hero_item.get("name", "Võ Tướng"))
-		m_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		m_name.add_theme_font_size_override("font_size", 12)
-		m_name.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
-		mcv.add_child(m_name)
-
-		# Ownership Pill
-		var m_own = Label.new()
-		m_own.text = _hero_status(is_item_owned, AuthManager.get_hero_level(hid))
-		m_own.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		m_own.add_theme_font_size_override("font_size", 10)
-		m_own.add_theme_color_override("font_color", Color(0.3, 0.85, 0.4, 1.0) if is_item_owned else Color(0.7, 0.75, 0.85, 0.8))
-		mcv.add_child(m_own)
-
-		# Clickable button overlay to switch spotlight
-		var m_btn = Button.new()
-		m_btn.set_anchors_preset(PRESET_FULL_RECT)
-		_style_transparent_button(m_btn)
-		var captured_id = hid
-		m_btn.pressed.connect(func():
+	var halo := TextureRect.new()
+	halo.texture = preload("res://assets/ui/lotus_halo.png")
+	halo.modulate = Color("#ebc65b66")
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	halo.mouse_filter = MOUSE_FILTER_IGNORE
+	halo.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art.add_child(halo)
+	var portrait := TextureRect.new()
+	portrait.name = "TemplePortrait"
+	portrait.texture = HeroDatabase.get_avatar_texture(str(hero.get("avatarPath", "")), hero_id)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = MOUSE_FILTER_IGNORE
+	portrait.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art.add_child(portrait)
+	for direction in [-1, 1]:
+		var next_id: int = featured_ids[posmod(index + direction, featured_ids.size())]
+		var arrow := _home_button(art, "‹" if direction < 0 else "›", func():
 			AudioManager.play_card_select()
-			_than_dien_selected_hero_id = captured_id
+			_than_dien_selected_hero_id = next_id
 			_show_fullscreen_than_dien()
 		)
-		mc.add_child(m_btn)
-
-		pool_cards_hbox.add_child(mc)
-
-	# Section 3: Sacred Shrine Guarantees & Duplicate Conversion
-	var rules_panel = PanelContainer.new()
-	var rp_style = StyleBoxFlat.new()
-	rp_style.bg_color = Color(0.09, 0.11, 0.16, 0.95)
-	rp_style.border_color = Color(0.85, 0.72, 0.32, 0.5)
-	rp_style.border_width_left = 1
-	rp_style.border_width_top = 1
-	rp_style.border_width_right = 1
-	rp_style.border_width_bottom = 1
-	rp_style.corner_radius_top_left = 8
-	rp_style.corner_radius_top_right = 8
-	rp_style.corner_radius_bottom_right = 8
-	rp_style.corner_radius_bottom_left = 8
-	rp_style.content_margin_left = 12
-	rp_style.content_margin_right = 12
-	rp_style.content_margin_top = 8
-	rp_style.content_margin_bottom = 8
-	rules_panel.add_theme_stylebox_override("panel", rp_style)
-	tp_vbox.add_child(rules_panel)
-
-	var rpv = VBoxContainer.new()
-	rpv.add_theme_constant_override("separation", 4)
-	rules_panel.add_child(rpv)
-
-	var r_title = Label.new()
-	r_title.text = "⚖️ QUY TẮC HIỆU TRIỆU & BẢO HIỂM TRÙNG LẶP:"
-	r_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r_title.add_theme_font_size_override("font_size", 12)
-	r_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0))
-	rpv.add_child(r_title)
-
-	var r1 = Label.new()
-	r1.text = "• Bể Hiệu Triệu gồm toàn bộ 50 Hào Kiệt Đại Việt lịch sử đầu tiên (ID từ 1 đến 50)."
-	r1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r1.add_theme_font_size_override("font_size", 11)
-	r1.add_theme_color_override("font_color", Color(0.85, 0.88, 0.92, 0.95))
-	rpv.add_child(r1)
-
-	var shards_per_dupe_rule: int = AuthManager.SHARDS_PER_DUPLICATE_HERO if AuthManager else 10
-	var shards_lv2_rule: int = AuthManager.UPGRADE_LV2_SHARDS_COST if AuthManager else 100
-	var silver_lv2_rule: int = AuthManager.UPGRADE_LV2_SILVER_COST if AuthManager else 50000
-	var shards_per_tkt_rule: int = AuthManager.SHARDS_TO_HERO_TICKET if AuthManager else 30
-	var r2 = Label.new()
-	r2.text = "• Khi quay trúng Danh Tướng đã sở hữu → Quy đổi +%d MẢNH TƯỚNG ĐÓ 🧩 (%d mảnh + %s Bạc nâng Level 2: lượt đầu +1 lá rút và giới hạn giữ bài +1; hoặc %d mảnh đổi 1 Vé)!" % [shards_per_dupe_rule, shards_lv2_rule, _format_number(silver_lv2_rule), shards_per_tkt_rule]
-	r2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r2.add_theme_font_size_override("font_size", 11)
-	r2.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0, 1.0))
-	rpv.add_child(r2)
-
-	var r3 = Label.new()
-	r3.text = "• Nhận thêm Vé Triệu Hồi, Bạc & Kim Cương miễn phí mỗi ngày tại Lịch Điểm Danh Hằng Tháng!"
-	r3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r3.add_theme_font_size_override("font_size", 11)
-	r3.add_theme_color_override("font_color", Color(0.4, 0.92, 0.6, 0.95))
-	rpv.add_child(r3)
-
-	# 4. Bottom Command Altar Bar (Summon Buttons)
-	var bottom_panel = PanelContainer.new()
-	bottom_panel.custom_minimum_size = Vector2(0, 108)
-	var bp_style = StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.06, 0.07, 0.11, 0.98)
-	bp_style.border_width_top = 2
-	bp_style.border_color = Color(0.85, 0.72, 0.32, 0.5)
-	bottom_panel.add_theme_stylebox_override("panel", bp_style)
-	main_vbox.add_child(bottom_panel)
-
-	var bottom_vbox = VBoxContainer.new()
-	bottom_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	bottom_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_vbox.add_theme_constant_override("separation", 6)
-	bottom_panel.add_child(bottom_vbox)
-
-	var summon_hbox = HBoxContainer.new()
-	summon_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	summon_hbox.add_theme_constant_override("separation", 32)
-	bottom_vbox.add_child(summon_hbox)
-
-	# Button Quay 1 Lần
-	var btn_roll_1 = Button.new()
-	btn_roll_1.custom_minimum_size = Vector2(280, 56)
-	btn_roll_1.text = "⛩️ HIỆU TRIỆU 1 LẦN\n(Tiêu hao: 1 Vé Quay)"
-	_style_than_dien_summon_1_btn(btn_roll_1)
-	btn_roll_1.pressed.connect(func():
+		arrow.name = "TemplePreviousHero" if direction < 0 else "TempleNextHero"
+		arrow.tooltip_text = "Tướng trước" if direction < 0 else "Tướng sau"
+		arrow.custom_minimum_size = Vector2(44, 44)
+		arrow.set_anchors_preset(PRESET_CENTER_LEFT if direction < 0 else PRESET_CENTER_RIGHT)
+		arrow.offset_left = 0 if direction < 0 else -44
+		arrow.offset_right = 44 if direction < 0 else 0
+		arrow.offset_top = -22
+		arrow.offset_bottom = 22
+		UIScaleManager.scale_node_font(arrow, 24)
+	var name_label := _home_label(stage, str(hero.name), 18 if compact else 25, Color("#ffe4a8"))
+	name_label.name = "TempleHeroName"
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hp: Dictionary = HeroDatabase.get_hero_hp_stats(hero_id, AuthManager.get_hero_level(hero_id))
+	var info := _home_label(stage, "%s · %d/%d máu · %s" % [hero.faction, hp.starting_hp, hp.max_hp, _hero_status(owned, AuthManager.get_hero_level(hero_id))], 12 if compact else 15)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var skills := _home_button(stage, "Xem kỹ năng", func():
 		AudioManager.play_card_select()
-		_execute_gacha_summon(1)
+		_show_hero_detail_popup(hero, owned, fs)
 	)
-	summon_hbox.add_child(btn_roll_1)
+	UIScaleManager.scale_node_font(skills, 13 if compact else 15)
+	skills.custom_minimum_size.y = 44
 
-	# Button Quay 10 Lần
-	var btn_roll_10 = Button.new()
-	btn_roll_10.custom_minimum_size = Vector2(280, 56)
-	btn_roll_10.text = "🌟 HIỆU TRIỆU 10 LẦN\n(Tiêu hao: 10 Vé Quay)"
-	_style_than_dien_summon_5_btn(btn_roll_10)
-	btn_roll_10.pressed.connect(func():
-		AudioManager.play_card_select()
-		_execute_gacha_summon(10)
-	)
-	summon_hbox.add_child(btn_roll_10)
+	var tablet := PanelContainer.new()
+	tablet.size_flags_horizontal = SIZE_EXPAND_FILL
+	var tablet_style := _home_style(Color("#0d2429ed"), Color("#78694d"))
+	tablet_style.set_content_margin_all(8 if compact else 14)
+	tablet.add_theme_stylebox_override("panel", tablet_style)
+	columns.add_child(tablet)
+	var scroll := ScrollContainer.new()
+	scroll.name = "TempleCollectionScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tablet.add_child(scroll)
+	var scroll_bar := scroll.get_v_scroll_bar()
+	scroll_bar.add_theme_stylebox_override("scroll", _home_style(Color("#07191e"), Color("#526053"), 3))
+	scroll_bar.add_theme_stylebox_override("grabber", _home_style(Color("#847452"), Color("#b09668"), 3))
+	scroll_bar.add_theme_stylebox_override("grabber_highlight", _home_style(Color("#a08a5e"), Color("#d0b480"), 3))
+	var collection := VBoxContainer.new()
+	collection.size_flags_horizontal = SIZE_EXPAND_FILL
+	collection.add_theme_constant_override("separation", 4 if compact else 8)
+	scroll.add_child(collection)
 
-	var shards_per_dupe_note: int = AuthManager.SHARDS_PER_DUPLICATE_HERO if AuthManager else 10
-	var note_lbl = Label.new()
-	note_lbl.text = "• Bể hiệu triệu gồm 50 Danh Tướng • Tự động quy đổi +%d Mảnh tướng đó khi trùng lặp" % shards_per_dupe_note
-	note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note_lbl.add_theme_font_size_override("font_size", 11)
-	note_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-	bottom_vbox.add_child(note_lbl)
+	var owned_count := 0
+	for hid in range(1, 51):
+		if HeroDatabase.is_hero_owned(hid):
+			owned_count += 1
+	var progress_row := HBoxContainer.new()
+	collection.add_child(progress_row)
+	var progress_label := _home_label(progress_row, "%d / 50 tướng" % owned_count, 15 if compact else 20, Color("#eecf96"))
+	progress_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	var open_collection := _home_button(progress_row, "Xem tướng", _show_28_heroes_modal)
+	UIScaleManager.scale_node_font(open_collection, 13 if compact else 15)
+	open_collection.custom_minimum_size.y = 44
+	var progress := ProgressBar.new()
+	progress.max_value = 50
+	progress.value = owned_count
+	progress.show_percentage = false
+	progress.custom_minimum_size.y = 7
+	progress.add_theme_stylebox_override("background", _home_style(Color("#07191e"), Color("#526053"), 3))
+	progress.add_theme_stylebox_override("fill", _home_style(Color("#ab8651"), Color("#d3ad74"), 3))
+	collection.add_child(progress)
+
+	_home_label(collection, "Tướng tiêu biểu", 12 if compact else 15, Color("#cabfa7"))
+	var roster := HBoxContainer.new()
+	roster.add_theme_constant_override("separation", 4 if compact else 8)
+	collection.add_child(roster)
+	for hid in [1, 4, 9, 22]:
+		var sample := HeroDatabase.get_hero(hid)
+		var caption := str(sample.name)
+		var status := _hero_status(HeroDatabase.is_hero_owned(hid), AuthManager.get_hero_level(hid))
+		var card := PanelContainer.new()
+		card.name = "TempleSample%d" % hid
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		var selected: bool = hid == hero_id
+		var card_style := _home_style(Color("#314538") if selected else Color("#132d31"), Color("#e2bd79") if selected else Color("#796b50"), 6)
+		card_style.set_content_margin_all(3 if compact else 6)
+		card.add_theme_stylebox_override("panel", card_style)
+		roster.add_child(card)
+		var card_content := VBoxContainer.new()
+		card_content.mouse_filter = MOUSE_FILTER_IGNORE
+		card_content.add_theme_constant_override("separation", 2)
+		card.add_child(card_content)
+		var thumb := TextureRect.new()
+		thumb.texture = HeroDatabase.get_avatar_texture(str(sample.avatarPath), hid)
+		thumb.custom_minimum_size.y = 46 if compact else 108
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.mouse_filter = MOUSE_FILTER_IGNORE
+		card_content.add_child(thumb)
+		var card_name := _home_label(card_content, caption, 11 if compact else 14, Color("#fff0cf"))
+		card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_name.custom_minimum_size.y = 34 if compact else 22
+		if not compact:
+			var card_status := _home_label(card_content, status, 11, Color("#b7c7b8"))
+			card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pick := Button.new()
+		pick.name = "PickHero"
+		pick.tooltip_text = "%s · %s" % [caption, status]
+		_style_transparent_button(pick)
+		card.add_child(pick)
+		pick.pressed.connect(func():
+			AudioManager.play_card_select()
+			_than_dien_selected_hero_id = hid
+			_show_fullscreen_than_dien()
+		)
+
+	var rules := PanelContainer.new()
+	var rules_style := _home_style(Color("#101f24"), Color("#66583e"), 6)
+	rules_style.set_content_margin_all(8)
+	rules.add_theme_stylebox_override("panel", rules_style)
+	collection.add_child(rules)
+	var rule_text := VBoxContainer.new()
+	rules.add_child(rule_text)
+	_home_label(rule_text, "Quy tắc hiệu triệu", 14, Color("#eecf96"))
+	var dupe := AuthManager.SHARDS_PER_DUPLICATE_HERO
+	for line in [
+		"Mỗi lượt có thể nhận một trong 50 tướng thuộc bể Hiệu triệu.",
+		"Tướng đã sở hữu đổi thành %d mảnh của chính tướng đó. Dùng %d mảnh và %s Bạc để nâng Level 2 (lượt đầu +1 lá rút, giới hạn giữ bài +1) hoặc đổi %d mảnh lấy 1 Vé." % [dupe, AuthManager.UPGRADE_LV2_SHARDS_COST, _format_number(AuthManager.UPGRADE_LV2_SILVER_COST), AuthManager.SHARDS_TO_HERO_TICKET],
+		"Điểm danh hằng tháng để nhận thêm Vé, Bạc và Kim Cương.",
+	]:
+		_home_label(rule_text, line, 12, Color("#d1cbbd")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	var footer := PanelContainer.new()
+	footer.add_theme_stylebox_override("panel", bar_style)
+	page.add_child(footer)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 8 if compact else 14)
+	footer.add_child(actions)
+	for count in [1, 10]:
+		var summon := _home_button(actions, "Hiệu triệu %d · %d vé" % [count, count], func():
+			AudioManager.play_card_select()
+			_execute_gacha_summon(count)
+		, count == 10)
+		summon.name = "SummonOne" if count == 1 else "SummonTen"
+		summon.custom_minimum_size = Vector2(154 if compact else 190, 44)
+		UIScaleManager.scale_node_font(summon, 13 if compact else 16)
 
 func _execute_gacha_summon(count: int, from_inventory := false) -> void:
 	if not AuthManager or count not in [1, 10]:
@@ -6146,7 +4677,7 @@ func _execute_gacha_summon(count: int, from_inventory := false) -> void:
 
 	if not AuthManager.consume_hero_tickets(count):
 		AudioManager.play_parry()
-		_show_modal("THÔNG BÁO VÉ QUAY TƯỚNG", _build_insufficient_tickets_content(count))
+		_show_modal("CHƯA ĐỦ VÉ HIỆU TRIỆU", _build_insufficient_tickets_content(count))
 		return
 
 	var shards_per_dupe: int = AuthManager.SHARDS_PER_DUPLICATE_HERO
@@ -6194,7 +4725,7 @@ func _execute_gacha_summon(count: int, from_inventory := false) -> void:
 
 	_play_gacha_reveal_animation(results, count, from_inventory)
 
-func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false) -> Control:
+func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false, tight_size := Vector2.ZERO) -> Control:
 	var hero: Dictionary = res.get("hero", {})
 	var is_new: bool = res.get("is_new", false)
 	var shards_gain: int = int(res.get("shards_gain", 0))
@@ -6202,16 +4733,19 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 	var hero_name: String = str(res.get("hero_name", hero.get("name", "Danh Tướng")))
 
 	var card = PanelContainer.new()
-	var card_size = Vector2(210, 232) if is_compact_ten else (Vector2(215, 412) if is_small else Vector2(340, 540))
+	var tight := tight_size != Vector2.ZERO
+	var card_size := tight_size if tight else (Vector2(210, 232) if is_compact_ten else (Vector2(215, 412) if is_small else Vector2(340, 540)))
 	card.custom_minimum_size = card_size
 	card.pivot_offset = card_size / 2.0
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			AudioManager.play_card_select()
-			_show_hero_detail_popup(hero, true, _gacha_reveal_layer)
-	)
+	var view_hero := func():
+		AudioManager.play_card_select()
+		_show_hero_detail_popup(hero, true, _gacha_reveal_layer)
+	if not tight:
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				view_hero.call())
 
 	var cs = StyleBoxFlat.new()
 	if is_new:
@@ -6245,7 +4779,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 	vbox.offset_right = -10
 	vbox.offset_top = 10
 	vbox.offset_bottom = -10
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 2 if tight else 6)
 	card.add_child(vbox)
 
 	# 1. Top Status Badge
@@ -6269,6 +4803,8 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 
 	var tag_lbl = Label.new()
 	tag_lbl.text = "✨ TÂN TƯỚNG GIA NHẬP! ✨" if is_new else "♻️ ĐÃ SỞ HỮU"
+	if tight:
+		tag_lbl.text = "Mới" if is_new else "+%d mảnh" % shards_gain
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_lbl.add_theme_font_size_override("font_size", 12 if is_small else 14)
 	tag_lbl.add_theme_color_override("font_color", Color.WHITE)
@@ -6277,7 +4813,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 
 	# 2. Hero Avatar Portrait
 	var avatar_wrap = Control.new()
-	avatar_wrap.custom_minimum_size = Vector2(0, 82 if is_compact_ten else (170 if is_small else 240))
+	avatar_wrap.custom_minimum_size.y = 36 if tight else (82 if is_compact_ten else (170 if is_small else 240))
 	avatar_wrap.size_flags_vertical = SIZE_EXPAND_FILL
 
 	var tex_rect = TextureRect.new()
@@ -6307,9 +4843,19 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 	var name_lbl = Label.new()
 	name_lbl.text = str(hero.get("name", "Danh Tướng"))
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 15 if is_small else 20)
+	name_lbl.add_theme_font_size_override("font_size", 12 if tight else (15 if is_small else 20))
 	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
 	vbox.add_child(name_lbl)
+	if tight:
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var inspect := Button.new()
+		inspect.name = "InspectSummonedHero"
+		inspect.accessibility_name = "Xem kỹ năng %s · %s" % [hero_name, tag_lbl.text]
+		inspect.tooltip_text = inspect.accessibility_name
+		_style_transparent_button(inspect)
+		inspect.pressed.connect(view_hero)
+		card.add_child(inspect)
+		return card
 
 	var max_hp = int(hero.get("maxHp", 4))
 	var start_hp = int(hero.get("starting_hp", hero.get("startingHp", max_hp)))
@@ -6405,10 +4951,7 @@ func _build_gacha_card(res: Dictionary, is_small: bool, is_compact_ten := false)
 	btn_view_skill.add_theme_stylebox_override("hover", bvs_hover)
 	btn_view_skill.add_theme_color_override("font_color", Color(0.88, 0.94, 1.0, 1.0))
 	btn_view_skill.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.55, 1.0))
-	btn_view_skill.pressed.connect(func():
-		AudioManager.play_card_select()
-		_show_hero_detail_popup(hero, true, _gacha_reveal_layer)
-	)
+	btn_view_skill.pressed.connect(view_hero)
 	vbox.add_child(btn_view_skill)
 
 	return card
@@ -6471,14 +5014,18 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 		AudioManager.play_card_draw()
 
 	# Main VBox
+	var use_ten_grid := results.size() > 5
+	var tight := use_ten_grid and (size.x < 1170 or size.y < 700)
+	var tight_size := Vector2(floorf((size.x - 68.0) / 5.0), minf(232.0, floorf((size.y - 150.0) / 2.0))) if tight else Vector2.ZERO
 	var main_vbox = VBoxContainer.new()
+	main_vbox.name = "SummonResults"
 	main_vbox.set_anchors_preset(PRESET_FULL_RECT)
-	main_vbox.offset_left = 32
-	main_vbox.offset_right = -32
-	main_vbox.offset_top = 24
-	main_vbox.offset_bottom = -24
+	main_vbox.offset_left = 16 if tight else 32
+	main_vbox.offset_right = -16 if tight else -32
+	main_vbox.offset_top = 8 if use_ten_grid else 24
+	main_vbox.offset_bottom = -8 if use_ten_grid else -24
 	main_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	main_vbox.add_theme_constant_override("separation", 16)
+	main_vbox.add_theme_constant_override("separation", 6 if use_ten_grid else 16)
 	rev.add_child(main_vbox)
 
 	# Header Title
@@ -6487,7 +5034,14 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 22)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
-	main_vbox.add_child(title_lbl)
+	title_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	var heading: HBoxContainer
+	if use_ten_grid:
+		heading = HBoxContainer.new()
+		heading.add_child(title_lbl)
+		main_vbox.add_child(heading)
+	else:
+		main_vbox.add_child(title_lbl)
 
 	var sub_lbl = Label.new()
 	sub_lbl.text = "Chạm vào thẻ để xem kỹ năng."
@@ -6495,19 +5049,20 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	main_vbox.add_child(sub_lbl)
+	sub_lbl.visible = not tight
 
 	# Cards Center Container (single row up to 5 cards, 2x5 grid for 10x summon)
-	var use_ten_grid := results.size() > 5
 	var cards_wrap: Control
 	var row_boxes: Array[HBoxContainer] = []
 	if use_ten_grid:
 		var grid_rows := VBoxContainer.new()
+		grid_rows.name = "SummonResultGrid"
 		grid_rows.alignment = BoxContainer.ALIGNMENT_CENTER
-		grid_rows.add_theme_constant_override("separation", 10)
+		grid_rows.add_theme_constant_override("separation", 6 if tight else 10)
 		for _r in range(ceili(float(results.size()) / 5.0)):
 			var row_box := HBoxContainer.new()
 			row_box.alignment = BoxContainer.ALIGNMENT_CENTER
-			row_box.add_theme_constant_override("separation", 12)
+			row_box.add_theme_constant_override("separation", 7 if tight else 12)
 			grid_rows.add_child(row_box)
 			row_boxes.append(row_box)
 		cards_wrap = grid_rows
@@ -6526,7 +5081,11 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	skip.text = "Hiện tất cả"
 	skip.visible = not is_single and not AudioManager.reduced_motion
 	skip.size_flags_horizontal = SIZE_SHRINK_CENTER
-	main_vbox.add_child(skip)
+	if heading:
+		skip.custom_minimum_size.y = 44
+		heading.add_child(skip)
+	else:
+		main_vbox.add_child(skip)
 	skip.pressed.connect(func():
 		for tw in reveals:
 			tw.kill()
@@ -6538,7 +5097,7 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 
 	for i in range(results.size()):
 		var res_item = results[i]
-		var card_ctrl = _build_gacha_card(res_item, not is_single, use_ten_grid)
+		var card_ctrl = _build_gacha_card(res_item, not is_single, use_ten_grid, tight_size)
 		row_boxes[i / 5].add_child(card_ctrl)
 		card_nodes.append(card_ctrl)
 		if AudioManager.reduced_motion:
@@ -6573,6 +5132,7 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 
 	# Action Buttons
 	var btn_hbox = HBoxContainer.new()
+	btn_hbox.name = "SummonResultActions"
 	btn_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_hbox.add_theme_constant_override("separation", 18)
 	main_vbox.add_child(btn_hbox)
@@ -6618,50 +5178,33 @@ func _play_gacha_reveal_animation(results: Array, count: int, from_inventory := 
 	btn_hbox.add_child(btn_close)
 
 func _build_insufficient_tickets_content(needed: int) -> Control:
-	var container = VBoxContainer.new()
-	container.add_theme_constant_override("separation", 14)
-	container.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	var icon_l = Label.new()
-	icon_l.text = "⛩️"
-	icon_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	icon_l.add_theme_font_size_override("font_size", 42)
-	container.add_child(icon_l)
-
-	var msg_l = Label.new()
-	msg_l.text = "Bạn không đủ Vé Quay Tướng!\nCần: %d Vé  |  Hiện có: %d Vé\n\nHãy nhận ngay tại Lịch Điểm Danh Tháng để thu thập thêm Vé Quay Tướng hoàn toàn miễn phí!" % [
-		needed, AuthManager.current_hero_tickets if AuthManager else 0
-	]
-	msg_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msg_l.add_theme_font_size_override("font_size", 14)
-	msg_l.add_theme_color_override("font_color", COLOR_TEXT_DARK)
-	container.add_child(msg_l)
-
-	var btn_hbox = HBoxContainer.new()
-	btn_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_hbox.add_theme_constant_override("separation", 12)
-	container.add_child(btn_hbox)
-
-	var btn_shop = Button.new()
-	btn_shop.text = "🪙 MUA VÉ TẠI TRÂN BẢO CÁC (25K BẠC)"
-	btn_shop.custom_minimum_size = Vector2(280, 42)
-	_style_bronze_drum_cta(btn_shop)
-	btn_shop.pressed.connect(func():
+	var content := VBoxContainer.new()
+	content.name = "TicketShortage"
+	content.add_theme_constant_override("separation", 10)
+	var owned := AuthManager.current_hero_tickets
+	var card := _make_row_card(Color("#a08256"), Color("#193433"), 12)
+	content.add_child(card)
+	var details := VBoxContainer.new()
+	card.add_child(details)
+	_home_label(details, "Còn thiếu %d Vé tướng" % maxi(0, needed - owned), 20, Color("#ffdda1"))
+	_home_label(details, "Đang có %d / %d Vé tướng cần dùng" % [owned, needed], 14)
+	var can_checkin := AuthManager.can_claim_any_monthly_reward()
+	var hint := _home_label(content, "Có quà Điểm danh đang chờ nhận." if can_checkin else "Vé tướng có trong quà Điểm danh và Trân Bảo Các.", 14, Color("#b8cfbf"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation", 8)
+	content.add_child(actions)
+	var checkin := _home_button(actions, "Mở Điểm danh", _show_monthly_checkin_modal, can_checkin)
+	checkin.name = "ShortageCheckin"
+	checkin.custom_minimum_size = Vector2(140, 44)
+	UIScaleManager.scale_node_font(checkin, 14)
+	var shop := _home_button(actions, "Xem gói Vé tướng", func():
 		_show_modal("TRÂN BẢO CÁC", _build_shop_content())
 	)
-	btn_hbox.add_child(btn_shop)
-
-	var btn_claim = Button.new()
-	btn_claim.text = "📅 LỊCH ĐIỂM DANH"
-	btn_claim.custom_minimum_size = Vector2(170, 42)
-	_style_white_gold_button(btn_claim, 8, 4, Vector2(0, 2))
-	btn_claim.pressed.connect(func():
-		_show_monthly_checkin_modal()
-	)
-	btn_hbox.add_child(btn_claim)
-
-	return container
+	shop.name = "ShortageShop"
+	shop.custom_minimum_size = Vector2(150, 44)
+	UIScaleManager.scale_node_font(shop, 14)
+	return content
 
 func _show_28_heroes_modal() -> void:
 	_show_fullscreen_heroes(true)
@@ -6739,26 +5282,26 @@ func _build_leaderboard_content() -> Control:
 	container.add_theme_constant_override("separation", 10)
 
 	# 1. Top Bar: Tabs & Refresh Button
-	var top_bar = HBoxContainer.new()
+	var top_bar = HFlowContainer.new()
 	top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_theme_constant_override("separation", 10)
+	top_bar.add_theme_constant_override("h_separation", 6)
 
 	var tab_btn_0 = Button.new()
-	tab_btn_0.text = "⚔️ XẾP HẠNG 2v2"
-	tab_btn_0.custom_minimum_size = Vector2(200, 40)
+	tab_btn_0.text = "Xếp hạng 2v2"
+	tab_btn_0.custom_minimum_size.y = 44
 	_style_leaderboard_tab_button(tab_btn_0, _leaderboard_current_tab == 0)
 
 	var tab_btn_1 = Button.new()
-	tab_btn_1.text = "🎖️ QUÂN HÀM TRIỀU ĐÌNH"
-	tab_btn_1.custom_minimum_size = Vector2(220, 40)
+	tab_btn_1.text = "Quân hàm"
+	tab_btn_1.custom_minimum_size.y = 44
 	_style_leaderboard_tab_button(tab_btn_1, _leaderboard_current_tab == 1)
 
 	var spacer = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var refresh_btn = Button.new()
-	refresh_btn.text = "🔄 Làm Mới"
-	refresh_btn.custom_minimum_size = Vector2(100, 40)
+	refresh_btn.text = "Làm mới"
+	refresh_btn.custom_minimum_size = Vector2(100, 44)
 	_style_secondary_mode_button(refresh_btn)
 
 	top_bar.add_child(tab_btn_0)
@@ -6775,13 +5318,14 @@ func _build_leaderboard_content() -> Control:
 	desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc_label.add_theme_font_size_override("font_size", 12)
 	desc_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_update_leaderboard_subtitle(desc_label)
 	sub_bar.add_child(desc_label)
 
 	var server_status_lbl = Label.new()
 	server_status_lbl.add_theme_font_size_override("font_size", 11)
 	server_status_lbl.add_theme_color_override("font_color", Color(0.35, 0.85, 0.45))
-	server_status_lbl.text = "🔄 Đang kết nối máy chủ Appwrite Singapore..."
+	server_status_lbl.text = "Đang tải…"
 	sub_bar.add_child(server_status_lbl)
 
 	container.add_child(sub_bar)
@@ -6790,12 +5334,23 @@ func _build_leaderboard_content() -> Control:
 	var table_rows_container = VBoxContainer.new()
 	table_rows_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	table_rows_container.add_theme_constant_override("separation", 6)
-	container.add_child(table_rows_container)
+	var rows_scroll := ScrollContainer.new()
+	rows_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	rows_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rows_scroll.add_child(table_rows_container)
+	container.add_child(rows_scroll)
 
 	# 4. Bottom Pin Container (Thẻ Vị Trí Của Bạn)
 	var bottom_pin_container = PanelContainer.new()
 	bottom_pin_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.add_child(bottom_pin_container)
+	container.resized.connect(func():
+		var compact: bool = container.size.x < 790 or size.y < 490
+		if table_rows_container.get_meta("compact", true) == compact:
+			return
+		table_rows_container.set_meta("compact", compact)
+		_render_leaderboard_rows(table_rows_container, bottom_pin_container)
+	)
 
 	# Tab click events
 	tab_btn_0.pressed.connect(func():
@@ -6872,7 +5427,7 @@ func _fetch_and_render_leaderboard(table_rows_container: VBoxContainer, bottom_p
 		refresh_btn.text = "⏳ Đang tải..."
 		refresh_btn.disabled = true
 	if is_instance_valid(server_status_lbl):
-		server_status_lbl.text = "🔄 Đang tải số liệu từ Appwrite Singapore..."
+		server_status_lbl.text = "Đang tải…"
 		server_status_lbl.add_theme_color_override("font_color", Color(0.95, 0.8, 0.3))
 
 	if AuthManager and AuthManager.has_method("fetch_leaderboard_players"):
@@ -6901,13 +5456,14 @@ func _render_leaderboard_rows(table_rows_container: VBoxContainer, bottom_pin_co
 	if not is_instance_valid(table_rows_container):
 		return
 
-	# Clear previous rows
+	var compact: bool = table_rows_container.get_meta("compact", true)
 	for child in table_rows_container.get_children():
+		table_rows_container.remove_child(child)
 		child.queue_free()
 
 	# 1. Header Row
-	var header = _create_leaderboard_header_row()
-	table_rows_container.add_child(header)
+	if not compact:
+		table_rows_container.add_child(_create_leaderboard_header_row())
 
 	# 2. Prepare & Sort Players
 	var players = _prepare_leaderboard_players(_leaderboard_cached_players)
@@ -6924,7 +5480,7 @@ func _render_leaderboard_rows(table_rows_container: VBoxContainer, bottom_pin_co
 		ps.corner_radius_bottom_left = 6
 		empty_panel.add_theme_stylebox_override("panel", ps)
 		var empty_lbl = Label.new()
-		empty_lbl.text = "🔄 Đang tải số liệu từ máy chủ Appwrite Singapore..." if _leaderboard_is_loading else "Chưa có dữ liệu người chơi trên máy chủ."
+		empty_lbl.text = "Đang tải bảng xếp hạng…" if _leaderboard_is_loading else "Chưa có người chơi xếp hạng."
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_lbl.add_theme_font_size_override("font_size", 13)
 		empty_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
@@ -6957,14 +5513,18 @@ func _render_leaderboard_rows(table_rows_container: VBoxContainer, bottom_pin_co
 			my_rank_pos = i + 1
 			my_player_dict = p
 
-		var row = _create_leaderboard_player_row(i + 1, p, is_self)
+		var row = _create_leaderboard_player_row(i + 1, p, is_self, compact)
 		table_rows_container.add_child(row)
 
 	# 4. Render Bottom Pin Card
 	if is_instance_valid(bottom_pin_container):
 		for child in bottom_pin_container.get_children():
+			bottom_pin_container.remove_child(child)
 			child.queue_free()
-		var pin_card = _create_my_position_card(my_rank_pos, my_player_dict)
+		var pin_card := _create_my_position_card(my_rank_pos, my_player_dict) if not compact else PanelContainer.new()
+		if compact:
+			pin_card.add_theme_stylebox_override("panel", _home_style(Color("#203935"), Color("#a98e5f")))
+			_home_label(pin_card, "Hạng của bạn  ·  #%d" % my_rank_pos if my_rank_pos > 0 else "Hạng của bạn  ·  Chưa xếp hạng", 15, Color("#efd6a1")).custom_minimum_size.y = 36
 		bottom_pin_container.add_child(pin_card)
 
 func _create_leaderboard_header_row() -> PanelContainer:
@@ -7052,7 +5612,9 @@ func _create_leaderboard_header_row() -> PanelContainer:
 	panel.add_child(hbox)
 	return panel
 
-func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: bool) -> PanelContainer:
+func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: bool, compact := false, rank_tab := -1) -> PanelContainer:
+	if rank_tab == -1:
+		rank_tab = _leaderboard_current_tab
 	var panel = PanelContainer.new()
 	var ps = StyleBoxFlat.new()
 	ps.corner_radius_top_left = 6
@@ -7097,12 +5659,12 @@ func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: 
 		ps.shadow_color = COLOR_SHADOW
 		ps.shadow_size = 3
 	else:
-		ps.bg_color = Color(0.11, 0.08, 0.14, 0.85)
+		ps.bg_color = Color("#142c31")
 		ps.border_width_left = 1
 		ps.border_width_right = 1
 		ps.border_width_top = 1
 		ps.border_width_bottom = 1
-		ps.border_color = Color(0.30, 0.24, 0.36, 0.40)
+		ps.border_color = Color("#746448")
 		ps.shadow_color = COLOR_SHADOW
 		ps.shadow_size = 2
 
@@ -7136,6 +5698,15 @@ func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: 
 		r_lbl.add_theme_font_size_override("font_size", 13)
 		r_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	hbox.add_child(r_lbl)
+	var hero_id := int(player.get("profile_bg", 0))
+	var hero: Dictionary = HeroDatabase.get_hero(hero_id)
+	var avatar := TextureRect.new()
+	avatar.custom_minimum_size = Vector2(34, 38)
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	avatar.mouse_filter = MOUSE_FILTER_IGNORE
+	avatar.texture = HeroDatabase.get_avatar_texture_for_skin(str(hero.avatarPath), hero_id, str(player.get("profile_bg_skin", "default"))) if not hero.is_empty() else preload("res://assets/ui/game_avatar.png")
+	hbox.add_child(avatar)
 
 	# Column 2: Player Name & Level Badge
 	var name_box = VBoxContainer.new()
@@ -7152,6 +5723,8 @@ func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: 
 	if display_name.is_empty():
 		display_name = "Đại Tướng Quân"
 	n_lbl.text = display_name
+	n_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	n_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	n_lbl.add_theme_font_size_override("font_size", 14)
 	if is_self:
 		n_lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
@@ -7174,10 +5747,10 @@ func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: 
 		name_row.add_child(self_tag)
 
 	var p_title_id: String = str(player.get("title", "")).strip_edges().to_lower()
-	if p_title_id == "admin":
+	if p_title_id == "admin" and not compact:
 		var tb = preload("res://scripts/ui/title_badge.gd").new("admin")
 		name_row.add_child(tb)
-	elif not p_title_id.is_empty():
+	elif not p_title_id.is_empty() and not compact:
 		var tb = preload("res://scripts/ui/title_badge.gd").new(p_title_id)
 		name_row.add_child(tb)
 
@@ -7186,7 +5759,15 @@ func _create_leaderboard_player_row(rank_num: int, player: Dictionary, is_self: 
 	hbox.add_child(name_box)
 
 	# Tab-specific columns
-	if _leaderboard_current_tab == 0:
+	if compact:
+		var detail := "%s · %d sao · %d tích lũy · %dT / %dB" % [player.get("rank_name", "Dân Binh"), player.get("rank_stars", 0), player.get("rank_acc", 0), player.get("wins", 0), player.get("losses", 0)]
+		if rank_tab != 0:
+			var points := int(player.get("military_points", 0))
+			detail = "%s · %d điểm · %d tướng" % [_get_military_info_for_points(points).name, points, player.get("generals_count", 1)]
+		var row_details := _home_label(name_box, detail, 13, Color("#c7d5cf"))
+		row_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row_details.custom_minimum_size.y = 23
+	elif rank_tab == 0:
 		# --- TAB 0: RANK 2v2 ---
 		var rank_idx = int(player.get("rank_index", 0))
 		var rank_name = str(player.get("rank_name", "Dân Binh"))
@@ -7560,49 +6141,158 @@ func _append_season_reward_chips(parent: Control, rewards_db, reward: Dictionary
 	else:
 		parent.add_child(_collection_label(str(reward.get("label", "")), 14, Color("#e5d7ba")))
 
-func _open_expedition(boss := "") -> void:
+func _open_expedition(boss := "", page := 0) -> void:
 	var db = AuthManager.Boss
-	if not db.BOSSES.has(boss): boss = db.active()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation",10)
-	var pick := OptionButton.new()
-	var ids: Array = db.BOSSES.keys()
-	for id in ids: pick.add_item(str(db.BOSSES[id][0]) + (" · Tuần này" if id == db.active() else ""))
-	pick.select(ids.find(boss))
-	pick.item_selected.connect(func(i): _open_expedition(ids[i]))
-	box.add_child(pick)
-	var info := _collection_label("%d máu · %s" % [db.BOSSES[boss][1],db.BOSSES[boss][2]],18,Color("#ffdfa1"))
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(info)
-	var actions := HBoxContainer.new()
-	box.add_child(actions)
-	_progress_button(actions,"Tìm đồng minh · " + str(db.BOSSES[db.active()][0]),_start_2v2_matchmaking.bind("boss_coop")).size_flags_horizontal = SIZE_EXPAND_FILL
-	box.add_child(_collection_label("Thánh Vật   %d/2     ·     %d điểm Công Boss" % [AuthManager.boss_loadout.size(),AuthManager.boss_points],17,Color.WHITE))
-	if AuthManager.boss_loadout.size() == 2:
-		box.add_child(_collection_label("Bỏ chọn một Thánh Vật để đổi.",15,Color("#dbc69f")))
+	var weekly: String = db.active()
+	if not db.BOSSES.has(boss):
+		boss = weekly
+	var box := HBoxContainer.new()
+	box.name = "BossHub"
+	box.custom_minimum_size.y = clampf(size.y - 116, 220, 470)
+	box.add_theme_constant_override("separation", 10)
+	var weekly_panel := _make_row_card(Color("#ae8a55"), Color("#132b2b"), 10)
+	weekly_panel.size_flags_stretch_ratio = 0.9
+	box.add_child(weekly_panel)
+	var weekly_info := VBoxContainer.new()
+	weekly_info.add_theme_constant_override("separation", 8)
+	weekly_panel.add_child(weekly_info)
+	_home_label(weekly_info, "BOSS TUẦN NÀY", 13, Color("#d9bc85"))
+	var weekly_title := _home_label(weekly_info, str(db.BOSSES[weekly][0]), 24, Color("#ffdfa1"))
+	weekly_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_home_label(weekly_info, "%d máu · Phối hợp 3 người" % db.BOSSES[weekly][1], 14, Color("#d9bc85"))
+	var weekly_rule := RichTextLabel.new()
+	weekly_rule.name = "WeeklyBossRule"
+	weekly_rule.text = str(db.BOSSES[weekly][2])
+	weekly_rule.size_flags_vertical = SIZE_EXPAND_FILL
+	weekly_rule.custom_minimum_size.y = 40
+	weekly_rule.add_theme_color_override("default_color", Color("#e5d7ba"))
+	UIScaleManager.scale_node_font(weekly_rule, 15, "normal_font_size")
+	weekly_info.add_child(weekly_rule)
+	var match_button := _home_button(weekly_info, "Tìm đồng minh · " + str(db.BOSSES[weekly][0]), _start_2v2_matchmaking.bind("boss_coop"), true)
+	match_button.name = "FindBossAllies"
+	match_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIScaleManager.scale_node_font(match_button, 15)
+	match_button.custom_minimum_size.y = 48
+
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 6)
+	box.add_child(side)
+	var pages := TabContainer.new()
+	pages.name = "BossHubTabs"
+	pages.size_flags_vertical = SIZE_EXPAND_FILL
+	side.add_child(pages)
+	var relic_page := VBoxContainer.new()
+	relic_page.name = "Thánh Vật"
+	pages.add_child(relic_page)
+	_home_label(relic_page, "%d/2 đang mang · %d điểm Công Boss" % [AuthManager.boss_loadout.size(), AuthManager.boss_points], 14, Color("#ffdfa1")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var loadout := HBoxContainer.new()
+	loadout.name = "BossRelicSlots"
+	loadout.add_theme_constant_override("separation", 6)
+	relic_page.add_child(loadout)
+	for index in range(2):
+		var id: String = str(AuthManager.boss_loadout[index]) if index < AuthManager.boss_loadout.size() else ""
+		var slot := _home_button(loadout, str(db.RELICS[id][0]) + " · Tháo" if db.RELICS.has(id) else "Ô trống", _toggle_boss_relic.bind(id, boss))
+		slot.size_flags_horizontal = SIZE_EXPAND_FILL
+		slot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		slot.disabled = not db.RELICS.has(id)
+		slot.accessibility_name = "Tháo " + str(db.RELICS[id][0]) if db.RELICS.has(id) else "Ô Thánh Vật trống"
+		slot.tooltip_text = str(db.RELICS[id][2]) if db.RELICS.has(id) else "Chọn Thánh Vật bên dưới."
+		UIScaleManager.scale_node_font(slot, 13)
+	var relic_scroll := ScrollContainer.new()
+	relic_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	relic_page.add_child(relic_scroll)
+	var relics := VBoxContainer.new()
+	relics.size_flags_horizontal = SIZE_EXPAND_FILL
+	relics.add_theme_constant_override("separation", 6)
+	relic_scroll.add_child(relics)
 	for id in db.RELICS:
-		var row: Array = db.RELICS[id]
-		var picked := AuthManager.boss_loadout.has(id)
-		var unlocked := AuthManager.boss_points >= int(row[1])
-		var btn := _progress_button(box,("%s  " % ("✓" if picked else "+")) + str(row[0]) + (" · %d điểm" % row[1] if not unlocked else " · " + str(row[2])),func():
-			if AuthManager.boss_loadout.has(id): AuthManager.boss_loadout.erase(id)
-			elif AuthManager.boss_loadout.size() < 2: AuthManager.boss_loadout.append(id)
-			AuthManager.save_session()
-			AuthManager.save_profile_to_appwrite()
-			_open_expedition(boss)
-		,unlocked and (picked or AuthManager.boss_loadout.size()<2))
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_progress_button(box,"Bảng Công Boss",_guild_refresh.bind({"action":"ranking"}))
-	_progress_button(box,"Quân Đoàn",_guild_refresh)
-	_show_modal("HỘ QUỐC CÔNG BOSS",box)
+		if AuthManager.boss_loadout.has(id):
+			continue
+		var data: Array = db.RELICS[id]
+		var unlocked := AuthManager.boss_points >= int(data[1])
+		var caption := str(data[0])
+		if not unlocked:
+			caption += " · Cần %d điểm" % data[1]
+		var button := _home_button(relics, caption + "\n" + str(data[2]), _toggle_boss_relic.bind(id, boss))
+		button.name = "EquipRelic_" + id
+		button.disabled = not unlocked or AuthManager.boss_loadout.size() >= 2
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.accessibility_name = "Mang " + str(data[0])
+		UIScaleManager.scale_node_font(button, 13)
+
+	var training := VBoxContainer.new()
+	training.name = "Tập Huấn"
+	training.add_theme_constant_override("separation", 6)
+	pages.add_child(training)
+	_home_label(training, "Xem cơ chế Boss", 14, Color("#d9bc85"))
+	var pick := OptionButton.new()
+	pick.name = "PracticeBossPicker"
+	var ids: Array = db.BOSSES.keys()
+	for id in ids:
+		pick.add_item(str(db.BOSSES[id][0]) + (" · Tuần này" if id == weekly else ""))
+	pick.select(ids.find(boss))
+	pick.custom_minimum_size.y = 42
+	pick.item_selected.connect(func(i): _open_expedition(ids[i], 1))
+	training.add_child(pick)
+	var rule := RichTextLabel.new()
+	rule.name = "PracticeBossRule"
+	rule.text = "%d máu\n%s" % [db.BOSSES[boss][1], db.BOSSES[boss][2]]
+	rule.size_flags_vertical = SIZE_EXPAND_FILL
+	rule.custom_minimum_size.y = 40
+	rule.add_theme_color_override("default_color", Color("#e5d7ba"))
+	UIScaleManager.scale_node_font(rule, 14, "normal_font_size")
+	training.add_child(rule)
+	var practice := _home_button(training, "Tập huấn · " + str(db.BOSSES[boss][0]), _start_boss_practice.bind(boss))
+	practice.name = "PracticeBoss"
+	practice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	practice.tooltip_text = "Đấu với máy để thử cơ chế và Thánh Vật."
+	UIScaleManager.scale_node_font(practice, 15)
+	pages.current_tab = clampi(page, 0, 1)
+	var links := HFlowContainer.new()
+	links.add_theme_constant_override("h_separation", 6)
+	side.add_child(links)
+	_home_button(links, "Bảng Công Boss", _guild_refresh.bind({"action":"ranking"})).add_theme_font_size_override("font_size", 13)
+	_home_button(links, "Quân Đoàn", _guild_refresh).add_theme_font_size_override("font_size", 13)
+	_show_modal("HỘ QUỐC CÔNG BOSS", box)
+
+func _start_boss_practice(boss: String) -> void:
+	if is_matchmaking_active:
+		_restore_matchmaking()
+		return
+	if NetworkClient.has_active_match():
+		_check_active_match_reconnect()
+		return
+	if not _active_custom_room.is_empty():
+		_open_custom_room_hub_modal()
+		return
+	if NetworkClient.campaign_mode or NetworkClient.campaign_queue_minimized:
+		var notice := _collection_label("Hãy về bản đồ Chiến Dịch để tiếp tục lần xuất chinh đang mở.", 16, Color("#ffe2ac"))
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_show_modal("CHIẾN DỊCH ĐANG DIỄN RA", notice)
+		return
+	load("res://scenes/battle_2v2.gd").open_boss_practice(get_tree(), boss, _active_hero_id)
+
+func _toggle_boss_relic(id: String, boss: String) -> void:
+	if AuthManager.boss_loadout.has(id):
+		AuthManager.boss_loadout.erase(id)
+	elif AuthManager.boss_loadout.size() < 2 and AuthManager.boss_points >= int(AuthManager.Boss.RELICS[id][1]):
+		AuthManager.boss_loadout.append(id)
+	AuthManager.save_session()
+	AuthManager.save_profile_to_appwrite()
+	_open_expedition(boss)
 
 func _guild_refresh(input := {"action":"view"}, discover := true) -> void:
 	var waiting := VBoxContainer.new()
 	_home_label(waiting, "Đang tải Quân Đoàn…", 18)
-	_show_modal("QUÂN ĐOÀN", waiting, Vector2(840, 570))
+	_show_modal("QUÂN ĐOÀN", waiting)
 	var seq := _modal_open_seq
 	var data := await AuthManager.expedition_action(input)
 	if seq != _modal_open_seq or not modal_overlay.visible: return
+	if str(input.get("action", "")) in ["request", "donate"]:
+		data["_selectedTab"] = 2
 	if discover and data.has("guild") and data.guild == null:
 		_open_guild_directory(true)
 	else:
@@ -7611,7 +6301,7 @@ func _guild_refresh(input := {"action":"view"}, discover := true) -> void:
 func _open_guild_directory(can_join: bool, pages: Array[String] = [""]) -> void:
 	var waiting := VBoxContainer.new()
 	_home_label(waiting, "Đang tải danh sách quân đoàn…", 18)
-	_show_modal("QUÂN ĐOÀN", waiting, Vector2(840, 570))
+	_show_modal("QUÂN ĐOÀN", waiting)
 	var seq := _modal_open_seq
 	var data := await AuthManager.expedition_action({"action":"directory", "cursor":pages.back()})
 	if seq == _modal_open_seq and modal_overlay.visible:
@@ -7683,7 +6373,7 @@ func _show_guild_directory(data: Dictionary, can_join: bool, pages: Array[String
 			var next_pages := pages.duplicate()
 			next_pages.append(next_cursor)
 			_home_button(navigation, "Trang sau", _open_guild_directory.bind(can_join, next_pages)).custom_minimum_size.y = 44
-	_show_modal("QUÂN ĐOÀN", margin, Vector2(840, 570))
+	_show_modal("QUÂN ĐOÀN", margin)
 	modal_scroll.scroll_vertical = 0
 
 func _show_guild_data(data: Dictionary) -> void:
@@ -7697,88 +6387,110 @@ func _show_guild_data(data: Dictionary) -> void:
 		box.add_child(_collection_label("Bảng Công Boss",22,Color("#ffdc92")))
 		if data.ranking.is_empty(): box.add_child(_collection_label("Chưa có chiến công.",16,Color.WHITE))
 		for i in data.ranking.size():
-			box.add_child(_collection_label("%d.  %s   ·   %d điểm" % [i+1,data.ranking[i].name,data.ranking[i].points],17,Color.WHITE))
+			var entry: Dictionary = data.ranking[i]
+			var panel := PanelContainer.new()
+			panel.add_theme_stylebox_override("panel", _home_style(Color("#142c31"), Color("#746448")))
+			var row := HBoxContainer.new()
+			panel.add_child(row)
+			_home_label(row, "#%d" % (i + 1), 15, Color("#efd6a1")).custom_minimum_size.x = 36
+			_home_label(row, str(entry.name), 15, Color("#f2e9d0")).size_flags_horizontal = SIZE_EXPAND_FILL
+			_home_label(row, "%d điểm" % int(entry.points), 14, Color("#efd6a1"))
+			box.add_child(panel)
 	elif not guild is Dictionary:
 		_progress_button(box, "Danh sách quân đoàn", _open_guild_directory.bind(true))
-		var name_input := LineEdit.new()
-		name_input.placeholder_text = "Tên quân đoàn"
-		name_input.max_length = 40
-		box.add_child(name_input)
-		var tag_input := LineEdit.new()
-		tag_input.placeholder_text = "Thẻ quân đoàn · 3–4 chữ hoặc số"
-		tag_input.max_length = 4
-		box.add_child(tag_input)
-		_progress_button(box,"Lập quân đoàn",func(): _guild_refresh({"action":"create","name":name_input.text,"tag":tag_input.text}))
-		_progress_button(box,"Gia nhập theo thẻ",func(): _guild_refresh({"action":"join","guild":"g_"+tag_input.text.strip_edges().to_upper()}))
+		var tabs := TabContainer.new()
+		tabs.name = "GuildEntryTabs"
+		box.add_child(tabs)
+		var valid_tag := RegEx.create_from_string("^[a-zA-Z0-9]{3,4}$")
+		for joining in [true, false]:
+			var form := VBoxContainer.new()
+			form.name = "Gia nhập" if joining else "Lập quân đoàn"
+			form.add_theme_constant_override("separation", 8)
+			tabs.add_child(form)
+			_home_label(form, "Nhập thẻ của quân đoàn bạn muốn vào." if joining else "Đặt tên và thẻ để người khác tìm được quân đoàn.", 15, Color("#c7d5cf"))
+			var name_input := LineEdit.new()
+			name_input.placeholder_text = "Tên quân đoàn"
+			name_input.max_length = 40
+			name_input.custom_minimum_size.y = 44
+			name_input.visible = not joining
+			form.add_child(name_input)
+			var tag_input := LineEdit.new()
+			tag_input.placeholder_text = "Thẻ quân đoàn · 3–4 chữ hoặc số"
+			tag_input.max_length = 4
+			tag_input.custom_minimum_size.y = 44
+			form.add_child(tag_input)
+			var submit := _progress_button(form, "Gia nhập" if joining else "Lập quân đoàn", func():
+				var tag := tag_input.text.strip_edges().to_upper()
+				_guild_refresh({"action":"join","guild":"g_"+tag} if joining else {"action":"create","name":name_input.text.strip_edges(),"tag":tag}), false)
+			var update_submit := func(_value: String):
+				submit.disabled = valid_tag.search(tag_input.text.strip_edges()) == null or (not joining and name_input.text.strip_edges().length() < 2)
+			tag_input.text_changed.connect(update_submit)
+			name_input.text_changed.connect(update_submit)
 	else:
 		box.add_child(_collection_label("[%s] %s   ·   %d điểm tuần" % [guild.tag,guild.name,guild.points],21,Color("#ffdc92")))
-		if guild.has("capacity"):
+		if guild.has("memberCount") and guild.has("capacity"):
 			_home_label(box, "%d/%d thành viên" % [int(guild.memberCount), int(guild.capacity)], 16, Color("#adcec1"))
 		_progress_button(box, "Danh sách quân đoàn", _open_guild_directory.bind(false))
-		box.add_child(_collection_label("Cống hiến của bạn · %d" % data.points,16,Color.WHITE))
+		var pages := TabContainer.new()
+		box.add_child(pages)
+		var overview := VBoxContainer.new()
+		overview.name = "Tổng quan"
+		pages.add_child(overview)
+		var members := VBoxContainer.new()
+		members.name = "Thành viên"
+		pages.add_child(members)
+		var shards := VBoxContainer.new()
+		shards.name = "Mảnh tướng"
+		pages.add_child(shards)
+		pages.current_tab = int(data.get("_selectedTab", 0))
+		overview.add_child(_collection_label("Cống hiến của bạn · %d" % data.points,16,Color.WHITE))
 		for tier in [1000,3000,6000,10000]:
 			var claimed := (data.claimed as Array).has(float(tier)) or (data.claimed as Array).has(tier)
-			_progress_button(box,"%d điểm · %d Bạc%s" % [tier,tier/2," · Đã nhận" if claimed else ""],_guild_refresh.bind({"action":"chest","tier":tier}),not claimed and data.points>0 and guild.points>=tier)
+			var ready: bool = not claimed and data.points > 0 and guild.points >= tier
+			var caption := "%d điểm · %d Bạc" % [tier, tier / 2]
+			if ready:
+				caption = "Nhận %d Bạc · Mốc %d điểm" % [tier / 2, tier]
+			elif claimed:
+				caption += " · Đã nhận"
+			var milestone := _progress_button(overview, caption, _guild_refresh.bind({"action":"chest","tier":tier}), ready)
+			if ready:
+				_style_bronze_drum_cta(milestone)
 		var heroes := OptionButton.new()
 		for hero in HeroDatabase.get_all_heroes(): heroes.add_item(str(hero.name),int(hero.id))
-		box.add_child(heroes)
+		shards.add_child(heroes)
 		if int(data.asked) > 0:
 			heroes.select(heroes.get_item_index(int(data.asked)))
 			heroes.disabled = true
-			box.add_child(_collection_label("Đã nhận %d/5 mảnh hôm nay" % int(data.received),17,Color("#ffdc92")))
+			shards.add_child(_collection_label("Đã nhận %d/5 mảnh hôm nay" % int(data.received),17,Color("#ffdc92")))
 		else:
-			_progress_button(box,"Xin 5 mảnh tướng hôm nay",func(): _guild_refresh({"action":"request","hero":heroes.get_selected_id()}))
+			_progress_button(shards,"Xin 5 mảnh tướng hôm nay",func(): _guild_refresh({"action":"request","hero":heroes.get_selected_id()}))
 		for member in data.members:
 			var title := "%s%s · %d cống hiến" % [member.name," · Đoàn trưởng" if member.role=="LEADER" else "",member.points]
-			box.add_child(_collection_label(title,16,Color.WHITE))
+			members.add_child(_collection_label(title,16,Color.WHITE))
 			if int(member.hero)>0 and int(member.received)<5:
 				var hero: Dictionary = HeroDatabase.get_hero(int(member.hero))
-				_progress_button(box,"Tặng 1 mảnh %s · %d/5" % [hero.get("name",""),member.received],_guild_refresh.bind({"action":"donate","to":member.id,"hero":member.hero}),member.id!=AuthManager.current_user_id and AuthManager.get_hero_shards(int(member.hero))>0)
-		_progress_button(box,"Rời quân đoàn",func():
-			var confirm := ConfirmationDialog.new()
-			confirm.dialog_text = "Rời quân đoàn %s?" % guild.name
-			add_child(confirm)
-			confirm.confirmed.connect(func(): confirm.queue_free(); _guild_refresh({"action":"leave"}))
-			confirm.canceled.connect(confirm.queue_free)
-			confirm.popup_centered()
-		)
+				_progress_button(shards,"Tặng %s 1 mảnh %s · %d/5" % [member.name,hero.get("name",""),member.received],_guild_refresh.bind({"action":"donate","to":member.id,"hero":member.hero}),member.id!=AuthManager.current_user_id and AuthManager.get_hero_shards(int(member.hero))>0)
+		_progress_button(overview, "Rời quân đoàn", _show_guild_leave_confirmation.bind(data))
 	_progress_button(box,"Hộ Quốc Công Boss",_open_expedition)
 	for label in box.find_children("*","Label",true,false): label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for button in box.find_children("*","Button",true,false): button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_show_modal("QUÂN ĐOÀN", box, Vector2(840, 570))
-	modal_scroll.scroll_vertical = 0
+	_show_modal("QUÂN ĐOÀN",box)
 
-func _home_style(background: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	return style
-
-func _home_label(parent: Node, text: String, font_size: int, color: Color = Color("#f1e8d8")) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-func _home_button(parent: Node, text: String, callback: Callable, primary: bool = false) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size.y = 42
-	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", 17)
-	button.add_theme_color_override("font_color", Color("#fff2da"))
-	button.add_theme_stylebox_override("normal", _home_style(Color("#943b2d") if primary else Color("#122a2ce8"), Color("#b98e59") if primary else Color("#6d726565")))
-	button.add_theme_stylebox_override("hover", _home_style(Color("#ae4b36") if primary else Color("#284449"), Color("#ddbb81")))
-	button.add_theme_stylebox_override("pressed", _home_style(Color("#6a2c26") if primary else Color("#0b1c20"), Color("#ddbb81")))
-	button.add_theme_stylebox_override("focus", _home_style(Color.TRANSPARENT, Color("#f5d395")))
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button
+func _show_guild_leave_confirmation(data: Dictionary) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	var message := _home_label(box, "Bạn muốn rời quân đoàn %s?" % data.guild.name, 18)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	box.add_child(actions)
+	var keep := _home_button(actions, "Ở lại", _show_guild_data.bind(data))
+	var leave := _home_button(actions, "Rời quân đoàn", _guild_refresh.bind({"action": "leave"}), true)
+	for button in [keep, leave]:
+		button.custom_minimum_size.y = 44
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+	_show_modal("RỜI QUÂN ĐOÀN", box)
+	keep.grab_focus()
 
 func _open_season(section := "season", focus_tier := 0) -> void:
 	AuthManager.ensure_season_data()
@@ -7793,6 +6505,7 @@ func _open_season(section := "season", focus_tier := 0) -> void:
 	box.add_theme_constant_override("separation", 6)
 	var layout := box
 	var compact := size.y < 500
+	var narrow := compact and size.x < 1000
 	var rewards_scroll: ScrollContainer
 	var reward_focus := 0
 	var tabs := HBoxContainer.new()
@@ -7896,6 +6609,12 @@ func _open_season(section := "season", focus_tier := 0) -> void:
 		var banner := HBoxContainer.new()
 		banner.add_theme_constant_override("separation", 8)
 		track.add_child(banner)
+		var claim_parent: Control = banner
+		if narrow:
+			var claim_row := HBoxContainer.new()
+			claim_row.alignment = BoxContainer.ALIGNMENT_END
+			track.add_child(claim_row)
+			claim_parent = claim_row
 		var b_col := VBoxContainer.new()
 		b_col.size_flags_horizontal = SIZE_EXPAND_FILL
 		b_col.add_theme_constant_override("separation", 3)
@@ -7925,7 +6644,7 @@ func _open_season(section := "season", focus_tier := 0) -> void:
 			next_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
 			next_label.add_theme_constant_override("shadow_offset_y", 1)
 		var action_text := "Loạn Đấu tuần" if level == 40 else "Đấu 2v2"
-		var claim_all := _home_button(banner, "Nhận %d quà" % ready_count if ready_count > 0 else action_text, func():
+		var claim_all := _home_button(claim_parent, "Nhận %d quà" % ready_count if ready_count > 0 else action_text, func():
 			if ready_count == 0:
 				if level == 40:
 					_open_season("brawl")
@@ -7982,7 +6701,7 @@ func _open_season(section := "season", focus_tier := 0) -> void:
 			column.add_child(tier_lbl)
 			var icon_id := "season_back" if reward.get("back", false) else ("season_kim_diem" if reward.get("skin", false) else ("silver" if reward.has("silver") else ("hero_ticket" if reward.has("hero_tickets") else ("skin_ticket" if reward.has("skin_tickets") else ("shard_box" if reward.has("shards") else str(reward.get("materials", {}).keys()[0]))))))
 			var icon_size := 34 if compact else 76
-			var icon := rdb.make_item_icon(icon_id, icon_size)
+			var icon := _card_back_preview("season_back", icon_size) if icon_id == "season_back" else rdb.make_item_icon(icon_id, icon_size)
 			if icon:
 				icon.size_flags_horizontal = SIZE_SHRINK_CENTER
 				icon.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -8171,7 +6890,7 @@ func _open_season(section := "season", focus_tier := 0) -> void:
 	margin.size_flags_vertical = SIZE_EXPAND_FILL
 	for edge in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + edge, 6)
 	margin.add_child(layout)
-	_show_modal("CHIẾU CHỈ THIÊN HẠ", margin, Vector2(1120, 500 if section == "season" else 570))
+	_show_modal("CHIẾU CHỈ THIÊN HẠ", margin)
 	if section == "season":
 		if rewards_scroll:
 			await get_tree().process_frame
@@ -8200,9 +6919,9 @@ func _open_season_collection() -> void:
 		receive.name = "SeasonShardClaim"
 	var back_row := HBoxContainer.new()
 	box.add_child(back_row)
-	back_row.add_child(AuthManager.Rewards.make_item_icon("season_back", 66))
+	back_row.add_child(_card_back_preview("season_back", 66))
 	var owns_back := AuthManager.season_cosmetics.has("season_back")
-	var back := _home_button(back_row, ("Tháo lưng bài" if AuthManager.equipped_card_back == "season_back" else "Dùng lưng bài") if owns_back else "Lưng bài Chiếu Chỉ · Mở ở cấp 20", func():
+	var back := _home_button(back_row, _card_back_action("season_back") if owns_back else "Lưng bài Chiếu Chỉ · Mở ở cấp 20", func():
 		AuthManager.equip_season_back()
 		_open_season_collection()
 	)
@@ -8213,7 +6932,6 @@ func _open_season_collection() -> void:
 		_show_fullscreen_heroes()
 		_show_hero_detail_popup(HeroDatabase.get_hero(47), true, _fullscreen_heroes_panel, "skins", "season_kim_diem")
 	)
-	skin.name = "SeasonSkinPreview"
 	skin.icon = AuthManager.Rewards.item_texture("season_kim_diem")
 	skin.expand_icon = true
 	skin.add_theme_constant_override("icon_max_width", 30)
@@ -8225,7 +6943,7 @@ func _open_season_collection() -> void:
 	title.disabled = wearing or not AuthManager.season_cosmetics.has("season_title")
 	_home_button(box, "Về Chiếu Chỉ", _open_season)
 	for button in box.find_children("*", "Button", true, false): button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_show_modal("QUÀ MÙA CHIẾU CHỈ", box, Vector2(620, 510))
+	_show_modal("QUÀ MÙA CHIẾU CHỈ", box)
 
 func _open_quests_modal() -> void:
 	if DailyQuestSystem and DailyQuestSystem.has_method("ensure_today_quests"):
@@ -8241,6 +6959,7 @@ func _on_quest_ranked_pressed() -> void:
 	_start_mode_2v2()
 
 func _update_quest_nav_indicator() -> void:
+	_update_home_rewards()
 	if is_instance_valid(season_nav): season_nav.get_node("RewardDot").visible = AuthManager.season_has_rewards()
 	if not is_instance_valid(quest_nav_btn):
 		return
@@ -8248,7 +6967,7 @@ func _update_quest_nav_indicator() -> void:
 	if DailyQuestSystem and DailyQuestSystem.has_method("has_unclaimed_rewards"):
 		has_unclaimed = DailyQuestSystem.has_unclaimed_rewards()
 	# Thẻ đã có icon và tiêu đề riêng; chỉ cập nhật chấm báo để tránh chồng chữ.
-	quest_nav_btn.text = ""
+	quest_nav_btn.text = "Nhiệm vụ"
 	if is_instance_valid(_quest_badge_dot):
 		_quest_badge_dot.visible = has_unclaimed
 
@@ -8576,6 +7295,15 @@ func _build_quests_content(receipt := "") -> Control:
 	# 2. DANH SÁCH 7 NHIỆM VỤ NGÀY
 	# ==========================================
 	var list_hdr_row := HBoxContainer.new()
+	var quest_scroll := ScrollContainer.new()
+	quest_scroll.name = "QuestListScroll"
+	quest_scroll.custom_minimum_size.y = clampf(size.y - top_panel.get_combined_minimum_size().y - 125, 130, 440)
+	quest_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	container.add_child(quest_scroll)
+	var quest_rows := VBoxContainer.new()
+	quest_rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	quest_rows.add_theme_constant_override("separation", 8)
+	quest_scroll.add_child(quest_rows)
 	list_hdr_row.add_theme_constant_override("separation", 8)
 	var list_icon := AuthManager.Rewards.make_item_icon("earn_bounty", 22)
 	if list_icon:
@@ -8585,9 +7313,11 @@ func _build_quests_content(receipt := "") -> Control:
 	list_header.add_theme_font_size_override("font_size", 14)
 	list_header.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	list_hdr_row.add_child(list_header)
-	container.add_child(list_hdr_row)
+	quest_rows.add_child(list_hdr_row)
 
 	var quests_list = DailyQuestSystem.get_quests_list() if (DailyQuestSystem and DailyQuestSystem.has_method("get_quests_list")) else []
+	quests_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(not a.claimed and a.progress >= a.target) > int(not b.claimed and b.progress >= b.target))
 	for q in quests_list:
 		var q_id: String = str(q["id"])
 		var q_name: String = str(q["name"])
@@ -8736,7 +7466,7 @@ func _build_quests_content(receipt := "") -> Control:
 					btn.visible = false
 		row.add_child(btn)
 
-		container.add_child(q_panel)
+		quest_rows.add_child(q_panel)
 
 	return container
 
@@ -8782,7 +7512,9 @@ func _open_workshop(id := "shard_box", notice := "", choice := 0) -> void:
 	detail_row.add_theme_constant_override("separation", 14)
 	box.add_child(detail_row)
 	var item_tex: Texture2D = db.item_texture(id)
-	if item_tex:
+	if id == "card_back_dong_son":
+		detail_row.add_child(_card_back_preview(id))
+	elif item_tex:
 		var preview_frame := PanelContainer.new()
 		preview_frame.custom_minimum_size = Vector2(92, 92)
 		preview_frame.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -8809,6 +7541,8 @@ func _open_workshop(id := "shard_box", notice := "", choice := 0) -> void:
 	heading.add_theme_font_size_override("font_size", 17)
 	heading.add_theme_color_override("font_color", Color("#efd297"))
 	info_col.add_child(heading)
+	if id == "card_back_dong_son":
+		info_col.add_child(_collection_label(_card_back_status(id, AuthManager.unlocked_cosmetics.has(id)), 14, Color("#a5d9ca")))
 	if id == "title_doc_chien":
 		info_col.add_child(preload("res://scripts/ui/title_badge.gd").new(id))
 	for mat in recipe.cost:
@@ -8861,7 +7595,7 @@ func _open_workshop(id := "shard_box", notice := "", choice := 0) -> void:
 	var action := Button.new()
 	action.name = "WorkshopAction"
 	_style_white_gold_button(action, 6, 2)
-	action.text = ("Tháo trang bị" if equipped else "Trang bị") if owned else "Chế tác"
+	action.text = (_card_back_action(id) if id == "card_back_dong_son" else ("Tháo trang bị" if equipped else "Trang bị")) if owned else "Chế tác"
 	action.disabled = not owned and not error.is_empty()
 	action.custom_minimum_size.y = 42
 	action.pressed.connect(func():
@@ -8878,11 +7612,13 @@ func _open_workshop(id := "shard_box", notice := "", choice := 0) -> void:
 	status.text = notice if not notice.is_empty() else (error if not owned else "")
 	status.add_theme_color_override("font_color", Color("#dec798"))
 	box.add_child(status)
+	_home_button(box, "← Về túi đồ", _open_inventory_modal)
 	_show_modal("QUÂN XƯỞNG", box)
 
 func _build_inventory_content() -> Control:
 	var root = VBoxContainer.new()
-	root.custom_minimum_size = Vector2(940, 520)
+	root.name = "InventoryContent"
+	root.custom_minimum_size.y = clampf(size.y - 112, 220, 520)
 	root.size_flags_horizontal = SIZE_EXPAND_FILL
 	root.size_flags_vertical = SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 10)
@@ -9025,23 +7761,24 @@ func _build_inventory_content() -> Control:
 		_inventory_selected_item_id = selected_item["id"]
 
 	# --- 1. Top Bar: Category Tabs & Mini Capacity / Balance ---
-	var top_bar = HBoxContainer.new()
+	var top_bar = HFlowContainer.new()
 	top_bar.custom_minimum_size = Vector2(0, 38)
-	top_bar.add_theme_constant_override("separation", 8)
+	top_bar.add_theme_constant_override("h_separation", 6)
+	top_bar.add_theme_constant_override("v_separation", 4)
 	root.add_child(top_bar)
 
 	var tabs_info = [
-		{"idx": 0, "text": "🎒 TẤT CẢ"},
-		{"idx": 1, "text": "📜 LỆNH BÀI"},
-		{"idx": 2, "text": "🪙 TIỀN TỆ"},
-		{"idx": 3, "text": "🧩 MẢNH"},
+		{"idx": 0, "text": "Tất cả"},
+		{"idx": 1, "text": "Lệnh bài"},
+		{"idx": 2, "text": "Tiền tệ"},
+		{"idx": 3, "text": "Mảnh tướng"},
 		{"idx": 4, "text": "Nguyên liệu"}
 	]
 
 	for ti in tabs_info:
 		var tab_btn = Button.new()
 		tab_btn.text = ti["text"]
-		tab_btn.custom_minimum_size = Vector2(96, 34)
+		tab_btn.custom_minimum_size = Vector2(56, 44)
 		var is_active = (_inventory_current_tab == ti["idx"])
 		var tb_style = StyleBoxFlat.new()
 		tb_style.corner_radius_top_left = 6
@@ -9074,18 +7811,14 @@ func _build_inventory_content() -> Control:
 			if _inventory_current_tab != tid:
 				AudioManager.play_card_select()
 				_inventory_current_tab = tid
+				_inventory_scroll_position = 0
 				_refresh_inventory_content()
 		)
 		top_bar.add_child(tab_btn)
 
-	var workshop := Button.new()
-	workshop.text = "QUÂN XƯỞNG"
-	_style_white_gold_button(workshop, 6, 1)
-	workshop.pressed.connect(_open_workshop)
-	top_bar.add_child(workshop)
-	var top_spacer = Control.new()
-	top_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	top_bar.add_child(top_spacer)
+	var workshop := _home_button(top_bar, "Quân Xưởng", _open_workshop)
+	workshop.name = "OpenWorkshop"
+	workshop.custom_minimum_size.y = 44
 
 	# Dung lượng ô & Số dư thu nhỏ
 	var cap_panel = PanelContainer.new()
@@ -9139,10 +7872,11 @@ func _build_inventory_content() -> Control:
 
 	# --- 2.1 LEFT PANEL: RPG Slots Grid ---
 	var left_panel = PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(540, 440)
+	left_panel.name = "InventoryGrid"
+	left_panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	left_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	var lp_style = StyleBoxFlat.new()
-	lp_style.bg_color = Color(0.06, 0.05, 0.09, 0.96)
+	lp_style.bg_color = Color("#132629")
 	lp_style.border_width_left = 1
 	lp_style.border_width_top = 1
 	lp_style.border_width_right = 1
@@ -9165,6 +7899,7 @@ func _build_inventory_content() -> Control:
 	left_panel.add_child(left_margin)
 
 	var grid_scroll = ScrollContainer.new()
+	grid_scroll.name = "InventoryGridScroll"
 	grid_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	grid_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -9172,18 +7907,18 @@ func _build_inventory_content() -> Control:
 	left_margin.add_child(grid_scroll)
 
 	var slots_grid = GridContainer.new()
-	slots_grid.columns = 6
+	slots_grid.size_flags_horizontal = SIZE_SHRINK_CENTER
 	slots_grid.add_theme_constant_override("h_separation", 8)
 	slots_grid.add_theme_constant_override("v_separation", 8)
 	grid_scroll.add_child(slots_grid)
 
 	# --- 2.2 RIGHT PANEL: Item Inspector ---
 	var right_panel = PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(380, 440)
+	right_panel.name = "InventoryInspector"
 	right_panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	right_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	var rp_style = StyleBoxFlat.new()
-	rp_style.bg_color = Color(0.08, 0.06, 0.12, 0.98)
+	rp_style.bg_color = Color("#132629")
 	rp_style.border_width_left = 1
 	rp_style.border_width_top = 1
 	rp_style.border_width_right = 1
@@ -9205,11 +7940,39 @@ func _build_inventory_content() -> Control:
 	right_margin.add_theme_constant_override("margin_bottom", 12)
 	right_panel.add_child(right_margin)
 
+	var inspector_layout := VBoxContainer.new()
+	right_margin.add_child(inspector_layout)
+	var back := _home_button(inspector_layout, "← Danh sách vật phẩm", func():
+		right_panel.hide()
+		left_panel.show())
+	back.name = "InventoryBack"
+	back.custom_minimum_size.y = 44
+	var inspector_scroll := ScrollContainer.new()
+	inspector_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	inspector_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inspector_layout.add_child(inspector_scroll)
 	var inspector_vbox = VBoxContainer.new()
 	inspector_vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	inspector_vbox.size_flags_vertical = SIZE_EXPAND_FILL
 	inspector_vbox.add_theme_constant_override("separation", 10)
-	right_margin.add_child(inspector_vbox)
+	inspector_scroll.add_child(inspector_vbox)
+	var update_grid := func():
+		slots_grid.columns = clampi(floori((grid_scroll.size.x - 12.0) / 84.0), 1, 5 if back.visible else 6)
+	grid_scroll.resized.connect(update_grid)
+	grid_scroll.get_v_scroll_bar().value_changed.connect(func(value: float):
+		if grid_scroll.is_visible_in_tree():
+			_inventory_scroll_position = roundi(value))
+	var update_layout := func():
+		var compact: bool = root.size.x < 900
+		if compact != back.visible:
+			back.visible = compact
+			right_panel.visible = not compact
+			left_panel.show()
+		update_grid.call()
+	back.visible = size.x < 970
+	right_panel.visible = not back.visible
+	root.resized.connect(update_layout)
+	update_layout.call_deferred()
 
 	# Lưu danh sách button các ô để cập nhật viền sáng chọn khi click
 	var slot_buttons: Array[Dictionary] = []
@@ -9264,7 +8027,6 @@ func _build_inventory_content() -> Control:
 	for idx in range(total_slots):
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(76, 76)
-		btn.focus_mode = Control.FOCUS_NONE
 
 		if idx < filtered_items.size():
 			var item = filtered_items[idx]
@@ -9376,6 +8138,10 @@ func _build_inventory_content() -> Control:
 				_inventory_selected_item_id = cur_item["id"]
 				update_slot_styles.call()
 				_populate_inventory_inspector(inspector_vbox, cur_item)
+				inspector_scroll.scroll_vertical = 0
+				if back.visible:
+					left_panel.hide()
+					right_panel.show()
 			)
 
 			slot_buttons.append({"btn": btn, "item": item, "is_empty": false})
@@ -9397,6 +8163,7 @@ func _build_inventory_content() -> Control:
 				_inventory_selected_item_id = "empty"
 				update_slot_styles.call()
 				_populate_inventory_inspector(inspector_vbox, {})
+				inspector_scroll.scroll_vertical = 0
 			)
 
 			slot_buttons.append({"btn": btn, "item": {}, "is_empty": true})
@@ -9405,6 +8172,8 @@ func _build_inventory_content() -> Control:
 
 	update_slot_styles.call()
 	_populate_inventory_inspector(inspector_vbox, selected_item)
+	var restore_scroll := _inventory_scroll_position
+	root.ready.connect(func(): grid_scroll.set_deferred("scroll_vertical", restore_scroll))
 
 	return root
 
@@ -9976,7 +8745,8 @@ func _populate_inventory_inspector(inspector_vbox: VBoxContainer, item: Dictiona
 
 func _build_shop_content() -> Control:
 	var root = VBoxContainer.new()
-	root.custom_minimum_size = Vector2(1040, 560)
+	root.name = "ShopContent"
+	root.custom_minimum_size.y = clampf(size.y - 112, 225, 560)
 	root.size_flags_horizontal = SIZE_EXPAND_FILL
 	root.size_flags_vertical = SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 10)
@@ -9984,7 +8754,7 @@ func _build_shop_content() -> Control:
 	# 1. Top Balance & Treasury Bar (Thanh Ngân Khố Hoàng Gia)
 	var balance_panel = PanelContainer.new()
 	var bp_style = StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.10, 0.08, 0.14, 0.96)
+	bp_style.bg_color = Color("#132629")
 	bp_style.border_width_left = 1
 	bp_style.border_width_top = 1
 	bp_style.border_width_right = 1
@@ -10004,9 +8774,9 @@ func _build_shop_content() -> Control:
 	balance_panel.add_theme_stylebox_override("panel", bp_style)
 	root.add_child(balance_panel)
 
-	var b_hbox = HBoxContainer.new()
-	b_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	b_hbox.add_theme_constant_override("separation", 28)
+	var b_hbox = HFlowContainer.new()
+	b_hbox.alignment = FlowContainer.ALIGNMENT_CENTER
+	b_hbox.add_theme_constant_override("h_separation", 18)
 	balance_panel.add_child(b_hbox)
 
 	var s_val_lbl = Label.new()
@@ -10054,11 +8824,13 @@ func _build_shop_content() -> Control:
 	root.add_child(status_panel)
 
 	var status_lbl = Label.new()
-	status_lbl.text = "🏛️ Trân Bảo Các Triều Đình: Nơi cung ứng Lệnh Bài Triệu Hồi Danh Tướng & Lệnh Phù Trang Phục Thần Điện."
+	status_lbl.name = "PurchaseStatus"
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.add_theme_font_size_override("font_size", 11)
 	status_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	status_panel.add_child(status_lbl)
+	status_panel.hide()
 
 	var update_balances = func():
 		var sil = AuthManager.current_silver if AuthManager else current_silver
@@ -10080,7 +8852,7 @@ func _build_shop_content() -> Control:
 
 	# 3. Scroll Container for Shop Items
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1040, 440)
+	scroll.custom_minimum_size.y = 100
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -10107,25 +8879,16 @@ func _build_shop_content() -> Control:
 
 	var s1_hbox = HBoxContainer.new()
 	var sec1_lbl = Label.new()
-	sec1_lbl.text = "🎫 LỆNH BÀI TRIỆU HỒI DANH TƯỚNG (THẦN ĐIỆN)"
+	sec1_lbl.text = "Vé triệu hồi tướng"
 	sec1_lbl.add_theme_font_size_override("font_size", 13)
 	sec1_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
 	s1_hbox.add_child(sec1_lbl)
 
-	var s1_sp = Control.new()
-	s1_sp.size_flags_horizontal = SIZE_EXPAND_FILL
-	s1_hbox.add_child(s1_sp)
-
-	var sec1_hint = Label.new()
-	sec1_hint.text = "Chiêu mộ & Triệu hồi 50 Danh Tướng Hào Kiệt Đại Việt"
-	sec1_hint.add_theme_font_size_override("font_size", 11)
-	sec1_hint.add_theme_color_override("font_color", Color(0.85, 0.75, 0.60, 0.85))
-	s1_hbox.add_child(sec1_hint)
 	sec1_header.add_child(s1_hbox)
 	scroll_vbox.add_child(sec1_header)
 
 	var grid_tickets = GridContainer.new()
-	grid_tickets.columns = 3
+	grid_tickets.name = "HeroTicketOffers"
 	grid_tickets.add_theme_constant_override("h_separation", 12)
 	grid_tickets.add_theme_constant_override("v_separation", 8)
 	scroll_vbox.add_child(grid_tickets)
@@ -10174,7 +8937,7 @@ func _build_shop_content() -> Control:
 
 	for hp in hero_packs:
 		var card = PanelContainer.new()
-		card.custom_minimum_size = Vector2(330, 86)
+		card.custom_minimum_size = Vector2(285, 82)
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		var cs = StyleBoxFlat.new()
 		cs.bg_color = Color(0.14, 0.10, 0.07, 0.96)
@@ -10248,6 +9011,7 @@ func _build_shop_content() -> Control:
 
 		var tname = Label.new()
 		tname.text = hp["name"]
+		tname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tname.add_theme_font_size_override("font_size", 13)
 		tname.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70, 1.0))
 		mid_vbox.add_child(tname)
@@ -10284,8 +9048,9 @@ func _build_shop_content() -> Control:
 		right_vbox.custom_minimum_size = Vector2(76, 0)
 
 		var buy_btn = Button.new()
-		buy_btn.text = "MUA"
-		buy_btn.custom_minimum_size = Vector2(76, 30)
+		buy_btn.text = "Mua"
+		buy_btn.accessibility_name = "Mua %s" % hp["name"]
+		buy_btn.custom_minimum_size = Vector2(66, 44)
 		buy_btn.add_theme_font_size_override("font_size", 11)
 		buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_style_bronze_drum_cta(buy_btn)
@@ -10295,6 +9060,7 @@ func _build_shop_content() -> Control:
 		var item_name = str(hp["name"])
 
 		buy_btn.pressed.connect(func():
+			status_panel.show()
 			var cur_s = AuthManager.current_silver if AuthManager else current_silver
 			if cur_s < item_silver_cost:
 				AudioManager.play_parry()
@@ -10344,25 +9110,16 @@ func _build_shop_content() -> Control:
 
 	var s2_hbox = HBoxContainer.new()
 	var sec2_lbl = Label.new()
-	sec2_lbl.text = "👘 LỆNH PHÙ TRIỆU HỒI TRANG PHỤC (QUAY SKIN THẦN ĐIỆN)"
+	sec2_lbl.text = "Vé triệu hồi ngoại trang"
 	sec2_lbl.add_theme_font_size_override("font_size", 13)
 	sec2_lbl.add_theme_color_override("font_color", Color(0.92, 0.70, 1.0, 1.0))
 	s2_hbox.add_child(sec2_lbl)
 
-	var s2_sp = Control.new()
-	s2_sp.size_flags_horizontal = SIZE_EXPAND_FILL
-	s2_hbox.add_child(s2_sp)
-
-	var sec2_hint = Label.new()
-	sec2_hint.text = "Triệu hồi trang phục thần thoại, mão giáp kim quang & bảo khí"
-	sec2_hint.add_theme_font_size_override("font_size", 11)
-	sec2_hint.add_theme_color_override("font_color", Color(0.85, 0.75, 0.95, 0.85))
-	s2_hbox.add_child(sec2_hint)
 	sec2_header.add_child(s2_hbox)
 	scroll_vbox.add_child(sec2_header)
 
 	var grid_skins = GridContainer.new()
-	grid_skins.columns = 3
+	grid_skins.name = "SkinTicketOffers"
 	grid_skins.add_theme_constant_override("h_separation", 12)
 	grid_skins.add_theme_constant_override("v_separation", 8)
 	scroll_vbox.add_child(grid_skins)
@@ -10411,7 +9168,7 @@ func _build_shop_content() -> Control:
 
 	for sp in skin_packs:
 		var card = PanelContainer.new()
-		card.custom_minimum_size = Vector2(330, 86)
+		card.custom_minimum_size = Vector2(285, 82)
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		var cs = StyleBoxFlat.new()
 		cs.bg_color = Color(0.12, 0.08, 0.18, 0.96)
@@ -10485,6 +9242,7 @@ func _build_shop_content() -> Control:
 
 		var tname = Label.new()
 		tname.text = sp["name"]
+		tname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tname.add_theme_font_size_override("font_size", 13)
 		tname.add_theme_color_override("font_color", Color(0.95, 0.85, 1.0, 1.0))
 		mid_vbox.add_child(tname)
@@ -10521,8 +9279,9 @@ func _build_shop_content() -> Control:
 		right_vbox.custom_minimum_size = Vector2(76, 0)
 
 		var buy_btn = Button.new()
-		buy_btn.text = "MUA"
-		buy_btn.custom_minimum_size = Vector2(76, 30)
+		buy_btn.text = "Mua"
+		buy_btn.accessibility_name = "Mua %s" % sp["name"]
+		buy_btn.custom_minimum_size = Vector2(66, 44)
 		buy_btn.add_theme_font_size_override("font_size", 11)
 		buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -10553,6 +9312,7 @@ func _build_shop_content() -> Control:
 		var item_name = str(sp["name"])
 
 		buy_btn.pressed.connect(func():
+			status_panel.show()
 			var cur_s = AuthManager.current_silver if AuthManager else current_silver
 			if cur_s < item_silver_cost:
 				AudioManager.play_parry()
@@ -10593,8 +9353,8 @@ func _build_shop_content() -> Control:
 	root.add_child(bottom_row)
 
 	var go_than_dien_btn = Button.new()
-	go_than_dien_btn.text = "⛩️ ĐẾN THẦN ĐIỆN CHIÊU MỘ NGAY"
-	go_than_dien_btn.custom_minimum_size = Vector2(280, 38)
+	go_than_dien_btn.text = "Đến Thần Điện"
+	go_than_dien_btn.custom_minimum_size = Vector2(148, 44)
 	_style_bronze_drum_cta(go_than_dien_btn)
 	go_than_dien_btn.pressed.connect(func():
 		AudioManager.play_card_select()
@@ -10603,14 +9363,20 @@ func _build_shop_content() -> Control:
 	bottom_row.add_child(go_than_dien_btn)
 
 	var go_inv_btn = Button.new()
-	go_inv_btn.text = "🎒 MỞ TÚI ĐỒ KIỂM TRA"
-	go_inv_btn.custom_minimum_size = Vector2(220, 38)
+	go_inv_btn.text = "Mở túi đồ"
+	go_inv_btn.custom_minimum_size = Vector2(120, 44)
 	_style_secondary_mode_button(go_inv_btn)
 	go_inv_btn.pressed.connect(func():
 		AudioManager.play_card_select()
 		_open_inventory_modal()
 	)
 	bottom_row.add_child(go_inv_btn)
+	var update_columns := func():
+		var columns := clampi(floori((scroll.size.x - 6.0) / 307.0), 1, 3)
+		grid_tickets.columns = columns
+		grid_skins.columns = columns
+	scroll.resized.connect(update_columns)
+	update_columns.call_deferred()
 
 	return root
 
@@ -10625,10 +9391,27 @@ func _update_mail_badge() -> void:
 	mail_badge.visible = has_unclaimed
 
 func _open_mailbox_modal() -> void:
-	_show_modal("HỘP THƯ TRIỀU ĐÌNH", _build_mail_content())
+	_open_mail_detail("")
 
 func _open_mail_detail(mail_id: String) -> void:
-	_show_modal("HỘP THƯ TRIỀU ĐÌNH", _build_mail_detail(mail_id))
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 12)
+	var list_scroll := ScrollContainer.new()
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	list_scroll.size_flags_stretch_ratio = 0.65
+	list_scroll.add_child(_build_mail_content())
+	columns.add_child(list_scroll)
+	if not mail_id.is_empty():
+		var detail := _build_mail_detail(mail_id)
+		detail.size_flags_horizontal = SIZE_EXPAND_FILL
+		columns.add_child(detail)
+	var sync_columns := func():
+		list_scroll.visible = mail_id.is_empty() or (size.x >= 1060 and size.y >= 500)
+	columns.resized.connect(sync_columns)
+	sync_columns.call()
+	_show_modal("HỘP THƯ TRIỀU ĐÌNH", columns)
 
 func _get_all_system_mails() -> Array[Dictionary]:
 	var list: Array[Dictionary] = [
@@ -10809,7 +9592,6 @@ func _build_mail_detail(mail_id: String) -> Control:
 			break
 
 	if target_mail.is_empty():
-		_open_mailbox_modal()
 		return container
 
 	var is_claimed = AuthManager.is_mail_claimed(mail_id) if AuthManager else false
@@ -10819,8 +9601,8 @@ func _build_mail_detail(mail_id: String) -> Control:
 	top_nav.add_theme_constant_override("separation", 10)
 
 	var back_btn = Button.new()
-	back_btn.text = "← DANH SÁCH THƯ"
-	back_btn.custom_minimum_size = Vector2(150, 34)
+	back_btn.text = "‹ Danh sách"
+	back_btn.custom_minimum_size.y = 44
 	_style_white_gold_button(back_btn, 6, 2, Vector2(0, 1))
 	back_btn.pressed.connect(func():
 		AudioManager.play_card_select()
@@ -10839,12 +9621,20 @@ func _build_mail_detail(mail_id: String) -> Control:
 	top_nav.add_child(status_lbl)
 
 	container.add_child(top_nav)
+	var letter_scroll := ScrollContainer.new()
+	letter_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	letter_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	container.add_child(letter_scroll)
+	var letter := VBoxContainer.new()
+	letter.size_flags_horizontal = SIZE_EXPAND_FILL
+	letter.add_theme_constant_override("separation", 8)
+	letter_scroll.add_child(letter)
 
 	# 2. Divider line
 	var div = ColorRect.new()
 	div.custom_minimum_size = Vector2(0, 1)
 	div.color = Color(COLOR_GOLD_PRIMARY.r, COLOR_GOLD_PRIMARY.g, COLOR_GOLD_PRIMARY.b, 0.4)
-	container.add_child(div)
+	letter.add_child(div)
 
 	# 3. Mail Header
 	var header_vbox = VBoxContainer.new()
@@ -10862,7 +9652,7 @@ func _build_mail_detail(mail_id: String) -> Control:
 	meta_lbl.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	header_vbox.add_child(meta_lbl)
 
-	container.add_child(header_vbox)
+	letter.add_child(header_vbox)
 
 	# 4. Mail Content Body
 	var body_panel = PanelContainer.new()
@@ -10894,7 +9684,7 @@ func _build_mail_detail(mail_id: String) -> Control:
 	body_margin.add_child(content_lbl)
 	body_panel.add_child(body_margin)
 
-	container.add_child(body_panel)
+	letter.add_child(body_panel)
 
 	# 5. Attachments Box
 	var attach_panel = PanelContainer.new()
@@ -10926,8 +9716,8 @@ func _build_mail_detail(mail_id: String) -> Control:
 	attach_title.add_theme_color_override("font_color", COLOR_GOLD_PRIMARY)
 	attach_vbox.add_child(attach_title)
 
-	var items_hbox = HBoxContainer.new()
-	items_hbox.add_theme_constant_override("separation", 16)
+	var items_hbox := HFlowContainer.new()
+	items_hbox.add_theme_constant_override("h_separation", 8)
 
 	for r in target_mail.get("rewards", []):
 		var item_card = PanelContainer.new()
@@ -10983,7 +9773,7 @@ func _build_mail_detail(mail_id: String) -> Control:
 	attach_vbox.add_child(items_hbox)
 	attach_margin.add_child(attach_vbox)
 	attach_panel.add_child(attach_margin)
-	container.add_child(attach_panel)
+	letter.add_child(attach_panel)
 
 	# 6. Action Button (NHẬN THƯ or XÓA THƯ)
 	var action_box = HBoxContainer.new()
@@ -11042,20 +9832,21 @@ func _build_mail_detail(mail_id: String) -> Control:
 
 func _build_settings_content() -> Control:
 	var container = VBoxContainer.new()
-	container.add_theme_constant_override("separation", 16)
+	container.add_theme_constant_override("separation", 10)
+	_home_label(container, "Âm thanh", 19, Color("#efd6a1"))
 
 	# Audio Controls (persisted via AudioManager)
 	var mute_row := HBoxContainer.new()
 	mute_row.add_theme_constant_override("separation", 10)
 	var mute_lbl := Label.new()
-	mute_lbl.text = "🔊 Âm thanh trò chơi"
+	mute_lbl.text = "Âm thanh trò chơi"
 	mute_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mute_lbl.add_theme_font_size_override("font_size", 14)
 	mute_lbl.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
 	mute_row.add_child(mute_lbl)
 
 	var mute_btn := Button.new()
-	mute_btn.custom_minimum_size = Vector2(126, 30)
+	mute_btn.custom_minimum_size = Vector2(126, 44)
 	mute_btn.add_theme_font_size_override("font_size", 12)
 	var _sync_mute_btn := func() -> void:
 		var muted := AudioManager != null and AudioManager.is_muted
@@ -11140,7 +9931,7 @@ func _build_settings_content() -> Control:
 	gift_v.add_theme_constant_override("separation", 8)
 
 	var gift_title_lbl = Label.new()
-	gift_title_lbl.text = "🎁 MÃ QUÀ TẶNG CHIẾN TƯỚNG (GIFTCODE):"
+	gift_title_lbl.text = "Mã quà tặng"
 	gift_title_lbl.add_theme_font_size_override("font_size", 13)
 	gift_title_lbl.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
 	gift_v.add_child(gift_title_lbl)
@@ -11244,12 +10035,15 @@ func _build_settings_content() -> Control:
 	container.add_child(div2)
 
 	# Logout Button
+	_home_label(container, "Tài khoản", 19, Color("#efd6a1"))
 	var logout_btn = Button.new()
 	logout_btn.custom_minimum_size = Vector2(0, 42)
 	logout_btn.text = "🚪 ĐĂNG XUẤT TÀI KHOẢN"
 	_style_white_gold_button(logout_btn, 8, 4, Vector2(0, 2))
 	logout_btn.pressed.connect(func():
 		AudioManager.play_card_select()
+		if is_matchmaking_active:
+			_cancel_2v2_matchmaking()
 		if AuthManager:
 			AuthManager.delete_current_session(func():
 				get_tree().change_scene_to_file("res://scenes/auth_login.tscn")
@@ -11365,12 +10159,13 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 
 	# Khung bao bọc lớn chia làm 2 cột: BÊN TRÁI là thông tin hồ sơ, BÊN PHẢI là hình nền tướng đẹp rộng rãi
 	var root_wrapper = PanelContainer.new()
-	root_wrapper.custom_minimum_size = Vector2(1020, 520)
+	root_wrapper.name = "ProfileContent"
+	root_wrapper.custom_minimum_size.y = clampf(size.y - 110, 220, 520)
 	root_wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_wrapper.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 	var wrap_style = StyleBoxFlat.new()
-	wrap_style.bg_color = Color(0.03, 0.04, 0.07, 0.96)
+	wrap_style.bg_color = Color("#102327")
 	wrap_style.border_width_left = 2
 	wrap_style.border_width_top = 2
 	wrap_style.border_width_right = 2
@@ -11389,7 +10184,7 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 	margin_wrap.add_theme_constant_override("margin_bottom", 12)
 	root_wrapper.add_child(margin_wrap)
 
-	var main_hbox = HBoxContainer.new()
+	var main_hbox = BoxContainer.new()
 	main_hbox.add_theme_constant_override("separation", 14)
 	main_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -11399,7 +10194,6 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 	# === CỘT TRÁI: CÁC THÔNG TIN HỒ SƠ (TÊN, RANK, CẤP, QUÂN HÀM, TỈ LỆ) ===
 	# =========================================================================
 	var left_col = VBoxContainer.new()
-	left_col.custom_minimum_size = Vector2(530, 0)
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_col.add_theme_constant_override("separation", 8)
@@ -11434,16 +10228,20 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 
 	var user_name_str = (AuthManager.current_user_name if AuthManager and AuthManager.current_user_name != "" else "ĐẠI TƯỚNG QUÂN") if is_self else str(player_data.get("name", "Đại Tướng Quân"))
 
+	var bg_hero_id: int = (AuthManager.current_profile_bg if AuthManager else 0) if is_self else int(player_data.get("profile_bg", player_data.get("profileBg", 0)))
+	var display_hero_id: int = bg_hero_id if bg_hero_id > 0 else 47
+	var eq_skin_id := HeroDatabase.get_equipped_skin_id(display_hero_id) if is_self else str(player_data.get("profile_bg_skin", player_data.get("profileBgSkinId", "default")))
+	var hd := HeroDatabase.get_hero(display_hero_id)
+	var portrait := TextureRect.new()
+	portrait.name = "ProfilePortrait"
+	portrait.texture = HeroDatabase.get_avatar_texture_for_skin(str(hd.get("avatarPath", "")), display_hero_id, eq_skin_id)
+	portrait.custom_minimum_size = Vector2(44, 44)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = MOUSE_FILTER_IGNORE
+	name_hbox.add_child(portrait)
 	var frame_id: String = AuthManager.equipped_avatar_frame if is_self else str(player_data.get("avatarFrame", player_data.get("avatar_frame", "")))
 	if frame_id == "avatar_frame_bach_dang":
-		var portrait := TextureRect.new()
-		var portrait_id := AuthManager.current_profile_bg if is_self else int(player_data.get("profile_bg",player_data.get("profileBg",0)))
-		var hero := HeroDatabase.get_hero(portrait_id if portrait_id > 0 else 47)
-		portrait.texture = HeroDatabase.get_avatar_texture(hero.avatarPath,hero.id)
-		portrait.custom_minimum_size = Vector2(44,44)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		name_hbox.add_child(portrait)
 		var rim := TextureRect.new()
 		rim.texture = preload("res://assets/ui/avatar_frame_bach_dang.png")
 		rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -11451,7 +10249,9 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 		portrait.add_child(rim)
 		rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var name_lbl = Label.new()
-	name_lbl.text = "👑 " + user_name_str.to_upper()
+	name_lbl.text = user_name_str
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.tooltip_text = user_name_str
 	name_lbl.add_theme_font_size_override("font_size", 16)
 	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
 	name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -11490,6 +10290,9 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 		name_hbox.add_child(btn_title)
 
 	left_col.add_child(name_panel)
+	var profile_tabs := HBoxContainer.new()
+	profile_tabs.name = "ProfileTabs"
+	left_col.add_child(profile_tabs)
 
 	# --- 2. SCROLL CHỨA CÁC THẺ THÔNG TIN CHI TIẾT ---
 	var scroll_cards = ScrollContainer.new()
@@ -11755,7 +10558,8 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 	# === CỘT PHẢI: HÌNH NỀN TƯỚNG ĐẸP RỘNG RÃI KHÔNG BỊ CHE ĐI ================
 	# =========================================================================
 	var right_panel = PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(440, 0)
+	right_panel.name = "ProfileArtwork"
+	right_panel.custom_minimum_size.y = 110
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
@@ -11775,31 +10579,13 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 	right_panel.add_theme_stylebox_override("panel", rp_style)
 	main_hbox.add_child(right_panel)
 
-	# Lấy thông tin Tướng được chọn làm nền (Nếu chưa chọn -> Mặc định Lý Thường Kiệt #47)
-	var bg_hero_id: int = (AuthManager.current_profile_bg if AuthManager else 0) if is_self else int(player_data.get("profile_bg", player_data.get("profileBg", 0)))
-	var display_hero_id: int = bg_hero_id if bg_hero_id > 0 else 47
-	var remote_skin_id := str(player_data.get("profile_bg_skin", player_data.get("profileBgSkinId", "default"))).strip_edges()
-	var eq_skin_id: String = (HeroDatabase.get_equipped_skin_id(display_hero_id) if HeroDatabase else "default") if is_self else (remote_skin_id if not remote_skin_id.is_empty() else "default")
-
-	var hd: Dictionary = HeroDatabase.get_hero(display_hero_id) if HeroDatabase else {}
+	# Tướng đại diện dùng chung ảnh và ngoại trang giữa tiêu đề và phần trang trí.
 	var hero_name: String = str(hd.get("name", "Lý Thường Kiệt"))
 	var hero_title: String = str(hd.get("title", "Nam Quốc Sơn Hà"))
 	var hero_faction: String = str(hd.get("faction", "Đại Việt"))
 
 	# Lấy texture hình nền / tranh tướng
-	var hero_tex: Texture2D = null
-	if HeroDatabase:
-		hero_tex = HeroDatabase.get_skin_texture(display_hero_id, eq_skin_id)
-		if not hero_tex:
-			var av = str(hd.get("avatarPath", ""))
-			if HeroDatabase.has_method("get_avatar_texture_for_skin"):
-				hero_tex = HeroDatabase.get_avatar_texture_for_skin(av, display_hero_id, "default")
-			else:
-				hero_tex = HeroDatabase.get_avatar_texture(av, display_hero_id)
-	if not hero_tex:
-		var fallback_path = "res://assets/heroes_transparent/ly_thuong_kiet.png"
-		if ResourceLoader.exists(fallback_path):
-			hero_tex = load(fallback_path)
+	var hero_tex := portrait.texture
 
 	# Container bên trong cột phải (xếp chồng lớp: Nền nghệ thuật -> Tranh tướng -> Plaque tên)
 	var right_stack = Control.new()
@@ -11864,7 +10650,7 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 	top_badge.add_theme_stylebox_override("panel", tb_st)
 
 	var tb_lbl = Label.new()
-	tb_lbl.text = "🖼️ HÌNH NỀN HỒ SƠ"
+	tb_lbl.text = "TƯỚNG ĐẠI DIỆN"
 	tb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tb_lbl.add_theme_font_size_override("font_size", 10)
 	tb_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
@@ -11916,8 +10702,8 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 
 	if is_self:
 		var btn_change_bg = Button.new()
-		btn_change_bg.text = "🖼️ ĐỔI NỀN"
-		btn_change_bg.custom_minimum_size = Vector2(100, 32)
+		btn_change_bg.text = "Đổi tướng đại diện"
+		btn_change_bg.custom_minimum_size = Vector2(100, 44)
 		_style_white_gold_button(btn_change_bg, 7, 2, Vector2(0, 1))
 		btn_change_bg.pressed.connect(func():
 			AudioManager.play_card_select()
@@ -11927,11 +10713,38 @@ func _build_profile_content(player_data: Dictionary = {}) -> Control:
 
 	right_stack.add_child(btm_plaque)
 
+	var rank_name: String = RankSystem.get_rank_name(rank_idx) if RankSystem else "Dân Binh"
+	var identity := _home_label(left_col, "Lv.%d · %s · %d sao" % [lvl, rank_name, rank_stars], 13, Color("#d8bd8c"))
+	left_col.move_child(identity, 1)
+	var tab_group := ButtonGroup.new()
+	var update_profile := func(tab: int):
+		var compact: bool = root_wrapper.size.x < 910
+		profile_tabs.visible = compact
+		scroll_cards.visible = not compact or tab < 2
+		for i in cards_vbox.get_child_count():
+			cards_vbox.get_child(i).visible = not compact or (tab == 0 and i in [0, 3]) or (tab == 1 and i not in [0, 3])
+		right_panel.visible = not compact or tab == 2
+		main_hbox.vertical = compact
+		scroll_cards.scroll_vertical = 0
+	for caption in ["Tổng quan", "Thống kê", "Trang trí" if is_self else "Ảnh đại diện"]:
+		var index := profile_tabs.get_child_count()
+		var profile_tab := _home_button(profile_tabs, caption, update_profile.bind(index))
+		profile_tab.toggle_mode = true
+		profile_tab.button_group = tab_group
+		profile_tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		profile_tab.custom_minimum_size.y = 44
+		if index == 0:
+			profile_tab.button_pressed = true
+	root_wrapper.resized.connect(func():
+		var selection := tab_group.get_pressed_button()
+		update_profile.call(selection.get_index() if selection else 0))
+	update_profile.call_deferred(0)
+
 	return root_wrapper
 
 func _build_title_selection_content() -> Control:
 	var container = VBoxContainer.new()
-	container.custom_minimum_size = Vector2(850, 520)
+	container.custom_minimum_size.y = clampf(size.y - 110, 220, 520)
 	container.add_theme_constant_override("separation", 14)
 
 	var hint = Label.new()
@@ -12075,11 +10888,12 @@ func _build_title_selection_content() -> Control:
 
 func _build_profile_bg_selection_content() -> Control:
 	var container = VBoxContainer.new()
-	container.custom_minimum_size = Vector2(850, 520)
+	container.size_flags_horizontal = SIZE_EXPAND_FILL
 	container.add_theme_constant_override("separation", 12)
 
 	var hint = Label.new()
-	hint.text = "🖼️ Chọn 1 Danh Tướng đã sở hữu (với trang phục đang mang) để làm nền cho khung hồ sơ Tướng Quân:"
+	hint.text = "Chọn tướng đã sở hữu làm ảnh đại diện trên hồ sơ và sảnh. Ảnh dùng trang phục đang mang."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
 	container.add_child(hint)
@@ -12088,7 +10902,7 @@ func _build_profile_bg_selection_content() -> Control:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var grid = GridContainer.new()
-	grid.columns = 4
+	grid.columns = clampi(floori((minf(size.x - 80, 1020) + 14) / 209.0), 1, 4)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
@@ -12131,7 +10945,7 @@ func _build_profile_bg_selection_content() -> Control:
 	def_v.add_child(def_name)
 
 	var def_sub = Label.new()
-	def_sub.text = "Nền tối hoàng gia"
+	def_sub.text = "Avatar mặc định"
 	def_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	def_sub.add_theme_font_size_override("font_size", 10)
 	def_sub.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
@@ -12146,7 +10960,7 @@ func _build_profile_bg_selection_content() -> Control:
 		def_v.add_child(active_lbl)
 	else:
 		var btn_pick = Button.new()
-		btn_pick.text = "CHỌN NỀN NÀY"
+		btn_pick.text = "CHỌN AVATAR NÀY"
 		btn_pick.custom_minimum_size = Vector2(130, 32)
 		_style_white_gold_button(btn_pick, 6, 2, Vector2(0, 1))
 		btn_pick.pressed.connect(func():
@@ -12214,14 +11028,14 @@ func _build_profile_bg_selection_content() -> Control:
 
 			if is_cur:
 				var active_l = Label.new()
-				active_l.text = "✅ ĐANG LÀM NỀN"
+				active_l.text = "ĐANG DÙNG"
 				active_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				active_l.add_theme_font_size_override("font_size", 11)
 				active_l.add_theme_color_override("font_color", Color(0.3, 0.9, 0.5))
 				hv.add_child(active_l)
 			else:
 				var btn_set = Button.new()
-				btn_set.text = "CHỌN LÀM NỀN"
+				btn_set.text = "CHỌN AVATAR"
 				btn_set.custom_minimum_size = Vector2(130, 32)
 				_style_bronze_drum_cta(btn_set)
 				var cap_hid = hid
@@ -12371,14 +11185,13 @@ func _build_2v2_content() -> Control:
 func _mode_player_count(mode_id: String) -> int:
 	return 5 if mode_id == "dynasty_5" else (8 if mode_id == "dynasty_8" else 4)
 
+func _matchmaking_player_target(mode_id: String) -> int:
+	return 3 if mode_id == "boss_coop" else _mode_player_count(mode_id)
+
 func _mode_custom_title(mode_id: String) -> String:
-	match mode_id:
-		"dynasty_5":
-			return "VƯƠNG TRIỀU 5 NGƯỜI"
-		"dynasty_8":
-			return "VƯƠNG TRIỀU 8 NGƯỜI"
-		_:
-			return "2v2 (2 CHỖ CÙNG PHE)"
+	if mode_id == "2v2":
+		return "2v2 (2 CHỖ CÙNG PHE)"
+	return str(MATCHMAKING_TITLES.get(mode_id, mode_id)).to_upper()
 
 func _open_custom_room_hub_modal() -> void:
 	if not _active_custom_room.is_empty():
@@ -12397,6 +11210,33 @@ func _set_custom_room_status(msg: String, is_error: bool = true) -> void:
 	if is_instance_valid(_custom_room_status_lbl):
 		_custom_room_status_lbl.text = msg
 		_custom_room_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42) if is_error else Color(0.40, 0.95, 0.65))
+
+func _submit_custom_room_request(mode_id: String, code: String = "") -> void:
+	if not NetworkClient or _custom_room_request_pending:
+		return
+	_custom_room_request_pending = true
+	var modal_seq := _modal_open_seq
+	var deadline := Time.get_ticks_msec() + int(NetworkClient.CONNECTION_TIMEOUT_SEC * 1000)
+	while not NetworkClient.is_connected_to_server or NetworkClient.socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		if modal_seq != _modal_open_seq or not modal_overlay.visible:
+			_custom_room_request_pending = false
+			return
+		if Time.get_ticks_msec() >= deadline:
+			_custom_room_request_pending = false
+			_set_custom_room_status("⚠️ Máy chủ Render chưa phản hồi sau 90 giây. Vui lòng thử lại.", true)
+			return
+		_set_custom_room_status("⏳ Đang kết nối máy chủ Render, có thể mất đến 90 giây khi máy chủ khởi động...", false)
+		NetworkClient.connect_to_server()
+		await get_tree().create_timer(0.1).timeout
+	_custom_room_request_pending = false
+	if modal_seq != _modal_open_seq or not modal_overlay.visible:
+		return
+	if code.is_empty():
+		_set_custom_room_status("⏳ Đang khởi tạo phòng trên máy chủ...", false)
+		NetworkClient.create_custom_room(mode_id)
+	else:
+		_set_custom_room_status("⏳ Đang vào phòng #%s..." % code, false)
+		NetworkClient.join_custom_room(code)
 
 func _on_custom_room_updated(room: Dictionary, extra: Dictionary) -> void:
 	_active_custom_room = room.duplicate(true)
@@ -12432,8 +11272,11 @@ func _on_custom_room_closed(code: String, reason: String) -> void:
 
 func _on_custom_room_started(payload: Dictionary) -> void:
 	_active_custom_room = {}
-	mm_is_cancelled = false
+	if is_matchmaking_active and _party_match_code.is_empty():
+		_cancel_matchmaking_internal()
 	is_matchmaking_active = false
+	_refresh_battle_cta()
+	_matchmaking_badge.hide()
 	_party_match_code = ""
 	_party_members_snapshot = []
 	_party_is_host = false
@@ -12457,6 +11300,10 @@ func _on_custom_room_started(payload: Dictionary) -> void:
 
 func _on_custom_room_matchmaking(payload: Dictionary) -> void:
 	_active_custom_room = {}
+	if is_matchmaking_active:
+		if not _party_match_code.is_empty() and _party_match_code == str(payload.get("code", "")):
+			return
+		_cancel_matchmaking_internal()
 	var mode_id := str(payload.get("modeId", "2v2"))
 	_start_2v2_matchmaking(mode_id, payload)
 
@@ -12468,40 +11315,23 @@ func _on_custom_room_party_redirect(code: String, new_match_room_id: String) -> 
 	if AppwriteMatchmaking:
 		AppwriteMatchmaking.is_host = false
 
-func _style_custom_mode_option(btn: Button, selected: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.11, 0.20, 0.34, 0.98) if selected else Color(0.06, 0.09, 0.15, 0.92)
-	sb.border_color = COLOR_GOLD_PRIMARY if selected else Color(0.28, 0.36, 0.50, 0.72)
-	sb.set_border_width_all(2 if selected else 1)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	var hov := sb.duplicate() as StyleBoxFlat
-	hov.border_color = Color(1.0, 0.90, 0.45, 1.0)
-	btn.add_theme_stylebox_override("normal", sb)
-	btn.add_theme_stylebox_override("hover", hov)
-	btn.add_theme_stylebox_override("pressed", hov)
-	btn.add_theme_stylebox_override("focus", hov)
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.focus_mode = Control.FOCUS_NONE
-
 func _build_custom_room_hub_content() -> Control:
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 12)
 
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
+	var cols := HFlowContainer.new()
+	cols.add_theme_constant_override("h_separation", 12)
+	cols.add_theme_constant_override("v_separation", 12)
 	root.add_child(cols)
 
 	# Left: Create Room with mode picker
 	var create_panel := PanelContainer.new()
+	create_panel.custom_minimum_size.x = 250
 	create_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cp_sb := StyleBoxFlat.new()
-	cp_sb.bg_color = Color(0.06, 0.08, 0.14, 0.96)
-	cp_sb.border_color = Color(0.25, 0.72, 0.95, 0.65)
+	cp_sb.bg_color = Color("#10282b")
+	cp_sb.border_color = Color("#8c774f")
 	cp_sb.set_border_width_all(2)
 	cp_sb.set_corner_radius_all(12)
 	cp_sb.set_content_margin_all(16)
@@ -12513,13 +11343,13 @@ func _build_custom_room_hub_content() -> Control:
 	create_panel.add_child(cv)
 
 	var c_hdr := Label.new()
-	c_hdr.text = "✨ TẠO PHÒNG MỚI"
+	c_hdr.text = "Tạo phòng"
 	c_hdr.add_theme_font_size_override("font_size", 16)
 	c_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.40))
 	cv.add_child(c_hdr)
 
 	var c_sub := Label.new()
-	c_sub.text = "Chọn chế độ để nhận ID phòng 6 chữ số riêng biệt mời bạn bè:"
+	c_sub.text = "Chọn chế độ rồi chia sẻ mã phòng với bạn bè."
 	c_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c_sub.add_theme_font_size_override("font_size", 12)
 	c_sub.add_theme_color_override("font_color", Color(0.75, 0.84, 0.95))
@@ -12543,47 +11373,41 @@ func _build_custom_room_hub_content() -> Control:
 			"desc": "Tạo 8 chỗ để tối đa 8 người cùng chơi; chỗ còn trống tự ghép thêm khi bắt đầu tìm trận."
 		}
 	]
-	var mode_btns: Dictionary = {}
-	for spec in mode_specs:
-		var m_id := str(spec["id"])
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 68)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.text = "%s
-%s" % [str(spec["title"]), str(spec["desc"])]
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.add_theme_font_size_override("font_size", 12)
-		btn.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
-		_style_custom_mode_option(btn, _custom_room_create_mode == m_id)
-		btn.pressed.connect(func():
-			AudioManager.play_card_select()
-			_custom_room_create_mode = m_id
-			for k in mode_btns.keys():
-				_style_custom_mode_option(mode_btns[k], k == _custom_room_create_mode)
-		)
-		mode_btns[m_id] = btn
-		cv.add_child(btn)
+	var create_mode := OptionButton.new()
+	create_mode.name = "CreateRoomMode"
+	create_mode.custom_minimum_size.y = 48
+	create_mode.fit_to_longest_item = false
+	create_mode.accessibility_name = "Chế độ tạo phòng"
+	cv.add_child(create_mode)
+	var mode_description := _home_label(cv, "", 14, COLOR_TEXT_MUTED)
+	mode_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for index in mode_specs.size():
+		var spec: Dictionary = mode_specs[index]
+		create_mode.add_item(_mode_custom_title(str(spec.id)))
+		if spec.id == _custom_room_create_mode:
+			create_mode.select(index)
+			mode_description.text = spec.desc
+	create_mode.item_selected.connect(func(index: int):
+		_custom_room_create_mode = mode_specs[index].id
+		mode_description.text = mode_specs[index].desc)
 
 	var create_btn := Button.new()
 	create_btn.custom_minimum_size = Vector2(0, 48)
-	create_btn.text = "➕ TẠO PHÒNG & LẤY ID 6 SỐ"
+	create_btn.text = "Tạo phòng"
 	_style_bronze_drum_cta(create_btn)
 	create_btn.pressed.connect(func():
 		AudioManager.play_card_select()
-		_set_custom_room_status("⏳ Đang khởi tạo phòng trên máy chủ...", false)
-		if NetworkClient:
-			if not NetworkClient.is_connected_to_server:
-				NetworkClient.connect_to_server()
-			NetworkClient.create_custom_room(_custom_room_create_mode)
+		_submit_custom_room_request(_custom_room_create_mode)
 	)
 	cv.add_child(create_btn)
 
 	# Right: Join by 6-digit Room ID
 	var join_panel := PanelContainer.new()
-	join_panel.custom_minimum_size = Vector2(360, 0)
+	join_panel.custom_minimum_size.x = 250
+	join_panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	var jp_sb := StyleBoxFlat.new()
-	jp_sb.bg_color = Color(0.08, 0.06, 0.13, 0.96)
-	jp_sb.border_color = Color(0.96, 0.34, 0.68, 0.68)
+	jp_sb.bg_color = Color("#10282b")
+	jp_sb.border_color = Color("#8c774f")
 	jp_sb.set_border_width_all(2)
 	jp_sb.set_corner_radius_all(12)
 	jp_sb.set_content_margin_all(16)
@@ -12595,13 +11419,13 @@ func _build_custom_room_hub_content() -> Control:
 	join_panel.add_child(jv)
 
 	var j_hdr := Label.new()
-	j_hdr.text = "🔑 NHẬP ID VÀO PHÒNG"
+	j_hdr.text = "Nhập mã"
 	j_hdr.add_theme_font_size_override("font_size", 16)
-	j_hdr.add_theme_color_override("font_color", Color(1.0, 0.62, 0.85))
+	j_hdr.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
 	jv.add_child(j_hdr)
 
 	var j_desc := Label.new()
-	j_desc.text = "Nhập chính xác ID phòng gồm 6 chữ số từ bạn bè để tham gia ngay (2v2 cùng phe hoặc Vương Triều 5/8 người)."
+	j_desc.text = "Nhập mã 6 số do chủ phòng gửi."
 	j_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	j_desc.add_theme_font_size_override("font_size", 12)
 	j_desc.add_theme_color_override("font_color", Color(0.78, 0.82, 0.92))
@@ -12637,24 +11461,20 @@ func _build_custom_room_hub_content() -> Control:
 		if digits_only.length() != 6:
 			_set_custom_room_status("⚠️ Vui lòng nhập đúng ID gồm 6 chữ số.", true)
 			return
-		_set_custom_room_status("⏳ Đang vào phòng #%s..." % digits_only, false)
-		if NetworkClient:
-			if not NetworkClient.is_connected_to_server:
-				NetworkClient.connect_to_server()
-			NetworkClient.join_custom_room(digits_only)
+		_submit_custom_room_request("", digits_only)
 
 	code_edit.text_submitted.connect(func(_t: String): submit_join.call())
 
 	var join_btn := Button.new()
 	join_btn.custom_minimum_size = Vector2(0, 48)
-	join_btn.text = "🚪 VÀO PHÒNG BẰNG ID"
+	join_btn.text = "Vào phòng"
 	var jb_norm := StyleBoxFlat.new()
-	jb_norm.bg_color = Color(0.12, 0.44, 0.72, 1.0)
-	jb_norm.border_color = Color(0.38, 0.88, 1.0, 0.95)
+	jb_norm.bg_color = Color("#234746")
+	jb_norm.border_color = Color("#b89b68")
 	jb_norm.set_border_width_all(2)
 	jb_norm.set_corner_radius_all(10)
 	var jb_hov := jb_norm.duplicate() as StyleBoxFlat
-	jb_hov.bg_color = Color(0.18, 0.54, 0.86, 1.0)
+	jb_hov.bg_color = Color("#315956")
 	join_btn.add_theme_stylebox_override("normal", jb_norm)
 	join_btn.add_theme_stylebox_override("hover", jb_hov)
 	join_btn.add_theme_stylebox_override("pressed", jb_norm)
@@ -12666,19 +11486,12 @@ func _build_custom_room_hub_content() -> Control:
 	join_btn.pressed.connect(submit_join)
 	jv.add_child(join_btn)
 
-	var tip_lbl := Label.new()
-	tip_lbl.text = "💡 Phòng lưu trực tiếp trên máy chủ trận đấu — không tốn tài nguyên và giữ nguyên đội hình khi ghép trận."
-	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip_lbl.add_theme_font_size_override("font_size", 11)
-	tip_lbl.add_theme_color_override("font_color", Color(0.58, 0.72, 0.85, 0.9))
-	jv.add_child(tip_lbl)
-
 	_custom_room_status_lbl = Label.new()
 	_custom_room_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_custom_room_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_custom_room_status_lbl.add_theme_font_size_override("font_size", 13)
 	if NetworkClient and not NetworkClient.is_connected_to_server:
-		_set_custom_room_status("⚠️ Đang kết nối máy chủ Render...", true)
+		_set_custom_room_status("⏳ Đang kết nối máy chủ Render...", false)
 	else:
 		_custom_room_status_lbl.text = ""
 	root.add_child(_custom_room_status_lbl)
@@ -12798,7 +11611,7 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	# 1. Top Room Code + Switch Mode Banner
 	var banner := PanelContainer.new()
 	var b_sb := StyleBoxFlat.new()
-	b_sb.bg_color = Color(0.06, 0.09, 0.16, 0.96)
+	b_sb.bg_color = Color("#10282b")
 	b_sb.border_color = COLOR_GOLD_PRIMARY
 	b_sb.set_border_width_all(2)
 	b_sb.set_corner_radius_all(12)
@@ -12816,18 +11629,16 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	bh.add_child(id_vb)
 
 	var id_lbl := Label.new()
-	id_lbl.text = "🔑 ID PHÒNG:  %s" % code
+	id_lbl.text = "Mã phòng  %s" % code
 	id_lbl.add_theme_font_size_override("font_size", 24)
 	id_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
 	id_vb.add_child(id_lbl)
 
 	var sub_lbl := Label.new()
-	if is_2v2_room:
-		sub_lbl.text = "⚔️ 2v2 Dual Cùng Phe (%d/2 chỗ) — Giữ cả 2 người chung Phe Rồng, tìm thêm 2 đối thủ & tính Rank Sao" % member_count
+	if mode_id == "2v2":
+		sub_lbl.text = "2v2 cùng phe · %d/%d chỗ" % [member_count, lobby_slots]
 	else:
-		sub_lbl.text = "👑 %s (%d/%d người) — Đủ %d người vào chọn tướng ngay, thiếu sẽ tìm trận ghép thêm như bình thường" % [
-			_mode_custom_title(mode_id), member_count, lobby_slots, match_max
-		]
+		sub_lbl.text = "%s · %d/%d chỗ" % [_mode_custom_title(mode_id), member_count, lobby_slots]
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_lbl.add_theme_font_size_override("font_size", 12)
 	sub_lbl.add_theme_color_override("font_color", Color(0.74, 0.86, 0.98))
@@ -12839,8 +11650,9 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	bh.add_child(copy_box)
 
 	var copy_btn := Button.new()
-	copy_btn.custom_minimum_size = Vector2(148, 38)
-	copy_btn.text = "📋 SAO CHÉP ID"
+	copy_btn.name = "CopyRoomCode"
+	copy_btn.custom_minimum_size = Vector2(118, 44)
+	copy_btn.text = "Sao chép mã"
 	_style_white_gold_button(copy_btn, 8, 2, Vector2.ZERO)
 	copy_box.add_child(copy_btn)
 
@@ -12858,33 +11670,26 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	)
 
 	if am_host:
-		var switch_row := HBoxContainer.new()
-		switch_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		switch_row.add_theme_constant_override("separation", 10)
-		var modes_switch := [
-			{"id":"boss_coop","label":"Công Boss · 3 người"},
-			{"id": "2v2", "label": "⚔️ 2v2 (2 Chỗ Cùng Phe)"},
-			{"id": "dynasty_5", "label": "👑 Vương Triều 5 Người"},
-			{"id": "dynasty_8", "label": "🏯 Vương Triều 8 Người"}
-		]
-		for sw in modes_switch:
-			var sw_id := str(sw["id"])
-			var sw_btn := Button.new()
-			sw_btn.custom_minimum_size = Vector2(175, 42)
-			sw_btn.text = str(sw["label"])
-			_style_custom_mode_option(sw_btn, sw_id == mode_id)
-			sw_btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45) if sw_id == mode_id else Color(0.84, 0.90, 0.98))
-			sw_btn.pressed.connect(func():
-				AudioManager.play_card_select()
-				if sw_id != mode_id and NetworkClient:
-					NetworkClient.set_custom_room_mode(code, sw_id)
-			)
-			switch_row.add_child(sw_btn)
-		root.add_child(switch_row)
+		var mode_switch := OptionButton.new()
+		mode_switch.name = "SwitchRoomMode"
+		mode_switch.custom_minimum_size.y = 44
+		mode_switch.fit_to_longest_item = false
+		mode_switch.accessibility_name = "Đổi chế độ phòng"
+		var modes := ["2v2", "dynasty_5", "dynasty_8", "boss_coop"]
+		if not mode_id in modes:
+			modes.append(mode_id)
+		for value in modes:
+			mode_switch.add_item(_mode_custom_title(value))
+		mode_switch.select(modes.find(mode_id))
+		mode_switch.item_selected.connect(func(index: int):
+			AudioManager.play_card_select()
+			if modes[index] != mode_id:
+				NetworkClient.set_custom_room_mode(code, modes[index]))
+		root.add_child(mode_switch)
 
 	# 2. Slots Grid (2 for 2v2, 5 for dynasty_5, 8 for dynasty_8)
 	var grid := GridContainer.new()
-	grid.columns = 2 if is_2v2_room else (5 if lobby_slots == 5 else 4)
+	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
@@ -12901,18 +11706,23 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	root.add_child(_custom_room_status_lbl)
 
 	# 3. Bottom Action Buttons
-	var act_row := HBoxContainer.new()
-	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	act_row.add_theme_constant_override("separation", 16)
+	var act_row := HFlowContainer.new()
+	act_row.name = "RoomActions"
+	act_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	act_row.add_theme_constant_override("h_separation", 12)
 	root.add_child(act_row)
+	root.move_child(act_row, grid.get_index())
+	grid.resized.connect(func():
+		grid.columns = 2 if is_2v2_room else clampi(floori(grid.size.x / 165), 2, 4))
 
 	if am_host:
 		var start_btn := Button.new()
-		start_btn.custom_minimum_size = Vector2(300, 46)
+		start_btn.name = "StartRoom"
+		start_btn.custom_minimum_size = Vector2(160, 46)
 		if not is_2v2_room and member_count >= match_max:
-			start_btn.text = "⚔️ BẮT ĐẦU NGAY (ĐỦ %d/%d)" % [member_count, match_max]
+			start_btn.text = "Bắt đầu · %d/%d" % [member_count, match_max]
 		else:
-			start_btn.text = "🔍 TÌM TRẬN NGAY (%d/%d)" % [member_count, match_max]
+			start_btn.text = "Tìm trận · %d/%d" % [member_count, match_max]
 		_style_bronze_drum_cta(start_btn)
 		start_btn.pressed.connect(func():
 			AudioManager.play_slash()
@@ -12935,8 +11745,8 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 		act_row.add_child(wait_lbl)
 
 	var leave_btn := Button.new()
-	leave_btn.custom_minimum_size = Vector2(180, 46)
-	leave_btn.text = "🚪 RỜI PHÒNG"
+	leave_btn.custom_minimum_size = Vector2(118, 46)
+	leave_btn.text = "Rời phòng"
 	_style_cancel_red_button(leave_btn)
 	leave_btn.pressed.connect(func():
 		AudioManager.play_card_select()
@@ -12947,178 +11757,60 @@ func _build_custom_room_lobby_content(room: Dictionary) -> Control:
 	return root
 
 func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dictionary = {}) -> void:
+	if is_matchmaking_active:
+		_restore_matchmaking()
+		return
 	_cancel_matchmaking_internal()
 	var target_player_count := _mode_player_count(mode_id)
-	var is_dynasty_mode := mode_id.begins_with("dynasty_")
-	var mode_title := "HỘ QUỐC CÔNG BOSS" if mode_id == "boss_coop" else "LOẠN ĐẤU TUẦN" if mode_id == "brawl_weekly" else ("VƯƠNG TRIỀU %d NGƯỜI" % target_player_count if target_player_count > 4 else "2v2 XẾP HẠNG")
+	var mode_title: String = MATCHMAKING_TITLES.get(mode_id, mode_id)
+	_matchmaking_mode = mode_id
 
-	var container = VBoxContainer.new()
-	container.add_theme_constant_override("separation", 18)
-
-	# Lấy thông tin Rank và Số Sao của người chơi
-	var rank_idx = 0
-	var rank_stars = 0
-	if mode_id == "2v2" and AuthManager:
-		rank_idx = AuthManager.current_2v2_rank_index
-		rank_stars = AuthManager.current_2v2_stars
-
-	var rank_name = "Dân Binh"
-	var rank_icon_path = "res://assets/ui/ranks/dan_binh.png"
-	var rank_color = Color(1.0, 0.85, 0.4)
-	if mode_id == "2v2" and RankSystem:
-		var rank_info = RankSystem.get_rank_info(rank_idx)
-		rank_name = RankSystem.get_rank_name(rank_idx)
-		rank_icon_path = RankSystem.get_rank_icon_path(rank_idx)
-		rank_color = rank_info.get("color", Color(1.0, 0.85, 0.4))
-
-	# 1. Matchmaking Status Card (Bên trái: Rank & Sao & Chức vị; Bên phải: Đang tìm trận & Số giây)
-	var search_card = PanelContainer.new()
-	search_card.custom_minimum_size = Vector2(500, 160)
-	var sc_style = StyleBoxFlat.new()
-	sc_style.bg_color = Color(0.06, 0.09, 0.15, 0.95)
-	sc_style.border_width_left = 1
-	sc_style.border_width_top = 1
-	sc_style.border_width_right = 1
-	sc_style.border_width_bottom = 1
-	sc_style.border_color = COLOR_GOLD_PRIMARY
-	sc_style.corner_radius_top_left = 12
-	sc_style.corner_radius_top_right = 12
-	sc_style.corner_radius_bottom_right = 12
-	sc_style.corner_radius_bottom_left = 12
-	sc_style.shadow_color = Color(0, 0, 0, 0.5)
-	sc_style.shadow_size = 6
-	sc_style.shadow_offset = Vector2(0, 3)
-	search_card.add_theme_stylebox_override("panel", sc_style)
-
-	var sc_margin = MarginContainer.new()
-	sc_margin.add_theme_constant_override("margin_left", 24)
-	sc_margin.add_theme_constant_override("margin_right", 24)
-	sc_margin.add_theme_constant_override("margin_top", 16)
-	sc_margin.add_theme_constant_override("margin_bottom", 16)
-	search_card.add_child(sc_margin)
-
-	var main_hbox = HBoxContainer.new()
-	main_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	main_hbox.add_theme_constant_override("separation", 28)
-	sc_margin.add_child(main_hbox)
-
-	if mode_id == "2v2":
-		# --- CỘT TRÁI: HÌNH RANK -> SỐ SAO -> TÊN CHỨC RANK ---
-		var rank_col = VBoxContainer.new()
-		rank_col.alignment = BoxContainer.ALIGNMENT_CENTER
-		rank_col.custom_minimum_size = Vector2(160, 0)
-		rank_col.add_theme_constant_override("separation", 6)
-		main_hbox.add_child(rank_col)
-
-		var rank_icon_rect = TextureRect.new()
-		rank_icon_rect.custom_minimum_size = Vector2(88, 88)
-		rank_icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		rank_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rank_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if ResourceLoader.exists(rank_icon_path):
-			rank_icon_rect.texture = load(rank_icon_path)
-		rank_col.add_child(rank_icon_rect)
-
-		var stars_hbox = HBoxContainer.new()
-		stars_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		stars_hbox.add_theme_constant_override("separation", 4)
-		if rank_idx >= 11:
-			var star_lbl = Label.new()
-			star_lbl.text = "⭐"
-			star_lbl.add_theme_font_size_override("font_size", 20)
-			star_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.2, 1.0))
-			stars_hbox.add_child(star_lbl)
-			var count_lbl = Label.new()
-			count_lbl.text = "x %d" % rank_stars
-			count_lbl.add_theme_font_size_override("font_size", 16)
-			count_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5, 1.0))
-			stars_hbox.add_child(count_lbl)
-		else:
-			for s in range(5):
-				var star_lbl = Label.new()
-				star_lbl.text = "⭐"
-				star_lbl.add_theme_font_size_override("font_size", 20)
-				if s < rank_stars:
-					star_lbl.modulate = Color(1.3, 1.2, 0.5, 1.0)
-					star_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.3, 1.0))
-					star_lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.6, 0.0, 0.9))
-				else:
-					star_lbl.modulate = Color(0.18, 0.20, 0.28, 0.28)
-					star_lbl.add_theme_color_override("font_color", Color(0.2, 0.22, 0.3, 0.5))
-				stars_hbox.add_child(star_lbl)
-		rank_col.add_child(stars_hbox)
-
-		var rank_name_lbl = Label.new()
-		rank_name_lbl.text = rank_name.to_upper()
-		rank_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rank_name_lbl.add_theme_font_size_override("font_size", 16)
-		rank_name_lbl.add_theme_color_override("font_color", rank_color)
-		rank_name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-		rank_col.add_child(rank_name_lbl)
-
-		# --- ĐƯỜNG PHÂN CÁCH DỌC ---
-		var sep = VSeparator.new()
-		var sep_style = StyleBoxLine.new()
-		sep_style.color = Color(0.4, 0.48, 0.6, 0.3)
-		sep_style.vertical = true
-		sep_style.thickness = 1
-		sep.add_theme_stylebox_override("separator", sep_style)
-		sep.custom_minimum_size = Vector2(1, 110)
-		main_hbox.add_child(sep)
-
-	# --- CỘT PHẢI: HIỆN ĐANG TÌM TRẬN VÀ SỐ GIÂY ---
-	var status_col = VBoxContainer.new()
-	status_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	status_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_col.add_theme_constant_override("separation", 14)
-	main_hbox.add_child(status_col)
-
-	var status_lbl = Label.new()
-	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_lbl.text = "🔍 Đang tìm trận..."
-	status_lbl.add_theme_font_size_override("font_size", 18)
-	status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
-	status_col.add_child(status_lbl)
-
-	var timer_badge = PanelContainer.new()
-	timer_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tb_style = StyleBoxFlat.new()
-	tb_style.bg_color = Color(0.04, 0.07, 0.12, 0.95)
-	tb_style.border_width_left = 1
-	tb_style.border_width_top = 1
-	tb_style.border_width_right = 1
-	tb_style.border_width_bottom = 1
-	tb_style.border_color = Color(0.35, 0.75, 0.95, 0.8)
-	tb_style.corner_radius_top_left = 6
-	tb_style.corner_radius_top_right = 6
-	tb_style.corner_radius_bottom_right = 6
-	tb_style.corner_radius_bottom_left = 6
-	timer_badge.add_theme_stylebox_override("panel", tb_style)
-
-	var tb_margin = MarginContainer.new()
-	tb_margin.add_theme_constant_override("margin_left", 24)
-	tb_margin.add_theme_constant_override("margin_right", 24)
-	tb_margin.add_theme_constant_override("margin_top", 6)
-	tb_margin.add_theme_constant_override("margin_bottom", 6)
-	timer_badge.add_child(tb_margin)
-
-	var timer_lbl = Label.new()
-	timer_lbl.text = "⏳ 00:00"
-	timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_lbl.add_theme_font_size_override("font_size", 22)
-	timer_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0, 1.0))
-	tb_margin.add_child(timer_lbl)
-	status_col.add_child(timer_badge)
-
+	var container := VBoxContainer.new()
+	container.add_theme_constant_override("separation", 14)
+	var search_card := PanelContainer.new()
+	var card_style := _home_style(Color("#102529"), Color("#8c774f"), 10)
+	card_style.content_margin_top = 12
+	card_style.content_margin_bottom = 12
+	card_style.content_margin_left = 12
+	card_style.content_margin_right = 12
+	search_card.add_theme_stylebox_override("panel", card_style)
 	container.add_child(search_card)
 
-	# 2. Cancel Button
+	var status_col := VBoxContainer.new()
+	status_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_col.add_theme_constant_override("separation", 5)
+	search_card.add_child(status_col)
+
+	var timer_lbl := _home_label(status_col, "00:00", 36, COLOR_GOLD_ACCENT)
+	timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var status_lbl := _home_label(status_col, "", 17, COLOR_TEXT_DARK)
+	status_lbl.name = "MatchmakingStatus"
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var initial_room: Dictionary = custom_match_payload.get("matchRoom", {})
+	_update_matchmaking_status_count(status_lbl, initial_room)
+
+	if mode_id == "2v2" and AuthManager and RankSystem:
+		var rank_index := AuthManager.current_2v2_rank_index
+		var rank_row := HBoxContainer.new()
+		rank_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		rank_row.add_theme_constant_override("separation", 6)
+		status_col.add_child(rank_row)
+		rank_row.add_child(_make_svg_icon_rect(RankSystem.get_rank_icon_path(rank_index), Vector2(22, 22)))
+		var rank_info := RankSystem.get_rank_info(rank_index)
+		var rank_text := "%s · %d sao" % [RankSystem.get_rank_name(rank_index), AuthManager.current_2v2_stars]
+		_home_label(rank_row, rank_text, 14, rank_info.get("color", COLOR_TEXT_MUTED))
+
 	var btn_hbox = HBoxContainer.new()
 	btn_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_hbox.add_theme_constant_override("separation", 10)
 	container.add_child(btn_hbox)
+	var minimize_btn := _home_button(btn_hbox, "Thu nhỏ", _minimize_matchmaking)
+	minimize_btn.custom_minimum_size = Vector2(134, 44)
 
 	var cancel_btn = Button.new()
-	cancel_btn.custom_minimum_size = Vector2(260, 44)
+	cancel_btn.custom_minimum_size = Vector2(164, 44)
 	cancel_btn.text = "✕ HỦY TÌM TRẬN"
 	_style_cancel_red_button(cancel_btn)
 	cancel_btn.pressed.connect(func():
@@ -13130,11 +11822,17 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	var slot_nodes: Array = []
 
 	var party_code := str(custom_match_payload.get("code", ""))
-	var modal_title := ("⚔️ TÌM TRẬN %s (PHÒNG #%s)" % [mode_title, party_code]) if not party_code.is_empty() else ("⚔️ TÌM TRẬN %s" % mode_title)
-	_show_modal(modal_title, container)
+	_matchmaking_title = "⚔️ TÌM TRẬN · " + mode_title.to_upper().replace("2V2", "2v2")
+	if not party_code.is_empty():
+		_matchmaking_title += " · #%s" % party_code
+	_matchmaking_content = container
+	_show_modal(_matchmaking_title, container)
 
 	is_matchmaking_active = true
-	mm_is_cancelled = false
+	_refresh_battle_cta()
+	_matchmaking_badge.tooltip_text = "Đang tìm trận %s · Bấm để mở hàng chờ" % mode_title
+	_matchmaking_elapsed = "00:00"
+	_update_matchmaking_badge()
 	if NetworkClient and NetworkClient.has_method("send_matchmaking_start"):
 		NetworkClient.send_matchmaking_start(mode_id)
 	mm_search_started_at_ms = Time.get_ticks_msec()
@@ -13154,11 +11852,52 @@ func _start_2v2_matchmaking(mode_id: String = "2v2", custom_match_payload: Dicti
 	_run_2v2_matchmaking_loop(status_lbl, timer_lbl, slot_nodes, mode_id, target_player_count, custom_match_payload)
 	_update_matchmaking_timer(timer_lbl)
 
+func _is_matchmaking_modal() -> bool:
+	return is_instance_valid(_matchmaking_content) and _matchmaking_content.get_parent() == modal_content_container
+
+func _park_matchmaking() -> void:
+	if is_matchmaking_active and _is_matchmaking_modal():
+		_matchmaking_content.hide()
+		_matchmaking_content.reparent(self, false)
+		_matchmaking_badge.show()
+
+func _minimize_matchmaking() -> void:
+	if _is_matchmaking_modal():
+		_hide_modal_immediate()
+
+func _restore_matchmaking() -> void:
+	if not is_matchmaking_active or _is_matchmaking_modal():
+		return
+	_matchmaking_content.get_parent().remove_child(_matchmaking_content)
+	_matchmaking_content.show()
+	_matchmaking_badge.hide()
+	_show_modal(_matchmaking_title, _matchmaking_content)
+
+func _update_matchmaking_badge() -> void:
+	var short_name: String = MATCHMAKING_BADGE_NAMES.get(_matchmaking_mode, _matchmaking_mode)
+	var caption := "%s · " % short_name if _matchmaking_badge.size.x >= 158.0 else "⏱ "
+	_matchmaking_badge.text = caption + _matchmaking_elapsed
+
 func _update_matchmaking_timer(timer_lbl: Label) -> void:
-	while is_matchmaking_active and not mm_is_cancelled and is_instance_valid(timer_lbl):
-		var elapsed = max(0, int((Time.get_ticks_msec() - mm_search_started_at_ms) / 1000))
-		timer_lbl.text = "⏳ %02d:%02d" % [elapsed / 60, elapsed % 60]
-		await get_tree().create_timer(1.0).timeout
+	while _is_current_matchmaking(timer_lbl):
+		var elapsed := maxi(0, (Time.get_ticks_msec() - mm_search_started_at_ms) / 1000)
+		_matchmaking_elapsed = "%02d:%02d" % [elapsed / 60, elapsed % 60]
+		timer_lbl.text = _matchmaking_elapsed
+		_update_matchmaking_badge()
+		await get_tree().create_timer(0.25).timeout
+
+func _is_current_matchmaking(timer_lbl) -> bool:
+	return is_matchmaking_active and is_instance_valid(_matchmaking_content) and is_instance_valid(timer_lbl) and _matchmaking_content.is_ancestor_of(timer_lbl)
+
+func _show_matchmaking_error(status_lbl: Label, message: String) -> void:
+	_restore_matchmaking()
+	_cancel_matchmaking_internal(true)
+	_cancel_matchmaking_party()
+	status_lbl.text = message
+	status_lbl.add_theme_color_override("font_color", Color("#ffaaa0"))
+	var actions := _matchmaking_content.get_child(1)
+	actions.get_child(0).hide()
+	actions.get_child(1).text = "ĐÓNG"
 
 func _style_cancel_red_button(btn: Button) -> void:
 	var norm = StyleBoxFlat.new()
@@ -13191,10 +11930,16 @@ func _style_cancel_red_button(btn: Button) -> void:
 	btn.add_theme_font_size_override("font_size", 14)
 
 func _cancel_2v2_matchmaking() -> void:
-	var p_code := _party_match_code
-	var was_p_host := _party_is_host
+	var close_details := _is_matchmaking_modal()
 	_cancel_matchmaking_internal()
+	_cancel_matchmaking_party()
+	if close_details:
+		_hide_modal()
+
+func _cancel_matchmaking_party() -> void:
+	var p_code := _party_match_code
 	if not p_code.is_empty():
+		var was_p_host := _party_is_host
 		_party_match_code = ""
 		_party_members_snapshot = []
 		_party_is_host = false
@@ -13204,30 +11949,23 @@ func _cancel_2v2_matchmaking() -> void:
 			return
 		if NetworkClient:
 			NetworkClient.leave_custom_room(p_code)
-	_hide_modal()
 
-func _update_matchmaking_status_count(status_lbl: Label, room: Dictionary, _time_remaining: float = -1.0) -> void:
-	if not is_instance_valid(status_lbl):
-		return
-	var count = 1
-	var slots = room.get("slots", [])
-	var is_boss := str(room.get("modeId","")) == "boss_coop"
-	if slots is Array and not slots.is_empty():
-		var non_empty = 0
-		for s in slots:
-			if s is Dictionary and (not is_boss or int(s.get("seatNumber",0)) != 4) and not s.get("isEmpty", false) and s.get("userId", "") != "" and s.get("userId", "") != "empty":
-				non_empty += 1
-		count = clampi(non_empty, 1, maxi(4, slots.size()))
-	var target_count = 3 if is_boss else maxi(4, slots.size())
-	if count >= target_count:
-		status_lbl.text = "⚔️ Đã tìm thấy trận đấu! Đang vào trận..."
-		status_lbl.add_theme_color_override("font_color", Color(0.35, 0.95, 0.5, 1.0))
-	elif not _party_match_code.is_empty():
-		status_lbl.text = "🔍 Phòng #%s đang ghép trận (%d/%d người)..." % [_party_match_code, count, target_count]
-		status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
-	else:
-		status_lbl.text = "🔍 Đang tìm trận..."
-		status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
+func _update_matchmaking_status_count(status_lbl: Label, room: Dictionary) -> void:
+	var mode_id: String = room.get("modeId", _matchmaking_mode)
+	var target := _matchmaking_player_target(mode_id)
+	var humans := 0
+	var slots: Variant = room.get("slots", [])
+	if slots is Array:
+		for slot in slots:
+			if not slot is Dictionary or slot.get("isEmpty", false) or slot.get("isAI", false):
+				continue
+			if mode_id == "boss_coop" and int(slot.get("seatNumber", 0)) == 4:
+				continue
+			if str(slot.get("userId", "")) not in ["", "empty"]:
+				humans += 1
+	var starting: bool = room.get("status", "WAITING") == "STARTED"
+	status_lbl.text = "Đã tìm thấy trận · Đang vào trận…" if starting else "Đang tìm trận · %d/%d người" % [clampi(humans, 1, target), target]
+	status_lbl.add_theme_color_override("font_color", Color("#a5ecc8") if starting else COLOR_TEXT_DARK)
 
 func _update_matchmaking_slots_visual(room: Dictionary, my_user_id: String, slot_nodes: Array) -> void:
 	if room.is_empty():
@@ -13305,6 +12043,8 @@ func _sync_my_seat_from_room(room_data: Dictionary, my_uid: String, my_name: Str
 			return
 
 func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: Array, mode_id: String = "2v2", target_player_count: int = 4, custom_match_payload: Dictionary = {}) -> void:
+	if NetworkClient.screenshot_test_offline:
+		return
 	var base_uid = AuthManager.current_user_id if AuthManager and AuthManager.current_user_id != "" else ""
 	var pid_suffix = str(OS.get_process_id())
 	var my_user_id = base_uid
@@ -13326,6 +12066,8 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		# Remove it before publishing the new room so a returning player cannot
 		# match against their own stale room.
 		await AppwriteMatchmaking.cleanup_user_waiting_rooms(my_user_id)
+		if not _is_current_matchmaking(timer_lbl):
+			return
 
 	var is_party_match := not custom_match_payload.is_empty()
 	var party_room_seed: Dictionary = custom_match_payload.get("matchRoom", {}) if is_party_match else {}
@@ -13345,7 +12087,6 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 	var own_room_id := ""
 	var own_room: Dictionary = {}
 	var found_room: Dictionary = {}
-	var saw_waiting_room := false
 
 	if am_party_leader:
 		if is_party_match and not party_room_seed.is_empty():
@@ -13370,12 +12111,12 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			for slot in own_room.slots: slot.isDragon = slot.seatNumber != 4
 			own_room.slots[3] = {"seatNumber":4,"isDragon":false,"isAI":true,"isEmpty":false,"userId":"bot_boss","userName":"Chủ tướng địch","rankPoints":0}
 		var own_created = await AppwriteMatchmaking.create_waiting_room(own_room)
+		if not _is_current_matchmaking(timer_lbl):
+			if own_created:
+				AppwriteMatchmaking.delete_room(own_room_id)
+			return
 		if not own_created:
-			if NetworkClient and NetworkClient.has_method("send_matchmaking_stop"):
-				NetworkClient.send_matchmaking_stop()
-			is_matchmaking_active = false
-			if is_instance_valid(status_lbl):
-				status_lbl.text = "❌ Không thể tham gia hàng chờ. Vui lòng thử lại."
+			_show_matchmaking_error(status_lbl, "Không thể vào hàng chờ.")
 			return
 		mm_current_room = own_room
 		mm_active_room_id = own_room_id
@@ -13397,10 +12138,9 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		if NetworkClient:
 			NetworkClient.send_matchmaking_start(mode_id, mm_active_room_id)
 		await get_tree().create_timer(0.35).timeout
-	if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+	if not _is_current_matchmaking(timer_lbl):
 		return
 
-	saw_waiting_room = not found_room.is_empty()
 	if am_party_leader and not found_room.is_empty():
 		var target_real_count = 0
 		for target_slot in found_room.get("slots", []):
@@ -13419,7 +12159,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			var old_room_id = mm_active_room_id
 			var party_to_join := _party_members_snapshot if is_party_match else [{"userId": my_user_id, "userName": my_user_name, "rankPoints": my_rank_points}]
 			var joined = await AppwriteMatchmaking.join_party_to_room(found_room, party_to_join, inst_idx, mode_id in ["2v2", "brawl_weekly"])
-			if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+			if not _is_current_matchmaking(timer_lbl):
 				return
 			if not joined.is_empty():
 				mm_current_room = joined
@@ -13430,18 +12170,24 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 					if is_party_match and NetworkClient:
 						NetworkClient.redirect_custom_room_match(_party_match_code, mm_active_room_id)
 					await AppwriteMatchmaking.retire_merged_room(old_room_id)
+					if not _is_current_matchmaking(timer_lbl):
+						return
 				if AppwriteMatchmaking:
 					AppwriteMatchmaking.is_host = false
 			elif not is_party_match:
 				found_room = {}
 				for retry in range(10):
-					if mm_is_cancelled:
-						return
 					await get_tree().create_timer(0.5).timeout
+					if not _is_current_matchmaking(timer_lbl):
+						return
 					var retry_room = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id, party_size, require_2v2_pair, party_user_ids)
+					if not _is_current_matchmaking(timer_lbl):
+						return
 					if retry_room.is_empty():
 						continue
 					var retry_joined = await AppwriteMatchmaking.join_party_to_room(retry_room, party_to_join, inst_idx, mode_id in ["2v2", "brawl_weekly"])
+					if not _is_current_matchmaking(timer_lbl):
+						return
 					if retry_joined.is_empty():
 						continue
 					mm_current_room = retry_joined
@@ -13453,22 +12199,21 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 						AppwriteMatchmaking.is_host = false
 					break
 
-	# A candidate can become full while this client is joining. Keep the
-	# client's own room alive and let the merge loop retry on the next poll.
-	if found_room.is_empty() and saw_waiting_room and is_instance_valid(status_lbl):
-		status_lbl.text = "🔍 Đang tìm trận..."
-
 	# Several clients can press the button at the same time. Give the first
 	# client time to publish its waiting room before creating another room.
-	if found_room.is_empty() and mm_active_room_id.is_empty() and not mm_is_cancelled:
+	if found_room.is_empty() and mm_active_room_id.is_empty():
 		for race_retry in range(6):
 			await get_tree().create_timer(0.5).timeout
-			if mm_is_cancelled:
+			if not _is_current_matchmaking(timer_lbl):
 				return
 			var race_room = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id)
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			if race_room.is_empty():
 				continue
 			var race_joined = await AppwriteMatchmaking.join_room_slot(race_room, my_user_id, my_user_name, my_rank_points, inst_idx)
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			if race_joined.is_empty():
 				continue
 			mm_current_room = race_joined
@@ -13482,9 +12227,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 
 	# The client already published its own room before the election. If that
 	# room wins the stable tie-break, keep it; never create a second room.
-	if found_room.is_empty() and mm_active_room_id.is_empty() and not mm_is_cancelled:
-		if is_instance_valid(status_lbl):
-			status_lbl.text = "🔍 Đang tìm trận..."
+	if found_room.is_empty() and mm_active_room_id.is_empty():
 		var new_room_id = "room_" + str(randi()).md5_text().substr(0, 8)
 		var random_team_seats = range(1, target_player_count + 1)
 		random_team_seats.shuffle()
@@ -13504,7 +12247,9 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 			for slot in new_room.slots: slot.isDragon = slot.seatNumber != 4
 			new_room.slots[3] = {"seatNumber":4,"isDragon":false,"isAI":true,"isEmpty":false,"userId":"bot_boss","userName":"Chủ tướng địch","rankPoints":0}
 		var created = await AppwriteMatchmaking.create_waiting_room(new_room)
-		if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+		if not _is_current_matchmaking(timer_lbl):
+			if created:
+				AppwriteMatchmaking.delete_room(new_room_id)
 			return
 
 		mm_current_room = new_room
@@ -13515,7 +12260,10 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		if not created:
 			print("[Matchmaking] Appwrite notice: Đang ở chế độ dự phòng ghép bot...")
 
-	if mm_is_cancelled or mm_current_room.is_empty() or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+	if not _is_current_matchmaking(timer_lbl):
+		return
+	if mm_current_room.is_empty():
+		_show_matchmaking_error(status_lbl, "Không thể vào hàng chờ.")
 		return
 
 	_update_matchmaking_slots_visual(mm_current_room, my_user_id, slot_nodes)
@@ -13528,7 +12276,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 	var last_real_player_at_ms: int = Time.get_ticks_msec()
 	var heartbeat_timer: float = 0.0
 	var poll_timer: float = 0.0 # Thăm dò Appwrite mỗi 2.0 giây
-	var required_humans := 3 if mode_id == "boss_coop" else target_player_count
+	var required_humans := _matchmaking_player_target(mode_id)
 	var last_real_player_count: int = 0
 	var guest_wait_timer: float = 0.0
 	for initial_slot in mm_current_room.get("slots", []):
@@ -13538,12 +12286,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 	# It is independent of how long the first Appwrite request takes.
 	last_real_player_at_ms = Time.get_ticks_msec()
 
-	_update_matchmaking_status_count(status_lbl, mm_current_room, bot_fill_timeout)
-
-	while not mm_is_cancelled:
-		if not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
-			return
-
+	while _is_current_matchmaking(timer_lbl):
 		bot_fill_timer = float(Time.get_ticks_msec() - last_real_player_at_ms) / 1000.0
 		heartbeat_timer -= 0.5
 		poll_timer -= 0.5
@@ -13570,6 +12313,8 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 
 			if am_party_leader:
 				var merge_candidate = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id, party_size, require_2v2_pair, party_user_ids)
+				if not _is_current_matchmaking(timer_lbl):
+					return
 				if not merge_candidate.is_empty() and str(merge_candidate.get("roomId", "")) != mm_active_room_id:
 					var current_count = 0
 					for current_slot in mm_current_room.get("slots", []):
@@ -13585,6 +12330,8 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 						var previous_room_id = mm_active_room_id
 						var party_to_merge := _party_members_snapshot if is_party_match else [{"userId": my_user_id, "userName": my_user_name, "rankPoints": my_rank_points}]
 						var merged_room = await AppwriteMatchmaking.join_party_to_room(merge_candidate, party_to_merge, inst_idx, mode_id in ["2v2", "brawl_weekly"])
+						if not _is_current_matchmaking(timer_lbl):
+							return
 						if not merged_room.is_empty():
 							mm_current_room = merged_room
 							mm_active_room_id = merged_room.get("roomId", "")
@@ -13595,6 +12342,8 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 								if is_party_match and NetworkClient:
 									NetworkClient.redirect_custom_room_match(_party_match_code, mm_active_room_id)
 								await AppwriteMatchmaking.retire_merged_room(previous_room_id)
+								if not _is_current_matchmaking(timer_lbl):
+									return
 								last_real_player_at_ms = Time.get_ticks_msec()
 								guest_wait_timer = 0.0
 								var merged_real := 0
@@ -13610,7 +12359,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 					AppwriteMatchmaking.send_host_heartbeat(mm_active_room_id)
 
 				var polled = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
-				if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+				if not _is_current_matchmaking(timer_lbl):
 					return
 				if not polled.is_empty():
 					mm_current_room = polled
@@ -13633,15 +12382,14 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 
 				_update_matchmaking_slots_visual(mm_current_room, my_user_id, slot_nodes)
 				bot_fill_timer = float(Time.get_ticks_msec() - last_real_player_at_ms) / 1000.0
-				var host_time_left = maxf(0.0, bot_fill_timeout - bot_fill_timer)
-				_update_matchmaking_status_count(status_lbl, mm_current_room, host_time_left)
+				_update_matchmaking_status_count(status_lbl, mm_current_room)
 
 				# Đủ 4 người thật hoặc đã hết 15s kể từ người cuối cùng ghép vào -> bắt đầu ngay
 				if current_real_count >= required_humans or (current_real_count < required_humans and bot_fill_timer >= bot_fill_timeout):
 					break
 			else:
 				var polled = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
-				if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+				if not _is_current_matchmaking(timer_lbl):
 					return
 				if not polled.is_empty():
 					mm_current_room = polled
@@ -13662,8 +12410,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 						last_real_player_count = current_real_count
 
 					_update_matchmaking_slots_visual(mm_current_room, my_user_id, slot_nodes)
-					var guest_time_left = maxf(0.0, bot_fill_timeout - guest_wait_timer)
-					_update_matchmaking_status_count(status_lbl, mm_current_room, guest_time_left)
+					_update_matchmaking_status_count(status_lbl, mm_current_room)
 
 					if mm_current_room.get("status") == "STARTED":
 						break
@@ -13672,8 +12419,12 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 						# Re-scan immediately so this client cannot wait forever on a
 						# retired room.
 						var replacement = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id)
+						if not _is_current_matchmaking(timer_lbl):
+							return
 						if not replacement.is_empty():
 							var replacement_joined = await AppwriteMatchmaking.join_room_slot(replacement, my_user_id, my_user_name, my_rank_points, inst_idx)
+							if not _is_current_matchmaking(timer_lbl):
+								return
 							if not replacement_joined.is_empty():
 								mm_current_room = replacement_joined
 								mm_active_room_id = replacement_joined.get("roomId", "")
@@ -13682,7 +12433,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 								guest_wait_timer = 0.0
 								_sync_my_seat_from_room(mm_current_room, my_user_id, my_user_name)
 								_update_matchmaking_slots_visual(mm_current_room, my_user_id, slot_nodes)
-								_update_matchmaking_status_count(status_lbl, mm_current_room, bot_fill_timeout)
+								_update_matchmaking_status_count(status_lbl, mm_current_room)
 
 					# Chỉ thăng cấp khi heartbeat của chủ phòng mất. Mốc chờ đủ 15s
 					# không đủ để kết luận phòng hỏng vì các nick có thể đang join
@@ -13697,11 +12448,7 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 							break
 
 				if guest_wait_timer > 120.0:
-					if is_instance_valid(status_lbl):
-						status_lbl.text = "❌ Mất kết nối với chủ phòng!"
-						status_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35, 1.0))
-					await get_tree().create_timer(2.0).timeout
-					_hide_modal()
+					_show_matchmaking_error(status_lbl, "Mất kết nối với chủ phòng!")
 					return
 
 		bot_fill_timer = float(Time.get_ticks_msec() - last_real_player_at_ms) / 1000.0
@@ -13710,16 +12457,22 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 
 		await get_tree().create_timer(0.5).timeout
 
-	if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
+	if not _is_current_matchmaking(timer_lbl):
 		return
 
 	if mm_is_host:
 		var final_party := _party_members_snapshot if is_party_match else [{"userId": my_user_id, "userName": my_user_name, "rankPoints": my_rank_points}]
 		for election_round in range(4):
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			var final_candidate = await AppwriteMatchmaking.find_best_waiting_room(my_user_id, my_rank_points, rank_diff, my_user_name, mm_active_room_id, mode_id, party_size, require_2v2_pair, party_user_ids)
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			if final_candidate.is_empty() or str(final_candidate.get("roomId", "")) == mm_active_room_id:
 				break
 			var final_joined = await AppwriteMatchmaking.join_party_to_room(final_candidate, final_party, inst_idx, mode_id in ["2v2", "brawl_weekly"])
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			if final_joined.is_empty():
 				await get_tree().create_timer(0.35).timeout
 				continue
@@ -13733,6 +12486,8 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 				if is_party_match and NetworkClient:
 					NetworkClient.redirect_custom_room_match(_party_match_code, mm_active_room_id)
 				await AppwriteMatchmaking.retire_merged_room(previous_final_room_id)
+				if not _is_current_matchmaking(timer_lbl):
+					return
 			break
 
 	if not mm_is_host:
@@ -13741,7 +12496,11 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		# các trạng thái khác nhau.
 		var room_started := false
 		for _started_poll in range(240):
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			var started_state = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
+			if not _is_current_matchmaking(timer_lbl):
+				return
 			if not started_state.is_empty():
 				mm_current_room = started_state
 			if str(mm_current_room.get("status", "")) == "STARTED":
@@ -13754,10 +12513,14 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 				break
 			await get_tree().create_timer(0.5).timeout
 		if not room_started and not mm_is_host:
+			if _is_current_matchmaking(timer_lbl):
+				_show_matchmaking_error(status_lbl, "Mất kết nối với chủ phòng!")
 			return
 
 	if mm_is_host:
 		var fresh = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
+		if not _is_current_matchmaking(timer_lbl):
+			return
 		if not fresh.is_empty():
 			mm_current_room = fresh
 
@@ -13874,26 +12637,21 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		mm_current_room["slots"] = final_slots
 		mm_current_room["status"] = "STARTED"
 		await AppwriteMatchmaking.update_room_state(mm_current_room)
+		if not _is_current_matchmaking(timer_lbl):
+			return
 
 	# Đảm bảo cả chủ phòng và khách đều có bản room state mới nhất với 4 ghế và phe cố định
 	var fresh_final = await AppwriteMatchmaking.poll_room_state(mm_active_room_id)
+	if not _is_current_matchmaking(timer_lbl):
+		return
 	if not fresh_final.is_empty():
 		mm_current_room = fresh_final
 
-	if mm_is_cancelled or not is_instance_valid(status_lbl) or not is_instance_valid(timer_lbl):
-		return
-
 	is_matchmaking_active = false
+	_matchmaking_badge.hide()
 	if NetworkClient and NetworkClient.has_method("send_matchmaking_stop"):
 		NetworkClient.send_matchmaking_stop()
-	if is_instance_valid(status_lbl):
-		status_lbl.text = "⚔️ ĐÃ TÌM THẤY TRẬN ĐẤU! Bắt đầu vào trận..."
-		status_lbl.add_theme_color_override("font_color", Color(0.3, 0.95, 0.45, 1.0))
-	if is_instance_valid(timer_lbl):
-		timer_lbl.text = "⚔️ SẴN SÀNG VÀO TRẬN!"
-		timer_lbl.add_theme_color_override("font_color", Color(0.3, 0.95, 0.45, 1.0))
 	AudioManager.play_victory()
-	_update_matchmaking_slots_visual(mm_current_room, my_user_id, slot_nodes)
 
 	# Cập nhật ghế chính xác và tiêu đề cửa sổ debug trước khi vào chọn tướng
 	_sync_my_seat_from_room(mm_current_room, my_user_id, my_user_name)
@@ -13903,14 +12661,10 @@ func _run_2v2_matchmaking_loop(status_lbl: Label, timer_lbl: Label, slot_nodes: 
 		AppwriteMatchmaking.current_room = mm_current_room
 		AppwriteMatchmaking.is_host = mm_is_host
 
-	await get_tree().create_timer(1.2).timeout
-	if mm_is_cancelled:
-		return
 	_party_match_code = ""
 	_party_members_snapshot = []
 	_party_is_host = false
 	_party_host_uid = ""
-	_hide_modal()
 	get_tree().change_scene_to_file("res://scenes/hero_select.tscn")
 
 func _build_national_war_content() -> Control:

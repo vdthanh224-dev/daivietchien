@@ -7,14 +7,13 @@ const COLOR_WHITE_BASE = Color(0.075, 0.18, 0.14, 0.96) # Jade lacquer base
 const COLOR_WHITE_HOVER = Color(0.16, 0.30, 0.21, 0.98)
 const COLOR_WHITE_PRESSED = Color(0.04, 0.12, 0.09, 0.98)
 
-const COLOR_GOLD_PRIMARY = Color(0.92, 0.75, 0.26, 1.0)
-const COLOR_GOLD_ACCENT = Color(1.0, 0.88, 0.38, 1.0)
+const COLOR_GOLD_PRIMARY = Color("#c5a36c")
+const COLOR_GOLD_ACCENT = Color("#f0d39e")
 const COLOR_GOLD_BORDER = Color(0.85, 0.68, 0.22, 0.85)
 const COLOR_GOLD_DARK = Color(0.60, 0.44, 0.10, 1.0)
 
 const COLOR_TEXT_DARK = Color(0.98, 0.95, 0.88, 1.0) # Crisp golden-white text
 const COLOR_TEXT_MUTED = Color(0.78, 0.74, 0.66, 1.0)
-const COLOR_TEXT_GOLD = Color(0.96, 0.82, 0.32, 1.0)
 
 const COLOR_SHADOW = Color(0.0, 0.0, 0.0, 0.45)
 const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
@@ -22,7 +21,6 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 # Background & VFX
 @onready var background_img: TextureRect = $BackgroundLayer/BackgroundImage
 @onready var embers_particles: CPUParticles2D = $BackgroundLayer/EmbersParticles
-@onready var crest_icon: TextureRect = $CenterAuthCard/FormScroll/VBox/DrumHeader/DrumEmblem
 
 # Top Bar Utilities
 @onready var ping_label: Label = $TopBarUtilities/LeftGroup/PingBadge/Label
@@ -34,17 +32,16 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 # Center Auth Card & Mobile Input
 @onready var title_brand_center: VBoxContainer = $TitleBrandCenter
 @onready var center_auth_card: PanelContainer = $CenterAuthCard
-@onready var drum_header: VBoxContainer = $CenterAuthCard/FormScroll/VBox/DrumHeader
 @onready var tab_track: PanelContainer = $CenterAuthCard/FormScroll/VBox/TabTrack
-@onready var tab_highlight: Panel = $CenterAuthCard/FormScroll/VBox/TabTrack/TabHighlight
 @onready var tab_login_btn: Button = $CenterAuthCard/FormScroll/VBox/TabTrack/TabBar/TabLoginBtn
 @onready var tab_register_btn: Button = $CenterAuthCard/FormScroll/VBox/TabTrack/TabBar/TabRegisterBtn
-@onready var name_group: VBoxContainer = $CenterAuthCard/FormScroll/VBox/Form/NameGroup
+@onready var name_group: BoxContainer = $CenterAuthCard/FormScroll/VBox/Form/NameGroup
+@onready var email_group: BoxContainer = $CenterAuthCard/FormScroll/VBox/Form/EmailGroup
+@onready var pass_group: BoxContainer = $CenterAuthCard/FormScroll/VBox/Form/PassGroup
 @onready var name_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/NameGroup/Box/HBox/NameInput
 @onready var email_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/EmailGroup/Box/HBox/EmailInput
 @onready var pass_input: LineEdit = $CenterAuthCard/FormScroll/VBox/Form/PassGroup/Box/HBox/PassInput
 @onready var toggle_pass_btn: Button = $CenterAuthCard/FormScroll/VBox/Form/PassGroup/Box/HBox/TogglePassBtn
-@onready var options_hbox: HBoxContainer = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox
 @onready var remember_check: CheckBox = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox/RememberCheck
 @onready var forgot_pass_btn: Button = $CenterAuthCard/FormScroll/VBox/Form/OptionsHBox/ForgotPassBtn
 @onready var status_lbl: Label = $CenterAuthCard/FormScroll/VBox/StatusLabel
@@ -81,7 +78,6 @@ const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.75)
 var is_register_mode: bool = false
 var is_password_visible: bool = false
 var active_tester_index: int = 1
-var tab_tween: Tween = null
 var is_keyboard_mode: bool = false
 @onready var login_scroll: ScrollContainer = $CenterAuthCard/FormScroll
 @onready var recovery_scroll: ScrollContainer = $ModalsLayer/ForgotPassModal/FormScroll
@@ -89,6 +85,8 @@ var _keyboard_inset := 0.0
 var _unobstructed_window_height := 0.0
 var _keyboard_poll := 0.0
 var _layout_pending := false
+var _auth_original_canvas := Vector2i.ZERO
+var _auth_form_stack: VBoxContainer
 
 func _ready() -> void:
 	# 1. Ẩn tất cả modals lúc ban đầu
@@ -96,12 +94,23 @@ func _ready() -> void:
 
 	# 2. Áp dụng phong cách Imperial Dark Lacquer & Royal Gold chuẩn home.gd
 	_apply_royal_home_styling()
+	_auth_form_stack = VBoxContainer.new()
+	_auth_form_stack.add_theme_constant_override("separation", 8)
+	center_auth_card.add_child(_auth_form_stack)
+	login_scroll.reparent(_auth_form_stack)
+	login_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	tab_track.reparent(_auth_form_stack)
+	_auth_form_stack.move_child(tab_track, 0)
+	status_lbl.reparent(_auth_form_stack)
+	submit_btn.reparent(_auth_form_stack)
+	tab_login_btn.button_pressed = true
+	_auth_original_canvas = get_window().content_scale_size
 
 	# 3. Kết nối nút thao tác chính
 	submit_btn.pressed.connect(_on_submit_pressed)
 	toggle_pass_btn.pressed.connect(_on_toggle_password)
-	tab_login_btn.pressed.connect(func(): set_register_mode(false))
-	tab_register_btn.pressed.connect(func(): set_register_mode(true))
+	tab_login_btn.pressed.connect(func(): set_register_mode(false, not UIScaleManager.is_mobile_mode()))
+	tab_register_btn.pressed.connect(func(): set_register_mode(true, not UIScaleManager.is_mobile_mode()))
 	notice_btn.pressed.connect(_open_notice_modal)
 	support_btn.pressed.connect(_on_support_pressed)
 	user_account_btn.pressed.connect(func():
@@ -158,7 +167,6 @@ func _ready() -> void:
 
 	# 5. Hiệu ứng động học sống động
 	_setup_background_motion()
-	_setup_crest_motion()
 	_setup_hover_effects()
 
 	# 6. Lắng nghe AuthManager & NetworkClient Ping
@@ -196,9 +204,7 @@ func _ready() -> void:
 		_set_status("✨ Chào mừng Tướng Quân %s trở lại!" % AuthManager.current_user_name, Color("#10B981"))
 	else:
 		user_account_btn.text = "⚡ Đăng Nhập ▾"
-		_set_status("Nhập tài khoản chiến tướng để tiến vào sa trường", Color("#E2CE98"))
-
-	call_deferred("_init_tab_highlight")
+		_set_status("", COLOR_TEXT_MUTED)
 
 	# 8. Cấu hình bàn phím ảo & cơ chế tự động dịch chuyển chống che ô nhập trên Mobile
 	_setup_mobile_keyboard_handling()
@@ -207,9 +213,10 @@ func _ready() -> void:
 	if is_instance_valid(UIScaleManager):
 		UIScaleManager.apply_to_scene(self)
 	login_scroll.get_child(0).minimum_size_changed.connect(_queue_auth_card_layout)
+	_auth_form_stack.minimum_size_changed.connect(_queue_auth_card_layout)
 	recovery_scroll.get_child(0).minimum_size_changed.connect(_queue_auth_card_layout)
 	forgot_pass_modal.visibility_changed.connect(_queue_auth_card_layout)
-	get_viewport().size_changed.connect(_queue_auth_card_layout)
+	get_window().size_changed.connect(_queue_auth_card_layout)
 	_queue_auth_card_layout()
 
 	# 10. Phát nhạc nền
@@ -248,22 +255,7 @@ func _ready() -> void:
 # --- ANIMATION & LIVING MOTION ---
 
 func _setup_background_motion() -> void:
-	if not background_img:
-		return
-	background_img.pivot_offset = Vector2(640, 360)
-	var tw = create_tween().set_loops()
-	tw.tween_property(background_img, "scale", Vector2(1.035, 1.035), 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(background_img, "position", Vector2(-6, -6), 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(background_img, "scale", Vector2(1.0, 1.0), 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(background_img, "position", Vector2(0, 0), 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-
-func _setup_crest_motion() -> void:
-	if not crest_icon:
-		return
-	crest_icon.pivot_offset = crest_icon.custom_minimum_size * 0.5
-	var tw = create_tween().set_loops()
-	tw.tween_property(crest_icon, "scale", Vector2(1.05, 1.05), 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(crest_icon, "scale", Vector2(1.0, 1.0), 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if embers_particles: embers_particles.emitting = false
 
 func _setup_hover_effects() -> void:
 	_setup_micro_hover(notice_btn)
@@ -468,36 +460,21 @@ func _on_support_pressed() -> void:
 
 # --- AUTH LOGIC & FORM ---
 
-func set_register_mode(register: bool) -> void:
-	if is_register_mode == register and tab_highlight.size.x > 10:
+func set_register_mode(register: bool, focus_field: bool = true) -> void:
+	if is_register_mode == register:
 		return
 	is_register_mode = register
-	crest_icon.get_parent().visible = not register
-	_update_tab_highlight_position(register, true)
-
-	if is_register_mode:
-		submit_btn.text = "✨ TẠO TÀI KHOẢN MỚI"
-		tab_register_btn.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-		tab_login_btn.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-
-		name_group.visible = true
-		name_group.modulate.a = 0.0
-		if is_instance_valid(forgot_pass_btn):
-			forgot_pass_btn.visible = false
-		var tw = create_tween()
-		tw.tween_property(name_group, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		name_input.grab_focus()
-	else:
-		submit_btn.text = "⚔️ XÁC NHẬN VÀO TRẬN"
-		tab_login_btn.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-		tab_register_btn.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-		if is_instance_valid(forgot_pass_btn):
-			forgot_pass_btn.visible = true
-
-		var tw = create_tween()
-		tw.tween_property(name_group, "modulate:a", 0.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func(): name_group.visible = is_register_mode)
-		email_input.grab_focus()
+	var active_tab := tab_register_btn if register else tab_login_btn
+	active_tab.button_pressed = true
+	submit_btn.text = "TẠO TÀI KHOẢN  →" if register else "ĐĂNG NHẬP  →"
+	name_group.visible = register
+	forgot_pass_btn.visible = not register
+	pass_input.placeholder_text = "Từ 8 ký tự" if register else ""
+	login_scroll.scroll_vertical = 0
+	if not submit_btn.disabled:
+		_set_status("", COLOR_TEXT_MUTED)
+	if focus_field:
+		(name_input if register else email_input).grab_focus()
 
 	if AudioManager:
 		AudioManager.play_sfx("sfx_card_select", -5.0)
@@ -510,64 +487,99 @@ func _queue_auth_card_layout() -> void:
 
 func _update_auth_card_layout() -> void:
 	_layout_pending = false
-	if not is_node_ready():
-		return
-	var viewport_height := get_viewport_rect().size.y
-	var bottom := maxf(1.0, viewport_height - _keyboard_inset)
-	var compact := is_keyboard_mode
-	drum_header.visible = not compact and not is_register_mode
-	title_brand_center.visible = not compact
-	var top := 6.0 if compact else title_brand_center.get_rect().end.y + 12.0
-	_fit_form(center_auth_card, login_scroll, top, bottom - (6.0 if compact else 40.0))
+	if not is_inside_tree() or not is_node_ready(): return
+	var window_size := get_window().size
+	if window_size.x < 320 or window_size.y < 180: window_size = Vector2i(get_viewport_rect().size)
+	var canvas_height := clampi(window_size.y, 360, 720)
+	var target := Vector2i(roundi(float(window_size.x) * canvas_height / maxf(1, window_size.y)), canvas_height)
+	if get_window().content_scale_size != target: get_window().content_scale_size = target
+	var view := get_viewport_rect().size
+	var bottom := maxf(1.0, view.y - _keyboard_inset)
+	var compact := view.y < 540 or is_keyboard_mode
+	$TopBarUtilities/LeftGroup/PingBadge.visible = not compact
+	$TopBarUtilities/LeftGroup/VersionBadge.visible = not compact
+	$TopHeaderBar.visible = not is_keyboard_mode
+	$TopBarUtilities.visible = not is_keyboard_mode
+	$FooterDisclaimer.visible = not is_keyboard_mode
+	tab_track.visible = not is_keyboard_mode
+	tab_track.custom_minimum_size.y = 36 if compact else 40
+	submit_btn.custom_minimum_size.y = 46 if compact else 48
+	$TopHeaderBar.custom_minimum_size.y = 46 if compact else 58
+	$TopHeaderBar.offset_bottom = $TopHeaderBar.custom_minimum_size.y
+	$TopBarUtilities.offset_top = 6 if compact else 14
+	$TopBarUtilities.offset_bottom = 40 if compact else 50
+	$FooterDisclaimer.offset_top = -23 if compact else -34
+	$FooterDisclaimer.offset_bottom = -3 if compact else -14
+	if compact:
+		$FooterDisclaimer/NoticeText.text = "Thử nghiệm nội bộ · Phi thương mại"
+	else:
+		$FooterDisclaimer/NoticeText.text = "Chơi điều độ · Thử nghiệm nội bộ / Phi thương mại"
+	var margin := 16.0 if view.x < 1000 else 40.0
+	var width := minf(view.x - margin * 2.0, 1240.0)
+	var left := (view.x - width) * 0.5
+	var card_width := minf(width, clampf(width * 0.46, 320, 454))
+	if is_keyboard_mode: card_width = minf(454, width)
+	center_auth_card.set_anchors_preset(PRESET_TOP_LEFT)
+	center_auth_card.custom_minimum_size = Vector2(card_width, 0)
+	center_auth_card.position.x = left + width - card_width if not is_keyboard_mode else (view.x - card_width) * 0.5
+	center_auth_card.size.x = card_width
+	title_brand_center.visible = not is_keyboard_mode
+	title_brand_center.set_anchors_preset(PRESET_TOP_LEFT)
+	title_brand_center.position = Vector2(left, view.y * 0.38 if not compact else view.y * 0.32)
+	title_brand_center.size = Vector2(maxf(200, width - card_width - 36), 160)
+	var logo := $TitleBrandCenter/LogoText
+	logo.text = "ĐẠI VIỆT\nCHIẾN"
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	logo.add_theme_constant_override("outline_size", 1)
+	logo.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	_apply_node_font(logo, 32 if compact else 52)
+	var subtitle := $TitleBrandCenter/Subtitle
+	subtitle.text = "Game thẻ bài chiến thuật lịch sử"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_apply_node_font(subtitle, 13 if compact else 17)
+	$TitleBrandCenter/Divider.visible = false
+	var card_style := center_auth_card.get_theme_stylebox("panel") as StyleBoxFlat
+	card_style.content_margin_top = 8 if compact else 20
+	card_style.content_margin_bottom = 8 if compact else 20
+	card_style.content_margin_left = 16 if compact else 26
+	card_style.content_margin_right = card_style.content_margin_left
+	for group in [name_group, email_group, pass_group]:
+		group.vertical = not compact
+		group.add_theme_constant_override("separation", 8 if compact else 4)
+		var label := group.get_node("Label") as Label
+		label.custom_minimum_size.x = _scale_font(78) if compact else 0
+		var box := group.get_node("Box") as PanelContainer
+		box.custom_minimum_size.y = 42 if compact else 46
+		box.get_node("HBox/Icon").visible = not compact
+	_auth_form_stack.add_theme_constant_override("separation", 4 if compact else 12)
+	var form: VBoxContainer = login_scroll.get_node("VBox/Form")
+	form.add_theme_constant_override("separation", 3 if compact else 10)
+	login_scroll.get_node("VBox").add_theme_constant_override("separation", 6 if compact else 8)
+	var natural := floorf(center_auth_card.get_combined_minimum_size().y + form.get_parent().get_combined_minimum_size().y)
+	var top := 48.0 if compact else 64.0
+	if is_keyboard_mode:
+		top = 6.0
+	var limit := maxf(1.0, bottom - top - (8.0 if is_keyboard_mode else 25.0))
+	var height := minf(natural, limit)
+	center_auth_card.position.y = top + (limit - height) * 0.5
+	center_auth_card.size.y = height
 	if forgot_pass_modal.visible:
 		_fit_form(forgot_pass_modal, recovery_scroll, 6.0, bottom - 6.0)
 	var field := get_viewport().gui_get_focus_owner() as LineEdit
-	if compact and is_instance_valid(field) and field.is_visible_in_tree():
+	if is_keyboard_mode and is_instance_valid(field) and field.is_visible_in_tree():
 		var active_scroll := recovery_scroll if recovery_scroll.is_ancestor_of(field) else login_scroll
-		if active_scroll.is_ancestor_of(field):
-			active_scroll.ensure_control_visible.call_deferred(field)
+		if active_scroll.is_ancestor_of(field): active_scroll.ensure_control_visible.call_deferred(field)
 
 func _fit_form(panel: PanelContainer, scroll: ScrollContainer, top: float, bottom: float) -> void:
 	var content := scroll.get_child(0) as Control
 	var natural := content.get_combined_minimum_size().y + panel.get_theme_stylebox("panel").get_minimum_size().y
 	var height := minf(natural, maxf(1.0, bottom - top))
-	var start := top + (bottom - top - height) * 0.5 - get_viewport_rect().size.y * 0.5
+	panel.custom_minimum_size.x = minf(480, size.x - 24)
+	panel.offset_left = -panel.custom_minimum_size.x * 0.5
+	panel.offset_right = panel.custom_minimum_size.x * 0.5
+	var start := top + (bottom - top - height) * 0.5 - size.y * 0.5
 	panel.offset_top = start
 	panel.offset_bottom = start + height
-
-func _init_tab_highlight() -> void:
-	await get_tree().process_frame
-	tab_login_btn.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
-	tab_register_btn.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
-	_update_tab_highlight_position(false, false)
-
-func _update_tab_highlight_position(is_reg: bool, animate: bool = true) -> void:
-	if not tab_highlight or not tab_track:
-		return
-
-	var target_btn: Button = tab_register_btn if is_reg else tab_login_btn
-	if not target_btn:
-		return
-
-	var target_x = target_btn.position.x
-	var target_w = target_btn.size.x
-	if target_w <= 1.0:
-		target_w = (tab_track.size.x - 8.0) * 0.5
-		target_x = target_w if is_reg else 4.0
-
-	tab_highlight.size.y = max(30.0, tab_track.size.y - 6.0)
-	tab_highlight.position.y = (tab_track.size.y - tab_highlight.size.y) * 0.5
-
-	if tab_tween and tab_tween.is_valid():
-		tab_tween.kill()
-
-	if animate:
-		tab_tween = create_tween().set_parallel(true)
-		tab_tween.tween_property(tab_highlight, "position:x", target_x, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tab_tween.tween_property(tab_highlight, "size:x", target_w, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		tab_highlight.position.x = target_x
-		tab_highlight.size.x = target_w
 
 func _on_toggle_password() -> void:
 	is_password_visible = not is_password_visible
@@ -587,11 +599,11 @@ func _on_submit_pressed() -> void:
 	if is_register_mode:
 		var n = name_input.text.strip_edges()
 		if n.is_empty():
-			_set_status("⚠️ Vui lòng nhập danh xưng chiến tướng!", Color("#F59E0B"))
+			_set_status("Vui lòng nhập tên hiển thị.", Color("#F59E0B"))
 			name_input.grab_focus()
 			return
 		if n.length() < 2:
-			_set_status("⚠️ Danh xưng phải có tối thiểu 2 ký tự!", Color("#F59E0B"))
+			_set_status("Tên hiển thị cần ít nhất 2 ký tự.", Color("#F59E0B"))
 			name_input.grab_focus()
 			return
 		if email.is_empty():
@@ -603,7 +615,7 @@ func _on_submit_pressed() -> void:
 			email_input.grab_focus()
 			return
 		if password.length() < 8:
-			_set_status("⚠️ Mật thư phải có tối thiểu 8 ký tự!", Color("#F59E0B"))
+			_set_status("Mật khẩu cần ít nhất 8 ký tự.", Color("#F59E0B"))
 			pass_input.grab_focus()
 			return
 		_set_status("⏳ Đang lập danh xưng chiến tướng...", Color("#FFD700"))
@@ -616,7 +628,7 @@ func _on_submit_pressed() -> void:
 			email_input.grab_focus()
 			return
 		if password.is_empty():
-			_set_status("⚠️ Vui lòng nhập mật thư!", Color("#F59E0B"))
+			_set_status("Vui lòng nhập mật khẩu.", Color("#F59E0B"))
 			pass_input.grab_focus()
 			return
 		_set_status("⏳ Đang xác thực thông tin chiến tướng...", Color("#FFD700"))
@@ -628,6 +640,8 @@ func _on_submit_pressed() -> void:
 		AudioManager.play_sfx("sfx_parry", -2.0)
 
 func _on_quick_login(num: int) -> void:
+	if submit_btn.disabled:
+		return
 	active_tester_index = num
 	dev_tester_btn.text = "🛠️ TESTER: Tướng %d ▾" % num
 	user_account_btn.text = "👤 Tester %d ▾" % num
@@ -641,8 +655,8 @@ func _on_quick_login(num: int) -> void:
 	if AudioManager:
 		AudioManager.play_sfx("sfx_parry", -2.0)
 
-func _on_login_succeeded(user_data: Dictionary) -> void:
-	submit_btn.disabled = false
+func _on_login_succeeded(_user_data: Dictionary) -> void:
+	submit_btn.disabled = true
 	if is_instance_valid(remember_check):
 		if remember_check.button_pressed:
 			AuthManager.save_remembered_credentials(email_input.text.strip_edges(), pass_input.text, true)
@@ -695,6 +709,7 @@ func _on_login_failed(err_msg: String) -> void:
 func _set_status(msg: String, col: Color) -> void:
 	if status_lbl:
 		status_lbl.text = msg
+		status_lbl.visible = not msg.is_empty()
 		status_lbl.add_theme_color_override("font_color", col)
 
 # Backward-compatible helper aliases
@@ -714,7 +729,7 @@ func _update_ping_display(ping_ms: int) -> void:
 		ping_label.text = "🟡 Đang kết nối..."
 		ping_label.add_theme_color_override("font_color", Color("#FBBF24"))
 	else:
-		ping_label.text = "🔴 Mất mạng"
+		ping_label.text = "🔴 Chưa kết nối"
 		ping_label.add_theme_color_override("font_color", Color("#EF4444"))
 
 # --- FONT SCALING HELPERS (135% MOBILE DEFAULT) ---
@@ -910,17 +925,17 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	if not btn: return
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.17, 0.36, 0.24, 0.98)
+	normal.bg_color = Color("#943b2d")
 	normal.border_width_left = 2
 	normal.border_width_top = 2
 	normal.border_width_right = 2
 	normal.border_width_bottom = 2
-	normal.border_color = Color(1.0, 0.86, 0.35, 1.0)
+	normal.border_color = Color("#c5a36c")
 	normal.corner_radius_top_left = 12
 	normal.corner_radius_top_right = 12
 	normal.corner_radius_bottom_right = 12
 	normal.corner_radius_bottom_left = 12
-	normal.shadow_color = Color(0.12, 0.27, 0.14, 0.4)
+	normal.shadow_color = Color(0, 0, 0, 0.2)
 	normal.shadow_size = 14
 	normal.shadow_offset = Vector2(0, 5)
 	normal.content_margin_left = 16
@@ -929,13 +944,13 @@ func _style_bronze_drum_cta(btn: Button) -> void:
 	normal.content_margin_bottom = 8
 
 	var hover = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.25, 0.46, 0.30, 1.0)
+	hover.bg_color = Color("#ad4d38")
 	hover.border_color = Color(1.0, 0.95, 0.55, 1.0)
 	hover.shadow_size = 20
 	hover.shadow_offset = Vector2(0, 6)
 
 	var pressed = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.10, 0.25, 0.17, 1.0)
+	pressed.bg_color = Color("#6a2c26")
 	pressed.shadow_size = 4
 	pressed.shadow_offset = Vector2(0, 2)
 
@@ -1017,20 +1032,20 @@ func _setup_form_input_styling(group: Control, line_edit: LineEdit) -> void:
 	if not group: return
 	var lbl = group.get_node_or_null("Label") as Label
 	if lbl:
-		lbl.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
-		_apply_node_font(lbl, 11)
+		lbl.add_theme_color_override("font_color", COLOR_GOLD_ACCENT)
+		_apply_node_font(lbl, 13)
 		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		lbl.add_theme_constant_override("shadow_offset_y", 1)
 
 	var box = group.get_node_or_null("Box") as PanelContainer
 	if box:
 		var normal_box = StyleBoxFlat.new()
-		normal_box.bg_color = Color(0.035, 0.105, 0.08, 0.96)
+		normal_box.bg_color = Color("#0c1c22")
 		normal_box.border_width_left = 1
 		normal_box.border_width_top = 1
 		normal_box.border_width_right = 1
 		normal_box.border_width_bottom = 1
-		normal_box.border_color = Color(0.70, 0.55, 0.22, 0.7)
+		normal_box.border_color = Color("#71807c")
 		normal_box.corner_radius_top_left = 8
 		normal_box.corner_radius_top_right = 8
 		normal_box.corner_radius_bottom_right = 8
@@ -1056,12 +1071,12 @@ func _setup_form_input_styling(group: Control, line_edit: LineEdit) -> void:
 
 	if line_edit:
 		line_edit.add_theme_color_override("font_color", COLOR_TEXT_DARK)
-		line_edit.add_theme_color_override("font_placeholder_color", Color(0.55, 0.50, 0.42, 0.8))
-		_apply_node_font(line_edit, 13)
+		line_edit.add_theme_color_override("font_placeholder_color", Color("#adb5b1"))
+		_apply_node_font(line_edit, 16)
 
 func _apply_royal_home_styling() -> void:
 	# 1. Background image & Dark Overlay
-	var home_bg_tex = load("res://assets/ui/estate_landscape.svg")
+	var home_bg_tex = load("res://assets/ui/son_ha_background.webp")
 	if home_bg_tex != null and background_img:
 		background_img.texture = home_bg_tex
 		background_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -1084,10 +1099,10 @@ func _apply_royal_home_styling() -> void:
 		top_header = Panel.new()
 		top_header.name = "TopHeaderBar"
 		top_header.set_anchors_preset(PRESET_TOP_WIDE)
-		top_header.custom_minimum_size = Vector2(1280, 64)
-		top_header.offset_bottom = 64
+		top_header.custom_minimum_size = Vector2(0, 58)
+		top_header.offset_bottom = 58
 		var hs = StyleBoxFlat.new()
-		hs.bg_color = Color(0.035, 0.12, 0.085, 0.92)
+		hs.bg_color = Color("#0c1c22c9")
 		hs.border_width_bottom = 1
 		hs.border_color = Color(0.20, 0.30, 0.50, 0.40)
 		top_header.add_theme_stylebox_override("panel", hs)
@@ -1146,7 +1161,7 @@ func _apply_royal_home_styling() -> void:
 	var logo_text = get_node_or_null("TitleBrandCenter/LogoText") as Label
 	if logo_text:
 		logo_text.text = "ĐẠI VIỆT CHIẾN"
-		logo_text.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28, 1.0))
+		logo_text.add_theme_color_override("font_color", Color("#efdfba"))
 		logo_text.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 		logo_text.add_theme_color_override("font_outline_color", Color(0.28, 0.14, 0.03, 1.0))
 		logo_text.add_theme_constant_override("outline_size", 6)
@@ -1156,25 +1171,25 @@ func _apply_royal_home_styling() -> void:
 	var sub_text = get_node_or_null("TitleBrandCenter/Subtitle") as Label
 	if sub_text:
 		sub_text.add_theme_color_override("font_color", Color(0.92, 0.82, 0.60, 1.0))
-		sub_text.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+		sub_text.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.45))
 		_apply_node_font(sub_text, 11)
 
 	# 5. Center Auth Card Styling (Imperial Dark Lacquer with Golden Royal Border)
 	if center_auth_card:
 		center_auth_card.custom_minimum_size = Vector2(460, 0)
 		var card_s = StyleBoxFlat.new()
-		card_s.bg_color = Color(0.055, 0.15, 0.115, 0.97)
-		card_s.border_width_left = 2
-		card_s.border_width_top = 2
-		card_s.border_width_right = 2
-		card_s.border_width_bottom = 2
-		card_s.border_color = COLOR_GOLD_PRIMARY
+		card_s.bg_color = Color("#10262bef")
+		card_s.border_width_left = 1
+		card_s.border_width_top = 1
+		card_s.border_width_right = 1
+		card_s.border_width_bottom = 1
+		card_s.border_color = Color("#b29b6b99")
 		card_s.corner_radius_top_left = 16
 		card_s.corner_radius_top_right = 16
 		card_s.corner_radius_bottom_right = 16
 		card_s.corner_radius_bottom_left = 16
-		card_s.shadow_color = Color(0.0, 0.0, 0.0, 0.85)
-		card_s.shadow_size = 32
+		card_s.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+		card_s.shadow_size = 18
 		card_s.shadow_offset = Vector2(0, 10)
 		card_s.content_margin_left = 26
 		card_s.content_margin_right = 26
@@ -1182,93 +1197,35 @@ func _apply_royal_home_styling() -> void:
 		card_s.content_margin_bottom = 20
 		center_auth_card.add_theme_stylebox_override("panel", card_s)
 
-	# 6. Drum Emblem Ring / Frame
-	var drum_hdr = get_node_or_null("CenterAuthCard/FormScroll/VBox/DrumHeader")
-	if drum_hdr and crest_icon:
-		var existing_frame = crest_icon.get_parent()
-		if existing_frame.name != "EmblemFrame":
-			var frame = PanelContainer.new()
-			frame.name = "EmblemFrame"
-			frame.custom_minimum_size = Vector2(56, 56)
-			frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			var fs = StyleBoxFlat.new()
-			fs.bg_color = Color(0.12, 0.25, 0.18, 0.95)
-			fs.border_width_left = 2
-			fs.border_width_top = 2
-			fs.border_width_right = 2
-			fs.border_width_bottom = 2
-			fs.border_color = Color(1.0, 0.85, 0.35, 1.0)
-			fs.corner_radius_top_left = 44
-			fs.corner_radius_top_right = 44
-			fs.corner_radius_bottom_right = 44
-			fs.corner_radius_bottom_left = 44
-			fs.shadow_color = Color(0.92, 0.75, 0.26, 0.35)
-			fs.shadow_size = 12
-			frame.add_theme_stylebox_override("panel", fs)
-
-			var old_idx = crest_icon.get_index()
-			drum_hdr.remove_child(crest_icon)
-			frame.add_child(crest_icon)
-			crest_icon.custom_minimum_size = Vector2(48, 48)
-			drum_hdr.add_child(frame)
-			drum_hdr.move_child(frame, old_idx)
-
-		if not drum_hdr.has_node("CardTitle"):
-			var c_title = Label.new()
-			c_title.name = "CardTitle"
-			c_title.text = "CHIẾN ĐÌNH KHỞI SỰ"
-			c_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_apply_node_font(c_title, 16)
-			c_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38, 1.0))
-			c_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-			drum_hdr.add_child(c_title)
-
-	# 7. Tab Track & Highlight
-	if tab_track:
-		var ts = StyleBoxFlat.new()
-		ts.bg_color = Color(0.035, 0.12, 0.085, 0.95)
-		ts.border_width_left = 1
-		ts.border_width_top = 1
-		ts.border_width_right = 1
-		ts.border_width_bottom = 1
-		ts.border_color = Color(0.45, 0.35, 0.20, 0.6)
-		ts.corner_radius_top_left = 10
-		ts.corner_radius_top_right = 10
-		ts.corner_radius_bottom_right = 10
-		ts.corner_radius_bottom_left = 10
-		ts.content_margin_left = 4
-		ts.content_margin_right = 4
-		ts.content_margin_top = 3
-		ts.content_margin_bottom = 3
-		tab_track.add_theme_stylebox_override("panel", ts)
-
-	if tab_highlight:
-		var ths = StyleBoxFlat.new()
-		ths.bg_color = Color(0.68, 0.12, 0.08, 0.96)
-		ths.border_width_left = 1
-		ths.border_width_top = 1
-		ths.border_width_right = 1
-		ths.border_width_bottom = 1
-		ths.border_color = Color(1.0, 0.85, 0.35, 1.0)
-		ths.corner_radius_top_left = 8
-		ths.corner_radius_top_right = 8
-		ths.corner_radius_bottom_right = 8
-		ths.corner_radius_bottom_left = 8
-		ths.shadow_color = Color(0.68, 0.10, 0.05, 0.5)
-		ths.shadow_size = 6
-		tab_highlight.add_theme_stylebox_override("panel", ths)
-
-	if tab_login_btn:
-		tab_login_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_apply_node_font(tab_login_btn, 12)
-	if tab_register_btn:
-		tab_register_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_apply_node_font(tab_register_btn, 12)
+	# 6. Account mode tabs
+	var tab_active := StyleBoxFlat.new()
+	tab_active.bg_color = Color("#284449")
+	tab_active.border_color = COLOR_GOLD_PRIMARY
+	tab_active.border_width_bottom = 2
+	tab_active.set_corner_radius_all(8)
+	var tab_hover := tab_active.duplicate() as StyleBoxFlat
+	tab_hover.bg_color = Color("#20383e")
+	tab_hover.border_width_bottom = 0
+	var tab_focus := StyleBoxFlat.new()
+	tab_focus.bg_color = Color.TRANSPARENT
+	tab_focus.border_color = COLOR_GOLD_ACCENT
+	tab_focus.set_border_width_all(1)
+	tab_focus.set_corner_radius_all(8)
+	for tab in [tab_login_btn, tab_register_btn]:
+		tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tab.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		tab.add_theme_stylebox_override("hover", tab_hover)
+		tab.add_theme_stylebox_override("pressed", tab_active)
+		tab.add_theme_stylebox_override("hover_pressed", tab_active)
+		tab.add_theme_stylebox_override("focus", tab_focus)
+		tab.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+		tab.add_theme_color_override("font_pressed_color", COLOR_GOLD_ACCENT)
+		_apply_node_font(tab, 14)
 
 	# 8. Form Inputs (Name, Email, Pass)
 	_setup_form_input_styling(name_group, name_input)
-	_setup_form_input_styling(get_node_or_null("CenterAuthCard/FormScroll/VBox/Form/EmailGroup"), email_input)
-	_setup_form_input_styling(get_node_or_null("CenterAuthCard/FormScroll/VBox/Form/PassGroup"), pass_input)
+	_setup_form_input_styling(email_group, email_input)
+	_setup_form_input_styling(pass_group, pass_input)
 
 	if toggle_pass_btn:
 		_style_white_gold_button(toggle_pass_btn, 4, 2, Vector2(0, 1))
@@ -1283,7 +1240,7 @@ func _apply_royal_home_styling() -> void:
 		remember_check.add_theme_stylebox_override("hover_pressed", empty_check)
 		remember_check.add_theme_stylebox_override("focus", empty_check)
 		remember_check.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_apply_node_font(remember_check, 12)
+		_apply_node_font(remember_check, 14)
 		remember_check.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		remember_check.add_theme_color_override("font_pressed_color", COLOR_GOLD_ACCENT)
 		remember_check.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.75, 1.0))
@@ -1296,14 +1253,17 @@ func _apply_royal_home_styling() -> void:
 		forgot_pass_btn.add_theme_stylebox_override("hover", empty_forgot)
 		forgot_pass_btn.add_theme_stylebox_override("focus", empty_forgot)
 		forgot_pass_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_apply_node_font(forgot_pass_btn, 12)
+		_apply_node_font(forgot_pass_btn, 14)
 		forgot_pass_btn.add_theme_color_override("font_color", COLOR_GOLD_PRIMARY)
 		forgot_pass_btn.add_theme_color_override("font_hover_color", COLOR_GOLD_ACCENT)
 
 	# 9. Submit & Quick Guest Buttons
 	if submit_btn:
 		_style_bronze_drum_cta(submit_btn)
-		submit_btn.custom_minimum_size = Vector2(0, 46)
+		submit_btn.custom_minimum_size = Vector2(0, 48)
+		submit_btn.text = "ĐĂNG NHẬP  →"
+		submit_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		_apply_node_font(submit_btn, 18)
 
 
 
@@ -1429,3 +1389,7 @@ func _apply_royal_home_styling() -> void:
 		notice_text.add_theme_color_override("font_color", Color(0.85, 0.78, 0.62, 0.85))
 		notice_text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		_apply_node_font(notice_text, 10)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(get_window()): get_window().content_scale_size = _auth_original_canvas
