@@ -389,13 +389,13 @@ assert.equal(HERO_MAX_HP[7], 4);
   assert.equal(hydrated.activeCard, null);
 }
 
-{
+for (const rank of [10, 13]) {
   const state = freshState();
   const customCard = {
     id: "CUSTOM_DIAMOND_K",
     name: "Trảm Tự Tạo",
     suit: "Diamond",
-    rank: 13,
+    rank,
     category: CARD_CATEGORIES.BASIC,
     subType: CARD_SUBTYPES.ATTACK_NORMAL,
     desc: "Lá kiểm thử ngoài bộ bài chuẩn"
@@ -409,8 +409,8 @@ assert.equal(HERO_MAX_HP[7], 4);
   assert.equal(state.lastDelta.card.desc, customCard.desc);
   assert.equal(state.lastDelta.cardName, customCard.name);
   assert.equal(state.lastDelta.card.suit, "Diamond");
-  // Every client-visible card point is normalized to the 0..9 scale.
-  assert.equal(state.lastDelta.card.rank, 9);
+  // Legacy face ranks remain compatible; current card points use 0..10.
+  assert.equal(state.lastDelta.card.rank, rank === 10 ? 10 : 9);
 }
 
 function assertTeammateTargetAllowed(subType, name) {
@@ -2040,6 +2040,10 @@ for (const [subType, name] of [
   assert.equal(state.activeCard.targetSeat, 2);
   assert.equal(state.players[3].hp, 4, "Mục tiêu ban đầu không bị Trảm nữa");
   handleRespondAction(state, 2, false, null); // Đinh Điền nhận sát thương
+  // Thi Sách (ghế 4) được hỏi Đoản Mệnh trước khi sát thương có hiệu lực; từ chối để đòn chạm Đinh Điền
+  assert.equal(state.phase, "AWAIT_DOAN_MENH");
+  assert.equal(state.waitingTargetSeat, 4);
+  handleRespondAction(state, 4, false, null);
   assert.equal(state.players[1].hp, 3);
 
   // Từ chối Cận Vệ -> không rút bài, mục tiêu ban đầu phải đỡ
@@ -2055,6 +2059,8 @@ for (const [subType, name] of [
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(state.waitingTargetSeat, 3);
   handleRespondAction(state, 3, false, null);
+  assert.equal(state.phase, "AWAIT_DOAN_MENH");
+  handleRespondAction(state, 4, false, null);
   assert.equal(state.players[2].hp, 3);
 
   // Đinh Điền mặc Giáp Tây Sơn kích hoạt Cận Vệ trước Trảm Đen -> rút 2 lá VÀ Giáp Tây Sơn vô hiệu hóa Trảm
@@ -2091,6 +2097,7 @@ for (const [subType, name] of [
     assert.equal(aiState.phase, "AWAIT_SLASH_DEFENSE");
     assert.equal(aiState.waitingTargetSeat, 2, "AI Đinh Điền bảo vệ đồng đội seat 4 và rút 2 lá");
     handleRespondAction(aiState, 2, false, null);
+    if (aiState.phase === "AWAIT_DOAN_MENH") handleRespondAction(aiState, 4, false, null);
 
     // Đồng đội seat 4 Trảm địch seat 3 -> AI Đinh Điền không phá đòn của đồng đội
     aiState.phase = "PLAY";
@@ -2104,6 +2111,7 @@ for (const [subType, name] of [
     assert.equal(aiState.players[1].hand.length, beforeNoSabotage, "AI Đinh Điền không kích hoạt Cận Vệ để cản đồng đội Trảm địch");
     assert.equal(aiState.waitingTargetSeat, 3);
     handleRespondAction(aiState, 3, false, null);
+    if (aiState.phase === "AWAIT_DOAN_MENH") handleRespondAction(aiState, 4, false, null);
   }
 
   // Trung Tiết (Tỏa Định): Seat 3 bị cận tử -> Đinh Điền tự động rút 3 lá KHÔNG mất Máu và KHÔNG dừng hỏi; nếu nạn nhân sống sót rút thêm 1 lá
@@ -2117,6 +2125,7 @@ for (const [subType, name] of [
   const handBeforeTT = state.players[1].hand.length;
   const ddHp = state.players[1].hp;
   applyDamageToPlayer(state, 3, 1, "Sát thương");
+  if (state.phase === "AWAIT_DOAN_MENH") handleRespondAction(state, 4, false, null);
 
   // Không dừng ở AWAIT_TRUNG_TIET; vào thẳng AWAIT_NEAR_DEATH và Đinh Điền đã tự rút 3 lá
   assert.equal(state.phase, "AWAIT_NEAR_DEATH");

@@ -169,8 +169,11 @@ console.log("Starting Thi Sách Hịch Nghĩa & Starting HP Tests...");
   const caoLo = state.players[0];
   thiSach.hp = 1; // set to 1 HP
 
-  // Cao Lỗ takes 1 damage -> Thi Sách triggers Hịch Nghĩa, drops to 0 HP
-  const res = applyDamageToPlayer(state, caoLo.seat, 1, "đòn Trảm");
+  // Cao Lỗ sắp nhận sát thương -> Đoản Mệnh hỏi Thi Sách trước; từ chối rồi Hịch Nghĩa mới kích hoạt
+  applyDamageToPlayer(state, caoLo.seat, 1, "đòn Trảm");
+  assert.equal(state.phase, "AWAIT_DOAN_MENH", "Đoản Mệnh must prompt before damage takes effect");
+  assert.equal(caoLo.hp, 4, "Damage must not apply before Đoản Mệnh decision");
+  const res = handleRespondAction(state, 2, false, null).damageResult;
   assert.equal(thiSach.hp, 0, "Thi Sách must reach 0 HP");
   assert.equal(state.phase, "AWAIT_HICH_NGHIA_REVIVE", "State phase must remain AWAIT_HICH_NGHIA_REVIVE (not overwritten to PLAY)");
   assert.equal(state.waitingTargetSeat, 2, "Waiting target must be Thi Sách (seat 2)");
