@@ -31,6 +31,7 @@ import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_sto
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
+import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -123,9 +124,42 @@ async function appwriteMatchmakingRequest(path, options = {}) {
   }
 }
 
-const guildKey = typeof Deno !== "undefined" && Deno.env?.get("APPWRITE_GUILD_KEY");
+const guildKey = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_GUILD_KEY") : undefined)
+  ?? (typeof process !== "undefined" ? process.env?.APPWRITE_GUILD_KEY : undefined);
 const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
 const campaignRuntime = guildDb && createCampaignRuntime(guildDb);
+// Durable battle rooms: full authoritative state mirrored (debounced) into the
+// same private Appwrite table campaign/estate use, restored on JOIN/RECONNECT
+// after a Render restart. Without the key, an optional local file fallback
+// (BATTLE_STORE_FILE, dev only - Render disk is ephemeral) or disabled.
+const battleStoreFile = (typeof Deno !== "undefined" ? Deno.env?.get("BATTLE_STORE_FILE") : undefined)
+  ?? (typeof process !== "undefined" ? process.env?.BATTLE_STORE_FILE : undefined);
+const battleStore = createBattleStore({
+  adapter: guildDb ? appwriteBattleAdapter(guildDb) : (battleStoreFile ? fileBattleAdapter(battleStoreFile) : null),
+  leaderId: instanceId,
+  hydrate: hydrateGameState,
+});
+const battleRestores = new Map();
+function scheduleBattleSave(room, roomId = room?.roomId || room?.state?.roomId || room?.draft?.roomId) {
+  if (room && roomId) battleStore.schedule(String(roomId), room);
+}
+async function restoreBattleRoom(roomId) {
+  const existing = rooms.get(roomId);
+  if (existing) return existing;
+  if (!battleStore.enabled) return null;
+  if (!battleRestores.has(roomId)) {
+    battleRestores.set(roomId, battleStore.load(roomId).then((room) => {
+      battleRestores.delete(roomId);
+      if (!room) return null;
+      const raced = rooms.get(roomId);
+      if (raced) return raced;
+      rooms.set(roomId, room);
+      console.log(`[BattleStore] Restored room ${roomId} (${room.state ? room.state.status : "draft"}) after restart`);
+      return room;
+    }).catch((error) => { battleRestores.delete(roomId); console.error("[BattleStore] Restore failed:", error.message); return null; }));
+  }
+  return battleRestores.get(roomId);
+}
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
@@ -303,6 +337,9 @@ function mergeInMemoryMatchRooms(sourceRoomId, targetRoomId) {
     rooms.set(targetRoomId, source);
     rooms.delete(sourceRoomId);
     if (source.draft) source.draft.roomId = targetRoomId;
+    if (source.state) source.state.roomId = targetRoomId;
+    void battleStore.remove(sourceRoomId);
+    scheduleBattleSave(source, targetRoomId);
     return;
   }
   if (source.draft && target.draft) mergeMatchmakingDraftSlots(target.draft, source.draft);
@@ -322,6 +359,8 @@ function mergeInMemoryMatchRooms(sourceRoomId, targetRoomId) {
   }
   target.lastActivity = Date.now();
   rooms.delete(sourceRoomId);
+  void battleStore.remove(sourceRoomId);
+  scheduleBattleSave(target, targetRoomId);
   if (target.draft && !target.draft.isCompleted) broadcastRoom(target, draftMessage(targetRoomId, target.draft));
 }
 
@@ -1105,7 +1144,7 @@ if (typeof Deno !== "undefined" && typeof Deno.addSignalListener === "function" 
           lobbyChatFlushTimer = null;
         }
         try {
-          await Promise.all([flushLobbyChatMessages(), campaignRuntime?.flush()]);
+          await Promise.all([flushLobbyChatMessages(), campaignRuntime?.flush(), battleStore.flush()]);
         } catch (_err) {
           // Best-effort flush before process exit.
         }
@@ -1133,9 +1172,11 @@ function ensureLocalRoom(roomId, players = null, forceReinit = false, modeId = "
       nextTickAt: Date.now(),
     };
     rooms.set(roomId, room);
+    scheduleBattleSave(room, roomId);
   } else if (forceReinit && Array.isArray(players)) {
     room.state = initGame(roomId, players, modeId);
     room.lastActivity = Date.now();
+    scheduleBattleSave(room, roomId);
   }
   return room;
 }
@@ -1230,6 +1271,7 @@ function mutateSharedState(roomId, seat, payload) {
 
 function broadcastStateUpdate(room, action = "STATE_UPDATE") {
   if (!room?.state) return;
+  scheduleBattleSave(room);
   settleGuildRoom(room);
   broadcastRoom(room, {
     type: "STATE_UPDATE",
@@ -1319,6 +1361,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
 }
 
 function broadcastRoom(room, messageObj) {
+  if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") scheduleBattleSave(room);
   for (const [seat, ws] of room.sockets.entries()) {
     if (ws.readyState === WebSocket.OPEN) {
       try {
@@ -1751,6 +1794,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
     draft.activeSeats = activeDynastyDraftSeats(draft);
   }
   const room = {
+    roomId,
     state: null,
     draft,
     sockets: new Map(),
@@ -1759,6 +1803,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
     lastLeaderHeartbeat: Date.now(),
   };
   rooms.set(roomId, room);
+  scheduleBattleSave(room, roomId);
   clusterBroadcast({ type: "DRAFT_SYNC", roomId, draft: room.draft });
   return room;
 }
@@ -1793,6 +1838,7 @@ function finishDraftAndStartBattle(roomId, room) {
   draft.isCompleted = true;
   room.state = state;
   room.lastActivity = Date.now();
+  scheduleBattleSave(room, roomId);
   clusterBroadcast({
     type: "DRAFT_COMPLETED_SYNC",
     roomId,
@@ -1993,6 +2039,8 @@ setInterval(() => {
           room.sockets.clear();
         }
         rooms.delete(roomId);
+        if (isFinishedTooLong) void battleStore.remove(roomId);
+        else void battleStore.flush(roomId);
         console.log(`[Deno Server] Đã dọn dẹp phòng: ${roomId}`);
         continue;
       }
@@ -2447,6 +2495,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const boundSeat = currentRoomId !== null ? currentSeat : requestSeat;
 
         let room = rooms.get(roomId);
+        if (!room && isJoinAction) room = await restoreBattleRoom(roomId);
 
         // A. KHỞI TẠO HOẶC THAM GIA PHÒNG CHỌN TƯỚNG
         if (action === "JOIN_DRAFT") {
@@ -2510,6 +2559,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           currentSeat = draftSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
+          scheduleBattleSave(room, roomId);
           const snapshot = sanitizeDraftMessageForClient(
             draftMessage(roomId, room.draft, room), draftSeat, room.draft.modeId
           );
@@ -2671,6 +2721,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           currentSeat = boundSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
+          scheduleBattleSave(room, roomId);
 
           let wasDisconnected = false;
           if (room.state && room.state.status === "PLAYING") {
@@ -2892,7 +2943,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               }
             } else if (room.draft && !room.draft.isCompleted) {
               const slot = room.draft.slots?.find((s) => s.seat === closedSeat);
-              if (slot) slot.isDisconnected = true;
+              if (slot) { slot.isDisconnected = true; scheduleBattleSave(room, closedRoomId); }
             }
           }
           if (room.sockets.size === 0) {
@@ -2928,6 +2979,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }
 
       let room = rooms.get(roomId);
+      if (!room) room = await restoreBattleRoom(roomId);
 
       if (action === "INIT_GAME") {
         if (requestSeat === 0) {
@@ -3013,6 +3065,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
+    battlePersistence: guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key"),
     campaignRules: "province-queues-v7-renown",
     estateRules: "villa-fields-v5-attributes",
     cardPresentationRules: "table-row-v1",

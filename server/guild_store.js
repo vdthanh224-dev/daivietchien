@@ -117,6 +117,15 @@ export function appwriteGuildDb(request,key) {
   return {get:async(c,id)=>{
     try {return JSON.parse((await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id))).data);}
     catch(e){if(e.status===404)return null;throw e;}
+  },put:async(c,id,value)=>{
+    // Single-row upsert outside a transaction (battle-room persistence):
+    // PATCH the existing row, create it on first save.
+    const data={data:JSON.stringify(value)};
+    try {await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id),"PATCH",{data});}
+    catch(e){if(e.status!==404)throw e;await call("/tablesdb/game/tables/"+c+"/rows","POST",{rowId:id,data});}
+  },remove:async(c,id)=>{
+    try {await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id),"DELETE");}
+    catch(e){if(e.status!==404)throw e;}
   },transaction:async work=>{
     for(let attempt=0;;attempt++) {
       const t=await call("/tablesdb/transactions","POST",{ttl:60});
