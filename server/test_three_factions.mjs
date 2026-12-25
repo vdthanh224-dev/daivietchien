@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {fixture,user} from "./test_campaign.mjs";
-import {campaignAction,playerId,historicalOwners,FACTION_TRAITS,provinceBuildGain,rollSoldierKind,travelSeconds} from "./campaign_store.js";
+import {campaignAction,playerId,historicalOwners,FACTION_TRAITS,provinceBuildGain,rollSoldierKind,travelSeconds,refreshGarrison,regenMs} from "./campaign_store.js";
 
 const owners=historicalOwners();
 const regions=Object.keys(owners).filter(n=>!n.startsWith("Trạm "));
@@ -40,4 +40,15 @@ reply=await run("n1",{action:"campaign_join",side:"nguyen"});
 assert.equal(reply.bonus,4000);
 assert.equal(reply.player.province,"Thuận Hóa","Nguyễn đóng quân ở Phú Xuân");
 await assert.rejects(run("n1",{action:"campaign_build_province",province:"Trạm Hải Vân",amount:100}),/Trạm là cứ điểm/);
+// Trạm Tây Sơn hồi quân 10 phút/lính, trạm phe khác 15 phút/lính
+assert.equal(regenMs("tayson","Trạm Quy Nhơn"),10*60*1000);
+assert.equal(regenMs("nguyen","Trạm Lũy Thầy"),15*60*1000);
+assert.equal(regenMs("tayson","Quy Nhơn"),15*60*1000);
+const tsStation={soldiers:Array.from({length:7},(_,i)=>({number:i+1,kind:"soldier"})),nextNumber:8,lastRegenAt:0,engaged:{}};
+assert(refreshGarrison(tsStation,10*60*1000,()=>0.99,1,"tayson","Trạm Quy Nhơn"));
+assert.equal(tsStation.soldiers.length,8);
+const ngStation={soldiers:Array.from({length:7},(_,i)=>({number:i+1,kind:"soldier"})),nextNumber:8,lastRegenAt:0,engaged:{}};
+assert(!refreshGarrison(ngStation,10*60*1000,()=>0.99,1,"nguyen","Trạm Lũy Thầy"));
+assert(refreshGarrison(ngStation,15*60*1000,()=>0.99,1,"nguyen","Trạm Lũy Thầy"));
+assert.equal(ngStation.soldiers.length,8);
 console.log("three factions: PASS");

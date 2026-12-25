@@ -29,6 +29,9 @@ const NEUTRAL_TRAITS = { eliteBonus:0, buildFactor:1, travelFactor:1, riceFactor
 export const factionTraits = side => FACTION_TRAITS[side] || NEUTRAL_TRAITS;
 const GARRISON_SIZE = 15;
 const REGEN_MS = 15 * 60 * 1000;
+// Trạm Tây Sơn giáp nhiều mặt trận nhất nên hồi quân thần tốc 10 phút/lính;
+// mọi đồn trú còn lại 15 phút/lính.
+export const regenMs = (side = "", name = "") => isStation(name) && side === "tayson" ? 10 * 60 * 1000 : REGEN_MS;
 const validProvince = name => Object.hasOwn(geography.centers, name);
 const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: historicalOwners(), players: {}, sides: { trinh: 0, nguyen: 0, tayson: 0 }, moves: {}, garrisons: {},
   provinceLevels: Object.fromEntries(Object.entries(geography.levels || {}).map(([name, level]) => [name, { level, progress: 0, permille: true }])) });
@@ -157,10 +160,11 @@ export function canOccupy(world, side, target) {
 export function refreshGarrison(garrison, now, random = Math.random, level = 1, side = "", name = "") {
   const cap = garrisonCap(level, name, side);
   if (garrison.soldiers.length >= cap) return false;
-  const count = Math.min(cap - garrison.soldiers.length, Math.floor(Math.max(0, now - garrison.lastRegenAt) / REGEN_MS));
+  const interval = regenMs(side, name);
+  const count = Math.min(cap - garrison.soldiers.length, Math.floor(Math.max(0, now - garrison.lastRegenAt) / interval));
   if (!count) return false;
   for (let i = 0; i < count; i++) garrison.soldiers.push(makeSoldier(garrison.nextNumber++, level, random, side, name));
-  garrison.lastRegenAt = garrison.soldiers.length === cap ? now : garrison.lastRegenAt + count * REGEN_MS;
+  garrison.lastRegenAt = garrison.soldiers.length === cap ? now : garrison.lastRegenAt + count * interval;
   return true;
 }
 
