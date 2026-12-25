@@ -191,6 +191,48 @@ await subscribe(b, "battle", roomId);
 const qpHistory = last(b, "CHAT_HISTORY").messages.filter((m) => m.kind === "quick_phrase");
 assert(qpHistory.length > 0 && qpHistory.every((m) => m.text && m.voiceId && m.seat === 1));
 console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolation/no-role/history");
+// --- Chat 50 ký tự: không phải admin tối đa 50/tin, admin giữ trần 280 ---
+{
+  const adm = await connect("adm");
+  await subscribe(adm);
+  // Non-admin (b, chưa từng có danh hiệu admin): 51 ký tự ở sảnh bị chặn, không broadcast.
+  testNow += 1100;
+  const beforeLobby = count(a);
+  await send(b, "x".repeat(51));
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "non-admin lobby 51 blocked");
+  assert.equal(count(a), beforeLobby, "blocked lobby message not broadcast");
+  // Đúng 50 ký tự thì qua.
+  testNow += 1100;
+  await send(b, "y".repeat(50));
+  assert.equal(last(a, "CHAT_MESSAGE").text, "y".repeat(50), "non-admin lobby 50 ok");
+  // Emoji tính 1 ký tự: 50 emoji qua, 51 bị chặn.
+  testNow += 1100;
+  await send(b, "🐉".repeat(51));
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "non-admin 51 emoji blocked");
+  // Admin (danh hiệu admin): 200 ký tự qua, 281 vẫn bị trần an toàn 280 chặn.
+  testNow += 1100;
+  await send(adm, "z".repeat(200), "lobby", "", { title: "admin", titles: ["admin"] });
+  assert.equal(last(a, "CHAT_MESSAGE").text.length, 200, "admin lobby 200 ok");
+  assert(!("isAdmin" in last(a, "CHAT_MESSAGE")), "isAdmin not leaked in message");
+  testNow += 1100;
+  const beforeAdm = count(a);
+  await send(adm, "z".repeat(281), "lobby", "", { title: "admin", titles: ["admin"] });
+  assert.match(last(adm, "CHAT_ERROR").error, /280 ký tự/, "admin 281 blocked by safety cap");
+  assert.equal(count(a), beforeAdm);
+  // Trong trận: b (ghế 2, không admin) 51 bị chặn; a (hồ sơ admin) 100 qua.
+  testNow += 1100;
+  const beforeBattle = count(a);
+  await send(b, "q".repeat(51), "battle", roomId);
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "non-admin battle 51 blocked");
+  assert.equal(count(a), beforeBattle, "blocked battle message not broadcast");
+  testNow += 1100;
+  await send(b, "q".repeat(50), "battle", roomId);
+  assert.equal(last(a, "CHAT_MESSAGE").text, "q".repeat(50), "non-admin battle 50 ok");
+  testNow += 1100;
+  await send(a, "w".repeat(100), "battle", roomId);
+  assert.equal(last(b, "CHAT_MESSAGE").text.length, 100, "admin battle 100 ok");
+  console.log("PASS: chat 50 non-admin / admin 280, lobby+battle, emoji, no isAdmin leak");
+}
 // History is bounded and retains the most recent messages.
 for (let i = 0; i < 60; i++) {
   testNow += 1100;

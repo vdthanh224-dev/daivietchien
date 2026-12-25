@@ -44,7 +44,8 @@ const socialRequests = new Map();
 let nextSocialRequestId = 1;
 const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
-const CHAT_MAX_LENGTH = 280;
+const CHAT_MAX_LENGTH = 280; // trần an toàn cho admin
+const CHAT_MAX_LENGTH_NON_ADMIN = 50; // Thành chốt: không phải admin chat tối đa 50 ký tự/tin
 // Quick phrases (thoại nhanh): server is the source of truth for text.
 // Clients send only kind/phraseId/voiceId; any client-supplied text is ignored.
 const QUICK_PHRASES = {
@@ -913,6 +914,8 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (payload.generalsCount !== undefined) profile.generalsCount = Number(payload.generalsCount);
 
     sender = {
+      isAdmin: String(profile.title || "").trim().toLowerCase() === "admin"
+        || normalizeTitles(profile.titles).includes("admin"),
       userId: profile.userId,
       userName: profile.userName,
       title: profile.title || "", titles: normalizeTitles(profile.titles),
@@ -939,6 +942,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       || room.state?.players?.find((p) => p.seat === currentSeat);
     const profile = socket.socialUserId ? socialProfiles.get(socket.socialUserId) : null;
     sender = {
+      isAdmin: player?.isAdmin === true
+        || String(payload.title ?? player?.title ?? profile?.title ?? "").trim().toLowerCase() === "admin"
+        || normalizeTitles(payload.titles !== undefined ? payload.titles : (profile?.titles || [])).includes("admin"),
       seat: currentSeat,
       userId: player?.userId || profile?.userId || socket.socialUserId || payload.userId || "",
       userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
@@ -1009,18 +1015,23 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (payload.kind !== undefined && payload.kind !== "text") {
       return sendChatError(socket, channel, "Loại tin nhắn không hợp lệ");
     }
-    if (typeof payload.text !== "string" || Array.from(payload.text).length > CHAT_MAX_LENGTH) {
-      return sendChatError(socket, channel, `Tin nhắn tối đa ${CHAT_MAX_LENGTH} ký tự`);
+    if (typeof payload.text !== "string") {
+      return sendChatError(socket, channel, "Vui lòng nhập tin nhắn");
     }
     text = payload.text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
     if (!text) return sendChatError(socket, channel, "Vui lòng nhập tin nhắn");
+    const chatLimit = sender.isAdmin ? CHAT_MAX_LENGTH : CHAT_MAX_LENGTH_NON_ADMIN;
+    if (Array.from(text).length > chatLimit) {
+      return sendChatError(socket, channel, `Tin nhắn tối đa ${chatLimit} ký tự`);
+    }
     if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
       return sendChatError(socket, channel, "Vui lòng chờ 1 giây trước khi gửi tiếp");
     }
   }
+  const { isAdmin: _senderIsAdmin, ...publicSender } = sender;
   const message = {
     id: `${instanceId}_chat_${nextChatMessageId++}`, channel,
-    roomId: room ? currentRoomId : "", ...sender, text, timestamp: now,
+    roomId: room ? currentRoomId : "", ...publicSender, text, timestamp: now,
     ...(quickPhrase || {}),
   };
   if (channel === "lobby") {
