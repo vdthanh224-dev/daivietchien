@@ -10,22 +10,65 @@ const parse = value => {
 const integer = value => Number.isSafeInteger(value) ? value : 0;
 const vacant = () => ({ level: 0 });
 const BUILD_SECONDS = [2, 60, 300, 900, 1800, 3600, 7200, 14400, 28800, 43200, 64800, 86400, 172800, 259200, 432000];
+// Xưởng Gỗ sản xuất Gỗ Lim Bạch Đằng: (3 + cấp) gỗ/ngày ở Chính trị 75,
+// nhân theo Chính trị như sản lượng lúa. Cấp 1 khoảng 4 gỗ/ngày, cấp 15 khoảng 18.
+export const woodPerDay = level => level > 0 ? 3 + level : 0;
+export function accrueEstateWood(estate, now, politics = 75) {
+  const shop = estate.woodshop;
+  if (!shop) return { changed: false, produced: 0 };
+  if (!shop.level) {
+    if (shop.job && shop.job.finishAt <= now) {
+      shop.level = shop.job.level;
+      shop.woodAt = shop.job.finishAt;
+      delete shop.job;
+      return { changed: true, produced: 0 };
+    }
+    return { changed: false, produced: 0 };
+  }
+  if (!Number.isSafeInteger(shop.woodAt)) { shop.woodAt = now; return { changed: true, produced: 0 }; }
+  const settle = (until, force = false) => {
+    const elapsed = Math.max(0, until - shop.woodAt);
+    if (!elapsed) return 0;
+    const units = (shop.woodRemainder || 0) + elapsed * woodPerDay(shop.level) * politics;
+    const wood = Math.floor(units / (86400000 * 75));
+    if (!Number.isSafeInteger(units) || wood < 0) throw Error("Số gỗ trong xưởng không hợp lệ.");
+    if (!wood && !force) return 0;
+    shop.storedWood = (shop.storedWood || 0) + wood;
+    shop.woodRemainder = units % (86400000 * 75);
+    shop.woodAt = until;
+    return wood;
+  };
+  let produced = 0, changed = false;
+  if (shop.job && shop.job.finishAt <= now) {
+    produced += settle(shop.job.finishAt, true);
+    shop.level = shop.job.level;
+    shop.woodAt = shop.job.finishAt;
+    delete shop.job;
+    changed = true;
+  }
+  const settled = settle(now);
+  produced += settled;
+  if (settled || changed) changed = true;
+  return { changed, produced };
+}
 
 // Buildings use server deadlines; viewing/finishing construction never needs a ticking DB job.
 export async function estateAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
-  if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build", "estate_harvest"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
+  if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build", "estate_harvest", "estate_harvest_wood"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
   const pid = await playerId(uid), id = "e" + pid.slice(1);
   return db.transaction(async tx => {
     const [saved, member, savedPlayer] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid), tx.get("guilds", pid)]);
     const estate = saved || { villa: vacant(), fields: Array.from({ length: 4 }, vacant) };
+    estate.woodshop ||= vacant();
     const player = campaignPlayer(savedPlayer);
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
     let availableSilver = Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
     const rice = accrueEstateRice(estate, now, ricePolitics(player));
-    let changed = rice.changed;
-    let harvestedKg = 0, harvestedFields = [];
+    const wood = accrueEstateWood(estate, now, ricePolitics(player));
+    let changed = rice.changed || wood.changed;
+    let harvestedKg = 0, harvestedFields = [], harvestedWood = 0;
     if (estate.villa.job && estate.villa.job.finishAt <= now) {
       estate.villa.level = estate.villa.job.level;
       delete estate.villa.job;
@@ -47,17 +90,31 @@ export async function estateAction(db, user, input, now = Date.now()) {
         estate.harvestReceipts = [...(estate.harvestReceipts || []).slice(-63), input.requestId];
         changed = true;
       }
+    } else if (input.action === "estate_harvest_wood") {
+      if (typeof input.requestId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId)) fail("Thiếu mã giao dịch thu gỗ.");
+      estate.woodReceipts ||= {};
+      if (Object.hasOwn(estate.woodReceipts, input.requestId)) {
+        harvestedWood = estate.woodReceipts[input.requestId];
+      } else {
+        harvestedWood = estate.woodshop.level > 0 ? estate.woodshop.storedWood || 0 : 0;
+        if (!harvestedWood) fail("Xưởng Gỗ chưa có gỗ để thu.");
+        estate.woodshop.storedWood = 0;
+        estate.woodReceipts[input.requestId] = harvestedWood;
+        const receiptIds = Object.keys(estate.woodReceipts);
+        for (const oldId of receiptIds.slice(0, Math.max(0, receiptIds.length - 64))) delete estate.woodReceipts[oldId];
+        changed = true;
+      }
     } else if (input.action === "estate_build") {
-      if (!["villa", "field"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3))) fail("Công trình không hợp lệ.");
+      if (!["villa", "field", "woodshop"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3))) fail("Công trình không hợp lệ.");
       if (typeof input.requestId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId)) fail("Thiếu mã giao dịch xây dựng.");
-      const building = input.building === "villa" ? estate.villa : estate.fields[input.fieldIndex];
+      const building = input.building === "villa" ? estate.villa : input.building === "woodshop" ? estate.woodshop : estate.fields[input.fieldIndex];
       if (building.lastRequestId !== input.requestId) {
         if (building.job) fail("Công trình đang thi công.");
         if (!Number.isSafeInteger(input.expectedLevel) || input.expectedLevel !== building.level) fail("Cấp công trình đã thay đổi. Hãy tải lại Dinh Thự.");
-        if (input.building === "field" && estate.villa.level < 1) fail("Cần xây xong Biệt Viện Lv.1 để mở thửa ruộng.");
+        if (input.building !== "villa" && estate.villa.level < 1) fail(input.building === "woodshop" ? "Cần xây xong Biệt Viện Lv.1 để mở Xưởng Gỗ." : "Cần xây xong Biệt Viện Lv.1 để mở thửa ruộng.");
         if (building.level >= 15) fail("Công trình đã đạt cấp tối đa Lv.15.");
-        const level = building.level + 1, cost = (input.building === "villa" ? 5000 : 2500) * level;
-        if (input.building === "field" && level > estate.villa.level) fail("Cần Biệt Viện Lv." + level + " để nâng cấp ruộng.");
+        const level = building.level + 1, cost = (input.building === "villa" ? 5000 : input.building === "woodshop" ? 4000 : 2500) * level;
+        if (input.building !== "villa" && level > estate.villa.level) fail("Cần Biệt Viện Lv." + level + (input.building === "woodshop" ? " để nâng cấp Xưởng Gỗ." : " để nâng cấp ruộng."));
         if (!Number.isSafeInteger(cost) || cost > 1000000000) fail("Cấp công trình không hợp lệ.");
         if (availableSilver < cost) fail("Không đủ Bạc: cần " + cost.toLocaleString("vi-VN") + " Bạc.");
         if (integer(wallet.silver) - cost < -1000000000) fail("Vui lòng đồng bộ ví Bạc trước khi xây tiếp.");
@@ -71,7 +128,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
     }
     if (changed) await tx.put("guilds", id, estate);
     if (harvestedKg) await tx.put("guilds", pid, player);
-    const {harvestReceipts, ...publicEstate} = estate;
-    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+    const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
   });
 }

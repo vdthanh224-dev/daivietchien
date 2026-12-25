@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import {fixture,user} from "./test_campaign.mjs";
+import {estateAction,accrueEstateWood,woodPerDay} from "./estate_store.js";
+
+assert.equal(woodPerDay(1),4);assert.equal(woodPerDay(15),18);
+const estate={woodshop:{level:1,woodAt:0,storedWood:0}};
+let r=accrueEstateWood(estate,86400000,75);
+assert.equal(estate.woodshop.storedWood,4);
+r=accrueEstateWood(estate,86400000*2,150);
+assert.equal(estate.woodshop.storedWood,12);
+
+const f=fixture(),{db,rows}=f;
+let now=Date.parse("2026-12-25T10:00:00+07:00");
+const run=input=>estateAction(db,{...user("a"),prefs:{level:8,silver:1000000}},input,now);
+let reply=await run({action:"estate_view"});
+assert.equal(reply.estate.woodshop.level,0);
+await assert.rejects(run({action:"estate_build",building:"woodshop",expectedLevel:0,requestId:"wood0001"}),/Biệt Viện Lv.1/);
+await run({action:"estate_build",building:"villa",expectedLevel:0,requestId:"villa001"});
+now+=3000;
+reply=await run({action:"estate_view"});
+assert.equal(reply.estate.villa.level,1);
+await run({action:"estate_build",building:"woodshop",expectedLevel:0,requestId:"wood0002"});
+now+=3000;
+reply=await run({action:"estate_view"});
+assert.equal(reply.estate.woodshop.level,1,"xưởng xây xong phải lên Lv.1");
+now+=86400000;
+reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
+assert.equal(reply.harvestedWood,4);
+reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
+assert.equal(reply.harvestedWood,4,"gửi lại cùng mã phải trả cùng số gỗ, không cộng trùng phía server");
+await assert.rejects(run({action:"estate_harvest_wood",requestId:"harvest2"}),/chưa có gỗ/);
+await assert.rejects(run({action:"estate_build",building:"woodshop",expectedLevel:1,requestId:"wood0003"}),/Biệt Viện Lv.2/);
+console.log("estate woodshop: PASS");
