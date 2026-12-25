@@ -3,7 +3,7 @@ import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, e
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
-import {campaignAttributes, commandHp} from "./campaign_rules.js";
+import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, ATTR_SKILL_COSTS, ATTR_SKILL_MAX_LEVEL, ATTR_SHARD_CONVERT_COST, commandHp} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
@@ -15,7 +15,7 @@ const REGEN_MS = 15 * 60 * 1000;
 const validProvince = name => Object.hasOwn(geography.centers, name);
 const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: { "Hà Nội": "trinh", "TP. Hồ Chí Minh": "nguyen" }, players: {}, sides: { trinh: 0, nguyen: 0 }, moves: {}, garrisons: {} });
 const freshGarrison = (now, random) => ({ soldiers: Array.from({ length: GARRISON_SIZE }, (_, i) => ({ number: i + 1, elite: random() < 0.15 })), nextNumber: GARRISON_SIZE + 1, lastRegenAt: now, engaged: {} });
-export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,attributes:campaignAttributes(saved),renownTotal:saved?.renownTotal||0};
+export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,attributes:baseAttributes(saved),attrShards:attrShards(saved),attrSkills:attrSkills(saved),attrShardDay:saved?.attrShardDay||null,renownTotal:saved?.renownTotal||0};
 export function accrueEstateRice(estate, now, politics = 75) {
   let changed = false, produced = 0;
   const settle = (field, until, force = false) => {
@@ -155,7 +155,7 @@ export function campaignArenaView(arena, uid, player, now = Date.now()) {
   return { province: arena?.province || "", seat, spectating: seat === 0, queued, queueRole: role,
     fightsUntilTurn: queued ? (seat ? 0 : Math.max(0, role === "attack" ? attackIndex : defenseIndex)) : null,
     attackQueue: (arena?.attackers || []).map(publicEntry), defenseQueue: (arena?.defenders || []).map(publicEntry),
-    player: {...safePlayer, attributes, heroes, foodKg: player.foodKg || 0, battle: seat ? {province: arena.province, heroId: (seat === 1 ? arena.attackers[0] : current).heroId, soldierNumber: current?.number || 0} : null},
+    player: {...safePlayer, attributes, baseAttributes: baseAttributes(player), attrShards: attrShards(player), attrSkills: attrSkills(player), heroes, foodKg: player.foodKg || 0, battle: seat ? {province: arena.province, heroId: (seat === 1 ? arena.attackers[0] : current).heroId, soldierNumber: current?.number || 0} : null},
     battleState: arena?.state ? sanitizeGameStateForClient(arena.state, seat) : null, completedBattle: null,
     needsHero: !!player.defeat,
     currentSoldier: current && !current.uid ? {number:current.number,elite:current.elite} : null,
@@ -204,7 +204,7 @@ export function requireCampaignAccess(user, player, action) {
 
 export async function campaignAction(db, user, input, now = Date.now(), random = Math.random, runtime = null) {
   const uid = String(user?.$id || "");
-  if (!uid || uid.length > 100 || !["campaign_view","campaign_join","campaign_claim_starter","campaign_move","campaign_begin","campaign_act","campaign_retreat","campaign_heal","campaign_watch"].includes(input?.action)) fail("Thao tác không hợp lệ.");
+  if (!uid || uid.length > 100 || !["campaign_view","campaign_join","campaign_claim_starter","campaign_move","campaign_begin","campaign_act","campaign_retreat","campaign_heal","campaign_watch","campaign_attr_upgrade","campaign_attr_convert"].includes(input?.action)) fail("Thao tác không hợp lệ.");
   const id = await playerId(uid);
   return db.transaction(async tx => {
     const [savedWorld, savedPlayer, member] = await Promise.all([tx.get("guilds",WORLD_ID),tx.get("guilds",id),
@@ -321,6 +321,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         await tx.put("guilds",RENOWN_ID,board);
         await tx.put("guild_members",winner.uid,wallet);wallets.set(winner.uid,wallet);
       }
+      if(!state.campaignForfeit) {
+        for(const [entry,seat,won] of [[winner,winnerSeat,true],[loser,winnerSeat===1?2:1,false]]) {
+          if(!entry?.uid) continue;
+          const person=await getPerson(entry);
+          const granted=grantAttrShards(person,attrShardDrops({won,defending:seat===2,stats:state.matchStatsBySeat?.[seat]}),now);
+          if(Object.keys(granted).length) person.lastAttrShards={id:state.roomId,shards:granted,at:now};
+        }
+      }
       if(loser?.uid) {
         const person=await getPerson(loser);person.queueProvince=null;person.lastBattle={province,won:false,at:now};
         if (!state.campaignForfeit) {
@@ -344,7 +352,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
         wallet.silver=(wallet.silver||0)+3000;await tx.put("guild_members",uid,wallet);bonus=3000;player.factionBonusClaimed=true;
       }
-      player.attributes=campaignAttributes(player);player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]++;changed=playerChanged=true;
+      player.attributes=baseAttributes(player);player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]++;changed=playerChanged=true;
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
       if (!player.starterGiftClaimed) {
@@ -358,6 +366,21 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         wallet.silver = silver; await tx.put("guild_members",uid,wallet);
         starterGranted = playerChanged = true;
       }
+    } else if(input.action==="campaign_attr_upgrade") {
+      const key=input.attr;
+      if(!ATTR_KEYS.includes(key))fail("Thuộc tính không hợp lệ.");
+      player.attrSkills=attrSkills(player);player.attrShards=attrShards(player);
+      const level=player.attrSkills[key];
+      if(level>=ATTR_SKILL_MAX_LEVEL)fail("Skill phụ này đã đạt cấp tối đa.");
+      const cost=ATTR_SKILL_COSTS[level];
+      if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp.");
+      player.attrShards[key]-=cost;player.attrSkills[key]=level+1;playerChanged=true;
+    } else if(input.action==="campaign_attr_convert") {
+      const from=input.from,to=input.to;
+      if(!ATTR_KEYS.includes(from)||!ATTR_KEYS.includes(to)||from===to)fail("Loại mảnh đổi không hợp lệ.");
+      player.attrShards=attrShards(player);
+      if(player.attrShards[from]<ATTR_SHARD_CONVERT_COST)fail("Cần "+ATTR_SHARD_CONVERT_COST+" mảnh để đổi lấy 1 mảnh khác.");
+      player.attrShards[from]-=ATTR_SHARD_CONVERT_COST;player.attrShards[to]+=1;playerChanged=true;
     } else if(input.action==="campaign_watch") {
       // Choosing to spectate acknowledges the defeat, without healing the fallen hero.
       if (player.defeat) {delete player.defeat;playerChanged=true;}
