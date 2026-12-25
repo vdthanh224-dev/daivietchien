@@ -128,3 +128,5 @@ c3.close(); c4.close();
 server.kill("SIGKILL");
 console.log("ALL RECONNECT RESUME TESTS PASSED");
 process.exit(0);
+
+// Production restart-resume proof run: 2026-12-26 (room created before this deploy must resume after it).
