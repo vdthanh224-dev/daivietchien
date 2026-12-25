@@ -1979,7 +1979,7 @@ setInterval(() => {
       const isIdleTooLong = now - room.lastActivity > 900000;
       if (isFinished) settleGuildRoom(room);
       const isFinishedTooLong = isFinished && (!guildDb || room.guildSettled) && (now - room.lastActivity > 30000);
-      const isAbandoned = noSockets && (now - room.lastActivity > 120000);
+      const isAbandoned = noSockets && (now - room.lastActivity > 900000);
 
       if (isIdleTooLong || isFinishedTooLong || isAbandoned) {
         if (room.sockets) {
