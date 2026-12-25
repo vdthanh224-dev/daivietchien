@@ -6,7 +6,7 @@ const owners=historicalOwners();
 const regions=Object.keys(owners).filter(n=>!n.startsWith("Trạm "));
 const count=side=>regions.filter(n=>owners[n]===side).length;
 assert.equal(count("trinh"),1);assert.equal(count("nguyen"),1);assert.equal(count("tayson"),1); // đầu mùa chỉ giữ thủ đô
-assert.equal(Object.keys(owners).filter(n=>n.startsWith("Trạm ")).length,46);
+assert.equal(Object.keys(owners).filter(n=>n.startsWith("Trạm ")).length,39);
 assert.equal(owners["Bố Chính"],"","xứ ngoài thủ đô trung lập, tự chiếm");
 assert.equal(owners["Quảng Trị"],"");assert.equal(owners["Đông Kinh"],"trinh");assert.equal(owners["Thuận Hóa"],"nguyen");
 assert.equal(owners["Quy Nhơn"],"tayson");

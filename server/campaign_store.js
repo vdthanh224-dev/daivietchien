@@ -8,7 +8,7 @@ import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrSha
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
 // Bạc, tướng và vật phẩm tài khoản được giữ nguyên; mỗi tỉnh khởi tạo lại 15 lính.
-const CAMPAIGN_RESET_VERSION = 6;
+const CAMPAIGN_RESET_VERSION = 7;
 // Ba phe theo bản đồ lịch sử mốc 1773, đơn vị là xứ/trấn/dinh xưa;
 // giữa mỗi cặp xứ giáp nhau có một Trạm cứ điểm đồn 8 lính thường.
 const SIDES = { trinh: "Đông Kinh", nguyen: "Thuận Hóa", tayson: "Quy Nhơn" };

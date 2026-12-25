@@ -4,27 +4,27 @@
    784,
    214
   ],
-  "Tuyên Quang": [
+  "Xứ Tuyên": [
    619,
    251
   ],
-  "Hưng Hóa": [
+  "Xứ Hưng": [
    436,
    385
   ],
-  "Lạng Sơn": [
+  "Xứ Lạng": [
    872,
    348
   ],
-  "Thái Nguyên": [
+  "Xứ Thái": [
    737,
    332
   ],
-  "Kinh Bắc": [
+  "Xứ Bắc": [
    814,
    452
   ],
-  "Sơn Tây": [
+  "Xứ Đoài": [
    666,
    441
   ],
@@ -32,11 +32,11 @@
    727,
    497
   ],
-  "Hải Dương": [
+  "Xứ Đông": [
    860,
    504
   ],
-  "Yên Quảng": [
+  "Xứ Yên Quảng": [
    978,
    450
   ],
@@ -48,7 +48,7 @@
    636,
    663
   ],
-  "Nghệ An": [
+  "Xứ Nghệ": [
    654,
    868
   ],
@@ -79,10 +79,6 @@
   "Bình Khang": [
    1279,
    1926
-  ],
-  "Thuận Thành": [
-   1224,
-   2033
   ],
   "Bình Thuận": [
    1103,
@@ -116,15 +112,11 @@
    1149,
    1673
   ],
-  "Nam Bàn": [
-   1088,
-   1842
-  ],
   "Trạm Cao Bằng": [
    702,
    232
   ],
-  "Trạm Lạng Sơn": [
+  "Trạm Xứ Lạng": [
    828,
    281
   ],
@@ -132,19 +124,19 @@
    843,
    400
   ],
-  "Trạm Thái Nguyên": [
+  "Trạm Xứ Thái": [
    804,
    340
   ],
-  "Trạm Tuyên Quang": [
+  "Trạm Xứ Tuyên": [
    678,
    292
   ],
-  "Trạm Hưng Hóa": [
+  "Trạm Xứ Hưng": [
    528,
    318
   ],
-  "Trạm Sơn Tây": [
+  "Trạm Bạch Hạc": [
    551,
    413
   ],
@@ -164,7 +156,7 @@
    651,
    552
   ],
-  "Trạm Kinh Bắc": [
+  "Trạm Xứ Bắc": [
    776,
    392
   ],
@@ -172,11 +164,11 @@
    770,
    474
   ],
-  "Trạm Hải Dương": [
+  "Trạm Xứ Đông": [
    837,
    478
   ],
-  "Trạm Yên Quảng": [
+  "Trạm Xứ Yên Quảng": [
    919,
    477
   ],
@@ -216,10 +208,6 @@
    1155,
    1413
   ],
-  "Trạm Ngọc Linh": [
-   1092,
-   1596
-  ],
   "Trạm Quảng Ngãi": [
    1234,
    1554
@@ -236,10 +224,6 @@
    1202,
    1652
   ],
-  "Trạm Nam Bàn": [
-   1118,
-   1758
-  ],
   "Trạm Sông Ba": [
    1206,
    1722
@@ -248,37 +232,13 @@
    1271,
    1848
   ],
-  "Trạm Bình Khang": [
-   1252,
-   1980
-  ],
-  "Trạm Lang Biang": [
-   1184,
-   1884
-  ],
-  "Trạm Thuận Thành": [
-   1164,
-   2082
-  ],
-  "Trạm Ngoạn Mục": [
-   1156,
-   1938
-  ],
   "Trạm Bình Thuận": [
    1016,
    2132
   ],
-  "Trạm Di Linh": [
-   1096,
-   1986
-  ],
   "Trạm Trấn Biên": [
    888,
    2132
-  ],
-  "Trạm Cát Tiên": [
-   1009,
-   1988
   ],
   "Trạm Gia Định": [
    836,
@@ -293,16 +253,16 @@
    2298
   ],
   "Trấn Ninh": [
-   380,
-   860
+   360,
+   820
   ],
   "Trạm Trấn Ninh": [
-   517,
-   864
+   507,
+   844
   ],
   "Trạm Sầm Nưa": [
-   408,
-   622
+   398,
+   602
   ],
   "Kampot": [
    430,
@@ -311,43 +271,47 @@
   "Trạm Kampot": [
    516,
    2215
+  ],
+  "Trạm Phan Rang": [
+   1191,
+   2028
   ]
  },
  "neighbors": {
   "Cao Bằng": [
    "Trạm Cao Bằng",
-   "Trạm Lạng Sơn"
+   "Trạm Xứ Lạng"
   ],
-  "Tuyên Quang": [
+  "Xứ Tuyên": [
    "Trạm Cao Bằng",
-   "Trạm Tuyên Quang",
-   "Trạm Hưng Hóa"
+   "Trạm Xứ Tuyên",
+   "Trạm Xứ Hưng"
   ],
-  "Hưng Hóa": [
-   "Trạm Hưng Hóa",
-   "Trạm Sơn Tây",
+  "Xứ Hưng": [
+   "Trạm Xứ Hưng",
+   "Trạm Bạch Hạc",
    "Trạm Mai Châu",
    "Trạm Sầm Nưa"
   ],
-  "Lạng Sơn": [
-   "Trạm Lạng Sơn",
+  "Xứ Lạng": [
+   "Trạm Xứ Lạng",
    "Trạm Chi Lăng",
-   "Trạm Thái Nguyên"
+   "Trạm Xứ Thái"
   ],
-  "Thái Nguyên": [
-   "Trạm Thái Nguyên",
-   "Trạm Tuyên Quang",
+  "Xứ Thái": [
+   "Trạm Xứ Thái",
+   "Trạm Xứ Tuyên",
    "Trạm Tam Đảo",
-   "Trạm Kinh Bắc"
+   "Trạm Xứ Bắc"
   ],
-  "Kinh Bắc": [
+  "Xứ Bắc": [
    "Trạm Chi Lăng",
-   "Trạm Kinh Bắc",
+   "Trạm Xứ Bắc",
    "Trạm Gia Lâm",
-   "Trạm Hải Dương"
+   "Trạm Xứ Đông"
   ],
-  "Sơn Tây": [
-   "Trạm Sơn Tây",
+  "Xứ Đoài": [
+   "Trạm Bạch Hạc",
    "Trạm Đoài",
    "Trạm Tam Đảo",
    "Trạm Đà Giang"
@@ -357,13 +321,13 @@
    "Trạm Gia Lâm",
    "Trạm Đông Kinh"
   ],
-  "Hải Dương": [
-   "Trạm Hải Dương",
-   "Trạm Yên Quảng",
+  "Xứ Đông": [
+   "Trạm Xứ Đông",
+   "Trạm Xứ Yên Quảng",
    "Trạm Phố Hiến"
   ],
-  "Yên Quảng": [
-   "Trạm Yên Quảng"
+  "Xứ Yên Quảng": [
+   "Trạm Xứ Yên Quảng"
   ],
   "Sơn Nam": [
    "Trạm Phố Hiến",
@@ -376,7 +340,7 @@
    "Trạm Tam Điệp",
    "Trạm Thanh Hóa"
   ],
-  "Nghệ An": [
+  "Xứ Nghệ": [
    "Trạm Thanh Hóa",
    "Trạm Đèo Ngang",
    "Trạm Trấn Ninh"
@@ -395,8 +359,7 @@
   ],
   "Quảng Nam": [
    "Trạm Hải Vân",
-   "Trạm Quảng Nam",
-   "Trạm Ngọc Linh"
+   "Trạm Quảng Nam"
   ],
   "Quảng Ngãi": [
    "Trạm Quảng Nam",
@@ -410,23 +373,15 @@
   ],
   "Bình Khang": [
    "Trạm Phú Yên",
-   "Trạm Bình Khang",
-   "Trạm Lang Biang"
-  ],
-  "Thuận Thành": [
-   "Trạm Bình Khang",
-   "Trạm Thuận Thành",
-   "Trạm Ngoạn Mục"
+   "Trạm Phan Rang"
   ],
   "Bình Thuận": [
-   "Trạm Thuận Thành",
    "Trạm Bình Thuận",
-   "Trạm Di Linh"
+   "Trạm Phan Rang"
   ],
   "Trấn Biên": [
    "Trạm Bình Thuận",
-   "Trạm Trấn Biên",
-   "Trạm Cát Tiên"
+   "Trạm Trấn Biên"
   ],
   "Phiên Trấn": [
    "Trạm Trấn Biên",
@@ -452,79 +407,70 @@
   "An Khê": [
    "Trạm Ba Tơ",
    "Trạm An Khê",
-   "Trạm Nam Bàn",
    "Trạm Sông Ba"
-  ],
-  "Nam Bàn": [
-   "Trạm Ngọc Linh",
-   "Trạm Nam Bàn",
-   "Trạm Lang Biang",
-   "Trạm Ngoạn Mục",
-   "Trạm Di Linh",
-   "Trạm Cát Tiên"
   ],
   "Trạm Cao Bằng": [
    "Cao Bằng",
-   "Tuyên Quang"
+   "Xứ Tuyên"
   ],
-  "Trạm Lạng Sơn": [
+  "Trạm Xứ Lạng": [
    "Cao Bằng",
-   "Lạng Sơn"
+   "Xứ Lạng"
   ],
   "Trạm Chi Lăng": [
-   "Lạng Sơn",
-   "Kinh Bắc"
+   "Xứ Lạng",
+   "Xứ Bắc"
   ],
-  "Trạm Thái Nguyên": [
-   "Lạng Sơn",
-   "Thái Nguyên"
+  "Trạm Xứ Thái": [
+   "Xứ Lạng",
+   "Xứ Thái"
   ],
-  "Trạm Tuyên Quang": [
-   "Tuyên Quang",
-   "Thái Nguyên"
+  "Trạm Xứ Tuyên": [
+   "Xứ Tuyên",
+   "Xứ Thái"
   ],
-  "Trạm Hưng Hóa": [
-   "Tuyên Quang",
-   "Hưng Hóa"
+  "Trạm Xứ Hưng": [
+   "Xứ Tuyên",
+   "Xứ Hưng"
   ],
-  "Trạm Sơn Tây": [
-   "Hưng Hóa",
-   "Sơn Tây"
+  "Trạm Bạch Hạc": [
+   "Xứ Hưng",
+   "Xứ Đoài"
   ],
   "Trạm Mai Châu": [
-   "Hưng Hóa",
+   "Xứ Hưng",
    "Thanh Hóa"
   ],
   "Trạm Đoài": [
-   "Sơn Tây",
+   "Xứ Đoài",
    "Đông Kinh"
   ],
   "Trạm Tam Đảo": [
-   "Sơn Tây",
-   "Thái Nguyên"
+   "Xứ Đoài",
+   "Xứ Thái"
   ],
   "Trạm Đà Giang": [
-   "Sơn Tây",
+   "Xứ Đoài",
    "Thanh Hóa"
   ],
-  "Trạm Kinh Bắc": [
-   "Thái Nguyên",
-   "Kinh Bắc"
+  "Trạm Xứ Bắc": [
+   "Xứ Thái",
+   "Xứ Bắc"
   ],
   "Trạm Gia Lâm": [
-   "Kinh Bắc",
+   "Xứ Bắc",
    "Đông Kinh"
   ],
-  "Trạm Hải Dương": [
-   "Kinh Bắc",
-   "Hải Dương"
+  "Trạm Xứ Đông": [
+   "Xứ Bắc",
+   "Xứ Đông"
   ],
-  "Trạm Yên Quảng": [
-   "Hải Dương",
-   "Yên Quảng"
+  "Trạm Xứ Yên Quảng": [
+   "Xứ Đông",
+   "Xứ Yên Quảng"
   ],
   "Trạm Phố Hiến": [
-   "Hải Dương",
+   "Xứ Đông",
    "Sơn Nam"
   ],
   "Trạm Đông Kinh": [
@@ -537,10 +483,10 @@
   ],
   "Trạm Thanh Hóa": [
    "Thanh Hóa",
-   "Nghệ An"
+   "Xứ Nghệ"
   ],
   "Trạm Đèo Ngang": [
-   "Nghệ An",
+   "Xứ Nghệ",
    "Bố Chính"
   ],
   "Trạm Lũy Thầy": [
@@ -559,10 +505,6 @@
    "Quảng Nam",
    "Quảng Ngãi"
   ],
-  "Trạm Ngọc Linh": [
-   "Quảng Nam",
-   "Nam Bàn"
-  ],
   "Trạm Quảng Ngãi": [
    "Quảng Ngãi",
    "Quy Nhơn"
@@ -579,10 +521,6 @@
    "Quy Nhơn",
    "An Khê"
   ],
-  "Trạm Nam Bàn": [
-   "An Khê",
-   "Nam Bàn"
-  ],
   "Trạm Sông Ba": [
    "An Khê",
    "Phú Yên"
@@ -591,37 +529,13 @@
    "Phú Yên",
    "Bình Khang"
   ],
-  "Trạm Bình Khang": [
-   "Bình Khang",
-   "Thuận Thành"
-  ],
-  "Trạm Lang Biang": [
-   "Bình Khang",
-   "Nam Bàn"
-  ],
-  "Trạm Thuận Thành": [
-   "Thuận Thành",
-   "Bình Thuận"
-  ],
-  "Trạm Ngoạn Mục": [
-   "Thuận Thành",
-   "Nam Bàn"
-  ],
   "Trạm Bình Thuận": [
    "Bình Thuận",
    "Trấn Biên"
   ],
-  "Trạm Di Linh": [
-   "Bình Thuận",
-   "Nam Bàn"
-  ],
   "Trạm Trấn Biên": [
    "Trấn Biên",
    "Phiên Trấn"
-  ],
-  "Trạm Cát Tiên": [
-   "Trấn Biên",
-   "Nam Bàn"
   ],
   "Trạm Gia Định": [
    "Phiên Trấn",
@@ -640,11 +554,11 @@
    "Trạm Sầm Nưa"
   ],
   "Trạm Trấn Ninh": [
-   "Nghệ An",
+   "Xứ Nghệ",
    "Trấn Ninh"
   ],
   "Trạm Sầm Nưa": [
-   "Hưng Hóa",
+   "Xứ Hưng",
    "Trấn Ninh"
   ],
   "Kampot": [
@@ -653,22 +567,26 @@
   "Trạm Kampot": [
    "Hà Tiên",
    "Kampot"
+  ],
+  "Trạm Phan Rang": [
+   "Bình Khang",
+   "Bình Thuận"
   ]
  },
  "owners": {
   "Cao Bằng": "trinh",
-  "Tuyên Quang": "trinh",
-  "Hưng Hóa": "trinh",
-  "Lạng Sơn": "trinh",
-  "Thái Nguyên": "trinh",
-  "Kinh Bắc": "trinh",
-  "Sơn Tây": "trinh",
+  "Xứ Tuyên": "trinh",
+  "Xứ Hưng": "trinh",
+  "Xứ Lạng": "trinh",
+  "Xứ Thái": "trinh",
+  "Xứ Bắc": "trinh",
+  "Xứ Đoài": "trinh",
   "Đông Kinh": "trinh",
-  "Hải Dương": "trinh",
-  "Yên Quảng": "trinh",
+  "Xứ Đông": "trinh",
+  "Xứ Yên Quảng": "trinh",
   "Sơn Nam": "trinh",
   "Thanh Hóa": "trinh",
-  "Nghệ An": "trinh",
+  "Xứ Nghệ": "trinh",
   "Bố Chính": "trinh",
   "Quảng Trị": "nguyen",
   "Thuận Hóa": "nguyen",
@@ -676,7 +594,6 @@
   "Quảng Ngãi": "nguyen",
   "Phú Yên": "nguyen",
   "Bình Khang": "nguyen",
-  "Thuận Thành": "nguyen",
   "Bình Thuận": "nguyen",
   "Trấn Biên": "nguyen",
   "Phiên Trấn": "nguyen",
@@ -685,22 +602,21 @@
   "Hà Tiên": "nguyen",
   "Quy Nhơn": "tayson",
   "An Khê": "tayson",
-  "Nam Bàn": "",
   "Trạm Cao Bằng": "trinh",
-  "Trạm Lạng Sơn": "trinh",
+  "Trạm Xứ Lạng": "trinh",
   "Trạm Chi Lăng": "trinh",
-  "Trạm Thái Nguyên": "trinh",
-  "Trạm Tuyên Quang": "trinh",
-  "Trạm Hưng Hóa": "trinh",
-  "Trạm Sơn Tây": "trinh",
+  "Trạm Xứ Thái": "trinh",
+  "Trạm Xứ Tuyên": "trinh",
+  "Trạm Xứ Hưng": "trinh",
+  "Trạm Bạch Hạc": "trinh",
   "Trạm Mai Châu": "trinh",
   "Trạm Đoài": "trinh",
   "Trạm Tam Đảo": "trinh",
   "Trạm Đà Giang": "trinh",
-  "Trạm Kinh Bắc": "trinh",
+  "Trạm Xứ Bắc": "trinh",
   "Trạm Gia Lâm": "trinh",
-  "Trạm Hải Dương": "trinh",
-  "Trạm Yên Quảng": "trinh",
+  "Trạm Xứ Đông": "trinh",
+  "Trạm Xứ Yên Quảng": "trinh",
   "Trạm Phố Hiến": "trinh",
   "Trạm Đông Kinh": "trinh",
   "Trạm Tam Điệp": "trinh",
@@ -710,22 +626,14 @@
   "Trạm Quảng Trị": "nguyen",
   "Trạm Hải Vân": "nguyen",
   "Trạm Quảng Nam": "nguyen",
-  "Trạm Ngọc Linh": "nguyen",
   "Trạm Quảng Ngãi": "tayson",
   "Trạm Ba Tơ": "tayson",
   "Trạm Quy Nhơn": "tayson",
   "Trạm An Khê": "tayson",
-  "Trạm Nam Bàn": "tayson",
   "Trạm Sông Ba": "tayson",
   "Trạm Phú Yên": "nguyen",
-  "Trạm Bình Khang": "nguyen",
-  "Trạm Lang Biang": "nguyen",
-  "Trạm Thuận Thành": "nguyen",
-  "Trạm Ngoạn Mục": "nguyen",
   "Trạm Bình Thuận": "nguyen",
-  "Trạm Di Linh": "nguyen",
   "Trạm Trấn Biên": "nguyen",
-  "Trạm Cát Tiên": "nguyen",
   "Trạm Gia Định": "nguyen",
   "Trạm Trường Đồn": "nguyen",
   "Trạm Long Hồ": "nguyen",
@@ -733,12 +641,13 @@
   "Trạm Trấn Ninh": "",
   "Trạm Sầm Nưa": "",
   "Kampot": "",
-  "Trạm Kampot": ""
+  "Trạm Kampot": "",
+  "Trạm Phan Rang": ""
  },
  "levels": {
   "Đông Kinh": 4,
   "Thanh Hóa": 2,
-  "Nghệ An": 2,
+  "Xứ Nghệ": 2,
   "Bố Chính": 2,
   "Quảng Trị": 2,
   "Thuận Hóa": 4,
@@ -755,7 +664,7 @@
    ],
    "level": 1
   },
-  "Tuyên Quang": {
+  "Xứ Tuyên": {
    "owner": "trinh",
    "modern": [
     "Tuyên Quang",
@@ -763,7 +672,7 @@
    ],
    "level": 1
   },
-  "Hưng Hóa": {
+  "Xứ Hưng": {
    "owner": "trinh",
    "modern": [
     "Lào Cai",
@@ -775,14 +684,14 @@
    ],
    "level": 1
   },
-  "Lạng Sơn": {
+  "Xứ Lạng": {
    "owner": "trinh",
    "modern": [
     "Lạng Sơn"
    ],
    "level": 1
   },
-  "Thái Nguyên": {
+  "Xứ Thái": {
    "owner": "trinh",
    "modern": [
     "Thái Nguyên",
@@ -790,7 +699,7 @@
    ],
    "level": 1
   },
-  "Kinh Bắc": {
+  "Xứ Bắc": {
    "owner": "trinh",
    "modern": [
     "Bắc Ninh",
@@ -798,7 +707,7 @@
    ],
    "level": 1
   },
-  "Sơn Tây": {
+  "Xứ Đoài": {
    "owner": "trinh",
    "modern": [
     "Phú Thọ",
@@ -813,7 +722,7 @@
    ],
    "level": 4
   },
-  "Hải Dương": {
+  "Xứ Đông": {
    "owner": "trinh",
    "modern": [
     "Hải Dương",
@@ -821,7 +730,7 @@
    ],
    "level": 1
   },
-  "Yên Quảng": {
+  "Xứ Yên Quảng": {
    "owner": "trinh",
    "modern": [
     "Quảng Ninh"
@@ -846,7 +755,7 @@
    ],
    "level": 2
   },
-  "Nghệ An": {
+  "Xứ Nghệ": {
    "owner": "trinh",
    "modern": [
     "Nghệ An",
@@ -901,13 +810,6 @@
    "owner": "nguyen",
    "modern": [
     "Khánh Hòa"
-   ],
-   "level": 1
-  },
-  "Thuận Thành": {
-   "owner": "nguyen",
-   "modern": [
-    "Ninh Thuận"
    ],
    "level": 1
   },
@@ -981,16 +883,6 @@
    ],
    "level": 4
   },
-  "Nam Bàn": {
-   "owner": "",
-   "modern": [
-    "Kon Tum",
-    "Đắk Lắk",
-    "Đắk Nông",
-    "Lâm Đồng"
-   ],
-   "level": 1
-  },
   "Trấn Ninh": {
    "owner": "",
    "modern": [],
@@ -1008,111 +900,111 @@
   "Trạm Cao Bằng": {
    "between": [
     "Cao Bằng",
-    "Tuyên Quang"
+    "Xứ Tuyên"
    ],
    "owner": "trinh"
   },
-  "Trạm Lạng Sơn": {
+  "Trạm Xứ Lạng": {
    "between": [
     "Cao Bằng",
-    "Lạng Sơn"
+    "Xứ Lạng"
    ],
    "owner": "trinh"
   },
   "Trạm Chi Lăng": {
    "between": [
-    "Lạng Sơn",
-    "Kinh Bắc"
+    "Xứ Lạng",
+    "Xứ Bắc"
    ],
    "owner": "trinh"
   },
-  "Trạm Thái Nguyên": {
+  "Trạm Xứ Thái": {
    "between": [
-    "Lạng Sơn",
-    "Thái Nguyên"
+    "Xứ Lạng",
+    "Xứ Thái"
    ],
    "owner": "trinh"
   },
-  "Trạm Tuyên Quang": {
+  "Trạm Xứ Tuyên": {
    "between": [
-    "Tuyên Quang",
-    "Thái Nguyên"
+    "Xứ Tuyên",
+    "Xứ Thái"
    ],
    "owner": "trinh"
   },
-  "Trạm Hưng Hóa": {
+  "Trạm Xứ Hưng": {
    "between": [
-    "Tuyên Quang",
-    "Hưng Hóa"
+    "Xứ Tuyên",
+    "Xứ Hưng"
    ],
    "owner": "trinh"
   },
-  "Trạm Sơn Tây": {
+  "Trạm Bạch Hạc": {
    "between": [
-    "Hưng Hóa",
-    "Sơn Tây"
+    "Xứ Hưng",
+    "Xứ Đoài"
    ],
    "owner": "trinh"
   },
   "Trạm Mai Châu": {
    "between": [
-    "Hưng Hóa",
+    "Xứ Hưng",
     "Thanh Hóa"
    ],
    "owner": "trinh"
   },
   "Trạm Đoài": {
    "between": [
-    "Sơn Tây",
+    "Xứ Đoài",
     "Đông Kinh"
    ],
    "owner": "trinh"
   },
   "Trạm Tam Đảo": {
    "between": [
-    "Sơn Tây",
-    "Thái Nguyên"
+    "Xứ Đoài",
+    "Xứ Thái"
    ],
    "owner": "trinh"
   },
   "Trạm Đà Giang": {
    "between": [
-    "Sơn Tây",
+    "Xứ Đoài",
     "Thanh Hóa"
    ],
    "owner": "trinh"
   },
-  "Trạm Kinh Bắc": {
+  "Trạm Xứ Bắc": {
    "between": [
-    "Thái Nguyên",
-    "Kinh Bắc"
+    "Xứ Thái",
+    "Xứ Bắc"
    ],
    "owner": "trinh"
   },
   "Trạm Gia Lâm": {
    "between": [
-    "Kinh Bắc",
+    "Xứ Bắc",
     "Đông Kinh"
    ],
    "owner": "trinh"
   },
-  "Trạm Hải Dương": {
+  "Trạm Xứ Đông": {
    "between": [
-    "Kinh Bắc",
-    "Hải Dương"
+    "Xứ Bắc",
+    "Xứ Đông"
    ],
    "owner": "trinh"
   },
-  "Trạm Yên Quảng": {
+  "Trạm Xứ Yên Quảng": {
    "between": [
-    "Hải Dương",
-    "Yên Quảng"
+    "Xứ Đông",
+    "Xứ Yên Quảng"
    ],
    "owner": "trinh"
   },
   "Trạm Phố Hiến": {
    "between": [
-    "Hải Dương",
+    "Xứ Đông",
     "Sơn Nam"
    ],
    "owner": "trinh"
@@ -1134,13 +1026,13 @@
   "Trạm Thanh Hóa": {
    "between": [
     "Thanh Hóa",
-    "Nghệ An"
+    "Xứ Nghệ"
    ],
    "owner": "trinh"
   },
   "Trạm Đèo Ngang": {
    "between": [
-    "Nghệ An",
+    "Xứ Nghệ",
     "Bố Chính"
    ],
    "owner": "trinh"
@@ -1173,13 +1065,6 @@
    ],
    "owner": "nguyen"
   },
-  "Trạm Ngọc Linh": {
-   "between": [
-    "Quảng Nam",
-    "Nam Bàn"
-   ],
-   "owner": "nguyen"
-  },
   "Trạm Quảng Ngãi": {
    "between": [
     "Quảng Ngãi",
@@ -1208,13 +1093,6 @@
    ],
    "owner": "tayson"
   },
-  "Trạm Nam Bàn": {
-   "between": [
-    "An Khê",
-    "Nam Bàn"
-   ],
-   "owner": "tayson"
-  },
   "Trạm Sông Ba": {
    "between": [
     "An Khê",
@@ -1229,34 +1107,6 @@
    ],
    "owner": "nguyen"
   },
-  "Trạm Bình Khang": {
-   "between": [
-    "Bình Khang",
-    "Thuận Thành"
-   ],
-   "owner": "nguyen"
-  },
-  "Trạm Lang Biang": {
-   "between": [
-    "Bình Khang",
-    "Nam Bàn"
-   ],
-   "owner": "nguyen"
-  },
-  "Trạm Thuận Thành": {
-   "between": [
-    "Thuận Thành",
-    "Bình Thuận"
-   ],
-   "owner": "nguyen"
-  },
-  "Trạm Ngoạn Mục": {
-   "between": [
-    "Thuận Thành",
-    "Nam Bàn"
-   ],
-   "owner": "nguyen"
-  },
   "Trạm Bình Thuận": {
    "between": [
     "Bình Thuận",
@@ -1264,24 +1114,10 @@
    ],
    "owner": "nguyen"
   },
-  "Trạm Di Linh": {
-   "between": [
-    "Bình Thuận",
-    "Nam Bàn"
-   ],
-   "owner": "nguyen"
-  },
   "Trạm Trấn Biên": {
    "between": [
     "Trấn Biên",
     "Phiên Trấn"
-   ],
-   "owner": "nguyen"
-  },
-  "Trạm Cát Tiên": {
-   "between": [
-    "Trấn Biên",
-    "Nam Bàn"
    ],
    "owner": "nguyen"
   },
@@ -1308,14 +1144,14 @@
   },
   "Trạm Trấn Ninh": {
    "between": [
-    "Nghệ An",
+    "Xứ Nghệ",
     "Trấn Ninh"
    ],
    "owner": ""
   },
   "Trạm Sầm Nưa": {
    "between": [
-    "Hưng Hóa",
+    "Xứ Hưng",
     "Trấn Ninh"
    ],
    "owner": ""
@@ -1324,6 +1160,13 @@
    "between": [
     "Hà Tiên",
     "Kampot"
+   ],
+   "owner": ""
+  },
+  "Trạm Phan Rang": {
+   "between": [
+    "Bình Khang",
+    "Bình Thuận"
    ],
    "owner": ""
   }
