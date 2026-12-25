@@ -2571,7 +2571,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     isWineBuff: isWine,
     countsTowardTurnSlashLimit,
     oaiNhuocResolved: !oaiNhuocRequired,
-    requiredDodgeCount: heroHasSkill(caster, "DUNG_NU") && target.hp >= caster.hp ? 2 : 1,
+    requiredDodgeCount: heroHasSkill(caster, "DUNG_NU") ? 2 : 1,
     dodgesUsed: 0,
     liemDaoEligible: !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target })
   };
@@ -7637,7 +7637,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     state.timerStartAt = Date.now();
     active.targetSeat = effectiveTarget.seat;
     active.oaiNhuocResolved = !oaiNhuocRequired;
-    active.requiredDodgeCount = heroHasSkill(caster, "DUNG_NU") && effectiveTarget.hp >= caster?.hp ? 2 : 1;
+    active.requiredDodgeCount = heroHasSkill(caster, "DUNG_NU") ? 2 : 1;
     active.dodgesUsed = 0;
     active.liemDaoEligible = !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target: effectiveTarget });
 

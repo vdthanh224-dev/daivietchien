@@ -4,7 +4,7 @@ import { handlePlayCard, handleRespondAction, handleEndTurn, initGame } from "./
 import { SKILLS } from "./functions/game-engine/src/heroes.js";
 
 console.log("=== Cân bằng Thánh Thiên (Dũng Nữ) + Bà Triệu (Oai Nhược) ===");
-assert.match(SKILLS.DUNG_NU.description, /bằng hoặc nhiều hơn bạn/);
+assert.match(SKILLS.DUNG_NU.description, /luôn khiến mục tiêu phải đánh ra 2 lá Đỡ/);
 assert.match(SKILLS.OAI_NHUOC.description, /Trảm đầu tiên bạn đánh ra trong mỗi lượt/);
 assert.match(SKILLS.THU_MUC.description, /bỏ 1 lá bài Đỏ hoặc bài Trắng/, "Thủ Mục giữ nguyên");
 
@@ -21,8 +21,8 @@ function stateWith(hero1) {
   return st;
 }
 
-// Dũng Nữ: máu bằng -> 2 Đỡ; mục tiêu kém máu hơn -> 1; nhiều hơn -> 2
-for (const [casterHp, targetHp, want] of [[4, 4, 2], [4, 3, 1], [3, 4, 2], [2, 2, 2], [3, 2, 1]]) {
+// Dũng Nữ: LUÔN 2 Đỡ bất kể máu mục tiêu kém/bằng/nhiều hơn
+for (const [casterHp, targetHp, want] of [[4, 4, 2], [4, 3, 2], [3, 4, 2], [2, 2, 2], [3, 2, 2], [4, 1, 2]]) {
   const st = stateWith("HERO_5");
   st.players[0].hp = casterHp; st.players[1].hp = targetHp;
   st.players[0].hand = [card("s1", CARD_SUBTYPES.ATTACK_NORMAL)];
@@ -31,7 +31,7 @@ for (const [casterHp, targetHp, want] of [[4, 4, 2], [4, 3, 1], [3, 4, 2], [2, 2
   assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(st.activeCard.requiredDodgeCount, want, `Dũng Nữ caster=${casterHp} target=${targetHp}`);
 }
-console.log("✅ Dũng Nữ: máu bằng/nhiều hơn cần 2 Đỡ, kém hơn cần 1");
+console.log("✅ Dũng Nữ: luôn cần 2 Đỡ bất kể máu");
 
 // Oai Nhược: Trảm THƯỜNG đầu tiên kích; đối phương hết bài chọn chịu sát thương không treo
 {
