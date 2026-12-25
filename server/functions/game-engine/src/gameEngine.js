@@ -12509,7 +12509,9 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         usedSkillsValues: p.usedSkills ? Object.values(p.usedSkills) : [],
       daiVietColor: p.daiVietColor || "",
       handCount: p.hand ? p.hand.length : 0,
-      hand: (viewerSeat > 0 && viewerSeat === p.seat)
+      // Đồng minh cùng đội công khai (2v2/brawl/boss/4v4) thấy bài nhau để phối hợp;
+      // địch vẫn ẩn. Vương Triều vai bí mật nên không mở (lộ bài = lộ vai).
+      hand: (viewerSeat > 0 && (viewerSeat === p.seat || (["2v2","brawl_weekly","boss_coop","4v4"].includes(String(state.modeId || "2v2")) && areTeammatesInState(state, viewerSeat, p.seat))))
         ? (p.hand || []).map(c => ({
             id: c.id,
             name: getCardName(c),

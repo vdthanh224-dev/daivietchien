@@ -1,0 +1,12 @@
+import assert from "node:assert";
+import { initGame, sanitizeGameStateForClient } from "./functions/game-engine/src/gameEngine.js";
+const mk=(n)=>Array.from({length:n},(_,i)=>({seat:i+1,userId:"u"+(i+1),generalName:"T"+(i+1),heroId:"HERO_"+(i+5),maxHp:4,isAI:true}));
+const state=initGame("ally-hand",mk(4),"2v2",{firstTeamId:"dragon"});
+const view1=sanitizeGameStateForClient(state,1);
+const ally=view1.players.find(p=>p.seat===4), enemy=view1.players.find(p=>p.seat===2);
+assert.ok(ally.hand.length>0 && ally.hand.every(c=>c.name!=="Ẩn"&&c.id!=="HIDDEN"),"ally hand visible");
+assert.ok(enemy.hand.every(c=>c.name==="Ẩn"),"enemy hand hidden");
+const dyn=initGame("ally-dyn",mk(5),"dynasty_5");
+const dv=sanitizeGameStateForClient(dyn,1);
+assert.ok(dv.players.filter(p=>p.seat!==1).every(p=>p.hand.every(c=>c.name==="Ẩn")),"dynasty hidden");
+console.log("PASS bai dong minh: ally",ally.hand.map(c=>c.name).join(","),"| enemy hidden | dynasty hidden");
