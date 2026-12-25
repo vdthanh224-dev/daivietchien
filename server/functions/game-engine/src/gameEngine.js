@@ -2061,8 +2061,10 @@ function startPendingDamageSkillPrompt(state) {
 }
 
 function getBaseMaxSlashes(state, player) {
+  if (!player) return 1;
   const mutatorBonus = state?.mutatorId === "VAN_TIEN" && Math.max(0, Number(player?.turnsTaken) || 0) >= 2 ? 1 : 0;
-  return (state.bossId === "TO_DINH" && player.seat === 4 ? 2 : 1) + mutatorBonus + (player?.extraSlashLimit || 0);
+  const noDinhBonus = state?.turnSeat === player.seat && heroHasSkill(player, "NO_DINH") && player.hp <= 3 && !player.noDinhFreeSlashUsedThisTurn ? 1 : 0;
+  return (state.bossId === "TO_DINH" && player.seat === 4 ? 2 : 1) + mutatorBonus + (player?.extraSlashLimit || 0) + noDinhBonus;
 }
 
 function requiresTarget(card) {
@@ -2265,7 +2267,14 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   slashCard = bossSlash(state, brawlSlash(state, slashCard, casterSeat), casterSeat);
   const caster = state.players.find((player) => player.seat === casterSeat);
   const target = state.players.find((player) => player.seat === targetSeat);
-  const countsTowardTurnSlashLimit = options.countsTowardTurnSlashLimit !== false;
+  let countsTowardTurnSlashLimit = options.countsTowardTurnSlashLimit !== false;
+  const noDinhFreeSlash = countsTowardTurnSlashLimit && !options.skipSlashInit && state.turnSeat === casterSeat
+    && heroHasSkill(caster, "NO_DINH") && caster.hp <= 3 && !caster.noDinhFreeSlashUsedThisTurn;
+  if (noDinhFreeSlash) {
+    countsTowardTurnSlashLimit = false;
+    caster.noDinhFreeSlashUsedThisTurn = true;
+    options = { ...options, countsTowardTurnSlashLimit: false };
+  }
   if (!caster || !target || !isLivingPlayer(target)) {
     if (options.resetOnFailure) resetWaitingState(state);
     return { error: "Mục tiêu Trảm không còn hợp lệ" };
@@ -4719,6 +4728,30 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     return { success: true, state };
   }
 
+  if (selection.effectType === "VAN_SACH_KEEP") {
+    if (selection.targetSeat !== chooserSeat) return { error: "Chỉ Tinh Thiều được chọn lá Văn Sách giữ lại" };
+    const resolvedKeep = resolveTargetCardToken(state, selection, token);
+    if (!resolvedKeep || resolvedKeep.option.zone !== "HAND" || resolvedKeep.target.seat !== chooserSeat) return { error: "Lá Văn Sách chọn bỏ không còn hợp lệ" };
+    const caster = state.players.find((player) => player.seat === chooserSeat);
+    const [discardedDrawn] = resolvedKeep.target.hand.splice(resolvedKeep.index, 1);
+    discardCard(state, discardedDrawn);
+    const keptCard = selection.options.map((option) => option.card).find((card) => card && card.id !== discardedDrawn.id);
+    recordAction(state, {
+      type: "VAN_SACH_TRIGGERED",
+      casterSeat: chooserSeat,
+      cardId: discardedDrawn.id,
+      cardName: discardedDrawn.name,
+      keptCardId: keptCard?.id || "",
+      keptCardName: keptCard?.name || "",
+      skillActivations: [{ name: "Văn Sách", seat: chooserSeat }],
+      choice: "DRAW",
+      description: `📚 <b>${caster.generalName}</b> dùng [Văn Sách], giữ lại [${keptCard?.name || "1 lá tốt nhất"}] và bỏ [${discardedDrawn.name}] trong 2 lá vừa rút.`
+    });
+    state.targetCardSelection = null;
+    resetWaitingState(state);
+    return { success: true, state };
+  }
+
   if (selection.effectType === "HOA_DAN") {
     const resolvedEquipment = resolveTargetCardToken(state, selection, token);
     if (!resolvedEquipment || resolvedEquipment.option.zone !== "EQUIPMENT") return { error: "Trang bị Hóa Dân không còn hợp lệ" };
@@ -4726,6 +4759,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     const [discardedEquipment] = resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
     discardCard(state, discardedEquipment, true);
     healPlayerHp(state, caster, 1);
+    drawCards(state, chooserSeat, 1);
     triggerKhuyenNong(state, caster.seat);
     recordAction(state, {
       type: "HOA_DAN_TRIGGERED",
@@ -4733,7 +4767,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
       cardId: resolvedEquipment.card.id,
       cardName: resolvedEquipment.card.name,
       skillActivations: [{ name: "Hóa Dân", seat: chooserSeat }],
-      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}] và hồi 1 Máu (${caster.hp}/${caster.maxHp}).`
+      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}], hồi 1 Máu (${caster.hp}/${caster.maxHp}) và rút 1 lá bài.`
     });
     state.targetCardSelection = null;
     resetWaitingState(state);
@@ -7110,6 +7144,47 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         return executeReplayedScroll(state, replayedCard, respondentSeat, preferredTarget, lastScrollInfo.payload || {});
       } else {
         const drawnCards = drawCards(state, respondentSeat, 2);
+        if (drawnCards.length >= 2) {
+          const drawnIds = drawnCards.map((card) => card.id);
+          state.pendingVanSach = null;
+          state.targetCardSelection = {
+            selectionId: `VAN_SACH_KEEP:${respondentSeat}:${state.version}:${drawnIds.join(",")}`,
+            chooserSeat: respondentSeat,
+            targetSeat: respondentSeat,
+            operation: "DESTROY",
+            cardId: discarded.id,
+            cardName: "Văn Sách",
+            effectType: "VAN_SACH_KEEP",
+            title: "VĂN SÁCH: GIỮ LÁ TỐT NHẤT",
+            description: "Chọn 1 lá vừa rút để bỏ; lá còn lại được giữ trên tay.",
+            skillName: "Văn Sách",
+            remainingCount: 1,
+            options: drawnCards.map((card) => ({
+              token: `HAND:${respondent.hand.findIndex((handCard) => handCard.id === card.id)}`,
+              zone: "HAND",
+              label: "LÁ VỪA RÚT",
+              card,
+              ownerSeat: respondentSeat,
+              targetSeat: respondentSeat
+            }))
+          };
+          state.phase = "AWAIT_TARGET_CARD";
+          state.waitingTargetSeat = respondentSeat;
+          state.waitingReactionType = "TARGET_CARD";
+          state.waitingTimer = 40;
+          state.timerStartAt = Date.now();
+          state.activeCard = { cardId: discarded.id, cardName: "Văn Sách", casterSeat: respondentSeat, targetSeat: respondentSeat, selectionOperation: "DESTROY" };
+          recordAction(state, {
+            type: "VAN_SACH_KEEP_PROMPT",
+            casterSeat: respondentSeat,
+            cardId: discarded.id,
+            cardName: discarded.name,
+            skillActivations: [{ name: "Văn Sách", seat: respondentSeat }],
+            choice: "DRAW",
+            description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}], rút 2 lá và chọn giữ lại 1 lá tốt nhất.`
+          });
+          return { success: true, state };
+        }
         recordAction(state, {
           type: "VAN_SACH_TRIGGERED",
           casterSeat: respondentSeat,
@@ -7117,7 +7192,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: discarded.name,
           skillActivations: [{ name: "Văn Sách", seat: respondentSeat }],
           choice: "DRAW",
-          description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}] và rút ${drawnCards.length} lá bài.`
+          description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}] và rút ${drawnCards.length} lá bài, giữ lại toàn bộ vì xấp bài không đủ 2 lá.`
         });
       }
     } else {
@@ -9946,7 +10021,7 @@ function handleEndTurnWithSkills(state, casterSeat) {
       type: "HOA_DAN_PROMPT",
       casterSeat,
       skillActivations: [{ name: "Hóa Dân", seat: casterSeat }],
-      description: `🌾 ${caster.generalName} có thể bỏ 1 Trang bị để kích hoạt [Hóa Dân] và hồi 1 Máu.`
+      description: `🌾 ${caster.generalName} có thể bỏ 1 Trang bị để kích hoạt [Hóa Dân], hồi 1 Máu và rút 1 lá bài.`
     });
     return { success: true, state };
   }
@@ -11065,6 +11140,7 @@ function advanceTurn(state) {
   for (const player of state.players) {
     player.thuPhucCountThisTurn = 0;
     player.khoiBinhUsedThisTurn = false;
+    player.noDinhFreeSlashUsedThisTurn = false;
     if (player.usedSkills) delete player.usedSkills.tanTrungCount;
   }
   triggerDuongBinh(state, previousSeat);
@@ -12009,6 +12085,10 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     return handleAIReaction(state, waitingSeat);
   } else if (state.phase === "AWAIT_TARGET_CARD") {
     const selection = state.targetCardSelection;
+    if (selection?.effectType === "VAN_SACH_KEEP") {
+      const worst = [...(selection.options || [])].sort((a, b) => aiCardKeepValue(waitingPlayer, a.card, state) - aiCardKeepValue(waitingPlayer, b.card, state))[0];
+      return worst ? handleRespondAction(state, waitingSeat, true, null, worst.token) : { error: "Không còn lá Văn Sách để chọn" };
+    }
     if (selection?.effectType === "UU_THIEP") {
       return handleRespondAction(state, waitingSeat, false, null);
     }

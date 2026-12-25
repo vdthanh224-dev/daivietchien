@@ -71,7 +71,7 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   console.log("✅ TEST 1 Passed: Văn Sách triggers on 2nd scroll only");
 }
 
-// TEST 2: Văn Sách - Choice DRAW (Bỏ 1 lá để rút 2 lá)
+// TEST 2: Văn Sách - Choice DRAW (Bỏ 1, rút 2, giữ 1 lá tốt nhất)
 {
   const state = createTestState();
 
@@ -89,12 +89,16 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   assert.equal(state.phase, "AWAIT_VAN_SACH");
   const handCountBefore = state.players[0].hand.length;
 
-  // Discard fodder to DRAW 2 cards
+  // Discard fodder, draw 2, then discard one drawn card and keep the best.
   const res = handleRespondAction(state, 1, true, fodder.id, "DRAW", [], 0, { choice: "DRAW" });
   assert.equal(res.success, true);
+  assert.equal(state.phase, "AWAIT_TARGET_CARD");
+  assert.equal(state.targetCardSelection.effectType, "VAN_SACH_KEEP");
+  const discardDrawnToken = state.targetCardSelection.options[0].token;
+  assert.equal(handleRespondAction(state, 1, true, null, discardDrawnToken).success, true);
   assert.equal(state.phase, "PLAY");
-  // Fodder removed (-1) + drawn 2 (+2) => hand count +1
-  assert.equal(state.players[0].hand.length, handCountBefore + 1);
+  // Fodder removed (-1) + drawn 2 (+2) - one drawn discarded (-1) => hand count unchanged
+  assert.equal(state.players[0].hand.length, handCountBefore);
   assert.equal(state.players[0].hand.some(c => c.id === fodder.id), false, "Lá bỏ không còn trên tay");
   const lastAction = state.actionHistory.at(-1);
   assert.equal(lastAction.type, "VAN_SACH_TRIGGERED");
@@ -248,6 +252,8 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   // Old style call without choice or payload
   const res = handleRespondAction(state, 1, true, fodder.id);
   assert.equal(res.success, true);
+  assert.equal(state.phase, "AWAIT_TARGET_CARD");
+  assert.equal(handleRespondAction(state, 1, true, null, state.targetCardSelection.options[0].token).success, true);
   assert.equal(state.phase, "PLAY");
   const lastAction = state.actionHistory.at(-1);
   assert.equal(lastAction.type, "VAN_SACH_TRIGGERED");
@@ -274,6 +280,8 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   assert.equal(state.phase, "AWAIT_VAN_SACH");
   const res = handleUseSkill(state, 1, "Văn Sách", 0, fodder.id);
   assert.equal(res?.success, true);
+  assert.equal(state.phase, "AWAIT_TARGET_CARD");
+  assert.equal(handleRespondAction(state, 1, true, null, state.targetCardSelection.options[0].token).success, true);
   assert.equal(state.phase, "PLAY");
 
   console.log("✅ TEST 8 Passed: handleUseSkill routes properly during AWAIT_VAN_SACH");
