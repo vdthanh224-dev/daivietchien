@@ -1707,7 +1707,7 @@ function getEquippedKhienMay(player) {
       (e.name && (e.name.includes("Khiên Mây") || e.name.includes("Khien May") || e.name.includes("Khiên"))) ||
       (e.cardName && (e.cardName.includes("Khiên Mây") || e.cardName.includes("Khien May") || e.cardName.includes("Khiên"))) ||
       (e.id && e.id.toLowerCase().includes("khienmay")) ||
-      (e.desc && (e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Trắng")))
+      (e.desc && (e.desc.includes("Khiên Mây") || e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Trắng") || e.desc.includes("lớn hơn 4")))
     )
   ) || null;
 }
@@ -3651,6 +3651,10 @@ function drawJudgementCard(state) {
   return card;
 }
 
+function khienMayJudgementSucceeds(judgeCard) {
+  return Boolean(judgeCard && Number(judgeCard.rank) > 4);
+}
+
 function tryKhienMayDefense(state, targetSeat, sourceDescription) {
   const target = state.players.find((player) => player.seat === targetSeat);
   const armor = getEquippedKhienMay(target);
@@ -3658,7 +3662,7 @@ function tryKhienMayDefense(state, targetSeat, sourceDescription) {
 
   const judgeCard = drawJudgementCard(state);
   if (!judgeCard) return false;
-  const isRed = judgeCard.suit === "Heart" || judgeCard.suit === "Diamond";
+  const isRed = khienMayJudgementSucceeds(judgeCard);
   recordAction(state, {
     type: isRed ? "KHIEN_MAY_SUCCESS" : "KHIEN_MAY_FAILED",
     casterSeat: targetSeat,
@@ -3672,8 +3676,8 @@ function tryKhienMayDefense(state, targetSeat, sourceDescription) {
       rank: judgeCard.rank
     },
     description: isRed
-      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và tự động Đỡ ${sourceDescription}!`
-      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và phán xét thất bại.`
+      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ ${sourceDescription}!`
+      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
   });
   return isRed;
 }
@@ -8597,7 +8601,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         const armor = getEquippedKhienMay(respondent);
         if (!armor) return { error: "Không có Khiên Mây Bện để phán xét" };
         const judgeCard = drawJudgementCard(state);
-        const isRed = judgeCard && (judgeCard.suit === "Heart" || judgeCard.suit === "Diamond");
+        const isRed = khienMayJudgementSucceeds(judgeCard);
         recordAction(state, {
           type: isRed ? "KHIEN_MAY_SUCCESS" : "KHIEN_MAY_FAILED",
           casterSeat: respondentSeat,
@@ -8606,8 +8610,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: armor.name || "Khiên Mây Bện",
           judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
           description: isRed
-            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và tự động Đỡ đòn Trảm!`
-            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và phán xét thất bại.`
+            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ hóa giải đòn Trảm!`
+            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
         });
         if (isRed) {
           const caster = state.players.find(x => x.seat === (state.activeCard ? state.activeCard.casterSeat : 0));
@@ -8778,7 +8782,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       const armor = getEquippedKhienMay(respondent);
       if (!armor) return { error: "Không có Khiên Mây Bện để phán xét" };
       const judgeCard = drawJudgementCard(state);
-      const isRed = judgeCard && (judgeCard.suit === "Heart" || judgeCard.suit === "Diamond");
+      const isRed = khienMayJudgementSucceeds(judgeCard);
       recordAction(state, {
           type: isRed ? "KHIEN_MAY_SUCCESS" : "KHIEN_MAY_FAILED",
           casterSeat: respondentSeat,
@@ -8787,8 +8791,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         cardName: armor.name || "Khiên Mây Bện",
         judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
         description: isRed
-          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và tự động né đòn diện rộng!`
-          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và phán xét thất bại.`
+          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ né đòn diện rộng!`
+          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
       });
       if (isRed) {
         recordSeatMatchStat(state, respondentSeat, "dodgesPlayed");

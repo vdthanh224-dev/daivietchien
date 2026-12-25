@@ -1372,7 +1372,7 @@ for (const [subType, name] of [
   assert.equal(playRes.state.lastDelta.baiCocJudgeCard?.suit, "Heart");
   assert.equal(playRes.state.lastDelta.type, "PLAY_SLASH");
 
-  // Thử trường hợp ĐEN (Spade)
+  // Thử biên 4: bài Đỏ vẫn thất bại
   const stateBlack = freshState();
   stateBlack.players[0].judgements.push(trapCard);
   put(stateBlack, 1, card("SLASH_2", "Trảm Thường", CARD_SUBTYPES.ATTACK_NORMAL));
@@ -1382,7 +1382,7 @@ for (const [subType, name] of [
   assert.equal(stateBlack.players[0].hp, 3);
   assert.equal(stateBlack.actionHistory.some((a) => a.type === "BAI_COC_BACH_DANG_TRIGGERED"), true);
   assert.equal(stateBlack.lastDelta.type, "BAI_COC_BACH_DANG_TRIGGERED");
-  assert.equal(stateBlack.lastDelta.judgeCard?.suit, "Spade");
+  assert.equal(stateBlack.lastDelta.judgeCard?.rank, 4);
   assert.equal(stateBlack.lastDelta.playerDeltas[0].hp, 3);
 
   // Thử trường hợp Chiến Mã: ĐỎ trang bị thành công và gỡ Bãi Cọc
@@ -1411,35 +1411,35 @@ for (const [subType, name] of [
 }
 
 {
-  // Test Khiên Mây Bện: Phán xét Đỏ (KHIEN_MAY_SUCCESS) vs Đen (KHIEN_MAY_FAILED)
+  // Test Khiên Mây Bện: phán xét >4 thành công, <=4 thất bại (không theo màu)
   const state = freshState();
   const kmCard = card("KM_1", "Khiên Mây Bện", CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT);
   state.players[1].equipments.push(kmCard);
   state.phase = "AWAIT_SLASH_DEFENSE";
   state.waitingTargetSeat = 2;
   state.activeCard = { casterSeat: 1, cardName: "Trảm", suit: "Spade", rank: 7 };
-  state._deck.push({ id: "JUDGE_RED", name: "Bài Đỏ", suit: "Heart", rank: 8 });
+  state._deck.push({ id: "JUDGE_5", name: "Bài Đen 5", suit: "Spade", rank: 5 });
   const redRes = handleRespondAction(state, 2, true, "KHIEN_MAY");
   assert.equal(redRes.success, true);
   assert.equal(state.lastAction.type, "KHIEN_MAY_SUCCESS");
-  assert.equal(state.lastAction.judgeCard?.suit, "Heart");
+  assert.equal(state.lastAction.judgeCard?.rank, 5);
   assert.equal(state.lastDelta.type, "KHIEN_MAY_SUCCESS");
-  assert.equal(state.lastDelta.judgeCard?.suit, "Heart");
+  assert.equal(state.lastDelta.judgeCard?.rank, 5);
   assert.equal(state.phase, "PLAY");
 
-  // Thử trường hợp ĐEN (Spade)
+  // Thử biên 4: bài Đỏ vẫn thất bại
   const stateBlack = freshState();
   stateBlack.players[1].equipments.push(kmCard);
   stateBlack.phase = "AWAIT_SLASH_DEFENSE";
   stateBlack.waitingTargetSeat = 2;
   stateBlack.activeCard = { casterSeat: 1, cardName: "Trảm", suit: "Spade", rank: 7 };
-  stateBlack._deck.push({ id: "JUDGE_BLACK", name: "Bài Đen", suit: "Spade", rank: 9 });
+  stateBlack._deck.push({ id: "JUDGE_4", name: "Bài Đỏ 4", suit: "Heart", rank: 4 });
   const blackRes = handleRespondAction(stateBlack, 2, true, "KHIEN_MAY");
   assert.equal(blackRes.success, true);
   assert.equal(stateBlack.lastAction.type, "KHIEN_MAY_FAILED");
-  assert.equal(stateBlack.lastAction.judgeCard?.suit, "Spade");
+  assert.equal(stateBlack.lastAction.judgeCard?.rank, 4);
   assert.equal(stateBlack.lastDelta.type, "KHIEN_MAY_FAILED");
-  assert.equal(stateBlack.lastDelta.judgeCard?.suit, "Spade");
+  assert.equal(stateBlack.lastDelta.judgeCard?.rank, 4);
   assert.equal(stateBlack.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(stateBlack.activeCard.khienMayFailedSeats?.includes(2), true);
 }
