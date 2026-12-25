@@ -10684,15 +10684,15 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
 
   if (target.hp <= 0) {
     const nearDeathContext = { attackerSeat, finalDamage, armorEffect, armorChargesRemaining, armorExpired };
-    if (heroHasSkill(target, "HICH_NGHIA")) {
-      if (target.isAI || target.isAiTakeover || target.isDisconnected) {
-        applyHichNghiaRevive(state, target);
-        return { finalDamage, enteredNearDeath: false, armorEffect, armorChargesRemaining, armorExpired };
-      }
-      if (startHichNghiaRevivePrompt(state, target, nearDeathContext)) {
-        return { finalDamage, enteredNearDeath: true, armorEffect, armorChargesRemaining, armorExpired };
-      }
-    }
+    if (heroHasSkill(target, "HICH_NGHIA") && (target.isAI || target.isAiTakeover || target.isDisconnected)) {
+      // Hồi sinh tự động: KHÔNG return sớm. Phải đi xuống đuôi chung để reset
+      // phase/waiting (pha đang chờ có thể là AWAIT_NGHIA_TU/AWAIT_DOAN_MENH
+      // với pending đã xóa), ghi DAMAGE_TAKEN và chạy prompt chờ/lan xích.
+      // Return sớm ở đây từng làm kẹt pha AWAIT_NGHIA_TU vĩnh viễn.
+      applyHichNghiaRevive(state, target);
+    } else if (heroHasSkill(target, "HICH_NGHIA") && startHichNghiaRevivePrompt(state, target, nearDeathContext)) {
+      return { finalDamage, enteredNearDeath: true, armorEffect, armorChargesRemaining, armorExpired };
+    } else {
 
     // Máu có thể âm khi sát thương lớn hơn máu hiện tại
     // target.hp = 0; // KHÔNG SET VỀ 0 NẾU ÂM! Để dành cho Bánh Chưng cộng dồn
@@ -10730,6 +10730,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       const chainResult = continueChainSpread(state);
       if (state.phase === "AWAIT_NEAR_DEATH") return chainResult;
       return { finalDamage, enteredNearDeath: false, armorEffect, armorChargesRemaining, armorExpired };
+    }
     }
   }
 
@@ -13063,6 +13064,14 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
   checkGameOver(state);
   if (state.status === "FINISHED") return { changed: true, important: true };
   if (shouldFastForwardAiBattle(state)) return fastForwardAiBattle(state);
+  // Cứu trận đã kẹt từ trước bản sửa: pha chờ Nghĩa Tử/Đoản Mệnh mà pending
+  // đã bị xóa (sát thương đã áp xong) thì không ai phản ứng được nữa.
+  if ((state.phase === "AWAIT_NGHIA_TU" && !state.pendingNghiaTu)
+    || (state.phase === "AWAIT_DOAN_MENH" && !state.pendingDoanMenh)) {
+    resetWaitingState(state);
+    state.timerStartAt = Date.now();
+    return { changed: true, important: true };
+  }
   let changed = false;
   let important = false;
   const startingVersion = state.version || 0;
