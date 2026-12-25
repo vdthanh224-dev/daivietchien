@@ -17,7 +17,7 @@ try {
  assert.deepEqual(campaignAttributes(person()),{force:75,intellect:75,politics:75,command:75});
  assert.equal(campaignAttributes({attributes:{force:-1,intellect:75.5,politics:"100",command:10001}}).command,75);
  person().foodKg=100000;
- const target=(await run("a",{action:"campaign_view"})).provinces["Hà Nội"].neighbors[0];
+ const target=(await run("a",{action:"campaign_view"})).provinces["Đông Kinh"].neighbors[0];
 rows.get("guilds/campaign_world").owners[target]="nguyen";
  let r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;
  await run("a",{action:"campaign_view"});

@@ -54,23 +54,23 @@ let now=Date.parse("2026-12-25T10:00:00+07:00");
 const run=input=>campaignAction(db,user("a"),input,now,()=>0.99);
 const pid=await playerId("a"),person=()=>rows.get("guilds/"+pid);
 await run({action:"campaign_join",side:"trinh"});
-await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",amount:600}),/Mộc Liệu/);
-await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",amount:10}),/30 đến 1000/);
-await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",amount:1500}),/30 đến 1000/);
+await assert.rejects(run({action:"campaign_build_province",province:"Đông Kinh",amount:600}),/Mộc Liệu/);
+await assert.rejects(run({action:"campaign_build_province",province:"Đông Kinh",amount:10}),/30 đến 1000/);
+await assert.rejects(run({action:"campaign_build_province",province:"Đông Kinh",amount:1500}),/30 đến 1000/);
 person().timber=100000;
 // Đưa Hà Nội về cấp 1 để kiểm tra thang xây từ đầu (khởi đầu lịch sử là cấp 4)
-rows.get("guilds/campaign_world").provinceLevels["Hà Nội"]={level:1,progress:0,permille:true};
-rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.length=15;
+rows.get("guilds/campaign_world").provinceLevels["Đông Kinh"]={level:1,progress:0,permille:true};
+rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.length=15;
 let reply;
-for(let i=0;i<6;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:600}); // Trịnh xây chậm 15%
-assert.equal(reply.provinces["Hà Nội"].level,2);
-assert.equal(reply.provinces["Hà Nội"].progress,2);
+for(let i=0;i<6;i++) reply=await run({action:"campaign_build_province",province:"Đông Kinh",amount:600}); // Trịnh xây chậm 15%
+assert.equal(reply.provinces["Đông Kinh"].level,2);
+assert.equal(reply.provinces["Đông Kinh"].progress,2);
 assert.equal(person().timber,100000-3600);
-assert.equal(reply.provinces["Hà Nội"].garrisonCap,17);
-assert.equal(rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.length,17,"lên cấp phải bổ sung 2 lính");
-for(let i=0;i<19;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:1000});
-assert.equal(reply.provinces["Hà Nội"].level,5);
-const kinds=rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.map(s=>s.kind);
+assert.equal(reply.provinces["Đông Kinh"].garrisonCap,17);
+assert.equal(rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.length,17,"lên cấp phải bổ sung 2 lính");
+for(let i=0;i<19;i++) reply=await run({action:"campaign_build_province",province:"Đông Kinh",amount:1000});
+assert.equal(reply.provinces["Đông Kinh"].level,5);
+const kinds=rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.map(s=>s.kind);
 assert.ok(kinds.filter(k=>k==="pho").length>=2,"cấp 5 phải thăng lính thành Phó Tướng");
-await assert.rejects(run({action:"campaign_build_province",province:"TP. Hồ Chí Minh",amount:100}),/đóng quân|phe mình/);
+await assert.rejects(run({action:"campaign_build_province",province:"Phiên Trấn",amount:100}),/đóng quân|phe mình/);
 console.log("province build: PASS");

@@ -22,7 +22,7 @@ const run=(uid,input)=>campaignAction(db,user(uid),input,now,()=>.99);
 const pid=await playerId("a"),person=()=>rows.get("guilds/"+pid);
 await run("a",{action:"campaign_join",side:"trinh"});
 person().foodKg=100000;
-const target=(await run("a",{action:"campaign_view"})).provinces["Hà Nội"].neighbors[0];
+const target=(await run("a",{action:"campaign_view"})).provinces["Đông Kinh"].neighbors[0];
 rows.get("guilds/campaign_world").owners[target]="nguyen";
 let r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;
 await run("a",{action:"campaign_view"});

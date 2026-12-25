@@ -1,1 +1,1251 @@
-{"centers":{"An Giang":[627,2208],"Bà Rịa - Vũng Tàu":[958,2211],"Bình Dương":[874,2112],"Bình Phước":[897,2042],"Bình Thuận":[1103,2130],"Bình Định":[1255,1630],"Bạc Liêu":[676,2417],"Bắc Giang":[851,431],"Bắc Kạn":[731,285],"Bắc Ninh":[778,473],"Bến Tre":[837,2299],"Cao Bằng":[784,214],"Cà Mau":[593,2476],"Cần Thơ":[685,2292],"Gia Lai":[1149,1673],"Hà Giang":[594,205],"Hà Nam":[762,570],"Hà Nội":[727,497],"Hà Tĩnh":[719,946],"Hòa Bình":[655,544],"Hưng Yên":[780,531],"Hải Dương":[846,489],"Hải Phòng":[873,520],"Hậu Giang":[693,2338],"Khánh Hòa":[1279,1926],"Kiên Giang":[578,2293],"Kon Tum":[1066,1534],"Lai Châu":[299,284],"Long An":[812,2197],"Lào Cai":[469,273],"Lâm Đồng":[1100,2021],"Lạng Sơn":[872,348],"Nam Định":[804,612],"Nghệ An":[589,790],"Ninh Bình":[739,621],"Ninh Thuận":[1224,2033],"Phú Thọ":[637,445],"Phú Yên":[1263,1771],"Quảng Bình":[802,1071],"Quảng Nam":[1082,1388],"Quảng Ngãi":[1214,1477],"Quảng Ninh":[978,450],"Quảng Trị":[910,1205],"Sóc Trăng":[736,2386],"Sơn La":[430,476],"TP. Hồ Chí Minh":[874,2192],"Thanh Hóa":[636,663],"Thái Bình":[824,573],"Thái Nguyên":[743,379],"Huế":[1017,1261],"Tiền Giang":[830,2248],"Trà Vinh":[824,2341],"Tuyên Quang":[644,297],"Tây Ninh":[789,2087],"Vĩnh Long":[764,2287],"Vĩnh Phúc":[696,437],"Yên Bái":[510,360],"Điện Biên":[253,371],"Đà Nẵng":[1110,1310],"Đắk Lắk":[1138,1862],"Đắk Nông":[1049,1952],"Đồng Nai":[936,2152],"Đồng Tháp":[692,2224]},"neighbors":{"An Giang":["Cần Thơ","Kiên Giang","Đồng Tháp"],"Bà Rịa - Vũng Tàu":["Bình Thuận","TP. Hồ Chí Minh","Đồng Nai"],"Bình Dương":["Bình Phước","TP. Hồ Chí Minh","Tây Ninh","Đồng Nai"],"Bình Phước":["Bình Dương","Lâm Đồng","Tây Ninh","Đắk Nông","Đồng Nai"],"Bình Thuận":["Bà Rịa - Vũng Tàu","Lâm Đồng","Ninh Thuận","Đồng Nai"],"Bình Định":["Gia Lai","Kon Tum","Phú Yên","Quảng Ngãi"],"Bạc Liêu":["Cà Mau","Hậu Giang","Kiên Giang","Sóc Trăng"],"Bắc Giang":["Bắc Ninh","Hà Nội","Hải Dương","Lạng Sơn","Quảng Ninh","Thái Nguyên"],"Bắc Kạn":["Cao Bằng","Hà Giang","Lạng Sơn","Thái Nguyên","Tuyên Quang"],"Bắc Ninh":["Bắc Giang","Hà Nội","Hưng Yên","Hải Dương"],"Bến Tre":["Tiền Giang","Trà Vinh","Vĩnh Long"],"Cao Bằng":["Bắc Kạn","Hà Giang","Lạng Sơn","Tuyên Quang"],"Cà Mau":["Bạc Liêu","Kiên Giang"],"Cần Thơ":["An Giang","Hậu Giang","Kiên Giang","Sóc Trăng","Trà Vinh","Vĩnh Long","Đồng Tháp"],"Gia Lai":["Bình Định","Kon Tum","Phú Yên","Quảng Ngãi","Đắk Lắk"],"Hà Giang":["Bắc Kạn","Cao Bằng","Lào Cai","Tuyên Quang","Yên Bái"],"Hà Nam":["Hà Nội","Hòa Bình","Hưng Yên","Nam Định","Ninh Bình","Thái Bình"],"Hà Nội":["Bắc Giang","Bắc Ninh","Hà Nam","Hòa Bình","Hưng Yên","Phú Thọ","Thái Nguyên","Vĩnh Phúc"],"Hà Tĩnh":["Nghệ An","Quảng Bình"],"Hòa Bình":["Hà Nam","Hà Nội","Nam Định","Ninh Bình","Phú Thọ","Sơn La","Thanh Hóa"],"Hưng Yên":["Bắc Ninh","Hà Nam","Hà Nội","Hải Dương","Thái Bình"],"Hải Dương":["Bắc Giang","Bắc Ninh","Hưng Yên","Hải Phòng","Quảng Ninh","Thái Bình"],"Hải Phòng":["Hải Dương","Quảng Ninh","Thái Bình"],"Hậu Giang":["Bạc Liêu","Cần Thơ","Kiên Giang","Sóc Trăng","Trà Vinh","Vĩnh Long"],"Khánh Hòa":["Lâm Đồng","Ninh Thuận","Phú Yên","Đắk Lắk"],"Kiên Giang":["An Giang","Bạc Liêu","Cà Mau","Cần Thơ","Hậu Giang"],"Kon Tum":["Bình Định","Gia Lai","Quảng Nam","Quảng Ngãi"],"Lai Châu":["Lào Cai","Sơn La","Yên Bái","Điện Biên"],"Long An":["TP. Hồ Chí Minh","Tiền Giang","Tây Ninh","Đồng Tháp"],"Lào Cai":["Hà Giang","Lai Châu","Yên Bái"],"Lâm Đồng":["Bình Phước","Bình Thuận","Khánh Hòa","Ninh Thuận","Đắk Lắk","Đắk Nông","Đồng Nai"],"Lạng Sơn":["Bắc Giang","Bắc Kạn","Cao Bằng","Quảng Ninh","Thái Nguyên"],"Nam Định":["Hà Nam","Hòa Bình","Ninh Bình","Thái Bình"],"Nghệ An":["Hà Tĩnh","Thanh Hóa"],"Ninh Bình":["Hà Nam","Hòa Bình","Nam Định","Thanh Hóa"],"Ninh Thuận":["Bình Thuận","Khánh Hòa","Lâm Đồng"],"Phú Thọ":["Hà Nội","Hòa Bình","Sơn La","Tuyên Quang","Vĩnh Phúc","Yên Bái"],"Phú Yên":["Bình Định","Gia Lai","Khánh Hòa","Đắk Lắk"],"Quảng Bình":["Hà Tĩnh","Quảng Trị"],"Quảng Nam":["Kon Tum","Quảng Ngãi","Huế","Đà Nẵng"],"Quảng Ngãi":["Bình Định","Gia Lai","Kon Tum","Quảng Nam"],"Quảng Ninh":["Bắc Giang","Hải Dương","Hải Phòng","Lạng Sơn"],"Quảng Trị":["Quảng Bình","Huế"],"Sóc Trăng":["Bạc Liêu","Cần Thơ","Hậu Giang","Trà Vinh","Vĩnh Long"],"Sơn La":["Hòa Bình","Lai Châu","Phú Thọ","Thanh Hóa","Yên Bái","Điện Biên"],"TP. Hồ Chí Minh":["Bà Rịa - Vũng Tàu","Bình Dương","Long An","Tiền Giang","Tây Ninh","Đồng Nai"],"Thanh Hóa":["Hòa Bình","Nghệ An","Ninh Bình","Sơn La"],"Thái Bình":["Hà Nam","Hưng Yên","Hải Dương","Hải Phòng","Nam Định"],"Thái Nguyên":["Bắc Giang","Bắc Kạn","Hà Nội","Lạng Sơn","Tuyên Quang","Vĩnh Phúc"],"Huế":["Quảng Nam","Quảng Trị","Đà Nẵng"],"Tiền Giang":["Bến Tre","Long An","TP. Hồ Chí Minh","Vĩnh Long","Đồng Tháp"],"Trà Vinh":["Bến Tre","Cần Thơ","Hậu Giang","Sóc Trăng","Vĩnh Long"],"Tuyên Quang":["Bắc Kạn","Cao Bằng","Hà Giang","Phú Thọ","Thái Nguyên","Vĩnh Phúc","Yên Bái"],"Tây Ninh":["Bình Dương","Bình Phước","Long An","TP. Hồ Chí Minh"],"Vĩnh Long":["Bến Tre","Cần Thơ","Hậu Giang","Sóc Trăng","Tiền Giang","Trà Vinh","Đồng Tháp"],"Vĩnh Phúc":["Hà Nội","Phú Thọ","Thái Nguyên","Tuyên Quang"],"Yên Bái":["Hà Giang","Lai Châu","Lào Cai","Phú Thọ","Sơn La","Tuyên Quang"],"Điện Biên":["Lai Châu","Sơn La"],"Đà Nẵng":["Quảng Nam","Huế"],"Đắk Lắk":["Gia Lai","Khánh Hòa","Lâm Đồng","Phú Yên","Đắk Nông"],"Đắk Nông":["Bình Phước","Lâm Đồng","Đắk Lắk"],"Đồng Nai":["Bà Rịa - Vũng Tàu","Bình Dương","Bình Phước","Bình Thuận","Lâm Đồng","TP. Hồ Chí Minh"],"Đồng Tháp":["An Giang","Cần Thơ","Long An","Tiền Giang","Vĩnh Long"]}}
+{
+ "centers": {
+  "Cao Bằng": [
+   784,
+   214
+  ],
+  "Tuyên Quang": [
+   619,
+   251
+  ],
+  "Hưng Hóa": [
+   436,
+   385
+  ],
+  "Lạng Sơn": [
+   872,
+   348
+  ],
+  "Thái Nguyên": [
+   737,
+   332
+  ],
+  "Kinh Bắc": [
+   814,
+   452
+  ],
+  "Sơn Tây": [
+   666,
+   441
+  ],
+  "Đông Kinh": [
+   727,
+   497
+  ],
+  "Hải Dương": [
+   860,
+   504
+  ],
+  "Yên Quảng": [
+   978,
+   450
+  ],
+  "Sơn Nam": [
+   782,
+   581
+  ],
+  "Thanh Hóa": [
+   636,
+   663
+  ],
+  "Nghệ An": [
+   654,
+   868
+  ],
+  "Bố Chính": [
+   802,
+   1071
+  ],
+  "Quảng Trị": [
+   910,
+   1205
+  ],
+  "Thuận Hóa": [
+   1017,
+   1261
+  ],
+  "Quảng Nam": [
+   1096,
+   1349
+  ],
+  "Quảng Ngãi": [
+   1214,
+   1477
+  ],
+  "Phú Yên": [
+   1263,
+   1771
+  ],
+  "Bình Khang": [
+   1279,
+   1926
+  ],
+  "Thuận Thành": [
+   1224,
+   2033
+  ],
+  "Bình Thuận": [
+   1103,
+   2130
+  ],
+  "Trấn Biên": [
+   930,
+   2135
+  ],
+  "Phiên Trấn": [
+   846,
+   2130
+  ],
+  "Trường Đồn": [
+   826,
+   2248
+  ],
+  "Long Hồ": [
+   708,
+   2345
+  ],
+  "Hà Tiên": [
+   602,
+   2250
+  ],
+  "Quy Nhơn": [
+   1255,
+   1630
+  ],
+  "An Khê": [
+   1149,
+   1673
+  ],
+  "Nam Bàn": [
+   1088,
+   1842
+  ],
+  "Trạm Cao Bằng": [
+   702,
+   232
+  ],
+  "Trạm Lạng Sơn": [
+   828,
+   281
+  ],
+  "Trạm Chi Lăng": [
+   843,
+   400
+  ],
+  "Trạm Thái Nguyên": [
+   804,
+   340
+  ],
+  "Trạm Tuyên Quang": [
+   678,
+   292
+  ],
+  "Trạm Hưng Hóa": [
+   528,
+   318
+  ],
+  "Trạm Sơn Tây": [
+   551,
+   413
+  ],
+  "Trạm Mai Châu": [
+   536,
+   524
+  ],
+  "Trạm Đoài": [
+   696,
+   469
+  ],
+  "Trạm Tam Đảo": [
+   702,
+   386
+  ],
+  "Trạm Đà Giang": [
+   651,
+   552
+  ],
+  "Trạm Kinh Bắc": [
+   776,
+   392
+  ],
+  "Trạm Gia Lâm": [
+   770,
+   474
+  ],
+  "Trạm Hải Dương": [
+   837,
+   478
+  ],
+  "Trạm Yên Quảng": [
+   919,
+   477
+  ],
+  "Trạm Phố Hiến": [
+   821,
+   542
+  ],
+  "Trạm Đông Kinh": [
+   754,
+   539
+  ],
+  "Trạm Tam Điệp": [
+   709,
+   622
+  ],
+  "Trạm Thanh Hóa": [
+   645,
+   766
+  ],
+  "Trạm Đèo Ngang": [
+   728,
+   970
+  ],
+  "Trạm Lũy Thầy": [
+   856,
+   1138
+  ],
+  "Trạm Quảng Trị": [
+   964,
+   1233
+  ],
+  "Trạm Hải Vân": [
+   1056,
+   1305
+  ],
+  "Trạm Quảng Nam": [
+   1155,
+   1413
+  ],
+  "Trạm Ngọc Linh": [
+   1092,
+   1596
+  ],
+  "Trạm Quảng Ngãi": [
+   1234,
+   1554
+  ],
+  "Trạm Ba Tơ": [
+   1182,
+   1575
+  ],
+  "Trạm Quy Nhơn": [
+   1259,
+   1700
+  ],
+  "Trạm An Khê": [
+   1202,
+   1652
+  ],
+  "Trạm Nam Bàn": [
+   1118,
+   1758
+  ],
+  "Trạm Sông Ba": [
+   1206,
+   1722
+  ],
+  "Trạm Phú Yên": [
+   1271,
+   1848
+  ],
+  "Trạm Bình Khang": [
+   1252,
+   1980
+  ],
+  "Trạm Lang Biang": [
+   1184,
+   1884
+  ],
+  "Trạm Thuận Thành": [
+   1164,
+   2082
+  ],
+  "Trạm Ngoạn Mục": [
+   1156,
+   1938
+  ],
+  "Trạm Bình Thuận": [
+   1016,
+   2132
+  ],
+  "Trạm Di Linh": [
+   1096,
+   1986
+  ],
+  "Trạm Trấn Biên": [
+   888,
+   2132
+  ],
+  "Trạm Cát Tiên": [
+   1009,
+   1988
+  ],
+  "Trạm Gia Định": [
+   836,
+   2189
+  ],
+  "Trạm Trường Đồn": [
+   767,
+   2296
+  ],
+  "Trạm Long Hồ": [
+   655,
+   2298
+  ]
+ },
+ "neighbors": {
+  "Cao Bằng": [
+   "Trạm Cao Bằng",
+   "Trạm Lạng Sơn"
+  ],
+  "Tuyên Quang": [
+   "Trạm Cao Bằng",
+   "Trạm Tuyên Quang",
+   "Trạm Hưng Hóa"
+  ],
+  "Hưng Hóa": [
+   "Trạm Hưng Hóa",
+   "Trạm Sơn Tây",
+   "Trạm Mai Châu"
+  ],
+  "Lạng Sơn": [
+   "Trạm Lạng Sơn",
+   "Trạm Chi Lăng",
+   "Trạm Thái Nguyên"
+  ],
+  "Thái Nguyên": [
+   "Trạm Thái Nguyên",
+   "Trạm Tuyên Quang",
+   "Trạm Tam Đảo",
+   "Trạm Kinh Bắc"
+  ],
+  "Kinh Bắc": [
+   "Trạm Chi Lăng",
+   "Trạm Kinh Bắc",
+   "Trạm Gia Lâm",
+   "Trạm Hải Dương"
+  ],
+  "Sơn Tây": [
+   "Trạm Sơn Tây",
+   "Trạm Đoài",
+   "Trạm Tam Đảo",
+   "Trạm Đà Giang"
+  ],
+  "Đông Kinh": [
+   "Trạm Đoài",
+   "Trạm Gia Lâm",
+   "Trạm Đông Kinh"
+  ],
+  "Hải Dương": [
+   "Trạm Hải Dương",
+   "Trạm Yên Quảng",
+   "Trạm Phố Hiến"
+  ],
+  "Yên Quảng": [
+   "Trạm Yên Quảng"
+  ],
+  "Sơn Nam": [
+   "Trạm Phố Hiến",
+   "Trạm Đông Kinh",
+   "Trạm Tam Điệp"
+  ],
+  "Thanh Hóa": [
+   "Trạm Mai Châu",
+   "Trạm Đà Giang",
+   "Trạm Tam Điệp",
+   "Trạm Thanh Hóa"
+  ],
+  "Nghệ An": [
+   "Trạm Thanh Hóa",
+   "Trạm Đèo Ngang"
+  ],
+  "Bố Chính": [
+   "Trạm Đèo Ngang",
+   "Trạm Lũy Thầy"
+  ],
+  "Quảng Trị": [
+   "Trạm Lũy Thầy",
+   "Trạm Quảng Trị"
+  ],
+  "Thuận Hóa": [
+   "Trạm Quảng Trị",
+   "Trạm Hải Vân"
+  ],
+  "Quảng Nam": [
+   "Trạm Hải Vân",
+   "Trạm Quảng Nam",
+   "Trạm Ngọc Linh"
+  ],
+  "Quảng Ngãi": [
+   "Trạm Quảng Nam",
+   "Trạm Quảng Ngãi",
+   "Trạm Ba Tơ"
+  ],
+  "Phú Yên": [
+   "Trạm Quy Nhơn",
+   "Trạm Sông Ba",
+   "Trạm Phú Yên"
+  ],
+  "Bình Khang": [
+   "Trạm Phú Yên",
+   "Trạm Bình Khang",
+   "Trạm Lang Biang"
+  ],
+  "Thuận Thành": [
+   "Trạm Bình Khang",
+   "Trạm Thuận Thành",
+   "Trạm Ngoạn Mục"
+  ],
+  "Bình Thuận": [
+   "Trạm Thuận Thành",
+   "Trạm Bình Thuận",
+   "Trạm Di Linh"
+  ],
+  "Trấn Biên": [
+   "Trạm Bình Thuận",
+   "Trạm Trấn Biên",
+   "Trạm Cát Tiên"
+  ],
+  "Phiên Trấn": [
+   "Trạm Trấn Biên",
+   "Trạm Gia Định"
+  ],
+  "Trường Đồn": [
+   "Trạm Gia Định",
+   "Trạm Trường Đồn"
+  ],
+  "Long Hồ": [
+   "Trạm Trường Đồn",
+   "Trạm Long Hồ"
+  ],
+  "Hà Tiên": [
+   "Trạm Long Hồ"
+  ],
+  "Quy Nhơn": [
+   "Trạm Quảng Ngãi",
+   "Trạm Quy Nhơn",
+   "Trạm An Khê"
+  ],
+  "An Khê": [
+   "Trạm Ba Tơ",
+   "Trạm An Khê",
+   "Trạm Nam Bàn",
+   "Trạm Sông Ba"
+  ],
+  "Nam Bàn": [
+   "Trạm Ngọc Linh",
+   "Trạm Nam Bàn",
+   "Trạm Lang Biang",
+   "Trạm Ngoạn Mục",
+   "Trạm Di Linh",
+   "Trạm Cát Tiên"
+  ],
+  "Trạm Cao Bằng": [
+   "Cao Bằng",
+   "Tuyên Quang"
+  ],
+  "Trạm Lạng Sơn": [
+   "Cao Bằng",
+   "Lạng Sơn"
+  ],
+  "Trạm Chi Lăng": [
+   "Lạng Sơn",
+   "Kinh Bắc"
+  ],
+  "Trạm Thái Nguyên": [
+   "Lạng Sơn",
+   "Thái Nguyên"
+  ],
+  "Trạm Tuyên Quang": [
+   "Tuyên Quang",
+   "Thái Nguyên"
+  ],
+  "Trạm Hưng Hóa": [
+   "Tuyên Quang",
+   "Hưng Hóa"
+  ],
+  "Trạm Sơn Tây": [
+   "Hưng Hóa",
+   "Sơn Tây"
+  ],
+  "Trạm Mai Châu": [
+   "Hưng Hóa",
+   "Thanh Hóa"
+  ],
+  "Trạm Đoài": [
+   "Sơn Tây",
+   "Đông Kinh"
+  ],
+  "Trạm Tam Đảo": [
+   "Sơn Tây",
+   "Thái Nguyên"
+  ],
+  "Trạm Đà Giang": [
+   "Sơn Tây",
+   "Thanh Hóa"
+  ],
+  "Trạm Kinh Bắc": [
+   "Thái Nguyên",
+   "Kinh Bắc"
+  ],
+  "Trạm Gia Lâm": [
+   "Kinh Bắc",
+   "Đông Kinh"
+  ],
+  "Trạm Hải Dương": [
+   "Kinh Bắc",
+   "Hải Dương"
+  ],
+  "Trạm Yên Quảng": [
+   "Hải Dương",
+   "Yên Quảng"
+  ],
+  "Trạm Phố Hiến": [
+   "Hải Dương",
+   "Sơn Nam"
+  ],
+  "Trạm Đông Kinh": [
+   "Đông Kinh",
+   "Sơn Nam"
+  ],
+  "Trạm Tam Điệp": [
+   "Sơn Nam",
+   "Thanh Hóa"
+  ],
+  "Trạm Thanh Hóa": [
+   "Thanh Hóa",
+   "Nghệ An"
+  ],
+  "Trạm Đèo Ngang": [
+   "Nghệ An",
+   "Bố Chính"
+  ],
+  "Trạm Lũy Thầy": [
+   "Bố Chính",
+   "Quảng Trị"
+  ],
+  "Trạm Quảng Trị": [
+   "Quảng Trị",
+   "Thuận Hóa"
+  ],
+  "Trạm Hải Vân": [
+   "Thuận Hóa",
+   "Quảng Nam"
+  ],
+  "Trạm Quảng Nam": [
+   "Quảng Nam",
+   "Quảng Ngãi"
+  ],
+  "Trạm Ngọc Linh": [
+   "Quảng Nam",
+   "Nam Bàn"
+  ],
+  "Trạm Quảng Ngãi": [
+   "Quảng Ngãi",
+   "Quy Nhơn"
+  ],
+  "Trạm Ba Tơ": [
+   "Quảng Ngãi",
+   "An Khê"
+  ],
+  "Trạm Quy Nhơn": [
+   "Quy Nhơn",
+   "Phú Yên"
+  ],
+  "Trạm An Khê": [
+   "Quy Nhơn",
+   "An Khê"
+  ],
+  "Trạm Nam Bàn": [
+   "An Khê",
+   "Nam Bàn"
+  ],
+  "Trạm Sông Ba": [
+   "An Khê",
+   "Phú Yên"
+  ],
+  "Trạm Phú Yên": [
+   "Phú Yên",
+   "Bình Khang"
+  ],
+  "Trạm Bình Khang": [
+   "Bình Khang",
+   "Thuận Thành"
+  ],
+  "Trạm Lang Biang": [
+   "Bình Khang",
+   "Nam Bàn"
+  ],
+  "Trạm Thuận Thành": [
+   "Thuận Thành",
+   "Bình Thuận"
+  ],
+  "Trạm Ngoạn Mục": [
+   "Thuận Thành",
+   "Nam Bàn"
+  ],
+  "Trạm Bình Thuận": [
+   "Bình Thuận",
+   "Trấn Biên"
+  ],
+  "Trạm Di Linh": [
+   "Bình Thuận",
+   "Nam Bàn"
+  ],
+  "Trạm Trấn Biên": [
+   "Trấn Biên",
+   "Phiên Trấn"
+  ],
+  "Trạm Cát Tiên": [
+   "Trấn Biên",
+   "Nam Bàn"
+  ],
+  "Trạm Gia Định": [
+   "Phiên Trấn",
+   "Trường Đồn"
+  ],
+  "Trạm Trường Đồn": [
+   "Trường Đồn",
+   "Long Hồ"
+  ],
+  "Trạm Long Hồ": [
+   "Long Hồ",
+   "Hà Tiên"
+  ]
+ },
+ "owners": {
+  "Cao Bằng": "trinh",
+  "Tuyên Quang": "trinh",
+  "Hưng Hóa": "trinh",
+  "Lạng Sơn": "trinh",
+  "Thái Nguyên": "trinh",
+  "Kinh Bắc": "trinh",
+  "Sơn Tây": "trinh",
+  "Đông Kinh": "trinh",
+  "Hải Dương": "trinh",
+  "Yên Quảng": "trinh",
+  "Sơn Nam": "trinh",
+  "Thanh Hóa": "trinh",
+  "Nghệ An": "trinh",
+  "Bố Chính": "trinh",
+  "Quảng Trị": "nguyen",
+  "Thuận Hóa": "nguyen",
+  "Quảng Nam": "nguyen",
+  "Quảng Ngãi": "nguyen",
+  "Phú Yên": "nguyen",
+  "Bình Khang": "nguyen",
+  "Thuận Thành": "nguyen",
+  "Bình Thuận": "nguyen",
+  "Trấn Biên": "nguyen",
+  "Phiên Trấn": "nguyen",
+  "Trường Đồn": "nguyen",
+  "Long Hồ": "nguyen",
+  "Hà Tiên": "nguyen",
+  "Quy Nhơn": "tayson",
+  "An Khê": "tayson",
+  "Nam Bàn": "",
+  "Trạm Cao Bằng": "trinh",
+  "Trạm Lạng Sơn": "trinh",
+  "Trạm Chi Lăng": "trinh",
+  "Trạm Thái Nguyên": "trinh",
+  "Trạm Tuyên Quang": "trinh",
+  "Trạm Hưng Hóa": "trinh",
+  "Trạm Sơn Tây": "trinh",
+  "Trạm Mai Châu": "trinh",
+  "Trạm Đoài": "trinh",
+  "Trạm Tam Đảo": "trinh",
+  "Trạm Đà Giang": "trinh",
+  "Trạm Kinh Bắc": "trinh",
+  "Trạm Gia Lâm": "trinh",
+  "Trạm Hải Dương": "trinh",
+  "Trạm Yên Quảng": "trinh",
+  "Trạm Phố Hiến": "trinh",
+  "Trạm Đông Kinh": "trinh",
+  "Trạm Tam Điệp": "trinh",
+  "Trạm Thanh Hóa": "trinh",
+  "Trạm Đèo Ngang": "trinh",
+  "Trạm Lũy Thầy": "nguyen",
+  "Trạm Quảng Trị": "nguyen",
+  "Trạm Hải Vân": "nguyen",
+  "Trạm Quảng Nam": "nguyen",
+  "Trạm Ngọc Linh": "nguyen",
+  "Trạm Quảng Ngãi": "nguyen",
+  "Trạm Ba Tơ": "nguyen",
+  "Trạm Quy Nhơn": "tayson",
+  "Trạm An Khê": "tayson",
+  "Trạm Nam Bàn": "tayson",
+  "Trạm Sông Ba": "tayson",
+  "Trạm Phú Yên": "nguyen",
+  "Trạm Bình Khang": "nguyen",
+  "Trạm Lang Biang": "nguyen",
+  "Trạm Thuận Thành": "nguyen",
+  "Trạm Ngoạn Mục": "nguyen",
+  "Trạm Bình Thuận": "nguyen",
+  "Trạm Di Linh": "nguyen",
+  "Trạm Trấn Biên": "nguyen",
+  "Trạm Cát Tiên": "nguyen",
+  "Trạm Gia Định": "nguyen",
+  "Trạm Trường Đồn": "nguyen",
+  "Trạm Long Hồ": "nguyen"
+ },
+ "levels": {
+  "Đông Kinh": 4,
+  "Thanh Hóa": 2,
+  "Nghệ An": 2,
+  "Bố Chính": 2,
+  "Quảng Trị": 2,
+  "Thuận Hóa": 4,
+  "Quảng Nam": 2,
+  "Phiên Trấn": 2,
+  "Quy Nhơn": 5,
+  "An Khê": 3
+ },
+ "regions": {
+  "Cao Bằng": {
+   "owner": "trinh",
+   "modern": [
+    "Cao Bằng"
+   ],
+   "level": 1
+  },
+  "Tuyên Quang": {
+   "owner": "trinh",
+   "modern": [
+    "Tuyên Quang",
+    "Hà Giang"
+   ],
+   "level": 1
+  },
+  "Hưng Hóa": {
+   "owner": "trinh",
+   "modern": [
+    "Lào Cai",
+    "Yên Bái",
+    "Sơn La",
+    "Lai Châu",
+    "Điện Biên",
+    "Hòa Bình"
+   ],
+   "level": 1
+  },
+  "Lạng Sơn": {
+   "owner": "trinh",
+   "modern": [
+    "Lạng Sơn"
+   ],
+   "level": 1
+  },
+  "Thái Nguyên": {
+   "owner": "trinh",
+   "modern": [
+    "Thái Nguyên",
+    "Bắc Kạn"
+   ],
+   "level": 1
+  },
+  "Kinh Bắc": {
+   "owner": "trinh",
+   "modern": [
+    "Bắc Ninh",
+    "Bắc Giang"
+   ],
+   "level": 1
+  },
+  "Sơn Tây": {
+   "owner": "trinh",
+   "modern": [
+    "Phú Thọ",
+    "Vĩnh Phúc"
+   ],
+   "level": 1
+  },
+  "Đông Kinh": {
+   "owner": "trinh",
+   "modern": [
+    "Hà Nội"
+   ],
+   "level": 4
+  },
+  "Hải Dương": {
+   "owner": "trinh",
+   "modern": [
+    "Hải Dương",
+    "Hải Phòng"
+   ],
+   "level": 1
+  },
+  "Yên Quảng": {
+   "owner": "trinh",
+   "modern": [
+    "Quảng Ninh"
+   ],
+   "level": 1
+  },
+  "Sơn Nam": {
+   "owner": "trinh",
+   "modern": [
+    "Hưng Yên",
+    "Thái Bình",
+    "Hà Nam",
+    "Nam Định",
+    "Ninh Bình"
+   ],
+   "level": 1
+  },
+  "Thanh Hóa": {
+   "owner": "trinh",
+   "modern": [
+    "Thanh Hóa"
+   ],
+   "level": 2
+  },
+  "Nghệ An": {
+   "owner": "trinh",
+   "modern": [
+    "Nghệ An",
+    "Hà Tĩnh"
+   ],
+   "level": 2
+  },
+  "Bố Chính": {
+   "owner": "trinh",
+   "modern": [
+    "Quảng Bình"
+   ],
+   "level": 2
+  },
+  "Quảng Trị": {
+   "owner": "nguyen",
+   "modern": [
+    "Quảng Trị"
+   ],
+   "level": 2
+  },
+  "Thuận Hóa": {
+   "owner": "nguyen",
+   "modern": [
+    "Huế"
+   ],
+   "level": 4
+  },
+  "Quảng Nam": {
+   "owner": "nguyen",
+   "modern": [
+    "Đà Nẵng",
+    "Quảng Nam"
+   ],
+   "level": 2
+  },
+  "Quảng Ngãi": {
+   "owner": "nguyen",
+   "modern": [
+    "Quảng Ngãi"
+   ],
+   "level": 1
+  },
+  "Phú Yên": {
+   "owner": "nguyen",
+   "modern": [
+    "Phú Yên"
+   ],
+   "level": 1
+  },
+  "Bình Khang": {
+   "owner": "nguyen",
+   "modern": [
+    "Khánh Hòa"
+   ],
+   "level": 1
+  },
+  "Thuận Thành": {
+   "owner": "nguyen",
+   "modern": [
+    "Ninh Thuận"
+   ],
+   "level": 1
+  },
+  "Bình Thuận": {
+   "owner": "nguyen",
+   "modern": [
+    "Bình Thuận"
+   ],
+   "level": 1
+  },
+  "Trấn Biên": {
+   "owner": "nguyen",
+   "modern": [
+    "Đồng Nai",
+    "Bà Rịa - Vũng Tàu",
+    "Bình Phước"
+   ],
+   "level": 1
+  },
+  "Phiên Trấn": {
+   "owner": "nguyen",
+   "modern": [
+    "TP. Hồ Chí Minh",
+    "Bình Dương",
+    "Tây Ninh"
+   ],
+   "level": 2
+  },
+  "Trường Đồn": {
+   "owner": "nguyen",
+   "modern": [
+    "Long An",
+    "Tiền Giang",
+    "Bến Tre"
+   ],
+   "level": 1
+  },
+  "Long Hồ": {
+   "owner": "nguyen",
+   "modern": [
+    "Vĩnh Long",
+    "Trà Vinh",
+    "Đồng Tháp",
+    "Cần Thơ",
+    "Hậu Giang",
+    "Sóc Trăng",
+    "Bạc Liêu",
+    "Cà Mau"
+   ],
+   "level": 1
+  },
+  "Hà Tiên": {
+   "owner": "nguyen",
+   "modern": [
+    "Kiên Giang",
+    "An Giang"
+   ],
+   "level": 1
+  },
+  "Quy Nhơn": {
+   "owner": "tayson",
+   "modern": [
+    "Bình Định"
+   ],
+   "level": 5
+  },
+  "An Khê": {
+   "owner": "tayson",
+   "modern": [
+    "Gia Lai"
+   ],
+   "level": 3
+  },
+  "Nam Bàn": {
+   "owner": "",
+   "modern": [
+    "Kon Tum",
+    "Đắk Lắk",
+    "Đắk Nông",
+    "Lâm Đồng"
+   ],
+   "level": 1
+  }
+ },
+ "stations": {
+  "Trạm Cao Bằng": {
+   "between": [
+    "Cao Bằng",
+    "Tuyên Quang"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Lạng Sơn": {
+   "between": [
+    "Cao Bằng",
+    "Lạng Sơn"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Chi Lăng": {
+   "between": [
+    "Lạng Sơn",
+    "Kinh Bắc"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Thái Nguyên": {
+   "between": [
+    "Lạng Sơn",
+    "Thái Nguyên"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Tuyên Quang": {
+   "between": [
+    "Tuyên Quang",
+    "Thái Nguyên"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Hưng Hóa": {
+   "between": [
+    "Tuyên Quang",
+    "Hưng Hóa"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Sơn Tây": {
+   "between": [
+    "Hưng Hóa",
+    "Sơn Tây"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Mai Châu": {
+   "between": [
+    "Hưng Hóa",
+    "Thanh Hóa"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Đoài": {
+   "between": [
+    "Sơn Tây",
+    "Đông Kinh"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Tam Đảo": {
+   "between": [
+    "Sơn Tây",
+    "Thái Nguyên"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Đà Giang": {
+   "between": [
+    "Sơn Tây",
+    "Thanh Hóa"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Kinh Bắc": {
+   "between": [
+    "Thái Nguyên",
+    "Kinh Bắc"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Gia Lâm": {
+   "between": [
+    "Kinh Bắc",
+    "Đông Kinh"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Hải Dương": {
+   "between": [
+    "Kinh Bắc",
+    "Hải Dương"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Yên Quảng": {
+   "between": [
+    "Hải Dương",
+    "Yên Quảng"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Phố Hiến": {
+   "between": [
+    "Hải Dương",
+    "Sơn Nam"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Đông Kinh": {
+   "between": [
+    "Đông Kinh",
+    "Sơn Nam"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Tam Điệp": {
+   "between": [
+    "Sơn Nam",
+    "Thanh Hóa"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Thanh Hóa": {
+   "between": [
+    "Thanh Hóa",
+    "Nghệ An"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Đèo Ngang": {
+   "between": [
+    "Nghệ An",
+    "Bố Chính"
+   ],
+   "owner": "trinh"
+  },
+  "Trạm Lũy Thầy": {
+   "between": [
+    "Bố Chính",
+    "Quảng Trị"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Quảng Trị": {
+   "between": [
+    "Quảng Trị",
+    "Thuận Hóa"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Hải Vân": {
+   "between": [
+    "Thuận Hóa",
+    "Quảng Nam"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Quảng Nam": {
+   "between": [
+    "Quảng Nam",
+    "Quảng Ngãi"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Ngọc Linh": {
+   "between": [
+    "Quảng Nam",
+    "Nam Bàn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Quảng Ngãi": {
+   "between": [
+    "Quảng Ngãi",
+    "Quy Nhơn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Ba Tơ": {
+   "between": [
+    "Quảng Ngãi",
+    "An Khê"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Quy Nhơn": {
+   "between": [
+    "Quy Nhơn",
+    "Phú Yên"
+   ],
+   "owner": "tayson"
+  },
+  "Trạm An Khê": {
+   "between": [
+    "Quy Nhơn",
+    "An Khê"
+   ],
+   "owner": "tayson"
+  },
+  "Trạm Nam Bàn": {
+   "between": [
+    "An Khê",
+    "Nam Bàn"
+   ],
+   "owner": "tayson"
+  },
+  "Trạm Sông Ba": {
+   "between": [
+    "An Khê",
+    "Phú Yên"
+   ],
+   "owner": "tayson"
+  },
+  "Trạm Phú Yên": {
+   "between": [
+    "Phú Yên",
+    "Bình Khang"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Bình Khang": {
+   "between": [
+    "Bình Khang",
+    "Thuận Thành"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Lang Biang": {
+   "between": [
+    "Bình Khang",
+    "Nam Bàn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Thuận Thành": {
+   "between": [
+    "Thuận Thành",
+    "Bình Thuận"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Ngoạn Mục": {
+   "between": [
+    "Thuận Thành",
+    "Nam Bàn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Bình Thuận": {
+   "between": [
+    "Bình Thuận",
+    "Trấn Biên"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Di Linh": {
+   "between": [
+    "Bình Thuận",
+    "Nam Bàn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Trấn Biên": {
+   "between": [
+    "Trấn Biên",
+    "Phiên Trấn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Cát Tiên": {
+   "between": [
+    "Trấn Biên",
+    "Nam Bàn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Gia Định": {
+   "between": [
+    "Phiên Trấn",
+    "Trường Đồn"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Trường Đồn": {
+   "between": [
+    "Trường Đồn",
+    "Long Hồ"
+   ],
+   "owner": "nguyen"
+  },
+  "Trạm Long Hồ": {
+   "between": [
+    "Long Hồ",
+    "Hà Tiên"
+   ],
+   "owner": "nguyen"
+  }
+ }
+}

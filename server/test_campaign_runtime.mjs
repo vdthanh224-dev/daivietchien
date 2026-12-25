@@ -9,7 +9,7 @@ try{
  const errors=[];let runtime=createCampaignRuntime(db,{clock:()=>now,onError:(...e)=>errors.push(e)});
  const run=async(id,input)=>{const r=await runtime.action(user(id),input);if(input.action==="campaign_join")rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  let r=await run("a",{action:"campaign_join",side:"trinh"});
- const target=r.provinces["Hà Nội"].neighbors[0];
+ const target=r.provinces["Đông Kinh"].neighbors[0];rows.get("guilds/campaign_world").owners[target]="nguyen";
  r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;await run("a",{action:"campaign_view"});
  r=await run("a",{action:"campaign_begin",heroId:1});
  const key="guilds/"+arenaKey(target);
@@ -48,7 +48,7 @@ try{
  await run("returning",{action:"campaign_view"});
  assert.equal(a.at(-1).battleState.version,beforeMap,"Returning map request restored a stale board");
  // Explicitly switch boards, then return to the same live room.
- const home=await run("a",{action:"campaign_watch",province:"Hà Nội"});assert.equal(home.province,"Hà Nội");
+ const home=await run("a",{action:"campaign_watch",province:"Đông Kinh"});assert.equal(home.province,"Đông Kinh");
  r=await run("a",{action:"campaign_view",activeBattle:true,province:target});assert.equal(r.battleState.version,beforeMap);
  // Checkpointing happens once a minute for the province, never per spectator.
  tx=f.transactions;
@@ -63,7 +63,7 @@ try{
  runtime=createCampaignRuntime(db,{clock:()=>now,onError:(...e)=>errors.push(e)});
  f.failWrite=true;await assert.rejects(runtime.subscribe(user("a"),listener,target),/write unavailable/);
  f.failWrite=false;await runtime.subscribe(user("a"),listener,target);
- assert.equal(a.at(-1).currentSoldier.number,2);assert.equal(a.at(-1).remaining,14);
+ assert.equal(a.at(-1).currentSoldier.number,2);assert.equal(a.at(-1).remaining,7); // Trạm còn 7/8 lính
  assert.equal(a.at(-1).attackQueue[1].kills,1);assert.deepEqual(a.at(-1).attackQueue.map(e=>e.userId),["c","a"]);
  tx=f.transactions;now+=250;await runtime.tick();assert.equal(f.transactions,tx);
  await runtime.flush();assert.equal(rows.get(key).defenders[0].number,2);
@@ -87,7 +87,7 @@ try{
  const br=async(id,input)=>{const r=await background.action(user(id),input);if(input.action==="campaign_join")offline.rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  let off=await br("away",{action:"campaign_join",side:"trinh"});
  assert.equal((await br("away",{action:"campaign_view"})).player.side,"trinh");
- const offlineTarget=off.provinces["Hà Nội"].neighbors[0],offlineKey="guilds/"+arenaKey(offlineTarget);
+ const offlineTarget=off.provinces["Đông Kinh"].neighbors[0],offlineKey="guilds/"+arenaKey(offlineTarget);offline.rows.get("guilds/campaign_world").owners[offlineTarget]="nguyen";
  off=await br("away",{action:"campaign_move",target:offlineTarget});now=off.player.travel.arriveAt;
  await br("away",{action:"campaign_view"});await br("away",{action:"campaign_begin",heroId:1});
  const offState=offline.rows.get(offlineKey).state;
