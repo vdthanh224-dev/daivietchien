@@ -28,7 +28,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
    return r;
  };
  const returnToFront=async id=>{const trip=await run(id,{action:"campaign_move",target});now=trip.player.travel.arriveAt;await run(id,{action:"campaign_view"});};
- const names=Object.keys(geography.centers);assert.equal(names.length,73); // 30 xứ/trấn + 43 Trạm
+ const names=Object.keys(geography.centers);assert.equal(names.length,78); // 32 xứ/trấn + 46 Trạm
  for(const name of names)for(const n of geography.neighbors[name])assert(geography.neighbors[n].includes(name));
  let reply=await run("a",{action:"campaign_view"});
  assert(names.every(n=>reply.provinces[n].soldiers===reply.provinces[n].garrisonCap));
@@ -36,7 +36,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(regions.filter(n=>reply.provinces[n].owner==="trinh").length,1);
  assert.equal(regions.filter(n=>reply.provinces[n].owner==="nguyen").length,1);
  assert.equal(regions.filter(n=>reply.provinces[n].owner==="tayson").length,1);
- assert.equal(names.filter(n=>reply.provinces[n].station).length,43);
+ assert.equal(names.filter(n=>reply.provinces[n].station).length,46);
  assert.equal(reply.provinces["Trạm Đông Kinh"].soldiers,8);
  assert.equal(reply.provinces["Trạm Lũy Thầy"].owner,"");
  assert.equal(reply.provinces["Bố Chính"].owner,"");assert.equal(reply.provinces["Quảng Trị"].owner,"");assert.equal(reply.provinces["Đông Kinh"].owner,"trinh");

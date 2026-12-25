@@ -291,6 +291,26 @@
   "Trạm Long Hồ": [
    655,
    2298
+  ],
+  "Trấn Ninh": [
+   380,
+   860
+  ],
+  "Trạm Trấn Ninh": [
+   517,
+   864
+  ],
+  "Trạm Sầm Nưa": [
+   408,
+   622
+  ],
+  "Kampot": [
+   430,
+   2180
+  ],
+  "Trạm Kampot": [
+   516,
+   2215
   ]
  },
  "neighbors": {
@@ -306,7 +326,8 @@
   "Hưng Hóa": [
    "Trạm Hưng Hóa",
    "Trạm Sơn Tây",
-   "Trạm Mai Châu"
+   "Trạm Mai Châu",
+   "Trạm Sầm Nưa"
   ],
   "Lạng Sơn": [
    "Trạm Lạng Sơn",
@@ -357,7 +378,8 @@
   ],
   "Nghệ An": [
    "Trạm Thanh Hóa",
-   "Trạm Đèo Ngang"
+   "Trạm Đèo Ngang",
+   "Trạm Trấn Ninh"
   ],
   "Bố Chính": [
    "Trạm Đèo Ngang",
@@ -419,7 +441,8 @@
    "Trạm Long Hồ"
   ],
   "Hà Tiên": [
-   "Trạm Long Hồ"
+   "Trạm Long Hồ",
+   "Trạm Kampot"
   ],
   "Quy Nhơn": [
    "Trạm Quảng Ngãi",
@@ -611,6 +634,25 @@
   "Trạm Long Hồ": [
    "Long Hồ",
    "Hà Tiên"
+  ],
+  "Trấn Ninh": [
+   "Trạm Trấn Ninh",
+   "Trạm Sầm Nưa"
+  ],
+  "Trạm Trấn Ninh": [
+   "Nghệ An",
+   "Trấn Ninh"
+  ],
+  "Trạm Sầm Nưa": [
+   "Hưng Hóa",
+   "Trấn Ninh"
+  ],
+  "Kampot": [
+   "Trạm Kampot"
+  ],
+  "Trạm Kampot": [
+   "Hà Tiên",
+   "Kampot"
   ]
  },
  "owners": {
@@ -686,7 +728,12 @@
   "Trạm Cát Tiên": "nguyen",
   "Trạm Gia Định": "nguyen",
   "Trạm Trường Đồn": "nguyen",
-  "Trạm Long Hồ": "nguyen"
+  "Trạm Long Hồ": "nguyen",
+  "Trấn Ninh": "",
+  "Trạm Trấn Ninh": "",
+  "Trạm Sầm Nưa": "",
+  "Kampot": "",
+  "Trạm Kampot": ""
  },
  "levels": {
   "Đông Kinh": 4,
@@ -943,6 +990,18 @@
     "Lâm Đồng"
    ],
    "level": 1
+  },
+  "Trấn Ninh": {
+   "owner": "",
+   "modern": [],
+   "level": 1,
+   "note": "Xiêng Khoảng/Hủa Phăn (Lào) thần phục chúa Trịnh"
+  },
+  "Kampot": {
+   "owner": "",
+   "modern": [],
+   "level": 1,
+   "note": "Kampot/Koh Kong (Campuchia) thuộc Hà Tiên trấn họ Mạc"
   }
  },
  "stations": {
@@ -1246,6 +1305,27 @@
     "Hà Tiên"
    ],
    "owner": "nguyen"
+  },
+  "Trạm Trấn Ninh": {
+   "between": [
+    "Nghệ An",
+    "Trấn Ninh"
+   ],
+   "owner": ""
+  },
+  "Trạm Sầm Nưa": {
+   "between": [
+    "Hưng Hóa",
+    "Trấn Ninh"
+   ],
+   "owner": ""
+  },
+  "Trạm Kampot": {
+   "between": [
+    "Hà Tiên",
+    "Kampot"
+   ],
+   "owner": ""
   }
  }
 }
