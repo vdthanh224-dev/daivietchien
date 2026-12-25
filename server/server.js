@@ -32,6 +32,7 @@ import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_r
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
+import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec } from "./matchmaking_wait.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -58,7 +59,7 @@ const APPWRITE_MATCHMAKING_PROJECT = "6a885457002da3f3d47e";
 const APPWRITE_MATCHMAKING_DATABASE = "game";
 const APPWRITE_MATCHMAKING_COLLECTION = "matchmaking_queue";
 const APPWRITE_MATCHMAKING_MAX_AGE_MS = 180000;
-const APPWRITE_MATCHMAKING_POLL_MS = 5000;
+const APPWRITE_MATCHMAKING_POLL_MS = 2000;
 const APPWRITE_CHAT_ENV = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_CHAT_ENABLED") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_CHAT_ENABLED : undefined);
 const APPWRITE_CHAT_ENABLED = APPWRITE_CHAT_ENV !== "false";
@@ -2188,7 +2189,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
-          return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true }));
+          return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));
         }
         if (action === "MATCHMAKING_STOP") {
           unregisterMatchmakingSocket(socket);
