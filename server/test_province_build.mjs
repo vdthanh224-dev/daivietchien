@@ -58,14 +58,17 @@ await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",
 await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",amount:10}),/30 đến 1000/);
 await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội",amount:1500}),/30 đến 1000/);
 person().timber=100000;
+// Đưa Hà Nội về cấp 1 để kiểm tra thang xây từ đầu (khởi đầu lịch sử là cấp 4)
+rows.get("guilds/campaign_world").provinceLevels["Hà Nội"]={level:1,progress:0,permille:true};
+rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.length=15;
 let reply;
-for(let i=0;i<5;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:600});
+for(let i=0;i<6;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:600}); // Trịnh xây chậm 15%
 assert.equal(reply.provinces["Hà Nội"].level,2);
-assert.equal(reply.provinces["Hà Nội"].progress,0);
-assert.equal(person().timber,100000-3000);
+assert.equal(reply.provinces["Hà Nội"].progress,2);
+assert.equal(person().timber,100000-3600);
 assert.equal(reply.provinces["Hà Nội"].garrisonCap,17);
 assert.equal(rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.length,17,"lên cấp phải bổ sung 2 lính");
-for(let i=0;i<15;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:1000});
+for(let i=0;i<19;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội",amount:1000});
 assert.equal(reply.provinces["Hà Nội"].level,5);
 const kinds=rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.map(s=>s.kind);
 assert.ok(kinds.filter(k=>k==="pho").length>=2,"cấp 5 phải thăng lính thành Phó Tướng");

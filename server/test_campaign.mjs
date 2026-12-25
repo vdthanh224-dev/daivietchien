@@ -30,7 +30,13 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  const returnToFront=async id=>{const trip=await run(id,{action:"campaign_move",target});now=trip.player.travel.arriveAt;await run(id,{action:"campaign_view"});};
  const names=Object.keys(geography.centers);assert.equal(names.length,63);
  for(const name of names)for(const n of geography.neighbors[name])assert(geography.neighbors[n].includes(name));
- let reply=await run("a",{action:"campaign_view"});assert(names.every(n=>reply.provinces[n].soldiers===15));
+ let reply=await run("a",{action:"campaign_view"});
+ assert(names.every(n=>reply.provinces[n].soldiers===reply.provinces[n].garrisonCap));
+ assert.equal(names.filter(n=>reply.provinces[n].owner==="trinh").length,29);
+ assert.equal(names.filter(n=>reply.provinces[n].owner==="nguyen").length,28);
+ assert.equal(names.filter(n=>reply.provinces[n].owner==="tayson").length,6);
+ assert.equal(reply.provinces["Quảng Bình"].owner,"trinh");assert.equal(reply.provinces["Quảng Trị"].owner,"nguyen");
+ assert.equal(reply.provinces["Bình Định"].level,5);assert.equal(reply.provinces["Bình Định"].soldiers,23);
  await run("a",{action:"campaign_join",side:"trinh"});
  reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,3000);
  assert.equal((await run("b",{action:"campaign_view"})).bonus,0);
@@ -39,6 +45,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  const world=rows.get("guilds/campaign_world");
  const first=geography.neighbors["Hà Nội"][0];
  const second=geography.neighbors[first].find(n=>n!=="Hà Nội"&&!geography.neighbors["Hà Nội"].includes(n));
+ world.owners[first]="nguyen";world.owners[second]="nguyen"; // giả lập biên giới địch cạnh thủ đô
  assert(second);assert(canOccupy(world,"trinh",first));assert(canOccupy(world,"trinh",second));assert(!canOccupy(world,"trinh","Cà Mau"));
  const target=first;
  reply=await run("a",{action:"campaign_move",target});assert(reply.player.travel);now=reply.player.travel.arriveAt;
@@ -150,7 +157,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  }
  for(let i=0;i<4;i++){finishArena(replacement.rows,target,1);await rr("ra",{action:"campaign_view"});}
  let lost=await rr("rd",{action:"campaign_view"});assert(lost.needsHero);assert.equal(lost.player.defeat.role,"defend");
- assert.equal(lost.player.province,"TP. Hồ Chí Minh");assert.equal(lost.player.heroes[47].hp,0);
+ assert.equal(lost.player.province,"Huế");assert.equal(lost.player.heroes[47].hp,0);
  const activeRoom=replacement.rows.get("guilds/"+arenaKey(target)).state.roomId;
  let back=await rr("rd",{action:"campaign_move",target});now=back.player.travel.arriveAt;await rr("rd",{action:"campaign_view"});
  lost=await rr("rd",{action:"campaign_begin",heroId:1});assert(!lost.needsHero);assert.equal(lost.seat,0);assert.equal(lost.battleState.roomId,activeRoom);
@@ -202,7 +209,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  const captured=fixture();const cr=async(id,input)=>{const r=await campaignAction(captured.db,user(id),input,now,()=>.99);if(input.action==="campaign_join")captured.rows.get("guilds/"+await playerId(id)).foodKg=100000;return r;};
  for(const [id,side] of [["red","trinh"],["ally","trinh"],["blue","nguyen"]])await cr(id,{action:"campaign_join",side});
  const cw=captured.rows.get("guilds/campaign_world");cw.garrisons[target].soldiers=[{number:8,elite:false}];cw.garrisons[target].lastRegenAt=now+86400000;
- cw.owners[geography.neighbors[target][0]]="nguyen";
+ cw.owners[target]="tayson";cw.owners[geography.neighbors[target][0]]="nguyen"; // Trịnh và Nguyễn cùng đánh tỉnh Tây Sơn
  for(const id of ["red","blue","ally"]) {
    let travel=await cr(id,{action:"campaign_move",target});now=travel.player.travel.arriveAt;
    await cr(id,{action:"campaign_view"});await cr(id,{action:"campaign_begin",heroId:47});
@@ -222,7 +229,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  delete captured.rows.get("guilds/campaign_world").resetVersion;
  const walletBefore=json(captured.rows.get("guild_members/blue"));
  for(const [key,value]of captured.rows)if(key.startsWith("guilds/p"))delete value.resetVersion;
- cap=await cr("red",{action:"campaign_view"});assert(names.every(n=>cap.provinces[n].soldiers===15));assert.equal(cap.player.side,"");
+ cap=await cr("red",{action:"campaign_view"});assert(names.every(n=>cap.provinces[n].soldiers===cap.provinces[n].garrisonCap));assert.equal(cap.player.side,"");
  await cr("red",{action:"campaign_join",side:"trinh"});cap=await cr("blue",{action:"campaign_join",side:"nguyen"});
  assert.equal(cap.bonus,0);assert.deepEqual(captured.rows.get("guild_members/blue"),walletBefore);
  // Supplies are authoritative, claimable once, and atomic with the wallet.
@@ -250,8 +257,9 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  supplies.rows.set("guild_members/builder",{silver:-5000,shards:{},bossPoints:0});
  fresh=await sr("builder",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,5000);
  assert.equal(fresh.player.foodKg,500);
+ supplies.rows.get("guilds/campaign_world").owners[target]="nguyen";
  // The fee is based on fixed map coordinates, regardless of client-supplied cost.
- const fee=travelSeconds("Hà Nội",target),balance=supplies.rows.get(np).foodKg;
+ const fee=Math.ceil(travelSeconds("Hà Nội",target)*1.1),balance=supplies.rows.get(np).foodKg; // Trịnh tốn +10% lúa hành quân
  supplies.rows.get(np).foodKg=fee-1;
  const beforeRejected=json([...supplies.rows]);
  await assert.rejects(sr("new",{action:"campaign_move",target,foodCost:0}),/Không đủ lương thảo/);
@@ -259,7 +267,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  supplies.rows.get(np).foodKg=balance;
  fresh=await sr("new",{action:"campaign_move",target,foodCost:0});
  assert.equal(fresh.player.foodKg,balance-fee);assert.equal(fresh.player.travel.foodCost,fee);
- assert.equal(fresh.player.travel.arriveAt-fresh.player.travel.departAt,fee*1000);
+ assert.equal(fresh.player.travel.arriveAt-fresh.player.travel.departAt,travelSeconds("Hà Nội",target)*1000);
  await assert.rejects(sr("new",{action:"campaign_move",target}),/hoàn tất/);
  assert.equal(supplies.rows.get(np).foodKg,balance-fee);
  now=fresh.player.travel.arriveAt;await sr("new",{action:"campaign_view"});

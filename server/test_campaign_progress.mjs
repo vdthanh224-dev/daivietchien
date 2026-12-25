@@ -18,6 +18,7 @@ try {
  assert.equal(campaignAttributes({attributes:{force:-1,intellect:75.5,politics:"100",command:10001}}).command,75);
  person().foodKg=100000;
  const target=(await run("a",{action:"campaign_view"})).provinces["Hà Nội"].neighbors[0];
+rows.get("guilds/campaign_world").owners[target]="nguyen";
  let r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;
  await run("a",{action:"campaign_view"});
  await run("a",{action:"campaign_begin",heroId:47});
@@ -59,7 +60,7 @@ try {
  arena().state=null;
  r=await run("a",{action:"campaign_view"});assert.equal(r.battleState.players[1].isAI,false);
  finishArena(rows,target,2);await run("d",{action:"campaign_view"});
- assert.equal(rows.get("guild_members/d").silver,defenderSilver+125);assert.equal(rows.get("guilds/"+dpid).renownTotal,108);
+ assert.equal(rows.get("guild_members/d").silver,defenderSilver+156); // Nguyễn +25% Bạc chiến côngassert.equal(rows.get("guilds/"+dpid).renownTotal,108);
  r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;
  await run("a",{action:"campaign_view"});await run("a",{action:"campaign_begin",heroId:1});
  finishArena(rows,target,1);await run("a",{action:"campaign_view"});
