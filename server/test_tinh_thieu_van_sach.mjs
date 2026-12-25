@@ -71,7 +71,7 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   console.log("✅ TEST 1 Passed: Văn Sách triggers on 2nd scroll only");
 }
 
-// TEST 2: Văn Sách - Choice DRAW (Bỏ 1 lá để rút 1 lá)
+// TEST 2: Văn Sách - Choice DRAW (Bỏ 1 lá để rút 2 lá)
 {
   const state = createTestState();
 
@@ -89,12 +89,12 @@ console.log("=== Testing Tinh Thiều: Văn Sách Skill ===");
   assert.equal(state.phase, "AWAIT_VAN_SACH");
   const handCountBefore = state.players[0].hand.length;
 
-  // Discard fodder to DRAW 1 card
+  // Discard fodder to DRAW 2 cards
   const res = handleRespondAction(state, 1, true, fodder.id, "DRAW", [], 0, { choice: "DRAW" });
   assert.equal(res.success, true);
   assert.equal(state.phase, "PLAY");
-  // Fodder removed (-1) + drawn 1 (+1) => hand count unchanged
-  assert.equal(state.players[0].hand.length, handCountBefore);
+  // Fodder removed (-1) + drawn 2 (+2) => hand count +1
+  assert.equal(state.players[0].hand.length, handCountBefore + 1);
   assert.equal(state.players[0].hand.some(c => c.id === fodder.id), false, "Lá bỏ không còn trên tay");
   const lastAction = state.actionHistory.at(-1);
   assert.equal(lastAction.type, "VAN_SACH_TRIGGERED");

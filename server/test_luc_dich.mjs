@@ -36,19 +36,19 @@ function createTestState(casterHeroId = "HERO_16") {
   return state;
 }
 
-// 1. Phùng Hải with 0 equipments -> draws 2 base + 4 extra = 6 cards
+// 1. Phùng Hải with 0 equipments -> draws 2 base + 2 extra (cap 2) = 4 cards
 {
   const state = createTestState("HERO_16");
   continueTurnStart(state);
-  assert.equal(state.players[0].hand.length, 6, "Phùng Hải 0 trang bị phải rút 6 lá (2 cơ bản + 4 Lực Địch)");
+  assert.equal(state.players[0].hand.length, 4, "Phùng Hải 0 trang bị phải rút 4 lá (2 cơ bản + 2 Lực Địch tối đa)");
   const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
   assert.ok(lucDichAction, "Phải ghi nhận action LUC_DICH_DRAW");
   assert.equal(lucDichAction.skillActivations[0].name, "Lực Địch");
-  assert.ok(lucDichAction.description.includes("4 lá bài"));
-  console.log("✅ Case 1: 0 equipments -> +4 extra cards (total 6)");
+  assert.ok(lucDichAction.description.includes("2 lá bài"));
+  console.log("✅ Case 1: 0 equipments -> +2 extra cards capped (total 4)");
 }
 
-// 2. Phùng Hải with 1 equipment -> draws 2 base + 3 extra = 5 cards
+// 2. Phùng Hải with 1 equipment -> draws 2 base + 2 extra (cap 2) = 4 cards
 {
   const state = createTestState("HERO_16");
   state.players[0].equipments.push({
@@ -58,10 +58,10 @@ function createTestState(casterHeroId = "HERO_16") {
     category: CARD_CATEGORIES.EQUIPMENT
   });
   continueTurnStart(state);
-  assert.equal(state.players[0].hand.length, 5, "Phùng Hải 1 trang bị phải rút 5 lá (2 cơ bản + 3 Lực Địch)");
+  assert.equal(state.players[0].hand.length, 4, "Phùng Hải 1 trang bị phải rút 4 lá (2 cơ bản + 2 Lực Địch tối đa)");
   const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
-  assert.ok(lucDichAction && lucDichAction.description.includes("3 lá bài"));
-  console.log("✅ Case 2: 1 equipment -> +3 extra cards (total 5)");
+  assert.ok(lucDichAction && lucDichAction.description.includes("2 lá bài"));
+  console.log("✅ Case 2: 1 equipment -> +2 extra cards capped (total 4)");
 }
 
 // 3. Phùng Hải with 2 equipments -> draws 2 base + 2 extra = 4 cards
@@ -134,7 +134,7 @@ function createTestState(casterHeroId = "HERO_16") {
   console.log("✅ Case 7: Non-Phùng-Hải hero draws standard 2 cards");
 }
 
-// 8. 2v2 Turn 1: Phùng Hải going first still gets Lực Địch draws (2+4-1 = 5 drawn -> 9 cards) and seat 4 starts with 5 cards
+// 8. 2v2 Turn 1: Phùng Hải going first still gets Lực Địch draws (2+2-1 = 3 drawn -> 7 cards) and seat 4 starts with 5 cards
 {
   const state = initGame("test-luc-dich-turn1-2v2", [
     { seat: 1, heroId: "HERO_16", generalName: "Phùng Hải" },
@@ -142,12 +142,12 @@ function createTestState(casterHeroId = "HERO_16") {
     { seat: 3, heroId: "HERO_2", generalName: "P3" },
     { seat: 4, heroId: "HERO_3", generalName: "P4" }
   ], "2v2");
-  assert.equal(state.players[0].hand.length, 9, "Phùng Hải đi đầu trong 2v2 rút 5 lá (4 khởi đầu + 5 rút = 9)");
+  assert.equal(state.players[0].hand.length, 7, "Phùng Hải đi đầu trong 2v2 rút 3 lá (4 khởi đầu + 3 rút = 7)");
   assert.equal(state.players[0].turnsTaken, 1);
   assert.equal(state.players[3].hand.length, 5, "Người đi cuối trong 2v2 có 5 lá khởi đầu");
   const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
   assert.ok(lucDichAction, "Phải ghi nhận LUC_DICH_DRAW ở lượt 1 của Phùng Hải");
-  console.log("✅ Case 8: 2v2 Turn 1 Phùng Hải draws 5 cards (9 total) & seat 4 starts with 5");
+  console.log("✅ Case 8: 2v2 Turn 1 Phùng Hải draws 3 cards (7 total) & seat 4 starts with 5");
 }
 
 console.log("🎉 All Lực Địch (Phùng Hải) unit tests passed!");

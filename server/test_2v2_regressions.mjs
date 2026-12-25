@@ -1671,7 +1671,7 @@ for (const [subType, name] of [
 }
 
 {
-  // 4. Mai Thúc Loan (#17) - Vạn An: max 2 uses/turn, any 2 cards, 1st use draws 1
+  // 4. Mai Thúc Loan (#17) - Vạn An: max 2 uses/turn, any 2 cards, every use draws 1
   const state = freshState();
   state.players[0].heroId = 17;
   state.players[0].hand = [
@@ -1690,7 +1690,7 @@ for (const [subType, name] of [
   const remainingIds = `${state.players[0].hand[0].id}|${state.players[0].hand[1].id}`;
   const use2 = handleUseSkill(state, 1, "Vạn An", 3, remainingIds);
   assert.equal(use2.success, true);
-  assert.equal(state.players[0].hand.length, 1); // 3 - 2 = 1
+  assert.equal(state.players[0].hand.length, 2); // 3 - 2 + 1 (lần 2 cũng rút) = 2
   assert.equal(state.players[2].judgements.some((j) => j.subType === CARD_SUBTYPES.BAI_COC_BACH_DANG), true);
 
   // 3rd use attempt should fail

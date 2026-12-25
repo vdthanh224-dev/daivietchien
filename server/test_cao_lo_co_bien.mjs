@@ -20,7 +20,7 @@ const caoLo = getHeroById("HERO_1");
 assert.equal(caoLo.name, "Cao Lỗ");
 assert.deepEqual(caoLo.skills, ["CHE_NO"], "Cao Lỗ chỉ có skill 1 Chế Nỏ, skill 2 Cơ Biến đã được loại bỏ");
 assert.equal(caoLo.maxHp, 4);
-assert.match(SKILLS.CHE_NO.description, /Sau giai đoạn rút bài, nếu trên tay bạn có dưới 2 lá bài Đen, bạn rút thêm 1 lá bài/, "Mô tả Chế Nỏ có buff dưới 2 lá Đen rút thêm 1");
+assert.match(SKILLS.CHE_NO.description, /rút bài bù tới khi đủ 2 lá bài Đen \(tối đa rút thêm 2 lá\)/, "Mô tả Chế Nỏ rút bù tới đủ 2 Đen tối đa 2");
 assert.match(SKILLS.CHE_NO.description, /Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài/, "Mô tả Chế Nỏ có hiệu ứng bốc 1 lá bài");
 
 function createTestState() {
@@ -138,7 +138,7 @@ function createTestState() {
 }
 
 
-// 5. Buff Chế Nỏ: sau giai đoạn rút bài, trên tay dưới 2 lá Đen thì rút thêm đúng 1 lá (một lần, không lặp)
+// 5. Buff Chế Nỏ: rút bù tới khi đủ 2 lá Đen, tối đa rút thêm 2 lá
 {
   const mk = (id, suit) => ({ id, name: "Bài " + id, suit, rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE });
   // deck rút bằng pop() từ cuối mảng: liệt kê theo thứ tự rút mong muốn rồi đảo ngược khi gán
@@ -160,12 +160,19 @@ function createTestState() {
     const extraActions = (state.actionHistory || []).slice(actionsBefore).filter(a => a.type === "CHE_NO_EXTRA_DRAW");
     return { state, p1, extraActions };
   }
-  // 0 lá Đen: rút cơ bản Đỏ+Trắng, rút thêm Đen -> vẫn dưới 2 Đen nhưng KHÔNG lặp
+  // 0 lá Đen: rút cơ bản Đỏ+Trắng, rút bù Đen rồi Đỏ -> chạm trần 2, dừng dù mới 1 Đen
   {
-    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond", "Spade", "Heart"]);
-    assert.equal(p1.hand.length, 3, "0 Đen: 2 cơ bản + 1 Chế Nỏ, không lặp");
+    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond", "Spade", "Heart", "Spade"]);
+    assert.equal(p1.hand.length, 4, "0 Đen: 2 cơ bản + 2 Chế Nỏ (trần)");
     assert.equal(extraActions.length, 1);
     assert.equal(p1.hand.filter(c => c.suit === "Spade").length, 1);
+  }
+  // 0 lá Đen, rút bù ra Đen+Đen -> đủ 2 Đen, dừng
+  {
+    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond", "Spade", "Club", "Heart"]);
+    assert.equal(p1.hand.length, 4, "0 Đen: rút bù 2 lá Đen là đủ");
+    assert.equal(extraActions.length, 1);
+    assert.equal(p1.hand.filter(c => ["Spade","Club"].includes(c.suit)).length, 2);
   }
   // 1 lá Đen: rút thêm 1
   {
@@ -191,7 +198,7 @@ function createTestState() {
     assert.equal(p1.hand.length, 3, "Rút thêm từ chồng bỏ đã xáo");
     assert.equal(extraActions.length, 1);
   }
-  console.log("✅ Chế Nỏ buff: 0/1 Đen rút thêm 1 (không lặp), 2 Đen không rút, cạn bài an toàn, xáo chồng bỏ OK");
+  console.log("✅ Chế Nỏ buff: rút bù tới đủ 2 Đen tối đa 2, 2 Đen không rút, cạn bài an toàn, xáo chồng bỏ OK");
 }
 
 console.log("🎉 ALL CAO LỖ TESTS PASSED!");

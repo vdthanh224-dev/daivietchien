@@ -10,9 +10,9 @@ const players = [1, 2, 3, 4].map((seat) => ({
 }));
 const s = initGame("hoa-dan", players, "2v2", { firstTeamId: "dragon" });
 const phamTu = s.players.find((p) => p.seat === 1);
-// Move an armor from the deck onto Phạm Tu (conserving total).
-const armorIdx = s._deck.findIndex((c) => String(c.subType).includes("ARMOR") || /giáp/i.test(c.name || ""));
-assert.ok(armorIdx >= 0, "deck has an armor");
+// Move a WEAPON (not armor) onto Phạm Tu: Hóa Dân no longer requires armor.
+const armorIdx = s._deck.findIndex((c) => c.subType === 6);
+assert.ok(armorIdx >= 0, "deck has a weapon");
 const [armor] = s._deck.splice(armorIdx, 1);
 phamTu.equipments = [armor];
 phamTu.hp = 2; phamTu.maxHp = 4;
