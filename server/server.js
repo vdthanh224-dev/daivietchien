@@ -45,6 +45,27 @@ let nextSocialRequestId = 1;
 const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
 const CHAT_MAX_LENGTH = 280;
+// Quick phrases (thoại nhanh): server is the source of truth for text.
+// Clients send only kind/phraseId/voiceId; any client-supplied text is ignored.
+const QUICK_PHRASES = {
+  1: "Toàn quân, tiến lên!",
+  2: "Giữ vững trận địa!",
+  3: "Cứu viện cho ta!",
+  4: "Đánh vào tên yếu máu!",
+  5: "Đừng để hắn chạy!",
+  6: "Hảo chiêu!",
+  7: "Khá lắm!",
+  8: "Ta chưa ngã đâu!",
+  9: "Sơn hà còn đó, ta còn đánh!",
+  10: "Ngươi dám khiêu chiến?",
+  11: "Đa tạ đồng minh!",
+  12: "Thắng bại chưa định!",
+};
+const QUICK_VOICES = new Set(["nam_bac", "nam_nam", "nu_bac", "nu_nam"]);
+const QUICK_PHRASE_COOLDOWN_MS = 2500;
+const QUICK_PHRASE_REPEAT_MS = 8000;
+const QUICK_PHRASE_BURST_LIMIT = 3;
+const QUICK_PHRASE_BURST_WINDOW_MS = 10000;
 let nextChatMessageId = 1;
 const startTime = Date.now();
 const instanceId = `node_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -951,18 +972,56 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       historyLimit: channel === "lobby" ? LOBBY_CHAT_HISTORY_LIMIT : CHAT_HISTORY_LIMIT }));
     return;
   }
-  if (typeof payload.text !== "string" || Array.from(payload.text).length > CHAT_MAX_LENGTH) {
-    return sendChatError(socket, channel, `Tin nhắn tối đa ${CHAT_MAX_LENGTH} ký tự`);
-  }
-  const text = payload.text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
-  if (!text) return sendChatError(socket, channel, "Vui lòng nhập tin nhắn");
   const now = Date.now();
-  if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
-    return sendChatError(socket, channel, "Vui lòng chờ 1 giây trước khi gửi tiếp");
+  let text;
+  let quickPhrase = null;
+  if (payload.kind === "quick_phrase") {
+    if (channel !== "battle") {
+      return sendChatError(socket, channel, "Thoại nhanh chỉ dùng trong trận");
+    }
+    const phraseId = Number(payload.phraseId);
+    const voiceId = String(payload.voiceId || "");
+    if (!Number.isInteger(phraseId) || !QUICK_PHRASES[phraseId]) {
+      return sendChatError(socket, channel, "Câu thoại không hợp lệ");
+    }
+    if (!QUICK_VOICES.has(voiceId)) {
+      return sendChatError(socket, channel, "Giọng thoại không hợp lệ");
+    }
+    if (socket.lastQuickPhraseAt !== undefined && now - socket.lastQuickPhraseAt < QUICK_PHRASE_COOLDOWN_MS) {
+      return sendChatError(socket, channel, "Vui lòng chờ trước khi thoại tiếp");
+    }
+    if (socket.lastQuickPhraseId === phraseId && socket.lastQuickPhraseIdAt !== undefined
+        && now - socket.lastQuickPhraseIdAt < QUICK_PHRASE_REPEAT_MS) {
+      return sendChatError(socket, channel, "Đừng lặp lại cùng một câu quá nhanh");
+    }
+    const burst = (socket.quickPhraseTimes || []).filter((t) => now - t < QUICK_PHRASE_BURST_WINDOW_MS);
+    if (burst.length >= QUICK_PHRASE_BURST_LIMIT) {
+      return sendChatError(socket, channel, "Thoại quá nhiều, hãy chờ một chút");
+    }
+    burst.push(now);
+    socket.quickPhraseTimes = burst;
+    socket.lastQuickPhraseAt = now;
+    socket.lastQuickPhraseId = phraseId;
+    socket.lastQuickPhraseIdAt = now;
+    text = QUICK_PHRASES[phraseId];
+    quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
+  } else {
+    if (payload.kind !== undefined && payload.kind !== "text") {
+      return sendChatError(socket, channel, "Loại tin nhắn không hợp lệ");
+    }
+    if (typeof payload.text !== "string" || Array.from(payload.text).length > CHAT_MAX_LENGTH) {
+      return sendChatError(socket, channel, `Tin nhắn tối đa ${CHAT_MAX_LENGTH} ký tự`);
+    }
+    text = payload.text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
+    if (!text) return sendChatError(socket, channel, "Vui lòng nhập tin nhắn");
+    if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
+      return sendChatError(socket, channel, "Vui lòng chờ 1 giây trước khi gửi tiếp");
+    }
   }
   const message = {
     id: `${instanceId}_chat_${nextChatMessageId++}`, channel,
     roomId: room ? currentRoomId : "", ...sender, text, timestamp: now,
+    ...(quickPhrase || {}),
   };
   if (channel === "lobby") {
     // Realtime delivery is independent from durable storage. Appwrite writes
@@ -972,7 +1031,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     history.push(message);
     if (history.length > CHAT_HISTORY_LIMIT) history.shift();
   }
-  socket.lastChatSentAt = now;
+  if (!quickPhrase) socket.lastChatSentAt = now;
   const packet = JSON.stringify({ type: "CHAT_MESSAGE", ...message });
   const recipients = room ? room.sockets.values() : new Set([...lobbyChatSockets, socket]);
   for (const recipient of recipients) {
@@ -985,7 +1044,7 @@ function validateClientPayload(payload, rawBytes) {
   if (rawBytes > MAX_WS_MESSAGE_BYTES) return "Gói tin vượt giới hạn cho phép";
   if (typeof payload.action !== "string" || !ALLOWED_WS_ACTIONS.has(payload.action)) return "Hành động không hợp lệ";
   if (payload.roomId !== undefined && (typeof payload.roomId !== "string" || payload.roomId.length > 128)) return "Mã phòng không hợp lệ";
-  for (const key of ["cardId", "targetCardId", "skillId", "heroName", "userId", "userName", "targetUserId", "query", "requestId", "fromUserId", "fromUserName", "title", "code", "modeId", "newMatchRoomId"]) {
+  for (const key of ["cardId", "targetCardId", "skillId", "heroName", "userId", "userName", "targetUserId", "query", "requestId", "fromUserId", "fromUserName", "title", "code", "modeId", "newMatchRoomId", "kind", "voiceId"]) {
     if (payload[key] !== undefined && (typeof payload[key] !== "string" || payload[key].length > 256)) return `${key} không hợp lệ`;
   }
   for (const key of ["seat", "targetSeat", "targetSeat2", "expectedVersion", "level", "profileBg", "rankIndex", "rankStars", "rankAcc", "militaryPoints", "wins", "losses", "generalsCount", "exp", "slotNumber", "rankPoints"]) {

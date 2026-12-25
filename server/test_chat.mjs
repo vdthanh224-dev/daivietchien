@@ -130,6 +130,67 @@ rooms.get(roomId).sockets.set(1, guest);
 await send(a, "Kết nối cũ", "battle", roomId);
 assert.equal(count(b), before);
 rooms.get(roomId).sockets.set(1, a);
+// --- Quick phrases (thoại nhanh): catalog text, validation, cooldowns, isolation ---
+const sendPhrase = (socket, phraseId, voiceId, channel = "battle", rid = roomId, extra = {}) =>
+  socket.action({ action: "CHAT_SEND", channel, roomId: rid, kind: "quick_phrase", phraseId, voiceId, ...extra });
+const phraseCount = (socket) => socket.messages.filter((m) => m.type === "CHAT_MESSAGE" && m.kind === "quick_phrase").length;
+testNow += 1100;
+await sendPhrase(a, 1, "nu_nam", "battle", roomId, { text: "văn bản giả mạo", seat: 3, role: "vuong" });
+let qp = last(b, "CHAT_MESSAGE");
+assert.equal(qp.kind, "quick_phrase");
+assert.equal(qp.phraseId, 1);
+assert.equal(qp.voiceId, "nu_nam");
+assert.equal(qp.seat, 1, "seat comes from the bound socket, not the payload");
+assert.equal(qp.text, "Toàn quân, tiến lên!", "server fills catalog text, client text ignored");
+assert(!("role" in qp), "dynasty role never leaks in quick phrases");
+assert.equal(last(a, "CHAT_MESSAGE").text, qp.text, "sender also receives the broadcast");
+assert.equal(phraseCount(c), 0, "quick phrases stay inside the battle room");
+// Invalid phrase / voice are rejected without broadcast.
+for (const [pid, vid] of [[0, "nam_bac"], [13, "nam_bac"], ["x", "nam_bac"], [2, "giong_la"], [2, ""], [2, undefined]]) {
+  testNow += 3000;
+  const beforeQ = phraseCount(b);
+  await sendPhrase(a, pid, vid);
+  assert(last(a, "CHAT_ERROR"), `invalid phrase/voice rejected: ${pid}/${vid}`);
+  assert.equal(phraseCount(b), beforeQ);
+}
+// Cooldown 2.5s between phrases.
+await sendPhrase(a, 2, "nam_bac");
+assert.equal(last(b, "CHAT_MESSAGE").phraseId, 2);
+await sendPhrase(a, 3, "nam_bac");
+assert.match(last(a, "CHAT_ERROR").error, /chờ/);
+assert.equal(last(b, "CHAT_MESSAGE").phraseId, 2, "cooldown blocks broadcast");
+// Same phrase repeat blocked for 8s even after the 2.5s cooldown.
+testNow += 2600;
+await sendPhrase(a, 2, "nam_bac");
+assert.match(last(a, "CHAT_ERROR").error, /lặp lại/);
+await sendPhrase(a, 3, "nam_bac");
+assert.equal(last(b, "CHAT_MESSAGE").phraseId, 3);
+// Burst: 3 phrases per 10s window (phrases at t, t+2.6s already used 2 slots... a used 1,2,3).
+testNow += 2600;
+await sendPhrase(a, 4, "nam_bac");
+assert.equal(last(b, "CHAT_MESSAGE").phraseId, 4, "3rd phrase inside the window still flows");
+testNow += 2600;
+await sendPhrase(a, 5, "nam_bac");
+assert.match(last(a, "CHAT_ERROR").error, /quá nhiều/, "4th phrase inside 10s burst window is blocked");
+// After the window slides, phrases flow again; all 12 catalog texts match the client catalog.
+testNow += 8000;
+const CATALOG = ["Toàn quân, tiến lên!", "Giữ vững trận địa!", "Cứu viện cho ta!", "Đánh vào tên yếu máu!",
+  "Đừng để hắn chạy!", "Hảo chiêu!", "Khá lắm!", "Ta chưa ngã đâu!", "Sơn hà còn đó, ta còn đánh!",
+  "Ngươi dám khiêu chiến?", "Đa tạ đồng minh!", "Thắng bại chưa định!"];
+for (let pid = 1; pid <= 12; pid++) {
+  testNow += 11000;
+  await sendPhrase(a, pid, ["nam_bac", "nam_nam", "nu_bac", "nu_nam"][pid % 4]);
+  assert.equal(last(b, "CHAT_MESSAGE").text, CATALOG[pid - 1], `catalog phrase ${pid}`);
+}
+// Quick phrases are battle-only; lobby rejects them.
+testNow += 11000;
+await sendPhrase(a, 6, "nam_bac", "lobby", "");
+assert.match(last(a, "CHAT_ERROR").error, /trong trận/);
+// History keeps phrase text/kind for display; clients must not replay voice from history.
+await subscribe(b, "battle", roomId);
+const qpHistory = last(b, "CHAT_HISTORY").messages.filter((m) => m.kind === "quick_phrase");
+assert(qpHistory.length > 0 && qpHistory.every((m) => m.text && m.voiceId && m.seat === 1));
+console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolation/no-role/history");
 // History is bounded and retains the most recent messages.
 for (let i = 0; i < 60; i++) {
   testNow += 1100;
