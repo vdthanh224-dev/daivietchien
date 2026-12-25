@@ -4707,7 +4707,8 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     const resolvedEquipment = resolveTargetCardToken(state, selection, token);
     if (!resolvedEquipment || resolvedEquipment.option.zone !== "EQUIPMENT") return { error: "Trang bị Hóa Dân không còn hợp lệ" };
     const caster = state.players.find((player) => player.seat === chooserSeat);
-    resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
+    const [discardedEquipment] = resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
+    discardCard(state, discardedEquipment, true);
     healPlayerHp(state, caster, 1);
     triggerKhuyenNong(state, caster.seat);
     recordAction(state, {
