@@ -8,7 +8,7 @@ assert.match(SKILLS.CHE_NO.description, /tối đa rút thêm 2 lá/);
 assert.match(SKILLS.THU_MUC.description, /sau đó bạn rút 1 lá bài/);
 assert.match(SKILLS.LUC_DICH.description, /tối đa 2\)/);
 assert.match(SKILLS.VAN_AN.description, /Mỗi lần sử dụng, rút 1 lá bài/);
-assert.match(SKILLS.VAN_SACH.description, /bỏ 1 lá bài trên tay để rút 2 lá/);
+assert.match(SKILLS.VAN_SACH.description, /bỏ 1 lá bài trên tay để rút 3 lá và giữ lại 2 lá tốt nhất/);
 assert.match(SKILLS.NO_DINH.description, /bé hơn hoặc bằng 3/);
 assert.doesNotMatch(SKILLS.HOA_DAN.description, /Áo Giáp/);
 

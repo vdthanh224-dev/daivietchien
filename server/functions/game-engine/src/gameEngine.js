@@ -1858,7 +1858,7 @@ function maybeStartVanSachPrompt(state) {
     type: "VAN_SACH_PROMPT",
     casterSeat: owner.seat,
     skillActivations: [{ name: "Văn Sách", seat: owner.seat }],
-    description: `📚 ${owner.generalName} đã dùng Cẩm Nang thứ hai trong lượt, có thể bỏ 1 lá trên tay để rút 1 lá${replayDesc}.`
+    description: `📚 ${owner.generalName} đã dùng Cẩm Nang thứ hai trong lượt, có thể bỏ 1 lá trên tay để rút 3 lá, giữ 2 lá tốt nhất${replayDesc}.`
   });
   return true;
 }
@@ -4735,17 +4735,17 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     const caster = state.players.find((player) => player.seat === chooserSeat);
     const [discardedDrawn] = resolvedKeep.target.hand.splice(resolvedKeep.index, 1);
     discardCard(state, discardedDrawn);
-    const keptCard = selection.options.map((option) => option.card).find((card) => card && card.id !== discardedDrawn.id);
+    const keptCards = selection.options.map((option) => option.card).filter((card) => card && card.id !== discardedDrawn.id);
     recordAction(state, {
       type: "VAN_SACH_TRIGGERED",
       casterSeat: chooserSeat,
       cardId: discardedDrawn.id,
       cardName: discardedDrawn.name,
-      keptCardId: keptCard?.id || "",
-      keptCardName: keptCard?.name || "",
+      keptCardIds: keptCards.map((card) => card.id),
+      keptCardNames: keptCards.map((card) => card.name),
       skillActivations: [{ name: "Văn Sách", seat: chooserSeat }],
       choice: "DRAW",
-      description: `📚 <b>${caster.generalName}</b> dùng [Văn Sách], giữ lại [${keptCard?.name || "1 lá tốt nhất"}] và bỏ [${discardedDrawn.name}] trong 2 lá vừa rút.`
+      description: `📚 <b>${caster.generalName}</b> dùng [Văn Sách], giữ lại 2 lá tốt nhất [${keptCards.map((card) => card.name).join(", ") || "2 lá"}] và bỏ [${discardedDrawn.name}] trong 3 lá vừa rút.`
     });
     state.targetCardSelection = null;
     resetWaitingState(state);
@@ -4759,7 +4759,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     const [discardedEquipment] = resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
     discardCard(state, discardedEquipment, true);
     healPlayerHp(state, caster, 1);
-    drawCards(state, chooserSeat, 1);
+    drawCards(state, chooserSeat, 2);
     triggerKhuyenNong(state, caster.seat);
     recordAction(state, {
       type: "HOA_DAN_TRIGGERED",
@@ -4767,7 +4767,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
       cardId: resolvedEquipment.card.id,
       cardName: resolvedEquipment.card.name,
       skillActivations: [{ name: "Hóa Dân", seat: chooserSeat }],
-      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}], hồi 1 Máu (${caster.hp}/${caster.maxHp}) và rút 1 lá bài.`
+      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}], hồi 1 Máu (${caster.hp}/${caster.maxHp}) và rút 2 lá bài.`
     });
     state.targetCardSelection = null;
     resetWaitingState(state);
@@ -7143,8 +7143,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         });
         return executeReplayedScroll(state, replayedCard, respondentSeat, preferredTarget, lastScrollInfo.payload || {});
       } else {
-        const drawnCards = drawCards(state, respondentSeat, 2);
-        if (drawnCards.length >= 2) {
+        const drawnCards = drawCards(state, respondentSeat, 3);
+        if (drawnCards.length >= 3) {
           const drawnIds = drawnCards.map((card) => card.id);
           state.pendingVanSach = null;
           state.targetCardSelection = {
@@ -7155,8 +7155,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
             cardId: discarded.id,
             cardName: "Văn Sách",
             effectType: "VAN_SACH_KEEP",
-            title: "VĂN SÁCH: GIỮ LÁ TỐT NHẤT",
-            description: "Chọn 1 lá vừa rút để bỏ; lá còn lại được giữ trên tay.",
+            title: "VĂN SÁCH: GIỮ 2 LÁ TỐT NHẤT",
+            description: "Chọn 1 trong 3 lá vừa rút để bỏ; 2 lá còn lại là 2 lá tốt nhất được giữ trên tay.",
             skillName: "Văn Sách",
             remainingCount: 1,
             options: drawnCards.map((card) => ({
@@ -7181,7 +7181,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
             cardName: discarded.name,
             skillActivations: [{ name: "Văn Sách", seat: respondentSeat }],
             choice: "DRAW",
-            description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}], rút 2 lá và chọn giữ lại 1 lá tốt nhất.`
+            description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}], rút 3 lá và chọn bỏ 1 lá, giữ lại 2 lá tốt nhất.`
           });
           return { success: true, state };
         }
@@ -7192,7 +7192,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: discarded.name,
           skillActivations: [{ name: "Văn Sách", seat: respondentSeat }],
           choice: "DRAW",
-          description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}] và rút ${drawnCards.length} lá bài, giữ lại toàn bộ vì xấp bài không đủ 2 lá.`
+          description: `📚 <b>${respondent.generalName}</b> dùng [Văn Sách], bỏ [${discarded.name}] và rút ${drawnCards.length} lá bài, giữ lại toàn bộ vì xấp bài không đủ 3 lá.`
         });
       }
     } else {
@@ -10021,7 +10021,7 @@ function handleEndTurnWithSkills(state, casterSeat) {
       type: "HOA_DAN_PROMPT",
       casterSeat,
       skillActivations: [{ name: "Hóa Dân", seat: casterSeat }],
-      description: `🌾 ${caster.generalName} có thể bỏ 1 Trang bị để kích hoạt [Hóa Dân], hồi 1 Máu và rút 1 lá bài.`
+      description: `🌾 ${caster.generalName} có thể bỏ 1 Trang bị để kích hoạt [Hóa Dân], hồi 1 Máu và rút 2 lá bài.`
     });
     return { success: true, state };
   }
