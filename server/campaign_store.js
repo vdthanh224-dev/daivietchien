@@ -15,15 +15,23 @@ const REGEN_MS = 15 * 60 * 1000;
 const validProvince = name => Object.hasOwn(geography.centers, name);
 const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: { "Hà Nội": "trinh", "TP. Hồ Chí Minh": "nguyen" }, players: {}, sides: { trinh: 0, nguyen: 0 }, moves: {}, garrisons: {}, provinceLevels: {} });
 // Cấp tỉnh thành: xây bằng Mộc Liệu (gỗ Xưởng Gỗ), không tốn thời gian.
-// Mỗi lần xây +20 tiến độ, đủ 100 lên 1 cấp; giá mỗi lần xây tăng theo cấp tỉnh.
-export const PROVINCE_BUILD_PROGRESS = 20;
-// Giá một lần xây (+20 tiến độ): cấp tỉnh 1 tốn 600 Mộc Liệu (một ngày
-// Xưởng Gỗ Lv.1), tăng 200 mỗi cấp. Lên cấp 5 tổng 18.000, cấp 8 tổng 42.000.
-export const provinceBuildCost = level => 400 + 200 * level;
+// Mỗi lần xây người chơi tự chọn bỏ 30..1.000 Mộc Liệu, tiến độ tăng tỉ lệ
+// theo tổng gỗ cần cho cấp đó. Tiến độ lưu theo phần nghìn (1000 = lên cấp)
+// để bỏ ít gỗ vẫn thấy tiến độ nhích.
+export const PROVINCE_BUILD_MIN = 30;
+export const PROVINCE_BUILD_MAX = 1000;
+// Tổng Mộc Liệu cho một cấp tỉnh: cấp 1 cần 3.000 (5 ngày Xưởng Gỗ Lv.1),
+// tăng 1.000 mỗi cấp. Lên cấp 5 tổng 18.000, cấp 8 tổng 42.000.
+export const provinceLevelCost = level => 2000 + 1000 * level;
+export const provinceBuildGain = (level, amount) => Math.max(1, Math.round(amount * 1000 / provinceLevelCost(level)));
+// Mỗi cấp tỉnh +2 lính đồn trú tối đa: cấp 1 là 15, cấp 5 là 23, cấp 8 là 29.
+export const garrisonCap = level => GARRISON_SIZE + 2 * (Math.max(1, level) - 1);
 export function provinceLevelOf(world, name) {
   const saved = world?.provinceLevels?.[name];
   const level = Number.isSafeInteger(saved?.level) && saved.level >= 1 ? saved.level : 1;
-  const progress = Number.isSafeInteger(saved?.progress) ? Math.min(99, Math.max(0, saved.progress)) : 0;
+  // Dữ liệu cũ lưu tiến độ theo phần trăm (0..99), dữ liệu mới theo phần nghìn.
+  const raw = Number.isSafeInteger(saved?.progress) ? saved.progress : 0;
+  const progress = Math.min(999, Math.max(0, saved?.permille ? raw : raw * 10));
   return { level, progress };
 }
 // Tỉ lệ lính đồn trú theo cấp tỉnh: tinh anh 15% +2%/cấp (trần 45%),
@@ -40,7 +48,7 @@ const makeSoldier = (number, level, random) => {
   const kind = rollSoldierKind(level, random);
   return { number, kind, elite: kind === "elite" };
 };
-const freshGarrison = (now, random, level = 1) => ({ soldiers: Array.from({ length: GARRISON_SIZE }, (_, i) => makeSoldier(i + 1, level, random)), nextNumber: GARRISON_SIZE + 1, lastRegenAt: now, engaged: {} });
+const freshGarrison = (now, random, level = 1) => ({ soldiers: Array.from({ length: garrisonCap(level) }, (_, i) => makeSoldier(i + 1, level, random)), nextNumber: garrisonCap(level) + 1, lastRegenAt: now, engaged: {} });
 export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,attributes:baseAttributes(saved),attrShards:attrShards(saved),attrSkills:attrSkills(saved),attrShardDay:saved?.attrShardDay||null,renownTotal:saved?.renownTotal||0};
 export function accrueEstateRice(estate, now, politics = 75) {
   let changed = false, produced = 0;
@@ -127,11 +135,12 @@ export function canOccupy(world, side, target) {
 }
 
 export function refreshGarrison(garrison, now, random = Math.random, level = 1) {
-  if (garrison.soldiers.length >= GARRISON_SIZE) return false;
-  const count = Math.min(GARRISON_SIZE - garrison.soldiers.length, Math.floor(Math.max(0, now - garrison.lastRegenAt) / REGEN_MS));
+  const cap = garrisonCap(level);
+  if (garrison.soldiers.length >= cap) return false;
+  const count = Math.min(cap - garrison.soldiers.length, Math.floor(Math.max(0, now - garrison.lastRegenAt) / REGEN_MS));
   if (!count) return false;
   for (let i = 0; i < count; i++) garrison.soldiers.push(makeSoldier(garrison.nextNumber++, level, random));
-  garrison.lastRegenAt = garrison.soldiers.length === GARRISON_SIZE ? now : garrison.lastRegenAt + count * REGEN_MS;
+  garrison.lastRegenAt = garrison.soldiers.length === cap ? now : garrison.lastRegenAt + count * REGEN_MS;
   return true;
 }
 
@@ -263,7 +272,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       let g = world.garrisons[name];
       const level = provinceLevelOf(world,name).level;
       if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level);changed=true;}
-      if (g.soldiers.length > GARRISON_SIZE) {g.soldiers=g.soldiers.slice(0,GARRISON_SIZE);changed=true;}
+      if (g.soldiers.length > garrisonCap(level)) {g.soldiers=g.soldiers.slice(0,garrisonCap(level));changed=true;}
       if (refreshGarrison(g,now,random,level)) changed=true;
     }
     for (const [movingUid,trip] of Object.entries(world.moves)) {
@@ -364,7 +373,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           returnToCapital(person);
         }
       }
-      else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===GARRISON_SIZE-1)g.lastRegenAt=now;changed=true;}
+      else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===garrisonCap(provinceLevelOf(world,province).level)-1)g.lastRegenAt=now;changed=true;}
       if(winnerSeat===1 && !arena.defenders.length)captureSide=winner.side;
       const winningQueue=winnerSeat===1?arena.attackers:arena.defenders;
       if(winningQueue.slice(1).some(e=>e.uid)) {winningQueue.shift();queueBehindHumans(winningQueue,winner);}
@@ -415,15 +424,23 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!player.side||player.travel||player.queueProvince)fail("Cần ở tại tỉnh và không giao chiến để xây dựng.");
       if(player.province!==target)fail("Chỉ xây được tỉnh thành nơi bạn đang đóng quân.");
       if(world.owners[target]!==player.side)fail("Chỉ xây được tỉnh thành thuộc phe mình.");
+      const amount=input.amount;
+      if(!Number.isSafeInteger(amount)||amount<PROVINCE_BUILD_MIN||amount>PROVINCE_BUILD_MAX)fail("Mỗi lần xây dùng từ "+PROVINCE_BUILD_MIN+" đến "+PROVINCE_BUILD_MAX+" Mộc Liệu.");
       const current=provinceLevelOf(world,target);
-      const cost=provinceBuildCost(current.level);
-      if(!Number.isSafeInteger(player.timber)||player.timber<cost)fail("Chưa đủ Mộc Liệu: cần "+cost+" để xây tiếp.");
-      player.timber-=cost;
+      if(!Number.isSafeInteger(player.timber)||player.timber<amount)fail("Chưa đủ Mộc Liệu: đang có "+(Number.isSafeInteger(player.timber)?player.timber:0)+", cần "+amount+".");
+      player.timber-=amount;
       let {level,progress}=current;
-      progress+=PROVINCE_BUILD_PROGRESS;
+      const gain=provinceBuildGain(level,amount);
+      progress+=gain;
       let leveled=false;
-      while(progress>=100){progress-=100;level+=1;leveled=true;}
-      world.provinceLevels[target]={level,progress};
+      while(progress>=1000){progress-=1000;level+=1;leveled=true;}
+      world.provinceLevels[target]={level,progress,permille:true};
+      if(leveled){
+        // Trần lính tăng 2 mỗi cấp: bổ sung ngay 2 lính vào chỗ mới.
+        const garrison=world.garrisons[target];
+        while(garrison.soldiers.length<garrisonCap(level)&&garrison.soldiers.length<garrisonCap(level-1)+2)
+          garrison.soldiers.push(makeSoldier(garrison.nextNumber++,level,random));
+      }
       if(leveled&&(level===5||level===8)){
         // Chạm mốc mở lính mới: thăng ngay vài lính đồn trú để thấy hiệu quả.
         const kind=level===8?"dai":"pho", quota=level===8?1:2;
@@ -433,7 +450,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           if(!soldier.kind||soldier.kind==="soldier"||soldier.kind==="elite"){soldier.kind=kind;soldier.elite=false;promoted++;}
         }
       }
-      player.lastProvinceBuild={province:target,level,progress,cost,leveled,at:now};
+      player.lastProvinceBuild={province:target,level,progress:progress/10,progressPermille:progress,gainPermille:gain,amount,leveled,at:now};
       changed=playerChanged=true;
     } else if(input.action==="campaign_watch") {
       // Choosing to spectate acknowledges the defeat, without healing the fallen hero.
@@ -520,7 +537,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     for(const [personUid,person] of people) if(person && (personUid!==uid ? arenaChanged : playerChanged||arenaChanged))await tx.put("guilds",await playerId(personUid),person);
     const reply=campaignArenaView(arena,uid,player,now);
     reply.sides=world.sides;reply.bonus=bonus;reply.starterGranted=starterGranted;
-    reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>{const pl=provinceLevelOf(world,name);return [name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name],level:pl.level,progress:pl.progress,buildCost:provinceBuildCost(pl.level)}];}));
+    reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>{const pl=provinceLevelOf(world,name);return [name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name],level:pl.level,progress:pl.progress/10,progressPermille:pl.progress,levelCost:provinceLevelCost(pl.level),garrisonCap:garrisonCap(pl.level)}];}));
     const wallet=bonus || starterGranted ? await tx.get("guild_members",uid) : wallets.get(uid);
     if(wallet) {reply.wallet={silver:wallet.silver,shards:wallet.shards||{}};reply.bossPoints=wallet.bossPoints||0;}
     return runtime ? {...reply,_arena:arena,_people:Object.fromEntries(people),_wallets:Object.fromEntries(wallets)} : reply;
