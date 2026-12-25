@@ -1241,6 +1241,10 @@ function broadcastStateUpdate(room, action = "STATE_UPDATE") {
 }
 
 function tickSharedRoom(roomId, room) {
+  if (room.state?.status === "PLAYING" && room.state.players?.some(p => !p.isAI && p.isDisconnected)) {
+    room.state.timerStartAt = Date.now();
+    return;
+  }
   const connectedSeats = Array.from(room.sockets.entries())
     .filter(([seat, ws]) => ws && ws.readyState === WebSocket.OPEN)
     .map(([seat]) => Number(seat));
@@ -2871,11 +2875,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               const player = room.state.players.find((p) => p.seat === closedSeat);
               if (player && !player.isAI) {
                 player.isDisconnected = true;
-                player.isAiTakeover = true;
+                player.isAiTakeover = false;
                 recordAction(room.state, {
                   type: "PLAYER_DISCONNECTED",
                   casterSeat: closedSeat,
-                  description: `🔌 <b>${player.generalName}</b> (Ghế ${closedSeat}) đã ngắt kết nối! Bot AI tự động đánh thay.`
+                  description: `🔌 <b>${player.generalName}</b> (Ghế ${closedSeat}) đã ngắt kết nối! Trận tạm dừng chờ kết nối lại.`
                 });
                 room.lastActivity = Date.now();
                 broadcastStateUpdate(room, "PLAYER_DISCONNECTED");
