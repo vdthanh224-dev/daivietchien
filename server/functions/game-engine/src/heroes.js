@@ -35,7 +35,7 @@ export const HEROES = {
   HERO_23: { id: 'HERO_23', name: 'Dương Tam Kha', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DOAT_VI', 'XUNG_VUONG'] },
   HERO_24: { id: 'HERO_24', name: 'Ngô Xương Ngập', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['THIEN_CAM', 'AN_TICH'] },  HERO_25: { id: 'HERO_25', name: 'Ngô Xương Văn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['NAM_TAN', 'BINH_SAN'] },
   HERO_26: { id: 'HERO_26', name: 'Đỗ Cảnh Thạc', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['CAT_CU', 'CO_THU'] },
-  HERO_27: { id: 'HERO_27', name: 'Kiều Thuận', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['HOI_HO', 'PHONG_DUYEN'] },
+  HERO_27: { id: 'HERO_27', name: 'Kiều Thuận', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['HOI_HO', 'PHONG_DUYEN'] },
   HERO_28: { id: 'HERO_28', name: 'Nguyễn Siêu', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['LIET_CHIEN', 'TAY_PHU'] },
   HERO_29: { id: 'HERO_29', name: 'Lã Đường', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TE_GIANG', 'UU_THIEP'] },
   HERO_30: { id: 'HERO_30', name: 'Đinh Bộ Lĩnh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THU_PHUC', 'VAN_THANG'] },
