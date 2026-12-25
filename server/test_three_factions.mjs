@@ -5,13 +5,13 @@ import {campaignAction,playerId,historicalOwners,FACTION_TRAITS,provinceBuildGai
 const owners=historicalOwners();
 const regions=Object.keys(owners).filter(n=>!n.startsWith("Trạm "));
 const count=side=>regions.filter(n=>owners[n]===side).length;
-assert.equal(count("trinh"),14);assert.equal(count("nguyen"),13);assert.equal(count("tayson"),2);
+assert.equal(count("trinh"),1);assert.equal(count("nguyen"),1);assert.equal(count("tayson"),1); // đầu mùa chỉ giữ thủ đô
 assert.equal(Object.keys(owners).filter(n=>n.startsWith("Trạm ")).length,43);
-assert.equal(owners["Bố Chính"],"trinh","bắc sông Gianh thuộc Trịnh");
-assert.equal(owners["Quảng Trị"],"nguyen","nam sông Gianh thuộc Nguyễn");
+assert.equal(owners["Bố Chính"],"","xứ ngoài thủ đô trung lập, tự chiếm");
+assert.equal(owners["Quảng Trị"],"");assert.equal(owners["Đông Kinh"],"trinh");assert.equal(owners["Thuận Hóa"],"nguyen");
 assert.equal(owners["Quy Nhơn"],"tayson");
-assert.equal(owners["Trạm Đông Kinh"],"trinh");
-assert.equal(owners["Trạm Lũy Thầy"],"nguyen","Lũy Thầy do chúa Nguyễn đắp");
+assert.equal(owners["Trạm Đông Kinh"],"","trạm trung lập đầu mùa");
+assert.equal(owners["Trạm Lũy Thầy"],"");
 assert.ok(FACTION_TRAITS.tayson.eliteBonus>FACTION_TRAITS.nguyen.eliteBonus);
 assert.ok(FACTION_TRAITS.trinh.buildFactor<FACTION_TRAITS.nguyen.buildFactor);
 assert.ok(provinceBuildGain(1,1000,"nguyen")>provinceBuildGain(1,1000,"trinh"));
@@ -33,11 +33,11 @@ const base=travelSeconds("Quy Nhơn","Trạm Quy Nhơn");
 assert.equal(reply.player.travel.foodCost,Math.ceil(base*0.8),"Tây Sơn hành quân thần tốc -20% lúa");
 assert.equal(reply.player.travel.arriveAt-reply.player.travel.departAt,Math.ceil(base*0.8)*1000);
 // Bonus: 3.000 Bạc phe ít người nhất + 250 Bạc mỗi nút đất thiếu so với phe nhiều đất nhất
-// Nguyễn thiếu 4 nút (30 so với 34 của Trịnh) nên nhận 3.000 + 1.000; Tây Sơn thiếu 26 nút nhận bù 6.500
+// Đầu mùa mỗi phe chỉ giữ thủ đô nên không còn bù thiếu đất, chỉ còn 3.000 phe ít người nhất
 await run("t1",{action:"campaign_join",side:"trinh"});
 await run("t2",{action:"campaign_join",side:"trinh"});
 reply=await run("n1",{action:"campaign_join",side:"nguyen"});
-assert.equal(reply.bonus,4000);
+assert.equal(reply.bonus,3000);
 assert.equal(reply.player.province,"Thuận Hóa","Nguyễn đóng quân ở Phú Xuân");
 await assert.rejects(run("n1",{action:"campaign_build_province",province:"Trạm Hải Vân",amount:100}),/Trạm là cứ điểm/);
 // Trạm Tây Sơn hồi quân 10 phút/lính, trạm phe khác 15 phút/lính

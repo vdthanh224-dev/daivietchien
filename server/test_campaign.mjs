@@ -33,16 +33,16 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  let reply=await run("a",{action:"campaign_view"});
  assert(names.every(n=>reply.provinces[n].soldiers===reply.provinces[n].garrisonCap));
  const regions=names.filter(n=>!reply.provinces[n].station);
- assert.equal(regions.filter(n=>reply.provinces[n].owner==="trinh").length,14);
- assert.equal(regions.filter(n=>reply.provinces[n].owner==="nguyen").length,13);
- assert.equal(regions.filter(n=>reply.provinces[n].owner==="tayson").length,2);
+ assert.equal(regions.filter(n=>reply.provinces[n].owner==="trinh").length,1);
+ assert.equal(regions.filter(n=>reply.provinces[n].owner==="nguyen").length,1);
+ assert.equal(regions.filter(n=>reply.provinces[n].owner==="tayson").length,1);
  assert.equal(names.filter(n=>reply.provinces[n].station).length,43);
  assert.equal(reply.provinces["Trạm Đông Kinh"].soldiers,8);
- assert.equal(reply.provinces["Trạm Lũy Thầy"].owner,"nguyen");
- assert.equal(reply.provinces["Bố Chính"].owner,"trinh");assert.equal(reply.provinces["Quảng Trị"].owner,"nguyen");
+ assert.equal(reply.provinces["Trạm Lũy Thầy"].owner,"");
+ assert.equal(reply.provinces["Bố Chính"].owner,"");assert.equal(reply.provinces["Quảng Trị"].owner,"");assert.equal(reply.provinces["Đông Kinh"].owner,"trinh");
  assert.equal(reply.provinces["Quy Nhơn"].level,6);assert.equal(reply.provinces["Quy Nhơn"].soldiers,31); // cấp 6 trần 25 + lợi thế Tây Sơn +6
  await run("a",{action:"campaign_join",side:"trinh"});
- reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,4000);
+ reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,3000);
  assert.equal((await run("b",{action:"campaign_view"})).bonus,0);
  await assert.rejects(run("a",{action:"campaign_join",side:"nguyen"}));
  for(let i=0;i<3;i++)assert.equal((await run("a",{action:"campaign_view"})).player.side,"trinh");
@@ -248,8 +248,8 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(supplies.rows.get(np).foodKg,500);assert.equal(supplies.rows.get("guild_members/new").silver,10007);
  assert.deepEqual(supplies.rows.get("guild_members/new").shards,{1:9});assert.equal(supplies.rows.get("guild_members/new").bossPoints,13);
  assert.equal((await sr("new",{action:"campaign_view"})).player.starterGiftClaimed,true);
- fresh=await sr("blue",{action:"campaign_join",side:"nguyen"});assert.equal(fresh.wallet.silver,4000);
- fresh=await sr("blue",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,14000);assert.equal(fresh.player.foodKg,500);
+ fresh=await sr("blue",{action:"campaign_join",side:"nguyen"});assert.equal(fresh.wallet.silver,3000);
+ fresh=await sr("blue",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,13000);assert.equal(fresh.player.foodKg,500);
  await sr("rollback",{action:"campaign_join",side:"trinh"});const rp=await playerId("rollback");
  const beforeRollback=json([...supplies.rows]);
  const failing={transaction:work=>supplies.db.transaction(tx=>work({...tx,put:async(c,id,value)=>{

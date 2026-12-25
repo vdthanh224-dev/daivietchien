@@ -8,12 +8,15 @@ import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrSha
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
 // Bạc, tướng và vật phẩm tài khoản được giữ nguyên; mỗi tỉnh khởi tạo lại 15 lính.
-const CAMPAIGN_RESET_VERSION = 4;
+const CAMPAIGN_RESET_VERSION = 5;
 // Ba phe theo bản đồ lịch sử mốc 1773, đơn vị là xứ/trấn/dinh xưa;
 // giữa mỗi cặp xứ giáp nhau có một Trạm cứ điểm đồn 8 lính thường.
 const SIDES = { trinh: "Đông Kinh", nguyen: "Thuận Hóa", tayson: "Quy Nhơn" };
 export const SIDE_NAMES = { trinh: "Trịnh", nguyen: "Nguyễn", tayson: "Tây Sơn" };
-export const historicalOwners = () => ({ ...geography.owners });
+// Đầu mùa mỗi phe chỉ giữ thủ đô; mọi xứ/trấn/trạm còn lại trung lập,
+// người chơi tự đánh chiếm mở rộng. geography.owners giữ thế cục lịch sử để tham khảo.
+export const historicalOwners = () => Object.fromEntries(Object.keys(geography.centers).map(name =>
+  [name, name === SIDES.trinh ? "trinh" : name === SIDES.nguyen ? "nguyen" : name === SIDES.tayson ? "tayson" : ""]));
 // Cấp xứ/trấn khởi đầu nằm trong map_geography.json (levels).
 // Lợi thế riêng từng phe, chênh lệch nhỏ tính trên mỗi nút đất:
 //  Trịnh đông dân: trần lính mỗi xứ +2, nhưng tinh anh ít, xây chậm, tốn lúa.
@@ -411,8 +414,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!Object.hasOwn(SIDES,side)||player.side)fail("Đã chọn phe hoặc phe không hợp lệ.");
       const counts=Object.keys(SIDES).map(key=>world.sides[key]||0);
       if(!player.factionBonusClaimed) {
-        const nodeCounts=Object.keys(SIDES).map(key=>Object.values(geography.owners).filter(o=>o===key).length);
-        const landDeficit=Math.max(...nodeCounts)-Object.values(geography.owners).filter(o=>o===side).length;
+        const nodeCounts=Object.keys(SIDES).map(key=>Object.values(historicalOwners()).filter(o=>o===key).length);
+        const landDeficit=Math.max(...nodeCounts)-Object.values(historicalOwners()).filter(o=>o===side).length;
         const leastPopulated=(world.sides[side]||0)<=Math.min(...counts) && (world.sides[side]||0)<Math.max(...counts);
         const notMostPopulated=(world.sides[side]||0)<Math.max(...counts) || Math.max(...counts)===0;
         bonus=(leastPopulated?3000:0)+(notMostPopulated?landDeficit*250:0);
