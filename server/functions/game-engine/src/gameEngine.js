@@ -5576,11 +5576,11 @@ function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
     }
 
     if (victims.length > 0) {
-      state.aoeVictimsQueue = heroHasSkill(caster, "TIEP_LO") && String(card.name || "").includes("Giặc")
-        ? victims.filter((seat) => areTeammatesInState(state, casterSeat, seat) ? false : true).slice(0, Math.max(0, victims.length - 2)).concat(victims.filter((seat) => !areTeammatesInState(state, casterSeat, seat)).slice(Math.max(0, victims.length - 2)))
-        : victims;
+      state.aoeVictimsQueue = victims;
       if (heroHasSkill(caster, "TIEP_LO") && String(card.name || "").includes("Giặc")) {
-        const skipped = victims.filter((seat) => !state.aoeVictimsQueue.includes(seat));
+        const skipped = [...victims.filter((seat) => areTeammatesInState(state, casterSeat, seat)),
+          ...victims.filter((seat) => !areTeammatesInState(state, casterSeat, seat))].slice(0, 2);
+        state.aoeVictimsQueue = victims.filter((seat) => !skipped.includes(seat));
         if (skipped.length) recordAction(state, { type: "TIEP_LO_SKIP", casterSeat, skillActivations: [{ name: "Tiệp Lộ", seat: casterSeat }],
           description: `🛤️ <b>${caster.generalName}</b> kích hoạt [Tiệp Lộ], ${skipped.length} người không chịu ảnh hưởng Giặc Tới.` });
       }
