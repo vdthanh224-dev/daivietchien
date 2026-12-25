@@ -600,7 +600,7 @@ const ALLOWED_WS_ACTIONS = new Set([
   "MATCHMAKING_START", "MATCHMAKING_STOP",
   "CAMPAIGN_SUBSCRIBE", "CAMPAIGN_ACTION", "CAMPAIGN_UNSUBSCRIBE",
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
-  "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME",
+  "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME", "ABANDON_MATCH",
   "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND",
   "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND",
   ...CUSTOM_ROOM_ACTIONS
@@ -2463,7 +2463,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           return socket.send(JSON.stringify({ type: "ERROR", error: "Thiếu roomId" }));
         }
 
-        const isJoinAction = action === "JOIN_ROOM" || action === "INIT_GAME" || action === "JOIN_DRAFT" || action === "RECONNECT_GAME" || action === "CHECK_ACTIVE_MATCH";
+        const isJoinAction = action === "JOIN_ROOM" || action === "INIT_GAME" || action === "JOIN_DRAFT" || action === "RECONNECT_GAME" || action === "CHECK_ACTIVE_MATCH" || action === "ABANDON_MATCH";
 
         if (isJoinAction) {
           unregisterMatchmakingSocket(socket);
@@ -2776,17 +2776,76 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           return;
         }
 
-        if (action === "CHECK_ACTIVE_MATCH") {
-          const existingRoom = rooms.get(roomId);
-          const hasActive = existingRoom && existingRoom.state && existingRoom.state.status === "PLAYING";
-          const player = hasActive ? existingRoom.state.players.find((p) => p.seat === (boundSeat || requestSeat)) : null;
-          return socket.send(JSON.stringify({
-            type: "ACTIVE_MATCH_STATUS",
-            roomId,
-            active: !!hasActive,
-            seat: boundSeat || requestSeat,
-            player: player ? { generalName: player.generalName, heroId: player.heroId } : null,
-          }));
+        if (action === "CHECK_ACTIVE_MATCH" || action === "ABANDON_MATCH") {
+          // Lobby popup (Vào trận / Bỏ trận): verify against RAM or the
+          // durable copy before the client shows anything, so a stale local
+          // save never flashes a popup for a finished/expired match.
+          const seat = boundSeat || requestSeat;
+          const existingRoom = rooms.get(roomId) || await restoreBattleRoom(roomId);
+          const draftSlot = existingRoom?.draft?.slots?.find((entry) => entry.seat === seat) || null;
+          const player = existingRoom?.state?.players?.find((entry) => entry.seat === seat) || null;
+          const ownerId = String(player?.userId || draftSlot?.userId || "");
+          const claimedId = String(userId || "");
+          const ownerKnown = ownerId && ownerId !== "empty" && !/^(bot_|ai_)/i.test(ownerId);
+          const ownerMatches = !ownerKnown || (claimedId && (claimedId === ownerId || ownerId.startsWith(claimedId + "_")));
+          const inDraft = !!existingRoom?.draft && !existingRoom.draft.isCompleted && !!draftSlot && !draftSlot.isAI;
+          const inBattle = existingRoom?.state?.status === "PLAYING" && !!player && player.abandoned !== true;
+          const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle);
+          if (action === "CHECK_ACTIVE_MATCH") {
+            return socket.send(JSON.stringify({
+              type: "ACTIVE_MATCH_STATUS",
+              roomId,
+              active: hasActive,
+              seat,
+              phase: inDraft ? "draft" : "battle",
+              modeId: String(existingRoom?.draft?.modeId || existingRoom?.state?.modeId || modeId || "2v2"),
+              lastActivity: Number(existingRoom?.lastActivity) || 0,
+              player: hasActive ? {
+                generalName: player?.generalName || draftSlot?.heroName || "",
+                heroId: Number(player?.heroId || draftSlot?.heroId) || 0,
+              } : null,
+            }));
+          }
+          // ABANDON_MATCH: idempotent. A missing/finished room is already
+          // abandoned; a live seat becomes AI-controlled (same rule as a
+          // disconnect) and is marked abandoned + disconnected so it earns
+          // no stay-in-match reward, while teammates/opponents keep playing.
+          if (!existingRoom || existingRoom.state?.status === "FINISHED") {
+            if (existingRoom) { scheduleBattleSave(existingRoom, roomId); }
+            else await battleStore.remove(roomId);
+            return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true }));
+          }
+          if (!ownerMatches || (!draftSlot && !player)) {
+            return socket.send(JSON.stringify({ type: "ERROR", error: "Trận dang dở không thuộc tài khoản này" }));
+          }
+          if (existingRoom.sockets?.get(seat) && existingRoom.sockets.get(seat) !== socket) {
+            existingRoom.sockets.delete(seat);
+          }
+          if (currentRoomId === roomId && currentSeat === seat) { currentRoomId = null; currentSeat = 0; }
+          if (inBattle && player) {
+            player.abandoned = true;
+            player.isDisconnected = true;
+            player.isAiTakeover = true;
+            recordAction(existingRoom.state, {
+              type: "PLAYER_ABANDONED",
+              casterSeat: seat,
+              description: `🏳️ <b>${player.generalName}</b> (Ghế ${seat}) đã bỏ trận. AI tạm đánh thay ghế này.`,
+            });
+            existingRoom.lastActivity = Date.now();
+            broadcastStateUpdate(existingRoom, "PLAYER_ABANDONED");
+            clusterBroadcast({ type: "GAME_STATE_SYNC", roomId, state: existingRoom.state, action: "PLAYER_ABANDONED" });
+          } else if (draftSlot) {
+            draftSlot.isAI = true;
+            draftSlot.isDisconnected = true;
+            draftSlot.abandoned = true;
+            existingRoom.draft.revision = (existingRoom.draft.revision || 0) + 1;
+            existingRoom.lastActivity = Date.now();
+            broadcastRoom(existingRoom, draftMessage(roomId, existingRoom.draft, existingRoom));
+            clusterBroadcast({ type: "DRAFT_SYNC", roomId, draft: existingRoom.draft });
+          }
+          scheduleBattleSave(existingRoom, roomId);
+          await battleStore.flush(roomId);
+          return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: false }));
         }
 
         if (!room) room = await ensureLocalRoom(roomId);
