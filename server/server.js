@@ -609,6 +609,23 @@ function socialUserId(value) {
   return String(value || "").trim().slice(0, 128);
 }
 
+// Danh hiệu đã mở khóa của người chơi: chỉ nhận id đúng định dạng, khử trùng, tối đa 64.
+function normalizeTitles(value) {
+  let list = value;
+  if (typeof list === "string") {
+    try { list = JSON.parse(list); } catch { list = list.split(","); }
+  }
+  if (!Array.isArray(list)) return [];
+  const ok = /^(admin|season_title|title_doc_chien|legend_\d+|master_\d+|epic_[a-z0-9_]+)$/;
+  const out = [];
+  for (const raw of list) {
+    const id = String(raw || "").trim().toLowerCase();
+    if (ok.test(id) && !out.includes(id)) out.push(id);
+    if (out.length >= 64) break;
+  }
+  return out;
+}
+
 function normalizeFrame(id) {
   return id === "avatar_frame_bach_dang" ? id : "default";
 }
@@ -648,6 +665,7 @@ async function syncSocialProfilesFromAppwrite() {
               existing.level = level;
               if (parsed.exp !== undefined) existing.exp = Number(parsed.exp);
               if (parsed.title !== undefined) existing.title = String(parsed.title);
+              if (parsed.titles !== undefined) existing.titles = normalizeTitles(parsed.titles);
               if (parsed.profile_bg !== undefined) existing.profileBg = Number(parsed.profile_bg);
               if (parsed.avatar_frame !== undefined) existing.avatarFrame = normalizeFrame(parsed.avatar_frame);
               if (parsed.profile_bg_skin !== undefined || parsed.profileBgSkinId !== undefined) {
@@ -667,6 +685,7 @@ async function syncSocialProfilesFromAppwrite() {
                 level,
                 exp: Number(parsed.exp || 0),
                 title: String(parsed.title || ""),
+                titles: normalizeTitles(parsed.titles),
                 profileBg: Number(parsed.profile_bg || 0),
                 avatarFrame: normalizeFrame(parsed.avatar_frame),
                 profileBgSkinId: normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId),
@@ -838,6 +857,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       return sendChatError(socket, channel, "Vui lòng đăng nhập để trò chuyện");
     }
     if (payload.title !== undefined) profile.title = String(payload.title);
+    if (payload.titles !== undefined) profile.titles = normalizeTitles(payload.titles);
     if (payload.profileBg !== undefined) profile.profileBg = Number(payload.profileBg);
     if (payload.avatarFrame !== undefined) profile.avatarFrame = normalizeFrame(payload.avatarFrame);
     if (payload.profileBgSkinId !== undefined) profile.profileBgSkinId = normalizeHeroSkinId(payload.profileBgSkinId);
@@ -855,6 +875,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userId: profile.userId,
       userName: profile.userName,
       title: profile.title || "",
+      titles: normalizeTitles(profile.titles),
       profileBg: profile.profileBg || 0,
       avatarFrame: normalizeFrame(profile.avatarFrame),
       profileBgSkinId: profile.profileBgSkinId || "default",
@@ -882,6 +903,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       userId: player?.userId || profile?.userId || socket.socialUserId || payload.userId || "",
       userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
       title: payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""),
+      titles: normalizeTitles(payload.titles !== undefined ? payload.titles : (profile?.titles || [])),
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
       avatarFrame: normalizeFrame(payload.avatarFrame ?? profile?.avatarFrame),
       profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (profile?.profileBgSkinId || "default"),
@@ -2158,6 +2180,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               level: level || previous?.level || 1,
               exp: payload.exp !== undefined ? Number(payload.exp) : (previous?.exp || 0),
               title: String(payload.title !== undefined ? payload.title : (previous?.title || "")),
+              titles: normalizeTitles(payload.titles !== undefined ? payload.titles : (previous?.titles || [])),
               profileBg: Number(payload.profileBg !== undefined ? payload.profileBg : (previous?.profileBg || 0)),
               avatarFrame: normalizeFrame(payload.avatarFrame ?? previous?.avatarFrame),
               profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (previous?.profileBgSkinId || "default"),
