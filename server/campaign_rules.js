@@ -1,11 +1,13 @@
 // Campaign attributes belong to the saved player, never to request payloads.
 export const ATTR_KEYS = ["force", "intellect", "politics", "command"];
 // Skill phụ thuộc tính: thu thập mảnh Võ/Trí/Chính/Thống rơi trong chiến dịch
-// để nâng 5 cấp, mỗi cấp +5 thuộc tính tương ứng (75 -> 100 khi max,
-// vừa chạm mốc Trí rút thêm lá và Thống thêm máu).
-export const ATTR_SKILL_MAX_LEVEL = 5;
-export const ATTR_SKILL_COSTS = [5, 10, 20, 35, 55];
-export const ATTR_PER_SKILL_LEVEL = 5;
+// để nâng 25 cấp, mỗi cấp chỉ +1 thuộc tính và giá mảnh tăng dần
+// (5, 20, 35, 50, ...). Cày đều 3 tháng được khoảng +6 mỗi thuộc tính,
+// dồn một loại khoảng +10: người chơi lâu không mạnh hơn người mới là mấy,
+// mốc 100 (Trí thêm lá rút, Thống thêm máu) là mục tiêu rất dài hạn.
+export const ATTR_SKILL_MAX_LEVEL = 25;
+export const ATTR_PER_SKILL_LEVEL = 1;
+export const attrSkillCost = level => 5 + 15 * level;
 export const ATTR_SHARD_DAILY_CAP = 12;
 export const ATTR_SHARD_CONVERT_COST = 3;
 
