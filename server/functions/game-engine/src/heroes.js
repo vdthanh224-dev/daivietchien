@@ -147,7 +147,7 @@ export const SKILLS = {
   XA_THUAN: { id: 'XA_THUAN', name: 'Xạ Thuẫn', type: 'PASSIVE', description: 'Bạn mặc định tăng 2 tầm Ngựa công.' },
   PHU_TRAN: { id: 'PHU_TRAN', name: 'Phù Trấn', type: 'ACTIVE', description: 'Khi bạn sử dụng Trảm mà không đeo vũ khí, bạn rút 3 lá bài, sau đó bỏ 1 lá bài trên tay. Bạn có thể đổi vũ khí lấy 1 lá mới.' },
   HICH_NGHIA: { id: 'HICH_NGHIA', name: 'Hịch Nghĩa', type: 'TRIGGERED', description: 'Mỗi khi có người mất máu, bạn tự mất 1 máu và rút 3 lá. Khi máu của bạn về 0, bạn có thể chọn hồi lên đến 4 máu và mất kỹ năng này, đổi lại, giới hạn trữ bài của bạn vĩnh viễn là 4.' },
-  UAT_KHI: { id: 'UAT_KHI', name: 'Uất Khí', type: 'TRIGGERED', description: 'Khi bạn tử trận, chọn tối đa 2 người, mỗi người trong họ được hồi 1 máu và rút 2 lá bài.' },
+  UAT_KHI: { id: 'UAT_KHI', name: 'Uất Khí', type: 'TRIGGERED', description: 'Trước khi mọi người hành động, chọn 1 người (40 giây; hết giờ tự chọn đồng minh ít máu nhất). Khi bạn tử trận, người đó hồi 1 máu và rút 2 lá bài.' },
   DOAN_MENH: { id: 'DOAN_MENH', name: 'Đoản Mệnh', type: 'TRIGGERED', description: 'Khi có người mất máu, trước khi nó có hiệu lực, bạn có thể nhận thay họ tất cả sát thương.' },
   TRIEU_DANG: { id: 'TRIEU_DANG', name: 'Triều Dâng', type: 'ACTIVE', description: 'Một lần mỗi lượt, chỉ định hủy 1 lá trang bị của 1 người khác.' },
   LAP_LANG: { id: 'LAP_LANG', name: 'Lập Làng', type: 'TRIGGERED', description: 'Cuối lượt, nếu bạn không gây sát thương, bạn rút 2 lá bài, nếu bạn gây sát thương, rút số lượng lá bài bằng số sát thương đã gây trong lượt.' },

@@ -639,6 +639,10 @@ export function hydrateGameState(rawState, roomId = "") {
     ? state.uatKhiQueue.map((pending) => ({ seat: Number(pending?.seat) || 0 })).filter((pending) => isSeatInState(state, pending.seat))
     : [];
   state.uatKhiPending = state.uatKhiPending && typeof state.uatKhiPending === "object" ? state.uatKhiPending : null;
+  state.uatKhiPreselectQueue = Array.isArray(state.uatKhiPreselectQueue)
+    ? state.uatKhiPreselectQueue.map(Number).filter((seat) => isSeatInState(state, seat)) : [];
+  state.uatKhiPreselectedTargets = state.uatKhiPreselectedTargets && typeof state.uatKhiPreselectedTargets === "object"
+    ? Object.fromEntries(Object.entries(state.uatKhiPreselectedTargets).map(([k,v]) => [String(Number(k)||0), Number(v)||0]).filter(([k,v]) => Number(k)>0 && v>0)) : {};
   state.tranTienPending = state.tranTienPending && typeof state.tranTienPending === "object" ? state.tranTienPending : null;
   state.pendingChainSpread = state.pendingChainSpread && typeof state.pendingChainSpread === "object"
     ? {
@@ -1021,6 +1025,8 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     pendingAfterNearDeath: null,
     pendingAfterUatKhi: null,
     uatKhiPending: null,
+    uatKhiPreselectQueue: [],
+    uatKhiPreselectedTargets: {},
     tranTienPending: null,
     hoPhuTransfers: [],
     uatKhiQueue: [],
@@ -1128,6 +1134,10 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       }
     }
   }
+  initialState.uatKhiPreselectQueue = initialState.players
+    .filter((p) => heroHasSkill(p, "UAT_KHI") && lowestHpAllySeat(initialState, p.seat) > 0)
+    .map((p) => p.seat);
+  if (initialState.phase === "PLAY") startNextUatKhiPreselect(initialState);
   return initialState;
 }
 
@@ -1210,6 +1220,8 @@ function buildStateDelta(state) {
     thuyTrieuRutSelection: state.thuyTrieuRutSelection || null,
     uatKhiQueue: state.uatKhiQueue || [],
     uatKhiPending: state.uatKhiPending || null,
+    uatKhiPreselectQueue: state.uatKhiPreselectQueue || [],
+    uatKhiPreselectedTargets: state.uatKhiPreselectedTargets || {},
     tranTienPending: state.tranTienPending || null,
     drumSelection: state.drumSelection || null,
     drumReveal: state.drumReveal || null,
@@ -6077,6 +6089,51 @@ function triggerVanThang(state, killerSeat, victimSeat) {
   });
 }
 
+
+function lowestHpAllySeat(state, casterSeat) {
+  const allies = state.players.filter((p) => isLivingPlayer(p) && p.seat !== Number(casterSeat)
+    && areTeammatesInState(state, casterSeat, p.seat));
+  allies.sort((a,b) => a.hp - b.hp || (a.hand?.length||0) - (b.hand?.length||0) || a.seat - b.seat);
+  return allies[0]?.seat || 0;
+}
+function startNextUatKhiPreselect(state) {
+  state.uatKhiPreselectQueue = (state.uatKhiPreselectQueue || []).filter((seat) => {
+    const p = state.players.find((x) => x.seat === Number(seat));
+    return p && isLivingPlayer(p) && heroHasSkill(p, "UAT_KHI") && lowestHpAllySeat(state, seat) > 0
+      && !state.uatKhiPreselectedTargets?.[String(seat)];
+  });
+  const seat = Number(state.uatKhiPreselectQueue[0]) || 0;
+  if (!seat) return false;
+  const caster = state.players.find((p) => p.seat === seat);
+  state.phase = "AWAIT_UAT_KHI_PRESELECT";
+  state.waitingTargetSeat = seat;
+  state.waitingReactionType = "UAT_KHI_PRESELECT";
+  state.waitingTimer = 40;
+  state.timerStartAt = Date.now();
+  recordAction(state, { type:"UAT_KHI_PRESELECT_PROMPT", casterSeat:seat,
+    skillActivations:[{name:"Uất Khí",seat}],
+    description:`💢 Trước khi mọi người hành động, <b>${caster.generalName}</b> chọn 1 người cho [Uất Khí] (40 giây; hết giờ tự chọn đồng minh ít máu nhất).` });
+  return true;
+}
+function resolveUatKhiPreselect(state, casterSeat, targetSeat, automatic=false) {
+  const caster = state.players.find((p) => p.seat === Number(casterSeat));
+  let target = state.players.find((p) => p.seat === Number(targetSeat));
+  if (!caster || !target || !isLivingPlayer(target) || target.seat === caster.seat) {
+    const fallback = lowestHpAllySeat(state, casterSeat);
+    target = state.players.find((p) => p.seat === fallback);
+    automatic = true;
+  }
+  if (!caster || !target) return { error:"Uất Khí không có đồng minh hợp lệ để chọn" };
+  state.uatKhiPreselectedTargets = state.uatKhiPreselectedTargets || {};
+  state.uatKhiPreselectedTargets[String(caster.seat)] = target.seat;
+  state.uatKhiPreselectQueue = (state.uatKhiPreselectQueue || []).filter((seat) => Number(seat) !== caster.seat);
+  recordAction(state, { type:"UAT_KHI_PRESELECTED", casterSeat:caster.seat, targetSeat:target.seat,
+    skillActivations:[{name:"Uất Khí",seat:caster.seat}],
+    description:`💢 <b>${caster.generalName}</b> ${automatic ? "hết giờ, hệ thống tự chọn" : "chọn"} <b>${target.generalName}</b> cho [Uất Khí].` });
+  if (startNextUatKhiPreselect(state)) return { success:true, state };
+  resetWaitingState(state);
+  return { success:true, state };
+}
 function triggerUatKhiDeath(state, victimSeat, options = {}) {
   const victim = state.players.find((p) => p.seat === Number(victimSeat));
   if (!victim || !heroHasSkill(victim, "UAT_KHI")) return null;
@@ -6086,6 +6143,22 @@ function triggerUatKhiDeath(state, victimSeat, options = {}) {
     (p) => isLivingPlayer(p) && p.seat !== victim.seat
   );
   if (candidateTargets.length === 0) return null;
+  const preselectedSeat = Number(state.uatKhiPreselectedTargets?.[String(victim.seat)]) || 0;
+  if (preselectedSeat) {
+    let target = state.players.find((p) => p.seat === preselectedSeat && isLivingPlayer(p));
+    if (!target) target = state.players.find((p) => p.seat === lowestHpAllySeat(state, victim.seat));
+    if (target) {
+      healPlayerHp(state, target, 1, victim.seat);
+      triggerKhuyenNong(state, target.seat);
+      drawCards(state, target.seat, 2);
+      recordAction(state, { type:"UAT_KHI_TRIGGERED", casterSeat:victim.seat, targetSeat:target.seat,
+        skillActivations:[{name:"Uất Khí",seat:victim.seat}],
+        description:`💢 <b>${victim.generalName}</b> tử trận, [Uất Khí] kích hoạt lên <b>${target.generalName}</b> đã chọn trước: hồi 1 máu (${target.hp}/${target.maxHp}) và rút 2 lá bài!` });
+      state.uatKhiPending = { casterSeat: victim.seat, targets:[target.seat], maxTargets:1, continueChainSpread: !!options.continueChainSpread };
+      return finishUatKhiTargetSelection(state);
+    }
+    return null;
+  }
 
   state.uatKhiPending = {
     casterSeat: victim.seat,
@@ -6316,6 +6389,13 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   const respondent = state.players.find(x => x.seat === respondentSeat);
   if (!respondent) return { error: "Người chơi không hợp lệ" };
+  if (state.phase === "AWAIT_UAT_KHI_PRESELECT") {
+    const chosen = Number(targetSeat || cardId || targetCardId || payload?.targetSeat) || 0;
+    if (!accepted || !chosen) return resolveUatKhiPreselect(state, respondentSeat, lowestHpAllySeat(state, respondentSeat), true);
+    const target = state.players.find((p) => p.seat === chosen);
+    if (!target || !isLivingPlayer(target) || target.seat === respondentSeat) return { error:"Hãy chọn 1 người còn sống cho Uất Khí" };
+    return resolveUatKhiPreselect(state, respondentSeat, chosen, false);
+  }
 
   if (state.phase === "AWAIT_WATER_WEAPON") {
     const pending = state.pendingWaterSlash;
@@ -11298,6 +11378,9 @@ function handleAIReactionWithSkills(state, aiSeat) {
   const enemies = state.players.filter((p) => isLivingPlayer(p) && !areTeammatesInState(state, aiSeat, p.seat));
   const cheapest = (cards) => [...(cards || [])].sort((a, b) => aiCardKeepValue(ai, a, state) - aiCardKeepValue(ai, b, state));
 
+  if (state.phase === "AWAIT_UAT_KHI_PRESELECT" && state.waitingTargetSeat === aiSeat) {
+    return resolveUatKhiPreselect(state, aiSeat, lowestHpAllySeat(state, aiSeat), true);
+  }
   if (state.phase === "AWAIT_UAT_KHI" && state.waitingTargetSeat === aiSeat) {
     const target = [...friends].sort((a, b) => a.hand.length - b.hand.length || a.hp - b.hp)[0];
     return handleUseSkill(state, aiSeat, "Uất Khí", target?.seat || 0);
@@ -11973,7 +12056,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
   } else if (["AWAIT_AN_TICH", "AWAIT_OAI_NHUOC", "AWAIT_CHUYEN_CHE_RESPOND", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA",
     "AWAIT_DAN_CAU", "AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_THANG_MOC", "AWAIT_TRUNG_KIEN",
     "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH",
-    "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_TRAN_TIEN",
+    "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_UAT_KHI_PRESELECT", "AWAIT_TRAN_TIEN",
     "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_NGHICH_Y"].includes(state.phase)) {
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "DISCARD") {
@@ -12385,6 +12468,8 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
     thuyTrieuRutSelection: state.thuyTrieuRutSelection || null,
     uatKhiQueue: state.uatKhiQueue || [],
     uatKhiPending: state.uatKhiPending || null,
+    uatKhiPreselectQueue: state.uatKhiPreselectQueue || [],
+    uatKhiPreselectedTargets: state.uatKhiPreselectedTargets || {},
     drumSelection: state.drumSelection || null,
       drumReveal: state.drumReveal?.viewerSeat === viewerSeat ? {
         viewerSeat: state.drumReveal.viewerSeat,
