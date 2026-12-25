@@ -161,8 +161,8 @@ function normalizeCardRank(card) {
   const raw = String(card.rank ?? "").trim().toUpperCase();
   const aliases = { A: 0, J: 8, Q: 8, K: 9 };
   let numeric = Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : Number(raw);
-  if (Number.isFinite(numeric) && numeric >= 10) numeric = numeric <= 13 ? mapLegacyRank(numeric) : 9;
-  if (Number.isFinite(numeric)) return { ...card, rank: Math.max(0, Math.min(9, numeric)) };
+  if (Number.isFinite(numeric) && numeric > 10) numeric = numeric <= 13 ? mapLegacyRank(numeric) : 10;
+  if (Number.isFinite(numeric)) return { ...card, rank: Math.max(0, Math.min(10, Math.trunc(numeric))) };
   return card;
 }
 
@@ -793,7 +793,7 @@ function formatCardText(card) {
       break;
   }
 
-  const rankStr = String(Math.max(0, Math.min(9, Number(card.rank) || 0)));
+  const rankStr = String(Math.max(0, Math.min(10, Number(card.rank) || 0)));
 
   return `[${card.name} (${rankStr})]`;
 }
@@ -3483,7 +3483,7 @@ function resolveBaiCocAction(state, continuation, nullified) {
       if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
         state.pendingAfterUatKhi = { type: "RESET_WAITING" };
       }
-      if (state.phase === "AWAIT_NGHIA_TU") state.pendingAfterUatKhi = { type: "RESET_WAITING" };
+      if (["AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH"].includes(state.phase)) state.pendingAfterUatKhi = { type: "RESET_WAITING" };
       if (state.phase === "PLAY") resetWaitingState(state);
       checkGameOver(state);
       refreshLastDelta(state);
@@ -3914,7 +3914,7 @@ function startTargetCardSelection(state, card, casterSeat, targetSeat, selection
 
   const operation = selectionOptions.operation || (card.subType === CARD_SUBTYPES.SNATCH ? "STEAL" : "DESTROY");
   state.targetCardSelection = {
-    selectionId: `TARGET_CARD:${casterSeat}:${targetSeat}:${card.id}:${Date.now()}`,
+    selectionId: `TARGET_CARD:${casterSeat}:${targetSeat}:${card.id}:${state.version}:${Math.max(1, Number(selectionOptions.remainingCount) || 1)}`,
     chooserSeat: casterSeat,
     targetSeat,
     operation,
@@ -4277,6 +4277,7 @@ function startAnDanSelection(state, player) {
   const options = buildAnDanOptions(state);
   if (options.length === 0) return continueTurnStart(state);
   state.targetCardSelection = {
+    selectionId: `AN_DAN:${player.seat}:${state.version}`,
     chooserSeat: player.seat,
     targetSeat: player.seat,
     operation: "MOVE",
@@ -4315,7 +4316,7 @@ function startXungVuongDiscardPrompt(state) {
     state.xungVuongDiscardQueue.shift();
     return startXungVuongDiscardPrompt(state);
   }
-  state.targetCardSelection = { chooserSeat: pending.targetSeat, ownerSeat: pending.ownerSeat, targetSeat: pending.targetSeat, operation: "DESTROY", effectType: "XUNG_VUONG_DISCARD", options };
+  state.targetCardSelection = { selectionId: `XUNG_VUONG:${pending.targetSeat}:${state.version}`, chooserSeat: pending.targetSeat, ownerSeat: pending.ownerSeat, targetSeat: pending.targetSeat, operation: "DESTROY", effectType: "XUNG_VUONG_DISCARD", options };
   state.phase = "AWAIT_TARGET_CARD";
   state.waitingTargetSeat = pending.targetSeat;
   state.waitingReactionType = "TARGET_CARD";
@@ -4350,6 +4351,7 @@ function startDanCauStealPrompt(state) {
     return { success: true, state };
   }
   state.targetCardSelection = {
+    selectionId: `DAN_CAU:${owner.seat}:${target.seat}:${state.version}:${pending.remaining}`,
     chooserSeat: owner.seat,
     ownerSeat: owner.seat,
     targetSeat: target.seat,
@@ -4565,7 +4567,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     return { success: true, state };
   }
 
-  if (token === "CO_LAU_DRAW" || (selection.effectType === "CO_LAU" && token === "DRAW")) {
+  if (selection.effectType === "CO_LAU" && (token === "CO_LAU_DRAW" || token === "DRAW")) {
     drawCards(state, chooserSeat, 1);
     const caster = state.players.find((p) => p.seat === chooserSeat);
     recordAction(state, {
@@ -4806,7 +4808,7 @@ function cardSummary(card) {
 }
 
 // Network snapshots may contain legacy card objects from persisted rooms. Keep
-// every nested client-visible rank on the current 0..9 scale, including judge
+// every nested client-visible rank on the current 0..10 scale, including judge
 // cards and fields carried by older action payloads.
 function normalizeClientRanks(value) {
   if (Array.isArray(value)) {
@@ -4986,7 +4988,7 @@ function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
       state.pendingAfterNearDeath = { type: "KHO_NHUC_KE", casterSeat };
       return { success: true, state };
     }
-    if (["AWAIT_UAT_KHI", "AWAIT_NGHIA_TU"].includes(state.phase)) {
+    if (["AWAIT_UAT_KHI", "AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH"].includes(state.phase)) {
       state.pendingAfterUatKhi = { type: "KHO_NHUC_KE", casterSeat };
       return { success: true, state };
     }
@@ -5444,6 +5446,7 @@ function triggerCoLau(state, casterSeat, targetSeat) {
     card: eq
   }));
   state.targetCardSelection = {
+    selectionId: `CO_LAU:${caster.seat}:${target.seat}:${state.version}`,
     chooserSeat: caster.seat,
     targetSeat: target.seat,
     operation: "DESTROY",
@@ -5643,6 +5646,14 @@ function resolveNearDeathResume(state) {
         if (pending.type === "NGHIA_TU_RESUME") {
           return resumeNghiaTuDamage(state, pending.pending, 1);
         }
+        if (pending.type === "DOAN_MENH_RESUME") {
+          if (state.phase === "PLAY") {
+            const resumed = resumeAfterUatKhi(state);
+            if (!resumed) resetWaitingState(state);
+          }
+          refreshLastDelta(state);
+          return { success: true, state };
+        }
         if (pending.type === "BAO_NO_RESUME") {
           const resumePlayer = state.players.find((player) => player.seat === pending.casterSeat);
           if (state.status !== "FINISHED" && resumePlayer && isLivingPlayer(resumePlayer)) {
@@ -5722,7 +5733,7 @@ function continueChainSpread(state) {
       return { success: true, state };
     }
     if (state.phase !== "PLAY") {
-      if (state.phase === "AWAIT_NGHIA_TU") state.pendingAfterUatKhi = { type: "CHAIN" };
+      if (["AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH"].includes(state.phase)) state.pendingAfterUatKhi = { type: "CHAIN" };
       return { success: true, state };
     }
   }
@@ -6027,6 +6038,52 @@ function finishUatKhiTargetSelection(state) {
   }
 
   return resolveNearDeathResume(state);
+}
+
+function resolveDoanMenhDamage(state, pending, accepted) {
+  const target = state.players.find((player) => player.seat === pending?.targetSeat);
+  const thiSach = state.players.find((player) => player.seat === pending?.helperSeat);
+  let result = { finalDamage: 0, enteredNearDeath: false };
+  if (accepted && thiSach && isLivingPlayer(thiSach)) {
+    recordAction(state, {
+      type: "DOAN_MENH_TRIGGERED",
+      casterSeat: thiSach.seat,
+      targetSeat: pending.targetSeat,
+      damage: pending.damage,
+      skillActivations: [{ name: "Đoản Mệnh", seat: thiSach.seat }],
+      description: `🛡️ ${thiSach.generalName} kích hoạt [Đoản Mệnh], nhận thay toàn bộ ${pending.damage} sát thương cho ${target?.generalName || "đồng đội"}!`
+    });
+    result = applyDamageToPlayer(state, thiSach.seat, pending.damage, "Đoản Mệnh", pending.damageElement, pending.isDirectSlashDamage, {
+      ...pending.options,
+      skipDoanMenh: true,
+      skipDamageBonuses: true
+    });
+  } else {
+    if (thiSach) {
+      recordAction(state, {
+        type: "DOAN_MENH_DECLINED",
+        casterSeat: thiSach.seat,
+        targetSeat: pending.targetSeat,
+        skillActivations: [{ name: "Đoản Mệnh", seat: thiSach.seat }],
+        description: `🛡️ ${thiSach.generalName} không kích hoạt [Đoản Mệnh] cho ${target?.generalName || "mục tiêu"}.`
+      });
+    }
+    result = applyDamageToPlayer(state, pending.targetSeat, pending.damage, pending.sourceDescription, pending.damageElement, pending.isDirectSlashDamage, {
+      ...pending.options,
+      skipDoanMenh: true,
+      skipDamageBonuses: true,
+      ignoreArmor: true
+    });
+  }
+  if (["AWAIT_NEAR_DEATH", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_TRUNG_KIEN"].includes(state.phase)) {
+    if (!state.pendingAfterNearDeath) state.pendingAfterNearDeath = { type: "DOAN_MENH_RESUME", pending };
+    return { success: true, state, damageResult: result };
+  }
+  if (state.phase === "PLAY") {
+    const resumed = resumeAfterUatKhi(state);
+    if (!resumed) resetWaitingState(state);
+  }
+  return { success: true, state, damageResult: result };
 }
 
 function resumeNghiaTuDamage(state, pending, preventedDamage = 0) {
@@ -6551,6 +6608,15 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     });
     state.danCauStealPending = { ownerSeat: owner?.seat || 0, targetSeat: respondentSeat, remaining: 2, stolen: [] };
     return startDanCauStealPrompt(state);
+  }
+
+  if (state.phase === "AWAIT_DOAN_MENH") {
+    const pending = state.pendingDoanMenh;
+    if (!pending || pending.helperSeat !== respondentSeat || !heroHasSkill(respondent, "DOAN_MENH")) {
+      return { error: "Đoản Mệnh không còn hiệu lực" };
+    }
+    state.pendingDoanMenh = null;
+    return resolveDoanMenhDamage(state, pending, Boolean(accepted));
   }
 
   if (state.phase === "AWAIT_NGHIA_TU") {
@@ -7610,6 +7676,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         card
       }));
       state.targetCardSelection = {
+        selectionId: `COT_KINH:${respondent.seat}:${chosenTarget.seat}:${state.version}`,
         chooserSeat: chosenTarget.seat,
         ownerSeat: respondent.seat,
         targetSeat: chosenTarget.seat,
@@ -8074,7 +8141,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         refreshLastDelta(state);
         return { success: true, state };
       }
-      if (state.phase === "AWAIT_NGHIA_TU") state.pendingAfterUatKhi = { type: "RESET_WAITING" };
+      if (["AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH"].includes(state.phase)) state.pendingAfterUatKhi = { type: "RESET_WAITING" };
       if (state.phase !== "PLAY") return { success: true, state };
     }
     resetWaitingState(state);
@@ -9254,10 +9321,10 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     });
   }
 
-  if (isDirectSlashDamage && (options?.phaCuongDichBonus || state.activeCard?.phaCuongDichBonus)) {
+  if (isDirectSlashDamage && !options.skipDamageBonuses && (options?.phaCuongDichBonus || state.activeCard?.phaCuongDichBonus)) {
     finalDamage += 1;
   }
-  if (isDirectSlashDamage && attacker && heroHasSkill(attacker, "DAN_PHU") && attacker.usedDismantleThisTurn) {
+  if (isDirectSlashDamage && !options.skipDamageBonuses && attacker && heroHasSkill(attacker, "DAN_PHU") && attacker.usedDismantleThisTurn) {
     finalDamage += 1;
   }
   if (armorIndex >= 0 && rawDamage > 0 && !attackerHasThuanThien && !options.ignoreArmor) {
@@ -9275,6 +9342,47 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
         discardCard(state, expiredArmor);
         armorExpired = true;
       }
+    }
+  }
+
+  // Đoản Mệnh (Thi Sách): trước khi sát thương có hiệu lực, Thi Sách có thể nhận thay toàn bộ.
+  if (finalDamage > 0 && !options.skipDoanMenh) {
+    const thiSach = state.players.find((player) => player.seat !== targetSeat
+      && isLivingPlayer(player) && heroHasSkill(player, "DOAN_MENH"));
+    if (thiSach) {
+      const pending = {
+        targetSeat,
+        attackerSeat,
+        damage: finalDamage,
+        sourceDescription,
+        damageElement,
+        isDirectSlashDamage,
+        options: { ...options, attackerSeat, skipDoanMenh: true, skipDamageBonuses: true },
+        helperSeat: thiSach.seat,
+        armorEffect,
+        armorChargesRemaining,
+        armorExpired
+      };
+      if (thiSach.isAI || thiSach.isAiTakeover || thiSach.isDisconnected) {
+        const targetIsAlly = areTeammatesInState(state, thiSach.seat, targetSeat);
+        const aiAccepts = targetIsAlly && (target.hp <= finalDamage || thiSach.hp > finalDamage);
+        return resolveDoanMenhDamage(state, pending, aiAccepts);
+      }
+      state.pendingDoanMenh = pending;
+      state.phase = "AWAIT_DOAN_MENH";
+      state.waitingTargetSeat = thiSach.seat;
+      state.waitingReactionType = "DOAN_MENH";
+      state.waitingTimer = 40;
+      state.timerStartAt = Date.now();
+      recordAction(state, {
+        type: "DOAN_MENH_PROMPT",
+        casterSeat: thiSach.seat,
+        targetSeat,
+        damage: finalDamage,
+        skillActivations: [{ name: "Đoản Mệnh", seat: thiSach.seat }],
+        description: `🛡️ ${thiSach.generalName} có thể kích hoạt [Đoản Mệnh], nhận thay toàn bộ ${finalDamage} sát thương cho ${target.generalName}.`
+      });
+      return { finalDamage: 0, enteredNearDeath: false, pendingDoanMenh: true, armorEffect, armorChargesRemaining, armorExpired };
     }
   }
 
@@ -11138,6 +11246,16 @@ function handleAIReactionWithSkills(state, aiSeat) {
     return target ? handleRespondAction(state, aiSeat, true, String(target.seat)) : handleRespondAction(state, aiSeat, false, null);
   }
 
+  if (state.phase === "AWAIT_DOAN_MENH" && state.waitingTargetSeat === aiSeat) {
+    const pending = state.pendingDoanMenh;
+    const targetSeat = Number(pending?.targetSeat) || 0;
+    const target = state.players.find((p) => p.seat === targetSeat);
+    const damage = Number(pending?.damage) || 0;
+    const accepts = areTeammatesInState(state, aiSeat, targetSeat)
+      && ((target?.hp || 0) <= damage || ai.hp > damage);
+    return handleRespondAction(state, aiSeat, accepts, null);
+  }
+
   if (state.phase === "AWAIT_NGHIA_TU" && state.waitingTargetSeat === aiSeat) {
     const targetSeat = Number(state.pendingNghiaTu?.targetSeat) || 0;
     const costs = cheapest(ai.hand).slice(0, 1);
@@ -11657,7 +11775,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     return handleRespondAction(state, waitingSeat, true, null);
   } else if (["AWAIT_AN_TICH", "AWAIT_OAI_NHUOC", "AWAIT_CHUYEN_CHE_RESPOND", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA",
     "AWAIT_DAN_CAU", "AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_THANG_MOC", "AWAIT_TRUNG_KIEN",
-    "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU",
+    "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH",
     "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_TRAN_TIEN",
     "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_NGHICH_Y"].includes(state.phase)) {
     return handleRespondAction(state, waitingSeat, false, null);
@@ -12017,6 +12135,12 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
     waitingTimer: (state.waitingTargetSeat > 0) ? remaining : 0,
     nghiaTuTargetSeat: state.phase === "AWAIT_NGHIA_TU"
       ? Number(state.pendingNghiaTu?.targetSeat) || 0
+      : 0,
+    doanMenhTargetSeat: state.phase === "AWAIT_DOAN_MENH"
+      ? Number(state.pendingDoanMenh?.targetSeat) || 0
+      : 0,
+    doanMenhDamage: state.phase === "AWAIT_DOAN_MENH"
+      ? Number(state.pendingDoanMenh?.damage) || 0
       : 0,
     hanLamRevealedCard: state.phase === "AWAIT_HAN_LAM" && viewerSeat === state.waitingTargetSeat
       ? cardSummary(state._deck?.[state._deck.length - 1])
@@ -13481,6 +13605,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
 
       state.phase = "AWAIT_TARGET_CARD";
       state.targetCardSelection = {
+        selectionId: `TRIEU_DANG:${seat}:${target.seat}:${state.version}`,
         chooserSeat: seat,
         targetSeat: target.seat,
         operation: "DESTROY",
