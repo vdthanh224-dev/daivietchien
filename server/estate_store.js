@@ -10,9 +10,10 @@ const parse = value => {
 const integer = value => Number.isSafeInteger(value) ? value : 0;
 const vacant = () => ({ level: 0 });
 const BUILD_SECONDS = [2, 60, 300, 900, 1800, 3600, 7200, 14400, 28800, 43200, 64800, 86400, 172800, 259200, 432000];
-// Xưởng Gỗ sản xuất Gỗ Lim Bạch Đằng: (3 + cấp) gỗ/ngày ở Chính trị 75,
-// nhân theo Chính trị như sản lượng lúa. Cấp 1 khoảng 4 gỗ/ngày, cấp 15 khoảng 18.
-export const woodPerDay = level => level > 0 ? 3 + level : 0;
+// Xưởng Gỗ sản xuất Mộc Liệu cùng thang một ruộng lúa:
+// (25 + 3*(cấp-1)) Mộc Liệu/giờ ở Chính trị 75, nhân theo Chính trị.
+// Cấp 1: 600/ngày, cấp 5: 888/ngày, cấp 15: 1.608/ngày.
+export const woodPerDay = level => level > 0 ? (25 + 3 * (level - 1)) * 24 : 0;
 export function accrueEstateWood(estate, now, politics = 75) {
   const shop = estate.woodshop;
   if (!shop) return { changed: false, produced: 0 };

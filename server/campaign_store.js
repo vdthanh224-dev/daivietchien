@@ -17,7 +17,9 @@ const freshWorld = () => ({ resetVersion: CAMPAIGN_RESET_VERSION, owners: { "Hà
 // Cấp tỉnh thành: xây bằng Mộc Liệu (gỗ Xưởng Gỗ), không tốn thời gian.
 // Mỗi lần xây +20 tiến độ, đủ 100 lên 1 cấp; giá mỗi lần xây tăng theo cấp tỉnh.
 export const PROVINCE_BUILD_PROGRESS = 20;
-export const provinceBuildCost = level => 4 + 2 * level;
+// Giá một lần xây (+20 tiến độ): cấp tỉnh 1 tốn 600 Mộc Liệu (một ngày
+// Xưởng Gỗ Lv.1), tăng 200 mỗi cấp. Lên cấp 5 tổng 18.000, cấp 8 tổng 42.000.
+export const provinceBuildCost = level => 400 + 200 * level;
 export function provinceLevelOf(world, name) {
   const saved = world?.provinceLevels?.[name];
   const level = Number.isSafeInteger(saved?.level) && saved.level >= 1 ? saved.level : 1;

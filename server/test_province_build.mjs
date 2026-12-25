@@ -9,7 +9,8 @@ assert.equal(rollSoldierKind(1,()=>0.1),"elite");
 assert.equal(rollSoldierKind(5,()=>0.1),"pho");
 assert.equal(rollSoldierKind(8,()=>0.05),"dai");
 assert.equal(rollSoldierKind(8,()=>0.2),"pho");
-assert.equal(provinceBuildCost(1),6);
+assert.equal(provinceBuildCost(1),600);
+assert.equal(provinceBuildCost(8),2000);
 
 // Skill Phó Tướng / Đại Tướng trong trận chiến dịch
 function campaignBattle(defenderHero,hp){
@@ -49,12 +50,12 @@ const run=input=>campaignAction(db,user("a"),input,now,()=>0.99);
 const pid=await playerId("a"),person=()=>rows.get("guilds/"+pid);
 await run({action:"campaign_join",side:"trinh"});
 await assert.rejects(run({action:"campaign_build_province",province:"Hà Nội"}),/Mộc Liệu/);
-person().timber=1000;
+person().timber=100000;
 let reply;
 for(let i=0;i<5;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội"});
 assert.equal(reply.provinces["Hà Nội"].level,2);
 assert.equal(reply.provinces["Hà Nội"].progress,0);
-assert.equal(person().timber,1000-5*provinceBuildCost(1));
+assert.equal(person().timber,100000-5*provinceBuildCost(1));
 for(let i=0;i<15;i++) reply=await run({action:"campaign_build_province",province:"Hà Nội"});
 assert.equal(reply.provinces["Hà Nội"].level,5);
 const kinds=rows.get("guilds/campaign_world").garrisons["Hà Nội"].soldiers.map(s=>s.kind);
