@@ -2249,6 +2249,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   options = { ...options, inheritedActiveCard:{ ...options.inheritedActiveCard, waterWeaponResolved:slashCard.waterWeaponResolved === true, waterWeaponConvert:slashCard.waterWeaponConvert === true } };
 
   const isSlashResumingAfterPreTrigger = options.skipSlashInit === true;
+  let phuTranDiscardPending = false;
   if (!isSlashResumingAfterPreTrigger) {
     if (options.discardSlash !== false) discardCard(state, slashCard);
     if (countsTowardTurnSlashLimit) state.slashesUsedThisTurn++;
@@ -2284,8 +2285,11 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
         cardId: slashCard.id,
         cardName: slashCard.name,
         skillActivations: [{ name: "Phù Trấn", seat: casterSeat }],
-        description: `🏹 ${caster.generalName} kích hoạt [Phù Trấn], rút 3 lá vì dùng Trảm khi không đeo vũ khí.`
+        description: `🏹 ${caster.generalName} kích hoạt [Phù Trấn], rút 3 lá vì dùng Trảm khi không đeo vũ khí, sau đó bỏ 1 lá bài trên tay.`
       });
+      // Chỉ mở lựa chọn bỏ khi còn bài trên tay; chồng bài cạn và tay rỗng
+      // thì không có lá nào để bỏ, Trảm tiếp tục để trận không treo.
+      phuTranDiscardPending = (caster.hand || []).length > 0;
     }
 
     if (heroHasSkill(caster, "NAM_TAN") && options.discardSlash !== false && !slashCard._namTanEvaluated) {
@@ -2321,6 +2325,49 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     caster.isWineBuffActive = false;
     caster.wineBonusDamage = 0;
     if (isCurrentTurnActor) state.isWineBuffActive = false;
+  }
+
+  if (phuTranDiscardPending) {
+    state.pendingPhuTranDiscard = {
+      slashCard: { ...slashCard },
+      casterSeat,
+      targetSeat,
+      options: {
+        ...options,
+        skipSlashInit: true,
+        precomputedWineBuff: isWine,
+        precomputedWineBonus: wineBonus
+      }
+    };
+    state.phase = "AWAIT_PHU_TRAN_DISCARD";
+    state.waitingTargetSeat = casterSeat;
+    state.waitingReactionType = "DISCARD";
+    state.waitingTimer = 40;
+    state.timerStartAt = Date.now();
+    state.activeCard = {
+      ...(options.inheritedActiveCard || {}),
+      cardId: slashCard.id,
+      cardName: slashCard.name,
+      name: slashCard.name,
+      subType: slashCard.subType,
+      category: slashCard.category,
+      suit: slashCard.suit,
+      rank: slashCard.rank,
+      casterSeat,
+      targetSeat,
+      damage,
+      phuTranDiscard: true
+    };
+    recordAction(state, {
+      type: "PHU_TRAN_DISCARD_PROMPT",
+      casterSeat,
+      targetSeat,
+      cardId: slashCard.id,
+      cardName: slashCard.name,
+      skillActivations: [{ name: "Phù Trấn", seat: casterSeat }],
+      description: `🏹 ${caster.generalName} chọn 1 lá bài trên tay để bỏ theo [Phù Trấn] trước khi Trảm tiếp tục.`
+    });
+    return { success: true, state };
   }
 
   if (!options.skipUuThiep && heroHasSkill(caster, "UU_THIEP") && caster.seat !== target.seat) {
@@ -6353,6 +6400,12 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     return handleDiscardCards(state, respondentSeat, [chosenId]);
   }
 
+  if (state.phase === "AWAIT_PHU_TRAN_DISCARD") {
+    const chosenId = cardId || (Array.isArray(cardIds) ? cardIds[0] : (Array.isArray(payload?.cardIds) ? payload.cardIds[0] : null));
+    if (!chosenId) return { error: "Phù Trấn yêu cầu bỏ đúng 1 lá bài" };
+    return handleDiscardCards(state, respondentSeat, [chosenId]);
+  }
+
   if (state.phase === "AWAIT_CHUYEN_CHE_RESPOND") {
     if (state.waitingTargetSeat !== respondentSeat) return { error: "Không phải lượt phản hồi Chuyên Chế của bạn" };
     if (accepted) {
@@ -9928,6 +9981,33 @@ export function handleDiscardCards(state, seat, cardIds) {
 
 function handleDiscardCardsWithSkills(state, seat, cardIds) {
   seat = Number(seat);
+  if (state.phase === "AWAIT_PHU_TRAN_DISCARD") {
+    if (state.waitingTargetSeat !== seat) return { error: "Không phải lượt bỏ bài của bạn" };
+    const p = state.players.find(x => x.seat === seat);
+    if (!p) return { error: "Người chơi không hợp lệ" };
+    const pending = state.pendingPhuTranDiscard;
+    if (!pending || pending.casterSeat !== seat) return { error: "Phù Trấn không còn hiệu lực" };
+    const requestedIds = Array.isArray(cardIds) ? [...new Set(cardIds.filter(Boolean))] : [];
+    if (requestedIds.length !== 1) return { error: "Phù Trấn yêu cầu bỏ đúng 1 lá bài" };
+    const idx = p.hand.findIndex(c => c.id === requestedIds[0] || c.name === requestedIds[0]);
+    if (idx < 0) return { error: "Không tìm thấy lá bài cần bỏ" };
+    const discarded = p.hand.splice(idx, 1)[0];
+    discardCard(state, discarded);
+    recordAction(state, {
+      type: "PHU_TRAN_DISCARD",
+      casterSeat: seat,
+      targetSeat: pending.targetSeat,
+      cardId: discarded.id,
+      cardName: discarded.name,
+      skillActivations: [{ name: "Phù Trấn", seat }],
+      card: cardSummary(discarded),
+      cards: [cardSummary(discarded)],
+      description: `🏹 <b>${p.generalName}</b> hoàn thành [Phù Trấn], đã bỏ ${formatCardText(discarded)}.`
+    });
+    state.pendingPhuTranDiscard = null;
+    resetWaitingState(state);
+    return startSlashResolution(state, pending.slashCard, pending.casterSeat, pending.targetSeat, pending.options);
+  }
   if (state.phase === "AWAIT_THU_PHAP_DISCARD") {
     if (state.waitingTargetSeat !== seat) return { error: "Không phải lượt bỏ bài của bạn" };
     const p = state.players.find(x => x.seat === seat);
@@ -11202,6 +11282,16 @@ function handleAIReactionWithSkills(state, aiSeat) {
       : handleEndTurn(state, aiSeat);
   }
 
+  if (state.phase === "AWAIT_PHU_TRAN_DISCARD" && state.waitingTargetSeat === aiSeat) {
+    if (!ai.isAI && !ai.isAiTakeover && !ai.isDisconnected) {
+      return { error: "Chờ người chơi tự bỏ bài theo Phù Trấn" };
+    }
+    const card = cheapest(ai.hand)[0];
+    return card
+      ? handleDiscardCards(state, aiSeat, [card.id])
+      : { error: "Không còn lá để bỏ theo Phù Trấn" };
+  }
+
   if (state.phase === "AWAIT_KHUYEN_NONG" && state.waitingTargetSeat === aiSeat) {
     return handleRespondAction(state, aiSeat, true, null);
   }
@@ -11770,6 +11860,10 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
   } else if (state.phase === "AWAIT_THU_PHAP_DISCARD") {
     const card = waitingPlayer?.hand?.[0];
     return card ? handleDiscardCards(state, waitingSeat, [card.id]) : { error: "Không còn lá để bỏ theo Thủ Pháp" };
+  } else if (state.phase === "AWAIT_PHU_TRAN_DISCARD") {
+    const card = [...(waitingPlayer?.hand || [])]
+      .sort((a, b) => aiCardKeepValue(waitingPlayer, a, state) - aiCardKeepValue(waitingPlayer, b, state))[0];
+    return card ? handleDiscardCards(state, waitingSeat, [card.id]) : { error: "Không còn lá để bỏ theo Phù Trấn" };
   } else if (state.phase === "AWAIT_KHUYEN_NONG") {
     return handleAIReaction(state, waitingSeat);
   } else if (state.phase === "AWAIT_PHONG_DUYEN") {
