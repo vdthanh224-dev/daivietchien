@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { CARD_CATEGORIES, CARD_SUBTYPES } from "./functions/game-engine/src/deck.js";
-import { handlePlayCard, handleRespondAction, handleEndTurn, initGame } from "./functions/game-engine/src/gameEngine.js";
+import { handlePlayCard, handleRespondAction, handleEndTurn, handleUseSkill, initGame } from "./functions/game-engine/src/gameEngine.js";
 import { SKILLS } from "./functions/game-engine/src/heroes.js";
 
 console.log("=== Cân bằng Thánh Thiên (Dũng Nữ) + Bà Triệu (Oai Nhược) ===");
@@ -41,7 +41,7 @@ console.log("✅ Dũng Nữ: luôn cần 2 Đỡ bất kể máu");
   assert.equal(handlePlayCard(st, 1, "s1", 2).success, true);
   assert.equal(st.phase, "AWAIT_OAI_NHUOC", "Trảm thường đầu tiên phải kích Oai Nhược");
   assert.equal(handleRespondAction(st, 2, false, null).success, true);
-  assert.equal(st.players[1].hp, 3, "Hết bài: chịu 1 sát thương, không treo");
+  assert.equal(st.players[1].hp, 2, "Hết bài: chịu 2 sát thương (Chiến Tượng luôn +1), không treo");
   // Trảm thứ hai trong lượt (dù Hỏa) không kích nữa
   st.phase = "PLAY"; st.turnSeat = 1; st.slashesUsedThisTurn = 0;
   assert.equal(handlePlayCard(st, 1, "s2", 2).success, true);
@@ -80,7 +80,53 @@ console.log("✅ Dũng Nữ: luôn cần 2 Đỡ bất kể máu");
   assert.equal(handlePlayCard(st, 1, "s3", 2).success, true);
   assert.equal(st.phase, "AWAIT_OAI_NHUOC", "Lượt mới Trảm đầu tiên kích lại");
   assert.equal(handleRespondAction(st, 2, false, null).success, true);
-  assert.equal(st.players[1].hp, hpBefore - 1);
+  assert.equal(st.players[1].hp, hpBefore - 2); // Chiến Tượng luôn +1
   console.log("✅ Oai Nhược: bỏ 1 + Đỡ hóa giải; qua lượt mới kích lại");
 }
 console.log("Thánh Thiên + Bà Triệu cân bằng OK");
+
+// Khởi Binh: tối đa 1 lần trong lượt của mỗi người chơi
+{
+  const st = initGame("khoi-binh-limit", [
+    { seat: 1, heroId: "HERO_1", isAI: false },
+    { seat: 2, heroId: "HERO_2", isAI: true },
+    { seat: 3, heroId: "HERO_8", isAI: false },
+    { seat: 4, heroId: "HERO_4", isAI: true },
+  ]);
+  st.phase = "PLAY"; st.turnSeat = 1; st.slashesUsedThisTurn = 0;
+  for (const p of st.players) { p.equipments = []; p.judgements = []; p.hp = 4; }
+  st.players[0].hand = [card("kb1", CARD_SUBTYPES.ATTACK_NORMAL), card("kb2", CARD_SUBTYPES.ATTACK_NORMAL)];
+  st.players[1].hand = [];
+  assert.equal(handlePlayCard(st, 1, "kb1", 2).success, true);
+  assert.equal(handleRespondAction(st, 2, false, null).success, true); // chịu sát thương
+  assert.equal(st.phase, "AWAIT_KHOI_BINH", "Khởi Binh prompt lần 1");
+  assert.equal(handleRespondAction(st, 3, true, null).success, true);
+  assert.equal(st.players[2].khoiBinhUsedThisTurn, true);
+  // Sát thương Trảm lần 2 trong CÙNG lượt ghế 1: không prompt nữa
+  st.phase = "PLAY"; st.turnSeat = 1; st.slashesUsedThisTurn = 0;
+  st.players[1].hand = [];
+  assert.equal(handlePlayCard(st, 1, "kb2", 2).success, true);
+  assert.equal(handleRespondAction(st, 2, false, null).success, true);
+  assert.notEqual(st.phase, "AWAIT_KHOI_BINH", "Cùng lượt không kích Khởi Binh lần 2");
+  // Sang lượt người chơi khác: kích lại được
+  st.phase = "PLAY"; st.turnSeat = 1;
+  assert.equal(handleEndTurn(st, 1).success, true);
+  assert.equal(st.players[2].khoiBinhUsedThisTurn, false, "Sang lượt mới cờ reset");
+  console.log("✅ Khởi Binh: tối đa 1 lần/lượt mỗi người chơi, lượt sau kích lại");
+}
+
+// Tiên Phong Hạn Định Kỹ: rút 4, Trảm không giới hạn, 1 lần/trận
+{
+  const st = stateWith("HERO_7");
+  st.players[0].hand = [card("tp1", CARD_SUBTYPES.ATTACK_NORMAL), card("tp2", CARD_SUBTYPES.ATTACK_NORMAL)];
+  st.players[1].hand = []; st.players[1].hp = 10;
+  const before = st.players[0].hand.length;
+  assert.equal(handleUseSkill(st, 1, "Tiên Phong", 0).success, true);
+  assert.equal(st.players[0].hand.length, before + 4, "Tiên Phong rút thêm 4");
+  assert.equal(handleUseSkill(st, 1, "Tiên Phong", 0).error !== undefined, true, "Kích lần 2 bị từ chối");
+  assert.equal(handlePlayCard(st, 1, "tp1", 2).success, true);
+  assert.equal(handleRespondAction(st, 2, false, null).success, true);
+  st.phase = "PLAY"; st.turnSeat = 1;
+  assert.equal(handlePlayCard(st, 1, "tp2", 2).success, true, "Trảm thứ hai cùng lượt không bị giới hạn");
+  console.log("✅ Tiên Phong Hạn Định: rút 4, Trảm không giới hạn, 1 lần/trận");
+}

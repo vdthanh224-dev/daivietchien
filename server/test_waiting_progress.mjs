@@ -199,7 +199,7 @@ test("fallback declines Oai Nhược and resolves slash damage", () => {
   const target = state.players[1];
   assert.equal(executeFallbackReactionForSeat(state, 2, target).success, true);
   assert.notEqual(state.phase, "AWAIT_OAI_NHUOC");
-  assert.equal(target.hp, 3);
+  assert.equal(target.hp, 2); // Chiến Tượng luôn +1 sát thương Trảm
 });
 
 test("fallback resolves Chuyên Chế with no slash", () => {

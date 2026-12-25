@@ -49,8 +49,7 @@ function card(id, name, subType, suit = "Heart", category = CARD_CATEGORIES.BASI
 }
 
 // 3. Test Trảm damage:
-// - Without real horse on equipment slot: Trảm deals base 1 damage
-// - With real horse on equipment slot: Trảm deals 1 + 1 = 2 damage (Chiến Tượng bonus)
+// - Chiến Tượng LUÔN +1 sát thương Trảm: không ngựa 2, có ngựa vẫn 2 (không cộng dồn)
 {
   const state = initGame("chien-tuong-damage", [
     { seat: 1, heroId: "HERO_9" }, // Triệu Thị Trinh is seat 1
@@ -62,15 +61,15 @@ function card(id, name, subType, suit = "Heart", category = CARD_CATEGORIES.BASI
   // Case 3a: No real horse equipped
   state.players[0].hand = [card("slash-normal", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL)];
   state.players[1].hand = [];
-  state.players[1].hp = 4;
+  state.players[1].hp = 6;
 
   assert.equal(handlePlayCard(state, 1, "slash-normal", 2).success, true);
   // Oai Nhược: Trảm đầu tiên mỗi lượt; target chọn chịu sát thương
   assert.equal(state.phase, "AWAIT_OAI_NHUOC");
   assert.equal(handleRespondAction(state, 2, false, null).success, true);
   if (state.phase === "AWAIT_DOAN_MENH") assert.equal(handleRespondAction(state, state.waitingTargetSeat, false, null).success, true);
-  // Damage dealt should be 1 (target HP goes from 4 to 3)
-  assert.equal(state.players[1].hp, 3);
+  // Damage dealt should be 2 even without horse (HP 6 -> 4)
+  assert.equal(state.players[1].hp, 4);
 
   // Case 3b: With real horse equipped on horse slot (e.g. Ngựa Trắng or Voi Chiến)
   const nguaTrang = card("ngua_trang", "Ngựa Trắng Thuần Nông", CARD_SUBTYPES.OFFENSIVE_HORSE, "Diamond", CARD_CATEGORIES.EQUIPMENT, -1);
@@ -83,8 +82,8 @@ function card(id, name, subType, suit = "Heart", category = CARD_CATEGORIES.BASI
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(handleRespondAction(state, 2, false, null).success, true);
   if (state.phase === "AWAIT_DOAN_MENH") assert.equal(handleRespondAction(state, state.waitingTargetSeat, false, null).success, true);
-  // Damage dealt should be 2 (Chiến Tượng bonus: +1, target HP goes from 3 to 1)
-  assert.equal(state.players[1].hp, 1);
+  // Damage dealt still 2 with horse, no stacking (HP 4 -> 2)
+  assert.equal(state.players[1].hp, 2);
 }
 
 // 4. Test that default horse cannot be destroyed or targeted by Dismantle (Tẩu Vi Thượng Sách)

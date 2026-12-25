@@ -541,6 +541,8 @@ export function hydrateGameState(rawState, roomId = "") {
       level2HandLimitBonus: Math.max(0, Number(rawPlayer.level2HandLimitBonus) || 0),
       usedSlashInOwnTurn: Boolean(rawPlayer.usedSlashInOwnTurn),
       oaiNhuocUsedThisTurn: Boolean(rawPlayer.oaiNhuocUsedThisTurn),
+      khoiBinhUsedThisTurn: Boolean(rawPlayer.khoiBinhUsedThisTurn),
+      tienPhongUsed: Boolean(rawPlayer.tienPhongUsed),
       hoiHoShieldActive: Boolean(rawPlayer.hoiHoShieldActive),
       sucSoiTurnsRemaining: Math.max(0, Number(rawPlayer.sucSoiTurnsRemaining) || 0),
       namQuocSonHaRangeBuff: Math.max(0, Number(rawPlayer.namQuocSonHaRangeBuff) || 0),
@@ -893,6 +895,8 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       level2HandLimitBonus: 0,
       usedSlashInOwnTurn: false,
       oaiNhuocUsedThisTurn: false,
+      khoiBinhUsedThisTurn: false,
+      tienPhongUsed: false,
       hoiHoShieldActive: false,
       sucSoiTurnsRemaining: 0,
       namQuocSonHaRangeBuff: 0,
@@ -916,6 +920,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
         Object.assign(player, structuredClone(carry), identity, { isAlive: true, isDisconnected: false, isAiTakeover: false });
         player.usedSlashInOwnTurn = false;
         player.oaiNhuocUsedThisTurn = false;
+        player.khoiBinhUsedThisTurn = false;
         player.wineUsedThisTurn = false;
         player.isWineBuffActive = false;
         player.usedSkills = player.hichNghiaRevived ? { HichNghiaLost: true } : {};
@@ -1225,7 +1230,8 @@ function buildStateDelta(state) {
       usedSkillsKeys: p.usedSkills ? Object.keys(p.usedSkills) : [],
       usedSkillsValues: p.usedSkills ? Object.values(p.usedSkills) : [],
       daiVietColor: p.daiVietColor || "",
-      thuPhucCountThisTurn: p.thuPhucCountThisTurn || 0
+      thuPhucCountThisTurn: p.thuPhucCountThisTurn || 0,
+      tienPhongUsed: !!p.tienPhongUsed
     }))
   };
 }
@@ -1872,7 +1878,7 @@ function startNextKhoiBinhPrompt(state) {
   state.khoiBinhQueue = (state.khoiBinhQueue || []).filter((pending) => {
     const player = state.players.find((candidate) => candidate.seat === pending.seat);
     const source = state.players.find((candidate) => candidate.seat === pending.sourceSeat);
-    return isLivingPlayer(player) && heroHasSkill(player, "KHOI_BINH") && isLivingPlayer(source);
+    return isLivingPlayer(player) && heroHasSkill(player, "KHOI_BINH") && !player.khoiBinhUsedThisTurn && isLivingPlayer(source);
   });
   const next = state.khoiBinhQueue[0];
   if (!next) return false;
@@ -2021,10 +2027,6 @@ function startPendingDamageSkillPrompt(state) {
 function getBaseMaxSlashes(state, player) {
   const mutatorBonus = state?.mutatorId === "VAN_TIEN" && Math.max(0, Number(player?.turnsTaken) || 0) >= 2 ? 1 : 0;
   return (state.bossId === "TO_DINH" && player.seat === 4 ? 2 : 1) + mutatorBonus + (player?.extraSlashLimit || 0);
-}
-
-function isTienPhongFirstTurn(player) {
-  return heroHasSkill(player, "TIEN_PHONG") && Math.max(0, Number(player?.turnsTaken) || 0) <= 1;
 }
 
 function requiresTarget(card) {
@@ -2266,24 +2268,6 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       }
     }
 
-    if (heroHasSkill(caster, "TIEN_PHONG") && isTienPhongFirstTurn(caster) && state.turnSeat === caster.seat && isSlash(slashCard) && !slashCard._tienPhongEvaluated) {
-      slashCard._tienPhongEvaluated = true;
-      const slashesInHand = (caster.hand || []).filter(isSlash).length + (options.isFromHand !== false ? 1 : 0);
-      if (slashesInHand >= 3) {
-        drawCards(state, casterSeat, 1);
-        recordAction(state, {
-          type: "TIEN_PHONG_DRAW",
-          casterSeat,
-          cardId: slashCard.id,
-          cardName: slashCard.name,
-          skillActivations: [{ name: "Tiên Phong", seat: casterSeat }],
-          description: `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiên Phong] (có ≥ 3 lá Trảm), rút 1 lá bài!`
-        });
-      } else {
-        slashCard.tienPhongUnavoidable = true;
-      }
-    }
-
     if (heroHasSkill(caster, "PHU_TRAN") && !getEquippedWeapon(caster)) {
       drawCards(state, casterSeat, 3);
       recordAction(state, {
@@ -2326,7 +2310,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   const wineBonus = isSlashResumingAfterPreTrigger
     ? (Number(options.precomputedWineBonus) || 0)
     : (heroHasSkill(caster, "BAO_NO") ? (caster.wineBonusDamage || (isWine ? 1 : 0)) : (isWine ? 1 : 0));
-  const chienTuongBonus = heroHasSkill(caster, "CHIEN_TUONG") && hasHorse(caster) ? 1 : 0;
+  const chienTuongBonus = heroHasSkill(caster, "CHIEN_TUONG") ? 1 : 0;
   const damage = 1 + wineBonus + chienTuongBonus + slashCard.dienHongBonus;
   if (!isSlashResumingAfterPreTrigger) {
     caster.isWineBuffActive = false;
@@ -2473,7 +2457,6 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   }
 
   const isPhaTong = Boolean(slashCard.phaTongActive || options.inheritedActiveCard?.phaTongActive);
-  const isTienPhongUnavoidable = Boolean(slashCard.tienPhongUnavoidable);
   const isTranNamUnavoidable = Boolean(slashCard.tranNamUnavoidable || options.inheritedActiveCard?.tranNamActive)
     || (heroHasSkill(caster, "TRAN_NAM")
       && slashCard.subType === CARD_SUBTYPES.ATTACK_NORMAL
@@ -2498,7 +2481,6 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       countsTowardTurnSlashLimit,
       phaCuongDichBonus: Boolean(slashCard.phaCuongDichBonus || options.phaCuongDichBonus),
       phaTongActive: isPhaTong,
-      tienPhongActive: isTienPhongUnavoidable,
       tranNamActive: isTranNamUnavoidable,
       canVeGuardSeat: canVeGuard.seat,
       canVeOriginalTargetSeat: target.seat,
@@ -2508,7 +2490,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       options
     });
   }
-  if (isPhaTong || isTienPhongUnavoidable || isTranNamUnavoidable || isThuongTuong) {
+  if (isPhaTong || isTranNamUnavoidable || isThuongTuong) {
     state.activeCard = {
       ...(options.inheritedActiveCard || {}),
       cardId: slashCard.id,
@@ -2526,18 +2508,15 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       isWineBuff: isWine,
       countsTowardTurnSlashLimit,
       phaTongActive: isPhaTong,
-      tienPhongActive: isTienPhongUnavoidable,
       tranNamActive: isTranNamUnavoidable,
       requiredDodgeCount: 0,
       dodgesUsed: 0,
       liemDaoEligible: !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target })
     };
-    const skillName = isPhaTong ? "Phá Tống" : (isTienPhongUnavoidable ? "Tiên Phong" : (isThuongTuong ? "Thượng Tướng" : "Trấn Nam"));
+    const skillName = isPhaTong ? "Phá Tống" : (isThuongTuong ? "Thượng Tướng" : "Trấn Nam");
     const desc = isPhaTong
       ? `⚔️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)} không thể Đỡ nhờ [Phá Tống] nhắm vào <b>${target.generalName}</b>!`
-      : (isTienPhongUnavoidable
-        ? `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiên Phong] (có < 3 lá Trảm), đòn ${formatCardText(slashCard)} không thể Né nhắm vào <b>${target.generalName}</b>!`
-        : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Vàng kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`);
+      : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Vàng kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`;
     recordAction(state, {
       type: "SLASH_ATTACK_UNAVOIDABLE",
       casterSeat,
@@ -3098,7 +3077,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       && state.slashesUsedThisTurn >= maxSlashesAllowed
       && !hasEquippedZhuge(caster)
       && !isSucSoiActive(caster)
-      && !isTienPhongFirstTurn(caster)) {
+) {
     return { error: "Đã dùng hết lượt Trảm trong lượt" };
   }
 
@@ -7783,6 +7762,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     state.khoiBinhQueue.shift();
     const source = state.players.find((player) => player.seat === pending.sourceSeat);
     if (accepted && isLivingPlayer(source)) {
+      respondent.khoiBinhUsedThisTurn = true;
       if (source.seat !== respondentSeat) {
         drawCards(state, source.seat, 1);
       }
@@ -9530,7 +9510,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
 
   if (finalDamage > 0 && isDirectSlashDamage && attackerSeat > 0) {
     state.khoiBinhQueue = state.khoiBinhQueue || [];
-    for (const player of state.players) if (isLivingPlayer(player) && heroHasSkill(player, "KHOI_BINH") && !state.khoiBinhQueue.some((pending) => pending.seat === player.seat && pending.sourceSeat === attackerSeat)) state.khoiBinhQueue.push({ seat: player.seat, sourceSeat: attackerSeat });
+    for (const player of state.players) if (isLivingPlayer(player) && heroHasSkill(player, "KHOI_BINH") && !player.khoiBinhUsedThisTurn && !state.khoiBinhQueue.some((pending) => pending.seat === player.seat && pending.sourceSeat === attackerSeat)) state.khoiBinhQueue.push({ seat: player.seat, sourceSeat: attackerSeat });
   }
   if (finalDamage > 0 && !options.skipDamageTriggers && heroHasSkill(target, "HUYNH_TRUONG")) {
     state.huynhTruongQueue = state.huynhTruongQueue || [];
@@ -10758,7 +10738,7 @@ export function continueTurnStart(state) {
   if (drawResult.interrupted) {
     return { success: true, state };
   }
-  const { firstTienPhongTurn, extraThaiBinh, totalDrawn } = drawResult;
+  const { extraThaiBinh, totalDrawn } = drawResult;
 
   if (skipPlay) {
     const excess = player.hand.length - getHandLimit(player);
@@ -10784,7 +10764,6 @@ export function continueTurnStart(state) {
   }
 
   const turnStartActivations = [];
-  if (firstTienPhongTurn) turnStartActivations.push({ name: "Tiên Phong", seat: player.seat });
   if (extraThaiBinh > 0) turnStartActivations.push({ name: "Thái Bình", seat: player.seat });
 
   recordAction(state, {
@@ -10810,7 +10789,6 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   const skipDraw = Boolean(options.skipDraw);
   const allowInteractivePrompts = options.allowInteractivePrompts !== false;
   const firstHeroTurn = Math.max(0, Number(player.turnsTaken) || 0) === 0;
-  const firstTienPhongTurn = heroHasSkill(player, "TIEN_PHONG") && firstHeroTurn;
   const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
   player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
@@ -10868,11 +10846,8 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
       }
     }
     const eliteDraw = state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0;
-    const coreDraw = (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich + eliteDraw;
+    const coreDraw = drawCount + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich + eliteDraw;
     drawCards(state, player.seat, coreDraw);
-    if (firstTienPhongTurn) {
-      initActivations.push({ name: "Tiên Phong", seat: player.seat });
-    }
   }
   if (!skipDraw && heroHasSkill(player, "XUNG_VUONG") && mostCards) {
     extraXungVuong = 1;
@@ -10895,7 +10870,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   }
   const totalDrawn = skipDraw
     ? 0
-    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + extraCheNo + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
+    : drawCount + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + extraCheNo + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
   if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
     const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
     if (eligible) {
@@ -10906,10 +10881,10 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
       state.waitingTimer = 40;
       state.timerStartAt = Date.now();
       recordAction(state, { type: "XUNG_VUONG_TARGET_PROMPT", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], chọn tối đa 2 người yêu cầu bỏ 1 lá.` });
-      return { interrupted: true, firstTienPhongTurn, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
+      return { interrupted: true, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
     }
   }
-  return { interrupted: false, firstTienPhongTurn, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
+  return { interrupted: false, extraThaiBinh, totalDrawn, turnStartActivations: initActivations };
 }
 
 function continueLienChau(state) {
@@ -10956,6 +10931,7 @@ function advanceTurn(state) {
   state.isWineBuffActive = false;
   for (const player of state.players) {
     player.thuPhucCountThisTurn = 0;
+    player.khoiBinhUsedThisTurn = false;
     if (player.usedSkills) delete player.usedSkills.tanTrungCount;
   }
   triggerDuongBinh(state, previousSeat);
@@ -11213,6 +11189,10 @@ export function handleAIStep(state, aiSeat) {
   if (state.turnSeat !== aiSeat) return { error: "Không phải lượt của AI này" };
   if (state.phase !== "PLAY") return { error: "AI đang chờ phản ứng" };
   ai.usedSkills ||= {};
+  if (heroHasSkill(ai, "TIEN_PHONG") && !ai.tienPhongUsed
+    && ((ai.hand || []).some(isSlash) || ai.hp <= 2 || (Number(ai.turnsTaken) || 0) >= 3)) {
+    return handleUseSkill(state, aiSeat, "Tiên Phong", 0);
+  }
   // Bound exchange/setup cycles without changing the rules for human players.
   ai.usedSkills.aiDecisionCount = (ai.usedSkills.aiDecisionCount || 0) + 1;
   if (ai.usedSkills.aiDecisionCount > 64) return handleEndTurn(state, aiSeat);
@@ -11225,7 +11205,7 @@ export function handleAIStep(state, aiSeat) {
     friends: living.filter((p) => areTeammatesInState(state, aiSeat, p.seat)), enemies,
     distance: (a, b) => getDistance(state, a.seat, b.seat),
     inRange: (a, b) => hasWeaponRange(state, a.seat, b.seat) && !isDaTrachSlashBlocked(b, { subType: CARD_SUBTYPES.ATTACK_NORMAL }),
-    slashAllowed: hasEquippedZhuge(ai) || isSucSoiActive(ai) || isTienPhongFirstTurn(ai)
+    slashAllowed: hasEquippedZhuge(ai) || isSucSoiActive(ai)
       || state.slashesUsedThisTurn < getBaseMaxSlashes(state, ai),
     canSlashWith: (card) => canUseCardAsSlash(ai, card),
     targetScore: (target, purpose) => aiTargetScore(state, ai, target, purpose),
@@ -12546,6 +12526,24 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   if (!player || player.hp <= 0) return { error: "Người chơi không hợp lệ" };
 
   const norm = String(skillId || "").trim().toLowerCase();
+
+  if (norm.includes("tiên phong") || norm.includes("tien phong") || norm === "tien_phong") {
+    if (!heroHasSkill(player, "TIEN_PHONG")) return { error: "Chỉ Nàng Nội mới có kỹ năng Tiên Phong" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Tiên Phong chỉ kích hoạt trong lượt của bạn" };
+    if (player.tienPhongUsed) return { error: "Tiên Phong là Hạn Định Kỹ, chỉ dùng một lần trong cả trận" };
+    player.tienPhongUsed = true;
+    player.extraSlashLimit = (Number(player.extraSlashLimit) || 0) + 99;
+    const drawn = drawCards(state, seat, 4);
+    recordAction(state, {
+      type: "TIEN_PHONG_TRIGGERED",
+      casterSeat: seat,
+      cardsDrawn: drawn.length,
+      skillActivations: [{ name: "Tiên Phong", seat }],
+      description: `⚔️ <b>${player.generalName}</b> kích hoạt Hạn Định Kỹ [Tiên Phong], rút thêm ${drawn.length} lá bài và Trảm không giới hạn trong lượt này!`
+    });
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
 
   // HEROES_41_50_ACTIVE_SKILLS
   if (norm.includes("diên hồng") || norm.includes("dien hong")) {
