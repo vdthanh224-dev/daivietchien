@@ -308,7 +308,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
     if (heroHasSkill(ai, 'NHIEP_CHINH_Y_LAN') && !used.NhiepChinhGift && hand.length > 1) {
       const cost = hand.find((c) => isPeach(c) && ally.hp < ally.maxHp && ai.hp >= ai.maxHp) || spare[0];
-      if (cost) skill('Nhiếp Chính', ally, cost, isPeach(cost) && ally.hp <= 1 ? 200 : 34);
+      if (cost) skill('Thùy Liêm', ally, cost, isPeach(cost) && ally.hp <= 1 ? 200 : 34);
     }
     if (heroHasSkill(ai, 'DIEN_HONG') && !ally.dienHongBuff) {
       const cost = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
@@ -318,6 +318,17 @@ export function buildAiTurnPlans(state, ai, rules) {
   const isBronzeDrum = (c) => c?.subType === S.BRONZE_DRUM
     && !String(c?.name || '').includes('Hổ Phù')
     && !String(c?.id || '').includes('HoPhu');
+  // Skill 71-80 chủ động
+  const s7180ai = ai.s7180 || {};
+  if (heroHasSkill(ai, 'LAP_QUAN') && !s7180ai.roundUsed?.LapQuan && spare.length && allies.length) skill('Lập Quân', allies[0], spare[0], 58);
+  if (heroHasSkill(ai, 'MAT_HIEU') && !s7180ai.matHieuUsed && foe && spare.length) skill('Mật Hiệu', foe, spare[0], 70);
+  if (heroHasSkill(ai, 'GIAU_VANG') && (s7180ai.mamVang?.length || 0) < 2 && spare.length) skill('Giấu Vàng', null, spare.slice(0,2).map((c)=>c.id).join('|'), 52);
+  if (heroHasSkill(ai, 'TRUYEN_NGHE') && !s7180ai.roundUsed?.TruyenNghe && allies.length) skill('Truyền Nghệ', allies[0], 'CONG', 56);
+  if (heroHasSkill(ai, 'TAY_DO') && !s7180ai.roundUsed?.TayDo && foe && spare.length) skill('Tây Đô', foe, spare[0], 44);
+  if (heroHasSkill(ai, 'KHAI_HOANG') && !used.KhaiHoang && spare.length) skill('Khai Hoang', allies[0] || ai, spare[0], 60);
+  if (heroHasSkill(ai, 'MONG_LUC') && (s7180ai.trangSach?.length || 0) >= 2) skill('Mộng Lục', null, null, 68);
+  if (heroHasSkill(ai, 'CAI_CHE') && !used.CaiChe && spare.length) skill('Cải Chế', null, spare[0], 48);
+  if (heroHasSkill(ai, 'THAN_CO') && foe) { const black = hand.find((c) => c.suit === 'Spade'); if (black) skill('Thần Cơ', foe, black, 66); }
   if (foe && ai.equipments?.some(isBronzeDrum) && !used.DiemTrong && foe.hand.length) skill('Điểm Trống', foe, null, 25);
   return plans.sort((a, b) => b.score - a.score);
 }
