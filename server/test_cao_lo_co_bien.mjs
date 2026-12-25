@@ -20,6 +20,7 @@ const caoLo = getHeroById("HERO_1");
 assert.equal(caoLo.name, "Cao Lỗ");
 assert.deepEqual(caoLo.skills, ["CHE_NO"], "Cao Lỗ chỉ có skill 1 Chế Nỏ, skill 2 Cơ Biến đã được loại bỏ");
 assert.equal(caoLo.maxHp, 4);
+assert.match(SKILLS.CHE_NO.description, /Sau giai đoạn rút bài, nếu trên tay bạn có dưới 2 lá bài Đen, bạn rút thêm 1 lá bài/, "Mô tả Chế Nỏ có buff dưới 2 lá Đen rút thêm 1");
 assert.match(SKILLS.CHE_NO.description, /Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài/, "Mô tả Chế Nỏ có hiệu ứng bốc 1 lá bài");
 
 function createTestState() {
@@ -134,6 +135,63 @@ function createTestState() {
   assert.equal(p1.equipments.some(e => e.name === "Nỏ Thần Kim Quy"), true);
   assert.equal(p1.hand.some(c => c.id === "DECK_CARD_2"), true, "Kể cả lá Nỏ Thần thật cũng kích hoạt bốc 1 lá");
   console.log("✅ Chế Nỏ: Trang bị Nỏ Thần Kim Quy gốc cũng bốc 1 lá bài");
+}
+
+
+// 5. Buff Chế Nỏ: sau giai đoạn rút bài, trên tay dưới 2 lá Đen thì rút thêm đúng 1 lá (một lần, không lặp)
+{
+  const mk = (id, suit) => ({ id, name: "Bài " + id, suit, rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE });
+  // deck rút bằng pop() từ cuối mảng: liệt kê theo thứ tự rút mong muốn rồi đảo ngược khi gán
+  function runCaoLoDraw(handSuits, drawSuits, discardSuits = []) {
+    const state = createTestState();
+    const p1 = state.players[0];
+    for (const p of state.players) { p.hand = []; p.equipments = []; p.judgements = []; p.hp = p.maxHp; }
+    p1.hand = handSuits.map((suit, i) => mk("HAND_" + i, suit));
+    state._deck = drawSuits.map((suit, i) => mk("DRAW_" + i, suit)).reverse();
+    state._discard = discardSuits.map((suit, i) => mk("DISCARD_" + i, suit));
+    state.phase = "PLAY";
+    state.turnSeat = 4;
+    state.turnDamageDealt = true;
+    state.players[3].usedSkills = { LapLang: true }; // tránh Lập Làng rút mất lá test
+    const actionsBefore = (state.actionHistory || []).length;
+    const res = handleEndTurn(state, 4);
+    assert.equal(res.success, true, "Kết thúc lượt ghế 4 để sang lượt Cao Lỗ");
+    assert.equal(state.turnSeat, 1);
+    const extraActions = (state.actionHistory || []).slice(actionsBefore).filter(a => a.type === "CHE_NO_EXTRA_DRAW");
+    return { state, p1, extraActions };
+  }
+  // 0 lá Đen: rút cơ bản Đỏ+Trắng, rút thêm Đen -> vẫn dưới 2 Đen nhưng KHÔNG lặp
+  {
+    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond", "Spade", "Heart"]);
+    assert.equal(p1.hand.length, 3, "0 Đen: 2 cơ bản + 1 Chế Nỏ, không lặp");
+    assert.equal(extraActions.length, 1);
+    assert.equal(p1.hand.filter(c => c.suit === "Spade").length, 1);
+  }
+  // 1 lá Đen: rút thêm 1
+  {
+    const { p1, extraActions } = runCaoLoDraw(["Spade"], ["Heart", "Diamond", "Club"]);
+    assert.equal(p1.hand.length, 4, "1 Đen: 1 + 2 cơ bản + 1 Chế Nỏ");
+    assert.equal(extraActions.length, 1);
+  }
+  // 2 lá Đen: không rút thêm
+  {
+    const { p1, extraActions } = runCaoLoDraw(["Spade", "Spade"], ["Heart", "Diamond", "Club"]);
+    assert.equal(p1.hand.length, 4, "2 Đen: chỉ rút cơ bản");
+    assert.equal(extraActions.length, 0);
+  }
+  // Cạn bài: không treo, không rút khống, không log kích hoạt
+  {
+    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond"]);
+    assert.equal(p1.hand.length, 2);
+    assert.equal(extraActions.length, 0);
+  }
+  // Chồng rút hết: xáo chồng bỏ để rút thêm
+  {
+    const { p1, extraActions } = runCaoLoDraw([], ["Heart", "Diamond"], ["Club"]);
+    assert.equal(p1.hand.length, 3, "Rút thêm từ chồng bỏ đã xáo");
+    assert.equal(extraActions.length, 1);
+  }
+  console.log("✅ Chế Nỏ buff: 0/1 Đen rút thêm 1 (không lặp), 2 Đen không rút, cạn bài an toàn, xáo chồng bỏ OK");
 }
 
 console.log("🎉 ALL CAO LỖ TESTS PASSED!");

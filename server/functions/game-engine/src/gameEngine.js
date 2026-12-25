@@ -10872,9 +10872,22 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
     initActivations.push({ name: "Xưng Vương", seat: player.seat });
     recordAction(state, { type: "XUNG_VUONG_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Xưng Vương", seat: player.seat }], description: `👑 ${player.generalName} kích hoạt [Xưng Vương], rút thêm 1 lá vì đang có nhiều bài nhất.` });
   }
+  // Chế Nỏ (Cao Lỗ): sau toàn bộ giai đoạn rút bài, nếu trên tay dưới 2 lá Đen thì rút thêm đúng 1 lá (kiểm tra một lần, không lặp).
+  let extraCheNo = 0;
+  if (!skipDraw && heroHasSkill(player, "CHE_NO")) {
+    const blackInHand = (player.hand || []).filter((card) => cardColor(card.suit) === "BLACK").length;
+    if (blackInHand < 2) {
+      const drawnCheNo = drawCards(state, player.seat, 1);
+      if (drawnCheNo.length > 0) {
+        extraCheNo = 1;
+        initActivations.push({ name: "Chế Nỏ", seat: player.seat });
+        recordAction(state, { type: "CHE_NO_EXTRA_DRAW", casterSeat: player.seat, skillActivations: [{ name: "Chế Nỏ", seat: player.seat }], description: `🎯 ${player.generalName} kích hoạt [Chế Nỏ], trên tay dưới 2 lá bài Đen nên rút thêm 1 lá bài.` });
+      }
+    }
+  }
   const totalDrawn = skipDraw
     ? 0
-    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
+    : (firstTienPhongTurn ? drawCount + 2 : drawCount) + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + extraCheNo + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
   if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
     const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
     if (eligible) {
