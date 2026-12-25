@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import {fixture,user} from "./test_campaign.mjs";
 import {estateAction,accrueEstateWood,woodPerDay} from "./estate_store.js";
 
-assert.equal(woodPerDay(1),600);assert.equal(woodPerDay(5),888);assert.equal(woodPerDay(15),1608);
+assert.equal(woodPerDay(1),300);assert.equal(woodPerDay(5),444);assert.equal(woodPerDay(15),804);
 const estate={woodshop:{level:1,woodAt:0,storedWood:0}};
 let r=accrueEstateWood(estate,86400000,75);
-assert.equal(estate.woodshop.storedWood,600);
+assert.equal(estate.woodshop.storedWood,300);
 r=accrueEstateWood(estate,86400000*2,150);
-assert.equal(estate.woodshop.storedWood,1800);
+assert.equal(estate.woodshop.storedWood,900);
 
 const f=fixture(),{db,rows}=f;
 let now=Date.parse("2026-12-25T10:00:00+07:00");
@@ -25,10 +25,10 @@ reply=await run({action:"estate_view"});
 assert.equal(reply.estate.woodshop.level,1,"xưởng xây xong phải lên Lv.1");
 now+=86400000;
 reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
-assert.equal(reply.harvestedWood,600);
-assert.equal(reply.timber,600,"Mộc Liệu phải vào kho phía server");
+assert.equal(reply.harvestedWood,300);
+assert.equal(reply.timber,300,"Mộc Liệu phải vào kho phía server");
 reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
-assert.equal(reply.harvestedWood,600,"gửi lại cùng mã phải trả cùng số gỗ, không cộng trùng phía server");
+assert.equal(reply.harvestedWood,300,"gửi lại cùng mã phải trả cùng số gỗ, không cộng trùng phía server");
 await assert.rejects(run({action:"estate_harvest_wood",requestId:"harvest2"}),/chưa có Mộc Liệu/);
 await assert.rejects(run({action:"estate_build",building:"woodshop",expectedLevel:1,requestId:"wood0003"}),/Biệt Viện Lv.2/);
 // Ô thứ hai xây riêng như thửa ruộng thứ hai, thu gom cả bốn ô.
@@ -39,5 +39,5 @@ assert.equal(reply.estate.woodshops[1].level,1,"ô Xưởng Gỗ 2 phải lên L
 assert.equal(reply.estate.woodshops[2].level,0);
 now+=86400000;
 reply=await run({action:"estate_harvest_wood",requestId:"harvest3"});
-assert.equal(reply.harvestedWood,1200,"thu gom Mộc Liệu cả hai ô đã xây");
+assert.equal(reply.harvestedWood,600,"thu gom Mộc Liệu cả hai ô đã xây, mỗi ô 300/ngày");
 console.log("estate woodshop: PASS");
