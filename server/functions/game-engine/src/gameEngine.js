@@ -540,6 +540,7 @@ export function hydrateGameState(rawState, roomId = "") {
       turnsTaken: Math.max(0, Number(rawPlayer.turnsTaken) || 0),
       level2HandLimitBonus: Math.max(0, Number(rawPlayer.level2HandLimitBonus) || 0),
       usedSlashInOwnTurn: Boolean(rawPlayer.usedSlashInOwnTurn),
+      oaiNhuocUsedThisTurn: Boolean(rawPlayer.oaiNhuocUsedThisTurn),
       hoiHoShieldActive: Boolean(rawPlayer.hoiHoShieldActive),
       sucSoiTurnsRemaining: Math.max(0, Number(rawPlayer.sucSoiTurnsRemaining) || 0),
       namQuocSonHaRangeBuff: Math.max(0, Number(rawPlayer.namQuocSonHaRangeBuff) || 0),
@@ -891,6 +892,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       turnsTaken: 0,
       level2HandLimitBonus: 0,
       usedSlashInOwnTurn: false,
+      oaiNhuocUsedThisTurn: false,
       hoiHoShieldActive: false,
       sucSoiTurnsRemaining: 0,
       namQuocSonHaRangeBuff: 0,
@@ -913,6 +915,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
         const identity = Object.fromEntries(["seat", "userId", "heroId", "heroLevel", "teamId", "isAlly", "isAI"].map(key => [key, player[key]]));
         Object.assign(player, structuredClone(carry), identity, { isAlive: true, isDisconnected: false, isAiTakeover: false });
         player.usedSlashInOwnTurn = false;
+        player.oaiNhuocUsedThisTurn = false;
         player.wineUsedThisTurn = false;
         player.isWineBuffActive = false;
         player.usedSkills = player.hichNghiaRevived ? { HichNghiaLost: true } : {};
@@ -2257,6 +2260,10 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     caster.usedSkills.TramUsedThisTurn = true;
     if (state.turnSeat === caster.seat) {
       caster.usedSlashInOwnTurn = true;
+      if (heroHasSkill(caster, "OAI_NHUOC") && !caster.oaiNhuocUsedThisTurn) {
+        caster.oaiNhuocUsedThisTurn = true;
+        options = { ...options, inheritedActiveCard: { ...options.inheritedActiveCard, oaiNhuocTrigger: true } };
+      }
     }
 
     if (heroHasSkill(caster, "TIEN_PHONG") && isTienPhongFirstTurn(caster) && state.turnSeat === caster.seat && isSlash(slashCard) && !slashCard._tienPhongEvaluated) {
@@ -2428,7 +2435,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     && (target.judgements || []).some((judgement) => judgement.subType === CARD_SUBTYPES.BAI_COC_BACH_DANG);
   const totalDamage = damage + (cocNgamBonus ? 1 : 0);
   const oaiNhuocRequired = heroHasSkill(caster, "OAI_NHUOC")
-    && [CARD_SUBTYPES.ATTACK_FIRE, CARD_SUBTYPES.ATTACK_WATER].includes(slashCard.subType);
+    && options.inheritedActiveCard?.oaiNhuocTrigger === true;
   const nghichYTarget = !options.skipNghichY && heroHasSkill(target, "NGHICH_Y") && (target.hand || []).length > 0
     ? state.players.find((candidate) => isLivingPlayer(candidate) && candidate.seat !== target.seat && candidate.seat !== casterSeat && !isDaTrachSlashBlocked(candidate, slashCard) && hasWeaponRange(state, target.seat, candidate.seat))
     : null;
@@ -2495,7 +2502,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       tranNamActive: isTranNamUnavoidable,
       canVeGuardSeat: canVeGuard.seat,
       canVeOriginalTargetSeat: target.seat,
-      oaiNhuocRequired: heroHasSkill(caster, "OAI_NHUOC") && [CARD_SUBTYPES.ATTACK_FIRE, CARD_SUBTYPES.ATTACK_WATER].includes(slashCard.subType),
+      oaiNhuocRequired,
       chienTuongBonus,
       cocNgamBonus,
       options
@@ -2564,7 +2571,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     isWineBuff: isWine,
     countsTowardTurnSlashLimit,
     oaiNhuocResolved: !oaiNhuocRequired,
-    requiredDodgeCount: heroHasSkill(caster, "DUNG_NU") && target.hp > caster.hp ? 2 : 1,
+    requiredDodgeCount: heroHasSkill(caster, "DUNG_NU") && target.hp >= caster.hp ? 2 : 1,
     dodgesUsed: 0,
     liemDaoEligible: !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target })
   };
@@ -7600,6 +7607,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           dienHongBonus: active.dienHongBonus,
           waterWeaponResolved: active.waterWeaponResolved,
           waterWeaponConvert: active.waterWeaponConvert,
+          oaiNhuocTrigger: active.oaiNhuocTrigger === true,
           casterSeat: active.casterSeat
         };
         resetWaitingState(state);
@@ -7629,7 +7637,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     state.timerStartAt = Date.now();
     active.targetSeat = effectiveTarget.seat;
     active.oaiNhuocResolved = !oaiNhuocRequired;
-    active.requiredDodgeCount = heroHasSkill(caster, "DUNG_NU") && effectiveTarget.hp > caster?.hp ? 2 : 1;
+    active.requiredDodgeCount = heroHasSkill(caster, "DUNG_NU") && effectiveTarget.hp >= caster?.hp ? 2 : 1;
     active.dodgesUsed = 0;
     active.liemDaoEligible = !!firstEquipmentHook(caster, 'slashHitDrawOnce', { target: effectiveTarget });
 
@@ -10911,7 +10919,7 @@ function continueLienChau(state) {
   const caster = state.players.find((player) => player.seat === activeCard.casterSeat);
   if (!caster || !isLivingPlayer(state.players.find((player) => player.seat === nextTarget))) return continueLienChau(state);
   const slash = { id: activeCard.cardId, name: activeCard.cardName, subType: activeCard.subType, category: activeCard.category, suit: activeCard.suit, dienHongBonus: activeCard.dienHongBonus, waterWeaponResolved:activeCard.waterWeaponResolved, waterWeaponConvert:activeCard.waterWeaponConvert };
-  startSlashResolution(state, slash, caster.seat, nextTarget, { countsTowardTurnSlashLimit: false, discardSlash: false, inheritedActiveCard: { lienChauTargets: activeCard.lienChauTargets, isVanKiep: activeCard.isVanKiep }, actionType: activeCard.isVanKiep ? "VAN_KIEP_SLASH" : "LIEN_CHAU_SLASH", description: activeCard.isVanKiep ? `⚔️ ${caster.generalName} dùng [Vạn Kiếp] Trảm tiếp mục tiêu thứ hai!` : `🏹 ${caster.generalName} dùng [Liên Châu] Trảm tiếp mục tiêu thứ hai!` });
+  startSlashResolution(state, slash, caster.seat, nextTarget, { countsTowardTurnSlashLimit: false, discardSlash: false, inheritedActiveCard: { lienChauTargets: activeCard.lienChauTargets, isVanKiep: activeCard.isVanKiep, oaiNhuocTrigger: activeCard.oaiNhuocTrigger === true }, actionType: activeCard.isVanKiep ? "VAN_KIEP_SLASH" : "LIEN_CHAU_SLASH", description: activeCard.isVanKiep ? `⚔️ ${caster.generalName} dùng [Vạn Kiếp] Trảm tiếp mục tiêu thứ hai!` : `🏹 ${caster.generalName} dùng [Liên Châu] Trảm tiếp mục tiêu thứ hai!` });
   return true;
 }
 
@@ -10959,6 +10967,7 @@ function advanceTurn(state) {
     previousPlayer.extraSlashLimit = 0;
     previousPlayer.hoiHoShieldActive = heroHasSkill(previousPlayer, "HOI_HO") && !previousPlayer.usedSlashInOwnTurn;
     previousPlayer.usedSlashInOwnTurn = false;
+    previousPlayer.oaiNhuocUsedThisTurn = false;
     previousPlayer.usedDismantleThisTurn = false;
     previousPlayer.usedSkills = {};
     if (previousPlayer.sucSoiTurnsRemaining > 0) previousPlayer.sucSoiTurnsRemaining--;
@@ -10999,6 +11008,7 @@ function advanceTurn(state) {
   beginBrawlTurn(state);
   nextPlayer.hoiHoShieldActive = false;
   nextPlayer.usedSlashInOwnTurn = false;
+  nextPlayer.oaiNhuocUsedThisTurn = false;
   state.turnStart = {
     seat: nextSeat,
     judgementCards: [...(nextPlayer.judgements || [])]

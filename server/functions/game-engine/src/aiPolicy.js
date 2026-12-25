@@ -114,7 +114,8 @@ export function buildAiTurnPlans(state, ai, rules) {
           score += state.players.filter((p) => p.hp > 0 && p.isChained && p.seat !== target.seat)
             .reduce((total, p) => total + (friends.includes(p) ? -(p.hp <= damage ? 1000 : 90) : 60), 0);
         }
-        if (heroHasSkill(ai, 'DUNG_NU') && target.hp > ai.hp) score += 18;
+        if (heroHasSkill(ai, 'DUNG_NU') && target.hp >= ai.hp) score += 18;
+        if (heroHasSkill(ai, 'OAI_NHUOC') && !ai.oaiNhuocUsedThisTurn && (target.hand || []).length >= 1) score += 15;
         if (heroHasSkill(ai, 'CHIEN_TUONG') && card.suit === 'Spade') score += 15;
         play(card, target, score, slashExtra);
         if (isSlash(card) && heroHasSkill(ai, 'VAN_KIEP') && ai.equipments?.some(e => e.subType === S.WEAPON)) {

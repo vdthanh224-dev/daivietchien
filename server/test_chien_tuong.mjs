@@ -65,8 +65,10 @@ function card(id, name, subType, suit = "Heart", category = CARD_CATEGORIES.BASI
   state.players[1].hp = 4;
 
   assert.equal(handlePlayCard(state, 1, "slash-normal", 2).success, true);
-  // Target does not dodge
+  // Oai Nhược: Trảm đầu tiên mỗi lượt; target chọn chịu sát thương
+  assert.equal(state.phase, "AWAIT_OAI_NHUOC");
   assert.equal(handleRespondAction(state, 2, false, null).success, true);
+  if (state.phase === "AWAIT_DOAN_MENH") assert.equal(handleRespondAction(state, state.waitingTargetSeat, false, null).success, true);
   // Damage dealt should be 1 (target HP goes from 4 to 3)
   assert.equal(state.players[1].hp, 3);
 
@@ -77,8 +79,10 @@ function card(id, name, subType, suit = "Heart", category = CARD_CATEGORIES.BASI
   state.slashesUsedThisTurn = 0; // reset slash limit for test
 
   assert.equal(handlePlayCard(state, 1, "slash-boosted", 2).success, true);
-  // Target does not dodge
+  // Trảm thứ hai trong lượt không kích Oai Nhược; target không Đỡ
+  assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(handleRespondAction(state, 2, false, null).success, true);
+  if (state.phase === "AWAIT_DOAN_MENH") assert.equal(handleRespondAction(state, state.waitingTargetSeat, false, null).success, true);
   // Damage dealt should be 2 (Chiến Tượng bonus: +1, target HP goes from 3 to 1)
   assert.equal(state.players[1].hp, 1);
 }
