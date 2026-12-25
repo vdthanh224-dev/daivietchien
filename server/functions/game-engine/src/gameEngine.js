@@ -188,7 +188,8 @@ function hydrateCardList(cards) {
 }
 
 function isTeamOneSeat(seat) {
-  return Number(seat) === 1 || Number(seat) === 3;
+  // A-B-B-A fallback when no explicit teamId is present.
+  return Number(seat) === 1 || Number(seat) === 4;
 }
 
 function areTeammates(leftSeat, rightSeat) {
@@ -907,6 +908,29 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       skills: []
     };
   });
+
+  // 2v2 seat order is A-B-B-A: seats 1 and 4 share a team, seats 2 and 3
+  // share the other, so no team takes the first two turns. Which named team
+  // sits at seats 1/4 is random unless the draft already assigned a valid
+  // A-B-B-A pattern (then it is preserved so draft and battle agree) or a
+  // test/simulation pins options.firstTeamId.
+  if ((modeRules.id === "2v2" || modeRules.id === "brawl_weekly") && players.length === 4) {
+    const bySeat = new Map(players.map((player) => [player.seat, player]));
+    const inputTeam = (seat) => bySeat.get(seat)?.teamId || "";
+    const inputExplicit = normalizedInputs.every((input) => typeof input.teamId === "string" && input.teamId || typeof input.isAlly === "boolean");
+    const inputPatternValid = inputExplicit && inputTeam(1) && inputTeam(1) === inputTeam(4)
+      && inputTeam(2) && inputTeam(2) === inputTeam(3) && inputTeam(1) !== inputTeam(2)
+      && ["dragon", "phoenix"].includes(inputTeam(1)) && ["dragon", "phoenix"].includes(inputTeam(2));
+    const firstTeamId = ["dragon", "phoenix"].includes(options.firstTeamId)
+      ? options.firstTeamId
+      : inputPatternValid ? inputTeam(1)
+      : (Math.random() < 0.5 ? "dragon" : "phoenix");
+    for (const player of players) {
+      const onFirstTeam = player.seat === 1 || player.seat === 4;
+      player.teamId = onFirstTeam ? firstTeamId : (firstTeamId === "dragon" ? "phoenix" : "dragon");
+      player.isAlly = player.teamId === "dragon";
+    }
+  }
 
   // Only campaign callers pass these server-owned snapshots. Ordinary modes
   // keep their existing starting hands, HP and skill setup.
@@ -5916,12 +5940,33 @@ function finalizePlayerDeath(state, victim) {
   victim.aoBaoCharges = 0;
 
   state.deathKillerSeat = 0;
-  if (doatVi) return " [Đoạt Vị] thu toàn bộ bài tay và trang bị của nạn nhân.";
+
+  // 2v2 consolation: when a player dies, their living teammate draws 1 card
+  // (once per death; not when the teammate is also dead).
+  let allyDrawSummary = "";
+  if ((state.modeId === "2v2" || state.modeId === "brawl_weekly") && !victim.allyDeathDrawDone) {
+    victim.allyDeathDrawDone = true;
+    const ally = state.players.find((player) => player.seat !== victim.seat
+      && isLivingPlayer(player) && areTeammatesInState(state, player.seat, victim.seat));
+    if (ally && state.status !== "FINISHED") {
+      const drawn = drawCards(state, ally.seat, 1);
+      if (drawn.length > 0) {
+        recordAction(state, {
+          type: "ALLY_DEATH_DRAW",
+          casterSeat: ally.seat,
+          targetSeat: victim.seat,
+          description: `🕯️ ${victim.generalName} đã ngã xuống; đồng minh ${ally.generalName} rút 1 lá bài.`
+        });
+        allyDrawSummary = ` Đồng minh ${ally.generalName} rút 1 lá bài.`;
+      }
+    }
+  }
+  if (doatVi) return " [Đoạt Vị] thu toàn bộ bài tay và trang bị của nạn nhân." + allyDrawSummary;
   const discardedTotal = discardedCount + equipmentCount + judgementCount;
   const victimDeathSummary = discardedTotal > 0
     ? ` Đã bỏ ${discardedCount} lá trên tay, ${equipmentCount} lá trang bị và ${judgementCount} lá trì hoãn của nạn nhân.`
     : "";
-  return `${victimDeathSummary}${dynastyDeathSummary}`;
+  return `${victimDeathSummary}${dynastyDeathSummary}${allyDrawSummary}`;
 }
 
 function triggerTranTien(state, killerSeat, victimSeat, options = {}) {

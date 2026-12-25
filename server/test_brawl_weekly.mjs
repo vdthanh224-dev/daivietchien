@@ -28,7 +28,7 @@ for (const law of laws) {
     assert.equal(hydrateGameState(small).players[0].maxHp, 2);
   }
   assert.equal(sanitizeGameStateForClient(state, 2).mutatorId, law);
-  assert.deepEqual(state.players.map(p => p.teamId), ["dragon","phoenix","dragon","phoenix"]);
+  { const teams = state.players.map(p => p.teamId); assert.equal(teams[0], teams[3]); assert.equal(teams[1], teams[2]); assert.notEqual(teams[0], teams[1]); } // A-B-B-A
   const cards = [...state._deck, ...state.players.flatMap(p => [...p.hand, ...p.equipments])];
   assert.equal(new Set(cards.map(c => c.id)).size, base.length);
   assert.equal(cards.length, base.length);

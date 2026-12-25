@@ -8,16 +8,18 @@ const MODE_RULES = Object.freeze({
     maxPlayers: 4,
     deckSize: 80,
     victory: "LAST_TEAM_STANDING",
-    teamForSeat: (seat) => Number(seat) % 2 === 1 ? "dragon" : "phoenix",
-    isAllyForSeat: (seat) => Number(seat) % 2 === 1,
+    // A-B-B-A: seats 1 and 4 are one team, seats 2 and 3 the other.
+    // initGame may flip which named team sits at 1/4; player.teamId wins.
+    teamForSeat: (seat) => (Number(seat) === 1 || Number(seat) === 4) ? "dragon" : "phoenix",
+    isAllyForSeat: (seat) => Number(seat) === 1 || Number(seat) === 4,
     teamLabel: (teamId) => teamId === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)"
   }),
   "boss_coop": Object.freeze({ id:"boss_coop", minPlayers:4, maxPlayers:4, deckSize:80, victory:"LAST_TEAM_STANDING", teamForSeat:seat => seat === 4 ? "boss" : "defenders", isAllyForSeat:seat => seat !== 4, teamLabel:id => id === "boss" ? "Chủ tướng địch" : "Quân Hộ Quốc" }),
   "brawl_weekly": Object.freeze({
     id: "brawl_weekly", minPlayers: 4, maxPlayers: 4, deckSize: 80,
     victory: "LAST_TEAM_STANDING",
-    teamForSeat: (seat) => Number(seat) % 2 === 1 ? "dragon" : "phoenix",
-    isAllyForSeat: (seat) => Number(seat) % 2 === 1,
+    teamForSeat: (seat) => (Number(seat) === 1 || Number(seat) === 4) ? "dragon" : "phoenix",
+    isAllyForSeat: (seat) => Number(seat) === 1 || Number(seat) === 4,
     teamLabel: (teamId) => teamId === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)"
   }),
   "ffa_4": Object.freeze({

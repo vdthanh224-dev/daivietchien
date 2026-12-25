@@ -221,7 +221,7 @@ function decodeMatchmakingRoom(doc) {
   }
   while (slots.length < slotCount) {
     const seatNumber = slots.length + 1;
-    slots.push({ seatNumber, userId: "empty", userName: "", rankPoints: 0, isDragon: seatNumber === 1 || seatNumber === 3, isAI: false, isEmpty: true });
+    slots.push({ seatNumber, userId: "empty", userName: "", rankPoints: 0, isDragon: seatNumber === 1 || seatNumber === 4, isAI: false, isEmpty: true });
   }
   return {
     roomId: parts[1] || "",
@@ -1420,12 +1420,15 @@ function bindSocket(room, seat, socket) {
 }
 
 function randomTeamSeats(count = 4) {
+  // 2v2 turn order is A-B-B-A: Dragon sits at seats 1+4 or at seats 2+3,
+  // chosen at random so neither team takes the first two turns.
+  if (count === 4) return new Set(Math.random() < 0.5 ? [1, 4] : [2, 3]);
   const seats = Array.from({ length: count }, (_, index) => index + 1);
   for (let i = seats.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [seats[i], seats[j]] = [seats[j], seats[i]];
   }
-  return new Set(seats.slice(0, 2));
+  return new Set(seats.slice(0, Math.floor(count / 2)));
 }
 
 function draftSeatCount(modeId) { return modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4); }
@@ -1729,7 +1732,11 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       userId: String(matched.userId && matched.userId !== "empty" ? matched.userId : (isAI ? `bot_${seat}` : (seat === boundSeat ? (payload.userId || "") : ""))),
       userName: String(matched.userName && matched.userName !== "empty" ? matched.userName : (isAI ? `AI Ghế ${seat}` : (seat === boundSeat ? (payload.userName || "") : ""))),
       isAI,
-      isDragon: matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat),
+      // For 4-seat team modes the server assigns the A-B-B-A pattern;
+      // client-sent isDragon (legacy alternating seats) must not override it.
+      isDragon: (seatCount === 4 && !modeId.startsWith("dynasty_") && modeId !== "boss_coop" && !modeId.startsWith("ffa_"))
+        ? dragonSeats.has(seat)
+        : (matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat)),
       availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number) : [],
       masteryByHero: cleanDraftMastery(matched.masteryByHero),
       ...masteryDisplay(matched.masteryByHero?.[heroId]),
