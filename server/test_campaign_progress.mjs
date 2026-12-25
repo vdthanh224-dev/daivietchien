@@ -60,7 +60,7 @@ rows.get("guilds/campaign_world").owners[target]="nguyen";
  arena().state=null;
  r=await run("a",{action:"campaign_view"});assert.equal(r.battleState.players[1].isAI,false);
  finishArena(rows,target,2);await run("d",{action:"campaign_view"});
- assert.equal(rows.get("guild_members/d").silver,defenderSilver+156); // Nguyễn +25% Bạc chiến côngassert.equal(rows.get("guilds/"+dpid).renownTotal,108);
+ assert.equal(rows.get("guild_members/d").silver,defenderSilver+144); // Nguyễn +25% Bạc chiến côngassert.equal(rows.get("guilds/"+dpid).renownTotal,108);
  r=await run("a",{action:"campaign_move",target});now=r.player.travel.arriveAt;
  await run("a",{action:"campaign_view"});await run("a",{action:"campaign_begin",heroId:1});
  finishArena(rows,target,1);await run("a",{action:"campaign_view"});

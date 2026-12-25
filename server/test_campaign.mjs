@@ -40,9 +40,9 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(reply.provinces["Trạm Đông Kinh"].soldiers,8);
  assert.equal(reply.provinces["Trạm Lũy Thầy"].owner,"nguyen");
  assert.equal(reply.provinces["Bố Chính"].owner,"trinh");assert.equal(reply.provinces["Quảng Trị"].owner,"nguyen");
- assert.equal(reply.provinces["Quy Nhơn"].level,5);assert.equal(reply.provinces["Quy Nhơn"].soldiers,23);
+ assert.equal(reply.provinces["Quy Nhơn"].level,6);assert.equal(reply.provinces["Quy Nhơn"].soldiers,31); // cấp 6 trần 25 + lợi thế Tây Sơn +6
  await run("a",{action:"campaign_join",side:"trinh"});
- reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,3000);
+ reply=await run("b",{action:"campaign_join",side:"nguyen"});assert.equal(reply.bonus,4000);
  assert.equal((await run("b",{action:"campaign_view"})).bonus,0);
  await assert.rejects(run("a",{action:"campaign_join",side:"nguyen"}));
  for(let i=0;i<3;i++)assert.equal((await run("a",{action:"campaign_view"})).player.side,"trinh");
@@ -248,8 +248,8 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(supplies.rows.get(np).foodKg,500);assert.equal(supplies.rows.get("guild_members/new").silver,10007);
  assert.deepEqual(supplies.rows.get("guild_members/new").shards,{1:9});assert.equal(supplies.rows.get("guild_members/new").bossPoints,13);
  assert.equal((await sr("new",{action:"campaign_view"})).player.starterGiftClaimed,true);
- fresh=await sr("blue",{action:"campaign_join",side:"nguyen"});assert.equal(fresh.wallet.silver,3000);
- fresh=await sr("blue",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,13000);assert.equal(fresh.player.foodKg,500);
+ fresh=await sr("blue",{action:"campaign_join",side:"nguyen"});assert.equal(fresh.wallet.silver,4000);
+ fresh=await sr("blue",{action:"campaign_claim_starter"});assert.equal(fresh.wallet.silver,14000);assert.equal(fresh.player.foodKg,500);
  await sr("rollback",{action:"campaign_join",side:"trinh"});const rp=await playerId("rollback");
  const beforeRollback=json([...supplies.rows]);
  const failing={transaction:work=>supplies.db.transaction(tx=>work({...tx,put:async(c,id,value)=>{
@@ -263,7 +263,7 @@ if(import.meta.url.endsWith(process.argv[1]?.replaceAll("\\","/"))){
  assert.equal(fresh.player.foodKg,500);
  supplies.rows.get("guilds/campaign_world").owners[target]="nguyen";
  // The fee is based on fixed map coordinates, regardless of client-supplied cost.
- const fee=Math.ceil(travelSeconds("Đông Kinh",target)*1.1),balance=supplies.rows.get(np).foodKg; // Trịnh tốn +10% lúa hành quân
+ const fee=Math.ceil(travelSeconds("Đông Kinh",target)*1.05),balance=supplies.rows.get(np).foodKg; // Trịnh tốn +5% lúa hành quân
  supplies.rows.get(np).foodKg=fee-1;
  const beforeRejected=json([...supplies.rows]);
  await assert.rejects(sr("new",{action:"campaign_move",target,foodCost:0}),/Không đủ lương thảo/);

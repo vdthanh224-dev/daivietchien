@@ -25,18 +25,19 @@ let reply=await run("ts",{action:"campaign_join",side:"tayson"});
 assert.equal(reply.player.province,"Quy Nhơn","Tây Sơn đóng quân ở Quy Nhơn");
 assert.equal(reply.provinces["Trạm Quy Nhơn"].soldiers,8,"Trạm đồn đúng 8 lính thường");
 assert.equal(reply.provinces["Trạm Quy Nhơn"].station,true);
-assert.equal(reply.provinces["Quy Nhơn"].level,5);
+assert.equal(reply.provinces["Quy Nhơn"].level,6);
 assert.equal(reply.provinces["Thuận Hóa"].level,4);
 rows.get("guilds/"+await playerId("ts")).foodKg=100000;
 reply=await run("ts",{action:"campaign_move",target:"Trạm Quy Nhơn"});
 const base=travelSeconds("Quy Nhơn","Trạm Quy Nhơn");
 assert.equal(reply.player.travel.foodCost,Math.ceil(base*0.8),"Tây Sơn hành quân thần tốc -20% lúa");
 assert.equal(reply.player.travel.arriveAt-reply.player.travel.departAt,Math.ceil(base*0.8)*1000);
-// Bonus 3.000 Bạc cho người vào phe ít người nhất
+// Bonus: 3.000 Bạc phe ít người nhất + 250 Bạc mỗi nút đất thiếu so với phe nhiều đất nhất
+// Nguyễn thiếu 4 nút (30 so với 34 của Trịnh) nên nhận 3.000 + 1.000; Tây Sơn thiếu 26 nút nhận bù 6.500
 await run("t1",{action:"campaign_join",side:"trinh"});
 await run("t2",{action:"campaign_join",side:"trinh"});
 reply=await run("n1",{action:"campaign_join",side:"nguyen"});
-assert.equal(reply.bonus,3000);
+assert.equal(reply.bonus,4000);
 assert.equal(reply.player.province,"Thuận Hóa","Nguyễn đóng quân ở Phú Xuân");
 await assert.rejects(run("n1",{action:"campaign_build_province",province:"Trạm Hải Vân",amount:100}),/Trạm là cứ điểm/);
 console.log("three factions: PASS");

@@ -669,8 +669,8 @@
   "Trạm Hải Vân": "nguyen",
   "Trạm Quảng Nam": "nguyen",
   "Trạm Ngọc Linh": "nguyen",
-  "Trạm Quảng Ngãi": "nguyen",
-  "Trạm Ba Tơ": "nguyen",
+  "Trạm Quảng Ngãi": "tayson",
+  "Trạm Ba Tơ": "tayson",
   "Trạm Quy Nhơn": "tayson",
   "Trạm An Khê": "tayson",
   "Trạm Nam Bàn": "tayson",
@@ -697,8 +697,8 @@
   "Thuận Hóa": 4,
   "Quảng Nam": 2,
   "Phiên Trấn": 2,
-  "Quy Nhơn": 5,
-  "An Khê": 3
+  "Quy Nhơn": 6,
+  "An Khê": 4
  },
  "regions": {
   "Cao Bằng": {
@@ -925,14 +925,14 @@
    "modern": [
     "Bình Định"
    ],
-   "level": 5
+   "level": 6
   },
   "An Khê": {
    "owner": "tayson",
    "modern": [
     "Gia Lai"
    ],
-   "level": 3
+   "level": 4
   },
   "Nam Bàn": {
    "owner": "",
@@ -1126,14 +1126,14 @@
     "Quảng Ngãi",
     "Quy Nhơn"
    ],
-   "owner": "nguyen"
+   "owner": "tayson"
   },
   "Trạm Ba Tơ": {
    "between": [
     "Quảng Ngãi",
     "An Khê"
    ],
-   "owner": "nguyen"
+   "owner": "tayson"
   },
   "Trạm Quy Nhơn": {
    "between": [

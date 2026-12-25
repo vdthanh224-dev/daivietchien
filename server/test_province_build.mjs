@@ -62,12 +62,12 @@ person().timber=100000;
 rows.get("guilds/campaign_world").provinceLevels["Đông Kinh"]={level:1,progress:0,permille:true};
 rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.length=15;
 let reply;
-for(let i=0;i<6;i++) reply=await run({action:"campaign_build_province",province:"Đông Kinh",amount:600}); // Trịnh xây chậm 15%
+for(let i=0;i<6;i++) reply=await run({action:"campaign_build_province",province:"Đông Kinh",amount:600}); // Trịnh xây chậm 8%
 assert.equal(reply.provinces["Đông Kinh"].level,2);
-assert.equal(reply.provinces["Đông Kinh"].progress,2);
+assert.equal(reply.provinces["Đông Kinh"].progress,10.4);
 assert.equal(person().timber,100000-3600);
-assert.equal(reply.provinces["Đông Kinh"].garrisonCap,17);
-assert.equal(rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.length,17,"lên cấp phải bổ sung 2 lính");
+assert.equal(reply.provinces["Đông Kinh"].garrisonCap,19); // cấp 2 trần 17 + đông dân Trịnh +2
+assert.equal(rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.length,19,"lên cấp bổ sung lính tới trần mới");
 for(let i=0;i<19;i++) reply=await run({action:"campaign_build_province",province:"Đông Kinh",amount:1000});
 assert.equal(reply.provinces["Đông Kinh"].level,5);
 const kinds=rows.get("guilds/campaign_world").garrisons["Đông Kinh"].soldiers.map(s=>s.kind);
