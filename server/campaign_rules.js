@@ -1,13 +1,13 @@
 // Campaign attributes belong to the saved player, never to request payloads.
 export const ATTR_KEYS = ["force", "intellect", "politics", "command"];
 // Skill phụ thuộc tính: thu thập mảnh Võ/Trí/Chính/Thống rơi trong chiến dịch
-// để nâng 25 cấp, mỗi cấp chỉ +1 thuộc tính và giá mảnh tăng dần
-// (5, 20, 35, 50, ...). Cày đều 3 tháng được khoảng +6 mỗi thuộc tính,
-// dồn một loại khoảng +10: người chơi lâu không mạnh hơn người mới là mấy,
-// mốc 100 (Trí thêm lá rút, Thống thêm máu) là mục tiêu rất dài hạn.
-export const ATTR_SKILL_MAX_LEVEL = 25;
+// để nâng cấp vô hạn, mỗi cấp chỉ +1 thuộc tính. Giá tăng tuyến tính theo cấp
+// hiện tại nên tổng chi phí tăng bậc hai: cày đều 3 tháng được khoảng +6 mỗi
+// thuộc tính, dồn một loại khoảng +10, người chơi lâu không mạnh hơn người
+// mới là mấy. Ngoài mảnh, mỗi lần nâng còn tốn lúa (foodKg) tăng dần.
 export const ATTR_PER_SKILL_LEVEL = 1;
 export const attrSkillCost = level => 5 + 15 * level;
+export const attrSkillRiceCost = level => 200 + 150 * level;
 export const ATTR_SHARD_DAILY_CAP = 12;
 export const ATTR_SHARD_CONVERT_COST = 3;
 
@@ -20,7 +20,7 @@ export function baseAttributes(player) {
   }));
 }
 export function attrSkills(player) {
-  return Object.fromEntries(ATTR_KEYS.map(key => [key, cleanCount(player?.attrSkills?.[key], ATTR_SKILL_MAX_LEVEL)]));
+  return Object.fromEntries(ATTR_KEYS.map(key => [key, cleanCount(player?.attrSkills?.[key], 100000)]));
 }
 export function attrShards(player) {
   return Object.fromEntries(ATTR_KEYS.map(key => [key, cleanCount(player?.attrShards?.[key], 100000)]));

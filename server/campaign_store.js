@@ -3,7 +3,7 @@ import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, e
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
-import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCost, ATTR_SKILL_MAX_LEVEL, ATTR_SHARD_CONVERT_COST, commandHp} from "./campaign_rules.js";
+import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCost, attrSkillRiceCost, ATTR_SHARD_CONVERT_COST, commandHp} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
@@ -371,10 +371,10 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!ATTR_KEYS.includes(key))fail("Thuộc tính không hợp lệ.");
       player.attrSkills=attrSkills(player);player.attrShards=attrShards(player);
       const level=player.attrSkills[key];
-      if(level>=ATTR_SKILL_MAX_LEVEL)fail("Skill phụ này đã đạt cấp tối đa.");
-      const cost=attrSkillCost(level);
-      if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp.");
-      player.attrShards[key]-=cost;player.attrSkills[key]=level+1;playerChanged=true;
+      const cost=attrSkillCost(level), rice=attrSkillRiceCost(level);
+      if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp: cần "+cost+" mảnh.");
+      if(!Number.isSafeInteger(player.foodKg)||player.foodKg<rice)fail("Chưa đủ lúa để nâng cấp: cần "+rice+" kg.");
+      player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;
     } else if(input.action==="campaign_attr_convert") {
       const from=input.from,to=input.to;
       if(!ATTR_KEYS.includes(from)||!ATTR_KEYS.includes(to)||from===to)fail("Loại mảnh đổi không hợp lệ.");

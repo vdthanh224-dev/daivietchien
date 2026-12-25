@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {fixture,user,finishArena} from "./test_campaign.mjs";
 import {campaignAction,playerId} from "./campaign_store.js";
-import {campaignAttributes,attrShardDrops,grantAttrShards,attrSkillCost} from "./campaign_rules.js";
+import {campaignAttributes,attrShardDrops,grantAttrShards,attrSkillCost,attrSkillRiceCost} from "./campaign_rules.js";
 
 // Bảng rơi mảnh theo đóng góp
 assert.deepEqual(attrShardDrops({won:true,defending:false,stats:{kills:1,damageDealt:5,scrollsPlayed:2}}),{force:2,intellect:1});
@@ -34,10 +34,18 @@ assert.equal(r.player.attrShards.force,person().attrShards.force);
 // Chưa đủ mảnh thì không nâng được; đủ thì trừ mảnh, tăng cấp, thuộc tính +1
 await assert.rejects(run("a",{action:"campaign_attr_upgrade",attr:"force"}),/Chưa đủ mảnh/);
 person().attrShards.force=attrSkillCost(0);
+const foodBefore=person().foodKg;
 r=await run("a",{action:"campaign_attr_upgrade",attr:"force"});
 assert.equal(r.player.attrSkills.force,1);
 assert.equal(r.player.attrShards.force,0);
 assert.equal(r.player.attributes.force,76);
+assert.equal(person().foodKg,foodBefore-attrSkillRiceCost(0));
+// Cấp vô hạn: cấp cao vẫn nâng tiếp được nếu đủ mảnh và lúa
+person().attrSkills.force=40;person().attrShards.force=attrSkillCost(40);person().foodKg=attrSkillRiceCost(40);
+r=await run("a",{action:"campaign_attr_upgrade",attr:"force"});
+assert.equal(r.player.attrSkills.force,41);
+assert.equal(r.player.attributes.force,116);
+await assert.rejects(run("a",{action:"campaign_attr_upgrade",attr:"force"}),/Chưa đủ mảnh|Chưa đủ lúa/);
 assert.equal(r.player.baseAttributes.force,75);
 // Đổi 3 mảnh lấy 1 mảnh khác
 person().attrShards.intellect=3;
