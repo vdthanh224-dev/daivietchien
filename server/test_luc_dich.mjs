@@ -19,7 +19,7 @@ function createTestState(casterHeroId = "HERO_16") {
     p.hand = [];
     p.equipments = [];
     p.judgements = [];
-    p.hp = p.maxHp;
+    p.hp = p.maxHp - 1; // đã mất máu: điều kiện kích phần rút thêm của Lực Địch
     p.usedSkills = {};
   }
   // Fill deck with generic cards
@@ -134,7 +134,7 @@ function createTestState(casterHeroId = "HERO_16") {
   console.log("✅ Case 7: Non-Phùng-Hải hero draws standard 2 cards");
 }
 
-// 8. 2v2 Turn 1: Phùng Hải going first still gets Lực Địch draws (2+2-1 = 3 drawn -> 7 cards) and seat 4 starts with 5 cards
+// 8. 2v2 Turn 1: Phùng Hải đầy máu KHÔNG kích Lực Địch (rút 1 -> 5 lá), ghế 4 khởi đầu 5 lá
 {
   const state = initGame("test-luc-dich-turn1-2v2", [
     { seat: 1, heroId: "HERO_16", generalName: "Phùng Hải" },
@@ -142,12 +142,34 @@ function createTestState(casterHeroId = "HERO_16") {
     { seat: 3, heroId: "HERO_2", generalName: "P3" },
     { seat: 4, heroId: "HERO_3", generalName: "P4" }
   ], "2v2");
-  assert.equal(state.players[0].hand.length, 7, "Phùng Hải đi đầu trong 2v2 rút 3 lá (4 khởi đầu + 3 rút = 7)");
+  assert.equal(state.players[0].hand.length, 5, "Phùng Hải đầy máu đi đầu trong 2v2 chỉ rút 1 lá (4 khởi đầu + 1 = 5)");
   assert.equal(state.players[0].turnsTaken, 1);
   assert.equal(state.players[3].hand.length, 5, "Người đi cuối trong 2v2 có 5 lá khởi đầu");
   const lucDichAction = state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW");
-  assert.ok(lucDichAction, "Phải ghi nhận LUC_DICH_DRAW ở lượt 1 của Phùng Hải");
-  console.log("✅ Case 8: 2v2 Turn 1 Phùng Hải draws 3 cards (7 total) & seat 4 starts with 5");
+  assert.equal(lucDichAction, undefined, "Đầy máu không ghi nhận LUC_DICH_DRAW ở lượt 1");
+  console.log("✅ Case 8: 2v2 Turn 1 full-HP Phùng Hải draws 1 card (5 total) & seat 4 starts with 5");
 }
 
+// 9. Đầy máu, 0 trang bị -> chỉ rút 2 cơ bản, không action
+{
+  const state = createTestState("HERO_16");
+  state.players[0].hp = state.players[0].maxHp;
+  continueTurnStart(state);
+  assert.equal(state.players[0].hand.length, 2, "Đầy máu chỉ rút 2 lá cơ bản");
+  assert.equal(state.actionHistory.find((a) => a.type === "LUC_DICH_DRAW"), undefined);
+  console.log("✅ Case 9: full HP -> no Lực Địch draw");
+}
+// 10. Mất đúng 1 máu, 3 trang bị -> +1 (cap theo ô trống vẫn đúng)
+{
+  const state = createTestState("HERO_16");
+  state.players[0].hp = state.players[0].maxHp - 1;
+  state.players[0].equipments.push(
+    { id: "W1", name: "Vũ khí", subType: CARD_SUBTYPES.WEAPON, category: CARD_CATEGORIES.EQUIPMENT },
+    { id: "A1", name: "Giáp", subType: CARD_SUBTYPES.ARMOR, category: CARD_CATEGORIES.EQUIPMENT },
+    { id: "H1", name: "Ngựa", subType: CARD_SUBTYPES.DEFENSIVE_HORSE, category: CARD_CATEGORIES.EQUIPMENT }
+  );
+  continueTurnStart(state);
+  assert.equal(state.players[0].hand.length, 3, "Mất 1 máu + 3 trang bị -> rút 3 lá");
+  console.log("✅ Case 10: wounded by 1, 3 equipments -> +1 extra card");
+}
 console.log("🎉 All Lực Địch (Phùng Hải) unit tests passed!");

@@ -10964,7 +10964,9 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
       extraDraw43to48 += cuongKyBonus;
       initActivations.push({ name: "Cương Kỷ", seat: player.seat });
     }
-    if (heroHasSkill(player, "LUC_DICH")) {
+    // Lực Địch (Phùng Hải): phần rút thêm chỉ kích khi đã mất máu (hp < maxHp);
+    // đầu trận đầy máu không còn lợi thế bài. Vẫn tối đa 2 theo số ô Trang bị trống.
+    if (heroHasSkill(player, "LUC_DICH") && Number(player.hp) < Number(player.maxHp || 4)) {
       extraLucDich = Math.min(2, Math.max(0, 4 - (player.equipments || []).length));
       if (extraLucDich > 0) {
         initActivations.push({ name: "Lực Địch", seat: player.seat });
@@ -10972,7 +10974,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
           type: "LUC_DICH_DRAW",
           casterSeat: player.seat,
           skillActivations: [{ name: "Lực Địch", seat: player.seat }],
-          description: `💪 <b>${player.generalName}</b> kích hoạt [Lực Địch], chưa mang ${extraLucDich} ô Trang bị nên rút thêm ${extraLucDich} lá bài.`
+          description: `💪 <b>${player.generalName}</b> đã mất máu, kích hoạt [Lực Địch], chưa mang ${extraLucDich} ô Trang bị nên rút thêm ${extraLucDich} lá bài.`
         });
       }
     }

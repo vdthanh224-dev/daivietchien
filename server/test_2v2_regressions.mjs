@@ -2753,7 +2753,7 @@ for (const [subType, name] of [
     { seat: 3, heroId: "HERO_3" },
     { seat: 4, heroId: "HERO_4" },
   ], "2v2");
-  assert.equal(statePhungHai.players[0].hand.length, 9, "2v2 seat 1 Phùng Hải draws (2+4)-1 = 5 -> 9 cards");
+  assert.equal(statePhungHai.players[0].hand.length, 5, "2v2 seat 1 Phùng Hải đầy máu không kích Lực Địch, rút 1 -> 5 cards");
   assert.equal(statePhungHai.players[3].hand.length, 5, "2v2 seat 4 still starts with 5 cards");
 
   const stateYLan = initGame("2v2-draw-nhiep-chinh", [
@@ -2798,7 +2798,7 @@ for (const [subType, name] of [
     { seat: 4, heroId: "HERO_4", role: "LOYALIST" },
     { seat: 5, heroId: "HERO_5", role: "SPY" },
   ], "dynasty_5");
-  assert.equal(stateDynasty.players[0].hand.length, 10, "dynasty_5 seat 1 Phùng Hải draws full 2+4 = 6 -> 10 cards");
+  assert.equal(stateDynasty.players[0].hand.length, 6, "dynasty_5 seat 1 Phùng Hải đầy máu không kích Lực Địch, rút 2 -> 6 cards");
   assert.equal(stateDynasty.players[4].hand.length, 4, "dynasty_5 last seat stays at 4 starting cards");
 }
 
