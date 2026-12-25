@@ -46,6 +46,8 @@ const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
 const CHAT_MAX_LENGTH = 280; // trần an toàn cho admin
 const CHAT_MAX_LENGTH_NON_ADMIN = 50; // Thành chốt: không phải admin chat tối đa 50 ký tự/tin
+// Biểu cảm riêng: mỗi icon là mã 2 ký tự (vd ":)", ":D", "<3") nên đếm độ dài
+// chuỗi tự tính đúng 2 ký tự/icon; 25 icon = 50 qua, 26 icon = 52 bị chặn.
 // Quick phrases (thoại nhanh): server is the source of truth for text.
 // Clients send only kind/phraseId/voiceId; any client-supplied text is ignored.
 const QUICK_PHRASES = {

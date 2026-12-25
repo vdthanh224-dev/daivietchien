@@ -231,6 +231,16 @@ console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolat
   testNow += 1100;
   await send(a, "w".repeat(100), "battle", roomId);
   assert.equal(last(b, "CHAT_MESSAGE").text.length, 100, "admin battle 100 ok");
+  // Biểu cảm riêng: mỗi icon mã 2 ký tự -> 25 icon = 50 qua, 26 icon = 52 chặn.
+  testNow += 1100;
+  await send(b, ":)".repeat(25));
+  assert.equal(last(a, "CHAT_MESSAGE").text, ":)".repeat(25), "25 emotes = 50 ok");
+  testNow += 1100;
+  await send(b, ":D".repeat(26));
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "26 emotes = 52 blocked");
+  testNow += 1100;
+  await send(b, "Hay quá :D <3".padEnd(50, "x"));
+  assert.equal(Array.from(last(a, "CHAT_MESSAGE").text).length, 50, "mixed text+emote 50 ok");
   console.log("PASS: chat 50 non-admin / admin 280, lobby+battle, emoji, no isAdmin leak");
 }
 // History is bounded and retains the most recent messages.
