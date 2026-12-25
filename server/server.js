@@ -1283,10 +1283,32 @@ function broadcastStateUpdate(room, action = "STATE_UPDATE") {
   });
 }
 
+const DISCONNECT_TAKEOVER_MS = 120000;
 function tickSharedRoom(roomId, room) {
-  if (room.state?.status === "PLAYING" && room.state.players?.some(p => !p.isAI && p.isDisconnected)) {
-    room.state.timerStartAt = Date.now();
-    return;
+  if (room.state?.status === "PLAYING") {
+    let takeoverChanged = false;
+    for (const p of room.state.players || []) {
+      if (!p.isAI && p.isDisconnected && !p.isAiTakeover && !p.abandoned
+        && p.disconnectedAt && Date.now() - p.disconnectedAt > DISCONNECT_TAKEOVER_MS) {
+        p.isAiTakeover = true;
+        takeoverChanged = true;
+        recordAction(room.state, {
+          type: "PLAYER_AI_TAKEOVER",
+          casterSeat: p.seat,
+          description: `🤖 <b>${p.generalName}</b> (Ghế ${p.seat}) mất kết nối quá lâu, AI tạm đánh thay. Kết nối lại sẽ lấy lại quyền điều khiển.`,
+        });
+      }
+    }
+    if (takeoverChanged) {
+      room.lastActivity = Date.now();
+      broadcastStateUpdate(room, "PLAYER_AI_TAKEOVER");
+    }
+    // Pause while a disconnected human may still reconnect (grace window);
+    // once AI has taken over, the battle proceeds and reconnect returns control.
+    if (room.state.players?.some(p => !p.isAI && p.isDisconnected && !p.isAiTakeover)) {
+      room.state.timerStartAt = Date.now();
+      return;
+    }
   }
   const connectedSeats = Array.from(room.sockets.entries())
     .filter(([seat, ws]) => ws && ws.readyState === WebSocket.OPEN)
@@ -1417,6 +1439,7 @@ function bindSocket(room, seat, socket) {
       // The old socket may already be closed; map replacement is sufficient.
     }
   }
+  socket.lastSeenAt = Date.now();
   room.sockets.set(seat, socket);
 }
 
@@ -2053,6 +2076,13 @@ setInterval(() => {
         continue;
       }
 
+      if (room.sockets) {
+        for (const ws of room.sockets.values()) {
+          if (ws && ws.readyState === WebSocket.OPEN && ws.lastSeenAt && now - ws.lastSeenAt > 30000) {
+            try { ws.close(1001, "Heartbeat timeout"); } catch {}
+          }
+        }
+      }
       if (room.draft && !room.draft.isCompleted) {
         tickDraftRoom(roomId, room);
         continue;
@@ -2126,6 +2156,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           socket.close(1009, "Message too big");
           return;
         }
+        socket.lastSeenAt = Date.now();
         const payload = JSON.parse(raw);
         const payloadError = validateClientPayload(payload, rawBytes);
         if (payloadError) return socket.send(JSON.stringify({ type: String(payload?.action).startsWith("CHAT_") ? "CHAT_ERROR" : "ERROR", channel: payload?.channel, error: payloadError }));
@@ -2515,6 +2546,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const requestedSeatCount = draftSeatCount(String(payload.modeId || "2v2"));
           const draftShapeChanged = !!room?.draft && (String(room.draft.modeId || "2v2") !== String(payload.modeId || "2v2") || room.draft.slots.length !== requestedSeatCount);
           const activeBattle = room?.draft?.isCompleted && room.state && room.state.status !== "FINISHED";
+          if (payload.resume === true && !room) {
+            return socket.send(JSON.stringify({ type: "ERROR", code: "RESUME_NOT_FOUND", error: "Phòng chọn tướng dang dở không còn trên máy chủ. Hãy về sảnh để tìm trận mới." }));
+          }
           // A reconnect must resume the same draft. Recreating a room merely
           // because every socket was briefly closed resets already locked picks
           // and makes the player choose a hero again.
@@ -2710,6 +2744,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const requestedMode = getModeRules(modeId || "2v2");
           const hasFullPlayers = Array.isArray(players) && !!requestedMode
             && players.length >= requestedMode.minPlayers && players.length <= requestedMode.maxPlayers;
+          if (payload.resume === true && action !== "INIT_GAME" && (!room || !room.state || room.state.status === "FINISHED")) {
+            // Resuming must never silently start a fresh battle over the old
+            // one (that reset progression and left the client stuck watching
+            // AI). Tell the client plainly so it can return to the lobby.
+            return socket.send(JSON.stringify({ type: "ERROR", code: "RESUME_NOT_FOUND", error: "Trận dang dở không còn trên máy chủ. Hãy về sảnh để tìm trận mới." }));
+          }
           const forceReinit = hasFullPlayers && (!room || !room.state || room.state.status === "FINISHED");
           room = await ensureLocalRoom(roomId, hasFullPlayers ? players : null, forceReinit, modeId || "2v2");
           if (!room) {
@@ -2738,6 +2778,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               wasDisconnected = Boolean(player.isDisconnected || player.isAiTakeover);
               player.isDisconnected = false;
               player.isAiTakeover = false;
+              player.disconnectedAt = 0;
               player.isAI = false; // Người thật đã kết nối, tắt chế độ bot AI hoàn toàn
               // Luôn làm mới lại đồng hồ 40s cho người vừa kết nối lại nếu đang đến lượt/phản ứng của họ,
               // tránh việc AI tự động đánh hộ ngay lập tức do thời gian cũ đã trôi qua khi ngắt mạng
@@ -2879,6 +2920,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const hadTakeover = Boolean(player.isDisconnected || player.isAiTakeover);
             player.isDisconnected = false;
             player.isAiTakeover = false;
+            player.disconnectedAt = 0;
             player.isAI = false;
             if (hadTakeover && (room.state.turnSeat === boundSeat || room.state.waitingTargetSeat === boundSeat)) {
               room.state.timerStartAt = Date.now();
@@ -2994,6 +3036,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               if (player && !player.isAI) {
                 player.isDisconnected = true;
                 player.isAiTakeover = false;
+                player.disconnectedAt = Date.now();
                 recordAction(room.state, {
                   type: "PLAYER_DISCONNECTED",
                   casterSeat: closedSeat,
@@ -3012,6 +3055,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               const slot = room.draft.slots?.find((s) => s.seat === closedSeat);
               if (slot) { slot.isDisconnected = true; scheduleBattleSave(room, closedRoomId); }
             }
+            // Persist right away: a restart/deploy right after an exit must
+            // not lose the latest progression to the save debounce.
+            void battleStore.flush(closedRoomId);
           }
           if (room.sockets.size === 0) {
             setTimeout(() => {
@@ -3133,6 +3179,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeConnections: totalConnections,
     campaignTransport: "websocket-ram-v1",
     battlePersistence: guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key"),
+    battleStore: battleStore.stats(),
     campaignRules: "province-queues-v7-renown",
     estateRules: "villa-fields-v5-attributes",
     cardPresentationRules: "table-row-v1",

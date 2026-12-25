@@ -19,9 +19,12 @@ const TABLE = "guilds";
 // a… arena, r… receipt, campaign_*); "battle_" cannot collide with any of them.
 // The roomId itself is hashed so a guessed room code cannot be turned into a
 // row id without going through this server.
+// CRITICAL: Appwrite row ids are capped at 36 chars. "battle_" + 32 hex = 39
+// made every production save fail silently (room lost on every restart), so
+// keep 24 hex chars (96 bits, collision-proof for room counts): 31 total.
 export async function battleRowId(roomId) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("battle|" + roomId));
-  return "battle_" + Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  return "battle_" + Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // Volatile countdown fields change every second/tick; they are rebuilt on
@@ -89,7 +92,11 @@ export function deserializeRoom(record, { now = Date.now(), leaderId = "", hydra
       state.turnTimer = 40;
       if (state.waitingTargetSeat > 0) state.waitingTimer = 40;
       for (const player of state.players) {
-        if (!player.isAI) { player.isDisconnected = true; player.isAiTakeover = false; }
+        if (!player.isAI) {
+          player.isDisconnected = true;
+          player.isAiTakeover = false;
+          player.disconnectedAt = now; // fresh grace window after a restart
+        }
       }
     }
   }
@@ -158,6 +165,14 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
   const pending = new Map(); // roomId -> {room, timer, fingerprint}
   const chains = new Map(); // roomId -> promise serializing writes for that room
   let warnedDisabled = false;
+  // Observable health: a silent save failure once made every restart lose the
+  // room while the health endpoint still claimed persistence was on.
+  const stats = { saves: 0, loads: 0, failures: 0, lastSaveAt: 0, lastLoadAt: 0, lastError: "" };
+  const noteError = (error) => {
+    stats.failures += 1;
+    stats.lastError = String(error?.message || error || "").slice(0, 200);
+    onError(error);
+  };
 
   const chain = (roomId, work) => {
     const run = (chains.get(roomId) || Promise.resolve()).then(work);
@@ -172,12 +187,15 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
     const entry = pending.get(roomId);
     if (entry && entry.fingerprint === fingerprint) return true; // countdown-only change
     await adapter.put(await battleRowId(roomId), record);
+    stats.saves += 1;
+    stats.lastSaveAt = now();
     if (entry) entry.fingerprint = fingerprint;
     return true;
   }
 
   return {
     enabled: !!adapter,
+    stats: () => ({ ...stats }),
     // Debounced, coalesced: rapid actions collapse into one write of the
     // latest state; a failed write keeps the room dirty for the next change
     // or flush instead of breaking gameplay.
@@ -193,7 +211,7 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
       if (entry.timer) return;
       entry.timer = setTimeout(() => {
         entry.timer = null;
-        chain(roomId, () => write(roomId, entry.room)).catch(onError);
+        chain(roomId, () => write(roomId, entry.room)).catch(noteError);
       }, debounceMs);
       entry.timer.unref?.();
     },
@@ -204,7 +222,7 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
         const entry = pending.get(id);
         if (!entry) return chains.get(id);
         if (entry.timer) { clearTimeout(entry.timer); entry.timer = null; }
-        return chain(id, () => write(id, entry.room)).catch(onError);
+        return chain(id, () => write(id, entry.room)).catch(noteError);
       }));
     },
     async load(roomId) {
@@ -217,9 +235,11 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
           await adapter.remove(id).catch(() => {});
           return null;
         }
-        return deserializeRoom(record, { now: now(), leaderId, hydrate });
+        const room = deserializeRoom(record, { now: now(), leaderId, hydrate });
+        if (room) { stats.loads += 1; stats.lastLoadAt = now(); }
+        return room;
       } catch (error) {
-        onError(error);
+        noteError(error);
         return null; // durable-store outage must not block a fresh room
       }
     },
@@ -228,7 +248,7 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
       const entry = pending.get(roomId);
       if (entry?.timer) clearTimeout(entry.timer);
       pending.delete(roomId);
-      await chain(roomId, async () => adapter.remove(await battleRowId(roomId))).catch(onError);
+      await chain(roomId, async () => adapter.remove(await battleRowId(roomId))).catch(noteError);
     },
   };
 }

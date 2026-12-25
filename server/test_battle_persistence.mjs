@@ -49,7 +49,8 @@ console.log("✅ process A persisted full room (state+draft) via debounced sched
 const record = serializeRoom(roomId, room);
 assert.equal(record.schema, 1);
 assert.ok(!JSON.stringify(record).includes("readyState"));
-assert.match(await battleRowId(roomId), /^battle_[0-9a-f]{32}$/);
+assert.match(await battleRowId(roomId), /^battle_[0-9a-f]{24}$/);
+assert.ok((await battleRowId(roomId)).length <= 36, "Appwrite row id cap is 36 chars; 39-char ids made every prod save fail");
 console.log("✅ record is versioned, socket/function-free, row id is battle_<hash>");
 
 // --- Process B: a brand-new node process (simulated Render restart) reloads. ---
