@@ -97,8 +97,12 @@ export async function estateAction(db, user, input, now = Date.now()) {
         harvestedWood = estate.woodReceipts[input.requestId];
       } else {
         harvestedWood = estate.woodshop.level > 0 ? estate.woodshop.storedWood || 0 : 0;
-        if (!harvestedWood) fail("Xưởng Gỗ chưa có gỗ để thu.");
+        if (!harvestedWood) fail("Xưởng Gỗ chưa có Mộc Liệu để thu.");
         estate.woodshop.storedWood = 0;
+        // Mộc Liệu trữ phía server trong hồ sơ chiến dịch, dùng xây tỉnh thành.
+        const timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + harvestedWood;
+        if (!Number.isSafeInteger(timber) || timber < 0) fail("Số Mộc Liệu không hợp lệ.");
+        player.timber = timber;
         estate.woodReceipts[input.requestId] = harvestedWood;
         const receiptIds = Object.keys(estate.woodReceipts);
         for (const oldId of receiptIds.slice(0, Math.max(0, receiptIds.length - 64))) delete estate.woodReceipts[oldId];
@@ -127,8 +131,8 @@ export async function estateAction(db, user, input, now = Date.now()) {
       }
     }
     if (changed) await tx.put("guilds", id, estate);
-    if (harvestedKg) await tx.put("guilds", pid, player);
+    if (harvestedKg || harvestedWood) await tx.put("guilds", pid, player);
     const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
-    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
   });
 }

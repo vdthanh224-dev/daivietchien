@@ -9274,6 +9274,54 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
   return withCamLac(state, () => applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription, damageElement, isDirectSlashDamage, options));
 }
 
+// Skill lính đồn trú tỉnh thành cấp cao (chiến dịch): Phó Tướng Uy Áp,
+// Đại Tướng Luyện Binh. Kích hoạt khi lính gây hoặc nhận sát thương thật
+// và còn sống sau đòn đó; mỗi sự kiện sát thương chỉ kích hoạt một lần.
+function triggerGarrisonSoldierSkills(state, attacker, target, finalDamage) {
+  if (state.modeId !== "campaign_1v1" || finalDamage <= 0) return;
+  const soldiers = [...new Set([attacker, target].filter(Boolean))];
+  for (const soldier of soldiers) {
+    if (!isLivingPlayer(soldier) || soldier.hp <= 0) continue;
+    if (heroHasSkill(soldier, "UY_AP")) {
+      const victim = state.players.find(p => p.seat !== soldier.seat && isLivingPlayer(p) && (p.hand || []).length > 0);
+      if (victim) {
+        const discarded = victim.hand.splice(Math.floor(Math.random() * victim.hand.length), 1)[0];
+        discardCard(state, discarded);
+        recordAction(state, {
+          type: "PHO_TUONG_UY_AP",
+          casterSeat: soldier.seat,
+          targetSeat: victim.seat,
+          skillActivations: [{ name: "Uy Áp", seat: soldier.seat }],
+          description: `⚔️ <b>${soldier.generalName}</b> kích hoạt [Uy Áp], ${victim.generalName} tự hủy 1 lá bài trên tay!`
+        });
+      }
+    }
+    if (heroHasSkill(soldier, "LUYEN_BINH")) {
+      drawCards(state, soldier.seat, 1, true);
+      const deck = state._deck || [];
+      const equipmentIndexes = deck.map((card, index) => ({ card, index }))
+        .filter(({ card }) => Number(card?.category) === CARD_CATEGORIES.EQUIPMENT)
+        .map(({ index }) => index);
+      let equipped = null;
+      if (equipmentIndexes.length) {
+        const pick = equipmentIndexes[Math.floor(Math.random() * equipmentIndexes.length)];
+        equipped = deck.splice(pick, 1)[0];
+        state.deckCount = deck.length;
+        equipCard(state, soldier, equipped);
+      }
+      recordAction(state, {
+        type: "DAI_TUONG_LUYEN_BINH",
+        casterSeat: soldier.seat,
+        targetSeat: soldier.seat,
+        skillActivations: [{ name: "Luyện Binh", seat: soldier.seat }],
+        description: equipped
+          ? `🛡️ <b>${soldier.generalName}</b> kích hoạt [Luyện Binh], rút 1 lá và đeo ${formatCardText(equipped)} từ chồng bài rút!`
+          : `🛡️ <b>${soldier.generalName}</b> kích hoạt [Luyện Binh], rút 1 lá bài!`
+      });
+    }
+  }
+}
+
 function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
   damageElement = damageElement === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(damageElement) ? damageElement : "NORMAL";
   const target = state.players.find(x => x.seat === targetSeat);
@@ -9478,6 +9526,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       if (String(state.modeId).startsWith("dynasty_") && ["KING", "REBEL"].includes(target.role)) recordSeatMatchStat(state, attackerSeat, "roleDamage", finalDamage);
     }
   }
+  triggerGarrisonSoldierSkills(state, attacker, target, finalDamage);
   if (finalDamage > 0 && !options.skipTurnDamageCredit && attackerSeat === state.turnSeat && attackerSeat !== targetSeat) {
     state.turnDamageDealt = true;
     state.turnDamageDealtAmount = (Number(state.turnDamageDealtAmount) || 0) + finalDamage;

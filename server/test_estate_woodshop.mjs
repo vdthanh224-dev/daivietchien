@@ -26,8 +26,9 @@ assert.equal(reply.estate.woodshop.level,1,"xưởng xây xong phải lên Lv.1"
 now+=86400000;
 reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
 assert.equal(reply.harvestedWood,4);
+assert.equal(reply.timber,4,"Mộc Liệu phải vào kho phía server");
 reply=await run({action:"estate_harvest_wood",requestId:"harvest1"});
 assert.equal(reply.harvestedWood,4,"gửi lại cùng mã phải trả cùng số gỗ, không cộng trùng phía server");
-await assert.rejects(run({action:"estate_harvest_wood",requestId:"harvest2"}),/chưa có gỗ/);
+await assert.rejects(run({action:"estate_harvest_wood",requestId:"harvest2"}),/chưa có Mộc Liệu/);
 await assert.rejects(run({action:"estate_build",building:"woodshop",expectedLevel:1,requestId:"wood0003"}),/Biệt Viện Lv.2/);
 console.log("estate woodshop: PASS");
