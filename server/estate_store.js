@@ -15,7 +15,26 @@ const BUILD_SECONDS = [2, 60, 300, 900, 1800, 3600, 7200, 14400, 28800, 43200, 6
 // Cấp 1: 600/ngày, cấp 5: 888/ngày, cấp 15: 1.608/ngày.
 export const woodPerDay = level => level > 0 ? (25 + 3 * (level - 1)) * 24 : 0;
 export function accrueEstateWood(estate, now, politics = 75) {
-  const shop = estate.woodshop;
+  normalizeWoodshops(estate);
+  let total = { changed: false, produced: 0 };
+  for (const shop of estate.woodshops) {
+    const result = accrueOneWoodshop(shop, now, politics);
+    total.changed ||= result.changed;
+    total.produced += result.produced;
+  }
+  return total;
+}
+// Bốn ô Xưởng Gỗ như bốn thửa ruộng; dữ liệu cũ một xưởng chuyển thành ô số 1.
+export function normalizeWoodshops(estate) {
+  if (!Array.isArray(estate.woodshops)) {
+    estate.woodshops = [estate.woodshop || vacant(), vacant(), vacant(), vacant()];
+  }
+  while (estate.woodshops.length < 4) estate.woodshops.push(vacant());
+  estate.woodshops = estate.woodshops.slice(0, 4);
+  estate.woodshop = estate.woodshops[0];
+  return estate.woodshops;
+}
+function accrueOneWoodshop(shop, now, politics = 75) {
   if (!shop) return { changed: false, produced: 0 };
   if (!shop.level) {
     if (shop.job && shop.job.finishAt <= now) {
@@ -61,7 +80,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
   return db.transaction(async tx => {
     const [saved, member, savedPlayer] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid), tx.get("guilds", pid)]);
     const estate = saved || { villa: vacant(), fields: Array.from({ length: 4 }, vacant) };
-    estate.woodshop ||= vacant();
+    normalizeWoodshops(estate);
     const player = campaignPlayer(savedPlayer);
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
@@ -97,9 +116,14 @@ export async function estateAction(db, user, input, now = Date.now()) {
       if (Object.hasOwn(estate.woodReceipts, input.requestId)) {
         harvestedWood = estate.woodReceipts[input.requestId];
       } else {
-        harvestedWood = estate.woodshop.level > 0 ? estate.woodshop.storedWood || 0 : 0;
+        const woodIndex = Number.isInteger(input.woodshopIndex) ? input.woodshopIndex : -1;
+        if (woodIndex < -1 || woodIndex > 3) fail("Ô Xưởng Gỗ không hợp lệ.");
+        for (const [index, shop] of estate.woodshops.entries()) {
+          if (woodIndex !== -1 && index !== woodIndex) continue;
+          harvestedWood += shop.level > 0 ? shop.storedWood || 0 : 0;
+          shop.storedWood = 0;
+        }
         if (!harvestedWood) fail("Xưởng Gỗ chưa có Mộc Liệu để thu.");
-        estate.woodshop.storedWood = 0;
         // Mộc Liệu trữ phía server trong hồ sơ chiến dịch, dùng xây tỉnh thành.
         const timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + harvestedWood;
         if (!Number.isSafeInteger(timber) || timber < 0) fail("Số Mộc Liệu không hợp lệ.");
@@ -110,9 +134,9 @@ export async function estateAction(db, user, input, now = Date.now()) {
         changed = true;
       }
     } else if (input.action === "estate_build") {
-      if (!["villa", "field", "woodshop"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3))) fail("Công trình không hợp lệ.");
+      if (!["villa", "field", "woodshop"].includes(input.building) || (input.building === "field" && (!Number.isInteger(input.fieldIndex) || input.fieldIndex < 0 || input.fieldIndex > 3)) || (input.building === "woodshop" && input.woodshopIndex !== undefined && (!Number.isInteger(input.woodshopIndex) || input.woodshopIndex < 0 || input.woodshopIndex > 3))) fail("Công trình không hợp lệ.");
       if (typeof input.requestId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId)) fail("Thiếu mã giao dịch xây dựng.");
-      const building = input.building === "villa" ? estate.villa : input.building === "woodshop" ? estate.woodshop : estate.fields[input.fieldIndex];
+      const building = input.building === "villa" ? estate.villa : input.building === "woodshop" ? estate.woodshops[input.woodshopIndex || 0] : estate.fields[input.fieldIndex];
       if (building.lastRequestId !== input.requestId) {
         if (building.job) fail("Công trình đang thi công.");
         if (!Number.isSafeInteger(input.expectedLevel) || input.expectedLevel !== building.level) fail("Cấp công trình đã thay đổi. Hãy tải lại Dinh Thự.");
