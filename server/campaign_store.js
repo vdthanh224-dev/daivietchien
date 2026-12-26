@@ -785,7 +785,12 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     for(const [personUid,person] of people) if(person && (personUid!==uid ? arenaChanged : playerChanged||arenaChanged))await tx.put("guilds",await playerId(personUid),person);
     const reply=campaignArenaView(arena,uid,player,now);
     reply.sides=world.sides;
-    {const scores=factionScores(world);reply.season={index:world.seasonIndex,endsAt:(world.seasonIndex+1)*SEASON_MS-7*3600000,goal:SEASON_GOAL,scores,standings:Object.keys(scores).sort((a,b)=>scores[b]-scores[a]),lastSeason:world.lastSeason||null,canClaimSeason:!!(world.lastSeason&&player.side&&(player.seasonClaimedIndex??-1)<world.lastSeason.index)};}
+    {const scores=factionScores(world);
+     // canClaimSeason khớp đúng logic claim mặc định: mùa archive cũ nhất chưa claim, đóng góp >=100.
+     const claimable=player.side?Object.values(world.seasonArchive||{}).sort((a,b)=>a.index-b.index)
+       .find(a=>!(player.seasonClaimed||{})[a.index]&&seasonContributionOf(player,a.index)>=100
+         &&!(player.joinedAt&&a.closedAt&&player.joinedAt>a.closedAt)):null;
+     reply.season={index:world.seasonIndex,endsAt:(world.seasonIndex+1)*SEASON_MS-7*3600000,goal:SEASON_GOAL,scores,standings:Object.keys(scores).sort((a,b)=>scores[b]-scores[a]),lastSeason:world.lastSeason||null,canClaimSeason:!!claimable,claimableSeasonIndex:claimable?claimable.index:null};}
     {const daily=dailyOf(player,now);reply.daily={day:daily.day,quests:DAILY_QUESTS.map(q=>({...q,progress:Math.min(q.target,daily.progress[q.id]||0),claimed:daily.claimed.includes(q.id)}))};}
     reply.market=marketPrices(now);reply.report=report;reply.bonus=bonus;reply.starterGranted=starterGranted;reply.attrTraining=attrTrainingView(player,now);if(attrRefunds)reply.attrRefunds=attrRefunds;reply.just_crossed_milestone=justCrossedMilestone;
     reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>{const pl=provinceLevelOf(world,name);return [name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name],level:pl.level,progress:pl.progress/10,progressPermille:pl.progress,levelCost:provinceLevelCost(pl.level),garrisonCap:garrisonCap(pl.level,name,world.owners[name]),station:isStation(name)}];}));
