@@ -142,4 +142,16 @@ assert.equal(claim.wallet.silver, 0);
 assert.equal(claim.wallet.gold, 0);
 assert.equal(claim.wallet.tickets, 0);
 
+// Restart giữa chừng: giây đã ghi kho nhịp 60s không mất.
+const { _clearOnlineRamForTest } = await import("./online_reward_store.js");
+const restartUser = { $id: "user-restart", name: "Restart", prefs: {} };
+let rv = await onlineRewardAction(db, restartUser, { action: "online_view" }, now);
+rv = await onlineRewardAction(db, restartUser, { action: "online_view" }, now + 30000);
+rv = await onlineRewardAction(db, restartUser, { action: "online_view" }, now + 60000);
+assert.equal(rv.online.seconds, 60);
+_clearOnlineRamForTest(); // mô phỏng restart/deploy
+rv = await onlineRewardAction(db, restartUser, { action: "online_view" }, now + 90000);
+assert.equal(rv.online.seconds, 90, "restart không mất giây đã ghi kho");
+const rc = await onlineRewardAction(db, restartUser, { action: "online_claim", minutes: 1 }, now + 90000);
+assert.equal(rc.success, true); assert.equal(rc.granted.silver, 25);
 console.log("PASS: online rewards server day/heartbeat/claim/idempotent/double-send/gap/next-day/migration");

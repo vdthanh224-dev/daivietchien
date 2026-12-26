@@ -94,7 +94,14 @@ function publicState(state, now) {
   };
 }
 
-const onlineRam = new Map(); // uid -> {state, wallet, bossPoints} tích giây RAM khi xem
+const onlineRam = new Map(); // uid -> {state, wallet, bossPoints, persistedAt, persistedSeconds}
+export function _clearOnlineRamForTest() { onlineRam.clear(); }
+async function persistOnline(db, stateId, ram, now) {
+  const snapshot = JSON.parse(JSON.stringify(ram.state));
+  if (db.put) await db.put("guilds", stateId, snapshot);
+  else await db.transaction(async tx => tx.put("guilds", stateId, snapshot));
+  ram.persistedAt = now; ram.persistedSeconds = int(ram.state.seconds);
+}
 export async function onlineRewardAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
   if (typeof uid !== "string" || !uid || uid.length > 100) fail("Vui lòng đăng nhập lại.");
@@ -115,7 +122,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       state.lastSeenAt = int(ramClaim.state.lastSeenAt) || int(state.lastSeenAt);
     }
       const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
-      ram = { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints) };
+      ram = { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints), persistedAt: now, persistedSeconds: int(state.seconds) };
       if (onlineRam.size > 10000) onlineRam.clear();
       onlineRam.set(uid, ram);
     }
@@ -128,6 +135,10 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
         state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + Math.floor((now - last) / 1000));
       state.lastSeenAt = now;
     }
+    if (db.get) { const fresh = await db.get("guild_members", uid);
+      if (fresh && typeof fresh === "object") { ram.wallet = onlineWallet(fresh); ram.bossPoints = int(fresh.bossPoints); } }
+    const crossed = ONLINE_REWARDS.some(r => state.seconds >= r.minutes * 60 && int(ram.persistedSeconds) < r.minutes * 60);
+    if (crossed || now - int(ram.persistedAt) >= 60000) await persistOnline(db, stateId, ram, now);
     return { success: true, alreadyClaimed: false, message: "",
       granted: { silver: 0, gold: 0, tickets: 0 },
       online: publicState(state, now), wallet: ram.wallet, bossPoints: ram.bossPoints };
@@ -197,7 +208,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       }
     }
     await tx.put("guilds", stateId, state);
-    onlineRam.set(uid, { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints) });
+    onlineRam.set(uid, { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints), persistedAt: now, persistedSeconds: int(state.seconds) });
     return {
       success,
       alreadyClaimed,

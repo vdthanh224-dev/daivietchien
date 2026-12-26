@@ -191,8 +191,8 @@ async function restoreBattleRoom(roomId) {
 const jwtCache = new Map(); // hash -> {account, until} cache verify 60s, fail-closed khi hết hạn
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
-  let hash = 0; for (let i = 0; i < jwt.length; i++) hash = (hash * 31 + jwt.charCodeAt(i)) | 0;
-  const key = jwt.length + ":" + hash;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jwt));
+  const key = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   const hit = jwtCache.get(key);
   if (hit && hit.until > Date.now()) return hit.account;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
