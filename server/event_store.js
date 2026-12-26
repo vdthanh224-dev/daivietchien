@@ -225,6 +225,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
     await settle(state, tx, now);
     state.profiles[uid] = { name: clean(user.name, 40) || "Người chơi", createdAt };
     let gained = 0;
+    const walletDelta = { silver: 0, gold: 0, tickets: 0, skinTickets: 0, tokens: 0, shards: 0, chests: 0, wood: 0, materials: {} };
     if (action === "event_spend") {
       const resource = clean(input.resource, 20);
       const act = ACTIONS.has(input.act) ? input.act : "spend";
@@ -239,15 +240,28 @@ export async function eventAction(db, user, input, now = Date.now()) {
         else {
           const spendMember = await tx.get("guild_members", uid).catch(() => null)
             || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, tokens: 0 };
-          const field = { silver: "silver", diamond: "gold", ticket: "tickets", token: "tokens" }[resource];
+          const field = { silver: "silver", diamond: "gold", ticket: "tickets", token: "tokens",
+            shard: "shardPool", chest: "chests", wood: "wood" }[resource];
           const want = Math.floor(amount);
-          if (!field || !Number.isFinite(want) || want <= 0)
+          if ((!field && resource !== "material") || !Number.isFinite(want) || want <= 0)
             fail("Tài nguyên này chưa có kho server để trừ, không tính điểm Phong Vương.");
-          // Số dư CHỈ từ sổ delta server tự cộng/trừ. TUYỆT ĐỐI không seed
-          // từ prefs client tự ghi (walletBase/ticketsBase cũ cũng không tin).
-          const balance = Math.max(0, spendMember[field] || 0);
-          if (balance < want) fail("Tài nguyên server không đủ để tính điểm Phong Vương.");
-          spendMember[field] = (spendMember[field] || 0) - want;
+          // Số dư CHỈ từ sổ delta server tự cộng/trừ, không seed prefs.
+          if (resource === "material") {
+            spendMember.materials = spendMember.materials || {};
+            let total = Object.values(spendMember.materials).reduce((a, v) => a + Math.max(0, v || 0), 0);
+            if (total < want) fail("Tài nguyên server không đủ để tính điểm Phong Vương.");
+            let left = want;
+            for (const k of Object.keys(spendMember.materials)) {
+              const take = Math.min(left, Math.max(0, spendMember.materials[k] || 0));
+              if (take > 0) { spendMember.materials[k] -= take; walletDelta.materials[k] = -take; left -= take; }
+              if (!left) break;
+            }
+          } else {
+            const balance = Math.max(0, spendMember[field] || 0);
+            if (balance < want) fail("Tài nguyên server không đủ để tính điểm Phong Vương.");
+            spendMember[field] = (spendMember[field] || 0) - want;
+            walletDelta[field === "shardPool" ? "shards" : field] = -want;
+          }
           await tx.put("guild_members", uid, spendMember);
           gained = pointsFor(resource, want);
         }
@@ -342,7 +356,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
           ? Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY)) * seal.dailyGold : 0 }));
     const phase = now < vp.closeAt ? "running" : "settled";
     return {
-      gained, cohort, serverNowMs: now, serverTime: now,
+      gained, walletDelta, cohort, serverNowMs: now, serverTime: now,
       closeAtMs: vp.closeAt, phase, nextStartMs: nextVp.start,
       khanhCloseAtMs: kp ? kp.closeAt : null,
       sealTotals: { claimableGold: mySeals.reduce((a,x)=>a+x.claimableGold,0),
