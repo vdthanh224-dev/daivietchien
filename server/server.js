@@ -2492,14 +2492,14 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }));
       if(String(input.action).startsWith("account_level_")) return reply(await guildDb.transaction(async tx=>{
         const m=await tx.get("guild_members",account.$id)||{}; m.accountExp=Math.max(0,Number(m.accountExp)||0); m.accountLevelClaimed=m.accountLevelClaimed||{};
-        const milestones={10:{silver:2000,heroTicket:2},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,skinTicket:2},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,shardChoice:20},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:100}};
-        const level=Math.min(50,1+Math.floor(Math.sqrt(m.accountExp/50)));
+        const milestones={10:{silver:2000,heroTicket:2},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,skinTicket:2},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,shardChoice:20},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:100,skin:"trieu_thi_trinh_dac_biet"},55:{silver:25000,heroTicket:5},60:{silver:30000,skinTicket:3,diamond:50},65:{silver:35000,shardChoice:30},70:{silver:40000,heroTicket:8,diamond:80},75:{silver:50000,skinTicket:5,shardChoice:50},80:{silver:60000,skinTicket:10,diamond:100,skin:"thi_sach_dac_biet"}};
+        const level=Math.min(80,1+Math.floor(Math.sqrt(m.accountExp/50)));
         if(input.action==="account_level_claim"){ for(const [lv,r] of Object.entries(milestones)){ if(level>=Number(lv)&&!m.accountLevelClaimed[lv]){ m.accountLevelClaimed[lv]=Date.now();
           m.walletDelta=m.walletDelta||{}; m.walletDelta.silver=(Number(m.walletDelta.silver)||0)+(r.silver||0); m.walletDelta.gold=(Number(m.walletDelta.gold)||0)+(r.diamond||0);
           m.walletDelta.tickets=(Number(m.walletDelta.tickets)||0)+(r.heroTicket||0); m.walletDelta.skinTickets=(Number(m.walletDelta.skinTickets)||0)+(r.skinTicket||0);
           m.walletDelta.shardChoice=(Number(m.walletDelta.shardChoice)||0)+(r.shardChoice||0);
           m.frames=m.frames||[]; if(r.frame&&!m.frames.includes(r.frame))m.frames.push(r.frame);
-          m.cardBacks=m.cardBacks||[]; if(r.cardBack&&!m.cardBacks.includes(r.cardBack))m.cardBacks.push(r.cardBack); } }
+          m.skins=m.skins||[]; if(r.skin&&!m.skins.includes(r.skin))m.skins.push(r.skin); m.cardBacks=m.cardBacks||[]; if(r.cardBack&&!m.cardBacks.includes(r.cardBack))m.cardBacks.push(r.cardBack); } }
           await tx.put("guild_members",account.$id,m); }
         return {ok:true,level,exp:m.accountExp,milestones,claimed:m.accountLevelClaimed};
       }));
