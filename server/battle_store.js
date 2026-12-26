@@ -94,7 +94,7 @@ export function deserializeRoom(record, { now = Date.now(), leaderId = "", hydra
       for (const player of state.players) {
         if (!player.isAI) {
           player.isDisconnected = true;
-          player.isAiTakeover = false;
+          player.isAiTakeover = !!player.abandoned; // ghế bỏ trận giữ AI takeover qua restart
           player.disconnectedAt = now; // fresh grace window after a restart
         }
       }

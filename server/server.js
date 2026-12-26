@@ -1477,7 +1477,7 @@ function tickSharedRoom(roomId, room) {
     }
     // Pause while a disconnected human may still reconnect (grace window);
     // once AI has taken over, the battle proceeds and reconnect returns control.
-    if (room.state.players?.some(p => !p.isAI && p.isDisconnected && !p.isAiTakeover)) {
+    if (room.state.players?.some(p => !p.isAI && p.isDisconnected && !p.isAiTakeover && !p.abandoned)) {
       room.state.timerStartAt = Date.now();
       return;
     }
