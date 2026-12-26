@@ -765,7 +765,7 @@ function normalizeTitles(value) { let list = value; if (typeof list === "string"
   return id === "avatar_frame_bach_dang" ? id : "default";
 }
 function socialUserName(value) {
-  return String(value || "Đại Tướng Quân").trim().slice(0, 64) || "Đại Tướng Quân";
+  return String(value || "Đại Tướng Quân").trim().slice(0, 32) || "Đại Tướng Quân";
 }
 
 let lastSocialAppwriteSync = 0;
@@ -2525,7 +2525,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
             socialFriends.set(socialId, new Set(saved.friends));
             for (const r of saved.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
-          const name = socialUserName(userName || payload.fromUserName);
+          const name = socialUserName(socialAccount.name);
           if (action === "SOCIAL_REGISTER") {
             const level = Math.min(30, Math.max(1, Number(payload.level) || 1));
             const previous = socialProfiles.get(socialId);
@@ -2733,7 +2733,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const actorId = roomAccount.$id;
           const actorMember = {
             userId: actorId,
-            userName: socialUserName(userName),
+            userName: socialUserName(roomAccount.name),
             level: Number(payload.level) || 1,
             rankIndex: Number(payload.rankIndex) || 0,
             rankStars: Number(payload.rankStars) || 0,
@@ -2944,7 +2944,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
-          if (payload.userName) slot.userName = String(payload.userName);
+          if (draftAccount?.name) slot.userName = socialUserName(draftAccount.name);
           const wasAdmin = slot.isAdmin === true;
           // Không tin payload.isAdmin: chỉ JWT Appwrite đã xác thực mới là admin.
           slot.isAdmin = verifiedAdmin;
