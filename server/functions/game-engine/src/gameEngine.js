@@ -1106,7 +1106,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
         Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp });
       } else {
         const input = normalizedInputs.find(slot => slot.seat === p.seat);
-        p.pveRelics = selectRelics(input.pveRelics, options.bossPointsByUser?.[p.userId] || 0);
+        p.pveRelics = modeId === "boss_coop" ? selectRelics(input.pveRelics, options.bossPointsByUser?.[p.userId] || 0) : [];
         if(p.pveRelics.includes("seal")) {p.maxHp++;p.hp++;p.startingHp++;}
       }
     }
@@ -13139,7 +13139,7 @@ export function getMatchResult(state, requestingSeat) {
   return {
     ...state.result,
     heroId: player.heroId,
-    ...(state.bossId && player.seat !== bossSeatOf(state) ? {bossId:state.bossId, bossPoints:!bossEligible ? 0 : isWinner ? 50 : 10} : {}),
+    ...(state.modeId === "boss_coop" && state.bossId && player.seat !== bossSeatOf(state) ? {bossId:state.bossId, bossPoints:!bossEligible ? 0 : isWinner ? 50 : 10} : {}),
     rewardStats: { ...ensureMatchStatsBySeat(state)[String(player.seat)], roleDamage: undefined, wonByRole: undefined },
     statsBySeat,
     isWinner,
