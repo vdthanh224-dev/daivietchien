@@ -2630,7 +2630,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               socialFriendSet(socialId).delete(targetId);
               if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId); socialFriends.set(targetId, new Set(sv.friends)); }
               socialFriendSet(targetId).delete(socialId);
-              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)] }); // bảo toàn incoming đích
+              { const svT = await loadFriends(guildDb, targetId);
+              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)],
+                incoming: (svT.incoming||[]).filter(r=>r.fromUserId!==socialId) }); }
             }
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING"),
