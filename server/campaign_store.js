@@ -671,12 +671,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(level>=10)progress=0;
       const refundWood=remaining>0&&effective>0?Math.floor(remaining*amount/effective):0;
       player.timber+=refundWood;
-      { const net=amount-refundWood;
+      const net=amount-refundWood;
+      world.provinceBuildDay[target].amount-=refundWood;
+      {
         if(player.buildContribDay?.day!==dayKey)player.buildContribDay={day:dayKey,points:0};
         const pts=Math.min(net/20, Math.max(0,40-player.buildContribDay.points));
         player.buildContribDay.points+=pts; addSeasonContribution(player, world.seasonIndex, pts); }
       world.provinceBuildLedger||={};
-      (world.provinceBuildLedger[target]||=[]).push({uid,amount,effective,fromLevel,toLevel:level,at:now});
+      (world.provinceBuildLedger[target]||=[]).push({uid,amount:net,effective,fromLevel,toLevel:level,at:now});
       world.provinceBuildLedger[target]=world.provinceBuildLedger[target].slice(-500);
       world.provinceLevels[target]={level,progress,permille:true};
       if(leveled){
@@ -694,7 +696,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           if(!soldier.kind||soldier.kind==="soldier"||soldier.kind==="elite"){soldier.kind=kind;soldier.elite=false;promoted++;}
         }
       }
-      {const d=dailyOf(player,now);d.progress.build=(d.progress.build||0)+amount;}guildWorkDone=true;player.lastProvinceBuild={province:target,level,progress:progress/10,progressPermille:progress,gainPermille:gain,amount,leveled,at:now};
+      {const d=dailyOf(player,now);d.progress.build=(d.progress.build||0)+net;}guildWorkDone=true;player.lastProvinceBuild={province:target,level,progress:progress/10,progressPermille:progress,gainPermille:gain,amount:net,leveled,at:now};
       changed=playerChanged=true;
     } else if(input.action==="campaign_claim_daily") {
       const quest=DAILY_QUESTS.find(q=>q.id===input.questId);
