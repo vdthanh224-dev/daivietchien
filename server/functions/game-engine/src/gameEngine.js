@@ -12859,7 +12859,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
   player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
-  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? (1 + ((Number(player.campaignMilestone?.intellect?.bonusDrawPerTurn)||0)>=2 ? 2 : ((Number(player.campaignMilestone?.intellect?.bonusDrawPerTurn)||0)===1 && firstHeroTurn ? 1 : 0))) : 0);
+  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? Math.max(Number(player.campaignMilestone?.intellect?.bonusDrawPerTurnNpc)||0, firstHeroTurn ? (Number(player.campaignMilestone?.intellect?.bonusFirstTurnDraw)||0) : 0) : 0);
   const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
   const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
   const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);

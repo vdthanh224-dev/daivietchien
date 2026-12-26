@@ -97,6 +97,6 @@ assert.equal(view.focus.expected_today, 6);
 person().attrSkills.intellect = 4; person().attrShards.intellect = 100; person().foodKg = 5000;
 r = await run("tt", { action: "campaign_attr_upgrade", attr: "intellect", requestId: "up-cross" });
 assert.deepEqual(r.just_crossed_milestone, { attr: "intellect", level: 5 });
-assert.equal(r.attrTraining.attrs.intellect.current_effect.bonusDrawPerTurn, 1);
+assert.equal(r.attrTraining.attrs.intellect.current_effect.bonusFirstTurnDraw, 1);
 
 console.log("PASS thong-tri: tổng mốc, giá Võ/Chính cũ, rơi/cắt/focus, hiệu quả mốc, migration 115/555/600+4580, API, focus/convert/upgrade idempotent");
