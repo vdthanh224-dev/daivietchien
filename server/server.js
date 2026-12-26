@@ -35,6 +35,7 @@ import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
 import { masteryAction } from "./mastery_store.js";
+import { gachaAction } from "./gacha_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -2340,6 +2341,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
+      if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
