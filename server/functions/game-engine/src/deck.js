@@ -47,14 +47,16 @@ export const CARD_SUBTYPES = {
 export function createCard(id, name, suit, rank, category, subType, desc, range = 1, distMod = 0) {
   if (category === CARD_CATEGORIES.BASIC && subType === CARD_SUBTYPES.ATTACK_NORMAL) name = "Trảm";
   const numericRank = Number(rank);
-  const normalizedRank = Number.isFinite(numericRank) && numericRank >= 10 ? mapLegacyRank(numericRank) : Math.max(0, Math.min(9, numericRank || 0));
-  return { id, name, suit, rank: normalizedRank, category, subType, desc, range, distMod };
+  const normalizedRank = Number.isFinite(numericRank) && numericRank >= 10 ? mapLegacyRank(numericRank) : Math.max(0, Math.min(10, numericRank || 0));
+  const suitColor = { Spade: "Đen", Club: "Xanh", Diamond: "Vàng", Heart: "Đỏ" }[suit] || suit;
+  if (subType === CARD_SUBTYPES.WINE) name = "Miếng Trầu";
+  return { id, name, suit: suitColor, rank: normalizedRank, category, subType, desc, range, distMod };
 }
 
 function mapLegacyRank(rank) {
   const numeric = Number(rank);
   if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.min(9, Math.round((numeric - 1) * 9 / 12)));
+  return Math.max(0, Math.min(10, Math.round((numeric - 1) * 10 / 12)));
 }
 
 export function createDeck80() {
