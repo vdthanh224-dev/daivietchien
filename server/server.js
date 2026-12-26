@@ -2477,8 +2477,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }
       if(String(input.action).startsWith("match_history_")) return reply(await guildDb.transaction(async tx=>{
         const m=await tx.get("guild_members",account.$id)||{}; m.matchHistory=m.matchHistory||{};
-        const mode=String(input.modeId||"all").slice(0,32);
-        if(input.action==="match_history_record"){ const e={at:Date.now(),mode,result:String(input.result||"").slice(0,16),heroId:Number(input.heroId)||0};
+        const MODES=new Set(["all","2v2","1v1","dynasty_5","dynasty_8","boss_coop","guild_boss_solo","ffa_4"]); const mode=MODES.has(String(input.modeId||"all"))?String(input.modeId||"all"):"all";
+        if(input.action==="match_history_record"){ return {ok:false,error:"Lịch sử chỉ ghi từ chốt trận phía máy chủ."}; } if(false){ const e={at:Date.now(),mode,result:String(input.result||"").slice(0,16),heroId:Number(input.heroId)||0};
           m.matchHistory[mode]=[...(m.matchHistory[mode]||[]),e].slice(-50); await tx.put("guild_members",account.$id,m); return {ok:true,count:m.matchHistory[mode].length}; }
         return {ok:true,mode,history:(m.matchHistory[mode]||[]).slice(-50)};
       }));
