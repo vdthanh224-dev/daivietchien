@@ -34,7 +34,8 @@ import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
-import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec } from "./matchmaking_wait.js";
+import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
+import { noteActivePlayer, activePlayers7d, noteVerifiedRank, rankOf, skillBand, roomsCompatible, balanceTeams4, logMatchDecision } from "./matchmaking_skill.js";
 
 const rooms = new Map();
 const customRoomStore = createCustomRoomStore();
@@ -486,9 +487,33 @@ async function sweepAppwriteMatchmaking() {
       if (!anchor) continue;
       const anchorPlayers = matchmakingRealPlayers(anchor);
       const seen = new Set(anchorPlayers.map((player) => String(player.userId)));
-      for (const source of candidates.slice(1)) {
+      const queueHumans = candidates.reduce((a, r) => a + matchmakingRealPlayers(r).length, 0);
+      const waitedSec = Math.max(0, (now - (anchor.timestamp || now)) / 1000);
+      const band = skillBand({ active7d: activePlayers7d(now), queueHumans,
+        required: matchmakingRequiredHumans(anchor.modeId || "2v2"), waitedSec });
+      const ranksOf = room => matchmakingRealPlayers(room).map(p => rankOf(p.userId));
+      const ordered = candidates.slice(1).sort((a, b) => {
+        const dist = r => { const x = ranksOf(r).filter(v => v !== null), y = ranksOf(anchor).filter(v => v !== null);
+          return x.length && y.length ? Math.abs(x[0] - y[0]) : 0; };
+        return dist(a) - dist(b);
+      });
+      for (const source of ordered) {
         if (anchor.slots.every((slot) => !slot.isEmpty && !slot.isAI)) break;
+        if (!roomsCompatible(ranksOf(anchor), ranksOf(source), band)) {
+          logMatchDecision({ mode: anchor.modeId, band, waitedSec, queueHumans, merged: false, reason: "band" });
+          continue;
+        }
         const mergeOutcome = mergeAppwriteMatchmakingRooms(anchor, source);
+        if (mergeOutcome.changed) logMatchDecision({ mode: anchor.modeId, band: Number.isFinite(band) ? band : "open",
+          waitedSec, queueHumans, active7d: activePlayers7d(now), merged: true,
+          humans: matchmakingRealPlayers(anchor).length });
+        // Đủ 4 người thật 2v2: chia đội cân mạnh-yếu theo rank server xác thực.
+        if (mergeOutcome.changed && (anchor.modeId || "2v2") === "2v2"
+            && matchmakingRealPlayers(anchor).length === 4 && anchor.slots.length === 4) {
+          const players = matchmakingRealPlayers(anchor).map(p => ({ ...p, rank: rankOf(p.userId) }));
+          const balanced = balanceTeams4(players);
+          anchor.slots = balanced.map((p, i) => ({ ...p, seatNumber: i + 1, isDragon: i === 0 || i === 3, isEmpty: false, isAI: false }));
+        }
         if (!mergeOutcome.changed) continue;
         const anchorPath = `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(anchor.documentId)}`;
         const updated = await appwriteMatchmakingRequest(anchorPath, { method: "PATCH", body: JSON.stringify(matchmakingRoomPayload(anchor)) });
@@ -2387,6 +2412,17 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
+          // Rank/active chỉ từ server: JWT xác thực + bossPoints trong guild_members.
+          // rankPoints client gửi trong payload bị bỏ qua hoàn toàn.
+          if (payload.accountJwt) {
+            const account = await guildAccount(payload.accountJwt).catch(() => null);
+            if (account?.$id) {
+              noteActivePlayer(account.$id);
+              const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
+              if (member) { noteVerifiedRank(account.$id, member.bossPoints || 0);
+                if (payload.userId) noteVerifiedRank(payload.userId, member.bossPoints || 0); }
+            }
+          }
           return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));
         }
         if (action === "MATCHMAKING_STOP") {
