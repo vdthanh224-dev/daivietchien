@@ -41,7 +41,14 @@ function seedClaimed(user, season) {
 function view(state, member) {
   return { ok: true, season: { seasonId: state.seasonId, xp: state.xp,
     level: Math.min(SEASON_MAX_TIER, Math.floor(state.xp / SEASON_XP_PER_TIER)),
-    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics },
+    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics,
+    progress: (() => { const d=state.daily||{}, w=state.weekly||{}, r=state.receipts||{};
+      const has=k=>!!r[k+":"+(k.startsWith("daily")?d.day:w.week)];
+      return { daily:{day:d.day||"",plays:int(d.plays),wins:int(d.wins),
+          milestones:{play1:has("daily-play1"),play3:has("daily-play3"),win1:has("daily-win1"),win3:has("daily-win3")}},
+        weekly:{week:w.week||"",plays:int(w.plays),wins:int(w.wins),brawlWins:int(w.brawlWins),
+          milestones:{play10:has("weekly-play10"),play25:has("weekly-play25"),win10:has("weekly-win10"),
+            brawl1:has("brawl1"),brawl3:has("brawl3"),brawl5:has("brawl5")}} }; })() },
     wallet: { silver: int(member.silver), gold: int(member.gold), tickets: int(member.tickets),
       skinTickets: int(member.skinTickets), tokens: int(member.tokens),
       materials: member.materials || {}, shards: member.shards || {} } };
