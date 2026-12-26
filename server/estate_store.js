@@ -79,7 +79,7 @@ function accrueOneWoodshop(shop, now, politics = 75) {
 // Buildings use server deadlines; viewing/finishing construction never needs a ticking DB job.
 export async function estateAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
-  if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build", "estate_harvest", "estate_harvest_wood"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
+  if (typeof uid !== "string" || !uid || uid.length > 100 || !["estate_view", "estate_build", "estate_harvest", "estate_harvest_wood", "estate_reminder_ack"].includes(input?.action)) fail("Thao tác Dinh Thự không hợp lệ.");
   const pid = await playerId(uid), id = "e" + pid.slice(1);
   return db.transaction(async tx => {
     const [saved, member, savedPlayer] = await Promise.all([tx.get("guilds", id), tx.get("guild_members", uid), tx.get("guilds", pid)]);
@@ -165,6 +165,11 @@ export async function estateAction(db, user, input, now = Date.now()) {
       await tx.put("guild_members", uid, wallet);
       await tx.put("guilds", pid, player);
     }
+    if (input.action === "estate_reminder_ack") {
+      estate.reminderAck = { ...(estate.reminderAck || {}),
+        [input.kind === "wood" ? "wood" : "rice"]: String(input.cycleId || "").slice(0, 80) };
+      await tx.put("guilds", id, estate);
+    }
     const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
     { const politics = ricePolitics(player);
       const cell = (level, stored, cap, perHour) => ({ level, stored, cap, perHour,
@@ -174,9 +179,25 @@ export async function estateAction(db, user, input, now = Date.now()) {
         f.level ? (25 + 3 * (f.level - 1)) * politics / 75 : 0));
       const woodshops = estate.woodshops.map(w => cell(w.level, w.storedWood || 0, estateWoodCap(w.level, politics),
         w.level ? (25 + 3 * (w.level - 1)) * politics / 150 : 0));
-      publicEstate.storage = { fields, woodshops, politics,
-        riceStored: fields.reduce((a, c) => a + c.stored, 0), riceCap: fields.reduce((a, c) => a + c.cap, 0),
-        woodStored: woodshops.reduce((a, c) => a + c.stored, 0), woodCap: woodshops.reduce((a, c) => a + c.cap, 0) }; }
-    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
+      const total = cells => { const stored = cells.reduce((a,c)=>a+c.stored,0), cap = cells.reduce((a,c)=>a+c.cap,0),
+          perHour = cells.reduce((a,c)=>a+c.perHour,0);
+        return { stored, cap, perHour, full: cap > 0 && stored >= cap,
+          hoursToFull: cap <= 0 ? null : stored >= cap ? 0 : perHour > 0 ? (cap - stored) / perHour : null,
+          percent: cap > 0 ? Math.min(100, stored / cap * 100) : 0,
+          errorCode: cap <= 0 ? "CAP_INVALID" : null }; };
+      const rice = total(fields), wood = total(woodshops);
+      const plots = [...fields.map((c,i)=>({kind:"rice",index:i,state:c.level?"active":"empty",...c,
+          hoursToFull: c.cap<=0?null:c.stored>=c.cap?0:c.perHour>0?(c.cap-c.stored)/c.perHour:null})),
+        ...woodshops.map((c,i)=>({kind:"wood",index:i,state:c.level?"active":"empty",...c,
+          hoursToFull: c.cap<=0?null:c.stored>=c.cap?0:c.perHour>0?(c.cap-c.stored)/c.perHour:null}))];
+      const reminderFor = (kind, t, cells) => { const cycleId = kind + ":" +
+          Math.floor(Math.min(...cells.filter(c=>c.full).map(c=>c.fullAt), now) / 3600000);
+        return { show: t.full && estate.reminderAck?.[kind] !== cycleId, cycleId, kind }; };
+      const reminders = [reminderFor("rice", rice, fields), reminderFor("wood", wood, woodshops)];
+      publicEstate.storage = { fields, woodshops, politics, rice, wood, plots,
+        riceStored: rice.stored, riceCap: rice.cap, woodStored: wood.stored, woodCap: wood.cap,
+        reminder: reminders.find(r => r.show) || { show: false, cycleId: "", kind: "" }, reminders,
+        redDot: rice.percent >= 90 || wood.percent >= 90 }; }
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, harvest: { riceKg: harvestedKg, wood: harvestedWood }, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
   });
 }
