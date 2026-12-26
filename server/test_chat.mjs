@@ -30,6 +30,7 @@ const sandbox = {
         "jwt-admin-a": { $id: "a", email: "a@example.test", labels: ["admin"] },
         "jwt-admin-adm": { $id: "adm", email: "adm@example.test", labels: ["admin"] },
         "jwt-user-b": { $id: "b", email: "b@example.test", labels: [] },
+        "jwt-user-c": { $id: "c", email: "c@example.test", labels: [] },
       };
       const account = accounts[jwt];
       return Promise.resolve(account
@@ -57,7 +58,7 @@ async function connect(userId, appHandler = handler, tests = sandbox.chatTests, 
   await appHandler({ headers: new Headers({ upgrade: "websocket" }), socket });
   socket.action = async (payload) => {
     socket.onmessage({ data: JSON.stringify(payload) });
-    await new Promise((resolve) => setImmediate(resolve));
+    for (let i=0;i<10;i++) await new Promise((resolve) => setImmediate(resolve));
     await tests.waitLobby();
   };
   if (userId) await socket.action({ action: "SOCIAL_REGISTER", userId, userName: `Tên ${userId}`, ...(accountJwt ? { accountJwt } : {}) });
@@ -103,7 +104,7 @@ for (const text of [" \n\t ", "x".repeat(281), {}, null]) {
   assert(last(a, "CHAT_ERROR"));
   assert.equal(count(b), previousCount);
 }
-const c = await connect("c");
+const c = await connect("c", handler, sandbox.chatTests, "jwt-user-c");
 await subscribe(c);
 assert.equal(last(c, "CHAT_HISTORY").messages.length, 1);
 await b.action({ action: "CHAT_UNSUBSCRIBE", channel: "lobby" });

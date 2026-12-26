@@ -1065,7 +1065,8 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
     if (action === "CHAT_BLOCK") { if (!cs.blocks.has(me)) cs.blocks.set(me, new Set()); cs.blocks.get(me).add(String(payload.targetUserId || "")); }
-    else cs.reports.push({ by: me, target: String(payload.targetUserId || ""), at: Date.now() });
+    else { const mid = String(payload.messageId || ""); const dup = cs.reports.some(r => r.by === me && r.messageId === mid && mid);
+      if (!dup) cs.reports.push({ by: me, target: String(payload.targetUserId || ""), messageId: mid, at: Date.now() }); }
     return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "" }));
   }
   if (action === "CHAT_SUBSCRIBE") {
@@ -1077,7 +1078,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       if (socket.readyState !== WebSocket.OPEN) return;
       lobbyChatSockets.add(socket);
     }
-    socket.send(JSON.stringify({ type: "CHAT_HISTORY", channel, roomId: room ? currentRoomId : "", messages: history,
+    socket.send(JSON.stringify({ type: "CHAT_HISTORY", channel, roomId: room ? currentRoomId : "", messages: history.filter(m2 => !(globalThis.__chatState?.blocks?.get(String(socket.socialUserId || ""))?.has(String(m2.userId || "")))),
       historyLimit: channel === "lobby" ? LOBBY_CHAT_HISTORY_LIMIT : CHAT_HISTORY_LIMIT }));
     return;
   }
@@ -1127,15 +1128,15 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (Array.from(text).length > chatLimit) {
       return sendChatError(socket, channel, `Tin nhắn tối đa ${chatLimit} ký tự`);
     }
-    if (channel === "lobby" && !sender.isAdmin) {
+    if (channel === "lobby") {
       const acct = String(sender.userId || socket.socialUserId || "");
       globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
       const cs = globalThis.__chatState;
       if (cs.streakUser === acct && cs.streak >= 5)
         return sendChatError(socket, channel, "Bạn đã gửi 5 tin liên tiếp, hãy chờ người khác lên tiếng");
-      const level = Math.max(1, Number(sender.level) || 1);
+      const level = Math.min(30, Math.max(1, Number(sender.level) || 1)); // kẹp trần, Lv10000 không xuống sàn
       const active = Math.max(1, lobbyChatSockets.size);
-      const cooldownMs = Math.min(90000, Math.max(3000,
+      const cooldownMs = sender.isAdmin ? 1000 : Math.min(90000, Math.max(3000,
         30000 * (1 + (active - 1) * 0.1) / (1 + (level - 1) * 0.15)));
       const last = cs.last.get(acct) || 0;
       if (acct && now - last < cooldownMs)
@@ -1163,7 +1164,10 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
   if (!quickPhrase) socket.lastChatSentAt = now;
   const packet = JSON.stringify({ type: "CHAT_MESSAGE", ...message });
   const recipients = room ? room.sockets.values() : new Set([...lobbyChatSockets, socket]);
+  const cs2 = globalThis.__chatState;
   for (const recipient of recipients) {
+    const rid = String(recipient.socialUserId || "");
+    if (cs2?.blocks?.get(rid)?.has(String(sender.userId || ""))) continue; // Chặn lọc broadcast
     if (recipient.readyState === WebSocket.OPEN) recipient.send(packet);
   }
 }
@@ -2498,7 +2502,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             for (const r of saved.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
           const name = socialUserName(userName || payload.fromUserName);
           if (action === "SOCIAL_REGISTER") {
-            const level = Math.max(1, Number(payload.level) || 1);
+            const level = Math.min(30, Math.max(1, Number(payload.level) || 1));
             const previous = socialProfiles.get(socialId);
             socialProfiles.set(socialId, {
               userId: socialId,
