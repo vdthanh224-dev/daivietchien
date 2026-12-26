@@ -129,7 +129,7 @@ export function accrueEstateRice(estate, now, politics = 75) {
     const before = field.storedKg || 0;
     // Cũ vượt trần giữ nguyên; chạm trần ngừng sản xuất, phần lẻ xóa, không bù ngược.
     const stored = before >= cap ? before : Math.min(cap, before + kg);
-    if (!Number.isSafeInteger(units) || !Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
+    if (!Number.isFinite(units) || units < 0 || !Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
     if (!kg && !force && stored < cap) return;
     field.storedKg = stored;
     field.riceRemainderB = stored >= cap ? 0 : units - kg; delete field.riceRemainder75;

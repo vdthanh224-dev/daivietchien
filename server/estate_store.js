@@ -77,7 +77,7 @@ function accrueOneWoodshop(shop, now, politics = 75, villaLevel = 1) {
     const cap = estateWoodCap(shop.level, politics);
     const before = shop.storedWood || 0;
     const stored = before >= cap ? before : Math.min(cap, before + wood);
-    if (!Number.isSafeInteger(units) || wood < 0) throw Error("Số gỗ trong xưởng không hợp lệ.");
+    if (!Number.isFinite(units) || units < 0 || wood < 0) throw Error("Số gỗ trong xưởng không hợp lệ.");
     if (!wood && !force && stored < cap) return 0;
     shop.storedWood = stored;
     shop.woodRemainderB = stored >= cap ? 0 : units - wood; delete shop.woodRemainder;
@@ -188,7 +188,8 @@ export async function estateAction(db, user, input, now = Date.now()) {
     if (!estate.refundB) {
       const oldCost = (base, lv) => base * lv * (lv + 1) / 2;
       const newCost = (kind, lv) => { let t = 0; for (let l = 1; l <= lv; l++) { const p = estateUpgradeCost(kind, l); t += p.silver + p.rice * 0.5 + p.wood; } return t; };
-      const levels = { villa: estate.villa.level, fields: estate.fields.map(x => x.level), woodshops: estate.woodshops.map(x => x.level) };
+      const eff = b => Math.max(b.level || 0, b.job?.level || 0);
+      const levels = { villa: eff(estate.villa), fields: estate.fields.map(eff), woodshops: estate.woodshops.map(eff) };
       const oldTotal = oldCost(5000, levels.villa) + levels.fields.reduce((a, lv) => a + oldCost(2500, lv), 0) + levels.woodshops.reduce((a, lv) => a + oldCost(4000, lv), 0);
       const newTotal = newCost("villa", levels.villa) + levels.fields.reduce((a, lv) => a + newCost("field", lv), 0) + levels.woodshops.reduce((a, lv) => a + newCost("woodshop", lv), 0);
       const amount = Math.min(30000, Math.max(0, Math.round(oldTotal - newTotal)));
@@ -239,6 +240,6 @@ export async function estateAction(db, user, input, now = Date.now()) {
         riceStored: rice.stored, riceCap: rice.cap, woodStored: wood.stored, woodCap: wood.cap,
         reminder: reminders.find(r => r.show) || { show: false, cycleId: "", kind: "" }, reminders,
         redDot: rice.percent >= 90 || wood.percent >= 90 }; }
-    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, harvest: { riceKg: harvestedKg, wood: harvestedWood }, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, villaBuildSeconds: Array.from({length:15},(_,i)=>estateBuildSeconds("villa",i+1)), harvestedKg, harvestedFields, harvestedWood, harvest: { riceKg: harvestedKg, wood: harvestedWood }, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
   });
 }
