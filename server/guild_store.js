@@ -314,6 +314,9 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng."); m.shards[h]=nonNeg(m.shards[h])+10; extra={granted:{shards:{[h]:10}}};}
         else if(id==="skin_ticket"){m.skinTickets=nonNeg(m.skinTickets)+1; extra={granted:{skinTickets:1}};}
         else if(id==="dynasty_summon"){const eras={"Trưng Vương / Văn Lang":[1,21],"Ngô – Đinh – Tiền Lê":[22,37],"Lý":[38,47],"Trần":[48,75]}; const p=eras[input.era]; if(!p) fail("Hãy chọn triều đại."); const h=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); m.shards[h]=nonNeg(m.shards[h])+15; extra={granted:{heroId:h,shards:{[h]:15}}};}
+        else if(id==="card_back_dong_son"){m.cosmetics=[...(m.cosmetics||[]),id]; m.tickets=nonNeg(m.tickets)+2; extra={granted:{tickets:2}};}
+        else if(id==="avatar_frame_bach_dang"){m.cosmetics=[...(m.cosmetics||[]),id]; m.skinTickets=nonNeg(m.skinTickets)+2; extra={granted:{skinTickets:2}};}
+        else if(id==="title_doc_chien"){m.cosmetics=[...(m.cosmetics||[]),id]; m.pendingShards=nonNeg(m.pendingShards)+20; extra={granted:{pendingShards:20}};}
         else {m.cosmetics=[...(m.cosmetics||[]),id]; extra={granted:{cosmetic:id}};}
         (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
         markReceipt();

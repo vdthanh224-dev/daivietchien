@@ -40,8 +40,8 @@ export const EVENT_REWARDS = {
     {rankFrom:11,rankTo:50,gold:5,silver:500}],
   guildLeader: [{rank:1,gold:100,tickets:2,silver:10000},{rank:2,gold:50,tickets:1,silver:5000},
     {rank:3,gold:30,tickets:1,silver:3000},{rankFrom:4,rankTo:10,gold:15,silver:2000}],
-  guildMember: [{rank:1,gold:20,silver:2000,goldPool:400,fund:1000},{rank:2,gold:10,silver:1000,goldPool:200,fund:600},
-    {rank:3,gold:5,silver:500,goldPool:100,fund:400},{rankFrom:4,rankTo:10,gold:0,silver:0,fund:200}],
+  guildMember: [{rank:1,gold:100,tickets:2,silver:10000},{rank:2,gold:50,tickets:1,silver:5000},
+    {rank:3,gold:30,tickets:1,silver:3000},{rankFrom:4,rankTo:10,gold:15,silver:2000}],
   khanh: [{rank:1,gold:300,tickets:5,silver:20000},{rank:2,gold:200,tickets:3,silver:12000},
     {rank:3,gold:150,tickets:2,silver:8000},{rankFrom:4,rankTo:10,gold:75,tickets:1,silver:4000},
     {rankFrom:11,rankTo:50,gold:25,silver:1000}],
@@ -49,6 +49,27 @@ export const EVENT_REWARDS = {
     {rank:3,gold:400,tickets:4,skinTickets:2,silver:40000},{rankFrom:4,rankTo:10,gold:200,tickets:2,silver:20000}],
 };
 export const rewardFor = (table, rank) => table.find(r => r.rank === rank || (rank >= (r.rankFrom||99) && rank <= (r.rankTo||0))) || null;
+export const cardBackIdFor = (kind, rank) => rank >= 1 && rank <= 3 ? `card_back_top_${String(kind).replace("vuong-quan-doan-thanh-vien","vuong-quan-doan")}_${rank}` : "";
+export function withCardBack(reward, kind, rank, closeAt) {
+  if (!reward) return reward;
+  const id = cardBackIdFor(kind, rank);
+  return id ? { ...reward, cardBack: { id, kind: String(kind).replace("vuong-quan-doan-thanh-vien","vuong-quan-doan"), rank, expiresAt: closeAt + 30 * DAY } } : reward;
+}
+export function activeCardBacks(member, now) {
+  const timed = member?.cardBacksTimed && typeof member.cardBacksTimed === "object" ? member.cardBacksTimed : {};
+  return Object.entries(timed).filter(([,exp]) => Number(exp) > now)
+    .map(([id,expiresAt]) => ({ id, expiresAt: Number(expiresAt), daysLeft: Math.ceil((Number(expiresAt)-now)/DAY) }))
+    .sort((a,b)=>b.expiresAt-a.expiresAt);
+}
+function grantMailReward(member, reward) {
+  member.silver=(member.silver||0)+(reward.silver||0); member.gold=(member.gold||0)+(reward.gold||0);
+  member.tickets=(member.tickets||0)+(reward.tickets||0); member.skinTickets=(member.skinTickets||0)+(reward.skinTickets||0);
+  if (reward.cardBack?.id && reward.cardBack.expiresAt) {
+    member.cardBacksTimed = member.cardBacksTimed && typeof member.cardBacksTimed === "object" ? member.cardBacksTimed : {};
+    member.cardBacksTimed[reward.cardBack.id] = Math.max(Number(member.cardBacksTimed[reward.cardBack.id])||0, reward.cardBack.expiresAt);
+    if (!member.equippedCardBack) member.equippedCardBack = reward.cardBack.id;
+  }
+}
 const ranked = map => Object.entries(map || {}).map(([id,e])=>({id,...e}))
   .filter(e=>e.score>0).sort((a,b)=>b.score-a.score || a.updatedAt-b.updatedAt);
 function mailReward(state, uid, period, kind, rank, reward, at) {
@@ -165,7 +186,7 @@ async function settle(state, tx, now) {
     for (const [cohort, scores] of Object.entries(p.personal || {})) {
       const rows = ranked(scores);
       rows.slice(0, 50).forEach((w, i) =>
-        mailReward(state, w.id, key + ":" + cohort, "vuong-ca-nhan", i + 1, rewardFor(EVENT_REWARDS.personal, i + 1), closeAt));
+        mailReward(state, w.id, key + ":" + cohort, "vuong-ca-nhan", i + 1, withCardBack(rewardFor(EVENT_REWARDS.personal, i + 1), "vuong-ca-nhan", i + 1, closeAt), closeAt));
       const w = rows[0]; if (!w) continue;
       p.winners[cohort] = { personal: w.id, score: w.score };
       grant(state, w.id, p.personalName || p.name, "vuong-ca-nhan", closeAt, key);
@@ -179,19 +200,19 @@ async function settle(state, tx, now) {
         const rank = i + 1;
         const g = tx ? await tx.get("guilds", w.id).catch(() => null) : null;
         const leader = w.leader || g?.leader; // bang chủ lúc chốt, đổi sau không chuyển Ấn
-        mailReward(state, leader, key + ":" + cohort, "vuong-quan-doan", rank, rewardFor(EVENT_REWARDS.guildLeader, rank), closeAt);
+        mailReward(state, leader, key + ":" + cohort, "vuong-quan-doan", rank, withCardBack(rewardFor(EVENT_REWARDS.guildLeader, rank), "vuong-quan-doan", rank, closeAt), closeAt);
         const memberReward = rewardFor(EVENT_REWARDS.guildMember, rank);
         const contributors = Object.entries(w.contributors || {}).filter(([,v]) => v > 0).map(([id]) => id);
         if (memberReward && contributors.length) {
-          const goldEach = memberReward.goldPool
-            ? Math.min(memberReward.gold, Math.floor(memberReward.goldPool / contributors.length)) : memberReward.gold;
           for (const mid of contributors) if (mid !== leader)
             mailReward(state, mid, key + ":" + cohort, "vuong-quan-doan-thanh-vien", rank,
-              { gold: goldEach, silver: memberReward.silver }, closeAt);
+              withCardBack({ ...memberReward }, "vuong-quan-doan", rank, closeAt), closeAt);
         }
-        if (g && memberReward?.fund) { // quỹ CHQĐ cộng đúng, chặn trần quỹ
+        const fundByRank = {1:1000,2:600,3:400};
+        const fund = fundByRank[rank] || (rank<=10?200:0);
+        if (g && fund) {
           const cap = 2 * [4200,13500,40000,80000,143000,232000,360000,537000,795000][Math.min(8,(g.level||1)-1)] || 1000000;
-          g.fund = Math.min((g.level||1) >= 10 ? 1000000 : cap, (g.fund||0) + memberReward.fund);
+          g.fund = Math.min((g.level||1) >= 10 ? 1000000 : cap, (g.fund||0) + fund);
           if (tx) await tx.put("guilds", w.id, g);
         }
         if (rank === 1) {
@@ -209,7 +230,7 @@ async function settle(state, tx, now) {
     p.settled = true; changed = true;
     const rows = ranked(p.scores);
     rows.slice(0, 50).forEach((w, i) =>
-      mailReward(state, w.id, key, "khanh", i + 1, rewardFor(EVENT_REWARDS.khanh, i + 1), closeAt));
+      mailReward(state, w.id, key, "khanh", i + 1, withCardBack(rewardFor(EVENT_REWARDS.khanh, i + 1), "khanh", i + 1, closeAt), closeAt));
     const w = rows[0];
     if (w) {
       p.winner = w.id;
@@ -221,7 +242,7 @@ async function settle(state, tx, now) {
     if (p.name === "Văn Võ Khanh" && !p.emperorSettled) {
       p.emperorSettled = true;
       emperorRanking(state).filter(e => e.points > 0).slice(0, 10).forEach((e, i) => {
-        mailReward(state, e.id, key, "hoang-de", i + 1, rewardFor(EVENT_REWARDS.emperor, i + 1), closeAt);
+        mailReward(state, e.id, key, "hoang-de", i + 1, withCardBack(rewardFor(EVENT_REWARDS.emperor, i + 1), "hoang-de", i + 1, closeAt), closeAt);
         if (i === 0) { grant(state, e.id, "Hoàng Đế", "hoang-de", closeAt, key); grantSeal(state, e.id, "hoang-de", closeAt); }
       });
     }
@@ -293,7 +314,7 @@ const STATE_ID = "ev_phong_vuong_v1";
 
 export async function eventAction(db, user, input, now = Date.now()) {
   const action = input.action;
-  if (!["event_view", "event_spend", "event_mail_claim", "event_seal_claim", "event_mail_claim_all"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
+  if (!["event_view", "event_spend", "event_mail_claim", "event_seal_claim", "event_mail_claim_all", "event_card_back_equip"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
   const uid = user.$id;
   const createdAt = Date.parse(user.$createdAt || "") || now;
   const cohort = cohortOf(createdAt, now);
@@ -393,13 +414,19 @@ export async function eventAction(db, user, input, now = Date.now()) {
       if (ids.length > 5000) { dirty = true; for (const id of ids.slice(0, ids.length - 5000)) delete state.receipts[id]; }
     }
     let claimedMail = null, sealClaimedGold = 0;
+    if (action === "event_card_back_equip") {
+      const member = await tx.get("guild_members", uid).catch(() => null) || {};
+      const id = clean(input.cardBackId, 80);
+      if (id && !activeCardBacks(member, now).some(x => x.id === id)) fail("Lưng bài không còn hiệu lực.");
+      member.equippedCardBack = id || "default";
+      await tx.put("guild_members", uid, member); dirty = true;
+    }
     if (action === "event_mail_claim" || action === "event_seal_claim" || action === "event_mail_claim_all") {
       const member = await tx.get("guild_members", uid).catch(() => null) || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, skinTickets: 0 };
       if (action === "event_mail_claim_all") {
         claimedMail=[];
         for(const mail of ((state.mail||={})[uid]||[])){ if(mail.claimed)continue; mail.claimed=true; if(mail.id==="tan_thu_gift")(state.welcomeMail||={})[uid]=now; claimedMail.push(mail);
-          member.silver=(member.silver||0)+(mail.reward.silver||0); member.gold=(member.gold||0)+(mail.reward.gold||0);
-          member.tickets=(member.tickets||0)+(mail.reward.tickets||0); member.skinTickets=(member.skinTickets||0)+(mail.reward.skinTickets||0); }
+          grantMailReward(member, mail.reward); }
         // Ấn cùng transaction
         for (const seal of Object.values((state.seals ||= {})[uid] || {})) { if(now>=seal.expiresAt)continue;
           const elapsedDays=Math.floor((now-seal.lastClaimAt)/DAY); const days=Math.min(3,elapsedDays);
@@ -411,10 +438,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
         if (!mail) fail("Thư thưởng không tồn tại.");
         if (!mail.claimed) {
           mail.claimed = true; if(mail.id==="tan_thu_gift")(state.welcomeMail||={})[uid]=now; claimedMail = mail;
-          member.silver = (member.silver||0) + (mail.reward.silver||0);
-          member.gold = (member.gold||0) + (mail.reward.gold||0);
-          member.tickets = (member.tickets||0) + (mail.reward.tickets||0);
-          member.skinTickets = (member.skinTickets||0) + (mail.reward.skinTickets||0);
+          grantMailReward(member, mail.reward);
         } else claimedMail = { ...mail, duplicate: true };
       } else {
         const reqId = clean(input.requestId, 80);
@@ -481,6 +505,8 @@ export async function eventAction(db, user, input, now = Date.now()) {
       rewards: EVENT_REWARDS, sealDaily: SEAL_DAILY,
       mail: ((state.mail || {})[uid] || []).filter(m => !m.claimed),
       claimedMail, sealClaimedGold,
+      cardBacks: activeCardBacks(member, now),
+      equippedCardBack: activeCardBacks(member, now).some(x => x.id === member?.equippedCardBack) ? member.equippedCardBack : "default",
       mySeals,
       calendar: { vuong: PERSONAL_TITLES.map((name, i) => ({ name, guildName: GUILD_TITLES[i], cong: GUILD_TITLES[i].replace(/Vương$/, "Công"), rule: VUONG_RULES[i].rule })),
         khanh: KHANH_TITLES },

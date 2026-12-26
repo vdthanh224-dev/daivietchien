@@ -9,13 +9,13 @@ export function seasonId(now = Date.now()) {
 }
 export function tierReward(tier) {
   if (tier < 1 || tier > SEASON_MAX_TIER) return null;
-  if (tier === 20) return { back: true };
+  if (tier === 20) return { tickets: 2 };
   if (tier === 40) return { skinTickets: 3 };
   if (tier === 60) return { tickets: 3 };
   if (tier === 80) return { shards: 10 };
   if (tier === 100) return { skinTickets: 5 };
   if (tier === 120) return { tickets: 5 };
-  if (tier === SEASON_MAX_TIER) return { skin: true };
+  if (tier === SEASON_MAX_TIER) return { skin: true, skinTickets: 5 };
   switch (tier % 10) {
     case 1: return { silver: 300 };
     case 2: return { materials: { dong_do: 5 } };
@@ -143,9 +143,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       if (r.materials) { member.materials = member.materials || {};
         for (const [k, v] of Object.entries(r.materials)) member.materials[k] = int(member.materials[k]) + v; }
       state.pendingShards = int(state.pendingShards) + int(r.shards);
-      if (r.back && !state.cosmetics.includes("season_back")) state.cosmetics.push("season_back");
-      if (r.skin) { if (!state.cosmetics.includes("season_title")) state.cosmetics.push("season_title");
-        if (!state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet"); }
+      if (r.skin && !state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet");
       await tx.put("guild_members", uid, member);
       await tx.put("guilds", stateId, state);
       return { ...view(state, member), duplicate: false, granted: r };
