@@ -5,8 +5,12 @@ export async function checkinAction(db, user, input, now = Date.now()) {
   if (input.action === "checkin_view") {
     const m = await db.transaction(tx => tx.get("guild_members", user.$id)) || {};
     const r = m.receipts || {};
+    const claimedDays = Object.keys(r).filter(k => k.startsWith("checkin:" + month)).map(k => k.slice(8)).sort();
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],
-      monthDays: Object.keys(r).filter(k => k.startsWith("checkin:" + month)).length };
+      monthDays: claimedDays.length, claimedDays,
+      milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d })),
+      questProgress: (m.questProgress || {})[day] || {},
+      questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
   if (!["checkin_claim", "daily_quest_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
@@ -23,7 +27,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
     if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
-    const silver = input.action === "checkin_claim" ? 100 : 50;
+    const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10 : 50; // bảng tăng theo ngày tháng, không phẳng
     m.silver = (m.silver || 0) + silver;
     m.receipts[key] = now;
     await tx.put("guild_members", user.$id, m);
