@@ -593,7 +593,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
       wallet.silver=(wallet.silver||0)+reward.silver;await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);
       player.lastSeasonClaim={index:world.lastSeason.index,rank,reward,at:now};playerChanged=true;
-    } else if(input.action==="campaign_market_trade") {
+    } else if(input.action==="campaign_market_trade") { fail("Chợ cũ đã đóng, hãy dùng chợ cung cầu."); } else if(false) {
       const prices=marketPrices(now), amount=input.amount;
       if(!Number.isSafeInteger(amount)||amount<10||amount>5000)fail("Mỗi lần giao dịch từ 10 đến 5.000 đơn vị.");
       const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
