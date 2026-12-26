@@ -30,8 +30,8 @@ const vanVo = khanhPeriod(Date.UTC(2028, 11, 1) - ICT + 1000);
 assert.equal(vanVo.name, "Văn Võ Khanh");
 
 rows.set("guilds/g_ABC", { name: "Đoàn A", tag: "ABC", leader: "u1", members: ["u1", "u2"], createdAt: t0 });
-rows.set("guild_members/u1", { guild: "g_ABC", role: "LEADER", name: "Một" });
-rows.set("guild_members/u2", { guild: "g_ABC", role: "MEMBER", name: "Hai" });
+rows.set("guild_members/u1", { guild: "g_ABC", role: "LEADER", name: "Một", silver: 100000, gold: 100, tickets: 10 });
+rows.set("guild_members/u2", { guild: "g_ABC", role: "MEMBER", name: "Hai", silver: 100000, gold: 100, tickets: 10 });
 const u1 = { $id: "u1", name: "Một", $createdAt: "2026-12-20T00:00:00Z", prefs: { gold: 100, silver: 100000, heroTickets: 10 } };
 const u2 = { $id: "u2", name: "Hai", $createdAt: "2026-12-21T00:00:00Z", prefs: { gold: 100, silver: 100000, heroTickets: 10 } };
 let v = await eventAction(db, u1, { action: "event_spend", resource: "diamond", amount: 10, act: "spend", eventId: "e1" }, t0);

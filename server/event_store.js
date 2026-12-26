@@ -239,25 +239,13 @@ export async function eventAction(db, user, input, now = Date.now()) {
         else {
           const spendMember = await tx.get("guild_members", uid).catch(() => null)
             || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, tokens: 0 };
-          if (!spendMember.walletBase?.seeded) {
-            const prefs = user.prefs || {};
-            spendMember.walletBase = { seeded: true,
-              silver: Math.max(0, Math.min(5000000, Math.floor(Number(prefs.silver) || 0)) - (spendMember.silver || 0)),
-              gold: Math.max(0, Math.min(200000, Math.floor(Number(prefs.gold) || 0)) - (spendMember.gold || 0)) };
-          }
           const field = { silver: "silver", diamond: "gold", ticket: "tickets", token: "tokens" }[resource];
           const want = Math.floor(amount);
           if (!field || !Number.isFinite(want) || want <= 0)
             fail("Tài nguyên này chưa có kho server để trừ, không tính điểm Phong Vương.");
-          if (spendMember.ticketsBase === undefined) {
-            const prefs = user.prefs || {};
-            spendMember.ticketsBase = Math.max(0, Math.min(100000, Math.floor(Number(prefs.heroTickets) || 0)) - (spendMember.tickets || 0));
-            spendMember.tokensBase = Math.max(0, Math.min(100000, Math.floor(Number(prefs.tokens) || 0)) - (spendMember.tokens || 0));
-          }
-          const balance = field === "silver" ? (spendMember.walletBase.silver + (spendMember.silver || 0))
-            : field === "gold" ? (spendMember.walletBase.gold + (spendMember.gold || 0))
-            : field === "tickets" ? (spendMember.ticketsBase + (spendMember.tickets || 0))
-            : (spendMember.tokensBase + (spendMember.tokens || 0));
+          // Số dư CHỈ từ sổ delta server tự cộng/trừ. TUYỆT ĐỐI không seed
+          // từ prefs client tự ghi (walletBase/ticketsBase cũ cũng không tin).
+          const balance = Math.max(0, spendMember[field] || 0);
           if (balance < want) fail("Tài nguyên server không đủ để tính điểm Phong Vương.");
           spendMember[field] = (spendMember[field] || 0) - want;
           await tx.put("guild_members", uid, spendMember);
