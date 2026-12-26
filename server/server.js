@@ -1432,7 +1432,7 @@ function mutateSharedState(roomId, seat, payload) {
   };
 }
 
-function broadcastStateUpdate(room, action = "STATE_UPDATE") {
+function broadcastStateUpdate(room, action = "STATE_UPDATE", options = {}) {
   if (!room?.state) return;
   scheduleBattleSave(room);
   settleGuildRoom(room);
@@ -1442,7 +1442,7 @@ function broadcastStateUpdate(room, action = "STATE_UPDATE") {
     delta: room.state.lastDelta || null,
     version: room.state.version,
     action,
-  });
+  }, options);
 }
 
 const DISCONNECT_TAKEOVER_MS = 120000;
@@ -1560,13 +1560,14 @@ function broadcastTimer(room) {
     waitingTimer: room.state.waitingTimer || 0, version: room.state.version, serverTime: Date.now() };
   let legacy = false;
   for (const ws of room.sockets.values()) if (ws.readyState === WebSocket.OPEN && !ws.capsTimer) legacy = true;
-  if (legacy) broadcastStateUpdate(room, "SERVER_TICK");
+  if (legacy) broadcastStateUpdate(room, "SERVER_TICK", { skipCapsTimer: true });
   for (const ws of room.sockets.values())
     if (ws.readyState === WebSocket.OPEN && ws.capsTimer) { try { ws.send(JSON.stringify(timer)); } catch {} }
 }
-function broadcastRoom(room, messageObj) {
+function broadcastRoom(room, messageObj, options = {}) {
   if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") scheduleBattleSave(room);
   for (const [seat, ws] of room.sockets.entries()) {
+    if (options.skipCapsTimer && ws.capsTimer) continue; // ghế mới chỉ TIMER 87B/s
     if (ws.readyState === WebSocket.OPEN) {
       try {
         if ((messageObj.type === "STATE_UPDATE" || messageObj.type === "STATE_SNAPSHOT") && messageObj.state) {
