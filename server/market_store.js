@@ -1,3 +1,4 @@
+import { playerId, campaignPlayer } from "./campaign_store.js";
 // Chợ cung cầu kho thanh khoản Hộ Bộ: chênh 6% mỗi chiều, trần ngày, scale DAU7.
 const ITEMS = { rice: { base: 0.4, buyCap: 5000, sellCap: 7000, stock: d => 50000 + 10000 * d },
   wood: { base: 1.2, buyCap: 2500, sellCap: 3500, stock: d => 25000 + 5000 * d } };
@@ -43,7 +44,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     const side = input.side === "sell" ? "sell" : "buy";
     const q = Math.floor(Number(input.quantity) || 0);
     if (q < 1 || q > 5000) throw new Error("Số lượng 1–5000.");
-    const m = await tx.get("guild_members", user.$id) || {};
+    const m = await tx.get("guild_members", user.$id) || {}; const pid=await playerId(user.$id); const cp=campaignPlayer(await tx.get("guilds",pid));
     m.receipts = m.receipts || {};
     const key = input.requestId ? "market:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) return { ...view(), duplicate: true };
@@ -59,15 +60,15 @@ export async function marketAction(db, user, input, now = Date.now()) {
     const baseAmt = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
     if (side === "buy") {
       if ((m.silver || 0) < silver) throw new Error("Chưa đủ Bạc trên sổ server.");
-      m.silver -= silver; {const fk=input.item==="rice"?"foodKg":"timber"; m[fk]=(m[fk]||0)+q+(m[input.item]||0); m[input.item]=0;} pool.S -= q; pool.R += baseAmt;
+      m.silver -= silver; {const fk=input.item==="rice"?"foodKg":"timber"; cp[fk]=(cp[fk]||0)+q+(m[input.item]||0)+(m[fk]||0); m[input.item]=0; m[fk]=0;} pool.S -= q; pool.R += baseAmt;
     } else {
-      {const fk=input.item==="rice"?"foodKg":"timber"; if(((m[fk]||0)+(m[input.item]||0))<q) throw new Error("Chưa đủ hàng trên sổ server."); m[fk]=(m[fk]||0)+(m[input.item]||0)-q; m[input.item]=0;} m.silver = (m.silver || 0) + silver; pool.S += q; pool.R -= baseAmt;
+      {const fk=input.item==="rice"?"foodKg":"timber"; const tot=(cp[fk]||0)+(m[fk]||0)+(m[input.item]||0); if(tot<q) throw new Error("Chưa đủ hàng trên sổ server."); cp[fk]=tot-q; m[fk]=0; m[input.item]=0;} m.silver = (m.silver || 0) + silver; pool.S += q; pool.R -= baseAmt;
     }
     m.receipts[dayKey] = used + q;
     mk.volume = mk.volume || {}; mk.volume[input.item] = (mk.volume[input.item] || 0) + q;
     mk.history = [...(mk.history || []), { item: input.item, day: vnDay(now), midPer100: Math.round(pool.R / pool.S * 100) }].slice(-60);
     if (key) m.receipts[key] = now;
-    await tx.put("guild_members", user.$id, m);
+    await tx.put("guild_members", user.$id, m); await tx.put("guilds", pid, cp);
     await tx.put("guilds", "market_v1", mk);
     return { ...view(), side, item: input.item, quantity: q, silver,
       walletDelta: { silver: side === "buy" ? -silver : silver } };
