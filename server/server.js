@@ -1147,22 +1147,40 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     history = room.chatMessages ||= [];
   }
 
+  // Restart: nap danh sach chan ben tu guild_members truoc khi loc lich su.
+  if ((action === "CHAT_SUBSCRIBE" || action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK") && guildDb) {
+    globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
+    const meId = String(sender.userId || socket.socialUserId || "");
+    if (meId && !globalThis.__chatState.blocks.has(meId)) {
+      try { const m0 = await guildDb.get("guild_members", meId);
+        globalThis.__chatState.blocks.set(meId, new Set(Array.isArray(m0?.chatBlocks) ? m0.chatBlocks.map(String) : [])); } catch {}
+    }
+  }
+  // Nạp hợp nhất chặn bền sau restart
+  if (guildDb && sender.userId) { try { const m0 = await guildDb.get("guild_members", String(sender.userId));
+    globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
+    const cs0 = globalThis.__chatState; if (!cs0.blocks.has(String(sender.userId))) cs0.blocks.set(String(sender.userId), new Set());
+    for (const b of (m0?.chatBlocks||[])) cs0.blocks.get(String(sender.userId)).add(String(b));
+    if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
+  } catch {} }
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
     if (action === "CHAT_BLOCK") { if (!cs.blocks.has(me)) cs.blocks.set(me, new Set()); cs.blocks.get(me).add(String(payload.targetUserId || "")); }
-    else { const mid = String(payload.messageId || ""); const dup = cs.reports.some(r => r.by === me && r.messageId === mid && mid);
-      if (!dup) cs.reports.push({ by: me, target: String(payload.targetUserId || ""), messageId: mid, at: Date.now() }); }
+    else if (action === "CHAT_REPORT") { const mid = String(payload.messageId || ""); const dup = cs.reports.some(r => r.by === me && r.messageId === mid && mid);
+      const chatReportReason = ["Xúc phạm","Spam","Gian lận","Tên/avatar chưa phù hợp","Khác"].includes(String(payload.reason||"")) ? String(payload.reason) : "Khác";
+      if (!dup) { cs.reports.push({ by: me, target: String(payload.targetUserId || ""), messageId: mid, reason: chatReportReason, roomId: String(payload.roomId || ""), at: Date.now() });
+        if (cs.reports.length > 500) cs.reports.splice(0, cs.reports.length - 500); } }
     if (guildDb && me) { try { await guildDb.transaction(async tx => {
       const m = await tx.get("guild_members", me) || {}; m.chatBlocks = [...(cs.blocks.get(me)||[])];
       if (action === "CHAT_UNBLOCK") { cs.blocks.get(me)?.delete(String(payload.targetUserId||"")); m.chatBlocks=[...(cs.blocks.get(me)||[])]; }
       await tx.put("guild_members", me, m);
       if (action === "CHAT_REPORT" && payload.targetUserId) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
-        t.chatReporters = [...new Set([...(t.chatReporters||[]), me])];
+        t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now()}];
         if (t.chatReporters.length >= 3) t.chatMuteUntil = Date.now() + 10*60000;
         await tx.put("guild_members", String(payload.targetUserId), t); }
     }); } catch {} }
-    return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "" }));
+    return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "", messageId: String(payload.messageId || "") }));
   }
   if (action === "CHAT_SUBSCRIBE") {
     if (channel === "lobby") {
@@ -1280,7 +1298,7 @@ function validateClientPayload(payload, rawBytes) {
   if (rawBytes > MAX_WS_MESSAGE_BYTES) return "Gói tin vượt giới hạn cho phép";
   if (typeof payload.action !== "string" || !ALLOWED_WS_ACTIONS.has(payload.action)) return "Hành động không hợp lệ";
   if (payload.roomId !== undefined && (typeof payload.roomId !== "string" || payload.roomId.length > 128)) return "Mã phòng không hợp lệ";
-  for (const key of ["cardId", "targetCardId", "skillId", "heroName", "userId", "userName", "targetUserId", "query", "requestId", "fromUserId", "fromUserName", "title", "code", "modeId", "newMatchRoomId", "kind", "voiceId"]) {
+  for (const key of ["cardId", "targetCardId", "skillId", "heroName", "userId", "userName", "targetUserId", "query", "requestId", "fromUserId", "fromUserName", "title", "code", "modeId", "newMatchRoomId", "kind", "voiceId", "reason"]) {
     if (payload[key] !== undefined && (typeof payload[key] !== "string" || payload[key].length > 256)) return `${key} không hợp lệ`;
   }
   for (const key of ["seat", "targetSeat", "targetSeat2", "expectedVersion", "level", "profileBg", "rankIndex", "rankStars", "rankAcc", "militaryPoints", "wins", "losses", "generalsCount", "exp", "slotNumber", "rankPoints"]) {
