@@ -3,8 +3,8 @@ import { initGame, handlePlayCard, handleRespondAction, handleEndTurn, handleAIR
 import { SKILLS } from "./functions/game-engine/src/heroes.js";
 import { CARD_CATEGORIES, CARD_SUBTYPES } from "./functions/game-engine/src/deck.js";
 
-assert.match(SKILLS.VAN_SACH.description, /Tối đa 2 lần trong lượt.*thứ hai và thứ tư.*rút 3 lá và giữ lại 2 lá tốt nhất/);
-assert.match(SKILLS.HOA_DAN.description, /của bạn hoặc đồng minh để hồi 1 máu và rút 2 lá/);
+assert.match(SKILLS.VAN_SACH.description, /Tối đa 2 lần trong lượt.*thứ nhất và thứ ba.*rút 3 lá và giữ lại 2 lá tốt nhất/);
+assert.match(SKILLS.HOA_DAN.description, /của bạn hoặc đồng minh để hồi 1 máu và rút 3 lá/);
 assert.match(SKILLS.NO_DINH.description, /Trảm đầu tiên.*không tính vào giới hạn/);
 const card=(id,name,subType,category=CARD_CATEGORIES.BASIC,suit="Spade")=>({id,name,subType,category,suit,rank:7});
 function fresh(heroes){const s=initGame("buff3",heroes.map((heroId,i)=>({seat:i+1,heroId,generalName:`P${i+1}`,isAI:false})),"2v2");for(const p of s.players){p.hand=[];p.equipments=[];p.judgements=[];p.usedSkills={};p.hp=p.maxHp;}s.phase="PLAY";s.turnSeat=1;s._discard=[];return s;}
@@ -47,18 +47,18 @@ function fresh(heroes){const s=initGame("buff3",heroes.map((heroId,i)=>({seat:i+
  assert.ok(s.players[0].hand.some(c=>c.id==="keep2"));assert.ok(s.players[0].hand.some(c=>c.id==="mid2"));assert.ok(!s.players[0].hand.some(c=>c.id==="bad2"));
  console.log("✅ AI Văn Sách giữ 2 lá tốt nhất");
 }
-// Hóa Dân: hồi 1 + rút 2, bảo toàn bài.
+// Hóa Dân: hồi 1 + rút 3, bảo toàn bài.
 {
  const s=fresh(["HERO_13","HERO_5","HERO_6","HERO_7"]);
  const eq=card("eq","Vũ Khí",CARD_SUBTYPES.WEAPON,CARD_CATEGORIES.EQUIPMENT);eq.range=2;
- s.players[0].equipments=[eq];s.players[0].hp=2;s._deck=[card("pad1","Đỡ",CARD_SUBTYPES.DODGE),card("pad2","Đỡ",CARD_SUBTYPES.DODGE),card("extra2","Đỡ",CARD_SUBTYPES.DODGE),card("drawn","Đỡ",CARD_SUBTYPES.DODGE)];
+ s.players[0].equipments=[eq];s.players[0].hp=2;s._deck=[card("pad0","Đỡ",CARD_SUBTYPES.DODGE),card("pad1","Đỡ",CARD_SUBTYPES.DODGE),card("pad2","Đỡ",CARD_SUBTYPES.DODGE),card("extra2","Đỡ",CARD_SUBTYPES.DODGE),card("drawn","Đỡ",CARD_SUBTYPES.DODGE)];
  let r=handleEndTurn(s,1);assert.ok(!r.error,r.error);assert.equal(s.phase,"AWAIT_HOA_DAN");
  r=handleRespondAction(s,1,true,null);assert.ok(!r.error,r.error);
  const token=s.targetCardSelection.options[0].token;
  r=handleRespondAction(s,1,true,token);assert.ok(!r.error,r.error);
  assert.equal(s.players[0].hp,3);assert.equal(s.players[0].equipments.length,0);
- assert.ok(s.players[0].hand.some(c=>c.id==="drawn"));assert.ok(s.players[0].hand.some(c=>c.id==="extra2"));assert.equal(s.players[0].hand.length,2);assert.ok(s._discard.some(c=>c.id==="eq"));
- console.log("✅ Hóa Dân hồi 1 rút 2");
+ assert.ok(s.players[0].hand.some(c=>c.id==="drawn"));assert.ok(s.players[0].hand.some(c=>c.id==="extra2"));assert.equal(s.players[0].hand.length,3);assert.ok(s._discard.some(c=>c.id==="eq"));
+ console.log("✅ Hóa Dân hồi 1 rút 3");
 }
 // Nỏ Đỉnh hp3: Trảm 1 miễn giới hạn, Trảm 2 tính giới hạn, Trảm 3 bị chặn; hp4 chỉ 1.
 for(const hp of [3,4]){
@@ -77,7 +77,7 @@ for(const hp of [3,4]){
  console.log(`✅ Nỏ Đỉnh hp=${hp} giới hạn Trảm`);
 }
 
-// Văn Sách kích lần 2 sau Cẩm Nang thứ 4, không kích lần 3 ở thứ 6.
+// Văn Sách kích sau Cẩm Nang thứ 1 và thứ 3, không kích thêm ở thứ 5.
 {
  const s=fresh(["HERO_12","HERO_2","HERO_3","HERO_4"]);
  s.players[0].hand=[card("f1","Đỡ",CARD_SUBTYPES.DODGE),card("f2","Đỡ",CARD_SUBTYPES.DODGE)];
@@ -101,14 +101,14 @@ for(const hp of [3,4]){
  const allyEq=card("ally-eq","Ngựa Đồng Minh",CARD_SUBTYPES.DEFENSIVE_HORSE,CARD_CATEGORIES.EQUIPMENT);
  const enemyEq=card("enemy-eq","Ngựa Địch",CARD_SUBTYPES.DEFENSIVE_HORSE,CARD_CATEGORIES.EQUIPMENT);
  s.players[3].equipments=[allyEq]; s.players[1].equipments=[enemyEq];
- s.players[0].hp=2; s._deck=[card("pad1","Đỡ",CARD_SUBTYPES.DODGE),card("pad2","Đỡ",CARD_SUBTYPES.DODGE),card("x2","Đỡ",CARD_SUBTYPES.DODGE),card("x1","Đỡ",CARD_SUBTYPES.DODGE)];
+ s.players[0].hp=2; s._deck=[card("pad0","Đỡ",CARD_SUBTYPES.DODGE),card("pad1","Đỡ",CARD_SUBTYPES.DODGE),card("pad2","Đỡ",CARD_SUBTYPES.DODGE),card("x2","Đỡ",CARD_SUBTYPES.DODGE),card("x1","Đỡ",CARD_SUBTYPES.DODGE)];
  let r=handleEndTurn(s,1); assert.ok(!r.error,r.error); assert.equal(s.phase,"AWAIT_HOA_DAN","chỉ đồng minh có trang bị vẫn hỏi Hóa Dân");
  r=handleRespondAction(s,1,true,null); assert.ok(!r.error,r.error);
  assert.deepEqual(s.targetCardSelection.options.map(o=>o.card.id),["ally-eq"],"options chỉ trang bị mình/đồng minh");
  const token=s.targetCardSelection.options[0].token;
  r=handleRespondAction(s,1,true,token); assert.ok(!r.error,r.error);
  assert.equal(s.players[0].hp,3); assert.equal(s.players[3].equipments.length,0); assert.equal(s.players[1].equipments.length,1);
- assert.ok(s._discard.some(c=>c.id==="ally-eq")); assert.equal(s.players[0].hand.length,2);
+ assert.ok(s._discard.some(c=>c.id==="ally-eq")); assert.equal(s.players[0].hand.length,3);
  console.log("✅ Hóa Dân bỏ trang bị đồng minh");
 }
 console.log("test_buff_3_tuong_duoi_40 PASS");

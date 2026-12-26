@@ -342,7 +342,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       if (wine) skill('MAI_KIEM', enemy, wine, attack + 30);
     }
     if (heroHasSkill(ai, 'DA_TAP') && !used.DaTap8190 && scrollCost && enemy.equipments?.length
-      && !(enemy.skillState8190?.fireMark) && distance(ai, enemy) <= 2) {
+      && !(enemy.skillState8190?.fireMark) && distance(ai, enemy) <= 3) {
       const bestEquip = Math.max(...enemy.equipments.map((e) => aiEquipmentValue(enemy, e)));
       skill('DA_TAP', enemy, scrollCost, 45 + bestEquip - keep(scrollCost) / 3);
     }
@@ -375,7 +375,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     const white = spare.find((c) => c.suit === 'Diamond' && !isSlash(c) && !isDodge(c));
     const benefit = enemies.reduce((v, p) => v + (p.hp <= 1 ? 130 : 32), 0)
       - allies.reduce((v, p) => v + (p.hp <= 1 ? 420 : p.hp <= 2 ? 75 : 24), 0);
-    if (white && benefit > 0) skill('THUY_KE', null, white, benefit);
+    if (white && benefit > -25) skill('THUY_KE', null, white, benefit + 25);
   }
   if (heroHasSkill(ai, 'KHU_MAT') && !s8190.khuMat && hand.length >= 2) {
     const ally = [...friends].sort((a, b) => a.hp - b.hp)[0] || ai;

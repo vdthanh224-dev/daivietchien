@@ -43,7 +43,7 @@ console.log("=== Testing Lê Chân: Lập Làng Remake ===");
 {
   assert.equal(
     SKILLS.LAP_LANG.description,
-    "Cuối lượt, nếu bạn không gây sát thương, bạn rút 2 lá bài, nếu bạn gây sát thương, rút số lượng lá bài bằng số sát thương đã gây trong lượt."
+    "Cuối lượt, nếu bạn không gây sát thương, bạn rút 2 lá bài; nếu bạn gây sát thương, bạn rút số lá bài bằng số sát thương đã gây trong lượt +1, tối đa 3 lá."
   );
   assert.ok(HEROES.HERO_4.skills.includes("LAP_LANG"));
   console.log("✓ TEST 1 PASSED: Skill description and registration verified");
@@ -115,10 +115,10 @@ console.log("=== Testing Lê Chân: Lập Làng Remake ===");
   const endRes = handleEndTurn(state, 1);
   assert.equal(endRes.success, true);
   // Drew 1 card because dealt 1 damage
-  assert.equal(p1.hand.length, 1, "Must draw 1 card when 1 damage dealt");
+  assert.equal(p1.hand.length, 2, "Must draw 2 cards when 1 damage dealt (buff 40/60)");
   const lapLangAction = state.actionHistory.find((a) => a.type === "LAP_LANG_DRAW");
   assert.ok(lapLangAction, "LAP_LANG_DRAW action must be recorded");
-  assert.equal(lapLangAction.drawCount, 1);
+  assert.equal(lapLangAction.drawCount, 2);
   assert.ok(lapLangAction.description.includes("đã gây 1 sát thương"));
   console.log("✓ TEST 4 PASSED: 1 damage dealt draws 1 card at end of turn");
 }

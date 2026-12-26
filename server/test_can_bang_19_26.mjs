@@ -71,7 +71,7 @@ assert.match(SKILLS.AN_TICH.description,/sau đó rút 1 lá/);
 console.log('PASS test_can_bang_19_26');
 // Kế 2: Thủy Chiến đặt Bãi Cọc rút 1; bị chặn thì không rút
 assert.match(SKILLS.THUY_CHIEN.description,/Bãi Cọc Bạch Đằng, sau đó rút 1 lá/);
-assert.match(SKILLS.AN_TICH.description,/tối đa 2 lá/);
+assert.match(SKILLS.AN_TICH.description,/tối đa 3 lá/);
 {
  const st=fresh();const nq=st.players[1];st.turnSeat=2;
  nq.hand=[card('yellow','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Diamond')];
@@ -93,11 +93,12 @@ assert.match(SKILLS.AN_TICH.description,/tối đa 2 lá/);
  assert.equal(st.phase,'AWAIT_AN_TICH','đã có 1 Ẩn vẫn được tích lá thứ hai');
  assert.equal(handleRespondAction(st,3,true,'hide2').success,true);
  assert.equal(nx.anTichCards.length,2,'đủ 2 lá Ẩn');
- // lượt sau của chính mình: đủ 2 thì không hỏi
+ // lượt sau: đã có 2 Ẩn vẫn hỏi lá thứ 3 (buff 40/60 trần 3)
  st.phase='PLAY';st.turnSeat=3;delete nx.usedSkills.AnTichResolved;st.turnDamageDealt=false;
  nx.hand=[card('keep2','Đỡ',CARD_SUBTYPES.DODGE)];
  assert.equal(handleEndTurn(st,3).success,true);
- assert.notEqual(st.phase,'AWAIT_AN_TICH','đủ 2 lá Ẩn không hỏi nữa');
- assert.equal(nx.anTichCards.length,2);
+ assert.equal(st.phase,'AWAIT_AN_TICH','đã có 2 Ẩn vẫn hỏi lá thứ ba');
+ assert.equal(handleRespondAction(st,3,true,'keep2').success,true);
+ assert.equal(nx.anTichCards.length,3,'đủ 3 lá Ẩn');
 }
 console.log('PASS test_can_bang_19_26 ke2');

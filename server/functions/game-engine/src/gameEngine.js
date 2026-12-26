@@ -1468,7 +1468,7 @@ function hasArmor(player) {
 }
 
 function getKhoanGianValue(player) {
-  const x = Math.ceil((player?.equipments || []).length / 2);
+  const x = Math.floor((player?.equipments || []).length / 2); // Khoan Gian nerf 40/60
   return x;
 }
 
@@ -1588,7 +1588,7 @@ export function getDistance(state, fromSeat, toSeat) {
     distance -= 2;
   }
   if (heroHasSkill(to, "CO_THU") && hasArmor(to) && from.seat !== to.seat) {
-    distance += 1;
+    distance += 2; // Co Thu buff 40/60
   }
   if (heroHasSkill(from, "KY_CHIEN")) distance -= 1; // Kỵ Chiến
   // Vây Thành: mỗi dấu Vây khiến khoảng cách từ đồng minh của Đặng Tất tới họ -1.
@@ -2047,10 +2047,10 @@ function s6170ExpireAtTurnStart(state, nextSeat) {
     if (s.truyenDaoBook && p.seat === nextSeat) { p.hand.push(s.truyenDaoBook.card); s.truyenDaoBook = null; }
     if (s.lanTrai && p.seat === nextSeat) {
       const lt = s.lanTrai; s.lanTrai = null;
-      if (lt.damaged && isLivingPlayer(p)) {
+      if (isLivingPlayer(p)) { // Lan Trai buff 40/60: bo dieu kien gay sat thuong
         drawCards(state, p.seat, 1);
         recordAction(state, { type: "LAN_TRAI_END", casterSeat: p.seat, skillActivations: [{ name: "Lẫn Trại", seat: p.seat }],
-          description: `🎭 <b>${p.generalName}</b> rút 1 lá khi [Lẫn Trại] kết thúc sau khi đã gây sát thương.` });
+          description: `🎭 <b>${p.generalName}</b> rút 1 lá khi [Lẫn Trại] kết thúc.` });
       }
     }
     if (s.chieuDu && p.seat === nextSeat) {
@@ -2074,9 +2074,9 @@ function s6170OnDamage(state, attackerSeat, targetSeat, finalDamage) {
     if (cd && cd.targetSeat === Number(attackerSeat) && !cd.damaged) {
       cd.damaged = true;
       const hand = attacker.hand || [];
-      if (hand.length >= 2) {
+      if (hand.length >= 3) { // Chieu Du buff 40/60
         const sorted = [...hand].sort((a, b) => aiCardKeepValue(attacker, a, state) - aiCardKeepValue(attacker, b, state));
-        for (const c of sorted.slice(0, 2)) {
+        for (const c of sorted.slice(0, 3)) {
           const idx = attacker.hand.findIndex((x) => x.id === c.id);
           if (idx >= 0) discardCard(state, attacker.hand.splice(idx, 1)[0]);
         }
@@ -2087,7 +2087,7 @@ function s6170OnDamage(state, attackerSeat, targetSeat, finalDamage) {
       }
       recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: p.seat, targetSeat: Number(attackerSeat),
         skillActivations: [{ name: "Chiêu Dụ", seat: p.seat }],
-        description: `🕊️ <b>${attacker.generalName}</b> phá [Chiêu Dụ] của ${p.generalName}, phải bỏ 2 lá trên tay hoặc 1 trang bị!` });
+        description: `🕊️ <b>${attacker.generalName}</b> phá [Chiêu Dụ] của ${p.generalName}, phải bỏ 3 lá trên tay hoặc 1 trang bị!` });
     }
   }
 }
@@ -2433,7 +2433,7 @@ function triggerLapLang(state, player) {
   if (!player.usedSkills) player.usedSkills = {};
   player.usedSkills.LapLang = true;
   const damageDealt = Math.max(0, Number(state.turnDamageDealtAmount) || (state.turnDamageDealt ? 1 : 0));
-  const drawCount = damageDealt > 0 ? damageDealt : 2;
+  const drawCount = damageDealt > 0 ? Math.min(3, damageDealt + 1) : 2; // Lap Lang buff 40/60
   drawCards(state, player.seat, drawCount);
   recordAction(state, {
     type: "LAP_LANG_DRAW",
@@ -3474,10 +3474,10 @@ function equipCard(state, caster, card, payload = {}) {
     description: `🛡️ <b>${caster.generalName}</b> trang bị ${formatCardText(card)}: ${card.desc}`
   });
   if (heroHasSkill(caster, "CHAN_GIAP") && card.subType === CARD_SUBTYPES.ARMOR && isLivingPlayer(caster)) {
-    drawCards(state, caster.seat, 1);
+    drawCards(state, caster.seat, 2); // Chan Giap buff 40/60
     recordAction(state, { type: "CHAN_GIAP_DRAW", casterSeat: caster.seat,
       skillActivations: [{ name: "Chấn Giáp", seat: caster.seat }],
-      description: `🛡️ <b>${caster.generalName}</b> lắp Áo Giáp, kích hoạt [Chấn Giáp] rút 1 lá.` });
+      description: `🛡️ <b>${caster.generalName}</b> lắp Áo Giáp, kích hoạt [Chấn Giáp] rút 2 lá.` });
   }
 }
 
@@ -3804,6 +3804,10 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     caster.usedSkills.VanDonThisTurn = (Number(caster.usedSkills.VanDonThisTurn) || 0) + 1;
     drawCards(state, casterSeat, 1);
     recordAction(state, { type: "VAN_DON_DRAW", casterSeat, skillActivations: [{ name: "Vân Đồn", seat: casterSeat }], description: `🚢 ${caster.generalName} dùng [Vân Đồn] lần ${caster.usedSkills.VanDonThisTurn}/2 và rút 1 lá.` });
+  }
+  if (selectedCard.thuyKeConvert) {
+    drawCards(state, casterSeat, 1); // Thuy Ke buff 40/60 (duong danh la kem skill)
+    recordAction(state, { type: "THUY_KE_DRAW", casterSeat, skillActivations: [{ name: "Thủy Kế", seat: casterSeat }], description: `🌊 ${caster.generalName} dùng [Thủy Kế] và rút 1 lá bài.` });
   }
   const hoPhuTransferIndex = (state.hoPhuTransfers || []).findIndex((transfer) =>
     transfer.recipientSeat === casterSeat && transfer.cardId === realCard.id);
@@ -4958,12 +4962,12 @@ function triggerTanTrung(state, participantSeats) {
       p.usedSkills = p.usedSkills || {};
       if ((p.usedSkills.tanTrungCount || 0) < 2) {
         p.usedSkills.tanTrungCount = (p.usedSkills.tanTrungCount || 0) + 1;
-        drawCards(state, p.seat, 1);
+        drawCards(state, p.seat, 2); // Tan Trung buff 40/60
         recordAction(state, {
           type: "TAN_TRUNG_DRAW",
           casterSeat: p.seat,
           skillActivations: [{ name: "Tận Trung", seat: p.seat }],
-          description: `⚔️ ${p.generalName} kích hoạt [Tận Trung], rút 1 lá sau khi Huyết Chiến kết thúc (${p.usedSkills.tanTrungCount}/2).`
+          description: `⚔️ ${p.generalName} kích hoạt [Tận Trung], rút 2 lá sau khi Huyết Chiến kết thúc (${p.usedSkills.tanTrungCount}/2).`
         });
       }
     }
@@ -4989,12 +4993,12 @@ function triggerLietChien(state, winnerSeat, participantSeats = []) {
         });
       }
     } else {
-      drawCards(state, participant.seat, 1);
+      drawCards(state, participant.seat, 2); // Liet Chien buff 40/60
       recordAction(state, {
         type: "LIET_CHIEN_DRAW",
         casterSeat: participant.seat,
         skillActivations: [{ name: "Liệt Chiến", seat: participant.seat }],
-        description: `⚔️ ${participant.generalName} kích hoạt [Liệt Chiến], không thắng Huyết Chiến nên rút 1 lá bài.`
+        description: `⚔️ ${participant.generalName} kích hoạt [Liệt Chiến], không thắng Huyết Chiến nên rút 2 lá bài.`
       });
     }
   }
@@ -5502,7 +5506,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     const [discardedEquipment] = resolvedEquipment.target.equipments.splice(resolvedEquipment.index, 1);
     discardCard(state, discardedEquipment, true);
     healPlayerHp(state, caster, 1);
-    drawCards(state, chooserSeat, 2);
+    drawCards(state, chooserSeat, 3); // Hoa Dan buff 40/60
     triggerKhuyenNong(state, caster.seat);
     recordAction(state, {
       type: "HOA_DAN_TRIGGERED",
@@ -5510,7 +5514,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
       cardId: resolvedEquipment.card.id,
       cardName: resolvedEquipment.card.name,
       skillActivations: [{ name: "Hóa Dân", seat: chooserSeat }],
-      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}]${resolvedEquipment.target.seat === chooserSeat ? "" : ` của đồng minh ${resolvedEquipment.target.generalName}`}, hồi 1 Máu (${caster.hp}/${caster.maxHp}) và rút 2 lá bài.`
+      description: `🌾 ${caster.generalName} dùng [Hóa Dân], bỏ [${resolvedEquipment.card.name}]${resolvedEquipment.target.seat === chooserSeat ? "" : ` của đồng minh ${resolvedEquipment.target.generalName}`}, hồi 1 Máu (${caster.hp}/${caster.maxHp}) và rút 3 lá bài.`
     });
     state.targetCardSelection = null;
     resetWaitingState(state);
@@ -5775,7 +5779,7 @@ function executeCardEffectWithSkills(state, card, casterSeat, targetSeat = 0, pa
       targetSeat: targetSeat || 0,
       payload: { ...(payload || {}) }
     };
-    if ([2, 4].includes(caster.usedSkills.CamNangUsedThisTurn)) caster.usedSkills.VanSachPending = true;
+    if ([1, 3].includes(caster.usedSkills.CamNangUsedThisTurn)) caster.usedSkills.VanSachPending = true; // Van Sach buff 40/60
   }
   if (!payload?._hanLamResolved && isScroll && !card.recast && heroHasSkill(caster, "HAN_LAM")) {
     ensureDrawPile(state);
@@ -8007,14 +8011,14 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         attackerSeat: Number(pending.attackerSeat) || Number(state.activeCard?.casterSeat) || Number(state.turnSeat) || 0,
         skipNghiaTu: true
       });
-      drawCards(state, respondentSeat, 3, true);
+      drawCards(state, respondentSeat, 2, true); // Nghia Tu nerf 40/60
       const skillActivations = [{ name: "Nghĩa Tử", seat: respondentSeat }];
       recordAction(state, {
         type: "NGHIA_TU_TRIGGERED",
         casterSeat: respondentSeat,
         targetSeat: pending.targetSeat,
         skillActivations,
-        description: `🛡️ ${respondent.generalName} bỏ 1 lá kích hoạt [Nghĩa Tử], chịu thay 1 sát thương cho ${state.players.find((p) => p.seat === pending.targetSeat)?.generalName || "đồng đội"} và rút 3 lá bài.`
+        description: `🛡️ ${respondent.generalName} bỏ 1 lá kích hoạt [Nghĩa Tử], chịu thay 1 sát thương cho ${state.players.find((p) => p.seat === pending.targetSeat)?.generalName || "đồng đội"} và rút 2 lá bài.`
       });
       if (helperDamage.enteredNearDeath || state.phase === "AWAIT_TRUNG_KIEN") {
         state.pendingAfterNearDeath = { type: "NGHIA_TU_RESUME", pending };
@@ -8043,13 +8047,13 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   if (state.phase === "AWAIT_AN_TICH") {
     if (!heroHasSkill(respondent, "AN_TICH")) return { error: "Ẩn Tích không còn hiệu lực" };
-    if ((respondent.anTichCards || []).length >= 2) return { error: "Ẩn Tích chỉ tích tối đa 2 lá Ẩn" };
+    if ((respondent.anTichCards || []).length >= 3) return { error: "Ẩn Tích chỉ tích tối đa 3 lá Ẩn" };
     if (accepted) {
       const index = respondent.hand.findIndex((card) => card.id === cardId);
       if (index < 0) return { error: "Ẩn Tích cần chọn 1 lá trên tay" };
       respondent.anTichCards = respondent.anTichCards || [];
       respondent.anTichCards.push(respondent.hand.splice(index, 1)[0]);
-      recordAction(state, { type: "AN_TICH_HIDDEN", casterSeat: respondentSeat, skillActivations: [{ name: "Ẩn Tích", seat: respondentSeat }], description: `🌫️ ${respondent.generalName} đặt úp 1 lá làm [Ẩn] (${respondent.anTichCards.length}/2).` });
+      recordAction(state, { type: "AN_TICH_HIDDEN", casterSeat: respondentSeat, skillActivations: [{ name: "Ẩn Tích", seat: respondentSeat }], description: `🌫️ ${respondent.generalName} đặt úp 1 lá làm [Ẩn] (${respondent.anTichCards.length}/3).` });
     }
     respondent.usedSkills = respondent.usedSkills || {};
     respondent.usedSkills.AnTichResolved = true;
@@ -9059,12 +9063,12 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       respondent.hp -= 1;
       recordDamageFeedback(state, respondent.seat, 1);
       triggerHichNghiaHpLoss(state, respondent.seat);
-      turnStart.drawCount = (Number(turnStart.drawCount) || 2) + 3;
+      turnStart.drawCount = (Number(turnStart.drawCount) || 2) + 4; // Tru Quan buff 40/60
       recordAction(state, {
         type: "TRU_QUAN_TRIGGERED",
         casterSeat: respondent.seat,
         skillActivations: [{ name: "Trữ Quân", seat: respondent.seat }],
-        description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trữ Quân], tự giảm 1 Máu (${respondent.hp}/${respondent.maxHp}) để được rút thêm 3 lá bài.`
+        description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trữ Quân], tự giảm 1 Máu (${respondent.hp}/${respondent.maxHp}) để được rút thêm 4 lá bài.`
       });
       turnStart.truQuanPaid = true;
       if (state.phase === "AWAIT_HICH_NGHIA_REVIVE") return { success: true, state };
@@ -9166,7 +9170,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         drawCards(state, source.seat, 1);
       }
       const respondentCards = [];
-      while (respondentCards.length < 80) {
+      while (respondentCards.length < 2) { // Khoi Binh nerf 40/60: tran chuoi do 2 la
         const drawn = drawCards(state, respondentSeat, 1);
         if (!drawn || drawn.length === 0) break;
         respondentCards.push(drawn[0]);
@@ -11343,13 +11347,13 @@ function handleEndTurnWithSkills(state, casterSeat) {
   }
 
   if (isPlayPhase && heroHasSkill(caster, "AN_TICH") && !caster.usedSkills?.AnTichResolved
-      && (caster.anTichCards || []).length < 2 && !state.turnDamageDealt && caster.hand.length) {
+      && (caster.anTichCards || []).length < 3 && !state.turnDamageDealt && caster.hand.length) {
     state.phase = "AWAIT_AN_TICH";
     state.waitingTargetSeat = casterSeat;
     state.waitingReactionType = "AN_TICH";
     state.waitingTimer = 40;
     state.timerStartAt = Date.now();
-    recordAction(state, { type: "AN_TICH_PROMPT", casterSeat, skillActivations: [{ name: "Ẩn Tích", seat: casterSeat }], description: `🌫️ ${caster.generalName} có thể đặt úp 1 lá làm [Ẩn] (tối đa 2 lá), dùng như Đỡ sau này.` });
+    recordAction(state, { type: "AN_TICH_PROMPT", casterSeat, skillActivations: [{ name: "Ẩn Tích", seat: casterSeat }], description: `🌫️ ${caster.generalName} có thể đặt úp 1 lá làm [Ẩn] (tối đa 3 lá), dùng như Đỡ sau này.` });
     return { success: true, state };
   }
 
@@ -12250,7 +12254,7 @@ export function continueTurnStart(state) {
       type: "TRU_QUAN_PROMPT",
       casterSeat: player.seat,
       skillActivations: [{ name: "Trữ Quân", seat: player.seat }],
-      description: `👑 ${player.generalName} có thể tự giảm 1 Máu để được rút thêm 3 lá bài.`
+      description: `👑 ${player.generalName} có thể tự giảm 1 Máu để được rút thêm 4 lá bài.`
     });
     return { success: true, state };
   }
@@ -12386,9 +12390,9 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
       initActivations.push({ name: "Cương Kỷ", seat: player.seat });
     }
     // Lực Địch (Phùng Hải): phần rút thêm chỉ kích khi đã mất máu (hp < maxHp);
-    // đầu trận đầy máu không còn lợi thế bài. Vẫn tối đa 2 theo số ô Trang bị trống.
+    // đầu trận đầy máu không còn lợi thế bài. Tối đa 1 theo số ô Trang bị trống (nerf luật 40/60).
     if (heroHasSkill(player, "LUC_DICH") && Number(player.hp) < Number(player.maxHp || 4)) {
-      extraLucDich = Math.min(2, Math.max(0, 4 - (player.equipments || []).length));
+      extraLucDich = Math.min(1, Math.max(0, 4 - (player.equipments || []).length)); // Luc Dich nerf 40/60
       if (extraLucDich > 0) {
         initActivations.push({ name: "Lực Địch", seat: player.seat });
         recordAction(state, {
@@ -14363,21 +14367,8 @@ function s8190TurnStart(state, player) {
       }
     }
   }
-  // Vây Thành: đầu lượt Đặng Tất bỏ 1 dấu Vây trên mỗi người.
-  if (heroHasSkill(player, "VAY_THANH")) {
-    for (const marked of state.players) {
-      const marks = s8190(marked).vayMarks;
-      const idx = marks.indexOf(player.seat);
-      if (idx >= 0) {
-        marks.splice(idx, 1);
-        recordAction(state, {
-          type: "VAY_THANH_DECAY", casterSeat: player.seat, targetSeat: marked.seat,
-          skillActivations: [{ name: "Vây Thành", seat: player.seat }],
-          description: `🏯 Đầu lượt của ${player.generalName}, 1 dấu [Vây] trên ${marked.generalName} được gỡ (còn ${marks.length}).`
-        });
-      }
-    }
-  }
+  // Vây Thành (buff luật 40/60): dấu Vây không còn tự gỡ đầu lượt;
+  // chỉ mất khi địch gây sát thương cho Đặng Tất (xem applyDamageToPlayerWithSkills).
   // Khu Mật / Mã Yên chưa dùng: đầu lượt sau của chủ thu về tay.
   const own = s8190(player);
   if (own.khuMat) {
@@ -14904,7 +14895,7 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
   if (skill === "DA_TAP") {
     const err = enemyTarget(); if (err) return err;
     if (s8190Used(player, "DaTap8190")) return { error: "Dạ Tập chỉ dùng 1 lần mỗi lượt" };
-    if (getDistance(state, seat, target.seat) > 2) return { error: "Dạ Tập chỉ nhắm địch trong khoảng cách 2" };
+    if (getDistance(state, seat, target.seat) > 3) return { error: "Dạ Tập chỉ nhắm địch trong khoảng cách 3" };
     if (s8190(target).fireMark) return { error: "Địch đã có dấu Lửa" };
     if (!(target.equipments || []).length) return { error: "Địch không có trang bị để đặt dấu Lửa" };
     const idx = findHand((c) => s8190IsScroll(c));
@@ -15024,8 +15015,9 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     recordAction(state, {
       type: "THUY_KE_TRIGGERED", casterSeat: seat, cardId: white.id,
       skillActivations: [{ name, seat }],
-      description: `🌊 ${player.generalName} kích hoạt [Thủy Kế], dùng 1 lá Trắng như [Giặc Tới]!`
+      description: `🌊 ${player.generalName} kích hoạt [Thủy Kế], dùng 1 lá Trắng như [Giặc Tới] và rút 1 lá bài!`
     });
+    drawCards(state, seat, 1); // Thuy Ke buff 40/60 (duong nut ky nang)
     return executeCardEffect(state, giacToi, seat, 0, {});
   }
 
@@ -15241,7 +15233,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     } else if (skill7180 === "MAT_HIEU") {
       if (s7180p.matHieuUsed) return { error: "Mật Hiệu chỉ dùng 1 lần mỗi trận" };
       if (!target7180 || target7180.seat === seat || !isLivingPlayer(target7180)) return { error: "Mật Hiệu cần chọn 1 người khác" };
-      if (getDistance(state, seat, target7180.seat) > 1) return { error: "Mật Hiệu chỉ đặt dưới người trong khoảng cách 1" };
+      if (getDistance(state, seat, target7180.seat) > 2) return { error: "Mật Hiệu chỉ đặt dưới người trong khoảng cách 2" };
       const card = takeHand(); if (!card) return { error: "Mật Hiệu cần đặt 1 lá úp" };
       s7180p.matHieuUsed = true;
       s7180p.matHieu = { ownerSeat: seat, targetSeat: target7180.seat, card, placedTurnSeat: seat, hoan: false };
@@ -15529,7 +15521,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       if (s6170Used(player, "DuChan")) return { error: "Dự Chấn chỉ dùng 1 lần mỗi lượt" };
       const guess = String(extraData?.color || targetSeat || "RED").toUpperCase();
       if (!["RED", "BLACK", "WHITE", "YELLOW"].includes(guess)) return { error: "Dự Chấn cần đoán màu Đỏ/Đen/Trắng/Vàng" };
-      if (!payCost()) return { error: "Dự Chấn cần bỏ 1 lá" };
+      // Du Chan buff 40/60: khong con phi bo 1 la;
       s6170MarkUsed(player, "DuChan");
       ensureDrawPile(state);
       const top = state._deck[state._deck.length - 1];

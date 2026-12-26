@@ -93,7 +93,7 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   const color={Heart:"RED",Spade:"BLACK",Diamond:"WHITE",Club:"YELLOW"}[top.suit];
   const before=P(s,1).hand.length;
   let r=handleUseSkill(s,1,"Dự Chấn",0,null,{color}); assert.equal(r.success,true,r.error);
-  assert.equal(P(s,1).hand.length,before-1+2);
+  assert.equal(P(s,1).hand.length,before+2); // Du Chan bo phi buff 40/60
   ok("66 Dự Chấn đoán đúng rút 2");
 }
 // 67 Truyền Đạo + Thất Trảm
