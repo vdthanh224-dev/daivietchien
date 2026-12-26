@@ -14293,7 +14293,14 @@ export function fastForwardMatchForDeadPlayer(state, requesterSeat, connectedSea
   const requester = state?.players?.find((player) => player.seat === Number(requesterSeat));
   if (!requester || requester.isAlive !== false || state.phase === "AWAIT_NEAR_DEATH") return { error: "Chỉ người đã tử trận mới được tua nhanh" };
   if (state.status === "FINISHED") return { success: true, changed: false };
-  const isAiSlot = (player) => isAiPlayerSlot(player) || (Array.isArray(connectedSeats) && !connectedSeats.includes(player.seat));
+  const isAiSlot = (player) => {
+    if (player.isAI === true || player.abandoned === true || player.isAiTakeover === true) return true;
+    const uid = String(player.userId || "").toLowerCase().trim();
+    if (uid.startsWith("bot_") || uid.startsWith("ai_") || uid === "empty" || uid === "") return true;
+    // Người rớt mạng trong ân hạn 120s: không tua, không chốt trận thay họ.
+    if (player.isDisconnected && player.disconnectedAt && Date.now() - player.disconnectedAt > 120000) return true;
+    return false;
+  };
   const living = state.players.filter((player) => player.isAlive !== false);
   if (living.length === 0 || !living.every(isAiSlot)) {
     return { error: "Chỉ tua nhanh khi những người còn sống đều là AI" };
