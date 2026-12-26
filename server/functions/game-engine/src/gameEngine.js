@@ -14137,6 +14137,13 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
   if (shouldFastForwardAiBattle(state)) return fastForwardAiBattle(state);
   // Cứu trận đã kẹt từ trước bản sửa: pha chờ Nghĩa Tử/Đoản Mệnh mà pending
   // đã bị xóa (sát thương đã áp xong) thì không ai phản ứng được nữa.
+  if (state.pendingSkill8190 && state.phase === "PLAY") {
+    state.phase = "AWAIT_SKILL_8190";
+    state.waitingTargetSeat = Number(state.pendingSkill8190.ownerSeat) || state.waitingTargetSeat;
+    state.waitingReactionType = state.pendingSkill8190.skill || "MA_YEN";
+    state.timerStartAt = Date.now();
+    return { changed: true, important: true };
+  }
   if ((state.phase === "AWAIT_NGHIA_TU" && !state.pendingNghiaTu)
     || (state.phase === "AWAIT_DOAN_MENH" && !state.pendingDoanMenh)) {
     resetWaitingState(state);
