@@ -23,6 +23,19 @@ const sandbox = {
   setInterval() {}, setTimeout() {}, clearInterval() {}, clearTimeout() {},
   fetch: (path, options = {}) => {
     if ((options.method || "GET") === "GET") bootGetPaths.push(String(path));
+    // Appwrite /account giả lập: chỉ JWT của a/adm mới có nhãn admin thật.
+    if (new URL(String(path), "https://appwrite.test").pathname.endsWith("/account")) {
+      const jwt = options.headers?.["X-Appwrite-JWT"];
+      const accounts = {
+        "jwt-admin-a": { $id: "a", email: "a@example.test", labels: ["admin"] },
+        "jwt-admin-adm": { $id: "adm", email: "adm@example.test", labels: ["admin"] },
+        "jwt-user-b": { $id: "b", email: "b@example.test", labels: [] },
+      };
+      const account = accounts[jwt];
+      return Promise.resolve(account
+        ? new Response(JSON.stringify(account), { status: 200 })
+        : new Response(JSON.stringify({ message: "unauthorized" }), { status: 401 }));
+    }
     return chatDb.request(path, options);
   },
   Deno: {
@@ -35,7 +48,7 @@ source += "\nglobalThis.chatTests = { rooms, lobbyChatSockets, activeMatchmaking
 vm.runInNewContext(source, sandbox, { filename: "server.js" });
 assert.equal(bootGetPaths.length, 0, "Cold boot must not scan Appwrite profiles or chat before any client requests them");
 const { rooms, lobbyChatSockets } = sandbox.chatTests;
-async function connect(userId, appHandler = handler, tests = sandbox.chatTests) {
+async function connect(userId, appHandler = handler, tests = sandbox.chatTests, accountJwt = "") {
   const socket = {
     readyState: 1, messages: [],
     send(message) { this.messages.push(JSON.parse(message)); },
@@ -47,7 +60,7 @@ async function connect(userId, appHandler = handler, tests = sandbox.chatTests) 
     await new Promise((resolve) => setImmediate(resolve));
     await tests.waitLobby();
   };
-  if (userId) await socket.action({ action: "SOCIAL_REGISTER", userId, userName: `Tên ${userId}` });
+  if (userId) await socket.action({ action: "SOCIAL_REGISTER", userId, userName: `Tên ${userId}`, ...(accountJwt ? { accountJwt } : {}) });
   return socket;
 }
 const last = (socket, type) => socket.messages.findLast((m) => m.type === type);
@@ -55,8 +68,8 @@ const count = (socket) => socket.messages.filter((m) => m.type === "CHAT_MESSAGE
 const subscribe = (socket, channel = "lobby", roomId = "") => socket.action({ action: "CHAT_SUBSCRIBE", channel, roomId });
 const send = (socket, text, channel = "lobby", roomId = "", extra = {}) => socket.action({ action: "CHAT_SEND", channel, text, roomId, ...extra });
 
-const a = await connect("a");
-const b = await connect("b");
+const a = await connect("a", handler, sandbox.chatTests, "jwt-admin-a");
+const b = await connect("b", handler, sandbox.chatTests, "jwt-user-b");
 const guest = await connect();
 await guest.action({ action: "MATCHMAKING_START" });
 assert.equal(last(guest, "MATCHMAKING_ACK").active, true);
@@ -193,7 +206,7 @@ assert(qpHistory.length > 0 && qpHistory.every((m) => m.text && m.voiceId && m.s
 console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolation/no-role/history");
 // --- Chat 50 ký tự: không phải admin tối đa 50/tin, admin giữ trần 280 ---
 {
-  const adm = await connect("adm");
+  const adm = await connect("adm", handler, sandbox.chatTests, "jwt-admin-adm");
   await subscribe(adm);
   // Non-admin (b, chưa từng có danh hiệu admin): 51 ký tự ở sảnh bị chặn, không broadcast.
   testNow += 1100;
@@ -209,21 +222,31 @@ console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolat
   testNow += 1100;
   await send(b, "🐉".repeat(51));
   assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "non-admin 51 emoji blocked");
-  // Admin (danh hiệu admin): 200 ký tự qua, 281 vẫn bị trần an toàn 280 chặn.
+  // Giả danh hiệu ADMIN (b không có nhãn admin): 51 ký tự vẫn bị trần 50,
+  // và danh hiệu admin giả bị gỡ khỏi tin hiển thị.
   testNow += 1100;
-  await send(adm, "z".repeat(200), "lobby", "", { title: "admin", titles: ["admin"] });
+  await send(b, "f".repeat(51), "lobby", "", { title: "admin", titles: ["admin"], isAdmin: true });
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "fake ADMIN title still capped at 50");
+  testNow += 1100;
+  await send(b, "f".repeat(50), "lobby", "", { title: "admin", titles: ["admin"], isAdmin: true });
+  assert.equal(last(a, "CHAT_MESSAGE").title, "", "fake admin title stripped");
+  assert(!last(a, "CHAT_MESSAGE").titles.includes("admin"), "fake admin titles stripped");
+  // Admin thật (nhãn admin trong Appwrite, xác thực JWT): 200 ký tự qua dù
+  // không gửi danh hiệu nào, 281 vẫn bị trần an toàn 280 chặn.
+  testNow += 1100;
+  await send(adm, "z".repeat(200), "lobby", "");
   assert.equal(last(a, "CHAT_MESSAGE").text.length, 200, "admin lobby 200 ok");
   assert(!("isAdmin" in last(a, "CHAT_MESSAGE")), "isAdmin not leaked in message");
   testNow += 1100;
   const beforeAdm = count(a);
-  await send(adm, "z".repeat(281), "lobby", "", { title: "admin", titles: ["admin"] });
+  await send(adm, "z".repeat(281), "lobby", "");
   assert.match(last(adm, "CHAT_ERROR").error, /280 ký tự/, "admin 281 blocked by safety cap");
   assert.equal(count(a), beforeAdm);
-  // Trong trận: b (ghế 2, không admin) 51 bị chặn; a (hồ sơ admin) 100 qua.
+  // Trong trận: b (ghế 2, giả danh hiệu admin) 51 bị chặn; a (admin JWT thật) 100 qua.
   testNow += 1100;
+  await send(b, "q".repeat(51), "battle", roomId, { title: "admin", titles: ["admin"], isAdmin: true });
+  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "fake ADMIN in battle still capped at 50");
   const beforeBattle = count(a);
-  await send(b, "q".repeat(51), "battle", roomId);
-  assert.match(last(b, "CHAT_ERROR").error, /50 ký tự/, "non-admin battle 51 blocked");
   assert.equal(count(a), beforeBattle, "blocked battle message not broadcast");
   testNow += 1100;
   await send(b, "q".repeat(50), "battle", roomId);
@@ -241,7 +264,7 @@ console.log("PASS: quick phrases catalog/validation/cooldown/repeat/burst/isolat
   testNow += 1100;
   await send(b, "Hay quá :D <3".padEnd(50, "x"));
   assert.equal(Array.from(last(a, "CHAT_MESSAGE").text).length, 50, "mixed text+emote 50 ok");
-  console.log("PASS: chat 50 non-admin / admin 280, lobby+battle, emoji, no isAdmin leak");
+  console.log("PASS: chat 50 non-admin/fake-ADMIN / verified admin 280, lobby+battle, emoji, no isAdmin leak");
 }
 // History is bounded and retains the most recent messages.
 for (let i = 0; i < 60; i++) {

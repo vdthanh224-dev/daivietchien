@@ -158,6 +158,6 @@ export async function estateAction(db, user, input, now = Date.now()) {
     if (changed) await tx.put("guilds", id, estate);
     if (harvestedKg || harvestedWood) await tx.put("guilds", pid, player);
     const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
-    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {} }, bossPoints: wallet.bossPoints || 0 };
+    return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
   });
 }

@@ -32,6 +32,7 @@ import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_sto
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
+import { onlineRewardAction } from "./online_reward_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec } from "./matchmaking_wait.js";
 
@@ -190,6 +191,35 @@ async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
   return response?.ok ? await response.json() : null;
+}
+// Admin thật xác định từ tài khoản Appwrite phía máy chủ: nhãn (label)
+// "admin" hoặc đúng email chủ game. Danh hiệu/trường client gửi (title,
+// titles, isAdmin, tên hiển thị, cờ --admin-test) không bao giờ được tin.
+const ADMIN_ACCOUNT_EMAIL = "vdthanh224@gmail.com";
+function accountIsAdmin(account) {
+  const labels = Array.isArray(account?.labels) ? account.labels : [];
+  return labels.some((label) => String(label).trim().toLowerCase() === "admin")
+    || String(account?.email || "").trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
+}
+function accountMatchesUserId(account, userId) {
+  const uid = String(userId || "");
+  return !!account?.$id && (account.$id === uid
+    || (uid.startsWith(account.$id + "_") && /^\d+$/.test(uid.slice(account.$id.length + 1))));
+}
+async function verifySocketAccount(socket, jwt, expectedUserId = "") {
+  const account = await guildAccount(jwt);
+  if (!account?.$id) return null;
+  if (expectedUserId && !accountMatchesUserId(account, expectedUserId)) return null;
+  socket.verifiedAccountId = account.$id;
+  socket.verifiedIsAdmin = accountIsAdmin(account);
+  return account;
+}
+function stripFakeAdminTitle(title, titles, isAdmin) {
+  if (isAdmin) return { title, titles };
+  return {
+    title: String(title || "").trim().toLowerCase() === "admin" ? "" : title,
+    titles: normalizeTitles(titles).filter((id) => id !== "admin"),
+  };
 }
 async function settleGuildMatch(room,seat) {
   const slot=room?.draft?.slots.find(s=>s.seat===seat);
@@ -916,12 +946,14 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (payload.losses !== undefined) profile.losses = Number(payload.losses);
     if (payload.generalsCount !== undefined) profile.generalsCount = Number(payload.generalsCount);
 
+    if (payload.accountJwt) await verifySocketAccount(socket, payload.accountJwt, profile.userId);
+    const lobbyIsAdmin = socket.verifiedIsAdmin === true && socket.verifiedAccountId === profile.userId;
+    const lobbyTitles = stripFakeAdminTitle(profile.title || "", profile.titles, lobbyIsAdmin);
     sender = {
-      isAdmin: String(profile.title || "").trim().toLowerCase() === "admin"
-        || normalizeTitles(profile.titles).includes("admin"),
+      isAdmin: lobbyIsAdmin,
       userId: profile.userId,
       userName: profile.userName,
-      title: profile.title || "", titles: normalizeTitles(profile.titles),
+      title: lobbyTitles.title, titles: lobbyTitles.titles,
       profileBg: profile.profileBg || 0,
       avatarFrame: normalizeFrame(profile.avatarFrame),
       profileBgSkinId: profile.profileBgSkinId || "default",
@@ -944,14 +976,19 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     const player = room.draft?.slots?.find((p) => p.seat === currentSeat)
       || room.state?.players?.find((p) => p.seat === currentSeat);
     const profile = socket.socialUserId ? socialProfiles.get(socket.socialUserId) : null;
+    // slot.isAdmin chỉ do máy chủ gắn khi JOIN_DRAFT xác thực JWT; socket
+    // verifiedIsAdmin cũng từ JWT. Title/titles payload không xét admin.
+    const battleIsAdmin = player?.isAdmin === true || socket.verifiedIsAdmin === true;
+    const battleTitles = stripFakeAdminTitle(
+      payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""),
+      payload.titles !== undefined ? payload.titles : (profile?.titles || []),
+      battleIsAdmin);
     sender = {
-      isAdmin: player?.isAdmin === true
-        || String(payload.title ?? player?.title ?? profile?.title ?? "").trim().toLowerCase() === "admin"
-        || normalizeTitles(payload.titles !== undefined ? payload.titles : (profile?.titles || [])).includes("admin"),
+      isAdmin: battleIsAdmin,
       seat: currentSeat,
       userId: player?.userId || profile?.userId || socket.socialUserId || payload.userId || "",
       userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
-      title: payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""), titles: normalizeTitles(payload.titles !== undefined ? payload.titles : (profile?.titles || [])),
+      title: battleTitles.title, titles: battleTitles.titles,
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
       avatarFrame: normalizeFrame(payload.avatarFrame ?? profile?.avatarFrame),
       profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (profile?.profileBgSkinId || "default"),
@@ -2183,6 +2220,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
@@ -2337,6 +2375,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             });
             if (previous?.socket && previous.socket !== socket) previous.socket = null;
             socket.socialUserId = socialId;
+            // Gắn quyền admin đã xác thực từ JWT Appwrite (nếu khớp tài khoản);
+            // không có JWT/không khớp thì fail-closed ở trần chat thường.
+            socket.verifiedAccountId = "";
+            socket.verifiedIsAdmin = false;
+            if (payload.accountJwt) await verifySocketAccount(socket, payload.accountJwt, socialId);
             socket.send(JSON.stringify({ type: "SOCIAL_REGISTERED", ...socialSnapshot(socialId) }));
             return;
           }
@@ -2641,12 +2684,15 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (!slot) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế không thuộc phòng chọn tướng" }));
           }
-          if (guildDb && payload.accountJwt && !slot.isLocked) {
-            const account=await guildAccount(payload.accountJwt);
-            if(account && (account.$id===payload.userId || String(payload.userId).startsWith(account.$id+"_") && /^\d+$/.test(String(payload.userId).slice(account.$id.length+1)))) {
+          let verifiedAdmin = socket.verifiedIsAdmin === true
+            && accountMatchesUserId({ $id: socket.verifiedAccountId }, payload.userId);
+          if (payload.accountJwt && !slot.isLocked) {
+            const account=await verifySocketAccount(socket, payload.accountJwt, payload.userId);
+            if(account) {
               slot.accountId=account.$id;
               slot.accountUserId=payload.userId;
-              if(room.draft.modeId==="boss_coop") {
+              verifiedAdmin = socket.verifiedIsAdmin === true;
+              if(guildDb && room.draft.modeId==="boss_coop") {
                 try { slot.bossPoints=(await guildAction(guildDb,account,{action:"view"})).bossPoints; } catch { slot.bossPoints=0; }
               }
             }
@@ -2655,7 +2701,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (payload.userId) slot.userId = String(payload.userId);
           if (payload.userName) slot.userName = String(payload.userName);
           const wasAdmin = slot.isAdmin === true;
-          slot.isAdmin = payload.isAdmin === true;
+          // Không tin payload.isAdmin: chỉ JWT Appwrite đã xác thực mới là admin.
+          slot.isAdmin = verifiedAdmin;
           if (payload.heroLevels && typeof payload.heroLevels === "object") {
             slot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
           }

@@ -98,7 +98,7 @@ export async function guildAction(db,user,input,match=null,now=Date.now()) {
       const p=id===uid?m:await readMember(id);
       return {id,name:p.name,role:p.role,points:p.points,hero:p.asked,received:p.received};
     }));
-    return {guild:guild && {...guildSummary(m.guild,guild),points:g.points,level:1+Math.floor(g.points/1000)},capacity:GUILD_CAPACITY,members,role:m.role,points:m.points,claimed:m.claimed,asked:m.asked,received:m.received,bossPoints:m.bossPoints,wallet:{shards:m.shards,silver:m.silver}};
+    return {guild:guild && {...guildSummary(m.guild,guild),points:g.points,level:1+Math.floor(g.points/1000)},capacity:GUILD_CAPACITY,members,role:m.role,points:m.points,claimed:m.claimed,asked:m.asked,received:m.received,bossPoints:m.bossPoints,wallet:{shards:m.shards,silver:m.silver,gold:Number.isSafeInteger(m.gold)?m.gold:0,tickets:Number.isSafeInteger(m.tickets)?m.tickets:0}};
   });
 }
 

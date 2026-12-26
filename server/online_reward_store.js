@@ -1,0 +1,162 @@
+// Thưởng online: máy chủ là nguồn sự thật duy nhất.
+// - Ngày tính theo múi giờ Việt Nam (UTC+7) trên đồng hồ máy chủ; ngày/giờ
+//   trên máy người chơi không có tác dụng.
+// - Thời gian online tích theo khoảng cách giữa các heartbeat phía máy chủ:
+//   khoảng hở quá dài (tắt app, mất mạng) không được tính.
+// - Mốc đã nhận + cộng ví nằm trong cùng một transaction Appwrite nên gửi
+//   đôi/mất mạng không cộng đôi; ví cộng dồn để client áp delta đúng một lần
+//   kể cả khi phản hồi claim bị mất.
+// Bảng mốc/thưởng khớp client (AuthManager.ONLINE_REWARDS), tổng 475 Bạc +
+// 10 Kim Cương + 1 Vé mỗi ngày. Không tự đổi kinh tế ở đây.
+export const ONLINE_REWARDS = [
+  { minutes: 1, silver: 25, gold: 0, tickets: 0 },
+  { minutes: 5, silver: 20, gold: 0, tickets: 0 },
+  { minutes: 10, silver: 30, gold: 0, tickets: 0 },
+  { minutes: 15, silver: 38, gold: 0, tickets: 0 },
+  { minutes: 60, silver: 62, gold: 5, tickets: 0 },
+  { minutes: 90, silver: 75, gold: 0, tickets: 0 },
+  { minutes: 120, silver: 100, gold: 5, tickets: 0 },
+  { minutes: 180, silver: 125, gold: 0, tickets: 1 },
+];
+const MAX_SECONDS = 180 * 60;
+const HEARTBEAT_GAP_CAP_MS = 90000;
+const ICT_MS = 7 * 3600000;
+const fail = (message) => { throw new Error(message); };
+const int = (value) => Number.isSafeInteger(value) ? value : 0;
+
+export function onlineDayKey(now) {
+  const d = new Date(now + ICT_MS);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+async function onlineStateId(uid) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("online-reward|" + uid));
+  return "or_" + Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function validClaimed(value) {
+  let list = value;
+  if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = []; } }
+  if (!Array.isArray(list)) return [];
+  const allowed = new Set(ONLINE_REWARDS.map((entry) => entry.minutes));
+  return [...new Set(list.map(Number).filter((minutes) => allowed.has(minutes)))].sort((a, b) => a - b);
+}
+
+// Chuyển đổi một lần từ dữ liệu cũ trong prefs Appwrite: chỉ khi bản ghi máy
+// chủ chưa tồn tại và prefs đúng ngày Việt Nam hôm nay. Mốc đã nhận hôm nay
+// bị khóa (không nhận lại), giây đã tích được giữ (không mất tiến độ), thưởng
+// đã cộng ở client cũ không cộng lại vì ví chỉ cộng khi claim mới trên server.
+function seedFromPrefs(user, today, now) {
+  const prefs = user?.prefs || {};
+  if (String(prefs.onlineRewardDate || "") !== today) {
+    return { day: today, seconds: 0, claimed: [], lastSeenAt: now, migrated: true };
+  }
+  return {
+    day: today,
+    seconds: Math.min(MAX_SECONDS, Math.max(0, int(Number(prefs.onlineSecondsToday)))),
+    claimed: validClaimed(prefs.onlineClaimedMinutes),
+    lastSeenAt: now,
+    migrated: true,
+  };
+}
+
+function freshMember(user) {
+  return {
+    name: String(user?.name || "").slice(0, 40), guild: "", role: "", week: -1,
+    points: 0, bossPoints: 0, day: -1, asked: 0, received: 0, claimed: [],
+    silver: 0, shards: {}, gold: 0, tickets: 0,
+  };
+}
+
+export function onlineWallet(member) {
+  return {
+    silver: int(member?.silver),
+    shards: member?.shards && typeof member.shards === "object" ? member.shards : {},
+    gold: int(member?.gold),
+    tickets: int(member?.tickets),
+  };
+}
+
+function publicState(state, now) {
+  return {
+    day: state.day,
+    seconds: state.seconds,
+    claimed: [...state.claimed],
+    serverTime: now,
+    rewards: ONLINE_REWARDS,
+  };
+}
+
+export async function onlineRewardAction(db, user, input, now = Date.now()) {
+  const uid = user?.$id;
+  if (typeof uid !== "string" || !uid || uid.length > 100) fail("Vui lòng đăng nhập lại.");
+  if (!["online_view", "online_claim"].includes(input?.action)) fail("Thao tác thưởng online không hợp lệ.");
+  const today = onlineDayKey(now);
+  const stateId = await onlineStateId(uid);
+  return db.transaction(async (tx) => {
+    const [saved, savedMember] = await Promise.all([
+      tx.get("guilds", stateId),
+      tx.get("guild_members", uid),
+    ]);
+    const state = saved && typeof saved === "object" ? saved : seedFromPrefs(user, today, now);
+    state.claimed = validClaimed(state.claimed);
+    state.seconds = Math.min(MAX_SECONDS, Math.max(0, int(state.seconds)));
+    if (state.day !== today) {
+      // Qua ngày mới phía máy chủ: trục chạy lại từ đầu. Không tính khoảng
+      // hở vắt qua nửa đêm để tránh cộng giây của ngày cũ sang ngày mới.
+      state.day = today;
+      state.seconds = 0;
+      state.claimed = [];
+      state.lastSeenAt = now;
+    } else {
+      const lastSeenAt = int(state.lastSeenAt);
+      if (lastSeenAt > 0 && now > lastSeenAt && now - lastSeenAt <= HEARTBEAT_GAP_CAP_MS) {
+        state.seconds = Math.min(MAX_SECONDS, state.seconds + Math.floor((now - lastSeenAt) / 1000));
+      }
+      state.lastSeenAt = now;
+    }
+    const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
+    member.silver = int(member.silver);
+    member.gold = int(member.gold);
+    member.tickets = int(member.tickets);
+    if (!member.shards || typeof member.shards !== "object") member.shards = {};
+
+    let granted = { silver: 0, gold: 0, tickets: 0 };
+    let alreadyClaimed = false;
+    let success = true;
+    let message = "";
+    if (input.action === "online_claim") {
+      const minutes = Number(input.minutes);
+      const entry = ONLINE_REWARDS.find((reward) => reward.minutes === minutes);
+      if (!entry) fail("Mốc thưởng online không hợp lệ.");
+      if (state.claimed.includes(minutes)) {
+        // Gửi lại/gửi đôi: chặn idempotent, không cộng thêm, trả trạng thái thật.
+        alreadyClaimed = true;
+        success = false;
+        message = "Mốc online này đã nhận rồi!";
+      } else if (state.seconds < minutes * 60) {
+        success = false;
+        message = "Chưa đủ thời gian online cho mốc này!";
+      } else {
+        state.claimed.push(minutes);
+        state.claimed.sort((a, b) => a - b);
+        member.silver += entry.silver;
+        member.gold += entry.gold;
+        member.tickets += entry.tickets;
+        granted = { silver: entry.silver, gold: entry.gold, tickets: entry.tickets };
+        await tx.put("guild_members", uid, member);
+      }
+    }
+    await tx.put("guilds", stateId, state);
+    return {
+      success,
+      alreadyClaimed,
+      message,
+      granted,
+      online: publicState(state, now),
+      wallet: onlineWallet(member),
+      bossPoints: int(member.bossPoints),
+    };
+  });
+}

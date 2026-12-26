@@ -70,6 +70,6 @@ export async function campaignRenownView(db,user,pid,now=Date.now()) {
       points:own?.points||0,rank:index<0?null:index+1,total:player?.renownTotal||0,participants:entries.length,
       entries:entries.slice(0,100).map((e,i)=>({rank:i+1,name:e.name,points:e.points,self:e.uid===user.$id})),
       prizes:RENOWN_PRIZES,lastReward:player?.lastRenownReward||null},serverTime:now,foodKg:player?.foodKg||0,
-      ...(wallet?{wallet:{silver:wallet.silver,shards:wallet.shards||{}},bossPoints:wallet.bossPoints||0}:{})};
+      ...(wallet?{wallet:{silver:wallet.silver,shards:wallet.shards||{},gold:Number.isSafeInteger(wallet.gold)?wallet.gold:0,tickets:Number.isSafeInteger(wallet.tickets)?wallet.tickets:0},bossPoints:wallet.bossPoints||0}:{})};
   });
 }

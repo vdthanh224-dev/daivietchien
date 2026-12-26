@@ -47,6 +47,13 @@ export function createLobbyChatStore({ request, documentsPath, limit = LOBBY_CHA
       for (const key of ["title", "profileBg", "profileBgSkinId", "avatarFrame", "level", "rankIndex", "rankStars", "rankAcc", "militaryPoints", "wins", "losses", "generalsCount", "exp"]) {
         if (Object.prototype.hasOwnProperty.call(value, key)) normalized[key] = value[key];
       }
+      // Danh hiệu sở hữu phải sống qua lưu trữ: thiếu trường này lịch sử sau
+      // restart khác bản realtime (test lịch sử chat đỏ) và badge biến mất.
+      if (Array.isArray(value.titles)) {
+        normalized.titles = value.titles
+          .filter((title) => typeof title === "string" && title.length <= 64)
+          .slice(0, 64);
+      }
       return normalized;
     } catch { return null; }
   }
