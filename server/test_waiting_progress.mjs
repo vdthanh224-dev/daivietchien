@@ -61,7 +61,7 @@ test("declining Ẩn Tích continues the end of turn", () => {
 
 test("declining Ẩn Tích still enforces discard and does not prompt again", () => {
   const state = fresh();
-  promptAnTich(state, 4);
+  promptAnTich(state, 5);
   assert.equal(handleRespondAction(state, 1, false, null).success, true);
   assert.equal(state.phase, "DISCARD");
   assert.equal(handleDiscardCards(state, 1, [state.players[0].hand[0].id]).success, true);
@@ -70,7 +70,7 @@ test("declining Ẩn Tích still enforces discard and does not prompt again", ()
 
 test("accepting Ẩn Tích continues discarding excess cards", () => {
   const state = fresh();
-  promptAnTich(state, 5);
+  promptAnTich(state, 6);
   assert.equal(handleRespondAction(state, 1, true, "hide-0").success, true);
   assert.equal(state.phase, "DISCARD");
   assert.deepEqual(state.players[0].anTichCards.map(c => c.id), ["hide-0"]);
@@ -134,7 +134,7 @@ test("AI uses its hidden Ẩn Tích card to dodge a slash", () => {
   assert.equal(handlePlayCard(state, 2, "slash", 1).success, true);
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(handleAIReaction(state, 1).success, true);
-  assert.equal(player.hp, 3);
+  assert.equal(player.hp, 4);
   assert.equal(player.anTichCards.length, 0);
   assert.ok(state._discard.some(c => c.id === "hidden"));
 });
@@ -177,7 +177,7 @@ for (const disconnected of [false, true]) {
 
 test("fallback declines Ẩn Tích and continues discarding", () => {
   const state = fresh();
-  promptAnTich(state, 4);
+  promptAnTich(state, 5);
   assert.equal(executeFallbackReactionForSeat(state, 1, state.players[0]).success, true);
   assert.equal(state.phase, "DISCARD");
   assert.equal(state.players[0].anTichCards.length, 0);
