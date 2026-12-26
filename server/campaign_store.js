@@ -581,8 +581,13 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!player.side)fail("Hãy chọn phe trước.");
       if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
       if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
+      if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=world.lastSeason.standings.indexOf(player.side)+1;
-      const reward=seasonRewards(rank);
+      const contribution=(member?.merit?.points||0)+(player.seasonContribution||0);
+      if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
+      const F=Math.min(1,contribution/1000);
+      const base=seasonRewards(rank);
+      const reward={silver:Math.floor(base.silver*F),foodKg:Math.floor(base.foodKg*F),timber:Math.floor(base.timber*F)};
       player.seasonClaimedIndex=world.lastSeason.index;
       player.foodKg=(player.foodKg||0)+reward.foodKg;player.timber=(player.timber||0)+reward.timber;
       const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
