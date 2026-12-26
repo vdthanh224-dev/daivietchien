@@ -453,7 +453,7 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
   const key = String(cleanSeat);
   if (!statsBySeat[key]) statsBySeat[key] = { damageDealt: 0, cardsPlayed: 0 };
   statsBySeat[key][field] = Math.max(0, Number(statsBySeat[key][field]) || 0) + delta;
-  if (field === "scrollsPlayed" && state.bossId && state.players.find(p=>p.seat===cleanSeat)?.pveRelics?.includes("herb") && statsBySeat[key][field] % 2 === 0) {
+  if (field === "scrollsPlayed" && state.bossId && state.players.find(p=>p.seat===cleanSeat)?.pveRelics?.includes("herb") && statsBySeat[key][field] % 3 === 0) {
     const ally = state.players.filter(p=>p.seat!==bossSeatOf(state) && isLivingPlayer(p) && p.hp<p.maxHp).sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0];
     if (ally) healPlayerHp(state,ally,1,cleanSeat);
   }
@@ -512,7 +512,7 @@ export function hydrateGameState(rawState, roomId = "") {
     }
     return {
       ...rawPlayer,
-      pveRelics: state.bossId && seat !== bossSeatOf(state) ? selectRelics(rawPlayer.pveRelics, Infinity) : [],
+      pveRelics: state.modeId==="boss_coop" && seat !== bossSeatOf(state) ? selectRelics(rawPlayer.pveRelics, Infinity) : [],
       seat,
       userId: rawPlayer.userId || `user_${index + 1}`,
       // The hero ID is authoritative. Older snapshots may retain the name of
@@ -1114,7 +1114,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   if (mutatorId) prepareBrawlPlayers(initialState);
   for (const player of players) {
     if (carriedSeats.has(player.seat)) continue;
-    const count = (modeRules.id==="campaign_1v1" && !player.isAI ? Math.max(0,Math.min(1,Number(player.campaignMilestone?.intellect?.bonusStartingCards)||0)) : 0) + (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
+    const count = (modeRules.id==="campaign_1v1" && !player.isAI ? Math.max(0,Math.min(1,Number(player.campaignMilestone?.intellect?.bonusStartingCards)||0)) : 0) + (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + 0;
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
   initialState.deckCount = deck.length;
@@ -1495,7 +1495,7 @@ export function getHandLimit(player) {
   if (player?.permanentHandLimit !== undefined && player?.permanentHandLimit !== null && Number.isFinite(Number(player.permanentHandLimit))) {
     return Number(player.permanentHandLimit);
   }
-  let limit = Math.max(0, Number(player?.hp) || 0) + (player?.pveRelics?.includes("book") ? 2 : 0);
+  let limit = Math.max(0, Number(player?.hp) || 0) + (player?.pveRelics?.includes("book") ? 1 : 0);
   limit += Math.max(0, Number(player?.level2HandLimitBonus) || 0);
   if (heroHasSkill(player, "TUNG_NGHIA") && hasHorseOrArmor(player)) limit += 1;
   if (heroHasSkill(player, "KHOAN_GIAN")) limit += getKhoanGianValue(player);

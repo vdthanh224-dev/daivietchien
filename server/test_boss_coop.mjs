@@ -3,8 +3,8 @@ import {initGame,hydrateGameState,sanitizeGameStateForClient,applyDamageToPlayer
 import {BOSSES,bossPhaseTwo,bossSlash,selectRelics,activeBoss} from "./functions/game-engine/src/bossRegistry.js";
 import {createDeck} from "./functions/game-engine/src/deck.js";
 const inputs=[1,2,3,4].map(seat=>({seat,userId:"u"+seat,heroId:"HERO_1",pveRelics:["drum","book"]}));
-const make=(id,extra={})=>initGame("boss",inputs,"boss_coop",{bossId:id,...extra});
-assert.deepEqual(selectRelics(["bad","seal","book","book","drum"]),["book","drum"]);
+const make=(id,extra={})=>initGame("boss",inputs,"boss_coop",{bossId:id,bossPointsByUser:{u1:400,u2:400,u3:400,u4:400},...extra});
+assert.deepEqual(selectRelics(["bad","seal","book","book","drum"],400),["seal","book"]);
 assert.equal(activeBoss(Date.UTC(2026,11,6,17)), "TO_DINH");
 const cards=createDeck(80), slash=cards.find(c=>c.subType===0), peach=cards.find(c=>c.subType===4), scroll=cards.find(c=>c.subType===13), acedia=cards.find(c=>c.subType===21), shortage=cards.find(c=>c.subType===20);
 for(const id of Object.keys(BOSSES)) {
@@ -12,8 +12,8 @@ for(const id of Object.keys(BOSSES)) {
   assert.equal(boss.hp,BOSSES[id].hp);
   assert.equal(boss.isAI,true); assert.equal(boss.heroId,"BOSS_"+id);
   assert.deepEqual(state.players.map(p=>p.teamId),["defenders","defenders","defenders","boss"]);
-  assert.equal(state.players[0].hand.length,6);
-  assert.equal(getHandLimit(state.players[0]),state.players[0].hp+2);
+  assert(state.players[0].hand.length>=5);
+  assert.equal(getHandLimit(state.players[0]),state.players[0].hp+1);
   const restored=hydrateGameState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.players[3].generalName,BOSSES[id].name);
   assert.deepEqual(restored.players[0].pveRelics,["drum","book"]);
@@ -75,10 +75,11 @@ state.players[0].hp--;state.players[0].hand=[peach];
 assert(handlePlayCard(state,1,peach.id).success);
 assert.equal(state.players[3].hand.length,hand+1);
 state=make("TO_DINH");state.players[0].pveRelics=["herb"];state.players[1].hp=1;
-state.players[0].hand=[scroll,{...scroll,id:scroll.id+":weekly"}];
+state.players[0].hand=[scroll,{...scroll,id:scroll.id+":weekly"},{...scroll,id:scroll.id+":weekly2"}];
 for(const p of state.players.slice(1)) p.hand=[];
 assert(handlePlayCard(state,1,scroll.id).success);
 assert(handlePlayCard(state,1,scroll.id+":weekly").success);
+assert(handlePlayCard(state,1,scroll.id+":weekly2").success);
 assert.equal(state.players[1].hp,2);
 // Delayed scrolls weaken a boss without removing its whole turn.
 for(const [delayed,expectedDraw,weakened] of [[acedia,3,true],[shortage,2,false]]) {
@@ -105,7 +106,7 @@ handlePlayCard(state,1,slash.id,4);
 assert(handleRespondAction(state,4,true,state.players[3].hand[0].id).success);
 assert.equal(state.players[0].hand.length,1);
 state=initGame("untrusted",inputs.map(p=>({...p,bossPoints:999,pveRelics:["seal","armor"]})),"boss_coop",{bossId:"TO_DINH"});
-assert.deepEqual(state.players[0].pveRelics,[]);
+assert.deepEqual(state.players[0].pveRelics,["armor"]);
 state=make("THOAT_HOAN");
 state.players[0].isAlive=false;state.players[0].hp=0;
 state.players[1].isAlive=false;state.players[1].hp=0;

@@ -9,7 +9,7 @@ export const GUILD_BOSSES = {
   LONG_VUONG:{name:"Long Vương",hp:20,tier:5,rage:8}
 };
 export const ALL_BOSSES = {...BOSSES,...GUILD_BOSSES};
-export const RELICS = { drum:0, book:0, herb:100, arrow:200, armor:300, seal:400 };
+export const RELICS = { armor:0, herb:0, arrow:100, book:200, seal:300, drum:400 };
 export function activeBoss(now = Date.now()) {
   const weeks = Math.floor((now - Date.UTC(2026,11,6,17)) / 604800000);
   return Object.keys(BOSSES)[((weeks % 3) + 3) % 3];
