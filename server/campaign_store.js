@@ -5,6 +5,7 @@ import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
+import {buildMatchHistoryEntry,recordMatchHistory} from "./match_history_store.js";
 import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, attrMilestoneEffects, estateRiceCap, estateRicePerDay, estateVillaBonus, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
@@ -563,6 +564,15 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         }
       }
       else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===garrisonCap(provinceLevelOf(world,province).level,province,world.owners[province])-1)g.lastRegenAt=now;changed=true;}
+      for(const [entry,seat] of [[arena.attackers[0],1],[arena.defenders[0],2]]) {
+        if(!entry?.uid) continue;
+        const doc=wallets.get(entry.uid)||await tx.get("guild_members",entry.uid)||{name:entry.name,silver:0,shards:{},bossPoints:0};
+        recordMatchHistory(doc,buildMatchHistoryEntry({matchId:state.roomId,mode:"campaign_1v1",seat,state,
+          result:{winningSeats:[winnerSeat],isWinner:seat===winnerSeat,statsBySeat:state.result?.statsBySeat||{},finishedAt:now},
+          abandoned:!!state.campaignForfeit&&seat!==winnerSeat,at:now}));
+        await tx.put("guild_members",entry.uid,doc);wallets.set(entry.uid,doc);
+        if(entry.uid===uid&&member)Object.assign(member,doc);
+      }
       arena.foughtUids=[...new Set([...(arena.foughtUids||[]),winner.uid,loser?.uid].filter(Boolean))];
       if(winnerSeat===1 && !arena.defenders.length)captureSide=winner.side;
       const winningQueue=winnerSeat===1?arena.attackers:arena.defenders;
