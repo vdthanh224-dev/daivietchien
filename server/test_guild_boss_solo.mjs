@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {initGame,tickGameState} from "./functions/game-engine/src/gameEngine.js";
-import {GUILD_ECONOMY,guildBossAttemptInfo,guildBossSettle} from "./guild_store.js";
+import {GUILD_ECONOMY,guildAction,guildBossAttemptInfo,guildBossSettle} from "./guild_store.js";
 assert.deepEqual(GUILD_ECONOMY.bossTiers.map(t=>t.hp),[126,273,546,1092,2184]);
 assert(6*3*7>=126 && 5*3*7<126);
 const st=initGame("guild-solo",[1,2].map(seat=>({seat,userId:seat===1?"human":"bot"+seat,heroId:"HERO_"+seat,isAI:seat!==1})),"guild_boss_solo",{bossId:"TO_DINH"});
@@ -16,4 +16,7 @@ assert.equal(r1.damage,6); assert.equal(r1.contribGain,18); assert.equal(rows.gu
 const rp=await guildBossSettle(db,{uid:"u2",attemptId:"a2",damage:7,matchId:"m2"}); assert.equal(rp.damage,7); assert.equal(rows.guilds.g_ABC.boss.hp,113);
 const r2=await guildBossSettle(db,{uid:"u1",attemptId:"a1",damage:99,matchId:"m1"});
 assert.equal(r2.duplicate,true); assert.equal(rows.guilds.g_ABC.boss.hp,113);
-console.log("PASS guild boss solo calibration/settle/idempotent");
+rows.guilds.g_ABC.boss.attempts.a3={uid:"u1",settled:false,damage:0,startedAt:Date.now()};
+await assert.rejects(()=>guildAction(db,{$id:"u2",prefs:{}},{action:"guild_boss_start",requestId:"busy1"}),/Boss đang có người đánh/);
+assert.equal(rows.guild_members.u2.daily?.bossFreeUsed||0,0);
+console.log("PASS guild boss solo calibration/settle/idempotent/busy-lock");
