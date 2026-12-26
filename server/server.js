@@ -3081,11 +3081,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // durable copy before the client shows anything, so a stale local
           // save never flashes a popup for a finished/expired match.
           const seat = boundSeat || requestSeat;
+          const checkAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+          if (!checkAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để kiểm tra/bỏ trận" }));
           const existingRoom = rooms.get(roomId) || await restoreBattleRoom(roomId);
           const draftSlot = existingRoom?.draft?.slots?.find((entry) => entry.seat === seat) || null;
           const player = existingRoom?.state?.players?.find((entry) => entry.seat === seat) || null;
           const ownerId = String(player?.userId || draftSlot?.userId || "");
-          const claimedId = String(userId || "");
+          const claimedId = String(checkAccount.$id); // actor từ JWT, userId tự khai bị bỏ qua
           const ownerKnown = ownerId && ownerId !== "empty" && !/^(bot_|ai_)/i.test(ownerId);
           const ownerMatches = !ownerKnown || (claimedId && (claimedId === ownerId || ownerId.startsWith(claimedId + "_")));
           const inDraft = !!existingRoom?.draft && !existingRoom.draft.isCompleted && !!draftSlot && !draftSlot.isAI;
