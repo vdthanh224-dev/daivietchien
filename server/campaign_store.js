@@ -351,9 +351,9 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     for (const name of Object.keys(geography.centers)) {
       let g = world.garrisons[name];
       const level = provinceLevelOf(world,name).level;
-      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.keys(world.owners).length));changed=true;}
+      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.values(world.owners).filter(o=>o).length));changed=true;}
       if (g.soldiers.length > garrisonCap(level,name,world.owners[name])) {g.soldiers=g.soldiers.slice(0,garrisonCap(level,name,world.owners[name]));changed=true;}
-      if (refreshGarrison(g,now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.keys(world.owners).length))) changed=true;
+      if (refreshGarrison(g,now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.values(world.owners).filter(o=>o).length))) changed=true;
     }
     for (const [movingUid,trip] of Object.entries(world.moves)) {
       if (trip.arriveAt > now) continue;
