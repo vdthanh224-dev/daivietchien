@@ -404,7 +404,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if (!people.has(entry.uid)) people.set(entry.uid,await tx.get("guilds",entry.pid));
       return people.get(entry.uid);
     };
-    let changed = world !== savedWorld || (world.lastSeason && world.lastSeason.settledAt===now), playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false, justCrossedMilestone = null;
+    let changed = world !== savedWorld || (world.lastSeason && world.lastSeason.settledAt===now), playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false, justCrossedMilestone = null, guildWorkDone = false;
     function returnToCapital(person) {
       const capital = SIDES[person.side];
       if (!capital || (person.province === capital && !person.travel && !person.assault && !person.battle && !person.queueProvince)) return false;
@@ -585,7 +585,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const cost=attrSkillCostFor(key,level), rice=attrSkillRiceCostFor(key,level);
         if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp: cần "+cost+" mảnh.");
         if(!Number.isSafeInteger(player.foodKg)||player.foodKg<rice)fail("Chưa đủ lúa để nâng cấp: cần "+rice+" kg.");
-        player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;
+        player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;guildWorkDone=true;
         if([5,12,25,50].includes(level+1))justCrossedMilestone={attr:key,level:level+1};
         if(receipt){player.attrReceipts["upgrade:"+receipt]=now;const ks=Object.keys(player.attrReceipts);for(const k of ks.slice(0,Math.max(0,ks.length-100)))delete player.attrReceipts[k];}
       }
@@ -639,7 +639,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           if(!soldier.kind||soldier.kind==="soldier"||soldier.kind==="elite"){soldier.kind=kind;soldier.elite=false;promoted++;}
         }
       }
-      {const d=dailyOf(player,now);d.progress.build=(d.progress.build||0)+amount;}player.lastProvinceBuild={province:target,level,progress:progress/10,progressPermille:progress,gainPermille:gain,amount,leveled,at:now};
+      {const d=dailyOf(player,now);d.progress.build=(d.progress.build||0)+amount;}guildWorkDone=true;player.lastProvinceBuild={province:target,level,progress:progress/10,progressPermille:progress,gainPermille:gain,amount,leveled,at:now};
       changed=playerChanged=true;
     } else if(input.action==="campaign_claim_daily") {
       const quest=DAILY_QUESTS.find(q=>q.id===input.questId);
@@ -651,7 +651,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
       {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"estate_campaign",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
-      addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
+      guildWorkDone=true;addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
       // Claim mặc định (không chỉ định mùa): chọn mùa archive cũ nhất chưa claim
@@ -711,7 +711,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       player.foodKg -= foodCost;
       delete player.defeat;
       const trip={origin:player.province,target,side:player.side,occupation,departAt:now,arriveAt:now+seconds*1000,foodCost};
-      {const d=dailyOf(player,now);d.progress.move=(d.progress.move||0)+1;}world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);world.moves[uid]=trip;player.travel=trip;changed=playerChanged=true;
+      {const d=dailyOf(player,now);d.progress.move=(d.progress.move||0)+1;}guildWorkDone=true;world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);world.moves[uid]=trip;player.travel=trip;changed=playerChanged=true;
     } else if(input.action==="campaign_heal") {
       if(player.queueProvince)fail("Không thể mua hồi máu khi đang giao chiến hoặc xếp hàng.");
       const heroId=input.heroId,amount=input.amount,health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
@@ -720,7 +720,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(typeof input.requestId!=="string"||!/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId))fail("Thiếu mã giao dịch hồi phục.");
       if((player.healReceipts||[]).includes(input.requestId))fail("Giao dịch hồi phục đã được xử lý.");
       player.foodKg-=amount*100;player.heroes||={};player.heroes[heroId]={...health,hp:health.hp+amount};
-      player.healReceipts=[...(player.healReceipts||[]).slice(-49),input.requestId];playerChanged=true;
+      player.healReceipts=[...(player.healReceipts||[]).slice(-49),input.requestId];playerChanged=true;guildWorkDone=true;
     } else if(input.action==="campaign_begin") {
       if(!arena||player.travel||player.province!==province||!player.side)fail("Chưa đến tỉnh để giao chiến.");
       const defending=world.owners[province]===player.side;
@@ -737,7 +737,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           else insertDefender(arena.defenders,entry);
         } else arena.attackers.push(entry);
         delete player.defeat;
-        player.queueProvince=province;player.selectedHeroId=heroId;playerChanged=arenaChanged=true;
+        player.queueProvince=province;player.selectedHeroId=heroId;playerChanged=arenaChanged=true;guildWorkDone=true;
       }
     } else if(input.action==="campaign_act") {
       const seat=campaignSeat(arena,uid);
@@ -783,8 +783,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     if(seenStale)playerChanged=true;
     // Việc Chiến Dịch thật (xây/hành quân/hồi quân/bắt đầu trận/nâng thuộc tính/nhiệm vụ ngày CD)
     // tính cho nhiệm vụ estate_campaign, không chỉ thu hoạch Dinh Thự.
-    if(member && (playerChanged||arenaChanged) &&
-       ["campaign_build_province","campaign_claim_daily","campaign_move","campaign_heal","campaign_begin","campaign_attr_upgrade"].includes(input.action)) {
+    // Chỉ việc mới thật (guildWorkDone) mới tính; replay biên lai cũ/seenStale không tính.
+    if(member && guildWorkDone) {
       recordGuildTaskEvent(member,"estate_campaign",now);
       await tx.put("guild_members",uid,member); wallets.set(uid,member);
     }
