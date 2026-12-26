@@ -181,12 +181,31 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
   };
 
   async function write(roomId, room) {
+    const entry = pending.get(roomId);
+    // So version trước serialize: timer-only không serialize/fingerprint toàn state.
+    const versionKey = (room.state?.version ?? "") + "|" + (room.draft?.revision ?? "")
+      + "|" + (room.guildSettled ? 1 : 0) + "|" + (room.state?.status || "")
+      + "|" + (room.state?.phase || "") + "|" + (room.state?.turnSeat ?? "")
+      + "|" + (room.state?.actionHistory?.length || 0)
+      + "|" + (room.state?.players || []).map(x => x.hp + ":" + (x.hand?.length || 0)).join(",")
+      + "|" + (room.draft?.slots || []).map(x => x.heroId || 0).join(",");
+    if (entry && entry.versionKey === versionKey && entry.fingerprint) return true;
     const record = serializeRoom(roomId, room, now());
     if (!record) return false;
     const fingerprint = roomFingerprint(record);
-    const entry = pending.get(roomId);
-    if (entry && entry.fingerprint === fingerprint) return true; // countdown-only change
-    await adapter.put(await battleRowId(roomId), record);
+    if (entry && entry.fingerprint === fingerprint) { entry.versionKey = versionKey; return true; }
+    // Ghi nén gzip+base64 (~35KB -> ~8KB); load giải nén, record cũ đọc như cũ.
+    let stored = record;
+    try {
+      const text = JSON.stringify(record);
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+      const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+      let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+      stored = { schema: record.schema, roomId, savedAt: record.savedAt,
+        lastActivity: record.lastActivity, gz: btoa(bin) };
+    } catch { stored = record; }
+    await adapter.put(await battleRowId(roomId), stored);
+    if (entry) entry.versionKey = versionKey;
     stats.saves += 1;
     stats.lastSaveAt = now();
     if (entry) entry.fingerprint = fingerprint;
@@ -229,7 +248,15 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
       if (!adapter || !roomId) return null;
       try {
         const id = await battleRowId(roomId);
-        const record = await adapter.get(id);
+        let record = await adapter.get(id);
+        if (record?.gz) {
+          try {
+            const bin = atob(record.gz);
+            const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+            record = JSON.parse(await new Response(stream).text());
+          } catch { record = null; }
+        }
         if (!record) return null;
         if (record.roomId !== roomId || recordExpired(record, now())) {
           await adapter.remove(id).catch(() => {});

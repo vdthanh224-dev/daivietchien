@@ -187,10 +187,20 @@ async function restoreBattleRoom(roomId) {
   }
   return battleRestores.get(roomId);
 }
+const jwtCache = new Map(); // hash -> {account, until} cache verify 60s, fail-closed khi hết hạn
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
+  let hash = 0; for (let i = 0; i < jwt.length; i++) hash = (hash * 31 + jwt.charCodeAt(i)) | 0;
+  const key = jwt.length + ":" + hash;
+  const hit = jwtCache.get(key);
+  if (hit && hit.until > Date.now()) return hit.account;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
-  return response?.ok ? await response.json() : null;
+  const account = response?.ok ? await response.json() : null;
+  if (account?.$id) {
+    if (jwtCache.size > 5000) jwtCache.clear();
+    jwtCache.set(key, { account, until: Date.now() + 60000 });
+  } else jwtCache.delete(key);
+  return account;
 }
 // Admin thật xác định từ tài khoản Appwrite phía máy chủ: nhãn (label)
 // "admin" hoặc đúng email chủ game. Danh hiệu/trường client gửi (title,
@@ -207,11 +217,18 @@ function accountMatchesUserId(account, userId) {
     || (uid.startsWith(account.$id + "_") && /^\d+$/.test(uid.slice(account.$id.length + 1))));
 }
 async function verifySocketAccount(socket, jwt, expectedUserId = "") {
+  // Socket đã verify cùng JWT còn hạn cache: không gọi /account lại mỗi tin chat.
+  if (socket.verifiedJwt === jwt && socket.verifiedAccountId
+      && socket.verifiedUntil > Date.now()
+      && (!expectedUserId || accountMatchesUserId({ $id: socket.verifiedAccountId }, expectedUserId))) {
+    return { $id: socket.verifiedAccountId, labels: socket.verifiedIsAdmin ? ["admin"] : [] };
+  }
   const account = await guildAccount(jwt);
   if (!account?.$id) return null;
   if (expectedUserId && !accountMatchesUserId(account, expectedUserId)) return null;
   socket.verifiedAccountId = account.$id;
   socket.verifiedIsAdmin = accountIsAdmin(account);
+  socket.verifiedJwt = jwt; socket.verifiedUntil = Date.now() + 60000;
   return account;
 }
 function stripFakeAdminTitle(title, titles, isAdmin) {
@@ -1355,8 +1372,16 @@ function mutateSharedState(roomId, seat, payload) {
   let tickRes = null;
   let result = null;
 
+  let timerOnly = false;
   if (payload.action === "SERVER_TICK") {
+    const before = { version: state.version, phase: state.phase, turnSeat: state.turnSeat,
+      waiting: state.waitingTargetSeat, history: state.actionHistory?.length || 0,
+      status: state.status };
     tickRes = tickGameState(state, payload.connectedSeats);
+    timerOnly = !!tickRes.important && state.version === before.version
+      && state.phase === before.phase && state.turnSeat === before.turnSeat
+      && state.waitingTargetSeat === before.waiting && state.status === before.status
+      && (state.actionHistory?.length || 0) === before.history;
     result = { success: true, changed: tickRes.changed };
   } else {
     result = applyActionToState(state, seat, payload);
@@ -1369,7 +1394,7 @@ function mutateSharedState(roomId, seat, payload) {
   if (result?.changed === false) return { state, result, committed: false };
 
   const isImportant = payload.action !== "SERVER_TICK" || (tickRes && tickRes.important);
-  if (isImportant) {
+  if (isImportant && !timerOnly) {
     ensureMutationVersion(state, previousVersion);
   }
 
@@ -1377,7 +1402,7 @@ function mutateSharedState(roomId, seat, payload) {
   return {
     state,
     result,
-    important: isImportant,
+    important: isImportant, timerOnly,
     committed: true,
   };
 }
@@ -1432,7 +1457,9 @@ function tickSharedRoom(roomId, room) {
   });
   if (result.committed) {
     updateLocalRoom(roomId, result.state);
-    if (result.important) {
+    if (result.timerOnly) {
+      broadcastTimer(room);
+    } else if (result.important) {
       broadcastStateUpdate(room, "SERVER_TICK");
       clusterBroadcast({
         type: "GAME_STATE_SYNC",
@@ -1495,6 +1522,23 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
   return safe;
 }
 
+async function gzipBase64(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  return btoa(bin);
+}
+// Đồng hồ tách khỏi state: client khai CLIENT_CAPS{timer:true} nhận gói ~60B;
+// client cũ vẫn nhận full state như trước (tương thích ngược).
+function broadcastTimer(room) {
+  const timer = { type: "TIMER", turnTimer: room.state.turnTimer || 0,
+    waitingTimer: room.state.waitingTimer || 0, version: room.state.version, serverTime: Date.now() };
+  let legacy = false;
+  for (const ws of room.sockets.values()) if (ws.readyState === WebSocket.OPEN && !ws.capsTimer) legacy = true;
+  if (legacy) broadcastStateUpdate(room, "SERVER_TICK");
+  for (const ws of room.sockets.values())
+    if (ws.readyState === WebSocket.OPEN && ws.capsTimer) { try { ws.send(JSON.stringify(timer)); } catch {} }
+}
 function broadcastRoom(room, messageObj) {
   if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") scheduleBattleSave(room);
   for (const [seat, ws] of room.sockets.entries()) {
@@ -1506,7 +1550,11 @@ function broadcastRoom(room, messageObj) {
             ...messageObj,
             state: sanitizedState,
           };
-          ws.send(JSON.stringify(personalized));
+          if (ws.capsGzip) {
+            const text = JSON.stringify(personalized);
+            gzipBase64(text).then(gz => { if (ws.readyState === WebSocket.OPEN)
+              ws.send(JSON.stringify({ type: "STATE_UPDATE_GZ", version: messageObj.version, action: messageObj.action, gz })); }).catch(() => {});
+          } else ws.send(JSON.stringify(personalized));
         } else if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") {
           ws.send(JSON.stringify(sanitizeDraftMessageForClient(messageObj, seat, room.draft?.modeId)));
         } else if (messageObj.type === "DRAFT_HOVER_UPDATE") {
@@ -2332,6 +2380,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           return;
         }
 
+        if (action === "CLIENT_CAPS") {
+          socket.capsTimer = payload.timer === true;
+          socket.capsGzip = payload.gzipState === true;
+          return socket.send(JSON.stringify({ type: "CLIENT_CAPS_ACK", timer: socket.capsTimer, gzipState: socket.capsGzip }));
+        }
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
           return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));

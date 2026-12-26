@@ -94,26 +94,67 @@ function publicState(state, now) {
   };
 }
 
+const onlineRam = new Map(); // uid -> {state, wallet, bossPoints} tích giây RAM khi xem
 export async function onlineRewardAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
   if (typeof uid !== "string" || !uid || uid.length > 100) fail("Vui lòng đăng nhập lại.");
   if (!["online_view", "online_claim"].includes(input?.action)) fail("Thao tác thưởng online không hợp lệ.");
   const today = onlineDayKey(now);
   const stateId = await onlineStateId(uid);
+  // Xem: không mở transaction; RAM hit cập nhật giây, miss đọc thường 2 row.
+  if (input.action === "online_view") {
+    let ram = onlineRam.get(uid);
+    if (!ram) {
+      const [saved, savedMember] = db.get
+        ? await Promise.all([db.get("guilds", stateId), db.get("guild_members", uid)])
+        : await db.transaction(async tx => Promise.all([tx.get("guilds", stateId), tx.get("guild_members", uid)]));
+      const state = saved && typeof saved === "object" ? saved : seedFromPrefs(user, today, now);
+    const ramClaim = onlineRam.get(uid);
+    if (ramClaim && ramClaim.state.day === today) {
+      state.seconds = Math.max(int(state.seconds), int(ramClaim.state.seconds));
+      state.lastSeenAt = int(ramClaim.state.lastSeenAt) || int(state.lastSeenAt);
+    }
+      const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
+      ram = { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints) };
+      if (onlineRam.size > 10000) onlineRam.clear();
+      onlineRam.set(uid, ram);
+    }
+    const state = ram.state;
+    state.claimed = validClaimed(state.claimed);
+    if (state.day !== today) { state.day = today; state.seconds = 0; state.claimed = []; state.lastSeenAt = now; }
+    else {
+      const last = int(state.lastSeenAt);
+      if (last > 0 && now > last && now - last <= HEARTBEAT_GAP_CAP_MS)
+        state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + Math.floor((now - last) / 1000));
+      state.lastSeenAt = now;
+    }
+    return { success: true, alreadyClaimed: false, message: "",
+      granted: { silver: 0, gold: 0, tickets: 0 },
+      online: publicState(state, now), wallet: ram.wallet, bossPoints: ram.bossPoints };
+  }
   return db.transaction(async (tx) => {
     const [saved, savedMember] = await Promise.all([
       tx.get("guilds", stateId),
       tx.get("guild_members", uid),
     ]);
     const state = saved && typeof saved === "object" ? saved : seedFromPrefs(user, today, now);
+    const ramClaim = onlineRam.get(uid);
+    if (ramClaim && ramClaim.state.day === today) {
+      state.seconds = Math.max(int(state.seconds), int(ramClaim.state.seconds));
+      state.lastSeenAt = int(ramClaim.state.lastSeenAt) || int(state.lastSeenAt);
+    }
     state.claimed = validClaimed(state.claimed);
     state.seconds = Math.min(MAX_SECONDS, Math.max(0, int(state.seconds)));
     if (state.day !== today) {
       // Qua ngày mới phía máy chủ: trục chạy lại từ đầu. Không tính khoảng
       // hở vắt qua nửa đêm để tránh cộng giây của ngày cũ sang ngày mới.
       state.day = today;
-      state.seconds = 0;
-      state.claimed = [];
+      state.seconds = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.seconds) : 0;
+      state.claimed = ramClaim && ramClaim.state.day === today ? validClaimed(ramClaim.state.claimed) : [];
+      state.lastSeenAt = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.lastSeenAt) : now;
+      const last = int(state.lastSeenAt);
+      if (last > 0 && now > last && now - last <= HEARTBEAT_GAP_CAP_MS)
+        state.seconds = Math.min(MAX_SECONDS, state.seconds + Math.floor((now - last) / 1000));
       state.lastSeenAt = now;
     } else {
       const lastSeenAt = int(state.lastSeenAt);
@@ -156,6 +197,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       }
     }
     await tx.put("guilds", stateId, state);
+    onlineRam.set(uid, { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints) });
     return {
       success,
       alreadyClaimed,
