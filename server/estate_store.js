@@ -203,6 +203,9 @@ export async function estateAction(db, user, input, now = Date.now()) {
         estate.refundB2 = { amount, at: now, levels, entitled };
         if (amount) { wallet.silver = integer(wallet.silver) + amount; availableSilver += amount; await tx.put("guild_members", uid, wallet); }
         changed = true;
+      } else {
+        estate.refundB2 = { amount: 0, at: now, levels, entitled: estate.refundB.amount || 0 };
+        changed = true;
       }
     }
     if (!estate.refundB) {
