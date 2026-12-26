@@ -2623,7 +2623,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               socket.send(JSON.stringify({ type: "FRIEND_INVITE_SENT", targetUserId: targetId }));
               return;
             }
-            if (action === "FRIEND_BLOCK") blocked.add(targetId);
+            if (action === "FRIEND_BLOCK") { blocked.add(targetId);
+              for (const r of socialRequests.values()) if (r.status === "PENDING" && ((r.fromUserId===socialId&&r.toUserId===targetId)||(r.fromUserId===targetId&&r.toUserId===socialId))) r.status = "DECLINED"; }
             if (action === "FRIEND_UNBLOCK") blocked.delete(targetId);
             if (action === "FRIEND_REMOVE" || action === "FRIEND_BLOCK") {
               socialFriendSet(socialId).delete(targetId);
@@ -2680,6 +2681,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (action === "FRIEND_RESPOND") {
             const request = socialRequests.get(String(requestId || ""));
             if (!request || request.toUserId !== socialId || request.status !== "PENDING") return sendSocialError(socket, "Lời mời không còn hiệu lực");
+            { const svR = await loadFriends(guildDb, socialId);
+              if ((svR.blocked || []).includes(request.fromUserId)) { request.status = "DECLINED"; return sendSocialError(socket, "Lời mời không còn hiệu lực"); } }
             request.status = accept === true ? "ACCEPTED" : "DECLINED";
             if (accept === true) {
               socialFriendSet(socialId).add(request.fromUserId);
