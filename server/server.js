@@ -37,6 +37,7 @@ import { seasonAction } from "./season_store.js";
 import { masteryAction } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
+import { giftcodeAction } from "./giftcode_store.js";
 import { marketAction } from "./market_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
@@ -2351,6 +2352,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("merit_")) return reply(await meritAction(guildDb,account,input));
       if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
       if(["checkin_view","checkin_claim","daily_quest_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
+      if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
