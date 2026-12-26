@@ -263,6 +263,7 @@ async function settleGuildMatch(room,seat) {
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:room.id}).catch(()=>{});
   if (result.lootEligible && room.draft.modeId!=="boss_coop")
+    await meritAction(guildDb,account,{action:"merit_match",matchId:room.id+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.id+":"+seat,won:!!result.isWinner}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:room.id+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
@@ -2343,7 +2344,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
-      if(String(input.action).startsWith("merit_")) return reply(await meritAction(guildDb,account,input));
+      if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
       if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
       if(["checkin_view","checkin_claim","daily_quest_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));

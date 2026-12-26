@@ -15,6 +15,14 @@ export async function meritAction(db, user, input, now = Date.now()) {
     if (!m.merit || m.merit.cycle !== cycle) { if (m.merit) m.meritPrev = { cycle: m.merit.cycle, points: m.merit.points || 0, rank: m.merit.rank || 0 };
       m.merit = { cycle, points: 0, pvp: 0, npc: 0, day, dayPoints: 0, npcWins: 0, npcDay: 0 }; }
     if (m.merit.day !== day) { m.merit.day = day; m.merit.dayPoints = 0; m.merit.npcWins = 0; m.merit.npcDay = 0; }
+    if (input.action === "merit_match") {
+      const rk = "meritmatch:" + String(input.matchId || "");
+      if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true, merit: m.merit };
+      m.receipts[rk] = now;
+      if (input.won) meritPoints(m.merit, input.kind === "pvp" ? "pvp" : "npc");
+      await tx.put("guild_members", user.$id, m);
+      return { ok: true, merit: m.merit };
+    }
     if (input.action === "merit_view") { await tx.put("guild_members", user.$id, m); return { ok: true, merit: m.merit, caps: { day: 1200, npcDay: 300, cycle: 4800 } }; }
     if (input.action === "merit_claim") {
       const key = `merit:${cycle - 1}`;
