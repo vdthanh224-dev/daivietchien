@@ -18,6 +18,21 @@ export const ONLINE_REWARDS = [
   { minutes: 120, silver: 100, gold: 5, tickets: 0 },
   { minutes: 180, silver: 125, gold: 0, tickets: 1 },
 ];
+// Bảng 10 mốc Hộ Bộ (thêm 30/45, tổng giữ 475+10KC+1Vé), áp từ ngày mới VN.
+export const ONLINE_REWARDS_10 = [
+  { minutes: 1, silver: 20, gold: 0, tickets: 0 },
+  { minutes: 5, silver: 20, gold: 0, tickets: 0 },
+  { minutes: 10, silver: 25, gold: 0, tickets: 0 },
+  { minutes: 15, silver: 30, gold: 0, tickets: 0 },
+  { minutes: 30, silver: 35, gold: 0, tickets: 0 },
+  { minutes: 45, silver: 40, gold: 0, tickets: 0 },
+  { minutes: 60, silver: 50, gold: 5, tickets: 0 },
+  { minutes: 90, silver: 65, gold: 0, tickets: 0 },
+  { minutes: 120, silver: 85, gold: 5, tickets: 0 },
+  { minutes: 180, silver: 105, gold: 0, tickets: 1 },
+];
+export const ONLINE_REWARDS_10_FROM = "2026-12-27";
+export const onlineRewardsForDay = day => String(day) >= ONLINE_REWARDS_10_FROM ? ONLINE_REWARDS_10 : ONLINE_REWARDS;
 const MAX_SECONDS = 180 * 60;
 const HEARTBEAT_GAP_CAP_MS = 90000;
 const ICT_MS = 7 * 3600000;
@@ -49,7 +64,7 @@ function validClaimed(value) {
   let list = value;
   if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = []; } }
   if (!Array.isArray(list)) return [];
-  const allowed = new Set(ONLINE_REWARDS.map((entry) => entry.minutes));
+  const allowed = new Set(ONLINE_REWARDS_10.map((entry) => entry.minutes));
   return [...new Set(list.map(Number).filter((minutes) => allowed.has(minutes)))].sort((a, b) => a - b);
 }
 
@@ -99,7 +114,7 @@ function publicState(state, now) {
     seconds: state.seconds,
     claimed: [...state.claimed],
     serverTime: now,
-    rewards: ONLINE_REWARDS,
+    rewards: onlineRewardsForDay(state.day),
   };
 }
 
@@ -148,7 +163,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     }
     if (db.get) { const fresh = await db.get("guild_members", uid);
       if (fresh && typeof fresh === "object") { ram.wallet = onlineWallet(fresh); ram.bossPoints = int(fresh.bossPoints); } }
-    const crossed = ONLINE_REWARDS.some(r => state.seconds >= r.minutes * 60 && int(ram.persistedSeconds) < r.minutes * 60);
+    const crossed = onlineRewardsForDay(state.day).some(r => state.seconds >= r.minutes * 60 && int(ram.persistedSeconds) < r.minutes * 60);
     if (crossed || now - int(ram.persistedAt) >= 60000) await persistOnline(db, stateId, ram, now);
     return { success: true, alreadyClaimed: false, message: "",
       granted: { silver: 0, gold: 0, tickets: 0 },
@@ -192,7 +207,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     let message = "";
     if (input.action === "online_claim") {
       const minutes = Number(input.minutes);
-      const entry = ONLINE_REWARDS.find((reward) => reward.minutes === minutes);
+      const entry = onlineRewardsForDay(today).find((reward) => reward.minutes === minutes);
       if (!entry) fail("Mốc thưởng online không hợp lệ.");
       if (state.claimed.includes(minutes)) {
         // Gửi lại/gửi đôi: chặn idempotent, không cộng thêm, trả trạng thái thật.
