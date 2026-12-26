@@ -1796,11 +1796,11 @@ function isRealDraftIdentity(userId, userName) {
   return true;
 }
 
-function mergeRealDraftSlots(room, payload) {
+function mergeRealDraftSlots(room, payload, account = null) {
   const slots = room?.draft?.slots || [];
   const incoming = Array.isArray(payload?.slots) ? payload.slots : [];
   for (const raw of incoming) {
-    if (!raw || !isRealDraftIdentity(raw.userId, raw.userName)) continue;
+    if (!raw || !isRealDraftIdentity(raw.userId, raw.userName) || !account || !accountMatchesUserId(account, raw.userId)) continue;
     const uid = String(raw.userId).trim();
     const name = String(raw.userName || "").trim();
     let target = slots.find((slot) => String(slot.userId || "").trim() === uid);
@@ -2916,7 +2916,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Không thể khởi tạo phòng chọn tướng" }));
           }
           // Promote real identities from late join payloads over temporary AI placeholders.
-          mergeRealDraftSlots(room, payload);
+          mergeRealDraftSlots(room, payload, draftAccount);
           const draftSeat = resolveDraftSeat(room, currentSeat || boundSeat || requestSeat, payload, socket);
           if (!draftSeat) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Phòng đã đủ 4 ghế" }));
