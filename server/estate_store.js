@@ -185,6 +185,25 @@ export async function estateAction(db, user, input, now = Date.now()) {
         changed = true;
       }
     }
+    if (estate.refundB && !estate.refundB2) {
+      const oldCost = (base, lv) => base * lv * (lv + 1) / 2;
+      const newCost = (kind, lv) => { let t = 0; for (let l = 1; l <= lv; l++) { const p = estateUpgradeCost(kind, l); t += p.silver + p.rice * 0.5 + p.wood; } return t; };
+      const eff = b => Math.max(b.level || 0, b.job?.level || 0);
+      const levels = { villa: eff(estate.villa), fields: estate.fields.map(eff), woodshops: estate.woodshops.map(eff) };
+      const prev = estate.refundB.levels || { villa: 0, fields: [], woodshops: [] };
+      const missing = levels.villa > (prev.villa || 0)
+        || levels.fields.some((lv, i) => lv > (prev.fields?.[i] || 0))
+        || levels.woodshops.some((lv, i) => lv > (prev.woodshops?.[i] || 0));
+      if (missing) {
+        const oldTotal = oldCost(5000, levels.villa) + levels.fields.reduce((a, lv) => a + oldCost(2500, lv), 0) + levels.woodshops.reduce((a, lv) => a + oldCost(4000, lv), 0);
+        const newTotal = newCost("villa", levels.villa) + levels.fields.reduce((a, lv) => a + newCost("field", lv), 0) + levels.woodshops.reduce((a, lv) => a + newCost("woodshop", lv), 0);
+        const entitled = Math.min(30000, Math.max(0, Math.round(oldTotal - newTotal)));
+        const amount = Math.max(0, entitled - (estate.refundB.amount || 0));
+        estate.refundB2 = { amount, at: now, levels, entitled };
+        if (amount) { wallet.silver = integer(wallet.silver) + amount; availableSilver += amount; await tx.put("guild_members", uid, wallet); }
+        changed = true;
+      }
+    }
     if (!estate.refundB) {
       const oldCost = (base, lv) => base * lv * (lv + 1) / 2;
       const newCost = (kind, lv) => { let t = 0; for (let l = 1; l <= lv; l++) { const p = estateUpgradeCost(kind, l); t += p.silver + p.rice * 0.5 + p.wood; } return t; };
