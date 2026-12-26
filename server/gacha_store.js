@@ -5,14 +5,15 @@ export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_view") return { ok: true, poolSize: GACHA_POOL_SIZE, odds: "1/100", pity: false, serverTime: now };
   if (input.action === "gacha_refund") return db.transaction(async tx => {
     const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {};
-    if (m.gachaRefund) return { ok: true, duplicate: true, refunded: m.gachaRefund };
+    if (m.gachaRefund && Object.keys(m.gachaRefund).length) return { ok: true, duplicate: true, refunded: m.gachaRefund };
     const refunded = {};
-    for (const [hero, lv] of Object.entries(m.heroLevels || {})) {
+    for (const [hero, lv] of Object.entries(m.heroLevels || {})) { if (!(+hero >= 1 && +hero <= 100)) continue;
       const oldCost = [0, 100, 200, 300, 400, 500][Math.min(5, lv | 0)] || 0;
       const newCost = [0, 10, 30, 70, 140, 250][Math.min(5, lv | 0)] || 0;
       const r = Math.min(100, Math.max(0, oldCost - newCost));
       if (r) { m.shards[hero] = (m.shards[hero] || 0) + r; refunded[hero] = r; }
     }
+    if (!Object.keys(refunded).length) return { ok: true, refunded, pending: true };
     m.gachaRefund = refunded;
     await tx.put("guild_members", user.$id, m);
     return { ok: true, refunded };
