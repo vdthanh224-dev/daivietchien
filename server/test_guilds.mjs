@@ -21,8 +21,8 @@ await assert.rejects(run({$id:"late",name:"Late joiner"},{action:"join",guild:"g
 records.set("guilds/g_DSON",originalGuild);
 await run(other,{action:"request",hero:47});
 await Promise.all(Array.from({length:4},()=>run(user,{action:"donate",to:"b",hero:47}).catch(e=>e)));
-out=await run(user,{action:"view"});assert.equal(out.wallet.shards[47],-2);assert.equal(out.wallet.silver,100);
-let received=await run(other,{action:"view"});assert.equal(received.wallet.shards[47],2);
+out=await run(user,{action:"view"});assert.equal(out.wallet.shards[47]||0,0);assert.equal(out.wallet.silver,0); // phương án B + luật tặng mảnh mới: không mảnh delta thì không tặng/thưởng
+let received=await run(other,{action:"view"});assert.equal(received.wallet.shards[47]||0,0);
 await assert.rejects(run(other,{action:"request",hero:1}));
 await assert.rejects(run(user,{action:"donate",to:"a",hero:47}));
 const match={matchId:"same",finishedAt:now+1,won:true,bossPoints:50};

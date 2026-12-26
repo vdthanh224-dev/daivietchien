@@ -207,6 +207,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       return m;
     };
     const m = await readMember(uid);
+    if (user.$createdAt) m.accountCreatedAt = Date.parse(user.$createdAt) || m.accountCreatedAt;
     ensureWalletBase(m, user);
     { const prefs = user?.prefs || {};
       m.identity = { avatar: clean(prefs.avatar ?? prefs.avatarPath, 120),
@@ -307,12 +308,30 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (input.to === uid || !g.members.includes(input.to)) fail("Người nhận phải là đồng đội trong quân đoàn.");
       const other = await readMember(input.to), hero = other.asked;
       if (!hero || other.received >= 5 || hero !== input.hero) fail("Yêu cầu đã đủ hoặc đã đổi.");
-      const prefs = user.prefs || {};
-      const applied = parsePref(parsePref(prefs.workshop).guildWallet);
       const balance = (m.shards[hero] || 0); // phương án B: chỉ delta server, bỏ prefs.heroShards
-      if (balance < 1) fail("Bạn chưa có mảnh này để tặng.");
+      // Mảnh vừa được tặng khóa tặng lại 7 ngày (dùng nâng cấp bình thường).
+      const locks = ((m.shardLocks ||= {})[hero] || []).filter(l => l.until > now);
+      m.shardLocks[hero] = locks;
+      const locked = locks.reduce((a, l) => a + l.count, 0);
+      if (balance - locked < 1) fail("Bạn chưa có mảnh này để tặng (mảnh vừa nhận đang khóa tặng lại 7 ngày).");
       m.shards[hero] = (m.shards[hero] || 0) - 1; other.shards[hero] = (other.shards[hero] || 0) + 1;
-      other.received++; m.silver = int(m.silver) + 50;
+      ((other.shardLocks ||= {})[hero] ||= []).push({ count: 1, until: now + 7 * 86400000 });
+      other.received++;
+      // Thưởng tặng mảnh Hộ Bộ: 20 Bạc, trần 3 lần/60 ngày, 3 người khác nhau,
+      // ngược trong 7 ngày không thưởng, tuổi tài khoản >=7 ngày và vào đoàn >=3 ngày cả hai.
+      const dayKey = guildDay(now);
+      const sd = (m.shardDonate ||= { day: dayKey, rewardedTo: [], history: [] });
+      if (sd.day !== dayKey) { sd.day = dayKey; sd.rewardedTo = []; }
+      sd.history = (sd.history || []).filter(h => now - h.at < 7 * 86400000);
+      const reverse = ((other.shardDonate?.history) || []).some(h => h.to === uid && now - h.at < 7 * 86400000);
+      const accountAgeOk = (created) => created && now - created >= 7 * 86400000;
+      const guildAgeOk = (joined) => joined && now - joined >= 3 * 86400000;
+      const eligible = sd.rewardedTo.length < 3 && !sd.rewardedTo.includes(input.to) && !reverse
+        && accountAgeOk(Date.parse(user.$createdAt || "") || m.accountCreatedAt)
+        && accountAgeOk(other.accountCreatedAt)
+        && guildAgeOk(m.joinedAt) && guildAgeOk(other.joinedAt);
+      if (eligible) { m.silver = int(m.silver) + 20; sd.rewardedTo.push(input.to); }
+      sd.history.push({ to: input.to, at: now });
       recordGuildTaskEvent(m, "shard", now);
       await tx.put("guild_members", input.to, other); markReceipt();
     } else if (action === "match") {
