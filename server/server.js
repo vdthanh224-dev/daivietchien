@@ -211,14 +211,10 @@ async function guildAccount(jwt) {
   } else jwtCache.delete(key);
   return account;
 }
-// Admin thật xác định từ tài khoản Appwrite phía máy chủ: nhãn (label)
-// "admin" hoặc đúng email chủ game. Danh hiệu/trường client gửi (title,
-// titles, isAdmin, tên hiển thị, cờ --admin-test) không bao giờ được tin.
-const ADMIN_ACCOUNT_EMAIL = "vdthanh224@gmail.com";
+// Admin thật chỉ từ nhãn (label) "admin" trên tài khoản Appwrite phía máy chủ.
 function accountIsAdmin(account) {
   const labels = Array.isArray(account?.labels) ? account.labels : [];
-  return labels.some((label) => String(label).trim().toLowerCase() === "admin")
-    || String(account?.email || "").trim().toLowerCase() === ADMIN_ACCOUNT_EMAIL;
+  return labels.some((label) => String(label).trim().toLowerCase() === "admin");
 }
 function accountMatchesUserId(account, userId) {
   const uid = String(userId || "");
