@@ -7,7 +7,9 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {};
     if (m.gachaRefund && Object.keys(m.gachaRefund).length) return { ok: true, duplicate: true, refunded: m.gachaRefund };
     const refunded = {};
-    for (const [hero, lv] of Object.entries(m.heroLevels || {})) { if (!(+hero >= 1 && +hero <= 100)) continue;
+    const levels = {};
+    for (const [k, lv] of Object.entries(m.heroLevels || {})) { const h = Number(k); if (Number.isInteger(h) && h >= 1 && h <= 100) levels[h] = Math.max(levels[h] || 0, lv | 0); }
+    for (const [hero, lv] of Object.entries(levels)) {
       const oldCost = [0, 100, 200, 300, 400, 500][Math.min(5, lv | 0)] || 0;
       const newCost = [0, 10, 30, 70, 140, 250][Math.min(5, lv | 0)] || 0;
       const r = Math.min(100, Math.max(0, oldCost - newCost));
