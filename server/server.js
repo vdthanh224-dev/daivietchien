@@ -2351,10 +2351,20 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
         const m = await tx.get("guild_members", account.$id) || {};
-        if (m.tutorialClaimed) return { ok:true, duplicate:true, granted:{} };
-        m.tutorialClaimed = Date.now(); m.silver = (m.silver||0) + 5000;
+        if (m.tutorialClaimed && !m.tutorialParts) return { ok:true, duplicate:true, granted:{} };
+        const part = input.part | 0;
+        const rewards = {1:{silver:1500},2:{silver:1500,pendingShards:5},3:{silver:2000,tickets:1}};
+        if (!rewards[part]) return { ok:true, duplicate:true, granted:{} };
+        m.tutorialParts = m.tutorialParts || {};
+        if (m.tutorialParts[part]) return { ok:true, duplicate:true, granted:{} };
+        m.tutorialParts[part] = Date.now();
+        const g = rewards[part];
+        m.silver = (m.silver||0) + g.silver;
+        if (g.tickets) m.tickets = (m.tickets||0) + g.tickets;
+        if (g.pendingShards) m.pendingShards = (m.pendingShards||0) + g.pendingShards;
+        if (Object.keys(m.tutorialParts).length >= 3) m.tutorialClaimed = Date.now();
         await tx.put("guild_members", account.$id, m);
-        return { ok:true, granted:{silver:5000}, walletDelta:{silver:5000} };
+        return { ok:true, part, granted:g, walletDelta:g };
       }));
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
