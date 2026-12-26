@@ -163,7 +163,7 @@ export function pruneReceipts(m, now = Date.now()) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "craft_view","craft_recipe","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
+  "craft_view","craft_recipe","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
 function setContribTransfer(mem, from, kind, now) {
@@ -286,6 +286,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (g && g.migratedV2) await tx.put("guilds", guildId, g);
     } else if (alreadyApplied && action !== "match") {
       extra = { duplicate: true };
+    } else if (action === "tran_bao_buy") {
+      const PACKS={hero_pack_1:{silver:25000,tickets:1},hero_pack_5:{silver:110000,tickets:5},hero_pack_10:{silver:215000,tickets:10},skin_pack_1:{silver:59000,skinTickets:1},skin_pack_5:{silver:285000,skinTickets:5},skin_pack_10:{silver:550000,skinTickets:10}};
+      const pack=PACKS[input.packId]; if(!pack) fail("Gói không hợp lệ.");
+      if(availableSilver(m)<pack.silver) fail("Không đủ Bạc.");
+      m.silver=int(m.silver)-pack.silver; if(pack.tickets)m.tickets=int(m.tickets)+pack.tickets; if(pack.skinTickets)m.skinTickets=int(m.skinTickets)+pack.skinTickets;
+      extra={tranBao:{packId:input.packId,silver:-pack.silver,tickets:pack.tickets||0,skinTickets:pack.skinTickets||0}}; markReceipt();
     } else if (action === "craft_view" || action === "craft_recipe") {
       const RECIPES={shard_box:{cost:{dong_do:25,sat_lam_son:15},silver:2000,limit:3},dynasty_summon:{cost:{go_lim:8,tram_huong:8},silver:1500},skin_ticket:{cost:{ngoc_ty:3,tram_huong:12},limit:2},card_back_dong_son:{cost:{dong_do:20,go_lim:10},unique:true},avatar_frame_bach_dang:{cost:{ngoc_ty:2,go_lim:15},silver:3000,unique:true},title_doc_chien:{cost:{sat_lam_son:15,tram_huong:15},unique:true}};
       const week=guildWeek(now); if(m.craftWeek?.week!==week) m.craftWeek={week,counts:{}};
