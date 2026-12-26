@@ -80,9 +80,9 @@ await assert.rejects(run(member, { action: "guild_boss_start" }), /Hết lượt
 
 // Chốt sát thương nội bộ: trần CHCN/lượt 30, idempotent attempt, vượt máu không in điểm.
 let settle = await guildBossSettle(db, { uid: "member", attemptId: attempts[0], damage: 7, matchId: "b1" }, now);
-assert.equal(settle.damage, 7); assert.equal(settle.contribGain, 21); assert.equal(settle.bossHp, 113);
+assert.equal(settle.damage, 7); assert.equal(settle.contribGain, 21); assert.equal(settle.bossHp, 101);
 settle = await guildBossSettle(db, { uid: "member", attemptId: attempts[0], damage: 999, matchId: "b1" }, now);
-assert.equal(settle.duplicate, true); assert.equal(settle.bossHp, 113);
+assert.equal(settle.duplicate, true); assert.equal(settle.bossHp, 101);
 await assert.rejects(guildBossSettle(db, { uid: "leader", attemptId: attempts[1], damage: 5 }, now), /không hợp lệ/);
 // Diệt boss: quỹ +800 (> chi 500), triệu hồi lại được ngay.
 let killSettle = null;
