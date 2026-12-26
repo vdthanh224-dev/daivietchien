@@ -4,7 +4,7 @@ import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
-import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, estateRiceCap, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
+import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, attrMilestoneEffects, estateRiceCap, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
@@ -116,10 +116,10 @@ export async function playerId(uid) {
 }
 const fail = message => { throw new Error(message); };
 const BATTLE_ACTIONS = new Set(["PLAY_CARD", "RESPOND_ACTION", "USE_SKILL", "TOGGLE_SKILL", "END_TURN", "DISCARD_CARDS"]);
-export function campaignHeroHealth(heroId, saved, attributes = campaignAttributes()) {
+export function campaignHeroHealth(heroId, saved, attributes = campaignAttributes(), milestone = null) {
   const hero = getHeroById("HERO_" + heroId);
   if (!hero || !Number.isInteger(heroId) || heroId < 1 || heroId > 100) fail("Tướng không hợp lệ.");
-  const commandBonus = commandHp(attributes), delta = commandBonus - (saved?.commandBonus || 0);
+  const commandBonus = milestone ? milestone.command.bonusHp : commandHp(attributes), delta = commandBonus - (saved?.commandBonus || 0);
   const maxHp = Math.max(1, (Number(saved?.maxHp) || hero.maxHp) + delta);
   const hichNghiaRevived = saved?.hichNghiaRevived === true;
   const healthyHp = heroId === 3 && !hichNghiaRevived ? Math.min(maxHp, hero.startingHp + commandBonus) : maxHp;
@@ -233,8 +233,8 @@ async function startArena(tx, arena, now, random) {
   if (arena.state || !arena.attackers.length || !arena.defenders.length) return;
   const entries = [arena.attackers[0], arena.defenders[0]];
   for(const entry of entries) if(entry.uid && !entry.attributes) {
-    entry.attributes=campaignAttributes(await tx.get("guilds",entry.pid));
-    entry.health=campaignHeroHealth(entry.heroId,entry.health,entry.attributes);
+    const profile=await tx.get("guilds",entry.pid); entry.attributes=campaignAttributes(profile); entry.milestone=entries.some(e=>!e.uid)?attrMilestoneEffects(profile):null;
+    entry.health=campaignHeroHealth(entry.heroId,entry.health,entry.attributes,entry.milestone);
   }
   // Import the surviving AI from the previous campaign format only once.
   if (!entries[1].uid && !entries[1].loaded) {
@@ -246,7 +246,7 @@ async function startArena(tx, arena, now, random) {
     : {seat:index+1,userId:"bot_campaign_"+entry.number,heroId:entry.kind==="dai"?"DAI_TUONG":entry.kind==="pho"?"PHO_TUONG":"SOLDIER",isAI:true,hp:entry.kind==="dai"?4:3,maxHp:entry.kind==="dai"?4:3,elite:entry.kind==="elite"||!!entry.elite});
   const state = initGame("campaign:"+arenaKey(arena.province)+":"+(++arena.sequence), actors, "campaign_1v1", {
     campaignAttributesBySeat:{1:entries[0].attributes,2:entries[1].attributes},
-    campaignCarryBySeat: {1:entries[0].carry,2:entries[1].carry}, campaignHealthBySeat:{1:entries[0].health,2:entries[1].health} });
+    campaignCarryBySeat: {1:entries[0].carry,2:entries[1].carry}, campaignHealthBySeat:{1:entries[0].health,2:entries[1].health}, campaignMilestoneBySeat:{1:entries[0].milestone,2:entries[1].milestone} });
   state.version = Math.max(state.version, (arena.version || 0) + 1);
   state.actionSeq = arena.actionSeq || 0;
   state.actionHistory = []; state.lastAction = null;

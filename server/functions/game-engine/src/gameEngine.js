@@ -1020,6 +1020,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     const attributes=options.campaignAttributesBySeat?.[player.seat];
     player.campaignAttributes=attributes || player.campaignAttributes || {force:0,intellect:0,command:75};
     player.campaignCommandBonus=options.campaignHealthBySeat?.[player.seat]?.commandBonus || player.campaignCommandBonus || 0;
+    player.campaignMilestone=options.campaignMilestoneBySeat?.[player.seat] || player.campaignMilestone || null;
   }
   const campaignFirstSeat=modeRules.id==="campaign_1v1" && (players[1].campaignAttributes.force||0)>(players[0].campaignAttributes.force||0)?2:1;
   const initialState = {
@@ -1112,7 +1113,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   if (mutatorId) prepareBrawlPlayers(initialState);
   for (const player of players) {
     if (carriedSeats.has(player.seat)) continue;
-    const count = (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
+    const count = (modeRules.id==="campaign_1v1" && !player.isAI ? Math.max(0,Math.min(1,Number(player.campaignMilestone?.intellect?.bonusStartingCards)||0)) : 0) + (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
   initialState.deckCount = deck.length;
@@ -12858,7 +12859,7 @@ function executeDrawPhaseDraws(state, player, rawDrawCount, options = {}) {
   const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
   player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
-  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? Math.floor((player.campaignAttributes?.intellect || 0) / 50) : 0);
+  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? (1 + ((Number(player.campaignMilestone?.intellect?.bonusDrawPerTurn)||0)>=2 ? 2 : ((Number(player.campaignMilestone?.intellect?.bonusDrawPerTurn)||0)===1 && firstHeroTurn ? 1 : 0))) : 0);
   const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
   const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
   const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);
@@ -14616,7 +14617,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         ? (p.role || "")
         : "",
       isAI: p.isAI,
-      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true, campaignAttributes:p.campaignAttributes, campaignCommandBonus:p.campaignCommandBonus||0 } : {}),
+      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true, campaignAttributes:p.campaignAttributes, campaignCommandBonus:p.campaignCommandBonus||0, campaignMilestone:p.campaignMilestone||null } : {}),
       isDisconnected: p.isDisconnected === true,
       isAiTakeover: p.isAiTakeover === true,
       isAlive: p.isAlive !== false,
