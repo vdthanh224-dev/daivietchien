@@ -193,12 +193,13 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     m.lastActiveAt = now;
     if (g && m.guild) {
       g.memberActive = g.memberActive || {};
+      for (const id of g.members) if (!g.memberActive[id]) g.memberActive[id] = now; // ân hạn: tính vắng từ lần ghi nhận đầu
       g.memberActive[uid] = now;
-      const leaderActive = g.memberActive[g.leader] || g.createdAt || now;
+      const leaderActive = g.memberActive[g.leader] || now;
       const absentMs = now - leaderActive;
       if (g.leader !== uid && absentMs >= 10 * 86400000 && g.members.length > 1) {
         const cands = g.members.filter(id => id !== g.leader && now - (g.memberActive[id] || 0) <= 7 * 86400000)
-          .sort((a, b) => ((g.deputies || []).includes(b) - (g.deputies || []).includes(a)) || ((g.memberActive[b] || 0) - (g.memberActive[a] || 0)));
+          .sort((a, b) => ((g.memberActive[b] || 0) - (g.memberActive[a] || 0)) || ((g.deputies || []).includes(b) - (g.deputies || []).includes(a)));
         if (cands.length) {
           const old = g.leader; g.leader = cands[0];
           g.deputies = (g.deputies || []).filter(id => id !== cands[0] && id !== old);
@@ -502,8 +503,8 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       announcement: guild.announcement || { text: "", by: "", at: 0 },
       joinMode: guild.joinMode || "open",
       applications: (guild.leader === uid || (guild.deputies || []).includes(uid)) ? (guild.applications || []) : [],
-      leaderAbsentDays: Math.floor((now - ((guild.memberActive || {})[guild.leader] || guild.createdAt || now)) / 86400000),
-      leaderTransferWarning: Math.floor((now - ((guild.memberActive || {})[guild.leader] || guild.createdAt || now)) / 86400000) >= 7,
+      leaderAbsentDays: Math.floor((now - ((guild.memberActive || {})[guild.leader] || now)) / 86400000),
+      leaderTransferWarning: Math.floor((now - ((guild.memberActive || {})[guild.leader] || now)) / 86400000) >= 7,
       upgradeEstimate: nextCost === null ? null : {
         dailyFundEstimate, fundNeeded: Math.max(0, nextCost - nonNeg(guild.fund)),
         daysToUpgrade: Math.ceil(Math.max(0, nextCost - nonNeg(guild.fund)) / dailyFundEstimate),
