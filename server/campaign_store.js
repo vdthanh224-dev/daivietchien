@@ -590,6 +590,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
       if (!player.starterGiftClaimed) {
+        fail("Quà tân thủ Chiến Dịch đang chờ sổ cấp tài khoản phía máy chủ. Quyền nhận của bạn được giữ nguyên.");
         const storedFood = player.foodKg ?? 0;
         const wallet = member || {name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
         const storedSilver = wallet.silver ?? 0;
