@@ -364,13 +364,15 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (action === "guild_boss_start") {
       requireGuild();
       if (g.boss?.state !== "alive") fail("Chưa có boss đang sống để khiêu chiến.");
+      const busyAttempt = Object.values(g.boss.attempts || {}).find(a => a && !a.settled && now - Number(a.startedAt || 0) < 30 * 60000);
+      if (busyAttempt) fail("Boss đang có người đánh, hãy thử lại sau."); // khóa nguyên tử trong transaction, không trừ lượt, không xếp hàng
       const d = m.daily;
       if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) d.bossFreeUsed++;
       else if (d.bossBoughtUsed < d.bossBought) d.bossBoughtUsed++;
       else fail("Hết lượt đánh boss hôm nay, hãy mua thêm lượt.");
       const attemptId = "a" + now.toString(36) + Math.floor(Math.random() * 1e9).toString(36);
-      g.boss.attempts[attemptId] = { uid, day: d.day, settled: false, damage: 0 };
-      extra = { attemptId, bossInstanceId: g.boss.instanceId, tier: g.boss.tier, hp: g.boss.hp, maxHp: g.boss.maxHp };
+      g.boss.attempts[attemptId] = { uid, day: d.day, settled: false, damage: 0, startedAt: now };
+      extra = { attemptId, bossInstanceId: g.boss.instanceId, tier: g.boss.tier, hp: g.boss.hp, maxHp: g.boss.maxHp, checkDelayMs: 2000 };
       markReceipt();
     } else if (action === "guild_boss_buy_turn") {
       requireGuild();
