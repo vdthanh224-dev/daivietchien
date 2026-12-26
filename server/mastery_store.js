@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 // Công Huân tướng phía server: XP chỉ từ chốt trận, claimed biên lai.
 // Không seed XP prefs; chỉ khóa claimed cũ để không nhận lại.
-export const MASTERY_XP = [0,100,300,700,1500,3000,5500,10000,18000,40000];
+export const MASTERY_XP = [0,200,800,2000,4500,8500,14000,21000,29500,40000];
 export const masteryTier = xp => { let t=1; MASTERY_XP.forEach((v,i)=>{ if(xp>=v) t=i+1; }); return t; };
 const int=v=>Math.max(0,Math.floor(Number(v)||0));
 const fail=m=>{throw new Error(m)};
