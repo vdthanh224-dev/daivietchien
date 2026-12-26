@@ -14624,7 +14624,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       ...(state.bossId ? {pveRelics:p.pveRelics||[]} : {}),
       ...masteryDisplay(p),
       skinId: normalizeHeroSkinId(p.skinId),
-      bounty: viewerSeat === p.seat ? evaluateBounty(p.bounty, ensureMatchStatsBySeat(state)[String(p.seat)], {}) : null,
+      bounty: viewerSeat === p.seat ? evaluateBounty(p.bounty, buildPublicMatchStats(state)[p.seat], { isAlive: isLivingPlayer(p), isMvp: buildPublicMatchStats(state)[p.seat]?.isMvp }) : null,
       generalName: isDynastyMode && p.isAlive === false && dynastyRoleLabel(p.role)
         ? `${p.generalName} · ${dynastyRoleLabel(p.role)}`
         : p.generalName,

@@ -32,9 +32,9 @@ export function createBounty(matchId, seat, modeId) {
 export function evaluateBounty(bounty, stats, context = {}) {
   const def = BOUNTIES.find(b => b.id === bounty?.id);
   if (!def) return null;
-  const raw = def.stat === "surviveWin" ? Number(!!(context.finished && context.isWinner && context.isAlive))
-    : def.stat === "isMvp" ? Number(!!(context.finished && context.isMvp))
-    : def.stat === "roleDamage" && !context.finished ? 0 : Number(stats?.[def.stat]) || 0;
+  const raw = def.stat === "surviveWin" ? Number(!!(context.isAlive && (!context.finished || context.isWinner)))
+    : def.stat === "isMvp" ? Number(!!(context.isMvp || stats?.isMvp))
+    : Number(stats?.[def.stat]) || 0;
   const progress = Math.min(def.target, Math.max(0, raw));
   return { id: def.id, label: def.label, target: def.target, progress, completed: progress >= def.target };
 }
@@ -48,15 +48,15 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
     lootDrops.push({ itemId: "dong_do", count: !isWinner ? count(1, 2) : count(2, 4) });
     lootDrops.push({ itemId: "sat_lam_son", count: !isWinner ? count(1, 2) : count(2, 4) });
     if (random() < (isWinner ? 0.75 : 0.25)) {
-      const itemId = Math.random() < 0.5 ? "tram_huong" : "go_lim";
+      const itemId = random() < 0.5 ? "tram_huong" : "go_lim";
       lootDrops.push({ itemId, count: isWinner ? count(1, 2) : 1 });
     }
     if (isWinner && random() < (isMvp ? 0.35 : 0.20)) lootDrops.push({ itemId: "ngoc_ty", count: 1 });
   }
   const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp });
   const rewarded = eligible && evaluated?.completed;
-  const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? 100 : 0,
-    rewardItem: rewarded ? { itemId: Math.random() < 0.5 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
+  const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? ({BOUNTY_DMG_4:120,BOUNTY_CARDS_8:80,BOUNTY_KILL_1:150,BOUNTY_HEAL_2:100,BOUNTY_DODGE_2:80,BOUNTY_SCROLL_2:80,BOUNTY_SURVIVE_WIN:150,BOUNTY_EQUIP_2:60,BOUNTY_MVP:200,BOUNTY_REBEL_KING:150}[evaluated.id]||100) : 0,
+    rewardItem: rewarded ? { itemId: random() < 0.5 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
   const masteryXP = eligible ? Math.ceil((15 + (isWinner ? 20 : 0)
     + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0)) * rewardFactor) : 0;
   const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";

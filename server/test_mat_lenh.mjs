@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {evaluateBounty,buildMatchRewards} from "./functions/game-engine/src/rewardRegistry.js";
+assert.equal(evaluateBounty({id:"BOUNTY_MVP"},{isMvp:true},{}).progress,1);
+assert.equal(evaluateBounty({id:"BOUNTY_SURVIVE_WIN"},{},{isAlive:true}).progress,1);
+assert.equal(evaluateBounty({id:"BOUNTY_REBEL_KING"},{roleDamage:2},{}).completed,true);
+const args={matchId:"m1",seat:1,modeId:"2v2",stats:{cardsPlayed:8,damageDealt:4,kills:1,turnsSurvived:5},bounty:{id:"BOUNTY_MVP"},isWinner:true,isAlive:true,isDisconnected:false,isMvp:true,finishedAt:1};
+const a=buildMatchRewards(args),b=buildMatchRewards(args);
+assert.deepEqual(a.lootDrops,b.lootDrops);assert.deepEqual(a.bountyResult.rewardItem,b.bountyResult.rewardItem);
+assert.equal(a.bountyResult.rewardSilver,200);
+console.log("PASS mat lenh progress/seeded loot/tier reward");
