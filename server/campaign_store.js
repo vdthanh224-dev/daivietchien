@@ -64,12 +64,44 @@ export function provinceLevelOf(world, name) {
 }
 // Tỉ lệ lính đồn trú theo cấp tỉnh: tinh anh 15% +2%/cấp (trần 45%),
 // từ cấp 5 có Phó Tướng 15%, từ cấp 8 thêm Đại Tướng 10%.
-export function revivalForShare(share){const D=Math.max(0,(1/3-share)/(1/3));return {share,D,eliteBonus:Math.min(25,25*D),eliteCap:65,deputyLevel:D>=0.20?Math.max(3,5-Math.floor(3*D)):5,deputyRate:Math.min(25,15+10*D),generalLevel:D>=0.35?Math.max(5,8-Math.floor(4*D)):8,generalRate:Math.min(18,10+8*D),specialCap:75};}
-export function rollSoldierKind(level, random = Math.random, side = "", share = 1/3) { const rv=revivalForShare(share);
+export function revivalForShare(share){const safe=Number.isFinite(share)?Math.min(1,Math.max(0,share)):1/3;const D=Math.max(0,(1/3-safe)/(1/3));return {share:safe,D,eliteBonus:Math.min(25,25*D),eliteCap:65,deputyLevel:D>=0.20?Math.max(3,5-Math.floor(3*D)):5,deputyRate:Math.min(25,15+10*D),generalLevel:D>=0.35?Math.max(5,8-Math.floor(4*D)):8,generalRate:Math.min(18,10+8*D),specialCap:75};}
+// Share hồi sinh: điểm đất của phe trên tổng điểm ba phe (xứ/trấn 100, Trạm 40).
+// Đất trung lập là nền, không vào mẫu số và không nhận hồi sinh (share 1/3, D=0).
+export function factionShares(owners = {}) {
+  const points = { trinh: 0, nguyen: 0, tayson: 0 };
+  for (const [name, owner] of Object.entries(owners || {}))
+    if (Object.hasOwn(points, owner)) points[owner] += isStation(name) ? 40 : 100;
+  const total = points.trinh + points.nguyen + points.tayson;
+  if (!total) return { trinh: 1/3, nguyen: 1/3, tayson: 1/3 };
+  return { trinh: points.trinh/total, nguyen: points.nguyen/total, tayson: points.tayson/total };
+}
+export const shareForSide = (owners, side) => Object.hasOwn(SIDES, side) ? factionShares(owners)[side] : 1/3;
+// Chống giả thua: ảnh chụp share 7 ngày trong world; share hiệu lực không giảm
+// nhanh hơn 1/15 mỗi tuần (tương đương tinh anh hồi sinh tăng tối đa 5 điểm %/tuần).
+// Phe chiếm thêm đất thì share tăng, hồi sinh giảm ngay theo share thật.
+export function effectiveShares(world, now) {
+  const current = factionShares(world?.owners);
+  const snap = world?.revivalSnapshot;
+  if (!snap || !Number.isFinite(snap.at) || now - snap.at >= 7*86400000 || !snap.shares) {
+    if (world) { world.revivalSnapshot = { at: now, shares: current }; }
+    return current;
+  }
+  const weeks = Math.max(0, (now - snap.at) / (7*86400000));
+  const out = {};
+  for (const side of Object.keys(SIDES)) {
+    const floor = (Number.isFinite(snap.shares[side]) ? snap.shares[side] : current[side]) - weeks/15;
+    out[side] = Math.min(1, Math.max(current[side], floor));
+  }
+  return out;
+}
+export function rollSoldierKind(level, random = Math.random, side = "", share = 1/3) { const rv=revivalForShare(Object.hasOwn(SIDES, side) ? share : 1/3);
   const roll = random();
-  if (level >= rv.generalLevel && roll < rv.generalRate/100) return "dai";
-  if (level >= rv.deputyLevel && roll < (rv.generalRate+rv.deputyRate)/100) return "pho";
-  const eliteChance = Math.min(0.65, Math.max(0,(75-(level>=rv.generalLevel?rv.generalRate:0)-(level>=rv.deputyLevel?rv.deputyRate:0))/100), Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus+rv.eliteBonus/100));
+  const daiRate = level >= rv.generalLevel ? rv.generalRate : 0;
+  const phoRate = level >= rv.deputyLevel ? rv.deputyRate : 0;
+  if (roll < daiRate/100) return "dai";
+  // Ngưỡng Phó chỉ cộng phần Đại khi Đại thật sự đủ cấp mở, nếu không Phó vượt trần 25%.
+  if (roll < (daiRate+phoRate)/100) return "pho";
+  const eliteChance = Math.min(0.65, Math.max(0,(75-daiRate-phoRate)/100), Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus+rv.eliteBonus/100));
   return random() < eliteChance ? "elite" : "soldier";
 }
 export const soldierKindName = kind => kind === "dai" ? "Đại Tướng" : kind === "pho" ? "Phó Tướng" : kind === "elite" ? "Lính tinh anh" : "Lính";
@@ -348,12 +380,16 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     }
     if (player.defeat && !player.queueProvince && returnToCapital(player)) playerChanged = true;
     world.garrisons ||= {}; world.battles ||= {}; world.provinceLevels ||= {};
+    const snapAtBefore = world.revivalSnapshot?.at;
+    const revivalShares = effectiveShares(world, now);
+    if (world.revivalSnapshot?.at !== snapAtBefore) changed = true;
+    const shareOf = side => Object.hasOwn(SIDES, side) ? revivalShares[side] : 1/3;
     for (const name of Object.keys(geography.centers)) {
       let g = world.garrisons[name];
       const level = provinceLevelOf(world,name).level;
-      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.values(world.owners).filter(o=>o).length));changed=true;}
+      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name,shareOf(world.owners[name]));changed=true;}
       if (g.soldiers.length > garrisonCap(level,name,world.owners[name])) {g.soldiers=g.soldiers.slice(0,garrisonCap(level,name,world.owners[name]));changed=true;}
-      if (refreshGarrison(g,now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.values(world.owners).filter(o=>o).length))) changed=true;
+      if (refreshGarrison(g,now,random,level,world.owners[name],name,shareOf(world.owners[name]))) changed=true;
     }
     for (const [movingUid,trip] of Object.entries(world.moves)) {
       if (trip.arriveAt > now) continue;
@@ -554,7 +590,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         // Trần lính tăng 2 mỗi cấp: bổ sung ngay 2 lính vào chỗ mới.
         const garrison=world.garrisons[target];
         while(garrison.soldiers.length<garrisonCap(level,target,world.owners[target])&&garrison.soldiers.length<garrisonCap(level-1,target,world.owners[target])+2)
-          garrison.soldiers.push(makeSoldier(garrison.nextNumber++,level,random,target && world.owners[target]));
+          garrison.soldiers.push(makeSoldier(garrison.nextNumber++,level,random,world.owners[target],target,shareOf(world.owners[target])));
       }
       if(leveled&&(level===5||level===8)){
         // Chạm mốc mở lính mới: thăng ngay vài lính đồn trú để thấy hiệu quả.
