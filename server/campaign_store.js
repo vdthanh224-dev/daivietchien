@@ -561,6 +561,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         }
       }
       else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===garrisonCap(provinceLevelOf(world,province).level,province,world.owners[province])-1)g.lastRegenAt=now;changed=true;}
+      arena.foughtUids=[...new Set([...(arena.foughtUids||[]),winner.uid,loser?.uid].filter(Boolean))];
       if(winnerSeat===1 && !arena.defenders.length)captureSide=winner.side;
       const winningQueue=winnerSeat===1?arena.attackers:arena.defenders;
       if(winningQueue.slice(1).some(e=>e.uid)) {winningQueue.shift();queueBehindHumans(winningQueue,winner);}
@@ -813,12 +814,28 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     if(arena) {
       if(!runtime && arena.state && (input.action==="campaign_act"||input.activeBattle)) {tickGameState(arena.state,arena.state.players.filter(p=>!p.isAI).map(p=>p.seat));arenaChanged=true;}
       await settle();
-      if(!arena.defenders.length && arena.attackers.length) {
+      if(!arena.defenders.length && arena.attackers.length && !(world.captureGrace?.[province]>now && world.owners[province] && world.owners[province]!==arena.attackers[0].side)) {
         const side=captureSide || arena.attackers[0].side;
         const prevOwner=world.owners[province]||"";
+        const fought=(arena.foughtUids||[]).length>0;
         world.owners[province]=side;
+        world.captureGrace||={}; world.captureGrace[province]=now+30*60000;
+        const flipFast=world.lastCaptureAt?.[province] && now-world.lastCaptureAt[province]<2*3600000;
+        world.lastCaptureAt||={}; world.lastCaptureAt[province]=now;
+        { const g=world.garrisons[province]; const minG=isStation(province)?3:5;
+          if(g) while(g.soldiers.length<minG) g.soldiers.push(makeSoldier(g.nextNumber++,provinceLevelOf(world,province).level,random,side,province,shareOf(side))); }
         world.events.push({at:now,type:"capture",province,from:prevOwner,to:side});world.events=world.events.slice(-100);
-        for(const entry of arena.attackers.filter(e=>e.side===side&&e.uid)){const person=await getPerson(entry);if(person){const d=dailyOf(person,now);d.progress.capture=(d.progress.capture||0)+1;if(prevOwner!==side)addSeasonContribution(person, world.seasonIndex, 100);}}
+        const fighters=arena.attackers.filter(e=>e.side===side&&e.uid&&(arena.foughtUids||[]).includes(e.uid));
+        const recipients=fighters.length?fighters:arena.attackers.filter(e=>e.side===side&&e.uid).slice(0,1);
+        const pool=(fought?100:20)*(flipFast?0.25:1);
+        for(const entry of recipients){const person=await getPerson(entry);if(person){const d=dailyOf(person,now);d.progress.capture=(d.progress.capture||0)+1;
+          if(prevOwner!==side){ const dayKey=new Date(now+7*3600000).toISOString().slice(0,10);
+            if(person.captureDay?.day!==dayKey)person.captureDay={day:dayKey,points:0,byProvince:{}};
+            const nth=person.captureDay.byProvince[province]||0;
+            const factor=nth===0?1:nth===1?0.5:nth===2?0.25:0;
+            const pts=Math.min(pool/recipients.length*factor,Math.max(0,100-person.captureDay.points));
+            person.captureDay.points+=pts; person.captureDay.byProvince[province]=nth+1;
+            if(pts>0)addSeasonContribution(person, world.seasonIndex, pts); }}}
         const allies=arena.attackers.filter(e=>e.side===side);
         arena.attackers=arena.attackers.filter(e=>e.side!==side);
         if(arena.attackers.length) {
