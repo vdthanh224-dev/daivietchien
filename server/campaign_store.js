@@ -583,7 +583,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
-      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):(player.seasonContribution||0)); if(!player.joinedAt)player.joinedAt=now;
+      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):player.seasonContributionIndex===undefined?(player.seasonContribution||0):0); if(!player.joinedAt)player.joinedAt=now;
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
       const base=seasonRewards(rank);

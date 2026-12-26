@@ -59,10 +59,9 @@ export async function marketAction(db, user, input, now = Date.now()) {
     const baseAmt = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
     if (side === "buy") {
       if ((m.silver || 0) < silver) throw new Error("Chưa đủ Bạc trên sổ server.");
-      m.silver -= silver; m[input.item] = (m[input.item] || 0) + q; pool.S -= q; pool.R += baseAmt;
+      m.silver -= silver; {const fk=input.item==="rice"?"foodKg":"timber"; m[fk]=(m[fk]||0)+q+(m[input.item]||0); m[input.item]=0;} pool.S -= q; pool.R += baseAmt;
     } else {
-      if ((m[input.item] || 0) < q) throw new Error("Chưa đủ hàng trên sổ server.");
-      m[input.item] -= q; m.silver = (m.silver || 0) + silver; pool.S += q; pool.R -= baseAmt;
+      {const fk=input.item==="rice"?"foodKg":"timber"; if(((m[fk]||0)+(m[input.item]||0))<q) throw new Error("Chưa đủ hàng trên sổ server."); m[fk]=(m[fk]||0)+(m[input.item]||0)-q; m[input.item]=0;} m.silver = (m.silver || 0) + silver; pool.S += q; pool.R -= baseAmt;
     }
     m.receipts[dayKey] = used + q;
     mk.volume = mk.volume || {}; mk.volume[input.item] = (mk.volume[input.item] || 0) + q;
