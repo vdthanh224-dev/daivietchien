@@ -1,0 +1,58 @@
+export const MATCH_HISTORY_MODES = ["2v2","dynasty_5","dynasty_8","brawl_weekly","boss_coop","guild_boss_solo","campaign_1v1"];
+const clean=(v,n=64)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,n);
+const num=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)/100):0;};
+export function normalizeHistoryMode(mode){return MATCH_HISTORY_MODES.includes(mode)?mode:"";}
+export function sanitizeMatchHistoryEntry(raw){
+  if(!raw||typeof raw!=="object")return null;
+  const mode=normalizeHistoryMode(clean(raw.mode,32)); if(!mode)return null;
+  const result=["win","loss","draw"].includes(raw.result)?raw.result:(raw.result==="won"?"win":raw.result==="lost"?"loss":"");
+  if(!result)return null;
+  const lineup=Array.isArray(raw.lineup)?raw.lineup.slice(0,8).map(p=>({
+    seat:Math.max(0,Math.min(8,Number(p?.seat)||0)),side:clean(p?.side,24),role:clean(p?.role,24),
+    name:clean(p?.name,48),heroId:clean(p?.heroId,32),heroName:clean(p?.heroName,48),isAI:!!p?.isAI,
+    stats:p?.stats&&typeof p.stats==="object"?{damageDealt:num(p.stats.damageDealt),healingDone:num(p.stats.healingDone),kills:num(p.stats.kills),cardsPlayed:num(p.stats.cardsPlayed),mvpScore:num(p.stats.mvpScore),isMvp:!!p.stats.isMvp}:null
+  })).filter(p=>p.seat>0):[];
+  return {id:clean(raw.id||raw.matchId,96),at:Math.max(0,Number(raw.at)||0),mode,result,abandoned:!!raw.abandoned,
+    heroId:clean(raw.heroId,32),heroName:clean(raw.heroName,48),
+    stats:raw.stats&&typeof raw.stats==="object"?{damageDealt:num(raw.stats.damageDealt),healingDone:num(raw.stats.healingDone),kills:num(raw.stats.kills),cardsPlayed:num(raw.stats.cardsPlayed),mvpScore:num(raw.stats.mvpScore),isMvp:!!raw.stats.isMvp}:null,
+    lineup};
+}
+export function matchHistoryOf(member){
+  const out={}; const src=member?.matchHistory&&typeof member.matchHistory==="object"?member.matchHistory:{};
+  for(const mode of MATCH_HISTORY_MODES){
+    const rows=Array.isArray(src[mode])?src[mode]:[];
+    out[mode]=rows.map(sanitizeMatchHistoryEntry).filter(Boolean).sort((a,b)=>a.at-b.at).slice(-50);
+  }
+  return out;
+}
+export function recordMatchHistory(member,raw){
+  const entry=sanitizeMatchHistoryEntry(raw); if(!entry)return {ok:false,duplicate:false};
+  member.matchHistory=matchHistoryOf(member);
+  const rows=member.matchHistory[entry.mode];
+  if(entry.id&&rows.some(r=>r.id===entry.id))return {ok:true,duplicate:true,count:rows.length};
+  rows.push(entry); rows.sort((a,b)=>a.at-b.at); member.matchHistory[entry.mode]=rows.slice(-50);
+  return {ok:true,duplicate:false,count:member.matchHistory[entry.mode].length};
+}
+export function matchHistoryView(member){
+  const byMode=matchHistoryOf(member), summary={}, all=[];
+  for(const mode of MATCH_HISTORY_MODES){
+    const rows=byMode[mode], wins=rows.filter(r=>r.result==="win").length, losses=rows.filter(r=>r.result==="loss").length, draws=rows.filter(r=>r.result==="draw").length;
+    let streak=0; for(let i=rows.length-1;i>=0&&rows[i].result==="win";i--)streak++;
+    summary[mode]={mode,matches:rows.length,wins,losses,draws,abandoned:rows.filter(r=>r.abandoned).length,winRate:rows.length?Math.round(wins/rows.length*1000)/10:null,winStreak:streak};
+    all.push(...rows);
+  }
+  all.sort((a,b)=>b.at-a.at);
+  let streak=0; for(const r of all){if(r.result!=="win")break;streak++;}
+  return {ok:true,modes:MATCH_HISTORY_MODES,summary,history:all.slice(0,350),recent10:all.slice(0,10),overallWinStreak:streak,serverTime:Date.now()};
+}
+export function buildMatchHistoryEntry({matchId,mode,seat,state,result,abandoned=false,at=Date.now()}){
+  const rawStats=result?.statsBySeat||state?.matchStatsBySeat||{};
+  const score=v=>(Number(v?.damageDealt)||0)+(Number(v?.healingDone)||0)+(Number(v?.kills)||0)*2+(Number(v?.cardsPlayed)||0)*0.25;
+  const mvpSeat=Object.entries(rawStats).filter(([,v])=>score(v)>0).sort((a,b)=>score(b[1])-score(a[1])||Number(a[0])-Number(b[0]))[0]?.[0];
+  const statsBySeat=Object.fromEntries(Object.entries(rawStats).map(([k,v])=>[k,{...v,mvpScore:Math.round(score(v)*100)/100,isMvp:v?.isMvp??String(k)===String(mvpSeat)}]));
+  const lineup=(state?.players||[]).map(p=>({seat:p.seat,side:p.teamId||"",role:p.role||"",name:p.userName||p.generalName||"",heroId:String(p.heroId||""),heroName:p.generalName||"",isAI:!!p.isAI,stats:statsBySeat[p.seat]||statsBySeat[String(p.seat)]||null}));
+  const own=(state?.players||[]).find(p=>p.seat===seat)||{};
+  const winning=Array.isArray(result?.winningSeats)?result.winningSeats:[];
+  return sanitizeMatchHistoryEntry({id:`${matchId}:${seat}`,at,mode,result:!winning.length?"draw":result?.isWinner?"win":"loss",abandoned,
+    heroId:String(own.heroId||""),heroName:own.generalName||"",stats:statsBySeat[seat]||statsBySeat[String(seat)]||null,lineup});
+}

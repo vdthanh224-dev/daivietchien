@@ -44,6 +44,7 @@ import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
+import { buildMatchHistoryEntry, matchHistoryView, recordMatchHistory } from "./match_history_store.js";
 import { noteActivePlayer, activePlayers7d, noteVerifiedRank, rankOf, skillBand, roomsCompatible, balanceTeams4, logMatchDecision } from "./matchmaking_skill.js";
 
 const rooms = new Map();
@@ -256,6 +257,9 @@ async function settleGuildMatch(room,seat) {
   // bossPoints chỉ cộng khi đủ điều kiện như cũ.
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
+  await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
+    recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.roomId||room.draft?.roomId||room.state?.roomId),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
+    await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
@@ -2475,13 +2479,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
         return reply({error:"Thao tác tài khoản không hợp lệ."},400);
       }
-      if(String(input.action).startsWith("match_history_")) return reply(await guildDb.transaction(async tx=>{
-        const m=await tx.get("guild_members",account.$id)||{}; m.matchHistory=m.matchHistory||{};
-        const MODES=new Set(["all","2v2","1v1","dynasty_5","dynasty_8","boss_coop","guild_boss_solo","ffa_4"]); const mode=MODES.has(String(input.modeId||"all"))?String(input.modeId||"all"):"all";
-        if(input.action==="match_history_record"){ return {ok:false,error:"Lịch sử chỉ ghi từ chốt trận phía máy chủ."}; } if(false){ const e={at:Date.now(),mode,result:String(input.result||"").slice(0,16),heroId:Number(input.heroId)||0};
-          m.matchHistory[mode]=[...(m.matchHistory[mode]||[]),e].slice(-50); await tx.put("guild_members",account.$id,m); return {ok:true,count:m.matchHistory[mode].length}; }
-        return {ok:true,mode,history:(m.matchHistory[mode]||[]).slice(-50)};
-      }));
+      if(String(input.action).startsWith("match_history_")) {
+        if(input.action!=="match_history_view") return reply({error:"Lịch sử trận chỉ do máy chủ ghi khi chốt trận."},403);
+        const member=await guildDb.transaction(async tx=>await tx.get("guild_members",account.$id)||{});
+        return reply(matchHistoryView(member));
+      }
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
