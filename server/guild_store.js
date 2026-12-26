@@ -287,7 +287,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (alreadyApplied && action !== "match") {
       extra = { duplicate: true };
     } else if (action === "tran_bao_buy") {
-      const PACKS={hero_pack_1:{silver:7000,tickets:1},hero_pack_10:{silver:63000,gold:50,tickets:10},skin_pack_1:{silver:10000,skinTickets:1},skin_pack_10:{silver:90000,gold:80,skinTickets:10}};
+      const PACKS={hero_pack_1:{silver:7000,gold:50,tickets:1},hero_pack_10:{silver:63000,gold:450,tickets:10},skin_pack_1:{silver:10000,gold:80,skinTickets:1},skin_pack_5:{silver:45000,gold:360,skinTickets:5}};
       const pack=Object.hasOwn(PACKS,input.packId)?PACKS[input.packId]:null; if(!pack) fail("Gói không hợp lệ.");
       const week=guildWeek(now); if(m.tranBaoWeek?.week!==week)m.tranBaoWeek={week,tickets:0,skinTickets:0};
       if(m.tranBaoWeek.tickets+(pack.tickets||0)>10||m.tranBaoWeek.skinTickets+(pack.skinTickets||0)>5)fail("Đã đạt trần mua tuần.");
