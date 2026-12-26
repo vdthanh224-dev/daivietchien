@@ -2582,7 +2582,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               } else {
                 const senderProfile = socialProfiles.get(socialId);
                 const newRequest = {
-                  requestId: `fr_${nextSocialRequestId++}`,
+                  requestId: "fr_" + Date.now().toString(36) + Math.floor(Math.random()*1e9).toString(36),
                   fromUserId: socialId,
                   fromUserName: name,
                   fromUserLevel: senderProfile?.level || 1,
@@ -2623,8 +2623,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
 
         if (CUSTOM_ROOM_ACTIONS.has(action)) {
-          const actorId = socialUserId(userId || socket.socialUserId);
-          if (!actorId) return sendCustomRoomError(socket, "Chưa đăng nhập tài khoản");
+          const roomAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+          if (!roomAccount) return sendCustomRoomError(socket, "Cần đăng nhập xác thực để dùng phòng tùy chỉnh");
+          const actorId = roomAccount.$id;
           const actorMember = {
             userId: actorId,
             userName: socialUserName(userName),
