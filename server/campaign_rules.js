@@ -41,14 +41,16 @@ export function attrMilestoneEffects(player) {
   const skills = attrSkills(player);
   const c = skills.command, i = skills.intellect;
   return {
-    command: { level: c, bonusHp: c >= 25 ? 3 : c >= 12 ? 2 : c >= 5 ? 1 : 0, prestige: c >= 50 },
-    intellect: { level: i, bonusDrawPerTurn: i >= 25 ? 2 : i >= 5 ? 1 : 0,
+    command: { level: c, bonusHp: c >= 25 ? 3 : c >= 12 ? 2 : c >= 5 ? 1 : 0, npcOnly: true, prestige: c >= 50 },
+    intellect: { level: i, npcOnly: true,
+      bonusFirstTurnDraw: i >= 5 ? 1 : 0,
+      bonusDrawPerTurnNpc: i >= 25 ? 2 : 0,
       bonusStartingCards: i >= 12 ? 1 : 0, prestige: i >= 50 },
   };
 }
 export function attrMilestoneLabel(key, milestone) {
-  if (key === "command") return {5:"+1 máu tối đa",12:"+2 máu tối đa",25:"+3 máu tối đa (trần)",50:"Uy danh Thống Lĩnh"}[milestone] || "";
-  if (key === "intellect") return {5:"+1 lá rút mỗi lượt",12:"+1 lá bài khởi đầu",25:"+2 lá rút mỗi lượt (trần)",50:"Uy danh Mưu Lược"}[milestone] || "";
+  if (key === "command") return {5:"+1 máu tối đa khi đấu NPC",12:"+2 máu tối đa khi đấu NPC",25:"+3 máu tối đa khi đấu NPC (trần)",50:"Uy danh Thống Lĩnh"}[milestone] || "";
+  if (key === "intellect") return {5:"+1 lá rút lượt đầu khi đấu NPC",12:"+1 lá bài khởi đầu khi đấu NPC",25:"+2 lá rút mỗi lượt khi đấu NPC (trần)",50:"Uy danh Mưu Lược"}[milestone] || "";
   return "";
 }
 // Định hướng tu luyện + đếm ngày phía server.
