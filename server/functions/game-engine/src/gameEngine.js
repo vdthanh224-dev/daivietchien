@@ -10369,6 +10369,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     recordAction(state, { type: "LAN_TRAI_BLOCK", casterSeat: attackerSeat, targetSeat,
       skillActivations: [{ name: "Lẫn Trại", seat: attackerSeat }],
       description: `🎭 [Lẫn Trại] khiến <b>${attacker.generalName}</b> chỉ có thể gây sát thương cho mục tiêu đã lẫn trại.` });
+    if (["AWAIT_AOE","AWAIT_SLASH_DEFENSE","AWAIT_DUEL"].includes(state.phase)) state.phase = "PLAY";
     return { finalDamage: 0, enteredNearDeath: false };
   }
   if (state.bossId && finalDamage > 0) {
