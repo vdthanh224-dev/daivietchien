@@ -100,14 +100,14 @@ claim = await onlineRewardAction(db, user, { action: "online_claim", minutes: 1 
 assert.equal(claim.success, true, "qua ngày server mới nhận lại được");
 assert.equal(claim.wallet.silver, 70);
 
-// Chuyển đổi dữ liệu hôm nay: prefs đã nhận 1+5 phút, tích 400s -> khóa hai
-// mốc đó, giữ giây, mốc 10 phút nhận được khi đủ giờ, không cộng lại thưởng cũ.
+// Chuyển đổi dữ liệu hôm nay: prefs đã nhận 1+5 phút -> khóa hai mốc đó,
+// KHÔNG seed giây từ prefs (client tự ghi, giả được), không cộng lại thưởng cũ.
 const legacy = {
   $id: "user-legacy", name: "Cũ",
   prefs: { onlineRewardDate: "2026-12-27", onlineSecondsToday: 400, onlineClaimedMinutes: JSON.stringify([1, 5]) },
 };
 view = await onlineRewardAction(db, legacy, { action: "online_view" }, now);
-assert.equal(view.online.seconds, 400);
+assert.equal(view.online.seconds, 0, "không seed giây từ prefs");
 assert.deepEqual(view.online.claimed, [1, 5]);
 assert.equal(view.wallet.silver, 0, "thưởng cũ đã cộng ở client không cộng lại vào ví server");
 claim = await onlineRewardAction(db, legacy, { action: "online_claim", minutes: 5 }, now);
@@ -118,7 +118,7 @@ legacy.prefs.onlineClaimedMinutes = JSON.stringify([]);
 legacy.prefs.onlineSecondsToday = 10800;
 view = await onlineRewardAction(db, legacy, { action: "online_view" }, now);
 assert.deepEqual(view.online.claimed, [1, 5]);
-assert.equal(view.online.seconds, 400);
+assert.equal(view.online.seconds, 0, "không seed giây từ prefs");
 
 // Prefs ngày cũ bị bỏ qua khi chuyển đổi.
 const stale = { $id: "user-stale", name: "Stale", prefs: { onlineRewardDate: "2026-12-26", onlineSecondsToday: 10800, onlineClaimedMinutes: [1, 5, 10] } };
@@ -129,5 +129,17 @@ assert.deepEqual(view.online.claimed, []);
 // Mốc không hợp lệ bị từ chối.
 await assert.rejects(() => onlineRewardAction(db, user, { action: "online_claim", minutes: 2 }, now), /không hợp lệ/);
 await assert.rejects(() => onlineRewardAction(db, user, { action: "online_hack" }, now), /không hợp lệ/);
+
+// Tài khoản mới giả prefs 10800 giây: không claim được mốc nào chưa online thật.
+const faker = { $id: "user-faker", name: "Giả", prefs: { onlineRewardDate: "2026-12-27", onlineSecondsToday: 10800, onlineClaimedMinutes: "[]" } };
+view = await onlineRewardAction(db, faker, { action: "online_view" }, now);
+assert.equal(view.online.seconds, 0);
+for (const minutes of [1, 5, 10, 15, 60, 90, 120, 180]) {
+  claim = await onlineRewardAction(db, faker, { action: "online_claim", minutes }, now);
+  assert.equal(claim.success, false, "prefs giả không claim được mốc " + minutes);
+}
+assert.equal(claim.wallet.silver, 0);
+assert.equal(claim.wallet.gold, 0);
+assert.equal(claim.wallet.tickets, 0);
 
 console.log("PASS: online rewards server day/heartbeat/claim/idempotent/double-send/gap/next-day/migration");

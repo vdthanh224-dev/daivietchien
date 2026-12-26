@@ -8,6 +8,7 @@
 //   kể cả khi phản hồi claim bị mất.
 // Bảng mốc/thưởng khớp client (AuthManager.ONLINE_REWARDS), tổng 475 Bạc +
 // 10 Kim Cương + 1 Vé mỗi ngày. Không tự đổi kinh tế ở đây.
+import { recordGuildTaskEvent } from "./guild_store.js";
 export const ONLINE_REWARDS = [
   { minutes: 1, silver: 25, gold: 0, tickets: 0 },
   { minutes: 5, silver: 20, gold: 0, tickets: 0 },
@@ -44,9 +45,11 @@ function validClaimed(value) {
 }
 
 // Chuyển đổi một lần từ dữ liệu cũ trong prefs Appwrite: chỉ khi bản ghi máy
-// chủ chưa tồn tại và prefs đúng ngày Việt Nam hôm nay. Mốc đã nhận hôm nay
-// bị khóa (không nhận lại), giây đã tích được giữ (không mất tiến độ), thưởng
-// đã cộng ở client cũ không cộng lại vì ví chỉ cộng khi claim mới trên server.
+// chủ chưa tồn tại và prefs đúng ngày Việt Nam hôm nay. CHỈ khóa mốc đã nhận
+// (claimed) để không nhận lại; TUYỆT ĐỐI không seed giây online từ prefs vì
+// prefs do client tự ghi — giả onlineSecondsToday=10800 là claim trọn trục
+// mà không online (Ngự Sử Đài bác 2026-12-26). Giây luôn bắt đầu 0 phía
+// server và tích theo heartbeat thật.
 function seedFromPrefs(user, today, now) {
   const prefs = user?.prefs || {};
   if (String(prefs.onlineRewardDate || "") !== today) {
@@ -54,7 +57,7 @@ function seedFromPrefs(user, today, now) {
   }
   return {
     day: today,
-    seconds: Math.min(MAX_SECONDS, Math.max(0, int(Number(prefs.onlineSecondsToday)))),
+    seconds: 0,
     claimed: validClaimed(prefs.onlineClaimedMinutes),
     lastSeenAt: now,
     migrated: true,
@@ -75,6 +78,9 @@ export function onlineWallet(member) {
     shards: member?.shards && typeof member.shards === "object" ? member.shards : {},
     gold: int(member?.gold),
     tickets: int(member?.tickets),
+    skinTickets: int(member?.skinTickets),
+    tokens: int(member?.tokens),
+    materials: member?.materials && typeof member.materials === "object" ? member.materials : {},
   };
 }
 
@@ -145,6 +151,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
         member.gold += entry.gold;
         member.tickets += entry.tickets;
         granted = { silver: entry.silver, gold: entry.gold, tickets: entry.tickets };
+        recordGuildTaskEvent(member, "checkin", now);
         await tx.put("guild_members", uid, member);
       }
     }

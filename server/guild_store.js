@@ -1,167 +1,541 @@
-// Private Appwrite tables. All mutations of a guild and its member wallets share a transaction.
+// Quân Đoàn v2 — server là nguồn sự thật (contract: ~/workspace/quan-doan-thi-cong/contract.md).
+// Số kinh tế theo Hộ Bộ chốt 2026-12-26, không tự đổi ở đây.
+// Mọi mutation đoàn + ví + quỹ nằm trong một transaction Appwrite; gửi đôi
+// chặn bằng requestId/khóa tự nhiên; vai trò đọc từ dữ liệu server.
 const DAY = 86400000;
-const CHESTS = [1000,3000,6000,10000];
-const GUILD_CAPACITY = 50;
+const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
 const GUILD_ID = /^g_[A-Z0-9]{3,4}$/;
-const clean = (value, length) => typeof value === "string" ? value.trim().slice(0,length) : "";
+const clean = (value, length) => typeof value === "string" ? value.trim().slice(0, length) : "";
 const fail = message => { throw new Error(message); };
-const num = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
-export function guildWeek(now) { return Math.floor((now + 7*3600000 + 3*DAY)/(7*DAY)); }
+const int = n => Number.isSafeInteger(n) ? n : 0;
+const nonNeg = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+
+export const GUILD_ECONOMY = {
+  donateTiers: [
+    { silver: 100, contrib: 20, fund: 10 },
+    { silver: 300, contrib: 50, fund: 25 },
+    { silver: 600, contrib: 90, fund: 40 },
+  ],
+  taskContrib: 15, taskFund: 10, taskMaxClaimPerDay: 4,
+  weeklyTaskTarget: 20, weeklyTaskReward: 100,
+  bossTiers: [
+    { tier: 1, unlockLevel: 1, hp: 120, cost: 500, rewardFund: 800, contribPerDamage: 3, contribCap: 30 },
+    { tier: 2, unlockLevel: 2, hp: 260, cost: 1100, rewardFund: 1750, contribPerDamage: 4, contribCap: 40 },
+    { tier: 3, unlockLevel: 3, hp: 520, cost: 2200, rewardFund: 3500, contribPerDamage: 5, contribCap: 50 },
+    { tier: 4, unlockLevel: 5, hp: 1040, cost: 4400, rewardFund: 7000, contribPerDamage: 6, contribCap: 60 },
+    { tier: 5, unlockLevel: 7, hp: 2080, cost: 8800, rewardFund: 14000, contribPerDamage: 7, contribCap: 70 },
+  ],
+  bossFreeTurns: 3,
+  bossBuyPrices: [{ silver: 500 }, { gold: 15 }, { gold: 30 }],
+  upgradeCosts: [4200, 13500, 40000, 80000, 143000, 232000, 360000, 537000, 795000], // Lv1->2 ... Lv9->10
+  maxLevel: 10, newGuildFund: 500,
+  shop: [
+    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 120, limit: 10, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
+    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 300, limit: 5, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
+    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 500, limit: 2, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
+    { id: "command_token", label: "1 Lệnh Bài", price: 600, limit: 2, unlockLevel: 2, grant: { tokens: 1 } },
+    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 900, limit: 1, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
+    { id: "hero_ticket", label: "1 Vé Tướng", price: 1200, limit: 1, unlockLevel: 2, grant: { tickets: 1 } },
+    { id: "skin_ticket", label: "1 Vé Skin", price: 1800, limit: 1, unlockLevel: 3, grant: { skinTickets: 1 } },
+  ],
+};
+export const GUILD_TASKS = [
+  { id: "play_match", label: "Chơi 1 trận bất kỳ" },
+  { id: "win_match", label: "Thắng 1 trận bất kỳ" },
+  { id: "military_quest", label: "Hoàn thành 1 Quân Lệnh" },
+  { id: "estate_campaign", label: "Thu hoạch Dinh Thự hoặc làm 1 việc Chiến Dịch" },
+  { id: "shard", label: "Xin mảnh hoặc tặng mảnh 1 lần" },
+  { id: "checkin_open", label: "Điểm danh và mở trang Quân Đoàn" },
+];
+export const guildCapacity = level => 10 + 5 * (Math.min(GUILD_ECONOMY.maxLevel, Math.max(1, int(level) || 1)) - 1);
+export const guildDeputyCap = level => level >= 5 ? 3 : level >= 3 ? 2 : 1;
+export const guildFundCap = level => level >= GUILD_ECONOMY.maxLevel ? 1000000 : 2 * GUILD_ECONOMY.upgradeCosts[level - 1];
+export function guildWeek(now) { return Math.floor((now + ICT + 3 * DAY) / (7 * DAY)); }
+export const guildDay = now => Math.floor((now + ICT) / DAY);
+
 function freshMember(user) {
-  return {name:clean(user.name,40), guild:"",role:"", week:-1,points:0,bossPoints:0,day:-1,asked:0,received:0,claimed:[],silver:0,shards:{}};
+  return { name: clean(user?.name, 40), guild: "", role: "", joinedAt: 0, bossPoints: 0,
+    silver: 0, gold: 0, tickets: 0, skinTickets: 0, tokens: 0, shards: {}, materials: {},
+    contrib: {}, daily: null, weekly: null, receipts: {}, asked: 0, received: 0, askedDay: -1 };
 }
-async function receiptId(uid,match) {
-  const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(uid+"|"+match));
-  return "r"+Array.from(new Uint8Array(bytes).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+function ensureDaily(m, now) {
+  const day = guildDay(now);
+  if (!m.daily || m.daily.day !== day) {
+    m.daily = { day, donatedTier: 0, tasksDone: {}, tasksClaimed: {}, taskFlags: {}, bossFreeUsed: 0, bossBought: 0, bossBoughtUsed: 0 };
+  }
+  if (m.askedDay !== day) { m.askedDay = day; m.asked = 0; m.received = 0; }
+  return m.daily;
 }
-export async function guildAction(db,user,input,match=null,now=Date.now()) {
-  const uid=user.$id, week=guildWeek(now), day=Math.floor((now+7*3600000)/DAY);
-  const action=input.action;
+function ensureWeekly(m, now) {
+  const week = guildWeek(now);
+  if (!m.weekly || m.weekly.week !== week) m.weekly = { week, tasksDoneCount: 0, weeklyTaskClaimed: false, shop: {} };
+  return m.weekly;
+}
+// Ghi sự kiện nhiệm vụ từ phía server (hook nội bộ, không nhận từ client).
+export function recordGuildTaskEvent(member, event, now = Date.now()) {
+  if (!member || typeof member !== "object") return member;
+  const daily = ensureDaily(member, now);
+  const done = id => { daily.tasksDone[id] = true; };
+  if (event === "play_match") done("play_match");
+  else if (event === "win_match") { done("play_match"); done("win_match"); }
+  else if (event === "military_quest") done("military_quest");
+  else if (event === "estate_campaign") done("estate_campaign");
+  else if (event === "shard") done("shard");
+  else if (event === "checkin") { daily.taskFlags.checkin = true; if (daily.taskFlags.opened) done("checkin_open"); }
+  else if (event === "guild_open") { daily.taskFlags.opened = true; if (daily.taskFlags.checkin) done("checkin_open"); }
+  return member;
+}
+function parsePref(v) { try { return typeof v === "string" ? JSON.parse(v) : (v || {}); } catch { return {}; } }
+// Ví authoritative: số dư gốc seed MỘT LẦN từ prefs (có trần), sau đó khóa;
+// khả dụng = walletBase + sổ delta (silver/gold). Sửa prefs sau seed vô tác dụng.
+function ensureWalletBase(m, user) {
+  if (m.walletBase?.seeded) return m.walletBase;
+  const prefs = user?.prefs || {};
+  const applied = parsePref(parsePref(prefs.workshop).guildWallet);
+  const cap = (v, max) => Math.max(0, Math.min(max, int(Number(v)) || 0));
+  m.walletBase = {
+    silver: cap(int(Number(prefs.silver)) - int(applied.silver), 5000000),
+    gold: cap(int(Number(prefs.gold)) - int(applied.gold), 200000),
+    seeded: true,
+  };
+  return m.walletBase;
+}
+export const availableSilver = m => int(m.walletBase?.silver) + int(m.silver);
+export const availableGold = m => int(m.walletBase?.gold) + int(m.gold);
+function walletView(m) {
+  return { silver: int(m.silver), gold: int(m.gold), tickets: int(m.tickets),
+    skinTickets: int(m.skinTickets), tokens: int(m.tokens),
+    shards: m.shards || {}, materials: m.materials || {},
+    availableSilver: availableSilver(m), availableGold: availableGold(m) };
+}
+function addFund(g, amount) {
+  const cap = guildFundCap(g.level);
+  g.fund = Math.max(0, Math.min(cap, nonNeg(g.fund) + amount));
+  return g.fund;
+}
+function guildLog(g, uid, type, amount, note, now) {
+  g.log = Array.isArray(g.log) ? g.log : [];
+  g.log.unshift({ at: now, uid, type, amount, balance: nonNeg(g.fund), note: clean(note, 80) });
+  g.log = g.log.slice(0, 50);
+}
+function migrateGuild(g, now) {
+  if (g.migratedV2) return g;
+  const count = Array.isArray(g.members) ? g.members.length : 0;
+  g.level = Math.min(GUILD_ECONOMY.maxLevel, 1 + Math.ceil(Math.max(0, count - 10) / 5));
+  g.fund = GUILD_ECONOMY.newGuildFund;
+  g.deputies = Array.isArray(g.deputies) ? g.deputies : [];
+  g.boss = null; g.bossCooldownUntil = 0; g.log = [];
+  g.migratedV2 = true;
+  guildLog(g, g.leader || "", "migrate", g.fund, "Chuyển đổi Quân Đoàn hệ mới", now);
+  return g;
+}
+function migrateMember(m, now) {
+  if (m.migratedV2) return m;
+  m.contrib = (m.contrib && typeof m.contrib === "object") ? m.contrib : {};
+  // Điểm tuần cũ đổi 1:1 thành CHCN đoàn hiện tại, trần 2000, một lần.
+  if (m.guild && nonNeg(m.points) > 0) m.contrib[m.guild] = (m.contrib[m.guild] || 0) + Math.min(2000, nonNeg(m.points));
+  m.points = 0; m.claimed = [];
+  m.skinTickets = nonNeg(m.skinTickets); m.tokens = nonNeg(m.tokens);
+  m.materials = (m.materials && typeof m.materials === "object") ? m.materials : {};
+  m.receipts = (m.receipts && typeof m.receipts === "object") ? m.receipts : {};
+  m.migratedV2 = true;
+  return m;
+}
+async function receiptId(uid, match) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid + "|" + match));
+  return "r" + Array.from(new Uint8Array(bytes).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
+}
+function pruneReceipts(m) {
+  const keys = Object.keys(m.receipts || {});
+  if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete m.receipts[k];
+}
+
+const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
+  "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
+  "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
+  "guild_upgrade", "guild_deputy_set"];
+
+export async function guildAction(db, user, input, match = null, now = Date.now()) {
+  const uid = user.$id, action = input.action;
   if (action === "directory") {
     const cursor = input.cursor ?? "";
     if (typeof cursor !== "string" || (cursor && !GUILD_ID.test(cursor))) fail("Mốc danh sách quân đoàn không hợp lệ.");
     return db.directory(cursor);
   }
-  if (!["view","create","join","leave","request","donate","chest","match"].includes(action)) fail("Thao tác không hợp lệ.");
-  return db.transaction(async tx=>{
+  if (action === "chest") fail("Rương tuần đã bỏ, hãy làm nhiệm vụ Quân Đoàn để nhận cống hiến.");
+  if (!ACTIONS.includes(action)) fail("Thao tác không hợp lệ.");
+  return db.transaction(async tx => {
     const readMember = async id => {
-      const m=await tx.get("guild_members",id) || freshMember(user);
-      if(m.week!==week) Object.assign(m,{week,points:0,claimed:[]});
-      if(m.day!==day) Object.assign(m,{day,asked:0,received:0});
+      const raw = await tx.get("guild_members", id);
+      const m = raw && typeof raw === "object" ? { ...freshMember(user), ...raw } : freshMember(user);
+      migrateMember(m, now); ensureDaily(m, now); ensureWeekly(m, now);
       return m;
     };
-    const m=await readMember(uid);
-    let guildId=m.guild || (action==="join" ? clean(input.guild,36) : "");
-    if(guildId && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,35}$/.test(guildId)) fail("Mã quân đoàn không hợp lệ.");
-    let g=guildId ? await tx.get("guilds",guildId) : null;
-    if(g && g.week!==week) Object.assign(g,{week,points:0});
-    if(action==="create" || action==="join") {
-      if(m.guild) fail("Bạn đã có quân đoàn.");
-      if(action==="create") {
-        const name=clean(input.name,40), tag=clean(input.tag,4).toUpperCase();
-        if(name.length<2 || !/^[A-Z0-9]{3,4}$/.test(tag) || String(input.tag).trim().length>4) fail("Nhập tên và thẻ 3–4 chữ hoặc số.");
-        guildId="g_"+tag; g=await tx.get("guilds",guildId);
-        if(g) fail("Thẻ đã được dùng.");
-        g={name,tag,leader:uid,week,points:0,members:[],banner:"dong_son",createdAt:now};
+    const m = await readMember(uid);
+    ensureWalletBase(m, user);
+    let guildId = m.guild || (action === "join" ? clean(input.guild, 36) : "");
+    if (guildId && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,35}$/.test(guildId)) fail("Mã quân đoàn không hợp lệ.");
+    let g = guildId ? await tx.get("guilds", guildId) : null;
+    if (g) migrateGuild(g, now);
+    const requestId = clean(input.requestId, 80);
+    const receiptKey = requestId ? action + ":" + requestId : "";
+    const alreadyApplied = receiptKey && m.receipts[receiptKey];
+    const markReceipt = () => { if (receiptKey) { m.receipts[receiptKey] = now; pruneReceipts(m); } };
+    const requireGuild = () => { if (!m.guild || !g) fail("Bạn chưa có quân đoàn."); };
+    const contribOf = () => nonNeg(m.contrib[m.guild]);
+    let extra = {};
+
+    if (action === "view") {
+      recordGuildTaskEvent(m, "guild_open", now);
+      await tx.put("guild_members", uid, m);
+      if (g && g.migratedV2) await tx.put("guilds", guildId, g);
+    } else if (alreadyApplied && action !== "match") {
+      extra = { duplicate: true };
+    } else if (action === "create" || action === "join") {
+      if (m.guild) fail("Bạn đã có quân đoàn.");
+      if (action === "create") {
+        const name = clean(input.name, 40), tag = clean(input.tag, 4).toUpperCase();
+        if (name.length < 2 || !/^[A-Z0-9]{3,4}$/.test(tag) || String(input.tag).trim().length > 4) fail("Nhập tên và thẻ 3–4 chữ hoặc số.");
+        guildId = "g_" + tag; g = await tx.get("guilds", guildId);
+        if (g) fail("Thẻ đã được dùng.");
+        g = { name, tag, leader: uid, deputies: [], members: [], banner: "dong_son", createdAt: now,
+          level: 1, fund: GUILD_ECONOMY.newGuildFund, boss: null, bossCooldownUntil: 0, log: [], migratedV2: true };
+        guildLog(g, uid, "create", g.fund, "Lập Quân Đoàn, cấp quỹ mở boss", now);
       }
-      if(!g || !Array.isArray(g.members) || g.members.length>=GUILD_CAPACITY) fail("Quân đoàn đã đầy hoặc không tồn tại.");
-      g.members.push(uid); m.guild=guildId; m.role=g.leader===uid?"LEADER":"MEMBER";
-    } else if(action==="leave") {
-      if(!m.guild || !g) fail("Bạn chưa có quân đoàn.");
-      g.members=g.members.filter(id=>id!==uid);
-      if(g.leader===uid && g.members.length) {
-        g.leader=g.members[0]; const leader=await readMember(g.leader);
-        leader.role="LEADER"; await tx.put("guild_members",g.leader,leader);
+      if (!g || !Array.isArray(g.members)) fail("Quân đoàn không tồn tại.");
+      migrateGuild(g, now);
+      if (g.members.length >= guildCapacity(g.level)) fail("Quân đoàn đã đầy.");
+      g.members.push(uid); m.guild = guildId; m.joinedAt = now;
+      m.role = g.leader === uid ? "LEADER" : (g.deputies.includes(uid) ? "DEPUTY" : "MEMBER");
+      if (m.contrib[guildId] === undefined) m.contrib[guildId] = 0;
+      markReceipt();
+    } else if (action === "leave") {
+      requireGuild();
+      g.members = g.members.filter(id => id !== uid);
+      g.deputies = (g.deputies || []).filter(id => id !== uid);
+      if (g.leader === uid && g.members.length) {
+        const next = g.deputies.find(id => g.members.includes(id)) || g.members[0];
+        g.leader = next; g.deputies = g.deputies.filter(id => id !== next);
+        const leader = await readMember(next); leader.role = "LEADER";
+        await tx.put("guild_members", next, leader);
       }
-      m.guild="";m.role="";m.points=0;
-    } else if(action==="request") {
-      const hero=input.hero;
-      if(!g || !m.guild || m.asked || !Number.isInteger(hero) || hero<1 || hero>100) fail("Mỗi ngày được xin một loại mảnh trong quân đoàn.");
-      m.asked=hero;
-    } else if(action==="donate") {
-      if(!m.guild || !g || input.to===uid || !g.members.includes(input.to)) fail("Người nhận phải là đồng đội trong quân đoàn.");
-      const other=await readMember(input.to), hero=other.asked;
-      if(!hero || other.received>=5 || hero!==input.hero) fail("Yêu cầu đã đủ hoặc đã đổi.");
-      const prefs=user.prefs || {};
-      const parse=v=>typeof v==="string"?JSON.parse(v):v||{};
-      const applied=parse(parse(prefs.workshop).guildWallet);
-      const balance=num(parse(prefs.heroShards)[hero])+(m.shards[hero]||0)-(applied.shards?.[hero]||0);
-      if(balance<1) fail("Bạn chưa có mảnh này để tặng.");
-      m.shards[hero]=(m.shards[hero]||0)-1; other.shards[hero]=(other.shards[hero]||0)+1;
-      other.received++; m.silver+=50; m.points+=20; g.points+=20;
-      await tx.put("guild_members",input.to,other);
-    } else if(action==="chest") {
-      const tier=input.tier;
-      if(!m.guild || !g || !CHESTS.includes(tier) || g.points<tier || m.claimed.includes(tier) || !m.points) fail("Rương tuần chưa thể nhận.");
-      m.claimed.push(tier); m.silver+=tier/2;
-    } else if(action==="match") {
-      if(!match || !match.matchId || !match.finishedAt) fail("Chưa xác nhận kết quả trận.");
-      const id=await receiptId(uid,match.matchId);
-      if(!await tx.get("guilds",id)) {
-        if(g && m.guild && match.won && guildWeek(match.finishedAt)===week && match.finishedAt>= (m.joinedAt||0)) {m.points+=100;g.points+=100;}
-        m.bossPoints+=num(match.bossPoints);
-        await tx.put("guilds",id,{receipt:true});
+      guildLog(g, uid, "leave", 0, "Rời Quân Đoàn", now);
+      m.guild = ""; m.role = ""; // contrib[guildId] đóng băng, quay lại tiêu tiếp
+      markReceipt();
+    } else if (action === "request") {
+      requireGuild();
+      const hero = input.hero;
+      if (m.asked || !Number.isInteger(hero) || hero < 1 || hero > 100) fail("Mỗi ngày được xin một loại mảnh trong quân đoàn.");
+      m.asked = hero; recordGuildTaskEvent(m, "shard", now); markReceipt();
+    } else if (action === "donate") {
+      requireGuild();
+      if (input.to === uid || !g.members.includes(input.to)) fail("Người nhận phải là đồng đội trong quân đoàn.");
+      const other = await readMember(input.to), hero = other.asked;
+      if (!hero || other.received >= 5 || hero !== input.hero) fail("Yêu cầu đã đủ hoặc đã đổi.");
+      const prefs = user.prefs || {};
+      const applied = parsePref(parsePref(prefs.workshop).guildWallet);
+      const balance = nonNeg(parsePref(prefs.heroShards)[hero]) + (m.shards[hero] || 0) - (applied.shards?.[hero] || 0);
+      if (balance < 1) fail("Bạn chưa có mảnh này để tặng.");
+      m.shards[hero] = (m.shards[hero] || 0) - 1; other.shards[hero] = (other.shards[hero] || 0) + 1;
+      other.received++; m.silver = int(m.silver) + 50;
+      recordGuildTaskEvent(m, "shard", now);
+      await tx.put("guild_members", input.to, other); markReceipt();
+    } else if (action === "match") {
+      if (!match || !match.matchId || !match.finishedAt) fail("Chưa xác nhận kết quả trận.");
+      const id = await receiptId(uid, match.matchId);
+      if (!await tx.get("guilds", id)) {
+        recordGuildTaskEvent(m, match.won ? "win_match" : "play_match", now);
+        m.bossPoints = nonNeg(m.bossPoints) + nonNeg(match.bossPoints);
+        await tx.put("guilds", id, { receipt: true });
+      }
+      await tx.put("guild_members", uid, m);
+      return true;
+    } else if (action === "guild_donate_silver") {
+      requireGuild();
+      const tier = GUILD_ECONOMY.donateTiers.find(t => t.silver === Number(input.tier));
+      if (!tier) fail("Mức nộp Bạc không hợp lệ (100/300/600).");
+      if (m.daily.donatedTier) fail("Hôm nay bạn đã nộp Bạc rồi, mai nộp tiếp nhé.");
+      if (availableSilver(m) < tier.silver) fail("Không đủ Bạc để nộp mức này.");
+      m.silver = int(m.silver) - tier.silver;
+      m.contrib[m.guild] = contribOf() + tier.contrib;
+      addFund(g, tier.fund); m.daily.donatedTier = tier.silver;
+      guildLog(g, uid, "donate_silver", tier.fund, "Nộp " + tier.silver + " Bạc", now);
+      extra = { granted: { contrib: tier.contrib, fund: tier.fund } }; markReceipt();
+    } else if (action === "guild_task_claim") {
+      requireGuild();
+      const task = GUILD_TASKS.find(t => t.id === input.taskId);
+      if (!task) fail("Nhiệm vụ không hợp lệ.");
+      if (!m.daily.tasksDone[task.id]) fail("Nhiệm vụ chưa hoàn thành.");
+      if (m.daily.tasksClaimed[task.id]) fail("Nhiệm vụ này đã nhận thưởng hôm nay.");
+      const claimedCount = Object.keys(m.daily.tasksClaimed).length;
+      if (claimedCount >= GUILD_ECONOMY.taskMaxClaimPerDay) fail("Hôm nay đã nhận đủ 4 nhiệm vụ Quân Đoàn.");
+      m.daily.tasksClaimed[task.id] = true;
+      m.weekly.tasksDoneCount = nonNeg(m.weekly.tasksDoneCount) + 1;
+      m.contrib[m.guild] = contribOf() + GUILD_ECONOMY.taskContrib;
+      addFund(g, GUILD_ECONOMY.taskFund);
+      extra = { granted: { contrib: GUILD_ECONOMY.taskContrib, fund: GUILD_ECONOMY.taskFund } }; markReceipt();
+    } else if (action === "guild_task_weekly_claim") {
+      requireGuild();
+      if (m.weekly.weeklyTaskClaimed) fail("Mốc nhiệm vụ tuần này đã nhận rồi.");
+      if (nonNeg(m.weekly.tasksDoneCount) < GUILD_ECONOMY.weeklyTaskTarget) fail("Chưa đủ 20 nhiệm vụ Quân Đoàn trong tuần.");
+      m.weekly.weeklyTaskClaimed = true;
+      m.contrib[m.guild] = contribOf() + GUILD_ECONOMY.weeklyTaskReward;
+      extra = { granted: { contrib: GUILD_ECONOMY.weeklyTaskReward, fund: 0 } }; markReceipt();
+    } else if (action === "guild_shop_buy") {
+      requireGuild();
+      const item = GUILD_ECONOMY.shop.find(s => s.id === input.itemId);
+      if (!item) fail("Vật phẩm không hợp lệ.");
+      if (g.level < item.unlockLevel) fail("Quân Đoàn cần Lv" + item.unlockLevel + " để đổi vật phẩm này.");
+      const used = nonNeg(m.weekly.shop[item.id]);
+      if (used >= item.limit) fail("Tuần này đã đổi đủ giới hạn vật phẩm này.");
+      let choice = item.fixedChoice || clean(input.choice, 40);
+      if (item.choices === "hero") {
+        const hero = Number(input.choice);
+        if (!Number.isInteger(hero) || hero < 1 || hero > 100) fail("Hãy chọn tướng nhận mảnh.");
+        choice = hero;
+      } else if (Array.isArray(item.choices) && !item.choices.includes(choice)) fail("Hãy chọn loại vật liệu.");
+      if (contribOf() < item.price) fail("Không đủ cống hiến cá nhân.");
+      m.contrib[m.guild] = contribOf() - item.price;
+      m.weekly.shop[item.id] = used + 1;
+      if (item.grant.materials) m.materials[choice] = nonNeg(m.materials[choice]) + item.grant.materials;
+      if (item.grant.shards) m.shards[choice] = (m.shards[choice] || 0) + item.grant.shards;
+      if (item.grant.tokens) m.tokens = nonNeg(m.tokens) + item.grant.tokens;
+      if (item.grant.tickets) m.tickets = int(m.tickets) + item.grant.tickets;
+      if (item.grant.skinTickets) m.skinTickets = nonNeg(m.skinTickets) + item.grant.skinTickets;
+      extra = { granted: { itemId: item.id, choice } }; markReceipt();
+    } else if (action === "guild_boss_summon") {
+      requireGuild();
+      if (g.leader !== uid && !(g.deputies || []).includes(uid)) fail("Chỉ Quân đoàn trưởng/phó mới triệu hồi boss.");
+      const tier = GUILD_ECONOMY.bossTiers.find(t => t.tier === Number(input.tier));
+      if (!tier) fail("Bậc boss không hợp lệ.");
+      if (g.level < tier.unlockLevel) fail("Quân Đoàn cần Lv" + tier.unlockLevel + " để triệu hồi boss bậc " + tier.tier + ".");
+      if (g.boss?.state === "alive") fail("Boss đang sống, diệt xong mới triệu hồi tiếp.");
+      if (now < nonNeg(g.bossCooldownUntil)) fail("Boss vừa bị hủy, hãy chờ hết thời gian hồi triệu hồi.");
+      if (nonNeg(g.fund) < tier.cost) fail("Cống hiến Quân đoàn không đủ để triệu hồi boss.");
+      g.fund = nonNeg(g.fund) - tier.cost;
+      g.boss = { instanceId: "b" + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+        tier: tier.tier, hp: tier.hp, maxHp: tier.hp, state: "alive",
+        summonedAt: now, summonedBy: uid, damageBy: {}, attempts: {} };
+      guildLog(g, uid, "boss_summon", -tier.cost, "Triệu hồi boss bậc " + tier.tier, now);
+      markReceipt();
+    } else if (action === "guild_boss_cancel") {
+      requireGuild();
+      if (g.leader !== uid) fail("Chỉ Quân đoàn trưởng mới hủy boss.");
+      if (g.boss?.state !== "alive") fail("Không có boss đang sống để hủy.");
+      if (now - nonNeg(g.boss.summonedAt) < 48 * 3600000) fail("Boss chưa đủ 48 giờ, chưa hủy được.");
+      g.boss.state = "cancelled"; g.bossCooldownUntil = now + 24 * 3600000;
+      guildLog(g, uid, "boss_cancel", 0, "Hủy boss bậc " + g.boss.tier + " (không hoàn quỹ)", now);
+      markReceipt();
+    } else if (action === "guild_boss_start") {
+      requireGuild();
+      if (g.boss?.state !== "alive") fail("Chưa có boss đang sống để khiêu chiến.");
+      const d = m.daily;
+      if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) d.bossFreeUsed++;
+      else if (d.bossBoughtUsed < d.bossBought) d.bossBoughtUsed++;
+      else fail("Hết lượt đánh boss hôm nay, hãy mua thêm lượt.");
+      const attemptId = "a" + now.toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+      g.boss.attempts[attemptId] = { uid, day: d.day, settled: false, damage: 0 };
+      extra = { attemptId, bossInstanceId: g.boss.instanceId, tier: g.boss.tier, hp: g.boss.hp, maxHp: g.boss.maxHp };
+      markReceipt();
+    } else if (action === "guild_boss_buy_turn") {
+      requireGuild();
+      if (g.boss?.state !== "alive") fail("Chỉ mua lượt khi đang có boss.");
+      const d = m.daily;
+      if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) fail("Còn lượt miễn phí, đánh hết rồi hãy mua thêm.");
+      if (d.bossBought >= GUILD_ECONOMY.bossBuyPrices.length) fail("Hôm nay đã mua đủ 3 lượt thêm.");
+      const price = GUILD_ECONOMY.bossBuyPrices[d.bossBought];
+      if (price.silver) {
+        if (availableSilver(m) < price.silver) fail("Không đủ Bạc mua lượt.");
+        m.silver = int(m.silver) - price.silver;
+      } else {
+        if (availableGold(m) < price.gold) fail("Không đủ Kim Cương mua lượt.");
+        m.gold = int(m.gold) - price.gold;
+      }
+      d.bossBought++;
+      extra = { granted: { boughtTurn: d.bossBought, price } }; markReceipt();
+    } else if (action === "guild_upgrade") {
+      requireGuild();
+      if (g.leader !== uid) fail("Chỉ Quân đoàn trưởng mới nâng cấp Quân Đoàn.");
+      if (g.level >= GUILD_ECONOMY.maxLevel) fail("Quân Đoàn đã đạt cấp tối đa.");
+      const cost = GUILD_ECONOMY.upgradeCosts[g.level - 1];
+      if (nonNeg(g.fund) < cost) fail("Cống hiến Quân đoàn không đủ để nâng cấp.");
+      g.fund = nonNeg(g.fund) - cost; g.level++;
+      guildLog(g, uid, "upgrade", -cost, "Nâng Quân Đoàn lên Lv" + g.level, now);
+      extra = { granted: { level: g.level, capacity: guildCapacity(g.level) } }; markReceipt();
+    } else if (action === "guild_deputy_set") {
+      requireGuild();
+      if (g.leader !== uid) fail("Chỉ Quân đoàn trưởng mới bổ nhiệm/gỡ phó.");
+      const target = clean(input.uid, 100);
+      if (!target || target === uid || !g.members.includes(target)) fail("Người được chọn phải là thành viên Quân Đoàn.");
+      g.deputies = Array.isArray(g.deputies) ? g.deputies : [];
+      const other = await readMember(target);
+      if (input.deputy) {
+        if (!g.deputies.includes(target) && g.deputies.length >= guildDeputyCap(g.level))
+          fail("Cấp Quân Đoàn hiện tại tối đa " + guildDeputyCap(g.level) + " phó.");
+        if (!g.deputies.includes(target)) g.deputies.push(target);
+        other.role = "DEPUTY";
+      } else {
+        g.deputies = g.deputies.filter(id => id !== target);
+        other.role = "MEMBER";
+      }
+      await tx.put("guild_members", target, other); markReceipt();
+    }
+
+    if (action !== "view") {
+      await tx.put("guild_members", uid, m);
+      if (g) {
+        if (g.members.length) await tx.put("guilds", guildId, g);
+        else await tx.remove("guilds", guildId);
       }
     }
-    if(action==="join" || action==="create") m.joinedAt=now;
-    if(action!=="view") {
-      await tx.put("guild_members",uid,m);
-      if(g) {
-        if(g.members.length) await tx.put("guilds",guildId,g);
-        else await tx.remove("guilds",guildId);
+    return buildView(tx, uid, m, g, guildId, now, extra, readMember);
+  });
+}
+
+async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
+  const guild = m.guild && g ? g : null;
+  const members = guild ? await Promise.all(guild.members.map(async id => {
+    const p = id === uid ? m : await readMember(id);
+    return { id, name: p.name, role: guild.leader === id ? "LEADER" : (guild.deputies || []).includes(id) ? "DEPUTY" : "MEMBER",
+      contrib: nonNeg(p.contrib[guildId]), asked: p.asked, received: p.received };
+  })) : [];
+  const d = m.daily, w = m.weekly;
+  const bossTier = guild?.boss ? GUILD_ECONOMY.bossTiers.find(t => t.tier === guild.boss.tier) : null;
+  const bossState = !guild?.boss ? (now < nonNeg(guild?.bossCooldownUntil) ? "cooldown" : "none")
+    : guild.boss.state === "alive" ? "alive" : guild.boss.state === "dead" ? "dead" : "cooldown";
+  return { ok: true, ...extra, serverTime: now,
+    guild: guild && { id: guildId, name: guild.name, tag: guild.tag, level: guild.level,
+      capacity: guildCapacity(guild.level), memberCount: guild.members.length,
+      leader: guild.leader, deputies: guild.deputies || [], fund: nonNeg(guild.fund),
+      fundCap: guildFundCap(guild.level),
+      nextUpgradeCost: guild.level < GUILD_ECONOMY.maxLevel ? GUILD_ECONOMY.upgradeCosts[guild.level - 1] : null,
+      overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son" },
+    capacity: guild ? guildCapacity(guild.level) : guildCapacity(1),
+    members, role: guild ? (guild.leader === uid ? "LEADER" : (guild.deputies || []).includes(uid) ? "DEPUTY" : "MEMBER") : "",
+    contrib: guild ? nonNeg(m.contrib[guildId]) : 0,
+    donate: { tiers: GUILD_ECONOMY.donateTiers, donatedTier: d.donatedTier || null },
+    tasks: { list: GUILD_TASKS.map(t => ({ ...t, done: !!d.tasksDone[t.id], claimed: !!d.tasksClaimed[t.id],
+        contrib: GUILD_ECONOMY.taskContrib, fund: GUILD_ECONOMY.taskFund })),
+      claimedToday: Object.keys(d.tasksClaimed).length, maxClaim: GUILD_ECONOMY.taskMaxClaimPerDay,
+      weekly: { done: nonNeg(w.tasksDoneCount), target: GUILD_ECONOMY.weeklyTaskTarget,
+        claimed: !!w.weeklyTaskClaimed, reward: GUILD_ECONOMY.weeklyTaskReward } },
+    shop: GUILD_ECONOMY.shop.map(s => ({ id: s.id, label: s.label, price: s.price, limit: s.limit,
+      unlockLevel: s.unlockLevel, choices: s.choices || null, usedThisWeek: nonNeg(w.shop[s.id]) })),
+    boss: { state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
+      hp: guild?.boss ? Math.max(0, guild.boss.hp) : 0, maxHp: guild?.boss?.maxHp || 0,
+      cost: bossTier?.cost || 0, rewardFund: bossTier?.rewardFund || 0,
+      tiers: GUILD_ECONOMY.bossTiers, summonedAt: guild?.boss?.summonedAt || 0,
+      canCancelAt: guild?.boss?.state === "alive" ? guild.boss.summonedAt + 48 * 3600000 : 0,
+      cooldownUntil: nonNeg(guild?.bossCooldownUntil),
+      myDamage: guild?.boss ? nonNeg(guild.boss.damageBy?.[uid]) : 0,
+      damageBy: guild?.boss ? Object.entries(guild.boss.damageBy || {})
+        .map(([id, damage]) => ({ id, name: members.find(x => x.id === id)?.name || "", damage }))
+        .sort((a, b) => b.damage - a.damage) : [] },
+    bossTurns: { free: GUILD_ECONOMY.bossFreeTurns, freeUsed: d.bossFreeUsed, bought: d.bossBought,
+      remaining: Math.max(0, GUILD_ECONOMY.bossFreeTurns - d.bossFreeUsed) + Math.max(0, d.bossBought - d.bossBoughtUsed),
+      buyPrices: GUILD_ECONOMY.bossBuyPrices,
+      canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns && d.bossBought < 3 },
+    log: guild?.log || [], asked: m.asked, received: m.received,
+    bossPoints: nonNeg(m.bossPoints), wallet: walletView(m) };
+}
+
+// Binh Bộ gọi nội bộ khi trận solo boss kết thúc. Sát thương từ engine server.
+export async function guildBossSettle(db, { uid, attemptId, damage, matchId }, now = Date.now()) {
+  if (!uid || !attemptId) fail("Thiếu mã lượt boss.");
+  return db.transaction(async tx => {
+    const raw = await tx.get("guild_members", uid);
+    if (!raw?.guild) fail("Người chơi không còn trong Quân Đoàn.");
+    const m = { ...freshMember({ name: raw.name }), ...raw };
+    migrateMember(m, now); ensureDaily(m, now); ensureWeekly(m, now);
+    const g = await tx.get("guilds", m.guild);
+    if (!g?.boss) fail("Không có boss Quân Đoàn.");
+    migrateGuild(g, now);
+    const attempt = g.boss.attempts?.[attemptId];
+    if (!attempt || attempt.uid !== uid) fail("Lượt boss không hợp lệ.");
+    if (attempt.settled) return { ok: true, duplicate: true, damage: attempt.damage, bossHp: Math.max(0, g.boss.hp), bossState: g.boss.state };
+    const tier = GUILD_ECONOMY.bossTiers.find(t => t.tier === g.boss.tier);
+    const rawDamage = Math.max(0, Math.floor(Number(damage) || 0));
+    const effective = g.boss.state === "alive" ? Math.min(rawDamage, Math.max(0, g.boss.hp)) : 0;
+    const contribGain = Math.min(tier.contribCap, effective * tier.contribPerDamage);
+    attempt.settled = true; attempt.damage = effective; attempt.matchId = clean(matchId, 80);
+    g.boss.damageBy[uid] = nonNeg(g.boss.damageBy[uid]) + effective;
+    m.contrib[m.guild] = nonNeg(m.contrib[m.guild]) + contribGain;
+    let killed = false, fundGain = 0;
+    if (g.boss.state === "alive") {
+      g.boss.hp = Math.max(0, g.boss.hp - effective);
+      if (g.boss.hp <= 0) {
+        g.boss.state = "dead"; killed = true;
+        const before = nonNeg(g.fund);
+        addFund(g, tier.rewardFund); fundGain = nonNeg(g.fund) - before;
+        guildLog(g, uid, "boss_kill", fundGain, "Diệt boss bậc " + tier.tier, now);
       }
     }
-    if(action==="match") return true;
-    const guild=m.guild?g:null;
-    const members=await Promise.all((guild?.members || []).map(async id=>{
-      const p=id===uid?m:await readMember(id);
-      return {id,name:p.name,role:p.role,points:p.points,hero:p.asked,received:p.received};
-    }));
-    return {guild:guild && {...guildSummary(m.guild,guild),points:g.points,level:1+Math.floor(g.points/1000)},capacity:GUILD_CAPACITY,members,role:m.role,points:m.points,claimed:m.claimed,asked:m.asked,received:m.received,bossPoints:m.bossPoints,wallet:{shards:m.shards,silver:m.silver,gold:Number.isSafeInteger(m.gold)?m.gold:0,tickets:Number.isSafeInteger(m.tickets)?m.tickets:0}};
+    await tx.put("guild_members", uid, m);
+    await tx.put("guilds", m.guild, g);
+    return { ok: true, damage: effective, contribGain, killed, fundGain,
+      bossHp: Math.max(0, g.boss.hp), bossState: g.boss.state, fund: nonNeg(g.fund) };
   });
 }
 
 function guildSummary(id, guild) {
-  return {id, name:guild.name, tag:guild.tag, memberCount:guild.members.length, capacity:GUILD_CAPACITY};
+  const level = guild.migratedV2 ? Math.max(1, int(guild.level) || 1)
+    : Math.min(GUILD_ECONOMY.maxLevel, 1 + Math.ceil(Math.max(0, (guild.members?.length || 0) - 10) / 5));
+  return { id, name: guild.name, tag: guild.tag, level,
+    memberCount: guild.members.length, capacity: guildCapacity(level) };
 }
 
-export function appwriteGuildDb(request,key) {
-  const call=async(path,method="GET",body=null)=>{
-    const response=await request(path,{method,headers:{"X-Appwrite-Key":key},...(body?{body:JSON.stringify(body)}:{})});
-    if(!response) throw new Error("Không kết nối được Appwrite.");
-    const data=response.status===204?{}:await response.json();
-    if(!response.ok) {const e=new Error("Kho Quân Đoàn chưa sẵn sàng ("+response.status+").");e.status=response.status;throw e;}
+export function appwriteGuildDb(request, key) {
+  const call = async (path, method = "GET", body = null) => {
+    const response = await request(path, { method, headers: { "X-Appwrite-Key": key }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!response) throw new Error("Không kết nối được Appwrite.");
+    const data = response.status === 204 ? {} : await response.json();
+    if (!response.ok) { const e = new Error("Kho Quân Đoàn chưa sẵn sàng (" + response.status + ")."); e.status = response.status; throw e; }
     return data;
   };
-  return {get:async(c,id)=>{
-    try {return JSON.parse((await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id))).data);}
-    catch(e){if(e.status===404)return null;throw e;}
-  },put:async(c,id,value)=>{
-    // Single-row upsert outside a transaction (battle-room persistence):
-    // PATCH the existing row, create it on first save.
-    const data={data:JSON.stringify(value)};
-    try {await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id),"PATCH",{data});}
-    catch(e){if(e.status!==404)throw e;await call("/tablesdb/game/tables/"+c+"/rows","POST",{rowId:id,data});}
-  },remove:async(c,id)=>{
-    try {await call("/tablesdb/game/tables/"+c+"/rows/"+encodeURIComponent(id),"DELETE");}
-    catch(e){if(e.status!==404)throw e;}
-  },transaction:async work=>{
-    for(let attempt=0;;attempt++) {
-      const t=await call("/tablesdb/transactions","POST",{ttl:60});
-      const tid=t.$id, root="/tablesdb/game/tables/", seen=new Set();
-      const path=(c,id)=>root+c+"/rows/"+encodeURIComponent(id);
-      const tx={
-        get:async(c,id)=>{try {const row=await call(path(c,id)+"?transactionId="+encodeURIComponent(tid));seen.add(c+"/"+id);return JSON.parse(row.data);} catch(e){if(e.status===404)return null;throw e;}},
-        put:async(c,id,value)=>{
-          const data={data:JSON.stringify(value),...(c==="guild_members"?{score:value.bossPoints||0,displayName:value.name||""}:{})};
-          if(seen.has(c+"/"+id)) await call(path(c,id),"PATCH",{data,transactionId:tid});
-          else {await call(root+c+"/rows","POST",{rowId:id,data,transactionId:tid});seen.add(c+"/"+id);}
+  return { get: async (c, id) => {
+    try { return JSON.parse((await call("/tablesdb/game/tables/" + c + "/rows/" + encodeURIComponent(id))).data); }
+    catch (e) { if (e.status === 404) return null; throw e; }
+  }, put: async (c, id, value) => {
+    const data = { data: JSON.stringify(value) };
+    try { await call("/tablesdb/game/tables/" + c + "/rows/" + encodeURIComponent(id), "PATCH", { data }); }
+    catch (e) { if (e.status !== 404) throw e; await call("/tablesdb/game/tables/" + c + "/rows", "POST", { rowId: id, data }); }
+  }, remove: async (c, id) => {
+    try { await call("/tablesdb/game/tables/" + c + "/rows/" + encodeURIComponent(id), "DELETE"); }
+    catch (e) { if (e.status !== 404) throw e; }
+  }, transaction: async work => {
+    for (let attempt = 0;; attempt++) {
+      const t = await call("/tablesdb/transactions", "POST", { ttl: 60 });
+      const tid = t.$id, root = "/tablesdb/game/tables/", seen = new Set();
+      const path = (c, id) => root + c + "/rows/" + encodeURIComponent(id);
+      const tx = {
+        get: async (c, id) => { try { const row = await call(path(c, id) + "?transactionId=" + encodeURIComponent(tid)); seen.add(c + "/" + id); return JSON.parse(row.data); } catch (e) { if (e.status === 404) return null; throw e; } },
+        put: async (c, id, value) => {
+          const data = { data: JSON.stringify(value), ...(c === "guild_members" ? { score: value.bossPoints || 0, displayName: value.name || "" } : {}) };
+          if (seen.has(c + "/" + id)) await call(path(c, id), "PATCH", { data, transactionId: tid });
+          else { await call(root + c + "/rows", "POST", { rowId: id, data, transactionId: tid }); seen.add(c + "/" + id); }
         },
-        remove:(c,id)=>call(path(c,id),"DELETE",{transactionId:tid})
+        remove: (c, id) => call(path(c, id), "DELETE", { transactionId: tid })
       };
-      try {const out=await work(tx);await call("/tablesdb/transactions/"+tid,"PATCH",{commit:true});return out;}
-      catch(e){await call("/tablesdb/transactions/"+tid,"PATCH",{rollback:true}).catch(()=>{});if(e.status!==409 || attempt>=3)throw e;}
+      try { const out = await work(tx); await call("/tablesdb/transactions/" + tid, "PATCH", { commit: true }); return out; }
+      catch (e) { await call("/tablesdb/transactions/" + tid, "PATCH", { rollback: true }).catch(() => {}); if (e.status !== 409 || attempt >= 3) throw e; }
     }
-  },directory:async cursor=>{
+  }, directory: async cursor => {
     const queries = [
-      {method:"startsWith",attribute:"$id",values:["g_"]},
-      {method:"orderAsc",attribute:"$id"},
-      {method:"limit",values:[GUILD_PAGE_SIZE + 1]},
+      { method: "startsWith", attribute: "$id", values: ["g_"] },
+      { method: "orderAsc", attribute: "$id" },
+      { method: "limit", values: [GUILD_PAGE_SIZE + 1] },
     ];
-    if (cursor) queries.push({method:"greaterThan",attribute:"$id",values:[cursor]});
+    if (cursor) queries.push({ method: "greaterThan", attribute: "$id", values: [cursor] });
     const params = new URLSearchParams();
-    for (const query of queries) params.append("queries[]",JSON.stringify(query));
-    const {rows} = await call("/tablesdb/game/tables/guilds/rows?" + params);
-    const page = rows.slice(0,GUILD_PAGE_SIZE);
-    const guilds = page.filter(row=>GUILD_ID.test(row.$id)).map(row=>{
-      const guild = JSON.parse(row.data);
-      return guildSummary(row.$id,guild);
-    });
-    return {guilds,capacity:GUILD_CAPACITY,nextCursor:rows.length > GUILD_PAGE_SIZE ? page.at(-1).$id : ""};
-  },ranking:async()=>{const queries=[{method:"greaterThan",attribute:"score",values:[0]},{method:"orderDesc",attribute:"score"},{method:"limit",values:[20]}];
-    const params=new URLSearchParams();for(const q of queries) params.append("queries[]",JSON.stringify(q));
-    const data=await call("/tablesdb/game/tables/guild_members/rows?"+params);
-    return data.rows.map(row=>({name:row.displayName,points:row.score}));
-  }};
+    for (const query of queries) params.append("queries[]", JSON.stringify(query));
+    const { rows } = await call("/tablesdb/game/tables/guilds/rows?" + params);
+    const page = rows.slice(0, GUILD_PAGE_SIZE);
+    const guilds = page.filter(row => GUILD_ID.test(row.$id)).map(row => guildSummary(row.$id, JSON.parse(row.data)));
+    return { guilds, nextCursor: rows.length > GUILD_PAGE_SIZE ? page.at(-1).$id : "" };
+  }, ranking: async () => { const queries = [{ method: "greaterThan", attribute: "score", values: [0] }, { method: "orderDesc", attribute: "score" }, { method: "limit", values: [20] }];
+    const params = new URLSearchParams(); for (const q of queries) params.append("queries[]", JSON.stringify(q));
+    const data = await call("/tablesdb/game/tables/guild_members/rows?" + params);
+    return data.rows.map(row => ({ name: row.displayName, points: row.score }));
+  } };
 }

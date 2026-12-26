@@ -1,5 +1,6 @@
 import geography from "./map_geography.json" with { type: "json" };
 import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState, drawCards, recordAction, applyCampaignFatigue } from "./functions/game-engine/src/gameEngine.js";
+import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
@@ -542,7 +543,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       daily.claimed.push(quest.id);
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
-      if(quest.reward.silver){const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};wallet.silver=(wallet.silver||0)+quest.reward.silver;await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
+      {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"military_quest",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
       player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");

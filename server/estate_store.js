@@ -1,6 +1,7 @@
 import { playerId, campaignPlayer, accrueEstateRice } from "./campaign_store.js";
 
 import {campaignAttributes, ricePolitics} from "./campaign_rules.js";
+import { recordGuildTaskEvent } from "./guild_store.js";
 
 const fail = message => { throw Error(message); };
 const parse = value => {
@@ -84,7 +85,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
     const player = campaignPlayer(savedPlayer);
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
-    let availableSilver = Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
+    let availableSilver = wallet.walletBase?.seeded ? Math.max(0, integer(wallet.walletBase.silver) + integer(wallet.silver)) : Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
     const rice = accrueEstateRice(estate, now, ricePolitics(player));
     const wood = accrueEstateWood(estate, now, ricePolitics(player));
     let changed = rice.changed || wood.changed;
@@ -156,7 +157,11 @@ export async function estateAction(db, user, input, now = Date.now()) {
       }
     }
     if (changed) await tx.put("guilds", id, estate);
-    if (harvestedKg || harvestedWood) await tx.put("guilds", pid, player);
+    if (harvestedKg || harvestedWood) {
+      recordGuildTaskEvent(wallet, "estate_campaign", now);
+      await tx.put("guild_members", uid, wallet);
+      await tx.put("guilds", pid, player);
+    }
     const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
     return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
   });

@@ -229,8 +229,10 @@ async function settleGuildMatch(room,seat) {
   if (!player || player.isAI || player.userId!==slot.userId || slot.userId!==slot.accountUserId) return;
   const result=getMatchResult(state,seat);
   const account={$id:slot.accountId,name:slot.userName};
-  if ((!result.isWinner || !result.lootEligible) && !result.bossPoints) return;
-  return guildAction(guildDb,account,{action:"match"},{...result,won:result.isWinner && (result.lootEligible || result.bossPoints>0)});
+  // Mọi trận xong đều ghi nhiệm vụ Quân Đoàn chơi/thắng phía server;
+  // bossPoints chỉ cộng khi đủ điều kiện như cũ.
+  const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
+  return guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
