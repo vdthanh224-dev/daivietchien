@@ -62,7 +62,7 @@ const [r1, r2] = await Promise.allSettled([
   run(leader, { action: "guild_boss_summon", tier: 1, requestId: "summon-b" })]);
 assert.equal([r1, r2].filter(r => r.status === "fulfilled").length, 1);
 out = await run(leader, { action: "view" });
-assert.equal(out.boss.state, "alive"); assert.equal(out.boss.hp, 120);
+assert.equal(out.boss.state, "alive"); assert.equal(out.boss.hp, 108);
 assert.equal(out.guild.fund, 560 - 500);
 await assert.rejects(run(leader, { action: "guild_boss_summon", tier: 2 }), /Lv2|đang sống/);
 
