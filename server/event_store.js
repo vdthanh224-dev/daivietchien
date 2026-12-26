@@ -301,6 +301,8 @@ export async function eventAction(db, user, input, now = Date.now()) {
     const state = await tx.get("guilds", STATE_ID) || freshState();
     let dirty = await settle(state, tx, now);
     if (finalizeExpiredSeals(state, uid, now)) dirty = true;
+    // Ghi bù cờ legacy trước prune: thư đã nhận mà chưa có cờ bền.
+    for(const [u,box] of Object.entries(state.mail||{})) if(box.some(m=>m.id==="tan_thu_gift"&&m.claimed)&&!(state.welcomeMail||={})[u]){state.welcomeMail[u]=now;dirty=true;}
     if (pruneEventState(state, now, uid)) dirty = true;
     const box0=((state.mail||={})[uid]||=[]); state.mail[uid]=box0;
     if(!(state.welcomeMail||={})[uid]&&!box0.some(m=>m.id==="tan_thu_gift")){box0.push({id:"tan_thu_gift",title:"Quà Tân Thủ Tướng Quân",reward:{silver:5000,tickets:1},claimed:false,at:now});dirty=true;}
