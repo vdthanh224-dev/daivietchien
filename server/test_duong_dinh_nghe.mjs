@@ -17,7 +17,7 @@ function createFreshState() {
     { seat: 1, userId: 'user_1', heroId: 20, generalId: 'HERO_20', generalName: 'Dương Đình Nghệ', maxHp: 4 },
     { seat: 2, userId: 'user_2', heroId: 1, generalId: 'HERO_1', generalName: 'An Dương Vương', maxHp: 4 },
     { seat: 3, userId: 'user_3', heroId: 2, generalId: 'HERO_2', generalName: 'Trọng Thủy', maxHp: 4 },
-    { seat: 4, userId: 'user_4', heroId: 3, generalId: 'HERO_3', generalName: 'Mỵ Châu', maxHp: 4 }
+    { seat: 4, userId: 'user_4', heroId: 19, generalId: 'HERO_19', generalName: 'Khúc Hạo', maxHp: 3 }
   ];
 
   const state = initGame('test_duong_dinh_nghe', players, '2v2');
@@ -96,7 +96,7 @@ console.log('--- Testing Dương Đình Nghệ: Nghĩa Tử & Dưỡng Binh ---'
   console.log('✅ Case 2: Nghĩa Tử declined (original victim takes damage, helper unaffected) passed');
 }
 
-// Test 3: Dưỡng Binh - Cuối lượt nhân vật khác, KHÔNG AI nhận sát thương -> rút 2 lá
+// Test 3: Dưỡng Binh - Cuối lượt nhân vật khác, KHÔNG AI nhận sát thương -> rút 1 lá
 {
   const state = createFreshState();
   state.turnSeat = 2; // Player 2's turn
@@ -108,7 +108,7 @@ console.log('--- Testing Dương Đình Nghệ: Nghĩa Tử & Dưỡng Binh ---'
   assert.equal(res.success, true);
 
   // Dương Đình Nghệ should have drawn 2 cards
-  assert.equal(ddn.hand.length, 2, 'Dương Đình Nghệ should draw 2 cards from Dưỡng Binh');
+  assert.equal(ddn.hand.length, 1, 'Dương Đình Nghệ should draw 1 card from Dưỡng Binh');
 
   // Verify action history
   const duongBinhAction = state.actionHistory.find((a) => a.type === 'DUONG_BINH_DRAW');
@@ -197,7 +197,7 @@ console.log('--- Testing Dương Đình Nghệ: Nghĩa Tử & Dưỡng Binh ---'
   state.turnSeat = 3;
   state.phase = 'PLAY';
   handleEndTurn(state, 3);
-  assert.equal(ddn.hand.length, 2, 'Dương Đình Nghệ should draw 2 cards at the end of Player 3 turn');
+  assert.equal(ddn.hand.length, 1, 'Dương Đình Nghệ should draw 1 card at the end of Player 3 turn');
 
   console.log('✅ Case 7: Flag resets cleanly between consecutive turns passed');
 }
