@@ -2595,7 +2595,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
             if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId);
-              socialFriends.set(targetId, new Set(sv.friends)); }
+              socialFriends.set(targetId, new Set(sv.friends));
+              for (const r of sv.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
             await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === targetId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(targetId);
@@ -2612,7 +2613,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
             if (!socialFriends.has(request.fromUserId)) { const sv = await loadFriends(guildDb, request.fromUserId);
-              socialFriends.set(request.fromUserId, new Set(sv.friends)); }
+              socialFriends.set(request.fromUserId, new Set(sv.friends));
+              for (const r of sv.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
             await saveFriends(guildDb, request.fromUserId, { friends: [...socialFriendSet(request.fromUserId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === request.fromUserId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(request.fromUserId);
