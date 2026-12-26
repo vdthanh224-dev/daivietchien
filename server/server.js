@@ -40,6 +40,7 @@ import { checkinAction } from "./checkin_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { marketAction } from "./market_store.js";
+import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
@@ -165,6 +166,14 @@ async function appwriteMatchmakingRequest(path, options = {}) {
 const guildKey = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_GUILD_KEY") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_GUILD_KEY : undefined);
 const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
+const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
+const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
+const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
+const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
+const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
+  const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
+  if (!res.ok) throw new Error("otp webhook failed");
+} : null;
 const campaignRuntime = guildDb && createCampaignRuntime(guildDb);
 // Durable battle rooms: full authoritative state mirrored (debounced) into the
 // same private Appwrite table campaign/estate use, restored on JOIN/RECONNECT
@@ -2468,9 +2477,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
       account.name=(await resolveAccountDisplayName(account)).name;
+      if(legalGateEnabled && !String(input.action).startsWith("legal_") && !String(input.action).startsWith("verify_") && !["email_reward_claim","email_verification_send","account_security_view","account_change_request","logout_all"].includes(input.action) && !String(input.action).startsWith("account_delete_")) {
+        const gate=await legalGateCheck(guildDb,account);
+        if(gate.blocked) return reply({error:gate.error,code:gate.code,legal:gate.legal},403);
+      }
       if(String(input.action).startsWith("account_")&&!String(input.action).startsWith("account_level_")&&!String(input.action).startsWith("account_delete_")) {
         const stripLocal=(v)=>{try{const u=new URL(String(v||""));return u.protocol==="https:"&&u.hostname==="daivietchien.onrender.com"?u.toString():"";}catch{return "";}};
-        if(input.action==="account_security_view") return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)});
+        if(input.action==="account_security_view") { const member=await guildDb.transaction(async tx=>await tx.get("guild_members",account.$id)||{}); return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,legal:legalView(member,Date.now()),emailReward:{claimed:!!member.emailReward},legalGateEnabled,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)}); }
         if(input.action==="account_change_request") {
           if(input.currentPassword!==undefined) return reply({error:"Không gửi mật khẩu qua đường này; xác thực qua Appwrite."},400);
           const kind=input.kind==="password"?"password":"email";
@@ -2503,15 +2516,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           await tx.put("guild_members",account.$id,m); }
         return {ok:true,level,exp:m.accountExp,milestones,claimed:m.accountLevelClaimed};
       }));
-      if(String(input.action).startsWith("verify_")) return reply(await guildDb.transaction(async tx=>{
-        const m=await tx.get("guild_members",account.$id)||{}; m.walletDelta=m.walletDelta||{};
-        if(input.action==="verify_email_claim"&&account.emailVerification&&!m.emailReward){ m.emailReward=Date.now(); m.walletDelta.silver=(Number(m.walletDelta.silver)||0)+500; m.walletDelta.shardChoice=(Number(m.walletDelta.shardChoice)||0)+5; await tx.put("guild_members",account.$id,m); return {ok:true,granted:{silver:500,shardChoice:5}}; }
-        if(input.action==="verify_legal_submit"){ const phone=String(input.phone||""); if(!input.fullName||!input.dob||!/^0[35789]\d{8}$/.test(phone)) return {error:"Thiếu họ tên, ngày sinh hoặc SĐT Việt Nam."};
-          const age=(Date.now()-Date.parse(input.dob))/31557600000; if(!Number.isFinite(age)||age<0||age>120) return {error:"Ngày sinh không hợp lệ."}; if(age<16&&!(input.guardian&&input.guardian.fullName)) return {error:"Dưới 16 cần giám hộ đăng ký."};
-          m.legal={fullName:String(input.fullName).slice(0,80),dob:input.dob,phoneHash:phone.slice(-4),age:Math.floor(age),guardian:input.guardian?{fullName:String(input.guardian.fullName||"").slice(0,80)}:null,consent:input.consent||{},retentionMonths:6,at:Date.now()};
-          await tx.put("guild_members",account.$id,m); return {ok:true,legal:m.legal,limitMinutes:age<18?60:null}; }
-        return {ok:true,emailVerified:!!account.emailVerification,legal:m.legal||null,emailReward:!!m.emailReward};
-      }));
+      if(String(input.action).startsWith("legal_")||String(input.action).startsWith("verify_")||input.action==="email_reward_claim") {
+        const result=await legalAction(guildDb,account,input,{deliverOtp,secret:envGet("OTP_HASH_SECRET")||guildKey||""});
+        return reply(result, result?.error ? (result.code==="otp_provider_unconfigured"?503:400) : 200);
+      }
+      if(input.action==="email_verification_send") return reply({error:"Gửi lại thư xác thực qua Appwrite từ client; máy chủ không giả đã gửi.",code:"use_appwrite_email_verification"},400);
       if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") return reply(await guildDb.transaction(async tx=>{
         const m=await tx.get("guild_members",account.$id)||{};
         if(input.action==="logout_all"){ m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; await tx.put("guild_members",account.$id,m); return {ok:true,sessionEpoch:m.sessionEpoch}; }
