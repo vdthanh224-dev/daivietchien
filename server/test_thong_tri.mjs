@@ -90,7 +90,7 @@ assert.equal(r.player.attrSkills.intellect, 1, "gửi đôi không nâng hai l�
 
 // Alias API Hình Bộ + cờ qua mốc
 assert.equal(view.attrs.command.milestones.length, 4);
-assert.equal(view.attrs.command.milestones[0].label, "+1 máu tối đa");
+assert.equal(view.attrs.command.milestones[0].label, "+1 máu tối đa khi đấu NPC");
 assert.deepEqual(view.attrs.command.next_cost, { shards: 14, rice: 250 });
 assert.equal(view.attrs.command.current_effect.bonusHp, 0);
 assert.equal(view.focus.expected_today, 6);
