@@ -2,7 +2,7 @@
 // - Ngày tính theo múi giờ Việt Nam (UTC+7) trên đồng hồ máy chủ; ngày/giờ
 //   trên máy người chơi không có tác dụng.
 // - Thời gian online tích theo khoảng cách giữa các heartbeat phía máy chủ:
-//   khoảng hở quá dài (tắt app, mất mạng) không được tính.
+//   khoảng hở dài chỉ tính tối đa 90 giây (chống treo offline, không mất trọn).
 // - Mốc đã nhận + cộng ví nằm trong cùng một transaction Appwrite nên gửi
 //   đôi/mất mạng không cộng đôi; ví cộng dồn để client áp delta đúng một lần
 //   kể cả khi phản hồi claim bị mất.
@@ -21,6 +21,16 @@ export const ONLINE_REWARDS = [
 const MAX_SECONDS = 180 * 60;
 const HEARTBEAT_GAP_CAP_MS = 90000;
 const ICT_MS = 7 * 3600000;
+// Giây được tính cho một khoảng hở heartbeat: tối đa 90s; vắt qua nửa đêm VN
+// chỉ phần sau nửa đêm thuộc ngày mới.
+export function heartbeatCreditSeconds(lastSeenAt, now) {
+  const last = Number(lastSeenAt) || 0;
+  if (last <= 0 || now <= last) return 0;
+  const vn = new Date(now + ICT_MS);
+  const midnightVn = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - ICT_MS;
+  const from = Math.max(last, midnightVn);
+  return Math.floor(Math.min(now - from, HEARTBEAT_GAP_CAP_MS) / 1000);
+}
 const fail = (message) => { throw new Error(message); };
 const int = (value) => Number.isSafeInteger(value) ? value : 0;
 
@@ -127,11 +137,13 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     }
     const state = ram.state;
     state.claimed = validClaimed(state.claimed);
-    if (state.day !== today) { state.day = today; state.seconds = 0; state.claimed = []; state.lastSeenAt = now; }
-    else {
+    if (state.day !== today) {
       const last = int(state.lastSeenAt);
-      if (last > 0 && now > last && now - last <= HEARTBEAT_GAP_CAP_MS)
-        state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + Math.floor((now - last) / 1000));
+      state.day = today; state.claimed = [];
+      state.seconds = Math.min(MAX_SECONDS, heartbeatCreditSeconds(last, now));
+      state.lastSeenAt = now;
+    } else {
+      state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + heartbeatCreditSeconds(int(state.lastSeenAt), now));
       state.lastSeenAt = now;
     }
     if (db.get) { const fresh = await db.get("guild_members", uid);
@@ -162,15 +174,10 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       state.seconds = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.seconds) : 0;
       state.claimed = ramClaim && ramClaim.state.day === today ? validClaimed(ramClaim.state.claimed) : [];
       state.lastSeenAt = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.lastSeenAt) : now;
-      const last = int(state.lastSeenAt);
-      if (last > 0 && now > last && now - last <= HEARTBEAT_GAP_CAP_MS)
-        state.seconds = Math.min(MAX_SECONDS, state.seconds + Math.floor((now - last) / 1000));
+      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(int(state.lastSeenAt), now));
       state.lastSeenAt = now;
     } else {
-      const lastSeenAt = int(state.lastSeenAt);
-      if (lastSeenAt > 0 && now > lastSeenAt && now - lastSeenAt <= HEARTBEAT_GAP_CAP_MS) {
-        state.seconds = Math.min(MAX_SECONDS, state.seconds + Math.floor((now - lastSeenAt) / 1000));
-      }
+      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(int(state.lastSeenAt), now));
       state.lastSeenAt = now;
     }
     const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
