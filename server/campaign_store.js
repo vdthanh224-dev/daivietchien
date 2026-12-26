@@ -576,14 +576,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
       {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"military_quest",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
-      if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+10; player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
+      if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+10; player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
       if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
       if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
-      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):0); if(!player.joinedAt)player.joinedAt=now;
+      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):(player.seasonContribution||0)); if(!player.joinedAt)player.joinedAt=now;
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
       const base=seasonRewards(rank);
