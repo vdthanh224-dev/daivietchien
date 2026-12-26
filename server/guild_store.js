@@ -514,7 +514,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       unlockLevel: s.unlockLevel, choices: s.choices || null,
       heroChoiceRange: s.choices === "hero" ? { min: 1, max: 100 } : null,
       usedThisWeek: nonNeg(w.shop[s.id]) })),
-    boss: { state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
+    boss: { busy: !!Object.values(guild?.boss?.attempts || {}).find(a => a && !a.settled && now - Number(a.startedAt || 0) < 30 * 60000), activeFighter: (Object.values(guild?.boss?.attempts || {}).find(a => a && !a.settled && now - Number(a.startedAt || 0) < 30 * 60000) || {}).uid || "", state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
       hp: guild?.boss ? Math.max(0, guild.boss.hp) : 0, maxHp: guild?.boss?.maxHp || 0,
       cost: bossTier?.cost || 0, rewardFund: bossTier?.rewardFund || 0,
       tiers: GUILD_ECONOMY.bossTiers, summonedAt: guild?.boss?.summonedAt || 0,
