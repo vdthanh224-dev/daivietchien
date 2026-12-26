@@ -12,6 +12,15 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       questProgress: (m.questProgress || {})[day] || {},
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
+  if (input.action === "quest_progress") return db.transaction(async tx => {
+    const m = await tx.get("guild_members", user.$id) || {}; m.receipts = m.receipts || {};
+    const rk = "questprog:" + String(input.matchId || "");
+    if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true };
+    m.receipts[rk] = now; m.questProgress = m.questProgress || {};
+    const p = m.questProgress[day] = m.questProgress[day] || {};
+    p.play1 = (p.play1 || 0) + 1; p.play3 = (p.play3 || 0) + 1;
+    if (input.won) { p.win1 = (p.win1 || 0) + 1; p.win3 = (p.win3 || 0) + 1; }
+    await tx.put("guild_members", user.$id, m); return { ok: true, questProgress: p }; });
   if (!["checkin_claim", "daily_quest_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
     const m = await tx.get("guild_members", user.$id) || {};

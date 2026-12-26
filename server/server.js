@@ -262,6 +262,7 @@ async function settleGuildMatch(room,seat) {
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:room.id}).catch(()=>{});
   if (result.lootEligible && room.draft.modeId!=="boss_coop")
+    await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.id+":"+seat,won:!!result.isWinner}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:room.id+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
   return settled;
