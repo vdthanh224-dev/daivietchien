@@ -64,11 +64,12 @@ export function provinceLevelOf(world, name) {
 }
 // Tỉ lệ lính đồn trú theo cấp tỉnh: tinh anh 15% +2%/cấp (trần 45%),
 // từ cấp 5 có Phó Tướng 15%, từ cấp 8 thêm Đại Tướng 10%.
-export function rollSoldierKind(level, random = Math.random, side = "") {
+export function revivalForShare(share){const D=Math.max(0,(1/3-share)/(1/3));return {share,D,eliteBonus:Math.min(25,25*D),eliteCap:65,deputyLevel:D>=0.20?Math.max(3,5-Math.floor(3*D)):5,deputyRate:Math.min(25,15+10*D),generalLevel:D>=0.35?Math.max(5,8-Math.floor(4*D)):8,generalRate:Math.min(18,10+8*D),specialCap:75};}
+export function rollSoldierKind(level, random = Math.random, side = "", share = 1/3) { const rv=revivalForShare(share);
   const roll = random();
-  if (level >= 8 && roll < 0.10) return "dai";
-  if (level >= 5 && roll < (level >= 8 ? 0.25 : 0.15)) return "pho";
-  const eliteChance = Math.min(0.55, Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus));
+  if (level >= rv.generalLevel && roll < rv.generalRate/100) return "dai";
+  if (level >= rv.deputyLevel && roll < (rv.generalRate+rv.deputyRate)/100) return "pho";
+  const eliteChance = Math.min(0.65, Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus+rv.eliteBonus/100));
   return random() < eliteChance ? "elite" : "soldier";
 }
 export const soldierKindName = kind => kind === "dai" ? "Đại Tướng" : kind === "pho" ? "Phó Tướng" : kind === "elite" ? "Lính tinh anh" : "Lính";
@@ -286,7 +287,6 @@ export function factionScores(world){
 }
 export const SEASON_GOAL = 1500;
 
-export function revivalForShare(share){const D=Math.max(0,(1/3-share)/(1/3));return {share,D,eliteBonus:Math.min(25,25*D),eliteCap:65,deputyLevel:D>=0.20?Math.max(3,5-Math.floor(3*D)):5,deputyRate:Math.min(25,15+10*D),generalLevel:D>=0.35?Math.max(5,8-Math.floor(4*D)):8,generalRate:Math.min(18,10+8*D),specialCap:75};}
 export const seasonRewards = rank => rank===1?{silver:20000,foodKg:2000,timber:1000}:rank===2?{silver:12000,foodKg:1200,timber:600}:{silver:8000,foodKg:800,timber:400};
 export const DAILY_QUESTS = [
   {id:"win",label:"Thắng 1 trận giao chiến",target:1,reward:{silver:500,foodKg:100}},
