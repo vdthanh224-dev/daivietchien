@@ -2614,6 +2614,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!globalThis.__blocked.has(socialId)) { const sv0 = await loadFriends(guildDb, socialId); globalThis.__blocked.set(socialId, new Set(sv0.blocked || [])); }
             const blocked = globalThis.__blocked.get(socialId);
             if (action === "FRIEND_INVITE_ROOM") {
+              globalThis.__inviteAt = globalThis.__inviteAt || new Map();
+              const ik = socialId + ">" + targetId;
+              if (Date.now() - (globalThis.__inviteAt.get(ik) || 0) < 60000) return socket.send(JSON.stringify({ type: "ERROR", error: "Chờ 60 giây mới mời lại" }));
+              globalThis.__inviteAt.set(ik, Date.now());
               if (!socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Chỉ mời được bạn bè");
               const tp = socialProfiles.get(targetId);
               if (tp?.socket?.readyState === WebSocket.OPEN)
