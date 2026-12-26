@@ -1696,7 +1696,7 @@ function randomTeamSeats(count = 4) {
   return new Set(seats.slice(0, Math.floor(count / 2)));
 }
 
-function draftSeatCount(modeId) { return modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4); }
+function draftSeatCount(modeId) { return modeId === "guild_boss_solo" ? 2 : modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4); }
 function arrangeDraftSlots(slots, modeId) {
   if (!String(modeId).startsWith("dynasty_")) return slots;
   // Assign seats once per room, independently of join order. The king occupies seat 1.
@@ -1928,9 +1928,9 @@ function cleanDraftMastery(source) {
 function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSkinId = null) {
   const hid = Number(heroId || slot?.heroId || 0);
   if (!slot || !hid) return;
-  if (slot.bossId && slot.isAI && slot.seat === 4 && slot.userId === "bot_boss") {
-    const bossId = slot.bossId && BOSSES[slot.bossId] ? slot.bossId : activeBoss();
-    const boss = BOSSES[bossId];
+  if (slot.bossId && slot.isAI && slot.userId === "bot_boss") {
+    const bossId = slot.bossId && (GUILD_BOSSES[slot.bossId] || BOSSES[slot.bossId]) ? slot.bossId : activeBoss();
+    const boss = GUILD_BOSSES[bossId] || BOSSES[bossId];
     slot.bossId = bossId;
     slot.heroId = 101;
     slot.heroName = boss.name;
@@ -2018,9 +2018,10 @@ function createDraftRoom(roomId, payload, boundSeat) {
   let slots = makeDraftSlots(rawSlots, boundSeat, payload);
   const bossId = modeId==="guild_boss_solo" ? ["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,(payload.guildBossTier||1)-1))] : modeId==="boss_coop" ? activeBoss() : "";
   if(bossId) {
-    for(const slot of slots) slot.isDragon=slot.seat!==4;
-    Object.assign(slots[3],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Chủ tướng địch",candidateHeroIds:[]});
-    applyDraftSlotHeroStats(slots[3],101);
+    const bossSeat = modeId==="guild_boss_solo" ? 2 : 4;
+    for(const slot of slots) slot.isDragon=slot.seat!==bossSeat;
+    Object.assign(slots[bossSeat-1],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Boss Quân Đoàn",candidateHeroIds:[]});
+    applyDraftSlotHeroStats(slots[bossSeat-1],101);
   }
   const is2v2 = !modeId.startsWith("dynasty_");
   const draft = {
