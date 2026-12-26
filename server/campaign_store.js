@@ -69,7 +69,7 @@ export function rollSoldierKind(level, random = Math.random, side = "", share = 
   const roll = random();
   if (level >= rv.generalLevel && roll < rv.generalRate/100) return "dai";
   if (level >= rv.deputyLevel && roll < (rv.generalRate+rv.deputyRate)/100) return "pho";
-  const eliteChance = Math.min(0.65, Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus+rv.eliteBonus/100));
+  const eliteChance = Math.min(0.65, Math.max(0,(75-(level>=rv.generalLevel?rv.generalRate:0)-(level>=rv.deputyLevel?rv.deputyRate:0))/100), Math.max(0.05, 0.15 + 0.02 * (level - 1) + factionTraits(side).eliteBonus+rv.eliteBonus/100));
   return random() < eliteChance ? "elite" : "soldier";
 }
 export const soldierKindName = kind => kind === "dai" ? "Đại Tướng" : kind === "pho" ? "Phó Tướng" : kind === "elite" ? "Lính tinh anh" : "Lính";
