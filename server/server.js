@@ -1831,13 +1831,7 @@ function generate2v2RoundPools(draft, _round) {
   if (isDynastyDraft(draft)) return;
   const activeSeats = draft.activeSeats || [draft.slots.find((slot) => !slot.isLocked)?.seat || draft.slots[0]?.seat || 1];
   const locked = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => Number(slot.heroId)));
-  const requestedIds = [
-    ...(draft.availableHeroIds || []),
-    ...draft.slots.flatMap((slot) => slot.availableHeroIds || []),
-  ];
-  const allIds = Array.from(new Set(requestedIds.length > 0 ? requestedIds : Array.from({ length: 50 }, (_, i) => i + 1)))
-    .map(Number)
-    .filter((id) => Number.isInteger(id) && id >= 1 && id <= 50);
+  const allIds = Array.from({ length: 50 }, (_, i) => i + 1); // luôn toàn bộ, bỏ requestedIds client
   for (let i = allIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [allIds[i], allIds[j]] = [allIds[j], allIds[i]];
