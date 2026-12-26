@@ -232,8 +232,37 @@ export async function eventAction(db, user, input, now = Date.now()) {
       const receipt = clean(input.eventId, 80);
       if (!receipt) fail("Thiếu mã giao dịch sự kiện.");
       if (!state.receipts[receipt]) {
-        gained = pointsFor(resource, amount);
-        if (now >= vuongPeriod(now).closeAt) gained = 0; // sau 22:00 không tính kỳ/không chuyển kỳ sau
+        // CHỐNG GIAN LẬN: điểm chỉ sinh khi server tự trừ tài nguyên thật
+        // trong cùng transaction. amount client gửi chỉ là số muốn tiêu,
+        // kiểm chứng với số dư server; không đủ thì không điểm, không trừ.
+        if (now >= vuongPeriod(now).closeAt) gained = 0;
+        else {
+          const spendMember = await tx.get("guild_members", uid).catch(() => null)
+            || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, tokens: 0 };
+          if (!spendMember.walletBase?.seeded) {
+            const prefs = user.prefs || {};
+            spendMember.walletBase = { seeded: true,
+              silver: Math.max(0, Math.min(5000000, Math.floor(Number(prefs.silver) || 0)) - (spendMember.silver || 0)),
+              gold: Math.max(0, Math.min(200000, Math.floor(Number(prefs.gold) || 0)) - (spendMember.gold || 0)) };
+          }
+          const field = { silver: "silver", diamond: "gold", ticket: "tickets", token: "tokens" }[resource];
+          const want = Math.floor(amount);
+          if (!field || !Number.isFinite(want) || want <= 0)
+            fail("Tài nguyên này chưa có kho server để trừ, không tính điểm Phong Vương.");
+          if (spendMember.ticketsBase === undefined) {
+            const prefs = user.prefs || {};
+            spendMember.ticketsBase = Math.max(0, Math.min(100000, Math.floor(Number(prefs.heroTickets) || 0)) - (spendMember.tickets || 0));
+            spendMember.tokensBase = Math.max(0, Math.min(100000, Math.floor(Number(prefs.tokens) || 0)) - (spendMember.tokens || 0));
+          }
+          const balance = field === "silver" ? (spendMember.walletBase.silver + (spendMember.silver || 0))
+            : field === "gold" ? (spendMember.walletBase.gold + (spendMember.gold || 0))
+            : field === "tickets" ? (spendMember.ticketsBase + (spendMember.tickets || 0))
+            : (spendMember.tokensBase + (spendMember.tokens || 0));
+          if (balance < want) fail("Tài nguyên server không đủ để tính điểm Phong Vương.");
+          spendMember[field] = (spendMember[field] || 0) - want;
+          await tx.put("guild_members", uid, spendMember);
+          gained = pointsFor(resource, want);
+        }
         if (gained > 0) {
           state.receipts[receipt] = now;
           const vp = vuongPeriod(now);
