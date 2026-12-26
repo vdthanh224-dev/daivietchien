@@ -4656,8 +4656,8 @@ function tryKhienMayDefense(state, targetSeat, sourceDescription) {
       rank: judgeCard.rank
     },
     description: isRed
-      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ ${sourceDescription}!`
-      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ ${sourceDescription}!`
+      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
   });
   return isRed;
 }
@@ -10506,8 +10506,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: armor.name || "Khiên Mây Bện",
           judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
           description: isRed
-            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ hóa giải đòn Trảm!`
-            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ hóa giải đòn Trảm!`
+            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
         });
         if (isRed) {
           const caster = state.players.find(x => x.seat === (state.activeCard ? state.activeCard.casterSeat : 0));
@@ -10695,8 +10695,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         cardName: armor.name || "Khiên Mây Bện",
         judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
         description: isRed
-          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ né đòn diện rộng!`
-          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${cardColor(judgeCard.suit)} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ né đòn diện rộng!`
+          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
       });
       if (isRed) {
         recordSeatMatchStat(state, respondentSeat, "dodgesPlayed");
