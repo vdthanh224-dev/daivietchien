@@ -140,10 +140,10 @@ export function createDeck80() {
   // ==========================================
   // 6. HỦ RƯỢU — 4 LÁ
   // ==========================================
-  list.push(createCard("D80_HR_C7", "Hủ Rượu", "Club", 5, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D80_HR_D7", "Hủ Rượu", "Diamond", 5, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D80_HR_SQ", "Hủ Rượu", "Spade", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D80_HR_HJ", "Hủ Rượu", "Heart", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D80_HR_C7", "Miếng Trầu", "Club", 5, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D80_HR_D7", "Miếng Trầu", "Diamond", 5, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D80_HR_SQ", "Miếng Trầu", "Spade", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D80_HR_HJ", "Miếng Trầu", "Heart", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
 
   // ==========================================
   // 7. XÍCH TÂM TỎA — 2 LÁ (Toàn bộ Đen)
@@ -282,13 +282,13 @@ export function createDeck150() {
   // ==========================================
   // 6. HỦ RƯỢU — 7 LÁ (7 lá)
   // ==========================================
-  list.push(createCard("D150_HR_CJ", "Hủ Rượu", "Club", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_DJ", "Hủ Rượu", "Diamond", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_SQ", "Hủ Rượu", "Spade", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_CQ", "Hủ Rượu", "Club", 8, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_DK", "Hủ Rượu", "Diamond", 9, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_SK", "Hủ Rượu", "Spade", 9, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_HA", "Hủ Rượu", "Heart", 0, 0, 5, "Uống trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_CJ", "Miếng Trầu", "Club", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_DJ", "Miếng Trầu", "Diamond", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_SQ", "Miếng Trầu", "Spade", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_CQ", "Miếng Trầu", "Club", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_DK", "Miếng Trầu", "Diamond", 9, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_SK", "Miếng Trầu", "Spade", 9, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_HA", "Miếng Trầu", "Heart", 0, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
 
   // ==========================================
   // 7. XÍCH TÂM TỎA — 4 LÁ (Toàn bộ Bài Đen: 4 lá)

@@ -3,7 +3,7 @@ import { createDeck, CARD_SUBTYPES as S } from "./deck.js";
 export const WEEKLY_MUTATORS = Object.freeze({
   VAN_TIEN: { name: "Vạn Tiễn Tề Phát", desc: "Rút 3 lá mỗi lượt (lượt đầu 2 lá). Tối đa 2 Trảm/lượt từ lượt 2 (lượt đầu 1 Trảm). Bộ bài thêm 3 Mưa Tên Liên Châu." },
   MUA_CAM_NANG: { name: "Mưu Lược Kỳ Môn", desc: "Gấp đôi Dụng Binh, Vườn Không, Thủy Triều Rút, Xích và Mượn Gươm. Giữ nguyên số lá." },
-  HUYET_CHIEN: { name: "Huyết Chiến 3 Phút", desc: "Giảm 1 máu và máu tối đa. Khởi đầu thêm 1 Trảm Hỏa và 1 Hủ Rượu." },
+  HUYET_CHIEN: { name: "Huyết Chiến 3 Phút", desc: "Giảm 1 máu và máu tối đa. Khởi đầu thêm 1 Trảm Hỏa và 1 Miếng Trầu." },
   LIEN_HOAN_NGU_HANH: { name: "Thủy Hỏa Liên Hoàn", desc: "Đầu lượt xích 2 người ngẫu nhiên. Trảm thường hóa Thủy ở ghế lẻ, Hỏa ở ghế chẵn." },
   KHO_BAU_HOANG_THANH: { name: "Kho Báu Trang Bị", desc: "Giảm 1 máu tối đa. Khởi đầu mang sẵn 1 Vũ khí và 1 Giáp hoặc Ngựa." },
 });
