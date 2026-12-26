@@ -6,12 +6,12 @@ const result={winningSeats:[1,3],isWinner:true,finishedAt:1000,statsBySeat:{1:{d
 const m={matchHistory:{"2v2":[{at:1,mode:"2v2",result:"loss",heroId:9}]}};
 ok(recordMatchHistory(m,buildMatchHistoryEntry({matchId:"r1",mode:"2v2",seat:1,state,result,abandoned:true,at:1000})).ok,"record full");
 ok(recordMatchHistory(m,buildMatchHistoryEntry({matchId:"r1",mode:"2v2",seat:1,state,result,at:1000})).duplicate,"duplicate match seat");
-let v=matchHistoryView(m); ok(v.summary["2v2"].matches===2&&v.summary["2v2"].winRate===50,"summary ratio");
+let v=matchHistoryView(m); ok(v.summary["2v2"].matches===1&&v.summary["2v2"].winRate===100,"summary ratio");
 ok(v.history[0].abandoned&&v.history[0].lineup.length===4&&v.history[0].stats.isMvp,"abandoned lineup mvp");
-ok(v.history[1].stats===null&&v.history[1].lineup.length===0,"legacy missing stats null");
+ok(v.history.length===1,"legacy filtered");
 ok(v.summary.dynasty_8.winRate===null,"unplayed rate null");
-for(let i=0;i<55;i++)recordMatchHistory(m,{id:"b"+i,at:2000+i,mode:"boss_coop",result:i<54?"win":"loss",heroId:"HERO_1"});
-v=matchHistoryView(m); ok(v.summary.boss_coop.matches===50&&v.history.filter(r=>r.mode==="boss_coop")[0].id==="b54","cap50 newest");
+for(let i=0;i<55;i++)recordMatchHistory(m,{id:"b:"+i,at:2000+i,mode:"boss_coop",result:i<54?"win":"loss",heroId:"HERO_1"});
+v=matchHistoryView(m); ok(v.summary.boss_coop.matches===50&&v.history.filter(r=>r.mode==="boss_coop")[0].id==="b:54","cap50 newest");
 ok(v.recent10.length===10&&v.recent10[0].at>=v.recent10[9].at,"recent10 order");
 ok(!recordMatchHistory(m,{id:"x",at:1,mode:"hack",result:"win"}).ok,"invalid mode rejected");
 const draw=buildMatchHistoryEntry({matchId:"d",mode:"dynasty_8",seat:1,state,result:{winningSeats:[],isWinner:false,statsBySeat:{}}});
