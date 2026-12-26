@@ -304,7 +304,8 @@ async function startArena(tx, arena, now, random) {
 export const CAMPAIGN_MIN_LEVEL = 8;
 export function requireCampaignAccess(user, player, action) {
   const level = Number(user?.prefs?.level);
-  if (Number.isSafeInteger(level) && level >= CAMPAIGN_MIN_LEVEL) return;
+  const ageMs = Date.now() - Date.parse(user?.$createdAt || "");
+  if (Number.isSafeInteger(level) && level >= CAMPAIGN_MIN_LEVEL && ageMs >= 86400000) return;
   // Existing expeditions may finish or retreat after the gate is introduced.
   if ((player?.battle || player?.queueProvince || player?.travel || player?.assault) &&
       ["campaign_view", "campaign_act", "campaign_retreat"].includes(action)) return;
@@ -787,9 +788,9 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
-        const heroId=Number(input.heroId),health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
+        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>50)fail("Tướng xuất chinh không hợp lệ."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
-        const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:profileHeroLevel(user,heroId),health,kills:0,side:player.side,attributes:campaignAttributes(player)};
+        const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:1,health,kills:0,side:player.side,attributes:campaignAttributes(player)};
         if(defending) {
           if(player.defeat) queueBehindHumans(arena.defenders,entry,!!arena.state);
           else insertDefender(arena.defenders,entry);
