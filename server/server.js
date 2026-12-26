@@ -2894,6 +2894,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         // A. KHỞI TẠO HOẶC THAM GIA PHÒNG CHỌN TƯỚNG
         if (action === "JOIN_DRAFT") {
+          const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+          if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
           if (!getModeRules(payload.modeId || "2v2")) {
@@ -2920,6 +2922,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Phòng đã đủ 4 ghế" }));
           }
           const slot = room.draft.slots.find((entry) => entry.seat === draftSeat);
+          if (slot?.accountId && slot.accountId !== draftAccount.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế chọn tướng không thuộc tài khoản" }));
           if (!slot) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế không thuộc phòng chọn tướng" }));
           }
