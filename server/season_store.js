@@ -41,7 +41,7 @@ function seedClaimed(user, season) {
 function view(state, member) {
   return { ok: true, season: { seasonId: state.seasonId, xp: state.xp,
     level: Math.min(SEASON_MAX_TIER, Math.floor(state.xp / SEASON_XP_PER_TIER)),
-    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics,
+    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: state.prevSeason || null,
     progress: (() => { const d=state.daily||{}, w=state.weekly||{}, r=state.receipts||{};
       const has=k=>!!r[k+":"+(k.startsWith("daily")?d.day:w.week)];
       return { daily:{day:d.day||"",plays:int(d.plays),wins:int(d.wins),
@@ -66,7 +66,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const old = state && typeof state === "object" ? state : null;
       state = { seasonId: season, xp: 0, claimed: seedClaimed(user, season),
         pendingShards: int(old?.pendingShards), cosmetics: Array.isArray(old?.cosmetics) ? old.cosmetics : [], receipts: {},
-        prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: now + 7 * 86400000 } : (old?.prevSeason || null) };
+        prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
@@ -131,7 +131,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const level = Math.min(SEASON_MAX_TIER, Math.floor(int(state.xp) / SEASON_XP_PER_TIER));
       const prev = state.prevSeason;
       const prevLevel = prev && prev.until > now ? Math.min(SEASON_MAX_TIER, Math.floor(int(prev.xp) / SEASON_XP_PER_TIER)) : 0;
-      const fromPrev = tier > level && tier <= prevLevel;
+      const fromPrev = !!input.prevSeason && tier <= prevLevel;
       if (!Number.isInteger(tier) || tier < 1 || (tier > level && !fromPrev)) throw new Error("Chưa đạt mốc Chiếu Chỉ này.");
       if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) return { ...view(state, member), duplicate: true, granted: {} };
       const r = tierReward(tier);
