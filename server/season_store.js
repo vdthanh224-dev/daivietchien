@@ -70,7 +70,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         // Nhiệm vụ ngày/tuần + Loạn Đấu từ chính sự kiện chốt trận server,
         // biên lai theo ngày/tuần/mốc chống cộng đôi, giữ nhịp mốc cũ.
         const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
-        const week = day.slice(0, 4) + "-W" + Math.ceil((now / 86400000) / 7);
+        const vn = new Date(now + 7 * 3600000);
+        const monday = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() - ((vn.getUTCDay() + 6) % 7)));
+        const week = monday.toISOString().slice(0, 10); // khóa tuần thứ Hai giờ Việt Nam
         state.daily = state.daily?.day === day ? state.daily : { day, plays: 0, wins: 0 };
         state.weekly = state.weekly?.week === week ? state.weekly : { week, plays: 0, wins: 0, brawlWins: 0 };
         state.daily.plays++; state.weekly.plays++;
@@ -93,6 +95,24 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         await tx.put("guilds", stateId, state);
       }
       return view(state, member);
+    }
+    if (input.action === "season_brawl_claim") {
+      const wins = int(input.wins);
+      if (![1,3,5].includes(wins)) throw new Error("Mốc Loạn Đấu không hợp lệ.");
+      if (int(state.weekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
+      const key = "brawl-item" + wins + ":" + state.weekly.week;
+      if (state.receipts[key]) return { ...view(state, member), duplicate: true, granted: {} };
+      state.receipts[key] = 1; const granted = {};
+      if (wins === 1) { member.silver = int(member.silver) + 500; granted.silver = 500;
+        member.materials = member.materials || {}; member.materials.dong_do = int(member.materials.dong_do) + 5; granted.materials = { dong_do: 5 }; }
+      if (wins === 3) { member.tickets = int(member.tickets) + 1; granted.tickets = 1;
+        member.materials = member.materials || {};
+        member.materials.go_lim = int(member.materials.go_lim) + 3; member.materials.tram_huong = int(member.materials.tram_huong) + 3;
+        granted.materials = { go_lim: 3, tram_huong: 3 }; }
+      if (wins === 5) { member.materials = member.materials || {}; member.materials.ngoc_ty = int(member.materials.ngoc_ty) + 1;
+        state.pendingShards = int(state.pendingShards) + 5; granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
+      await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state);
+      return { ...view(state, member), duplicate: false, granted };
     }
     if (input.action === "season_claim") {
       const tier = Number(input.tier);
