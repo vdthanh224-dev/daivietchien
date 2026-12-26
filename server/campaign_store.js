@@ -73,11 +73,11 @@ export function rollSoldierKind(level, random = Math.random, side = "", share = 
   return random() < eliteChance ? "elite" : "soldier";
 }
 export const soldierKindName = kind => kind === "dai" ? "Đại Tướng" : kind === "pho" ? "Phó Tướng" : kind === "elite" ? "Lính tinh anh" : "Lính";
-const makeSoldier = (number, level, random, side = "", name = "") => {
-  const kind = isStation(name) ? "soldier" : rollSoldierKind(level, random, side);
+const makeSoldier = (number, level, random, side = "", name = "", share = 1/3) => {
+  const kind = isStation(name) ? "soldier" : rollSoldierKind(level, random, side, share);
   return { number, kind, elite: kind === "elite" };
 };
-const freshGarrison = (now, random, level = 1, side = "", name = "") => ({ soldiers: Array.from({ length: garrisonCap(level, name, side) }, (_, i) => makeSoldier(i + 1, level, random, side, name)), nextNumber: garrisonCap(level, name, side) + 1, lastRegenAt: now, engaged: {} });
+const freshGarrison = (now, random, level = 1, side = "", name = "", share = 1/3) => ({ soldiers: Array.from({ length: garrisonCap(level, name, side) }, (_, i) => makeSoldier(i + 1, level, random, side, name, share)), nextNumber: garrisonCap(level, name, side) + 1, lastRegenAt: now, engaged: {} });
 export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,foodKg:Number.isSafeInteger(saved?.foodKg)?saved.foodKg:0,timber:Number.isSafeInteger(saved?.timber)?saved.timber:0,attributes:baseAttributes(saved),attrShards:attrShards(saved),attrSkills:attrSkills(saved),attrShardDay:saved?.attrShardDay||null,attrFocus:saved?.attrFocus||null,attrCurveV2:saved?.attrCurveV2||null,attrReceipts:saved?.attrReceipts||{},renownTotal:saved?.renownTotal||0};
 export function accrueEstateRice(estate, now, politics = 75) {
   let changed = false, produced = 0;
@@ -167,13 +167,13 @@ export function canOccupy(world, side, target) {
     geography.neighbors[target].some(name => world.owners[name] === side || geography.neighbors[name].some(next => world.owners[next] === side));
 }
 
-export function refreshGarrison(garrison, now, random = Math.random, level = 1, side = "", name = "") {
+export function refreshGarrison(garrison, now, random = Math.random, level = 1, side = "", name = "", share = 1/3) {
   const cap = garrisonCap(level, name, side);
   if (garrison.soldiers.length >= cap) return false;
   const interval = regenMs(side, name);
   const count = Math.min(cap - garrison.soldiers.length, Math.floor(Math.max(0, now - garrison.lastRegenAt) / interval));
   if (!count) return false;
-  for (let i = 0; i < count; i++) garrison.soldiers.push(makeSoldier(garrison.nextNumber++, level, random, side, name));
+  for (let i = 0; i < count; i++) garrison.soldiers.push(makeSoldier(garrison.nextNumber++, level, random, side, name, share));
   garrison.lastRegenAt = garrison.soldiers.length === cap ? now : garrison.lastRegenAt + count * interval;
   return true;
 }
@@ -351,9 +351,9 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     for (const name of Object.keys(geography.centers)) {
       let g = world.garrisons[name];
       const level = provinceLevelOf(world,name).level;
-      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name);changed=true;}
+      if (!g) {g = world.garrisons[name] = freshGarrison(now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.keys(world.owners).length));changed=true;}
       if (g.soldiers.length > garrisonCap(level,name,world.owners[name])) {g.soldiers=g.soldiers.slice(0,garrisonCap(level,name,world.owners[name]));changed=true;}
-      if (refreshGarrison(g,now,random,level,world.owners[name],name)) changed=true;
+      if (refreshGarrison(g,now,random,level,world.owners[name],name,Object.values(world.owners).filter(o=>o===world.owners[name]).length/Math.max(1,Object.keys(world.owners).length))) changed=true;
     }
     for (const [movingUid,trip] of Object.entries(world.moves)) {
       if (trip.arriveAt > now) continue;
