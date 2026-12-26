@@ -3110,6 +3110,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         // C. KHỞI TẠO HOẶC THAM GIA / KẾT NỐI LẠI PHÒNG ĐẤU
         if (action === "JOIN_ROOM" || action === "INIT_GAME" || action === "RECONNECT_GAME") {
+          const joinAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+          if (!joinAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để vào trận" }));
+          const joinSlot = room?.draft?.slots?.find((x) => x.seat === boundSeat);
+          const joinPlayer = room?.state?.players?.find((x) => x.seat === boundSeat);
+          const joinOwner = String(joinSlot?.accountId || joinPlayer?.userId || "");
+          if (!room || !joinOwner || (joinOwner !== String(joinAccount.$id) && !joinOwner.startsWith(String(joinAccount.$id) + "_"))) return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế không thuộc tài khoản" }));
           const requestedMode = getModeRules(modeId || "2v2");
           const hasFullPlayers = Array.isArray(players) && !!requestedMode
             && players.length >= requestedMode.minPlayers && players.length <= requestedMode.maxPlayers;
@@ -3475,7 +3481,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (requestSeat === 0) {
           return new Response(JSON.stringify({ success: false, error: "Ghế không hợp lệ" }), { status: 400 });
         }
-        room = await ensureLocalRoom(roomId, Array.isArray(players) ? players : null, false, modeId || "2v2");
+        room = room?.state ? room : null;
         if (!room) {
           return new Response(JSON.stringify({ success: false, error: "Cần đủ thông tin 4 người chơi" }), { status: 400 });
         }
