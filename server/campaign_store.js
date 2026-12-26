@@ -324,8 +324,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const scores=factionScores(world);
       const standings=Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
       world.lastSeason={index:world.seasonIndex,scores,standings,settledAt:now,closedAt:now};
-      world.seasonIndex=seasonNow; 
-    }
+      world.seasonIndex+=1; } }
     const reportSince=player.lastSeenAt||0;
     const report=reportSince&&now-reportSince>5*60*1000?world.events.filter(e=>e.at>reportSince).slice(-20):[];
     const seenStale=now-reportSince>60000;player.lastSeenAt=now;
