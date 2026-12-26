@@ -35,6 +35,7 @@ import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
 import { masteryAction } from "./mastery_store.js";
+import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
 import { noteActivePlayer, activePlayers7d, noteVerifiedRank, rankOf, skillBand, roomsCompatible, balanceTeams4, logMatchDecision } from "./matchmaking_skill.js";
@@ -2452,8 +2453,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
 
         if (SOCIAL_ACTIONS.has(action)) {
-          const socialId = socialUserId(userId || payload.fromUserId);
-          if (!socialId) return sendSocialError(socket, "Chưa đăng nhập tài khoản");
+          // JWT bắt buộc: userId lấy từ JWT, không tin client tự khai (chống mạo danh).
+          const socialAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+          if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
+          const socialId = socialAccount.$id;
+          if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
+            socialFriends.set(socialId, new Set(saved.friends));
+            for (const r of saved.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
           const name = socialUserName(userName || payload.fromUserName);
           if (action === "SOCIAL_REGISTER") {
             const level = Math.max(1, Number(payload.level) || 1);
@@ -2586,6 +2592,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
                 socialRequests.set(newRequest.requestId, newRequest);
               }
             }
+            await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
+              incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
+            if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId);
+              socialFriends.set(targetId, new Set(sv.friends)); }
+            await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)],
+              incoming: [...socialRequests.values()].filter(r => r.toUserId === targetId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(targetId);
             return;
           }
@@ -2597,6 +2609,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               socialFriendSet(socialId).add(request.fromUserId);
               socialFriendSet(request.fromUserId).add(socialId);
             }
+            await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
+              incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
+            if (!socialFriends.has(request.fromUserId)) { const sv = await loadFriends(guildDb, request.fromUserId);
+              socialFriends.set(request.fromUserId, new Set(sv.friends)); }
+            await saveFriends(guildDb, request.fromUserId, { friends: [...socialFriendSet(request.fromUserId)],
+              incoming: [...socialRequests.values()].filter(r => r.toUserId === request.fromUserId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(request.fromUserId);
             return;
           }
