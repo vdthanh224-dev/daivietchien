@@ -3,12 +3,12 @@ import {initGame,tickGameState} from "./functions/game-engine/src/gameEngine.js"
 import {GUILD_ECONOMY,guildAction,guildBossAttemptInfo,guildBossSettle} from "./guild_store.js";
 assert.deepEqual(GUILD_ECONOMY.bossTiers.map(t=>t.hp),[126,273,546,1092,2184]);
 assert(6*3*7>=126 && 5*3*7<126);
-const st=initGame("guild-solo",[1,2].map(seat=>({seat,userId:seat===1?"human":"bot"+seat,heroId:"HERO_"+seat,isAI:seat!==1})),"guild_boss_solo",{bossId:"TO_DINH"});
+const st=initGame("guild-solo",[1,2].map(seat=>({seat,userId:seat===1?"human":"bot"+seat,heroId:"HERO_"+seat,isAI:seat!==1})),"guild_boss_solo",{bossId:"HO_YEU"});
 assert.equal(st.modeId,"guild_boss_solo"); assert.equal(st.players[1].isAI,true); assert.match(st.players[1].heroId,/BOSS_/);
 let now=Date.now(); st.players[0].isAiTakeover=true;
 for(let i=0;i<8000&&st.status!=="FINISHED";i++){now+=3000;st.timerStartAt=now-2600;Date.now=()=>now;tickGameState(st,[])}
 assert.equal(st.status,"FINISHED");
-const rows={guild_members:{u1:{name:"A",guild:"g_ABC",contrib:{},daily:null,weekly:null,receipts:{}},u2:{name:"B",guild:"g_ABC",contrib:{},daily:null,weekly:null,receipts:{}}},guilds:{g_ABC:{name:"G",tag:"ABC",leader:"u1",deputies:[],level:1,fund:500,members:["u1","u2"],boss:{instanceId:"b1",tier:1,hp:126,maxHp:126,state:"alive",damageBy:{},attempts:{a1:{uid:"u1",settled:false,damage:0},a2:{uid:"u2",settled:false,damage:0}}},log:[],migratedV2:true}}};
+const rows={guild_members:{u1:{name:"A",guild:"g_ABC",contrib:{},daily:null,weekly:null,receipts:{}},u2:{name:"B",guild:"g_ABC",contrib:{},daily:null,weekly:null,receipts:{}}},guilds:{g_ABC:{name:"G",tag:"ABC",leader:"u1",deputies:[],level:1,fund:500,members:["u1","u2"],boss:{instanceId:"b1",tier:1,hp:126,maxHp:126,state:"alive",damageBy:{},attempts:{a1:{uid:"u1",settled:false,damage:0,startedAt:Date.now()},a2:{uid:"u2",settled:false,damage:0,startedAt:Date.now()}}},log:[],migratedV2:true}}};
 const db={get:async(c,id)=>rows[c][id]||null,put:async(c,id,v)=>{rows[c][id]=v},transaction:async fn=>fn(db)};
 assert.equal((await guildBossAttemptInfo(db,{uid:"u1",attemptId:"a1"})).tier,1);
 const r1=await guildBossSettle(db,{uid:"u1",attemptId:"a1",damage:6,matchId:"m1"});

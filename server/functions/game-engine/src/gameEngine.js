@@ -2,7 +2,7 @@ import { createDeck, createDeck150, createFullDeck104, isSlash, isDodge, isPeach
 import { getHeroById, heroHasSkill, normalizeHeroId, isTwelveWarlords } from './heroes.js';
 import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
-import { BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash } from "./bossRegistry.js";
+import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash } from "./bossRegistry.js";
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
@@ -484,7 +484,7 @@ export function hydrateGameState(rawState, roomId = "") {
   state.modeId = modeRules.id;
   state.mutatorId = modeRules.id === "brawl_weekly" && Object.hasOwn(WEEKLY_MUTATORS, state.mutatorId) ? state.mutatorId : "";
 
-  state.bossId = ["boss_coop","guild_boss_solo"].includes(modeRules.id) ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
+  state.bossId = modeRules.id==="guild_boss_solo" ? (Object.hasOwn(GUILD_BOSSES,state.bossId) ? state.bossId : "HO_YEU") : modeRules.id==="boss_coop" ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
   const seenSeats = new Set();
   state.players = state.players.map((rawPlayer, index) => {
     if (!rawPlayer || typeof rawPlayer !== "object") return null;
@@ -518,7 +518,7 @@ export function hydrateGameState(rawState, roomId = "") {
       // The hero ID is authoritative. Older snapshots may retain the name of
       // a previously selected hero, which can make the client render the
       // wrong skill buttons (for example Trao Bào on Ỷ Lan).
-      generalName: state.bossId && seat === bossSeatOf(state) ? BOSSES[state.bossId].name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
+      generalName: state.bossId && seat === bossSeatOf(state) ? (BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
       elite: modeRules.id === "campaign_1v1" && seat === 2 && rawPlayer.elite === true,
@@ -863,7 +863,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     throw new Error(`Chế độ ${modeRules.id} cần từ ${modeRules.minPlayers} đến ${modeRules.maxPlayers} người chơi`);
   }
 
-  const bossId = ["boss_coop","guild_boss_solo"].includes(modeId) ? (Object.hasOwn(BOSSES, options.bossId) ? options.bossId : activeBoss(options.nowMs)) : "";
+  const bossId = modeId==="guild_boss_solo" ? (Object.hasOwn(GUILD_BOSSES, options.bossId) ? options.bossId : "HO_YEU") : modeId==="boss_coop" ? (Object.hasOwn(BOSSES, options.bossId) ? options.bossId : activeBoss(options.nowMs)) : "";
   const mutatorId = modeId === "brawl_weekly"
     ? (Object.hasOwn(WEEKLY_MUTATORS, options.mutatorId) ? options.mutatorId : getActiveWeeklyMutator(options.nowMs))
     : "";
@@ -1102,7 +1102,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   if (bossId) {
     for (const p of players) {
       if (p.seat === (modeId==="guild_boss_solo"?2:4)) {
-        const boss = BOSSES[bossId];
+        const boss = BOSSES[bossId]||GUILD_BOSSES[bossId];
         Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp });
       } else {
         const input = normalizedInputs.find(slot => slot.seat === p.seat);

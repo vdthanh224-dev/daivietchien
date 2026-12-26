@@ -26,7 +26,7 @@ import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
-import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
+import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
@@ -2016,10 +2016,10 @@ function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
   let slots = makeDraftSlots(rawSlots, boundSeat, payload);
-  const bossId = ["boss_coop","guild_boss_solo"].includes(modeId) ? activeBoss() : "";
+  const bossId = modeId==="guild_boss_solo" ? ["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,(payload.guildBossTier||1)-1))] : modeId==="boss_coop" ? activeBoss() : "";
   if(bossId) {
     for(const slot of slots) slot.isDragon=slot.seat!==4;
-    Object.assign(slots[3],{bossId,isAI:true,isLocked:true,heroId:101,heroName:BOSSES[bossId].name,userId:"bot_boss",userName:"Chủ tướng địch",candidateHeroIds:[]});
+    Object.assign(slots[3],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Chủ tướng địch",candidateHeroIds:[]});
     applyDraftSlotHeroStats(slots[3],101);
   }
   const is2v2 = !modeId.startsWith("dynasty_");
@@ -2094,8 +2094,9 @@ function finishDraftAndStartBattle(roomId, room) {
     isAI: slot.isAI,
     role: slot.role || "",
   }));
+  if(draft.modeId==="guild_boss_solo") draft.bossId=["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,(draft.guildBossTier||1)-1))];
   const state = initGame(roomId, battlePlayers, draft.modeId || "2v2", {bossId:draft.bossId,bossPointsByUser:Object.fromEntries(draft.slots.map(s=>[s.userId,s.bossPoints||0]))});
-  if(state.bossId) Object.assign(draft.slots.find(s=>s.seat===(draft.modeId==="guild_boss_solo"?2:4)),{heroName:BOSSES[state.bossId].name, maxHp:BOSSES[state.bossId].hp, hp:BOSSES[state.bossId].hp, startingHp:BOSSES[state.bossId].hp});
+  if(state.bossId) Object.assign(draft.slots.find(s=>s.seat===(draft.modeId==="guild_boss_solo"?2:4)),{heroName:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).name, maxHp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp, hp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp, startingHp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp});
 
   draft.isCompleted = true;
   room.state = state;

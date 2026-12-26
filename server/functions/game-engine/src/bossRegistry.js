@@ -3,6 +3,12 @@ import { isSlash, CARD_SUBTYPES as S } from "./deck.js";
 export const BOSSES = {
   TO_DINH: { name: "Tô Định", hp: 16 }, O_MA_NHI: { name: "Ô Mã Nhi", hp: 18 }, THOAT_HOAN: { name: "Thoát Hoan", hp: 20 }
 };
+export const GUILD_BOSSES = {
+  HO_YEU:{name:"Hổ Yêu",hp:12,tier:1,rage:4}, GIAO_LONG:{name:"Giao Long",hp:14,tier:2,rage:5},
+  KY_LAN:{name:"Kỳ Lân",hp:16,tier:3,rage:6}, PHUNG_HOANG:{name:"Phụng Hoàng",hp:18,tier:4,rage:7},
+  LONG_VUONG:{name:"Long Vương",hp:20,tier:5,rage:8}
+};
+export const ALL_BOSSES = {...BOSSES,...GUILD_BOSSES};
 export const RELICS = { drum:0, book:0, herb:100, arrow:200, armor:300, seal:400 };
 export function activeBoss(now = Date.now()) {
   const weeks = Math.floor((now - Date.UTC(2026,11,6,17)) / 604800000);
