@@ -14,6 +14,7 @@ const MODE_RULES = Object.freeze({
     isAllyForSeat: (seat) => Number(seat) === 1 || Number(seat) === 4,
     teamLabel: (teamId) => teamId === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)"
   }),
+  "guild_boss_solo": Object.freeze({ id:"guild_boss_solo", minPlayers:4, maxPlayers:4, deckSize:80, victory:"LAST_TEAM_STANDING", teamForSeat:seat => seat === 4 ? "boss" : "defenders", isAllyForSeat:seat => seat !== 4, teamLabel:id => id === "boss" ? "Boss Quân Đoàn" : "Quân Hộ Quốc" }),
   "boss_coop": Object.freeze({ id:"boss_coop", minPlayers:4, maxPlayers:4, deckSize:80, victory:"LAST_TEAM_STANDING", teamForSeat:seat => seat === 4 ? "boss" : "defenders", isAllyForSeat:seat => seat !== 4, teamLabel:id => id === "boss" ? "Chủ tướng địch" : "Quân Hộ Quốc" }),
   "brawl_weekly": Object.freeze({
     id: "brawl_weekly", minPlayers: 4, maxPlayers: 4, deckSize: 80,

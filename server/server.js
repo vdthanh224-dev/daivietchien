@@ -24,7 +24,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
-import { appwriteGuildDb, guildAction, guildBossSettle } from "./guild_store.js";
+import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
@@ -256,7 +256,7 @@ async function settleGuildMatch(room,seat) {
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
-    damage:player.damageDealt||0,matchId:room.id}).catch(()=>{});
+    damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:room.id}).catch(()=>{});
   if (result.lootEligible && room.draft.modeId!=="boss_coop")
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:room.id+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
@@ -1696,7 +1696,7 @@ function resolveDraftSeat(room, requestedSeat, payload, socket) {
   const userName = normalize(payload.userName);
 
   const isAvailable = (slot) => {
-    if (room.draft.modeId === "boss_coop" && slot?.seat === 4) return false;
+    if (["boss_coop","guild_boss_solo"].includes(room.draft.modeId) && slot?.seat === 4) return false;
     if (!slot) return false;
     const slotUid = normalize(slot.userId);
     const slotName = normalize(slot.userName);
@@ -1981,7 +1981,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
   const slots = makeDraftSlots(rawSlots, boundSeat, payload);
-  const bossId = modeId === "boss_coop" ? activeBoss() : "";
+  const bossId = ["boss_coop","guild_boss_solo"].includes(modeId) ? activeBoss() : "";
   if(bossId) {
     for(const slot of slots) slot.isDragon=slot.seat!==4;
     Object.assign(slots[3],{bossId,isAI:true,isLocked:true,heroId:101,heroName:BOSSES[bossId].name,userId:"bot_boss",userName:"Chủ tướng địch",candidateHeroIds:[]});
@@ -2046,7 +2046,7 @@ function finishDraftAndStartBattle(roomId, room) {
     seat: slot.seat,
     userId: slot.userId,
     userName: slot.userName || "",
-    heroId: draft.modeId === "boss_coop" && slot.seat === 4 ? "BOSS_" + draft.bossId : `HERO_${slot.heroId}`,
+    heroId: ["boss_coop","guild_boss_solo"].includes(draft.modeId) && slot.seat === 4 ? "BOSS_" + draft.bossId : `HERO_${slot.heroId}`,
     heroLevel: normalizeHeroLevel(slot.heroLevel),
     ...masteryDisplay(slot),
     pveRelics:slot.pveRelics,
@@ -2821,7 +2821,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               }
             }
           }
-          if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
+          if (room.draft.modeId==="guild_boss_solo") {
+              const info=guildDb&&slot.accountId?await guildBossAttemptInfo(guildDb,{uid:slot.accountId,attemptId:String(payload.guildBossAttemptId||"")}).catch(()=>null):null;
+              if(!info) return socket.send(JSON.stringify({type:"ERROR",error:"Lượt boss Quân Đoàn không hợp lệ hoặc đã dùng"}));
+              room.draft.guildBossAttemptId=String(payload.guildBossAttemptId); room.draft.guildBossTier=info.tier;
+            }
+            if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
           if (payload.userName) slot.userName = String(payload.userName);
           const wasAdmin = slot.isAdmin === true;

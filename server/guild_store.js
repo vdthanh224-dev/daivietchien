@@ -20,11 +20,11 @@ export const GUILD_ECONOMY = {
   taskContrib: 15, taskFund: 10, taskMaxClaimPerDay: 4,
   weeklyTaskTarget: 20, weeklyTaskReward: 100,
   bossTiers: [
-    { tier: 1, unlockLevel: 1, hp: 120, cost: 500, rewardFund: 800, contribPerDamage: 3, contribCap: 30 },
-    { tier: 2, unlockLevel: 2, hp: 260, cost: 1100, rewardFund: 1750, contribPerDamage: 4, contribCap: 40 },
-    { tier: 3, unlockLevel: 3, hp: 520, cost: 2200, rewardFund: 3500, contribPerDamage: 5, contribCap: 50 },
-    { tier: 4, unlockLevel: 5, hp: 1040, cost: 4400, rewardFund: 7000, contribPerDamage: 6, contribCap: 60 },
-    { tier: 5, unlockLevel: 7, hp: 2080, cost: 8800, rewardFund: 14000, contribPerDamage: 7, contribCap: 70 },
+    { tier: 1, unlockLevel: 1, hp: 108, cost: 500, rewardFund: 800, contribPerDamage: 3, contribCap: 30 },
+    { tier: 2, unlockLevel: 2, hp: 234, cost: 1100, rewardFund: 1750, contribPerDamage: 4, contribCap: 40 },
+    { tier: 3, unlockLevel: 3, hp: 468, cost: 2200, rewardFund: 3500, contribPerDamage: 5, contribCap: 50 },
+    { tier: 4, unlockLevel: 5, hp: 936, cost: 4400, rewardFund: 7000, contribPerDamage: 6, contribCap: 60 },
+    { tier: 5, unlockLevel: 7, hp: 1872, cost: 8800, rewardFund: 14000, contribPerDamage: 7, contribCap: 70 },
   ],
   bossFreeTurns: 3,
   bossBuyPrices: [{ silver: 500 }, { gold: 15 }, { gold: 30 }],
@@ -470,6 +470,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
     bossPoints: nonNeg(m.bossPoints), wallet: walletView(m) };
 }
 
+export async function guildBossAttemptInfo(db,{uid,attemptId}){const raw=await db.get("guild_members",uid);if(!raw?.guild)return null;const g=await db.get("guilds",raw.guild);const at=g?.boss?.attempts?.[attemptId];return at&&at.uid===uid&&!at.settled?{tier:g.boss.tier,bossInstanceId:g.boss.instanceId}:null}
 // Binh Bộ gọi nội bộ khi trận solo boss kết thúc. Sát thương từ engine server.
 export async function guildBossSettle(db, { uid, attemptId, damage, matchId }, now = Date.now()) {
   if (!uid || !attemptId) fail("Thiếu mã lượt boss.");

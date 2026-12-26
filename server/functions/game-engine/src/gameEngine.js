@@ -392,7 +392,7 @@ function getModeRulesForState(state) {
 }
 
 function resolvePlayerTeamId(modeRules, player, seat) {
-  if (modeRules.id === "boss_coop") return modeRules.teamForSeat(seat);
+  if (["boss_coop","guild_boss_solo"].includes(modeRules.id)) return modeRules.teamForSeat(seat);
   if (typeof player?.teamId === "string" && player.teamId) return player.teamId;
   if (modeRules.victory === "LAST_TEAM_STANDING" && typeof player?.isAlly === "boolean") {
     return player.isAlly ? "dragon" : "phoenix";
@@ -401,7 +401,7 @@ function resolvePlayerTeamId(modeRules, player, seat) {
 }
 
 function resolvePlayerIsAlly(modeRules, player, seat) {
-  if (modeRules.id === "boss_coop") return seat !== 4;
+  if (["boss_coop","guild_boss_solo"].includes(modeRules.id)) return seat !== 4;
   return modeRules.victory === "LAST_TEAM_STANDING" && typeof player?.isAlly === "boolean"
     ? player.isAlly
     : modeRules.isAllyForSeat(seat);
@@ -483,7 +483,7 @@ export function hydrateGameState(rawState, roomId = "") {
   state.modeId = modeRules.id;
   state.mutatorId = modeRules.id === "brawl_weekly" && Object.hasOwn(WEEKLY_MUTATORS, state.mutatorId) ? state.mutatorId : "";
 
-  state.bossId = modeRules.id === "boss_coop" ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
+  state.bossId = ["boss_coop","guild_boss_solo"].includes(modeRules.id) ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
   const seenSeats = new Set();
   state.players = state.players.map((rawPlayer, index) => {
     if (!rawPlayer || typeof rawPlayer !== "object") return null;
@@ -862,7 +862,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     throw new Error(`Chế độ ${modeRules.id} cần từ ${modeRules.minPlayers} đến ${modeRules.maxPlayers} người chơi`);
   }
 
-  const bossId = modeId === "boss_coop" ? (Object.hasOwn(BOSSES, options.bossId) ? options.bossId : activeBoss(options.nowMs)) : "";
+  const bossId = ["boss_coop","guild_boss_solo"].includes(modeId) ? (Object.hasOwn(BOSSES, options.bossId) ? options.bossId : activeBoss(options.nowMs)) : "";
   const mutatorId = modeId === "brawl_weekly"
     ? (Object.hasOwn(WEEKLY_MUTATORS, options.mutatorId) ? options.mutatorId : getActiveWeeklyMutator(options.nowMs))
     : "";
@@ -1112,7 +1112,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   if (mutatorId) prepareBrawlPlayers(initialState);
   for (const player of players) {
     if (carriedSeats.has(player.seat)) continue;
-    const count = (modeRules.id !== "boss_coop" && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
+    const count = (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
   initialState.deckCount = deck.length;
@@ -14669,7 +14669,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       handCount: p.hand ? p.hand.length : 0,
       // Đồng minh cùng đội công khai (2v2/brawl/boss/4v4) thấy bài nhau để phối hợp;
       // địch vẫn ẩn. Vương Triều vai bí mật nên không mở (lộ bài = lộ vai).
-      hand: (viewerSeat > 0 && (viewerSeat === p.seat || (["2v2","brawl_weekly","boss_coop","4v4"].includes(String(state.modeId || "2v2")) && areTeammatesInState(state, viewerSeat, p.seat))))
+      hand: (viewerSeat > 0 && (viewerSeat === p.seat || (["2v2","brawl_weekly","boss_coop","guild_boss_solo","4v4"].includes(String(state.modeId || "2v2")) && areTeammatesInState(state, viewerSeat, p.seat))))
         ? (p.hand || []).map(c => ({
             id: c.id,
             name: getCardName(c),
