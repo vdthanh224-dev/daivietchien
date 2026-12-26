@@ -32,7 +32,12 @@ export async function meritAction(db, user, input, now = Date.now()) {
       const key = `merit:${cycle - 1}`;
       if (m.receipts[key]) return { ok: true, duplicate: true, merit: m.merit };
       const prev = m.meritPrev || { points: 0 };
-      const r = meritReward(prev.rank || 0, prev.points); // hạng bảng server, bỏ input.rank
+      const boardPrev = await tx.get("guilds", "merit_board_" + (cycle - 1)).catch(() => null);
+      let rankPrev = prev.rank || 0;
+      if (boardPrev && boardPrev.entries && boardPrev.entries[user.$id] != null)
+        rankPrev = 1 + Object.values(boardPrev.entries).filter(p => p > boardPrev.entries[user.$id]).length;
+      if (prev.points < 300) rankPrev = 0; // sàn điểm thưởng hạng, farm phụ 20đ không hạng1
+      const r = meritReward(rankPrev, prev.points);
       m.receipts[key] = now; m.silver = (m.silver || 0) + r.silver; m.rice = (m.rice || 0) + r.rice;
       await tx.put("guild_members", user.$id, m);
       return { ok: true, reward: r, walletDelta: { silver: r.silver } };
