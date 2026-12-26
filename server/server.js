@@ -25,6 +25,7 @@ import {
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { appwriteGuildDb, guildAction } from "./guild_store.js";
+import { eventAction } from "./event_store.js";
 import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
@@ -2182,6 +2183,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
