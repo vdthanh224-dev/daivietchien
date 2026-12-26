@@ -1848,10 +1848,9 @@ function generate2v2RoundPools(draft, _round) {
       continue;
     }
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
-    const own = new Set((slot.availableHeroIds || []).map(Number));
-    slot.candidateHeroIds = allIds
-      .filter((id) => !locked.has(id) && (own.size === 0 || own.has(id)))
-      .slice(0, 8);
+    // Bể server sinh từ toàn bộ tướng, không lọc theo availableHeroIds client khai
+    // (khai 1 tướng mạnh không thu hẹp bể được nữa).
+    slot.candidateHeroIds = allIds.filter((id) => !locked.has(id)).slice(0, 8);
   }
 }
 
@@ -1945,18 +1944,15 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
     slot.skinId = "default";
     return;
   }
-  const resolvedLv = normalizeHeroLevel(
+  // Level/skin client khai không tin: chưa có sổ sở hữu server thì người thật Lv1 skin mặc định.
+  const resolvedLv = slot.isAI || slot.isAdmin ? normalizeHeroLevel(
     explicitLevel !== null && explicitLevel !== undefined
       ? explicitLevel
       : (slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? slot.heroLevel ?? 1)
-  );
-  const resolvedSkin = slot.isAI
+  ) : 1;
+  const resolvedSkin = slot.isAI || slot.isAdmin
     ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
-    : normalizeHeroSkinId(
-      explicitSkinId !== null && explicitSkinId !== undefined
-        ? explicitSkinId
-        : (slot.equippedSkins?.[String(hid)] ?? slot.equippedSkins?.[hid] ?? slot.skinId ?? "default")
-    );
+    : "default";
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = HERO_MAX_HP[hid] || 4;
   const rawStartingHp = Number(heroInfo?.startingHp);
