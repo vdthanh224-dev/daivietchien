@@ -887,7 +887,7 @@ function sendSocialError(socket, error) {
 }
 
 function sendChatError(socket, channel, error) {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "CHAT_ERROR", channel, error }));
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "CHAT_ERROR", channel, error, ...(sendChatError.extra || {}) })); sendChatError.extra = null;
 }
 
 function copyLobbyChatHistory() {
@@ -1141,8 +1141,11 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       const cooldownMs = sender.isAdmin ? 1000 : Math.min(90000, Math.max(3000,
         30000 * (1 + (active - 1) * 0.1) / (1 + (level - 1) * 0.15)));
       const last = cs.last.get(acct) || 0;
-      if (acct && now - last < cooldownMs)
-        return sendChatError(socket, channel, `Chat đang hồi, chờ ${Math.ceil((cooldownMs - (now - last)) / 1000)} giây nữa`);
+      if (acct && now - last < cooldownMs) {
+        const remain = Math.ceil((cooldownMs - (now - last)) / 1000);
+        sendChatError.extra = { cooldownSec: remain, retryAfterSec: remain };
+        return sendChatError(socket, channel, `Chat đang hồi, chờ ${remain} giây nữa`);
+      }
       if (acct) cs.last.set(acct, now);
       if (cs.streakUser === acct) cs.streak++; else { cs.streakUser = acct; cs.streak = 1; }
     } else if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
