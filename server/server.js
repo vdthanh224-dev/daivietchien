@@ -1841,7 +1841,7 @@ function generate2v2RoundPools(draft, _round) {
     if (!slot || !activeSeats.includes(slot.seat) || slot.isLocked) continue;
     if (slot.isAdmin) {
       slot.candidateHeroIds = Array.from(new Set(slot.availableHeroIds || []))
-        .map(Number).filter((id) => Number.isInteger(id) && id > 0 && !locked.has(id));
+        .map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= 100 && !locked.has(id));
       continue;
     }
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
