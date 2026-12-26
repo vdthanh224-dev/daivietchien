@@ -2629,7 +2629,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               socialFriendSet(socialId).delete(targetId);
               if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId); socialFriends.set(targetId, new Set(sv.friends)); }
               socialFriendSet(targetId).delete(socialId);
-              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)], incoming: [] });
+              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)] }); // bảo toàn incoming đích
             }
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING"),
@@ -2645,6 +2645,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             if (!socialProfiles.has(targetId)) return sendSocialError(socket, "Không tìm thấy người chơi này");
             if (socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Hai người đã là bạn");
+            { const svB = await loadFriends(guildDb, targetId);
+              if ((svB.blocked || []).includes(socialId)) return sendSocialError(socket, "Không thể gửi lời mời"); }
             const duplicate = Array.from(socialRequests.values()).find((r) => r.status === "PENDING" && r.fromUserId === socialId && r.toUserId === targetId);
             if (!duplicate) {
               const reverse = Array.from(socialRequests.values()).find((r) => r.status === "PENDING" && r.fromUserId === targetId && r.toUserId === socialId);
