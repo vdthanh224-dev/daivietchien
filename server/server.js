@@ -1852,7 +1852,7 @@ function generate2v2RoundPools(draft, _round) {
 }
 
 function getCandidateIdsForSlot(slot) {
-  return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number) : [];
+  const cap = slot?.isAdmin ? 100 : 50; return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= cap) : [];
 }
 
 function draftMessage(roomId, draft, room = null) {
@@ -2189,8 +2189,9 @@ function tickDraftRoom(roomId, room) {
           used.add(draft.slots[idx].hoverHeroId);
         }
       }
-      const pool = (currentSlot.candidateHeroIds && currentSlot.candidateHeroIds.length > 0)
-        ? currentSlot.candidateHeroIds
+      const filteredPool = getCandidateIdsForSlot(currentSlot);
+      const pool = filteredPool.length > 0
+        ? filteredPool
         : Array.from({ length: 50 }, (_, i) => i + 1);
       const candidates = pool.filter((id) => !used.has(id));
       const heroId = candidates.length > 0
@@ -2213,8 +2214,9 @@ function tickDraftRoom(roomId, room) {
       const hoverOk = Number.isInteger(currentSlot.hoverHeroId) && currentSlot.hoverHeroId >= 1 && currentSlot.hoverHeroId <= (currentSlot.isAdmin ? 100 : 50) && (hoverPool.length === 0 || hoverPool.includes(currentSlot.hoverHeroId));
       let heroId = hoverOk && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
       if (!heroId) {
-        const pool = (currentSlot.candidateHeroIds && currentSlot.candidateHeroIds.length > 0)
-          ? currentSlot.candidateHeroIds
+        const filteredPool = getCandidateIdsForSlot(currentSlot);
+        const pool = filteredPool.length > 0
+          ? filteredPool
           : Array.from({ length: 50 }, (_, i) => i + 1);
         const candidates = pool.filter((id) => !used.has(id));
         heroId = candidates.length > 0
