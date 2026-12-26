@@ -40,6 +40,7 @@ export function smoothActive(active) { // EMA + hysteresis ±10%
   else if (Math.abs(active - emaActive) > emaActive * 0.1) emaActive = emaActive * 0.8 + active * 0.2;
   return emaActive;
 }
+export function _resetEmaForTest() { emaActive = null; }
 export function skillBand({ active7d: rawActive = 0, queueHumans = 0, required = 4, waitedSec = 0 } = {}) {
   const active = smoothActive(rawActive); // EMA nối thật vào band
   const c = MATCH_SKILL_CONFIG;
