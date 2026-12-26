@@ -423,12 +423,20 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     world.provinceRefund ||= {};
     for (const [name, saved] of Object.entries(world.provinceLevels)) {
       if ((saved?.level || 1) > 10 && !world.provinceRefund[name]) {
-        let refund = 0; for (let l = 10; l < saved.level; l++) refund += provinceLevelCost(l);
-        refund = Math.min(50000, refund);
-        world.provinceRefund[name] = { amount: refund, at: now, fromLevel: saved.level, to: uid };
+        const ledger = (world.provinceBuildLedger?.[name] || []).filter(e => e.fromLevel >= 10);
+        const paid = ledger.reduce((a, e) => a + e.amount, 0);
+        const pool = Math.min(50000, paid);
+        const shares = {};
+        if (paid > 0) for (const e of ledger) shares[e.uid] = (shares[e.uid] || 0) + Math.floor(pool * e.amount / paid);
+        world.provinceRefund[name] = { pool, paid, at: now, fromLevel: saved.level, shares, claimed: {} };
         saved.level = 10; saved.progress = 0;
-        if (player) { player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund; playerChanged = true; }
         changed = true;
+      }
+      const refund = world.provinceRefund[name];
+      if (refund?.shares?.[uid] && !refund.claimed[uid] && player) {
+        refund.claimed[uid] = now;
+        player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund.shares[uid];
+        playerChanged = true; changed = true;
       }
     }
     const snapAtBefore = world.revivalSnapshot?.at;
@@ -644,10 +652,19 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const fullPart=Math.max(0,Math.min(amount,2000-usedToday));
       const effective=fullPart+(amount-fullPart)*0.25;
       world.provinceBuildDay[target].amount+=amount;
-      const gain=provinceBuildGain(level,effective,player.side);
-      progress+=gain;
-      let leveled=false;
-      while(progress>=1000&&level<10){progress-=1000;level+=1;leveled=true;} if(level>=10)progress=0;
+      const fromLevel=level;
+      let remaining=effective, gain=0, leveled=false;
+      while(remaining>0&&level<10){
+        const needWood=(1000-progress)/1000*provinceLevelCost(level)/factionTraits(player.side).buildFactor;
+        const use=Math.min(remaining,needWood);
+        const segGain=provinceBuildGain(level,use,player.side);
+        gain+=segGain; progress+=segGain; remaining-=use;
+        if(progress>=999.999){level+=1;progress=0;leveled=true;} else break;
+      }
+      if(level>=10)progress=0;
+      world.provinceBuildLedger||={};
+      (world.provinceBuildLedger[target]||=[]).push({uid,amount,effective,fromLevel,toLevel:level,at:now});
+      world.provinceBuildLedger[target]=world.provinceBuildLedger[target].slice(-500);
       world.provinceLevels[target]={level,progress,permille:true};
       if(leveled){
         // Trần lính tăng 2 mỗi cấp: bổ sung ngay 2 lính vào chỗ mới.
