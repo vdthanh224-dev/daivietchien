@@ -37,6 +37,7 @@ import { seasonAction } from "./season_store.js";
 import { masteryAction } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
+import { marketAction } from "./market_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -2017,7 +2018,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
 function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
-  const slots = makeDraftSlots(rawSlots, boundSeat, payload);
+  let slots = makeDraftSlots(rawSlots, boundSeat, payload);
   const bossId = ["boss_coop","guild_boss_solo"].includes(modeId) ? activeBoss() : "";
   if(bossId) {
     for(const slot of slots) slot.isDragon=slot.seat!==4;
@@ -2083,7 +2084,7 @@ function finishDraftAndStartBattle(roomId, room) {
     seat: slot.seat,
     userId: slot.userId,
     userName: slot.userName || "",
-    heroId: ["boss_coop","guild_boss_solo"].includes(draft.modeId) && slot.seat === 4 ? "BOSS_" + draft.bossId : `HERO_${slot.heroId}`,
+    heroId: ["boss_coop","guild_boss_solo"].includes(draft.modeId) && slot.seat === (draft.modeId==="guild_boss_solo"?2:4) ? "BOSS_" + draft.bossId : `HERO_${slot.heroId}`,
     heroLevel: normalizeHeroLevel(slot.heroLevel),
     ...masteryDisplay(slot),
     pveRelics:slot.pveRelics,
@@ -2097,7 +2098,7 @@ function finishDraftAndStartBattle(roomId, room) {
     role: slot.role || "",
   }));
   const state = initGame(roomId, battlePlayers, draft.modeId || "2v2", {bossId:draft.bossId,bossPointsByUser:Object.fromEntries(draft.slots.map(s=>[s.userId,s.bossPoints||0]))});
-  if(state.bossId) Object.assign(draft.slots[3],{heroName:BOSSES[state.bossId].name, maxHp:BOSSES[state.bossId].hp, hp:BOSSES[state.bossId].hp, startingHp:BOSSES[state.bossId].hp});
+  if(state.bossId) Object.assign(draft.slots.find(s=>s.seat===(draft.modeId==="guild_boss_solo"?2:4)),{heroName:BOSSES[state.bossId].name, maxHp:BOSSES[state.bossId].hp, hp:BOSSES[state.bossId].hp, startingHp:BOSSES[state.bossId].hp});
 
   draft.isCompleted = true;
   room.state = state;
@@ -2346,6 +2347,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
+      if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
       if(["checkin_view","checkin_claim","daily_quest_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
