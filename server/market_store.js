@@ -4,12 +4,15 @@ const ITEMS = { rice: { base: 0.4, buyCap: 5000, sellCap: 7000, stock: d => 5000
 function vnDay(now) { return new Date(now + 7 * 3600000).toISOString().slice(0, 10); }
 export function marketQuote(pool, side, q) {
   const base = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
-  return Math.max(1, Math.round(side === "buy" ? base * 1.06 : base * 0.94)); // tối thiểu 1 Bạc, không farm làm tròn
+  return side === "buy" ? Math.max(1, Math.ceil(base * 1.06)) : Math.floor(base * 0.94); // mua ceil tối thiểu 1, bán floor
 }
 export async function marketAction(db, user, input, now = Date.now()) {
   return db.transaction(async tx => {
     let mk = await tx.get("guilds", "market_v1");
-    const dau7 = Math.max(1, Number(input.dau7) || mk?.dau7 || 1);
+    mk = mk || null;
+    if (mk) { mk.active7d = (mk.active7d || []).filter(a => now - a.at < 7 * 86400000 && a.uid !== user.$id);
+      mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
+    const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
       for (const [k, v] of Object.entries(ITEMS)) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
     mk.history = mk.history || []; mk.volume = mk.volume || {};
