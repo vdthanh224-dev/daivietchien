@@ -2353,7 +2353,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const m = await tx.get("guild_members", account.$id) || {};
         if (m.tutorialClaimed && !m.tutorialParts) return { ok:true, duplicate:true, granted:{} };
         const part = input.part | 0;
-        const rewards = {1:{silver:1500},2:{silver:1500,pendingShards:5},3:{silver:2000,tickets:1}};
+        const rewards = {1:{silver:1000},2:{silver:1500},3:{silver:2500}};
         if (!rewards[part]) return { ok:true, duplicate:true, granted:{} };
         m.tutorialParts = m.tutorialParts || {};
         if (m.tutorialParts[part]) return { ok:true, duplicate:true, granted:{} };
