@@ -2503,6 +2503,15 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           await tx.put("guild_members",account.$id,m); }
         return {ok:true,level,exp:m.accountExp,milestones,claimed:m.accountLevelClaimed};
       }));
+      if(String(input.action).startsWith("verify_")) return reply(await guildDb.transaction(async tx=>{
+        const m=await tx.get("guild_members",account.$id)||{}; m.wallet=m.wallet||{};
+        if(input.action==="verify_email_claim"&&account.emailVerification&&!m.emailReward){ m.emailReward=Date.now(); m.wallet.silver=(Number(m.wallet.silver)||0)+500; m.wallet.shardChoice=(Number(m.wallet.shardChoice)||0)+5; await tx.put("guild_members",account.$id,m); return {ok:true,granted:{silver:500,shardChoice:5}}; }
+        if(input.action==="verify_legal_submit"){ const phone=String(input.phone||""); if(!input.fullName||!input.dob||!/^0[35789]\d{8}$/.test(phone)) return {error:"Thiếu họ tên, ngày sinh hoặc SĐT Việt Nam."};
+          const age=(Date.now()-Date.parse(input.dob))/31557600000; if(age<16&&!input.guardian) return {error:"Dưới 16 cần giám hộ đăng ký."};
+          m.legal={fullName:String(input.fullName).slice(0,80),dob:input.dob,phoneHash:phone.slice(-4),age:Math.floor(age),guardian:!!input.guardian,at:Date.now()};
+          await tx.put("guild_members",account.$id,m); return {ok:true,legal:m.legal,limitMinutes:age<18?60:null}; }
+        return {ok:true,emailVerified:!!account.emailVerification,legal:m.legal||null,emailReward:!!m.emailReward};
+      }));
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
