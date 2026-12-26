@@ -48,7 +48,7 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
     lootDrops.push({ itemId: "dong_do", count: !isWinner ? count(1, 2) : count(2, 4) });
     lootDrops.push({ itemId: "sat_lam_son", count: !isWinner ? count(1, 2) : count(2, 4) });
     if (random() < (isWinner ? 0.75 : 0.25)) {
-      const itemId = stats.healingDone > 0 || stats.scrollsPlayed > 0 ? "tram_huong" : "go_lim";
+      const itemId = Math.random() < 0.5 ? "tram_huong" : "go_lim";
       lootDrops.push({ itemId, count: isWinner ? count(1, 2) : 1 });
     }
     if (isWinner && random() < (isMvp ? 0.35 : 0.20)) lootDrops.push({ itemId: "ngoc_ty", count: 1 });
@@ -56,7 +56,7 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
   const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp });
   const rewarded = eligible && evaluated?.completed;
   const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? 100 : 0,
-    rewardItem: rewarded ? { itemId: stats.healingDone > 0 || stats.scrollsPlayed > 0 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
+    rewardItem: rewarded ? { itemId: Math.random() < 0.5 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
   const masteryXP = eligible ? 15 + (isWinner ? 20 : 0)
     + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0) : 0;
   const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";
