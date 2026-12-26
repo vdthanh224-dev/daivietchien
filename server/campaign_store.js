@@ -76,22 +76,27 @@ export function factionShares(owners = {}) {
   return { trinh: points.trinh/total, nguyen: points.nguyen/total, tayson: points.tayson/total };
 }
 export const shareForSide = (owners, side) => Object.hasOwn(SIDES, side) ? factionShares(owners)[side] : 1/3;
-// Chống giả thua: ảnh chụp share 7 ngày trong world; share hiệu lực không giảm
-// nhanh hơn 1/15 mỗi tuần (tương đương tinh anh hồi sinh tăng tối đa 5 điểm %/tuần).
+// Chống giả thua: neo share lăn liên tục trong world, không reset theo mốc 7 ngày
+// (reset tạo vách nhảy: nhường đất trước mốc là hồi sinh tối đa ngay sau mốc).
+// Sàn share hiệu lực giảm tối đa 1/15 mỗi tuần theo thời gian thực trôi qua
+// (tương đương tinh anh hồi sinh tăng tối đa 5 điểm %/tuần), bất kể nhường đất lúc nào.
 // Phe chiếm thêm đất thì share tăng, hồi sinh giảm ngay theo share thật.
 export function effectiveShares(world, now) {
   const current = factionShares(world?.owners);
   const snap = world?.revivalSnapshot;
-  if (!snap || !Number.isFinite(snap.at) || now - snap.at >= 7*86400000 || !snap.shares) {
-    if (world) { world.revivalSnapshot = { at: now, shares: current }; }
+  if (!snap || !Number.isFinite(snap.at) || !snap.shares) {
+    if (world) world.revivalSnapshot = { at: now, shares: current };
     return current;
   }
   const weeks = Math.max(0, (now - snap.at) / (7*86400000));
   const out = {};
   for (const side of Object.keys(SIDES)) {
-    const floor = (Number.isFinite(snap.shares[side]) ? snap.shares[side] : current[side]) - weeks/15;
-    out[side] = Math.min(1, Math.max(current[side], floor));
+    const anchor = Number.isFinite(snap.shares[side]) ? snap.shares[side] : current[side];
+    out[side] = Math.min(1, Math.max(current[side], anchor - weeks/15));
   }
+  // Lăn neo về hiện tại (thưa tối đa 1 giờ để không ghi world mỗi action);
+  // sàn tính từ neo cũ vẫn đúng độ dốc nên không có vách ở bất kỳ mốc nào.
+  if (world && now - snap.at >= 3600000) world.revivalSnapshot = { at: now, shares: out };
   return out;
 }
 export function rollSoldierKind(level, random = Math.random, side = "", share = 1/3) { const rv=revivalForShare(Object.hasOwn(SIDES, side) ? share : 1/3);
