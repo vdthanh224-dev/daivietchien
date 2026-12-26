@@ -132,10 +132,11 @@ function topEntry(map) {
 }
 async function settle(state, tx, now) {
   state.mail ||= {}; state.seals ||= {};
+  let changed = false;
   for (const [key, p] of Object.entries(state.periods)) {
     const closeAt = p.closeAt || (p.end - 2*3600000);
     if (p.settled || now < closeAt) continue;
-    p.settled = true; p.winners = {};
+    p.settled = true; p.winners = {}; changed = true;
     for (const [cohort, scores] of Object.entries(p.personal || {})) {
       const rows = ranked(scores);
       rows.slice(0, 50).forEach((w, i) =>
@@ -180,7 +181,7 @@ async function settle(state, tx, now) {
   for (const [key, p] of Object.entries(state.khanh)) {
     const closeAt = p.closeAt || (p.end - 2*3600000);
     if (p.settled || now < closeAt) continue;
-    p.settled = true;
+    p.settled = true; changed = true;
     const rows = ranked(p.scores);
     rows.slice(0, 50).forEach((w, i) =>
       mailReward(state, w.id, key, "khanh", i + 1, rewardFor(EVENT_REWARDS.khanh, i + 1), closeAt));
@@ -200,6 +201,51 @@ async function settle(state, tx, now) {
       });
     }
   }
+  return changed;
+}
+// Dọn blob: kỳ đã chốt cũ, thư đã nhận cũ, danh hiệu trần, profiles mồ côi,
+// biên lai cũ. Thư chưa nhận và danh hiệu mới nhất luôn giữ.
+export function pruneEventState(state, now, keepUid = "") {
+  let changed = false;
+  const vpIndex = vuongPeriod(now).index;
+  for (const key of Object.keys(state.periods || {})) {
+    const idx = Number(key.replace("vuong-", ""));
+    if (state.periods[key].settled && Number.isFinite(idx) && idx < vpIndex - 3) {
+      delete state.periods[key]; changed = true;
+    }
+  }
+  const khanhKeys = Object.keys(state.khanh || {}).sort();
+  for (const key of khanhKeys.slice(0, Math.max(0, khanhKeys.length - 2))) {
+    if (state.khanh[key].settled) { delete state.khanh[key]; changed = true; }
+  }
+  for (const [uid, box] of Object.entries(state.mail || {})) {
+    const kept = (box || []).filter(m => !m.claimed || now - (m.at || 0) < 30 * DAY);
+    if (kept.length !== (box || []).length) { state.mail[uid] = kept; changed = true; }
+    if (!kept.length) { delete state.mail[uid]; changed = true; }
+  }
+  for (const [uid, list] of Object.entries(state.titles || {})) {
+    if ((list || []).length > 100) { state.titles[uid] = list.slice(-100); changed = true; }
+  }
+  for (const [key, at] of Object.entries(state.receipts || {})) {
+    if (now - at > 90 * DAY) { delete state.receipts[key]; changed = true; }
+  }
+  const sealIds = Object.keys(state.sealReceipts || {});
+  if (sealIds.length > 5000) {
+    for (const id of sealIds.slice(0, sealIds.length - 5000)) delete state.sealReceipts[id];
+    changed = true;
+  }
+  const profiles = state.profiles || {};
+  if (Object.keys(profiles).length > 2000) {
+    const referenced = new Set([keepUid, ...Object.keys(state.emperor || {}),
+      ...Object.keys(state.mail || {}), ...Object.keys(state.titles || {}),
+      ...Object.keys(state.seals || {})]);
+    for (const p of Object.values(state.periods || {})) {
+      for (const scores of Object.values(p.personal || {})) for (const id of Object.keys(scores)) referenced.add(id);
+    }
+    for (const p of Object.values(state.khanh || {})) for (const id of Object.keys(p.scores || {})) referenced.add(id);
+    for (const uid of Object.keys(profiles)) if (!referenced.has(uid)) { delete profiles[uid]; changed = true; }
+  }
+  return changed;
 }
 export function emperorRanking(state) {
   return Object.entries(state.emperor || {})
@@ -222,8 +268,12 @@ export async function eventAction(db, user, input, now = Date.now()) {
   const cohort = cohortOf(createdAt, now);
   return db.transaction(async (tx) => {
     const state = await tx.get("guilds", STATE_ID) || freshState();
-    await settle(state, tx, now);
-    state.profiles[uid] = { name: clean(user.name, 40) || "Người chơi", createdAt };
+    let dirty = await settle(state, tx, now);
+    if (pruneEventState(state, now, uid)) dirty = true;
+    const profileName = clean(user.name, 40) || "Người chơi";
+    if (state.profiles[uid]?.name !== profileName || state.profiles[uid]?.createdAt !== createdAt) {
+      state.profiles[uid] = { name: profileName, createdAt }; dirty = true;
+    }
     let gained = 0;
     const walletDelta = { silver: 0, gold: 0, tickets: 0, skinTickets: 0, tokens: 0, shards: 0, chests: 0, wood: 0, materials: {} };
     if (action === "event_spend") {
@@ -266,6 +316,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
           gained = pointsFor(resource, want);
         }
         if (gained > 0) {
+          dirty = true;
           state.receipts[receipt] = now;
           const vp = vuongPeriod(now);
           const def = VUONG_RULES[vp.index % 12];
@@ -334,9 +385,10 @@ export async function eventAction(db, user, input, now = Date.now()) {
         if (reqId) sealReceipts[uid + ":" + reqId] = sealClaimedGold;
         }
       }
-      await tx.put("guild_members", uid, member);
+      await tx.put("guild_members", uid, member); dirty = true;
     }
-    await tx.put("guilds", STATE_ID, state);
+    // event_view chỉ đọc khi không settle/không dọn/không đổi profile.
+    if (dirty) await tx.put("guilds", STATE_ID, state);
     const vp = vuongPeriod(now);
     const nextVp = vuongPeriod(vp.end + 1);
     const kp = khanhPeriod(now);
