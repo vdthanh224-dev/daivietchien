@@ -8,7 +8,6 @@
 //   kể cả khi phản hồi claim bị mất.
 // Bảng mốc/thưởng khớp client (AuthManager.ONLINE_REWARDS), tổng 475 Bạc +
 // 10 Kim Cương + 1 Vé mỗi ngày. Không tự đổi kinh tế ở đây.
-import { recordGuildTaskEvent } from "./guild_store.js";
 export const ONLINE_REWARDS = [
   { minutes: 1, silver: 25, gold: 0, tickets: 0 },
   { minutes: 5, silver: 20, gold: 0, tickets: 0 },
@@ -203,7 +202,6 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
         member.gold += entry.gold;
         member.tickets += entry.tickets;
         granted = { silver: entry.silver, gold: entry.gold, tickets: entry.tickets };
-        recordGuildTaskEvent(member, "checkin", now);
         await tx.put("guild_members", uid, member);
       }
     }

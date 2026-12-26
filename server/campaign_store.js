@@ -650,7 +650,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       daily.claimed.push(quest.id);
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
-      {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"military_quest",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
+      {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"estate_campaign",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
       addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
@@ -781,6 +781,13 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     }
     if(player.assault&&world.owners[player.assault.target]===player.side&&!player.queueProvince) {player.assault=null;playerChanged=true;}
     if(seenStale)playerChanged=true;
+    // Việc Chiến Dịch thật (xây/hành quân/hồi quân/bắt đầu trận/nâng thuộc tính/nhiệm vụ ngày CD)
+    // tính cho nhiệm vụ estate_campaign, không chỉ thu hoạch Dinh Thự.
+    if(member && (playerChanged||arenaChanged) &&
+       ["campaign_build_province","campaign_claim_daily","campaign_move","campaign_heal","campaign_begin","campaign_attr_upgrade"].includes(input.action)) {
+      recordGuildTaskEvent(member,"estate_campaign",now);
+      await tx.put("guild_members",uid,member); wallets.set(uid,member);
+    }
     if(changed)await tx.put("guilds",WORLD_ID,world);
     for(const [personUid,person] of people) if(person && (personUid!==uid ? arenaChanged : playerChanged||arenaChanged))await tx.put("guilds",await playerId(personUid),person);
     const reply=campaignArenaView(arena,uid,player,now);

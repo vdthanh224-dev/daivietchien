@@ -1,4 +1,5 @@
 // Điểm danh tháng + nhiệm vụ ngày: khóa theo ngày/tháng Việt Nam phía server, biên lai chống nhận trùng.
+import { recordGuildTaskEvent } from "./guild_store.js";
 export function vnDay(now = Date.now()) { const d = new Date(now + 7 * 3600000); return d.toISOString().slice(0, 10); }
 export async function checkinAction(db, user, input, now = Date.now()) {
   const day = vnDay(now), month = day.slice(0, 7);
@@ -39,6 +40,9 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10 : 50; // bảng tăng theo ngày tháng, không phẳng
     m.silver = (m.silver || 0) + silver;
     m.receipts[key] = now;
+    // Nhiệm vụ Quân Đoàn đúng nhãn: điểm danh thật -> checkin_open (cần mở trang đoàn),
+    // hoàn thành Quân Lệnh/nhiệm vụ ngày -> military_quest.
+    recordGuildTaskEvent(m, input.action === "checkin_claim" ? "checkin" : "military_quest", now);
     await tx.put("guild_members", user.$id, m);
     return { ok: true, serverDay: day, serverMonth: month, granted: { silver }, walletDelta: { silver } };
   });
