@@ -33,6 +33,7 @@ import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_r
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
+import { seasonAction } from "./season_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
 import { noteActivePlayer, activePlayers7d, noteVerifiedRank, rankOf, skillBand, roomsCompatible, balanceTeams4, logMatchDecision } from "./matchmaking_skill.js";
@@ -250,7 +251,10 @@ async function settleGuildMatch(room,seat) {
   // Mọi trận xong đều ghi nhiệm vụ Quân Đoàn chơi/thắng phía server;
   // bossPoints chỉ cộng khi đủ điều kiện như cũ.
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
-  return guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
+  const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
+  if (result.lootEligible && room.draft.modeId!=="boss_coop")
+    await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner}).catch(()=>{});
+  return settled;
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
@@ -2298,6 +2302,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const input=await req.json();
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
+      if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
