@@ -88,7 +88,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
     const player = campaignPlayer(savedPlayer);
     const wallet = member || { name: String(user.name || "").slice(0, 40), silver: 0, shards: {}, bossPoints: 0 };
     const prefs = user.prefs || {}, applied = parse(parse(prefs.workshop).guildWallet);
-    let availableSilver = wallet.walletBase?.seeded ? Math.max(0, integer(wallet.walletBase.silver) + integer(wallet.silver)) : Math.max(0, integer(prefs.silver) + integer(wallet.silver) - integer(applied.silver));
+    let availableSilver = Math.max(0, integer(wallet.silver)); // Phương án B chỉ delta
     const rice = accrueEstateRice(estate, now, ricePolitics(player));
     const wood = accrueEstateWood(estate, now, ricePolitics(player));
     let changed = rice.changed || wood.changed;

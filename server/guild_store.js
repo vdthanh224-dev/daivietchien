@@ -89,20 +89,9 @@ export function recordGuildTaskEvent(member, event, now = Date.now()) {
 function parsePref(v) { try { return typeof v === "string" ? JSON.parse(v) : (v || {}); } catch { return {}; } }
 // Ví authoritative: số dư gốc seed MỘT LẦN từ prefs (có trần), sau đó khóa;
 // khả dụng = walletBase + sổ delta (silver/gold). Sửa prefs sau seed vô tác dụng.
-function ensureWalletBase(m, user) {
-  if (m.walletBase?.seeded) return m.walletBase;
-  const prefs = user?.prefs || {};
-  const applied = parsePref(parsePref(prefs.workshop).guildWallet);
-  const cap = (v, max) => Math.max(0, Math.min(max, int(Number(v)) || 0));
-  m.walletBase = {
-    silver: cap(int(Number(prefs.silver)) - int(applied.silver), 5000000),
-    gold: cap(int(Number(prefs.gold)) - int(applied.gold), 200000),
-    seeded: true,
-  };
-  return m.walletBase;
-}
-export const availableSilver = m => int(m.walletBase?.silver) + int(m.silver);
-export const availableGold = m => int(m.walletBase?.gold) + int(m.gold);
+function ensureWalletBase(m) { m.walletBase = { silver: 0, gold: 0, seeded: true }; return m.walletBase; } // Phương án B: xóa số dư cũ, chỉ delta server
+export const availableSilver = m => int(m.silver);
+export const availableGold = m => int(m.gold);
 function walletView(m) {
   return { silver: int(m.silver), gold: int(m.gold), tickets: int(m.tickets),
     skinTickets: int(m.skinTickets), tokens: int(m.tokens),
