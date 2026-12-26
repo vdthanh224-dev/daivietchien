@@ -2468,7 +2468,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
       account.name=(await resolveAccountDisplayName(account)).name;
-      if(String(input.action).startsWith("account_")&&!String(input.action).startsWith("account_level_")) {
+      if(String(input.action).startsWith("account_")&&!String(input.action).startsWith("account_level_")&&!String(input.action).startsWith("account_delete_")) {
         const stripLocal=(v)=>{try{const u=new URL(String(v||""));return u.protocol==="https:"&&u.hostname==="daivietchien.onrender.com"?u.toString():"";}catch{return "";}};
         if(input.action==="account_security_view") return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)});
         if(input.action==="account_change_request") {
