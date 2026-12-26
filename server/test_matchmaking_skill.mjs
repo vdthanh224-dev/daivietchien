@@ -5,7 +5,8 @@ import { matchmakingWaitBudgetSec } from "./matchmaking_wait.js";
 assert.equal(skillBand({active7d:10,queueHumans:8,required:4,waitedSec:0}), Infinity);
 assert.equal(skillBand({active7d:1000,queueHumans:3,required:4,waitedSec:0}), Infinity);
 // Vừa/đông: band hẹp dần, nới theo chờ, hết 32s mở hết
-assert.equal(skillBand({active7d:100,queueHumans:8,required:4,waitedSec:0}), 400);
+assert.ok(Math.abs(skillBand({active7d:50,queueHumans:8,required:4,waitedSec:0}) - 600) < 1);
+assert.ok(skillBand({active7d:100,queueHumans:8,required:4,waitedSec:0}) < 600);
 assert.equal(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:0}), 200);
 assert.ok(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:16}) > 200);
 assert.equal(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:32}), Infinity);

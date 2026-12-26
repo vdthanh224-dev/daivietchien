@@ -5,9 +5,9 @@
 export const MATCH_SKILL_CONFIG = {
   sparseActive7d: 50,      // dưới mốc này: không thắt band
   denseActive7d: 500,      // từ mốc này: band hẹp nhất
-  mediumBand: 400,         // lệch trình độ tối đa lúc mới chờ (vừa)
-  denseBand: 200,          // lệch tối đa khi đông
-  widenPerSec: 12.5,       // nới dần theo giây chờ (+50 mỗi 4s)
+  mediumBand: 600,         // band log: active7d=50 -> 600
+  denseBand: 200,          // active7d>=500 -> 200
+  widenPerSec: 15,         // nới 15/giây chờ
   maxWaitSec: 32,          // trần chờ đã chốt, hết trần mở hết
 };
 const DAY = 86400000;
@@ -38,10 +38,18 @@ export function skillBand({ active7d: active = 0, queueHumans = 0, required = 4,
   const c = MATCH_SKILL_CONFIG;
   if (waitedSec >= c.maxWaitSec) return Infinity;
   if (active < c.sparseActive7d || queueHumans < required) return Infinity; // ít: nới hết
-  const base = active >= c.denseActive7d ? c.denseBand : c.mediumBand;
+  const t = Math.min(1, Math.max(0, Math.log10(Math.max(active, c.sparseActive7d) / c.sparseActive7d)));
+  const base = c.mediumBand - (c.mediumBand - c.denseBand) * t; // log 600->200
   return base + waitedSec * c.widenPerSec;
 }
-export function roomsCompatible(anchorRanks, sourceRanks, band) {
+let emaActive = null;
+export function smoothActive(active) { // EMA + hysteresis ±10%
+  if (emaActive === null || Math.abs(active - emaActive) > emaActive * 0.1) emaActive = emaActive === null ? active : emaActive * 0.8 + active * 0.2;
+  return emaActive;
+}
+export function roomsCompatible(anchorRanks, sourceRanks, band, queueHumans = 0) {
+  const hasNew = [...anchorRanks, ...sourceRanks].some(r => r === null || r === undefined || r < 100);
+  if (hasNew && queueHumans >= 8 && Number.isFinite(band)) band = Math.min(band, 150); // người mới band 150 khi đông hàng chờ
   if (!Number.isFinite(band)) return true;
   const known = r => r.filter(x => x !== null && x !== undefined);
   const a = known(anchorRanks), b = known(sourceRanks);

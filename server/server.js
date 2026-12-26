@@ -2425,15 +2425,15 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
-          // Rank/active chỉ từ server: JWT xác thực + bossPoints trong guild_members.
+          // Rank/active chỉ từ server: JWT xác thực + pvpRank PvP trong guild_members.
           // rankPoints client gửi trong payload bị bỏ qua hoàn toàn.
           if (payload.accountJwt) {
             const account = await guildAccount(payload.accountJwt).catch(() => null);
             if (account?.$id) {
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
-              if (member) { noteVerifiedRank(account.$id, member.bossPoints || 0);
-                if (payload.userId) noteVerifiedRank(payload.userId, member.bossPoints || 0); }
+              if (member) { noteVerifiedRank(account.$id, member.pvpRank || 0);
+                if (payload.userId) noteVerifiedRank(payload.userId, member.pvpRank || 0); }
             }
           }
           return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));

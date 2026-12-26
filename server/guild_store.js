@@ -252,6 +252,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (!await tx.get("guilds", id)) {
         recordGuildTaskEvent(m, match.won ? "win_match" : "play_match", now);
         m.bossPoints = nonNeg(m.bossPoints) + nonNeg(match.bossPoints);
+        m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + (match.won ? 25 : -10)); // rank PvP server
         await tx.put("guilds", id, { receipt: true });
       }
       await tx.put("guild_members", uid, m);
