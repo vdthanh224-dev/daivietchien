@@ -59,7 +59,30 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
         state.receipts[key] = 1;
-        state.xp = Math.min(SEASON_MAX_TIER * SEASON_XP_PER_TIER, int(state.xp) + (input.won ? 50 : 30));
+        let grant = input.won ? 50 : 30;
+        // Nhiệm vụ ngày/tuần + Loạn Đấu từ chính sự kiện chốt trận server,
+        // biên lai theo ngày/tuần/mốc chống cộng đôi, giữ nhịp mốc cũ.
+        const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+        const week = day.slice(0, 4) + "-W" + Math.ceil((now / 86400000) / 7);
+        state.daily = state.daily?.day === day ? state.daily : { day, plays: 0, wins: 0 };
+        state.weekly = state.weekly?.week === week ? state.weekly : { week, plays: 0, wins: 0, brawlWins: 0 };
+        state.daily.plays++; state.weekly.plays++;
+        if (input.won) { state.daily.wins++; state.weekly.wins++; }
+        const bonus = (cond, xp, k) => { if (cond && !state.receipts[k]) { state.receipts[k] = 1; grant += xp; } };
+        bonus(state.daily.plays >= 1, 10, "daily-play1:" + day);
+        bonus(state.daily.plays >= 3, 20, "daily-play3:" + day);
+        bonus(state.daily.wins >= 1, 15, "daily-win1:" + day);
+        bonus(state.daily.wins >= 3, 25, "daily-win3:" + day);
+        bonus(state.weekly.plays >= 10, 150, "weekly-play10:" + week);
+        bonus(state.weekly.plays >= 25, 250, "weekly-play25:" + week);
+        bonus(state.weekly.wins >= 10, 200, "weekly-win10:" + week);
+        if (input.mode === "brawl_weekly" && input.won) {
+          state.weekly.brawlWins++;
+          bonus(state.weekly.brawlWins >= 1, 50, "brawl1:" + week);
+          bonus(state.weekly.brawlWins >= 3, 100, "brawl3:" + week);
+          bonus(state.weekly.brawlWins >= 5, 150, "brawl5:" + week);
+        }
+        state.xp = Math.min(SEASON_MAX_TIER * SEASON_XP_PER_TIER, int(state.xp) + grant);
         await tx.put("guilds", stateId, state);
       }
       return view(state, member);

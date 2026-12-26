@@ -14,7 +14,7 @@ await assert.rejects(()=>seasonAction(db,faker,{action:"season_claim",tier:41},n
 await seasonAction(db,faker,{action:"season_match_xp",matchId:"m1:1",won:true},now);
 await seasonAction(db,faker,{action:"season_match_xp",matchId:"m1:1",won:true},now);
 v=await seasonAction(db,faker,{action:"season_match_xp",matchId:"m2:1",won:true},now);
-assert.equal(v.season.xp,100); assert.equal(v.season.level,1);
+assert.equal(v.season.xp,125); assert.equal(v.season.level,1);
 let c=await seasonAction(db,faker,{action:"season_claim",tier:1},now);
 assert.equal(c.granted.silver,300); assert.equal(c.wallet.silver,300);
 // Đăng nhập lại/nhận trùng mốc 41-140 họ lỗi: claimed giữ nguyên
