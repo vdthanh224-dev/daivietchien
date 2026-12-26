@@ -8117,7 +8117,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     const rawColor = String(targetCardId || payload?.targetCardId || payload?.color || cardId || "").trim().toUpperCase();
     const chosenColor = rawColor.replace(/^DAI_VIET:/, "");
     if (!accepted || !["RED", "WHITE", "YELLOW", "BLACK"].includes(chosenColor)) {
-      return { error: "Đại Việt: hãy chọn màu Đỏ, Trắng, Vàng hoặc Đen" };
+      return { error: "Đại Việt: hãy chọn màu Đỏ, Vàng, Xanh hoặc Đen" };
     }
     respondent.daiVietColor = chosenColor;
     respondent.turnPlayedColors = [];
@@ -8126,7 +8126,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       casterSeat: respondentSeat,
       color: chosenColor,
       skillActivations: [{ name: "Đại Việt", seat: respondentSeat }],
-      description: `👑 <b>${respondent.generalName}</b> chọn màu bài <b>${chosenColor}</b> cho [Đại Việt] trong lượt này.`
+      description: `👑 <b>${respondent.generalName}</b> chọn màu bài <b>${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[chosenColor]||chosenColor}</b> cho [Đại Việt] trong lượt này.`
     });
     resetWaitingState(state);
     return continueTurnStart(state);
@@ -12337,7 +12337,7 @@ function resolveJudgementCard(state, judgementCard, targetSeat) {
   } else if (judgementCard.subType === CARD_SUBTYPES.SUPPLY_SHORTAGE) {
     triggered = judgeCard.suit !== "Xanh";
     actionType = triggered ? "SUPPLY_SHORTAGE_TRIGGERED" : "SUPPLY_SHORTAGE_PASSED";
-    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Vàng, hóa giải Cắt Đường Lương.";
+    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Xanh, hóa giải Cắt Đường Lương.";
   } else if (judgementCard.subType === CARD_SUBTYPES.ACEDIA && heroHasSkill(target, "BAO_THU")) {
     triggered = false;
     actionType = "BAO_THU_IMMUNE";
