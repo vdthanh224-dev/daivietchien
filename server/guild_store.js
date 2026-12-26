@@ -504,6 +504,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son",
       announcement: guild.announcement || { text: "", by: "", at: 0 },
       joinMode: guild.joinMode || "open",
+      myApplication: (guild.applications || []).find(a => a.uid === uid) ? { pending: true, at: (guild.applications || []).find(a => a.uid === uid).at } : { pending: false },
       applications: (guild.leader === uid || (guild.deputies || []).includes(uid)) ? (guild.applications || []) : [],
       leaderAbsentDays: Math.floor((now - ((guild.memberActive || {})[guild.leader] || now)) / 86400000),
       leaderTransferWarning: Math.floor((now - ((guild.memberActive || {})[guild.leader] || now)) / 86400000) >= 7,
@@ -586,7 +587,7 @@ function guildSummary(id, guild) {
   const level = guild.migratedV2 ? Math.max(1, int(guild.level) || 1)
     : Math.min(GUILD_ECONOMY.maxLevel, 1 + Math.ceil(Math.max(0, (guild.members?.length || 0) - 10) / 5));
   return { id, name: guild.name, tag: guild.tag, level,
-    memberCount: guild.members.length, capacity: guildCapacity(level) };
+    memberCount: guild.members.length, capacity: guildCapacity(level), joinMode: guild.joinMode || "open" };
 }
 
 export function appwriteGuildDb(request, key) {
