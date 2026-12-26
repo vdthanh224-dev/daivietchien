@@ -442,6 +442,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const all = world.provinceBuildLedger?.[name] || [];
         const tot = all.reduce((a, e) => a + e.amount, 0);
         if (tot > 0) { refund.shares = {}; for (const e of all) refund.shares[e.uid] = (refund.shares[e.uid] || 0) + Math.floor(refund.pool * e.amount / tot); changed = true; }
+        else { refund.cancelledNoLedger = refund.pool; refund.pool = 0; changed = true; }
       }
       if (refund?.shares?.[uid] && !refund.claimed[uid] && player) {
         refund.claimed[uid] = now;
@@ -838,6 +839,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
             const pts=Math.min(pool/recipients.length*factor,Math.max(0,100-person.captureDay.points));
             person.captureDay.points+=pts; person.captureDay.byProvince[province]=nth+1;
             if(pts>0)addSeasonContribution(person, world.seasonIndex, pts); }}}
+        arena.foughtUids=[];
         const allies=arena.attackers.filter(e=>e.side===side);
         arena.attackers=arena.attackers.filter(e=>e.side!==side);
         if(arena.attackers.length) {
