@@ -62,8 +62,12 @@ export async function seasonAction(db, user, input, now = Date.now()) {
   return db.transaction(async tx => {
     let state = await tx.get("guilds", stateId);
     let member = await tx.get("guild_members", uid) || { name: user.name || "", silver: 0, gold: 0, tickets: 0 };
-    if (!state || typeof state !== "object" || state.seasonId !== season)
-      state = { seasonId: season, xp: 0, claimed: seedClaimed(user, season), pendingShards: 0, cosmetics: [], receipts: {} };
+    if (!state || typeof state !== "object" || state.seasonId !== season) {
+      const old = state && typeof state === "object" ? state : null;
+      state = { seasonId: season, xp: 0, claimed: seedClaimed(user, season),
+        pendingShards: int(old?.pendingShards), cosmetics: Array.isArray(old?.cosmetics) ? old.cosmetics : [], receipts: {},
+        prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: now + 7 * 86400000 } : (old?.prevSeason || null) };
+    }
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
@@ -80,19 +84,25 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         state.daily.plays++; state.weekly.plays++;
         if (input.won) { state.daily.wins++; state.weekly.wins++; }
         const bonus = (cond, xp, k) => { if (cond && !state.receipts[k]) { state.receipts[k] = 1; grant += xp; } };
-        bonus(state.daily.plays >= 1, 10, "daily-play1:" + day);
-        bonus(state.daily.plays >= 3, 20, "daily-play3:" + day);
-        bonus(state.daily.wins >= 1, 15, "daily-win1:" + day);
-        bonus(state.daily.wins >= 3, 25, "daily-win3:" + day);
-        bonus(state.weekly.plays >= 10, 150, "weekly-play10:" + week);
-        bonus(state.weekly.plays >= 25, 250, "weekly-play25:" + week);
-        bonus(state.weekly.wins >= 10, 200, "weekly-win10:" + week);
+        bonus(state.daily.plays >= 1, 20, "daily-play1:" + day);
+        bonus(state.daily.plays >= 3, 40, "daily-play3:" + day);
+        bonus(state.daily.wins >= 1, 25, "daily-win1:" + day);
+        bonus(state.daily.wins >= 3, 35, "daily-win3:" + day);
+        bonus(state.weekly.plays >= 10, 200, "weekly-play10:" + week);
+        bonus(state.weekly.plays >= 25, 350, "weekly-play25:" + week);
+        bonus(state.weekly.wins >= 10, 250, "weekly-win10:" + week);
         if (input.mode === "brawl_weekly" && input.won) {
           state.weekly.brawlWins++;
-          bonus(state.weekly.brawlWins >= 1, 50, "brawl1:" + week);
-          bonus(state.weekly.brawlWins >= 3, 100, "brawl3:" + week);
-          bonus(state.weekly.brawlWins >= 5, 150, "brawl5:" + week);
+          bonus(state.weekly.brawlWins >= 1, 75, "brawl1:" + week);
+          bonus(state.weekly.brawlWins >= 3, 125, "brawl3:" + week);
+          bonus(state.weekly.brawlWins >= 5, 200, "brawl5:" + week);
         }
+        { const daysElapsed = Math.max(0, Math.floor((Math.floor(now / 1000) - SEASON_START - (season - 1) * SEASON_SECONDS) / 86400));
+          if (int(state.xp) < 400 * daysElapsed) {
+            if (state.catchupDay?.day !== day) state.catchupDay = { day, used: 0 };
+            const cu = Math.min(Math.floor((input.won ? 50 : 30) / 2), Math.max(0, 100 - state.catchupDay.used));
+            state.catchupDay.used += cu; grant += cu;
+          } }
         state.xp = Math.min(SEASON_MAX_TIER * SEASON_XP_PER_TIER, int(state.xp) + grant);
         await tx.put("guilds", stateId, state);
       }
@@ -119,10 +129,14 @@ export async function seasonAction(db, user, input, now = Date.now()) {
     if (input.action === "season_claim") {
       const tier = Number(input.tier);
       const level = Math.min(SEASON_MAX_TIER, Math.floor(int(state.xp) / SEASON_XP_PER_TIER));
-      if (!Number.isInteger(tier) || tier < 1 || tier > level) throw new Error("Chưa đạt mốc Chiếu Chỉ này.");
-      if (state.claimed.includes(tier)) return { ...view(state, member), duplicate: true, granted: {} };
+      const prev = state.prevSeason;
+      const prevLevel = prev && prev.until > now ? Math.min(SEASON_MAX_TIER, Math.floor(int(prev.xp) / SEASON_XP_PER_TIER)) : 0;
+      const fromPrev = tier > level && tier <= prevLevel;
+      if (!Number.isInteger(tier) || tier < 1 || (tier > level && !fromPrev)) throw new Error("Chưa đạt mốc Chiếu Chỉ này.");
+      if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) return { ...view(state, member), duplicate: true, granted: {} };
       const r = tierReward(tier);
-      state.claimed.push(tier); state.claimed.sort((a, b) => a - b);
+      if (fromPrev) { prev.claimed.push(tier); prev.claimed.sort((a, b) => a - b); }
+      else { state.claimed.push(tier); state.claimed.sort((a, b) => a - b); }
       member.silver = int(member.silver) + int(r.silver);
       member.tickets = int(member.tickets) + int(r.tickets);
       member.skinTickets = int(member.skinTickets) + int(r.skinTickets);
