@@ -712,7 +712,7 @@ const ALLOWED_WS_ACTIONS = new Set([
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
   "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME", "ABANDON_MATCH",
   "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND",
-  "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND",
+  "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND", "CHAT_BLOCK", "CHAT_REPORT",
   ...CUSTOM_ROOM_ACTIONS
 ]);
 
@@ -1059,6 +1059,13 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     history = room.chatMessages ||= [];
   }
 
+  if (action === "CHAT_BLOCK" || action === "CHAT_REPORT") {
+    globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
+    const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
+    if (action === "CHAT_BLOCK") { if (!cs.blocks.has(me)) cs.blocks.set(me, new Set()); cs.blocks.get(me).add(String(payload.targetUserId || "")); }
+    else cs.reports.push({ by: me, target: String(payload.targetUserId || ""), at: Date.now() });
+    return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "" }));
+  }
   if (action === "CHAT_SUBSCRIBE") {
     if (channel === "lobby") {
       // Give a reconnecting client a durable boundary without writing every
@@ -1118,7 +1125,22 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (Array.from(text).length > chatLimit) {
       return sendChatError(socket, channel, `Tin nhắn tối đa ${chatLimit} ký tự`);
     }
-    if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
+    if (channel === "lobby" && !sender.isAdmin) {
+      const acct = String(sender.userId || socket.socialUserId || "");
+      globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
+      const cs = globalThis.__chatState;
+      if (cs.streakUser === acct && cs.streak >= 5)
+        return sendChatError(socket, channel, "Bạn đã gửi 5 tin liên tiếp, hãy chờ người khác lên tiếng");
+      const level = Math.max(1, Number(sender.level) || 1);
+      const active = Math.max(1, lobbyChatSockets.size);
+      const cooldownMs = Math.min(90000, Math.max(3000,
+        30000 * (1 + (active - 1) * 0.1) / (1 + (level - 1) * 0.15)));
+      const last = cs.last.get(acct) || 0;
+      if (acct && now - last < cooldownMs)
+        return sendChatError(socket, channel, `Chat đang hồi, chờ ${Math.ceil((cooldownMs - (now - last)) / 1000)} giây nữa`);
+      if (acct) cs.last.set(acct, now);
+      if (cs.streakUser === acct) cs.streak++; else { cs.streakUser = acct; cs.streak = 1; }
+    } else if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
       return sendChatError(socket, channel, "Vui lòng chờ 1 giây trước khi gửi tiếp");
     }
   }
