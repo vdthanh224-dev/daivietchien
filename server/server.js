@@ -2910,7 +2910,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // A reconnect must resume the same draft. Recreating a room merely
           // because every socket was briefly closed resets already locked picks
           // and makes the player choose a hero again.
-          const hasRealSeat = room?.draft?.slots?.some((x) => x.userId && x.userId !== "empty" && !/^(bot_|ai_)/i.test(x.userId)); const fresh = !room || (!activeBattle && !hasRealSeat && (draftShapeChanged || room.draft?.isCompleted));
+          const hasRealSeat = room?.draft?.slots?.some((x) => isRealDraftIdentity(x.userId, x.userName)); const fresh = !room || (!activeBattle && !hasRealSeat && (draftShapeChanged || room.draft?.isCompleted));
           if (fresh) room = createDraftRoom(roomId, payload, boundSeat);
           if (!room?.draft) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Không thể khởi tạo phòng chọn tướng" }));
@@ -2922,7 +2922,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Phòng đã đủ 4 ghế" }));
           }
           const slot = room.draft.slots.find((entry) => entry.seat === draftSeat);
-          if ((slot?.accountId && slot.accountId !== draftAccount.$id) || (slot?.userId && slot.userId !== "empty" && !/^(bot_|ai_)/i.test(slot.userId) && !accountMatchesUserId(draftAccount, slot.userId))) return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế chọn tướng không thuộc tài khoản" }));
+          if ((slot?.accountId && slot.accountId !== draftAccount.$id) || (isRealDraftIdentity(slot?.userId, slot?.userName) && !accountMatchesUserId(draftAccount, slot.userId))) return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế chọn tướng không thuộc tài khoản" }));
           if (!slot) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Ghế không thuộc phòng chọn tướng" }));
           }
