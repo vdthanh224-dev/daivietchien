@@ -8140,7 +8140,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     respondent.turnPlayedColors = [];
     state.targetCardSelection = null;
     resetWaitingState(state);
-    recordAction(state, { type: "DAI_VIET_COLOR_CHOSEN", casterSeat: respondentSeat, color, skillActivations: [{ name: "Đại Việt", seat: respondentSeat }], description: `👑 <b>${respondent.generalName}</b> chọn màu <b>${color}</b> cho [Đại Việt].` });
+    recordAction(state, { type: "DAI_VIET_COLOR_CHOSEN", casterSeat: respondentSeat, color, skillActivations: [{ name: "Đại Việt", seat: respondentSeat }], description: `👑 <b>${respondent.generalName}</b> chọn màu <b>${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[color]||color}</b> cho [Đại Việt].` });
     return continueTurnStart(state);
   }
 
@@ -12333,11 +12333,11 @@ function resolveJudgementCard(state, judgementCard, targetSeat) {
     nextRecipient = recipient ? recipient.seat : 0;
     description = isHit
       ? "🌊🌊🌊 [Đại Hồng Thủy] phán xét bài Đen " + judgeCard.rank + ": <b>" + target.generalName + "</b> chuẩn bị chịu 3 sát thương Thủy!"
-      : (recipient ? "🌊 [Đại Hồng Thủy] phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + " không trúng, chuẩn bị chuyển sang <b>" + recipient.generalName + "</b>." : "🌊 [Đại Hồng Thủy] không trúng và không còn vùng phán xét hợp lệ, lá bài bị bỏ.");
+      : (recipient ? "🌊 [Đại Hồng Thủy] phán xét bài " + judgeCard.suit + " " + judgeCard.rank + " không trúng, chuẩn bị chuyển sang <b>" + recipient.generalName + "</b>." : "🌊 [Đại Hồng Thủy] không trúng và không còn vùng phán xét hợp lệ, lá bài bị bỏ.");
   } else if (judgementCard.subType === CARD_SUBTYPES.SUPPLY_SHORTAGE) {
     triggered = judgeCard.suit !== "Xanh";
     actionType = triggered ? "SUPPLY_SHORTAGE_TRIGGERED" : "SUPPLY_SHORTAGE_PASSED";
-    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Vàng, hóa giải Cắt Đường Lương.";
+    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Vàng, hóa giải Cắt Đường Lương.";
   } else if (judgementCard.subType === CARD_SUBTYPES.ACEDIA && heroHasSkill(target, "BAO_THU")) {
     triggered = false;
     actionType = "BAO_THU_IMMUNE";
@@ -12345,7 +12345,7 @@ function resolveJudgementCard(state, judgementCard, targetSeat) {
   } else if (judgementCard.subType === CARD_SUBTYPES.ACEDIA) {
     triggered = judgeCard.suit !== "Đỏ";
     actionType = triggered ? "ACEDIA_TRIGGERED" : "ACEDIA_PASSED";
-    description = triggered ? "🕸️❌ <b>" + target.generalName + "</b> phán xét bài " + cardColor(judgeCard.suit) + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", đòn kế tiếp giảm 1 sát thương." : ", chuẩn bị bỏ qua Giai đoạn Ra bài.") : "🕸️✅ <b>" + target.generalName + "</b> phán xét ra bài Đỏ, thoát khỏi Sa Bẫy.";
+    description = triggered ? "🕸️❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", đòn kế tiếp giảm 1 sát thương." : ", chuẩn bị bỏ qua Giai đoạn Ra bài.") : "🕸️✅ <b>" + target.generalName + "</b> phán xét ra bài Đỏ, thoát khỏi Sa Bẫy.";
   }
 
   state.phase = "AWAIT_JUDGEMENT";
