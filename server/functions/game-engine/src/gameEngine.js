@@ -14167,7 +14167,10 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
   }
   const elapsedMs = Date.now() - state.timerStartAt;
   const elapsed = Math.floor(elapsedMs / 1000);
-  const newTimer = Math.max(0, 40 - elapsed);
+  const timerSeat = state.waitingTargetSeat > 0 ? state.waitingTargetSeat : state.turnSeat;
+  const timerPlayer = state.players.find(p => p.seat === timerSeat);
+  const timerLimit = (timerPlayer?.afkStreak || 0) >= 1 ? 15 : 40;
+  const newTimer = Math.max(0, timerLimit - elapsed);
 
   // Giai đoạn chờ lật bài phán xét (AWAIT_JUDGEMENT)
   if (state.phase === "AWAIT_JUDGEMENT") {
@@ -16249,10 +16252,10 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       return handlePlayCard(state, seat, useCard.id, targetSeat, { ...(extraData?.payload || {}), _doiNanResolved: true, _hamTuResolved: true });
     }
     if (skill6170 === "CHIEU_DU") {
-      if (s6170(player).chieuDu) return { error: "Đang Chiêu Dụ rồi" };
+      if (s6170(player).chieuDu || player.usedSkills?.ChieuDuThisTurn) return { error: "Chiêu Dụ chỉ dùng 1 lần mỗi vòng" };
       if (!target || target.seat === seat || !isLivingPlayer(target) || areTeammatesInState(state, seat, target.seat)) return { error: "Chiêu Dụ cần chọn 1 địch" };
       if (!payCost()) return { error: "Chiêu Dụ cần bỏ 1 lá" };
-      s6170(player).chieuDu = { targetSeat: target.seat, damaged: false };
+      player.usedSkills = player.usedSkills || {}; player.usedSkills.ChieuDuThisTurn = true; s6170(player).chieuDu = { targetSeat: target.seat, damaged: false };
       recordAction(state, { type: "CHIEU_DU_START", casterSeat: seat, targetSeat: target.seat,
         skillActivations: [{ name: "Chiêu Dụ", seat }],
         description: `🕊️ <b>${player.generalName}</b> phát [Chiêu Dụ] tới ${target.generalName}: nhịn gây sát thương thì cả hai rút bài, gây sát thương thì phải bỏ bài/trang bị.` });
@@ -16731,7 +16734,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     const target = state.players.find((candidate) => candidate.seat === Number(targetSeat));
     if (!target || !isLivingPlayer(target) || target.seat === seat) return { error: "Tây Phu cần chọn 1 mục tiêu bất kỳ" };
     for (const id of ids) { const index = player.hand.findIndex((card) => card.id === id); discardCard(state, player.hand.splice(index, 1)[0]); }
-    player.usedSkills = player.usedSkills || {}; player.usedSkills.TayPhuThisTurn = true; drawCards(state, seat, 2);
+    player.usedSkills = player.usedSkills || {}; player.usedSkills.TayPhuThisTurn = true;
     const duel = { id: `TAY_PHU_${seat}_${Date.now()}`, name: "Huyết Chiến", subType: CARD_SUBTYPES.DUEL, category: CARD_CATEGORIES.INSTANT_SCROLL };
     recordAction(state, { type: "TAY_PHU_TRIGGERED", casterSeat: seat, targetSeat: target.seat, skillActivations: [{ name: "Tây Phu", seat }], description: `⚔️ ${player.generalName} bỏ 1 lá kích hoạt [Tây Phu], xem như sử dụng Huyết Chiến lên ${target.generalName}.` });
     return startNullifyChain(state, duel, seat, target.seat);
