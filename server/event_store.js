@@ -239,7 +239,7 @@ export function pruneEventState(state, now, keepUid = "") {
       delete state.periods[key]; changed = true;
     }
   }
-  const khanhKeys = Object.keys(state.khanh || {}).sort();
+  const khanhKeys = Object.keys(state.khanh || {}).sort((a, b) => Number(a.replace("khanh-", "")) - Number(b.replace("khanh-", "")));
   for (const key of khanhKeys.slice(0, Math.max(0, khanhKeys.length - 2))) {
     if (state.khanh[key].settled) { delete state.khanh[key]; changed = true; }
   }
@@ -266,6 +266,12 @@ export function pruneEventState(state, now, keepUid = "") {
       ...Object.keys(state.seals || {})]);
     for (const p of Object.values(state.periods || {})) {
       for (const scores of Object.values(p.personal || {})) for (const id of Object.keys(scores)) referenced.add(id);
+      for (const scores of Object.values(p.guild || {})) for (const entry of Object.values(scores)) {
+        if (entry.leader) referenced.add(entry.leader);
+        for (const id of Object.keys(entry.contributors || {})) referenced.add(id);
+        for (const id of entry.members || []) referenced.add(id);
+      }
+      for (const w of Object.values(p.winners || {})) { if (w.personal) referenced.add(w.personal); }
     }
     for (const p of Object.values(state.khanh || {})) for (const id of Object.keys(p.scores || {})) referenced.add(id);
     for (const uid of Object.keys(profiles)) if (!referenced.has(uid)) { delete profiles[uid]; changed = true; }
@@ -380,7 +386,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
       }
       // Dọn biên lai cũ để state không phình.
       const ids = Object.keys(state.receipts);
-      if (ids.length > 5000) for (const id of ids.slice(0, ids.length - 5000)) delete state.receipts[id];
+      if (ids.length > 5000) { dirty = true; for (const id of ids.slice(0, ids.length - 5000)) delete state.receipts[id]; }
     }
     let claimedMail = null, sealClaimedGold = 0;
     if (action === "event_mail_claim" || action === "event_seal_claim") {
