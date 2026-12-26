@@ -716,7 +716,7 @@ const ALLOWED_WS_ACTIONS = new Set([
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
   "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME", "ABANDON_MATCH", "IM_BACK", "FAST_FORWARD_MATCH",
   "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND", "FRIEND_REMOVE", "FRIEND_BLOCK", "FRIEND_UNBLOCK", "FRIEND_INVITE_ROOM",
-  "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND", "CHAT_BLOCK", "CHAT_REPORT",
+  "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND", "CHAT_BLOCK", "CHAT_UNBLOCK", "CHAT_REPORT",
   ...CUSTOM_ROOM_ACTIONS
 ]);
 
@@ -1147,13 +1147,22 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     history = room.chatMessages ||= [];
   }
 
-  if (action === "CHAT_BLOCK" || action === "CHAT_REPORT") {
+  if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
     if (action === "CHAT_BLOCK") { if (!cs.blocks.has(me)) cs.blocks.set(me, new Set()); cs.blocks.get(me).add(String(payload.targetUserId || "")); }
     else { const mid = String(payload.messageId || ""); const dup = cs.reports.some(r => r.by === me && r.messageId === mid && mid);
       if (!dup) cs.reports.push({ by: me, target: String(payload.targetUserId || ""), messageId: mid, at: Date.now() }); }
-    return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "" }));
+    if (guildDb && me) { try { await guildDb.transaction(async tx => {
+      const m = await tx.get("guild_members", me) || {}; m.chatBlocks = [...(cs.blocks.get(me)||[])];
+      if (action === "CHAT_UNBLOCK") { cs.blocks.get(me)?.delete(String(payload.targetUserId||"")); m.chatBlocks=[...(cs.blocks.get(me)||[])]; }
+      await tx.put("guild_members", me, m);
+      if (action === "CHAT_REPORT" && payload.targetUserId) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
+        t.chatReporters = [...new Set([...(t.chatReporters||[]), me])];
+        if (t.chatReporters.length >= 3) t.chatMuteUntil = Date.now() + 10*60000;
+        await tx.put("guild_members", String(payload.targetUserId), t); }
+    }); } catch {} }
+    return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "" }));
   }
   if (action === "CHAT_SUBSCRIBE") {
     if (channel === "lobby") {
@@ -1232,8 +1241,13 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       }
       if (acct) cs.last.set(acct, now);
       if (cs.streakUser === acct) cs.streak++; else { cs.streakUser = acct; cs.streak = 1; }
-    } else if (socket.lastChatSentAt !== undefined && now - socket.lastChatSentAt < 1000) {
-      return sendChatError(socket, channel, "Vui lòng chờ 1 giây trước khi gửi tiếp");
+    } else {
+      globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
+      const cs = globalThis.__chatState, acct = String(sender.userId || socket.socialUserId || "");
+      if (guildDb && acct) { try { const m = await guildDb.get("guild_members", acct); if (m?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch {} }
+      const last = cs.last.get("battle:"+acct) || 0;
+      if (acct && now - last < 3000) return sendChatError(socket, channel, "Vui lòng chờ 3 giây trước khi gửi tiếp");
+      if (acct) cs.last.set("battle:"+acct, now);
     }
   }
   const { isAdmin: _senderIsAdmin, ...publicSender } = sender;
