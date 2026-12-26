@@ -14191,8 +14191,10 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
 
 
 
-    if (elapsed >= 40) {
-      // Hết 40s phản ứng: Cho AI phản ứng giúp người chơi (chống mất máu / tránh chết oan)
+    if (elapsed >= ((waitingPlayer?.afkStreak || 0) >= 1 ? 15 : 40)) {
+      if (waitingPlayer && !waitingPlayer.isAI) { waitingPlayer.afkStreak = (waitingPlayer.afkStreak || 0) + 1;
+        if (waitingPlayer.afkStreak >= 2) { waitingPlayer.isAiTakeover = true; waitingPlayer.afkTakeover = true; } }
+      // Hết giờ phản ứng: Cho AI phản ứng giúp người chơi (chống mất máu / tránh chết oan)
       recordAction(state, {
         type: "TIMEOUT_AI_REACTION",
         casterSeat: waitingSeat,
@@ -14240,7 +14242,10 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     }
     const turnPlayer = state.players.find(p => p.seat === state.turnSeat);
 
-    if (elapsed >= 40) {
+    const afkLimit = (turnPlayer?.afkStreak || 0) >= 1 ? 15 : 40;
+    if (elapsed >= afkLimit) {
+      if (turnPlayer && !turnPlayer.isAI) { turnPlayer.afkStreak = (turnPlayer.afkStreak || 0) + 1;
+        if (turnPlayer.afkStreak >= 2) { turnPlayer.isAiTakeover = true; turnPlayer.afkTakeover = true; } }
       if (!turnPlayer || turnPlayer.hp <= 0) {
         advanceTurn(state);
       } else {

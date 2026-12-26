@@ -1357,6 +1357,15 @@ function updateLocalRoom(roomId, state) {
 function applyActionToState(state, seat, payload) {
   if (!hasSeat(state, seat)) return { error: "Ghế không thuộc phòng đấu" };
 
+  if (payload.action === "IM_BACK") {
+    const p = state.players?.find(x => x.seat === seat);
+    if (p) { p.afkStreak = 0; if (p.afkTakeover) { p.isAiTakeover = false; p.afkTakeover = false; } }
+    return { success: true, changed: true };
+  }
+  if (!["AI_STEP","AI_REACTION","SERVER_TICK"].includes(payload.action)) {
+    const p = state.players?.find(x => x.seat === seat);
+    if (p && !p.afkTakeover) p.afkStreak = 0; // hành động thật reset AFK
+  }
   if (payload.action === "FAST_FORWARD_MATCH") {
     return fastForwardMatchForDeadPlayer(state, seat, payload.connectedSeats);
   }
