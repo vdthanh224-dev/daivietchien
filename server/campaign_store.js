@@ -438,11 +438,10 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         let paid = 0; for (let l = 10; l < refund.fromLevel; l++) paid += 2000 + 1000 * l;
         refund.pool = Math.min(50000, paid); refund.paid = paid; refund.legacyFixed = true; changed = true;
       }
-      if (refund?.pool > 0 && !Object.keys(refund.shares || {}).length && !refund.poolClaimed
-          && player?.side && player.side === world.owners[name]) {
-        refund.poolClaimed = uid;
-        player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund.pool;
-        playerChanged = true; changed = true;
+      if (refund?.pool > 0 && !Object.keys(refund.shares || {}).length) {
+        const all = world.provinceBuildLedger?.[name] || [];
+        const tot = all.reduce((a, e) => a + e.amount, 0);
+        if (tot > 0) { refund.shares = {}; for (const e of all) refund.shares[e.uid] = (refund.shares[e.uid] || 0) + Math.floor(refund.pool * e.amount / tot); changed = true; }
       }
       if (refund?.shares?.[uid] && !refund.claimed[uid] && player) {
         refund.claimed[uid] = now;
@@ -651,10 +650,6 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(current.level>=10)fail("Tỉnh đã đạt cấp tối đa Lv10.");
       if(!Number.isSafeInteger(player.timber)||player.timber<amount)fail("Chưa đủ Mộc Liệu: đang có "+(Number.isSafeInteger(player.timber)?player.timber:0)+", cần "+amount+".");
       player.timber-=amount;
-      { const dayKey=new Date(now+7*3600000).toISOString().slice(0,10);
-        if(player.buildContribDay?.day!==dayKey)player.buildContribDay={day:dayKey,points:0};
-        const pts=Math.min(amount/20, Math.max(0,40-player.buildContribDay.points));
-        player.buildContribDay.points+=pts; addSeasonContribution(player, world.seasonIndex, pts); }
       let {level,progress}=current;
       const dayKey=new Date(now+7*3600000).toISOString().slice(0,10);
       world.provinceBuildDay||={};
@@ -673,7 +668,12 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         if(progress>=999.999){level+=1;progress=0;leveled=true;} else break;
       }
       if(level>=10)progress=0;
-      if(remaining>0&&effective>0) player.timber+=Math.floor(remaining*amount/effective);
+      const refundWood=remaining>0&&effective>0?Math.floor(remaining*amount/effective):0;
+      player.timber+=refundWood;
+      { const net=amount-refundWood;
+        if(player.buildContribDay?.day!==dayKey)player.buildContribDay={day:dayKey,points:0};
+        const pts=Math.min(net/20, Math.max(0,40-player.buildContribDay.points));
+        player.buildContribDay.points+=pts; addSeasonContribution(player, world.seasonIndex, pts); }
       world.provinceBuildLedger||={};
       (world.provinceBuildLedger[target]||=[]).push({uid,amount,effective,fromLevel,toLevel:level,at:now});
       world.provinceBuildLedger[target]=world.provinceBuildLedger[target].slice(-500);
