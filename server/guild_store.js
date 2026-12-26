@@ -154,7 +154,7 @@ function pruneReceipts(m) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "guild_upgrade", "guild_deputy_set", "guild_announce"];
+  "guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 export async function guildAction(db, user, input, match = null, now = Date.now()) {
   const uid = user.$id, action = input.action;
@@ -190,6 +190,24 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     const requireGuild = () => { if (!m.guild || !g) fail("Bạn chưa có quân đoàn."); };
     const contribOf = () => nonNeg(m.contrib[m.guild]);
     let extra = {};
+    m.lastActiveAt = now;
+    if (g && m.guild) {
+      g.memberActive = g.memberActive || {};
+      g.memberActive[uid] = now;
+      const leaderActive = g.memberActive[g.leader] || g.createdAt || now;
+      const absentMs = now - leaderActive;
+      if (g.leader !== uid && absentMs >= 10 * 86400000 && g.members.length > 1) {
+        const cands = g.members.filter(id => id !== g.leader && now - (g.memberActive[id] || 0) <= 7 * 86400000)
+          .sort((a, b) => ((g.deputies || []).includes(b) - (g.deputies || []).includes(a)) || ((g.memberActive[b] || 0) - (g.memberActive[a] || 0)));
+        if (cands.length) {
+          const old = g.leader; g.leader = cands[0];
+          g.deputies = (g.deputies || []).filter(id => id !== cands[0] && id !== old);
+          guildLog(g, cands[0], "auto_transfer", 0, old, now);
+          extra.autoTransferred = { from: old, to: cands[0] };
+          const nl = await readMember(cands[0]); nl.role = "LEADER"; await tx.put("guild_members", cands[0], nl);
+        }
+      }
+    }
 
     if (action === "view") {
       recordGuildTaskEvent(m, "guild_open", now);
@@ -210,6 +228,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       }
       if (!g || !Array.isArray(g.members)) fail("Quân đoàn không tồn tại.");
       migrateGuild(g, now);
+      if (action === "join" && g.joinMode === "approve") {
+        g.applications = (g.applications || []).filter(a => a.uid !== uid && now - a.at < 7 * 86400000);
+        g.applications.push({ uid, name: m.name, message: clean(input.message, 60), at: now });
+        await tx.put("guilds", guildId, g); await tx.put("guild_members", uid, m);
+        return { ok: true, applicationPending: true, guild: { id: guildId, name: g.name } };
+      }
       if (g.members.length >= guildCapacity(g.level)) fail("Quân đoàn đã đầy.");
       g.members.push(uid); m.guild = guildId; m.joinedAt = now;
       m.role = g.leader === uid ? "LEADER" : (g.deputies.includes(uid) ? "DEPUTY" : "MEMBER");
@@ -395,6 +419,46 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         fail("Chỉ trưởng/phó mới sửa thông báo Quân Đoàn.");
       g.announcement = { text: clean(input.text, 200), by: uid, at: now };
       extra = { announcement: g.announcement }; markReceipt();
+    } else if (action === "guild_join_mode") {
+      requireGuild(); if (g.leader !== uid) fail("Chỉ trưởng mới đổi chế độ gia nhập.");
+      g.joinMode = input.mode === "approve" ? "approve" : "open"; guildLog(g, uid, "join_mode", 0, g.joinMode, now); markReceipt();
+    } else if (action === "guild_application_decide") {
+      requireGuild(); if (g.leader !== uid && !(g.deputies || []).includes(uid)) fail("Chỉ trưởng/phó mới duyệt đơn.");
+      const app = (g.applications || []).find(a => a.uid === input.applicant);
+      if (!app) fail("Đơn không còn tồn tại.");
+      g.applications = g.applications.filter(a => a.uid !== input.applicant);
+      if (input.accept) {
+        if (g.members.length >= guildCapacity(g.level)) fail("Quân đoàn đã đầy.");
+        const other = await readMember(input.applicant);
+        if (other.guild) fail("Người xin đã vào đoàn khác.");
+        g.members.push(input.applicant); other.guild = guildId; other.joinedAt = now; other.role = "MEMBER";
+        if (other.contrib[guildId] === undefined) other.contrib[guildId] = 0;
+        await tx.put("guild_members", input.applicant, other);
+      }
+      guildLog(g, uid, input.accept ? "application_accept" : "application_reject", 0, input.applicant, now); markReceipt();
+    } else if (action === "guild_kick") {
+      requireGuild(); const target = input.target;
+      if (!g.members.includes(target) || target === g.leader) fail("Không đuổi được người này.");
+      if (g.leader !== uid && !(g.deputies || []).includes(uid)) fail("Chỉ trưởng/phó mới đuổi thành viên.");
+      if (g.leader !== uid && (g.deputies || []).includes(target)) fail("Phó không đuổi được phó.");
+      g.members = g.members.filter(id => id !== target);
+      g.deputies = (g.deputies || []).filter(id => id !== target);
+      const other = await readMember(target); other.guild = ""; other.role = "";
+      await tx.put("guild_members", target, other);
+      guildLog(g, uid, "kick", 0, target, now); markReceipt();
+    } else if (action === "guild_transfer") {
+      requireGuild(); if (g.leader !== uid) fail("Chỉ trưởng mới chuyển trưởng.");
+      if (!g.members.includes(input.to) || input.to === uid) fail("Người nhận phải là thành viên khác.");
+      g.deputies = (g.deputies || []).filter(id => id !== input.to);
+      if (g.deputies.length < guildDeputyCap(g.level)) g.deputies.push(uid);
+      g.leader = input.to;
+      const other = await readMember(input.to); other.role = "LEADER"; await tx.put("guild_members", input.to, other);
+      m.role = g.deputies.includes(uid) ? "DEPUTY" : "MEMBER";
+      guildLog(g, uid, "transfer", 0, input.to, now); markReceipt();
+    } else if (action === "guild_application_cancel") {
+      const gid = clean(input.guild, 36); const gg = gid ? await tx.get("guilds", gid) : null;
+      if (gg) { gg.applications = (gg.applications || []).filter(a => a.uid !== uid); await tx.put("guilds", gid, gg); }
+      extra = { applicationCancelled: true }; markReceipt();
     }
 
     if (action !== "view") {
@@ -416,7 +480,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
     return { id, name: p.name, role: guild.leader === id ? "LEADER" : (guild.deputies || []).includes(id) ? "DEPUTY" : "MEMBER",
       contrib: nonNeg(p.contrib[guildId]), asked: p.asked, received: p.received,
       avatar: identity.avatar || "", title: identity.title || "",
-      wings: identity.wings || "", level: nonNeg(identity.level) };
+      wings: identity.wings || "", level: nonNeg(identity.level), lastActiveAt: (guild.memberActive || {})[id] || p.lastActiveAt || 0 };
   })) : [];
   const d = m.daily, w = m.weekly;
   const bossTier = guild?.boss ? GUILD_ECONOMY.bossTiers.find(t => t.tier === guild.boss.tier) : null;
@@ -436,6 +500,10 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       nextUpgradeCost: guild.level < GUILD_ECONOMY.maxLevel ? GUILD_ECONOMY.upgradeCosts[guild.level - 1] : null,
       overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son",
       announcement: guild.announcement || { text: "", by: "", at: 0 },
+      joinMode: guild.joinMode || "open",
+      applications: (guild.leader === uid || (guild.deputies || []).includes(uid)) ? (guild.applications || []) : [],
+      leaderAbsentDays: Math.floor((now - ((guild.memberActive || {})[guild.leader] || guild.createdAt || now)) / 86400000),
+      leaderTransferWarning: Math.floor((now - ((guild.memberActive || {})[guild.leader] || guild.createdAt || now)) / 86400000) >= 7,
       upgradeEstimate: nextCost === null ? null : {
         dailyFundEstimate, fundNeeded: Math.max(0, nextCost - nonNeg(guild.fund)),
         daysToUpgrade: Math.ceil(Math.max(0, nextCost - nonNeg(guild.fund)) / dailyFundEstimate),
