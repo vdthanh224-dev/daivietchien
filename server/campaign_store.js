@@ -538,7 +538,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const silver=Math.round((loser.uid?125:50)*traits.silverFactor), renown=Math.round((loser.uid?108:47)*traits.renownFactor);
         wallet.silver=(wallet.silver||0)+silver;
         person.renownTotal=(person.renownTotal||0)+renown;
-        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1;} addSeasonContribution(person, world.seasonIndex, loser.uid ? 108 : npcWinContribution(person, now));
+        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1; person.campaignStats=person.campaignStats||{}; person.campaignStats.wins=(person.campaignStats.wins||0)+1;} addSeasonContribution(person, world.seasonIndex, loser.uid ? 108 : npcWinContribution(person, now));
         const board=await renownBoard(tx,now);
         const prior=board.entries[winner.uid];
         board.entries[winner.uid]={uid:winner.uid,pid:winner.pid,name:winner.name,points:(prior?.points||0)+renown,scoredAt:now};
@@ -580,27 +580,25 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const landDeficit=Math.max(...nodeCounts)-Object.values(historicalOwners()).filter(o=>o===side).length;
         const leastPopulated=(world.sides[side]||0)<=Math.min(...counts) && (world.sides[side]||0)<Math.max(...counts);
         const notMostPopulated=(world.sides[side]||0)<Math.max(...counts) || Math.max(...counts)===0;
-        bonus=(leastPopulated?3000:0)+(notMostPopulated?landDeficit*250:0);
-        if(bonus>0) {
-          const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
-          wallet.silver=(wallet.silver||0)+bonus;await tx.put("guild_members",uid,wallet);player.factionBonusClaimed=true;
-        }
+        bonus=Math.min(3000,(leastPopulated?3000:0)+(notMostPopulated?landDeficit*250:0)); player.pendingFactionBonus=bonus; bonus=0;
       }
       player.attributes=baseAttributes(player);player.joinedAt=player.joinedAt||now; player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]=(world.sides[side]||0)+1;changed=playerChanged=true;
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
-      if (!player.starterGiftClaimed) {
-        fail("Quà tân thủ Chiến Dịch đang chờ sổ cấp tài khoản phía máy chủ. Quyền nhận của bạn được giữ nguyên.");
-        const storedFood = player.foodKg ?? 0;
-        const wallet = member || {name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
-        const storedSilver = wallet.silver ?? 0;
-        if (!Number.isSafeInteger(storedFood) || storedFood < 0 || !Number.isSafeInteger(storedSilver)) fail("Số dư không hợp lệ.");
-        const food = storedFood + 500, silver = storedSilver + 10000;
-        if (!Number.isSafeInteger(food) || !Number.isSafeInteger(silver)) fail("Số dư không hợp lệ.");
-        player.foodKg = food; player.starterGiftClaimed = true;
-        wallet.silver = silver; await tx.put("guild_members",uid,wallet);
-        starterGranted = playerChanged = true;
-      }
+      if (player.starterGiftClaimed && !player.starterStages) fail("Đã nhận quà tân thủ rồi.");
+      player.starterStages||={}; const stage=Number(input.stage||1);
+      if(player.starterStages[stage]) fail("Đợt quà này đã nhận rồi.");
+      const stats=player.campaignStats||{};
+      if(stage===2 && !((stats.battles||0)>=3 && (stats.wins||0)>=1)) fail("Cần hoàn thành 3 trận Chiến Dịch và thắng ít nhất 1 trận.");
+      if(stage===3 && !(now-(player.joinedAt||now)>=7*86400000 && (stats.quests||0)>=5)) fail("Cần an cư 7 ngày và hoàn thành 5 nhiệm vụ Chiến Dịch.");
+      if(![1,2,3].includes(stage)) fail("Đợt quà không hợp lệ.");
+      const silver=[0,2000,3000,5000][stage]+(stage===3?Math.min(3000,player.pendingFactionBonus||0):0);
+      const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
+      wallet.silver=(wallet.silver||0)+silver; await tx.put("guild_members",uid,wallet);
+      if(stage===1) player.foodKg=(player.foodKg||0)+500;
+      if(stage===3){player.pendingFactionBonus=0;player.factionBonusClaimed=true;}
+      player.starterStages[stage]=now; if(Object.keys(player.starterStages).length>=3)player.starterGiftClaimed=true;
+      starterGranted=playerChanged=true; bonus=silver;
     } else if(input.action==="campaign_attr_focus") {
       const key=input.attr;
       if(!ATTR_KEYS.includes(key))fail("Thuộc tính định hướng không hợp lệ.");
@@ -707,7 +705,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const daily=dailyOf(player,now);
       if(daily.claimed.includes(quest.id))fail("Đã nhận thưởng nhiệm vụ này hôm nay.");
       if((daily.progress[quest.id]||0)<quest.target)fail("Chưa hoàn thành nhiệm vụ.");
-      daily.claimed.push(quest.id);
+      daily.claimed.push(quest.id); player.campaignStats=player.campaignStats||{}; player.campaignStats.quests=(player.campaignStats.quests||0)+1;
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
       {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"estate_campaign",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
@@ -786,6 +784,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const defending=world.owners[province]===player.side;
       if(!defending&&(!(player.assault||player.defeat?.province===province)||!canOccupy(world,player.side,province)))fail("Không có cuộc chiếm đóng hợp lệ.");
       if(player.queueProvince && player.queueProvince!==province)fail("Bạn đã xếp hàng ở tỉnh khác.");
+      player.campaignStats=player.campaignStats||{}; player.campaignStats.battles=(player.campaignStats.battles||0)+1; playerChanged=true;
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
