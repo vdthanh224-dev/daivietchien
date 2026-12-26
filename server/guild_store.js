@@ -373,7 +373,13 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       const id = await receiptId(uid, match.matchId);
       if (!await tx.get("guilds", id)) {
         recordGuildTaskEvent(m, match.won ? "win_match" : "play_match", now);
-        m.bossPoints = nonNeg(m.bossPoints) + nonNeg(match.bossPoints);
+        { let bp = nonNeg(match.bossPoints);
+          if (bp > 0) { const dayKey = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+            if (m.bossDay?.day !== dayKey) m.bossDay = { day: dayKey, count: 0, points: 0 };
+            if (m.bossDay.count >= 3) bp = match.won ? 15 : 3;
+            bp = Math.min(bp, Math.max(0, 220 - m.bossDay.points));
+            m.bossDay.count++; m.bossDay.points += bp; }
+          m.bossPoints = nonNeg(m.bossPoints) + bp; }
         m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + (match.won ? 25 : -10)); // rank PvP server
         await tx.put("guilds", id, { receipt: true });
       }
