@@ -289,12 +289,19 @@ export async function eventAction(db, user, input, now = Date.now()) {
           member.skinTickets = (member.skinTickets||0) + (mail.reward.skinTickets||0);
         } else claimedMail = { ...mail, duplicate: true };
       } else {
+        const reqId = clean(input.requestId, 80);
+        const sealReceipts = (state.sealReceipts ||= {});
+        if (reqId && sealReceipts[uid + ":" + reqId] !== undefined) {
+          sealClaimedGold = sealReceipts[uid + ":" + reqId];
+        } else {
         for (const seal of Object.values((state.seals ||= {})[uid] || {})) {
           if (now >= seal.expiresAt) continue;
           const days = Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY));
           if (days > 0) { sealClaimedGold += days * seal.dailyGold; seal.lastClaimAt += days * DAY; }
         }
         member.gold = (member.gold||0) + sealClaimedGold;
+        if (reqId) sealReceipts[uid + ":" + reqId] = sealClaimedGold;
+        }
       }
       await tx.put("guild_members", uid, member);
     }
@@ -311,23 +318,33 @@ export async function eventAction(db, user, input, now = Date.now()) {
     }
     guildBoard.sort((a, b) => b.score - a.score);
     const khanhState = kp ? state.khanh[`khanh-${kp.index}`] : null;
+    const mySeals = Object.values((state.seals || {})[uid] || {}).map(seal => ({ ...seal,
+        active: now < seal.expiresAt,
+        daysLeft: Math.max(0, Math.ceil((seal.expiresAt - now) / DAY)),
+        claimableGold: now < seal.expiresAt
+          ? Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY)) * seal.dailyGold : 0 }));
+    const phase = now < vp.closeAt ? "running" : "settled";
     return {
-      gained, cohort,
-      vuong: { ...vp, nextName: nextVp.personalName, nextGuildName: nextVp.guildName, nextStart: nextVp.start,
+      gained, cohort, serverNowMs: now, serverTime: now,
+      closeAtMs: vp.closeAt, phase, nextStartMs: nextVp.start,
+      khanhCloseAtMs: kp ? kp.closeAt : null,
+      sealTotals: { claimableGold: mySeals.reduce((a,x)=>a+x.claimableGold,0),
+        dailyGold: mySeals.filter(x=>x.active).reduce((a,x)=>a+x.dailyGold,0),
+        activeCount: mySeals.filter(x=>x.active).length },
+      vuong: { ...vp, closeAtMs: vp.closeAt, phase, nextStartMs: nextVp.start,
+        nextName: nextVp.personalName, nextGuildName: nextVp.guildName, nextStart: nextVp.start,
         personal: board(p?.personal?.[cohort.key], uid),
         guild: guildBoard.slice(0, 50), myGuildId },
-      khanh: kp && { ...kp, board: board(khanhState?.scores, uid),
+      khanh: kp && { ...kp, closeAtMs: kp.closeAt,
+        phase: !kp.active ? "upcoming" : now < kp.closeAt ? "running" : "settled",
+        board: board(khanhState?.scores, uid),
         showEmperorBeside: kp.active && kp.name === "Văn Võ Khanh" },
       emperor: emperorRanking(state).slice(0, 50),
       myTitles: state.titles[uid] || [],
       rewards: EVENT_REWARDS, sealDaily: SEAL_DAILY,
       mail: ((state.mail || {})[uid] || []).filter(m => !m.claimed),
       claimedMail, sealClaimedGold,
-      mySeals: Object.values((state.seals || {})[uid] || {}).map(seal => ({ ...seal,
-        active: now < seal.expiresAt,
-        daysLeft: Math.max(0, Math.ceil((seal.expiresAt - now) / DAY)),
-        claimableGold: now < seal.expiresAt
-          ? Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY)) * seal.dailyGold : 0 })),
+      mySeals,
       calendar: { vuong: PERSONAL_TITLES.map((name, i) => ({ name, guildName: GUILD_TITLES[i], cong: GUILD_TITLES[i].replace(/Vương$/, "Công"), rule: VUONG_RULES[i].rule })),
         khanh: KHANH_TITLES },
     };
