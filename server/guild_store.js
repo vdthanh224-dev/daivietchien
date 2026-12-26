@@ -307,6 +307,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       requireGuild();
       if (input.to === uid || !g.members.includes(input.to)) fail("Người nhận phải là đồng đội trong quân đoàn.");
       const other = await readMember(input.to), hero = other.asked;
+      // Backfill thành viên cũ thiếu joinedAt (trước khi có trường này):
+      // coi đã vào đoàn từ ngày lập đoàn, tối thiểu đủ 3 ngày để không thưởng 0 vĩnh viễn.
+      for (const mem of [m, other]) {
+        if (!mem.joinedAt) mem.joinedAt = Math.min(g.createdAt || now - 3 * 86400000, now - 3 * 86400000);
+        if (!mem.accountCreatedAt) mem.accountCreatedAt = Math.min(mem.joinedAt, now - 7 * 86400000);
+      }
       if (!hero || other.received >= 5 || hero !== input.hero) fail("Yêu cầu đã đủ hoặc đã đổi.");
       const balance = (m.shards[hero] || 0); // phương án B: chỉ delta server, bỏ prefs.heroShards
       // Mảnh vừa được tặng khóa tặng lại 7 ngày (dùng nâng cấp bình thường).
