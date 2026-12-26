@@ -135,9 +135,30 @@ async function receiptId(uid, match) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid + "|" + match));
   return "r" + Array.from(new Uint8Array(bytes).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
 }
-function pruneReceipts(m) {
-  const keys = Object.keys(m.receipts || {});
-  const now=Date.now(); for(const k of keys){const v=m.receipts[k]; if(typeof v==="number"&&now-v>90*86400000)delete m.receipts[k];} const rest=Object.keys(m.receipts||{}); if(rest.length>5000)for(const k of rest.slice(0,rest.length-5000))delete m.receipts[k];
+// Biên lai dùng chung nhiều hệ, phải phân biệt namespace khi tỉa:
+// - marketday:<ngày>:... là BỘ ĐẾM trần chợ (giá trị = số lượng), không phải timestamp;
+//   chỉ xóa khi ngày trong khóa cũ hơn 3 ngày, spam không phá được trần ngày.
+// - gacha:... giá trị {heroId, at}: xét at, giữ 400 ngày để replay không quay lại.
+// - namespace bảo vệ (checkin/merit/questprog/market/giftcode) giữ 90 ngày theo timestamp.
+// - trần số lượng chỉ tỉa biên lai guild thường, không bao giờ xóa namespace bảo vệ.
+const PROTECTED_RECEIPT = /^(marketday:|gacha:|checkin:|merit|questprog:|market:|giftcode)/;
+export function pruneReceipts(m, now = Date.now()) {
+  if (!m.receipts) return;
+  const today = new Date(now + 7*3600000).toISOString().slice(0,10);
+  for (const k of Object.keys(m.receipts)) {
+    const v = m.receipts[k];
+    if (k.startsWith("marketday:")) {
+      const day = k.split(":")[1] || "";
+      if (day && day < new Date(now - 3*86400000 + 7*3600000).toISOString().slice(0,10)) delete m.receipts[k];
+    } else if (k.startsWith("gacha:")) {
+      const at = (v && typeof v === "object") ? v.at : v;
+      if (Number.isFinite(at) && now - at > 400*86400000) delete m.receipts[k];
+    } else if (typeof v === "number" && v > 1e12 && now - v > 90*86400000) {
+      delete m.receipts[k];
+    }
+  }
+  const ordinary = Object.keys(m.receipts).filter(k => !PROTECTED_RECEIPT.test(k));
+  if (ordinary.length > 2000) for (const k of ordinary.slice(0, ordinary.length - 2000)) delete m.receipts[k];
 }
 
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
@@ -175,7 +196,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     const requestId = clean(input.requestId, 80);
     const receiptKey = requestId ? action + ":" + requestId : "";
     const alreadyApplied = receiptKey && m.receipts[receiptKey];
-    const markReceipt = () => { if (receiptKey) { m.receipts[receiptKey] = now; pruneReceipts(m); } };
+    if ((action === "guild_announce" || action === "guild_join_mode") && !alreadyApplied) {
+      m.actionRate = m.actionRate || {};
+      if (now - (m.actionRate[action] || 0) < 10000) fail("Thao tác quá nhanh, chờ 10 giây.");
+      m.actionRate[action] = now;
+    }
+    const markReceipt = () => { if (receiptKey) { m.receipts[receiptKey] = now; pruneReceipts(m, now); } };
     const requireGuild = () => { if (!m.guild || !g) fail("Bạn chưa có quân đoàn."); };
     const contribOf = () => nonNeg(m.contrib[m.guild]);
     let extra = {};

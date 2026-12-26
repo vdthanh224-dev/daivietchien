@@ -654,20 +654,28 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
-      world.lastSeason=(world.seasonArchive&&(world.seasonArchive[input.seasonIndex]||world.seasonArchive[player.seasonContributionPrevIndex]||world.seasonArchive[player.seasonContributionIndex]))||world.lastSeason; if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
-      player.seasonClaimed=player.seasonClaimed||{}; if(player.seasonClaimed[world.lastSeason.index])fail("Đã nhận thưởng mùa này.");
-      if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
-      const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
-      const contribution=seasonContributionOf(player, world.lastSeason.index); if(!player.joinedAt)player.joinedAt=now;
+      // Claim mặc định (không chỉ định mùa): chọn mùa archive cũ nhất chưa claim
+      // mà đóng góp đủ 100, để hoạt động xen giữa mùa mới không làm mất thưởng mùa cũ.
+      player.seasonClaimed=player.seasonClaimed||{};
+      const archive=Object.values(world.seasonArchive||{}).sort((a,b)=>a.index-b.index);
+      const season=(input.seasonIndex!==undefined ? world.seasonArchive?.[input.seasonIndex]
+        : archive.find(a=>!player.seasonClaimed[a.index] && seasonContributionOf(player,a.index)>=100
+            && !(player.joinedAt && a.closedAt && player.joinedAt>a.closedAt)))
+        || (input.seasonIndex!==undefined ? null : world.lastSeason);
+      if(!season)fail("Chưa có mùa nào chốt.");
+      if(player.seasonClaimed[season.index])fail("Đã nhận thưởng mùa này.");
+      if(player.joinedAt && season.closedAt && player.joinedAt>season.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
+      const rank=1+Object.values(season.scores||{}).filter(v=>v>(season.scores[player.side]||0)).length; // hòa đồng hạng
+      const contribution=seasonContributionOf(player, season.index); if(!player.joinedAt)player.joinedAt=now;
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
       const base=seasonRewards(rank);
       const reward={silver:Math.floor(base.silver*F),foodKg:Math.floor(base.foodKg*F),timber:Math.floor(base.timber*F)};
-      player.seasonClaimedIndex=world.lastSeason.index; player.seasonClaimed[world.lastSeason.index]=now; player.seasonMigrated=true;
+      player.seasonClaimedIndex=season.index; player.seasonClaimed[season.index]=now; player.seasonMigrated=true;
       player.foodKg=(player.foodKg||0)+reward.foodKg;player.timber=(player.timber||0)+reward.timber;
       const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
       wallet.silver=(wallet.silver||0)+reward.silver;await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);
-      player.lastSeasonClaim={index:world.lastSeason.index,rank,reward,at:now};playerChanged=true;
+      player.lastSeasonClaim={index:season.index,rank,reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_market_trade") { fail("Chợ cũ đã đóng, hãy dùng chợ cung cầu."); } else if(false) {
       const prices=marketPrices(now), amount=input.amount;
       if(!Number.isSafeInteger(amount)||amount<10||amount>5000)fail("Mỗi lần giao dịch từ 10 đến 5.000 đơn vị.");
