@@ -157,7 +157,7 @@ await assert.rejects(guildAction(db2, mk("newbie"), { action: "join", guild: "g_
 // CHQĐ/người/ngày = 40 + 40 + lãi boss/lượt; boss1 lãi ròng 300/18 lượt.
 function simulate(members, days, startFund, bossTier) {
   const t = GUILD_ECONOMY.bossTiers[bossTier - 1];
-  const bossNetPerTurn = (t.rewardFund - t.cost) / (t.hp / 7); // sát thương trung vị 7/lượt
+  const bossNetPerTurn = (t.rewardFund - t.cost) / (t.hp / 6); // sát thương trung vị 6/lượt
   return startFund + days * members * (40 + 40 + 3 * bossNetPerTurn);
 }
 assert.ok(simulate(10, 2, 500, 1) < 4200, "2 ngày chưa đủ Lv2");
@@ -166,7 +166,7 @@ assert.ok(simulate(15, 6, 0, 2) < 13500 && simulate(15, 7, 0, 2) >= 13500, "Lv2-
 assert.ok(simulate(20, 14, 0, 3) < 40000 && simulate(20, 15, 0, 3) >= 39000 && simulate(20, 16, 0, 3) >= 40000, "Lv3->4 khoảng 15 ngày (39750/40000 cuối ngày 15, đủ đầu ngày 16)");
 // Farm tối đa (mua đủ 3 lượt) không vỡ nhịp: lãi/lượt mọi bậc gần bằng nhau.
 for (const t of GUILD_ECONOMY.bossTiers) {
-  const turnsToKill = t.hp / 7;
+  const turnsToKill = t.hp / 6;
   const netPerTurn = (t.rewardFund - t.cost) / turnsToKill;
   assert.ok(netPerTurn > 15 && netPerTurn < 18, "lãi/lượt bậc " + t.tier + " = " + netPerTurn);
 }
