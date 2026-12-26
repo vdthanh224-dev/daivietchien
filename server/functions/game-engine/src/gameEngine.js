@@ -462,14 +462,16 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
 function buildPublicMatchStats(state) {
   const statsBySeat = ensureMatchStatsBySeat(state);
   const out = {};
-  const topDamage = Math.max(0, ...Object.values(statsBySeat).map(stats => stats.damageDealt));
+  const mvpScore = v => (Number(v?.damageDealt)||0) + (Number(v?.healingDone)||0) + (Number(v?.kills)||0)*2 + (Number(v?.cardsPlayed)||0)*0.25;
+  const mvpSeat = Object.entries(statsBySeat).filter(([,v])=>mvpScore(v)>0).sort((a,b)=>mvpScore(b[1])-mvpScore(a[1]) || (b[1].kills||0)-(a[1].kills||0) || Number(a[0])-Number(b[0]))[0]?.[0];
   for (const [seatKey, val] of Object.entries(statsBySeat)) {
     out[seatKey] = {
       damageDealt: Math.max(0, Number(val?.damageDealt) || 0),
       cardsPlayed: Math.max(0, Number(val?.cardsPlayed) || 0),
       kills: Math.max(0, Number(val?.kills) || 0),
       healingDone: Math.max(0, Number(val?.healingDone) || 0),
-      isMvp: Number(val?.damageDealt) > 0 && Number(val.damageDealt) === topDamage
+      mvpScore: Math.round(mvpScore(val)*100)/100,
+      isMvp: seatKey === mvpSeat
     };
   }
   return out;
