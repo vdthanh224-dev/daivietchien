@@ -41,6 +41,8 @@ assert.equal(join2v2.room.slots[1].isDragon, true);
 const full2v2 = store.joinRoom(r1.room.code, { userId: "u4", userName: "Guest 4" });
 assert.equal(full2v2.ok, false, "3rd player cannot enter a 2-slot 2v2 duo room");
 
+assert.equal(store.startRoom(r1.room.code, "u1").ok, false, "chưa sẵn sàng chặn start");
+store.setReady(r1.room.code, "u3", true);
 const start2v2 = store.startRoom(r1.room.code, "u1");
 assert.equal(start2v2.ok, true);
 assert.equal(start2v2.kind, "MATCHMAKING");
