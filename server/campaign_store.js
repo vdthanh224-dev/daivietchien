@@ -328,7 +328,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if (!people.has(entry.uid)) people.set(entry.uid,await tx.get("guilds",entry.pid));
       return people.get(entry.uid);
     };
-    let changed = world !== savedWorld, playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false;
+    let changed = world !== savedWorld, playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false, justCrossedMilestone = null;
     function returnToCapital(person) {
       const capital = SIDES[person.side];
       if (!capital || (person.province === capital && !person.travel && !person.assault && !person.battle && !person.queueProvince)) return false;
@@ -505,6 +505,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp: cần "+cost+" mảnh.");
         if(!Number.isSafeInteger(player.foodKg)||player.foodKg<rice)fail("Chưa đủ lúa để nâng cấp: cần "+rice+" kg.");
         player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;
+        if([5,12,25,50].includes(level+1))justCrossedMilestone={attr:key,level:level+1};
         if(receipt){player.attrReceipts["upgrade:"+receipt]=now;const ks=Object.keys(player.attrReceipts);for(const k of ks.slice(0,Math.max(0,ks.length-100)))delete player.attrReceipts[k];}
       }
     } else if(input.action==="campaign_attr_convert") {
@@ -692,7 +693,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     reply.sides=world.sides;
     {const scores=factionScores(world);reply.season={index:world.seasonIndex,endsAt:(world.seasonIndex+1)*SEASON_MS,goal:SEASON_GOAL,scores,standings:Object.keys(scores).sort((a,b)=>scores[b]-scores[a]),lastSeason:world.lastSeason||null,canClaimSeason:!!(world.lastSeason&&player.side&&(player.seasonClaimedIndex??-1)<world.lastSeason.index)};}
     {const daily=dailyOf(player,now);reply.daily={day:daily.day,quests:DAILY_QUESTS.map(q=>({...q,progress:Math.min(q.target,daily.progress[q.id]||0),claimed:daily.claimed.includes(q.id)}))};}
-    reply.market=marketPrices(now);reply.report=report;reply.bonus=bonus;reply.starterGranted=starterGranted;reply.attrTraining=attrTrainingView(player,now);if(attrRefunds)reply.attrRefunds=attrRefunds;
+    reply.market=marketPrices(now);reply.report=report;reply.bonus=bonus;reply.starterGranted=starterGranted;reply.attrTraining=attrTrainingView(player,now);if(attrRefunds)reply.attrRefunds=attrRefunds;reply.just_crossed_milestone=justCrossedMilestone;
     reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>{const pl=provinceLevelOf(world,name);return [name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name],level:pl.level,progress:pl.progress/10,progressPermille:pl.progress,levelCost:provinceLevelCost(pl.level),garrisonCap:garrisonCap(pl.level,name,world.owners[name]),station:isStation(name)}];}));
     const wallet=bonus || starterGranted ? await tx.get("guild_members",uid) : wallets.get(uid);
     if(wallet) {reply.wallet={silver:wallet.silver,shards:wallet.shards||{}};reply.bossPoints=wallet.bossPoints||0;}

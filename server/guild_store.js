@@ -154,7 +154,7 @@ function pruneReceipts(m) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "guild_upgrade", "guild_deputy_set"];
+  "guild_upgrade", "guild_deputy_set", "guild_announce"];
 
 export async function guildAction(db, user, input, match = null, now = Date.now()) {
   const uid = user.$id, action = input.action;
@@ -174,6 +174,11 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     };
     const m = await readMember(uid);
     ensureWalletBase(m, user);
+    { const prefs = user?.prefs || {};
+      m.identity = { avatar: clean(prefs.avatar ?? prefs.avatarPath, 120),
+        title: clean(prefs.title, 60),
+        wings: clean(prefs.wings ?? prefs.wing ?? prefs.equippedWing, 60),
+        level: Math.max(0, int(Number(prefs.level)) || 0) }; }
     let guildId = m.guild || (action === "join" ? clean(input.guild, 36) : "");
     if (guildId && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,35}$/.test(guildId)) fail("Mã quân đoàn không hợp lệ.");
     let g = guildId ? await tx.get("guilds", guildId) : null;
@@ -380,6 +385,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         other.role = "MEMBER";
       }
       await tx.put("guild_members", target, other); markReceipt();
+    } else if (action === "guild_announce") {
+      requireGuild();
+      if (g.leader !== uid && !(g.deputies || []).includes(uid))
+        fail("Chỉ trưởng/phó mới sửa thông báo Quân Đoàn.");
+      g.announcement = { text: clean(input.text, 200), by: uid, at: now };
+      extra = { announcement: g.announcement }; markReceipt();
     }
 
     if (action !== "view") {
@@ -397,20 +408,34 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
   const guild = m.guild && g ? g : null;
   const members = guild ? await Promise.all(guild.members.map(async id => {
     const p = id === uid ? m : await readMember(id);
+    const identity = p.identity || {};
     return { id, name: p.name, role: guild.leader === id ? "LEADER" : (guild.deputies || []).includes(id) ? "DEPUTY" : "MEMBER",
-      contrib: nonNeg(p.contrib[guildId]), asked: p.asked, received: p.received };
+      contrib: nonNeg(p.contrib[guildId]), asked: p.asked, received: p.received,
+      avatar: identity.avatar || "", title: identity.title || "",
+      wings: identity.wings || "", level: nonNeg(identity.level) };
   })) : [];
   const d = m.daily, w = m.weekly;
   const bossTier = guild?.boss ? GUILD_ECONOMY.bossTiers.find(t => t.tier === guild.boss.tier) : null;
   const bossState = !guild?.boss ? (now < nonNeg(guild?.bossCooldownUntil) ? "cooldown" : "none")
     : guild.boss.state === "alive" ? "alive" : guild.boss.state === "dead" ? "dead" : "cooldown";
-  return { ok: true, ...extra, serverTime: now,
+  const vnNow = new Date(now + 7 * 3600000);
+  const nextResetAt = Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate() + 1) - 7 * 3600000;
+  const nextCost = guild && guild.level < GUILD_ECONOMY.maxLevel ? GUILD_ECONOMY.upgradeCosts[guild.level - 1] : null;
+  // Ước lượng nhịp chăm chỉ Hộ Bộ: mỗi người/ngày quỹ 80 (nộp+nhiệm vụ) + lãi boss ~50.
+  const dailyFundEstimate = guild ? Math.max(1, guild.members.length) * 130 : 0;
+  return { ok: true, ...extra, serverTime: now, nextResetAt,
+    secondsToReset: Math.max(0, Math.floor((nextResetAt - now) / 1000)),
     guild: guild && { id: guildId, name: guild.name, tag: guild.tag, level: guild.level,
       capacity: guildCapacity(guild.level), memberCount: guild.members.length,
       leader: guild.leader, deputies: guild.deputies || [], fund: nonNeg(guild.fund),
       fundCap: guildFundCap(guild.level),
       nextUpgradeCost: guild.level < GUILD_ECONOMY.maxLevel ? GUILD_ECONOMY.upgradeCosts[guild.level - 1] : null,
-      overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son" },
+      overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son",
+      announcement: guild.announcement || { text: "", by: "", at: 0 },
+      upgradeEstimate: nextCost === null ? null : {
+        dailyFundEstimate, fundNeeded: Math.max(0, nextCost - nonNeg(guild.fund)),
+        daysToUpgrade: Math.ceil(Math.max(0, nextCost - nonNeg(guild.fund)) / dailyFundEstimate),
+        formula: "thành viên × 130 quỹ/ngày (nộp 40 + nhiệm vụ 40 + lãi boss ~50, nhịp chăm chỉ Hộ Bộ)" } },
     capacity: guild ? guildCapacity(guild.level) : guildCapacity(1),
     members, role: guild ? (guild.leader === uid ? "LEADER" : (guild.deputies || []).includes(uid) ? "DEPUTY" : "MEMBER") : "",
     contrib: guild ? nonNeg(m.contrib[guildId]) : 0,
@@ -421,7 +446,9 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       weekly: { done: nonNeg(w.tasksDoneCount), target: GUILD_ECONOMY.weeklyTaskTarget,
         claimed: !!w.weeklyTaskClaimed, reward: GUILD_ECONOMY.weeklyTaskReward } },
     shop: GUILD_ECONOMY.shop.map(s => ({ id: s.id, label: s.label, price: s.price, limit: s.limit,
-      unlockLevel: s.unlockLevel, choices: s.choices || null, usedThisWeek: nonNeg(w.shop[s.id]) })),
+      unlockLevel: s.unlockLevel, choices: s.choices || null,
+      heroChoiceRange: s.choices === "hero" ? { min: 1, max: 100 } : null,
+      usedThisWeek: nonNeg(w.shop[s.id]) })),
     boss: { state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
       hp: guild?.boss ? Math.max(0, guild.boss.hp) : 0, maxHp: guild?.boss?.maxHp || 0,
       cost: bossTier?.cost || 0, rewardFund: bossTier?.rewardFund || 0,

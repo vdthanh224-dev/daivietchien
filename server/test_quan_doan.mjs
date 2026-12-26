@@ -172,4 +172,16 @@ for (const t of GUILD_ECONOMY.bossTiers) {
 }
 assert.equal(guildCapacity(10), 55);
 
+// API bổ cho Hình Bộ: identity, thông báo, reset, ước nâng, picker
+leader.prefs.avatar = "hero_47"; leader.prefs.title = "Vương"; leader.prefs.wings = "canh_vang"; leader.prefs.level = 12;
+out = await run(leader, { action: "guild_announce", text: "Tối nay đánh boss bậc 1" });
+assert.equal(out.guild.announcement.text, "Tối nay đánh boss bậc 1");
+const me = out.members.find(x => x.id === "leader");
+assert.equal(me.avatar, "hero_47"); assert.equal(me.title, "Vương"); assert.equal(me.wings, "canh_vang"); assert.equal(me.level, 12);
+assert.ok(out.nextResetAt > now && out.secondsToReset > 0);
+assert.ok(out.guild.upgradeEstimate.daysToUpgrade >= 0 && out.guild.upgradeEstimate.formula.includes("130"));
+assert.deepEqual(out.shop.find(x => x.id === "hero_shards").heroChoiceRange, { min: 1, max: 100 });
+assert.ok(out.wallet.availableSilver >= 0 && out.wallet.availableGold >= 0);
+await assert.rejects(run(member, { action: "guild_announce", text: "giả" }), /trưởng\/phó/);
+
 console.log("PASS quan-doan: phó/quyền, nộp Bạc idempotent+ví khóa prefs, nhiệm vụ server, boss race/lượt/mua/chốt/diệt/triệu hồi lại/hủy-cooldown, shop, nâng cấp, đóng băng CHCN, ghế cuối, migration, mô phỏng 3/7/15");

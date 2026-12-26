@@ -95,16 +95,22 @@ export function attrTrainingView(player, now) {
         shardsShort: Math.max(0, needShards - shards[key]),
         label: attrMilestoneLabel(key, nextMilestone) };
     }
+    const effect = key === "command" ? effects.command : key === "intellect" ? effects.intellect : null;
     attrs[key] = { level, shards: shards[key],
       nextCost: attrSkillCostFor(key, level), nextRice: attrSkillRiceCostFor(key, level),
-      milestones: MILESTONE_KEYS.includes(key) ? ATTR_MILESTONES : [],
-      nextMilestone, toMilestone,
-      effect: key === "command" ? effects.command : key === "intellect" ? effects.intellect : null };
+      next_cost: { shards: attrSkillCostFor(key, level), rice: attrSkillRiceCostFor(key, level) },
+      milestones: MILESTONE_KEYS.includes(key)
+        ? ATTR_MILESTONES.map(m => ({ level: m, label: attrMilestoneLabel(key, m), reached: level >= m })) : [],
+      nextMilestone, toMilestone, effect, current_effect: effect };
   }
   return { attrs, effects,
-    focus: { key: focus.key || "", canChangeToday: focus.changedDay !== focus.day,
-      convertedToday: focus.convertedToday, convertCap: ATTR_FOCUS_CONVERT_DAILY_CAP,
-      gainedToday: focus.gainedToday } };
+    focus: { key: focus.key || "", attr: focus.key || "",
+      canChangeToday: focus.changedDay !== focus.day,
+      changed_today: focus.changedDay === focus.day,
+      convertedToday: focus.convertedToday, convert_used: focus.convertedToday,
+      convertCap: ATTR_FOCUS_CONVERT_DAILY_CAP, convert_cap: ATTR_FOCUS_CONVERT_DAILY_CAP,
+      gainedToday: focus.gainedToday, today_shards: focus.gainedToday,
+      expected_today: 6 } };
 }
 
 const cleanCount = (value, max) => Number.isSafeInteger(value) && value >= 0 ? Math.min(value, max) : 0;
