@@ -2730,6 +2730,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const res = customRoomStore.setReady(payload.code, actorId, payload.ready);
             if (!res.ok) return sendCustomRoomError(socket, res.error);
             broadcastCustomRoomState(res.room);
+            return;
           }
           if (action === "CUSTOM_ROOM_SET_MODE") {
             const res = customRoomStore.setMode(payload.code, actorId, payload.modeId);
