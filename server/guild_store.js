@@ -295,6 +295,8 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         if(r.limit && nonNeg(m.craftWeek.counts[id])>=r.limit) fail("Đã hết lượt tuần này.");
         if(availableSilver(m)<(r.silver||0)) fail("Chưa đủ Bạc.");
         for(const [mat,n] of Object.entries(r.cost)) if(nonNeg(m.materials[mat])<n) fail("Thiếu vật liệu "+mat+".");
+        if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng.");}
+        if(id==="dynasty_summon" && !["Trưng Vương / Văn Lang","Ngô – Đinh – Tiền Lê","Lý","Trần"].includes(input.era)) fail("Hãy chọn triều đại.");
         for(const [mat,n] of Object.entries(r.cost)) m.materials[mat]=nonNeg(m.materials[mat])-n;
         m.silver=int(m.silver)-(r.silver||0);
         if(r.limit) m.craftWeek.counts[id]=nonNeg(m.craftWeek.counts[id])+1;
@@ -302,6 +304,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         else if(id==="skin_ticket"){m.skinTickets=nonNeg(m.skinTickets)+1; extra={granted:{skinTickets:1}};}
         else if(id==="dynasty_summon"){const eras={"Trưng Vương / Văn Lang":[1,21],"Ngô – Đinh – Tiền Lê":[22,37],"Lý":[38,47],"Trần":[48,75]}; const p=eras[input.era]; if(!p) fail("Hãy chọn triều đại."); const h=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); m.shards[h]=nonNeg(m.shards[h])+15; extra={granted:{heroId:h,shards:{[h]:15}}};}
         else {m.cosmetics=[...(m.cosmetics||[]),id]; extra={granted:{cosmetic:id}};}
+        (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
     } else if (action === "create" || action === "join") {
