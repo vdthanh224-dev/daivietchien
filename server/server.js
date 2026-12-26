@@ -1563,7 +1563,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
       candidateHeroIds, availableHeroIds, heroLevels, heroLevel, equippedSkins, skinId, masteryByHero, masteryTier, frameId, maxHp, startingHp, hp, accountId, accountUserId, bossPoints, pveRelics, bossId, ...publicSlot } = slot;
     const own = Number(slot.seat) === Number(seat);
     const publicKing = dynasty && role === "KING" && slot.isLocked;
-    const revealHero = completed || own || publicKing || (modeId === "boss_coop" && slot.seat === 4);
+    const revealHero = completed || own || publicKing || (modeId === "boss_coop" && slot.seat === 4) || (modeId === "guild_boss_solo" && slot.seat === 2);
     return {
       ...publicSlot,
       role: own || role === "KING" ? role || "" : undefined,
@@ -2016,7 +2016,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
   let slots = makeDraftSlots(rawSlots, boundSeat, payload);
-  const bossId = modeId==="guild_boss_solo" ? ["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,(payload.guildBossTier||1)-1))] : modeId==="boss_coop" ? activeBoss() : "";
+  const bossId = modeId==="guild_boss_solo" ? "HO_YEU" : modeId==="boss_coop" ? activeBoss() : "";
   if(bossId) {
     const bossSeat = modeId==="guild_boss_solo" ? 2 : 4;
     for(const slot of slots) slot.isDragon=slot.seat!==bossSeat;
@@ -2914,6 +2914,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               const info=guildDb&&slot.accountId?await guildBossAttemptInfo(guildDb,{uid:slot.accountId,attemptId:String(payload.guildBossAttemptId||"")}).catch(()=>null):null;
               if(!info) return socket.send(JSON.stringify({type:"ERROR",error:"Lượt boss Quân Đoàn không hợp lệ hoặc đã dùng"}));
               room.draft.guildBossAttemptId=String(payload.guildBossAttemptId); room.draft.guildBossTier=info.tier;
+              room.draft.bossId=["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,info.tier-1))];
+              { const bs=room.draft.slots.find(x=>x.seat===2); if(bs){ bs.bossId=room.draft.bossId; bs.heroName=GUILD_BOSSES[room.draft.bossId].name; bs.maxHp=GUILD_BOSSES[room.draft.bossId].hp; bs.hp=bs.maxHp; bs.startingHp=bs.maxHp; } }
             }
             if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
