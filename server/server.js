@@ -258,7 +258,7 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.roomId||room.draft?.roomId||room.state?.roomId),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
+    recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,

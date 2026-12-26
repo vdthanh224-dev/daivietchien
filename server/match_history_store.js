@@ -1,4 +1,4 @@
-export const MATCH_HISTORY_MODES = ["2v2","dynasty_5","dynasty_8","brawl_weekly","boss_coop","guild_boss_solo","campaign_1v1"];
+export const MATCH_HISTORY_MODES = ["2v2","dynasty_5","dynasty_8","brawl_weekly","boss_coop","guild_boss_solo","campaign_1v1","ffa_4","ffa_8","4v4","1v1"];
 const clean=(v,n=64)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,n);
 const num=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)/100):0;};
 export function normalizeHistoryMode(mode){return MATCH_HISTORY_MODES.includes(mode)?mode:"";}
@@ -12,7 +12,7 @@ export function sanitizeMatchHistoryEntry(raw){
     name:clean(p?.name,48),heroId:clean(p?.heroId,32),heroName:clean(p?.heroName,48),isAI:!!p?.isAI,
     stats:p?.stats&&typeof p.stats==="object"?{damageDealt:num(p.stats.damageDealt),healingDone:num(p.stats.healingDone),kills:num(p.stats.kills),cardsPlayed:num(p.stats.cardsPlayed),mvpScore:num(p.stats.mvpScore),isMvp:!!p.stats.isMvp}:null
   })).filter(p=>p.seat>0):[];
-  return {id:clean(raw.id||raw.matchId,96),at:Math.max(0,Number(raw.at)||0),mode,result,abandoned:!!raw.abandoned,
+  const _id=clean(raw.id||raw.matchId,96); if(!_id.includes(":"))return null; return {id:_id,at:Math.max(0,Number(raw.at)||0),mode,result,abandoned:!!raw.abandoned,
     heroId:clean(raw.heroId,32),heroName:clean(raw.heroName,48),
     stats:raw.stats&&typeof raw.stats==="object"?{damageDealt:num(raw.stats.damageDealt),healingDone:num(raw.stats.healingDone),kills:num(raw.stats.kills),cardsPlayed:num(raw.stats.cardsPlayed),mvpScore:num(raw.stats.mvpScore),isMvp:!!raw.stats.isMvp}:null,
     lineup};
