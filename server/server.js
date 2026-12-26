@@ -2349,6 +2349,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
       if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
+      if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
+        const m = await tx.get("guild_members", account.$id) || {};
+        if (m.tutorialClaimed) return { ok:true, duplicate:true, granted:{} };
+        m.tutorialClaimed = Date.now(); m.silver = (m.silver||0) + 5000;
+        await tx.put("guild_members", account.$id, m);
+        return { ok:true, granted:{silver:5000}, walletDelta:{silver:5000} };
+      }));
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
