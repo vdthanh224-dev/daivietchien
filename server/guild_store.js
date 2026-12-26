@@ -319,6 +319,9 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (now < nonNeg(g.bossCooldownUntil)) fail("Boss vừa bị hủy, hãy chờ hết thời gian hồi triệu hồi.");
       if (nonNeg(g.fund) < tier.cost) fail("Cống hiến Quân đoàn không đủ để triệu hồi boss.");
       g.fund = nonNeg(g.fund) - tier.cost;
+      // Lưu attempt boss cũ chưa settle để trận đang đánh không mất cống hiến khi summon ghi đè.
+      if (g.boss?.attempts) { g.bossArchive = g.bossArchive || {};
+        for (const [aid, at] of Object.entries(g.boss.attempts)) g.bossArchive[aid] = { ...at, tier: g.boss.tier }; }
       g.boss = { instanceId: "b" + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36),
         tier: tier.tier, hp: tier.hp, maxHp: tier.hp, state: "alive",
         summonedAt: now, summonedBy: uid, damageBy: {}, attempts: {} };
@@ -478,18 +481,19 @@ export async function guildBossSettle(db, { uid, attemptId, damage, matchId }, n
     const g = await tx.get("guilds", m.guild);
     if (!g?.boss) fail("Không có boss Quân Đoàn.");
     migrateGuild(g, now);
-    const attempt = g.boss.attempts?.[attemptId];
+    const archived = !g.boss.attempts?.[attemptId] && g.bossArchive?.[attemptId];
+    const attempt = g.boss.attempts?.[attemptId] || g.bossArchive?.[attemptId];
     if (!attempt || attempt.uid !== uid) fail("Lượt boss không hợp lệ.");
     if (attempt.settled) return { ok: true, duplicate: true, damage: attempt.damage, bossHp: Math.max(0, g.boss.hp), bossState: g.boss.state };
-    const tier = GUILD_ECONOMY.bossTiers.find(t => t.tier === g.boss.tier);
+    const tier = GUILD_ECONOMY.bossTiers.find(t => t.tier === (archived ? attempt.tier : g.boss.tier));
     const rawDamage = Math.max(0, Math.floor(Number(damage) || 0));
-    const effective = g.boss.state === "alive" ? Math.min(rawDamage, Math.max(0, g.boss.hp)) : 0;
+    const effective = archived ? rawDamage : (g.boss.state === "alive" ? Math.min(rawDamage, Math.max(0, g.boss.hp)) : 0);
     const contribGain = Math.min(tier.contribCap, effective * tier.contribPerDamage);
     attempt.settled = true; attempt.damage = effective; attempt.matchId = clean(matchId, 80);
-    g.boss.damageBy[uid] = nonNeg(g.boss.damageBy[uid]) + effective;
+    if (!archived) g.boss.damageBy[uid] = nonNeg(g.boss.damageBy[uid]) + effective;
     m.contrib[m.guild] = nonNeg(m.contrib[m.guild]) + contribGain;
     let killed = false, fundGain = 0;
-    if (g.boss.state === "alive") {
+    if (!archived && g.boss.state === "alive") {
       g.boss.hp = Math.max(0, g.boss.hp - effective);
       if (g.boss.hp <= 0) {
         g.boss.state = "dead"; killed = true;

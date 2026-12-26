@@ -24,7 +24,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
-import { appwriteGuildDb, guildAction } from "./guild_store.js";
+import { appwriteGuildDb, guildAction, guildBossSettle } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
@@ -252,6 +252,9 @@ async function settleGuildMatch(room,seat) {
   // bossPoints chỉ cộng khi đủ điều kiện như cũ.
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
+  const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
+  if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
+    damage:player.damageDealt||0,matchId:room.id}).catch(()=>{});
   if (result.lootEligible && room.draft.modeId!=="boss_coop")
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
   return settled;
