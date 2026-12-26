@@ -180,7 +180,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     // trả lại kết quả cũ, không đổi/trừ lần hai.
     const receipts = member.displayNameReceipts && typeof member.displayNameReceipts === "object"
       ? member.displayNameReceipts : {};
-    if (requestId && receipts[requestId]) {
+    if (requestId && Object.hasOwn(receipts,requestId)) {
       const r = receipts[requestId];
       return {
         ...current, ok: true, duplicate: true,
