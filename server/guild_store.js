@@ -254,7 +254,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (!hero || other.received >= 5 || hero !== input.hero) fail("Yêu cầu đã đủ hoặc đã đổi.");
       const prefs = user.prefs || {};
       const applied = parsePref(parsePref(prefs.workshop).guildWallet);
-      const balance = nonNeg(parsePref(prefs.heroShards)[hero]) + (m.shards[hero] || 0) - (applied.shards?.[hero] || 0);
+      const balance = (m.shards[hero] || 0); // phương án B: chỉ delta server, bỏ prefs.heroShards
       if (balance < 1) fail("Bạn chưa có mảnh này để tặng.");
       m.shards[hero] = (m.shards[hero] || 0) - 1; other.shards[hero] = (other.shards[hero] || 0) + 1;
       other.received++; m.silver = int(m.silver) + 50;
