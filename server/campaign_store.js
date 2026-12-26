@@ -442,7 +442,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         for(const [entry,seat,won] of [[winner,winnerSeat,true],[loser,winnerSeat===1?2:1,false]]) {
           if(!entry?.uid) continue;
           const person=await getPerson(entry);
-          try{ await meritAction(db,{ $id: entry.uid },{action:"merit_match",matchId:"campaign:"+province+":"+now+":"+seat,won,kind:"npc"}); }catch{}
+          try{ await meritAction(db,{ $id: entry.uid },{action:"merit_match",matchId:"campaign:"+province+":"+seat+":"+(state.matchId||state.id||province),won,kind:(winner.uid&&loser.uid)?"pvp":"npc"}); }catch{}
           const granted=grantAttrShards(person,attrShardDrops({won,defending:seat===2,stats:state.matchStatsBySeat?.[seat],focus:person.attrFocus?.key||""}),now);
           if(Object.keys(granted).length) person.lastAttrShards={id:state.roomId,shards:granted,at:now};
         }

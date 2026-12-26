@@ -20,6 +20,7 @@ export async function meritAction(db, user, input, now = Date.now()) {
       if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true, merit: m.merit };
       m.receipts[rk] = now;
       if (input.won) meritPoints(m.merit, input.kind === "pvp" ? "pvp" : "npc");
+      m.merit.rank = m.merit.points >= 3000 ? 1 : m.merit.points >= 2000 ? 10 : m.merit.points >= 1000 ? 50 : m.merit.points >= 300 ? 200 : m.merit.points > 0 ? 500 : 0;
       await tx.put("guild_members", user.$id, m);
       return { ok: true, merit: m.merit };
     }
