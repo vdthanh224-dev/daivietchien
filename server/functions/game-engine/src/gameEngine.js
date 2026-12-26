@@ -387,6 +387,7 @@ function isLivingPlayer(player) {
   return !!player && player.isAlive !== false && player.hp > 0;
 }
 
+function bossSeatOf(state){return state?.modeId==="guild_boss_solo"?2:4;}
 function getModeRulesForState(state) {
   return getModeRules(state?.modeId) || getModeRules("2v2");
 }
@@ -401,7 +402,7 @@ function resolvePlayerTeamId(modeRules, player, seat) {
 }
 
 function resolvePlayerIsAlly(modeRules, player, seat) {
-  if (["boss_coop","guild_boss_solo"].includes(modeRules.id)) return seat !== 4;
+  if (["boss_coop","guild_boss_solo"].includes(modeRules.id)) return seat !== (modeRules.id==="guild_boss_solo"?2:4);
   return modeRules.victory === "LAST_TEAM_STANDING" && typeof player?.isAlly === "boolean"
     ? player.isAlly
     : modeRules.isAllyForSeat(seat);
@@ -453,7 +454,7 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
   if (!statsBySeat[key]) statsBySeat[key] = { damageDealt: 0, cardsPlayed: 0 };
   statsBySeat[key][field] = Math.max(0, Number(statsBySeat[key][field]) || 0) + delta;
   if (field === "scrollsPlayed" && state.bossId && state.players.find(p=>p.seat===cleanSeat)?.pveRelics?.includes("herb") && statsBySeat[key][field] % 2 === 0) {
-    const ally = state.players.filter(p=>p.seat!==4 && isLivingPlayer(p) && p.hp<p.maxHp).sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0];
+    const ally = state.players.filter(p=>p.seat!==bossSeatOf(state) && isLivingPlayer(p) && p.hp<p.maxHp).sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0];
     if (ally) healPlayerHp(state,ally,1,cleanSeat);
   }
 }
@@ -490,7 +491,7 @@ export function hydrateGameState(rawState, roomId = "") {
     const seat = Number(rawPlayer.seat);
     if (!Number.isInteger(seat) || seat < 1 || seat > modeRules.maxPlayers || seenSeats.has(seat)) return null;
     seenSeats.add(seat);
-    const heroId = state.bossId && seat === 4 ? "BOSS_" + state.bossId : normalizeHeroId(rawPlayer.heroId, rawPlayer.generalName);
+    const heroId = state.bossId && seat === bossSeatOf(state) ? "BOSS_" + state.bossId : normalizeHeroId(rawPlayer.heroId, rawPlayer.generalName);
     const hero = getHeroById(heroId);
     const heroLevel = Math.max(1, Math.min(2, Number(rawPlayer.heroLevel) || 1));
     const suppliedMaxHp = Number(rawPlayer.maxHp);
@@ -511,13 +512,13 @@ export function hydrateGameState(rawState, roomId = "") {
     }
     return {
       ...rawPlayer,
-      pveRelics: state.bossId && seat !== 4 ? selectRelics(rawPlayer.pveRelics, Infinity) : [],
+      pveRelics: state.bossId && seat !== bossSeatOf(state) ? selectRelics(rawPlayer.pveRelics, Infinity) : [],
       seat,
       userId: rawPlayer.userId || `user_${index + 1}`,
       // The hero ID is authoritative. Older snapshots may retain the name of
       // a previously selected hero, which can make the client render the
       // wrong skill buttons (for example Trao Bào on Ỷ Lan).
-      generalName: state.bossId && seat === 4 ? BOSSES[state.bossId].name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
+      generalName: state.bossId && seat === bossSeatOf(state) ? BOSSES[state.bossId].name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
       elite: modeRules.id === "campaign_1v1" && seat === 2 && rawPlayer.elite === true,
@@ -1100,7 +1101,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
 
   if (bossId) {
     for (const p of players) {
-      if (p.seat === 4) {
+      if (p.seat === (modeId==="guild_boss_solo"?2:4)) {
         const boss = BOSSES[bossId];
         Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp });
       } else {
@@ -11534,7 +11535,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   target.hp -= finalDamage;
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
   if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
-    const living = state.players.filter(p => p.seat !== 4 && isLivingPlayer(p));
+    const living = state.players.filter(p => p.seat !== bossSeatOf(state) && isLivingPlayer(p));
     const taxed = living[Math.floor(Math.random() * living.length)];
     if (taxed?.hand.length) discardCard(state, taxed.hand.splice(Math.floor(Math.random()*taxed.hand.length),1)[0]);
     else if (taxed) {
@@ -11547,7 +11548,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
         else if (!startHichNghiaRevivePrompt(state, taxed, loss) && taxed.hp <= 0) enterNearDeathFlow(state, taxed, loss);
       }
     }
-    if (taxed) recordAction(state,{type:"BOSS_TAX",casterSeat:4,targetSeat:taxed.seat,description:"Tô Định thu thuế của " + taxed.generalName});
+    if (taxed) recordAction(state,{type:"BOSS_TAX",casterSeat:bossSeatOf(state),targetSeat:taxed.seat,description:"Tô Định thu thuế của " + taxed.generalName});
   }
   if (target.hp <= 2 && heroHasSkill(target, "THIEN_CAM") && hasDelayedScroll(target)) {
     for (const card of target.judgements.splice(0)) discardCard(state, card, true);
@@ -12448,10 +12449,10 @@ function applyPendingJudgement(state) {
       });
     }
     if (judgementCardType === CARD_SUBTYPES.SUPPLY_SHORTAGE && triggered) {
-      if (state.turnStart && target.seat === 4 && state.bossId) state.turnStart.drawCount = Math.max(0, state.turnStart.drawCount - 1);
+      if (state.turnStart && target.seat === bossSeatOf(state) && state.bossId) state.turnStart.drawCount = Math.max(0, state.turnStart.drawCount - 1);
       else if (state.turnStart) state.turnStart.skipDraw = true;
     } else if (judgementCardType === CARD_SUBTYPES.ACEDIA && triggered) {
-      if (target.seat === 4 && state.bossId) target.weakenNextHit = true;
+      if (target.seat === bossSeatOf(state) && state.bossId) target.weakenNextHit = true;
       else if (state.turnStart) state.turnStart.skipPlay = true;
     }
   }
@@ -12839,8 +12840,8 @@ export function continueTurnStart(state) {
     skillActivations: turnStartActivations,
     description: `👉 Lượt của <b>${player.generalName}</b>! ${skipDraw ? '🌾 Bị Cắt Đường Lương tước quyền rút bài' : (extraThaiBinh > 0 ? `Kích hoạt [Thái Bình], đã rút ${totalDrawn} lá bài và giới hạn giữ bài +2` : `Đã rút ${totalDrawn} lá bài`)} (40s).`
   });
-  if (state.bossId === "O_MA_NHI" && player.seat === 4 && bossPhaseTwo(state)) {
-    state.aoeVictimsQueue = state.players.filter(p=>p.seat!==4 && isLivingPlayer(p)).map(p=>p.seat);
+  if (state.bossId === "O_MA_NHI" && player.seat === bossSeatOf(state) && bossPhaseTwo(state)) {
+    state.aoeVictimsQueue = state.players.filter(p=>p.seat!==bossSeatOf(state) && isLivingPlayer(p)).map(p=>p.seat);
     state.activeCard = { cardName:"Sóng Dữ", casterSeat:4, reqType:"DODGE", reqName:"Đỡ hoặc Trang bị", bossWave:true };
     beginNextAoeVictim(state);
   }
@@ -13128,7 +13129,7 @@ export function getMatchResult(state, requestingSeat) {
   return {
     ...state.result,
     heroId: player.heroId,
-    ...(state.bossId && player.seat !== 4 ? {bossId:state.bossId, bossPoints:!bossEligible ? 0 : isWinner ? 50 : 10} : {}),
+    ...(state.bossId && player.seat !== bossSeatOf(state) ? {bossId:state.bossId, bossPoints:!bossEligible ? 0 : isWinner ? 50 : 10} : {}),
     rewardStats: { ...ensureMatchStatsBySeat(state)[String(player.seat)], roleDamage: undefined, wonByRole: undefined },
     statsBySeat,
     isWinner,

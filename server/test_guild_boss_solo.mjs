@@ -3,8 +3,8 @@ import {initGame,tickGameState} from "./functions/game-engine/src/gameEngine.js"
 import {GUILD_ECONOMY,guildBossAttemptInfo,guildBossSettle} from "./guild_store.js";
 assert.deepEqual(GUILD_ECONOMY.bossTiers.map(t=>t.hp),[108,234,468,936,1872]);
 assert(6*3*6>=108 && 5*3*6<108);
-const st=initGame("guild-solo",[1,2,3,4].map(seat=>({seat,userId:seat===1?"human":"bot"+seat,heroId:"HERO_"+seat,isAI:seat!==1})),"guild_boss_solo",{bossId:"TO_DINH"});
-assert.equal(st.modeId,"guild_boss_solo"); assert.equal(st.players[3].isAI,true); assert.match(st.players[3].heroId,/BOSS_/);
+const st=initGame("guild-solo",[1,2].map(seat=>({seat,userId:seat===1?"human":"bot"+seat,heroId:"HERO_"+seat,isAI:seat!==1})),"guild_boss_solo",{bossId:"TO_DINH"});
+assert.equal(st.modeId,"guild_boss_solo"); assert.equal(st.players[1].isAI,true); assert.match(st.players[1].heroId,/BOSS_/);
 let now=Date.now(); st.players[0].isAiTakeover=true;
 for(let i=0;i<8000&&st.status!=="FINISHED";i++){now+=3000;st.timerStartAt=now-2600;Date.now=()=>now;tickGameState(st,[])}
 assert.equal(st.status,"FINISHED");
