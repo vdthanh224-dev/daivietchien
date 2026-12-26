@@ -249,7 +249,7 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
 }
 
 export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Math.random } = {}) {
-  const customRooms = new Map();
+  const customRooms = new Map(); const joinFails = new Map();
   const userToCode = new Map();
   const socketToEntry = new Map();
 
@@ -295,7 +295,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
         title: slot.title,
         profileBg: slot.profileBg,
         avatarFrame: slot.avatarFrame,
-        profileBgSkinId: slot.profileBgSkinId || "default",
+        profileBgSkinId: slot.profileBgSkinId || "default", ready: !!slot.ready,
       })),
     };
   }
@@ -396,8 +396,12 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     const member = cleanMember(rawMember);
     if (!member.userId) return { ok: false, error: "Chưa đăng nhập tài khoản" };
 
+    const fails = (joinFails.get(member.userId) || []).filter(t => nowFn() - t < 600000);
+    if (fails.length >= 5) return { ok: false, error: "Thử mã quá nhiều, vui lòng chờ.", retryAfterSec: Math.ceil((600000 - (nowFn() - fails[0])) / 1000) };
     const room = customRooms.get(code);
-    if (!room) return { ok: false, error: `Không tìm thấy phòng #${code}` };
+    if (!room) { fails.push(nowFn()); joinFails.set(member.userId, fails);
+      return { ok: false, error: "Mã phòng không đúng hoặc phòng không tồn tại" }; }
+    if ((room.banned || []).includes(member.userId)) return { ok: false, error: "Bạn đã bị mời ra khỏi phòng này" };
 
     const previous = detachExistingRoom(member.userId, code);
 
@@ -482,7 +486,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     const targetUid = room.slots[targetIdx].userId;
     if (targetUid === actor) return { ok: false, error: "Không thể tự kick chính mình" };
 
-    const res = removeMemberFromRoom(room, targetUid);
+    room.banned = [...(room.banned || []), targetUid]; const res = removeMemberFromRoom(room, targetUid);
     return { ok: true, room: res.room, kickedUserId: targetUid, kickedSocket: res.removedSocket };
   }
 
@@ -521,6 +525,8 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     const mode = getCustomRoomMode(room.modeId) || CUSTOM_ROOM_MODES["2v2"];
     const members = room.slots.filter((slot) => !slot.isEmpty && slot.userId);
     if (members.length === 0) return { ok: false, error: "Phòng không có người chơi" };
+    if (members.length > 1 && members.some(m => !m.isHost && !m.ready))
+      return { ok: false, error: "Chưa đủ người sẵn sàng" };
 
     const nowTs = nowFn();
     const isDirectDraft = mode.id==="boss_coop" ? members.length>=3 : !mode.sameTeamLobby && members.length >= mode.matchMaxPlayers;
@@ -538,6 +544,15 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     };
   }
 
+  function setReady(rawCode, actorUserId, ready) {
+    const code = normalizeRoomCode(rawCode) || userToCode.get(String(actorUserId || "").trim()) || "";
+    const room = customRooms.get(code);
+    if (!room) return { ok: false, error: "Phòng không còn tồn tại" };
+    const slot = room.slots.find(x => !x.isEmpty && x.userId === String(actorUserId || "").trim());
+    if (!slot) return { ok: false, error: "Bạn không ở trong phòng" };
+    slot.ready = !!ready; room.lastActivity = nowFn();
+    return { ok: true, room };
+  }
   function cancelMatchmaking(rawCode, actorUserId) {
     const code = normalizeRoomCode(rawCode) || userToCode.get(String(actorUserId || "").trim()) || "";
     const room = customRooms.get(code);
@@ -604,7 +619,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     leaveRoom,
     handleDisconnect,
     startRoom,
-    cancelMatchmaking,
+    setReady, cancelMatchmaking,
     redirectMatchmaking,
     finishRoomToLobbyCleanup,
     pruneIdle,

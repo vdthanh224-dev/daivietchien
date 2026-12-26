@@ -706,7 +706,7 @@ const MAX_ACTIONS_PER_SECOND = 30;
 const CUSTOM_ROOM_ACTIONS = new Set([
   "CUSTOM_ROOM_CREATE", "CUSTOM_ROOM_JOIN", "CUSTOM_ROOM_SET_MODE",
   "CUSTOM_ROOM_KICK", "CUSTOM_ROOM_LEAVE", "CUSTOM_ROOM_START",
-  "CUSTOM_ROOM_CANCEL_MATCH", "CUSTOM_ROOM_REDIRECT_MATCH"
+  "CUSTOM_ROOM_CANCEL_MATCH", "CUSTOM_ROOM_REDIRECT_MATCH", "CUSTOM_ROOM_SET_READY"
 ]);
 
 const ALLOWED_WS_ACTIONS = new Set([
@@ -2724,6 +2724,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!res.ok) return sendCustomRoomError(socket, res.error);
             broadcastCustomRoomState(res.room);
             return;
+          }
+          if (action === "CUSTOM_ROOM_SET_READY") {
+            const res = customRoomStore.setReady(payload.code, actorId, payload.ready);
+            if (!res.ok) return sendCustomRoomError(socket, res.error);
+            broadcastCustomRoomState(res.room);
           }
           if (action === "CUSTOM_ROOM_SET_MODE") {
             const res = customRoomStore.setMode(payload.code, actorId, payload.modeId);
