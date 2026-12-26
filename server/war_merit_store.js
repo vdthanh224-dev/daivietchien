@@ -12,14 +12,15 @@ export async function meritAction(db, user, input, now = Date.now()) {
     m.receipts = m.receipts || {};
     const cycle = Math.floor((now + 7 * 3600000) / (4 * 86400000));
     const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
-    m.merit = m.merit && m.merit.cycle === cycle ? m.merit : { cycle, points: 0, pvp: 0, npc: 0, day, dayPoints: 0, npcWins: 0, npcDay: 0 };
+    if (!m.merit || m.merit.cycle !== cycle) { if (m.merit) m.meritPrev = { cycle: m.merit.cycle, points: m.merit.points || 0, rank: m.merit.rank || 0 };
+      m.merit = { cycle, points: 0, pvp: 0, npc: 0, day, dayPoints: 0, npcWins: 0, npcDay: 0 }; }
     if (m.merit.day !== day) { m.merit.day = day; m.merit.dayPoints = 0; m.merit.npcWins = 0; m.merit.npcDay = 0; }
     if (input.action === "merit_view") { await tx.put("guild_members", user.$id, m); return { ok: true, merit: m.merit, caps: { day: 1200, npcDay: 300, cycle: 4800 } }; }
     if (input.action === "merit_claim") {
       const key = `merit:${cycle - 1}`;
       if (m.receipts[key]) return { ok: true, duplicate: true, merit: m.merit };
       const prev = m.meritPrev || { points: 0 };
-      const r = meritReward(Number(input.rank) || 0, prev.points);
+      const r = meritReward(prev.rank || 0, prev.points); // hạng bảng server, bỏ input.rank
       m.receipts[key] = now; m.silver = (m.silver || 0) + r.silver; m.rice = (m.rice || 0) + r.rice;
       await tx.put("guild_members", user.$id, m);
       return { ok: true, reward: r, walletDelta: { silver: r.silver } };
