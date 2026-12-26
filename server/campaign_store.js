@@ -323,7 +323,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     else if(world.seasonIndex<seasonNow){ while(world.seasonIndex<seasonNow){
       const scores=factionScores(world);
       const standings=Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
-      world.lastSeason={index:world.seasonIndex,scores,standings,settledAt:now,closedAt:now};
+      world.seasonArchive=world.seasonArchive||{}; world.seasonArchive[world.seasonIndex]={index:world.seasonIndex,scores,standings,settledAt:now,closedAt:now}; world.lastSeason=world.seasonArchive[world.seasonIndex];
       world.seasonIndex+=1; } }
     const reportSince=player.lastSeenAt||0;
     const report=reportSince&&now-reportSince>5*60*1000?world.events.filter(e=>e.at>reportSince).slice(-20):[];
@@ -543,7 +543,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!Number.isSafeInteger(amount)||amount<PROVINCE_BUILD_MIN||amount>PROVINCE_BUILD_MAX)fail("Mỗi lần xây dùng từ "+PROVINCE_BUILD_MIN+" đến "+PROVINCE_BUILD_MAX+" Mộc Liệu.");
       const current=provinceLevelOf(world,target);
       if(!Number.isSafeInteger(player.timber)||player.timber<amount)fail("Chưa đủ Mộc Liệu: đang có "+(Number.isSafeInteger(player.timber)?player.timber:0)+", cần "+amount+".");
-      player.timber-=amount; if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+20;
+      player.timber-=amount; if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+20*amount/200;
       let {level,progress}=current;
       const gain=provinceBuildGain(level,amount,player.side);
       progress+=gain;
