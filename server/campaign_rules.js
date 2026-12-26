@@ -10,6 +10,102 @@ export const attrSkillCost = level => 5 + 15 * level;
 export const attrSkillRiceCost = level => 200 + 150 * level;
 export const ATTR_SHARD_DAILY_CAP = 12;
 export const ATTR_SHARD_CONVERT_COST = 3;
+export const ATTR_FOCUS_CONVERT_COST = 2;
+export const ATTR_FOCUS_CONVERT_DAILY_CAP = 4;
+// Thống/Trí đường cong Hộ Bộ chốt 2026-12-26: giá mảnh theo cấp đích.
+// Võ/Chính giữ giá cũ (hiệu quả ngay từ +1, không áp bảng này).
+export const MILESTONE_KEYS = ["intellect", "command"];
+export const ATTR_MILESTONES = [5, 12, 25, 50];
+const MILESTONE_SHARD_COSTS = [8,10,12,14,16, 20,21,22,23,24,25,26,
+  27,27,28,28,29,29,30,30,31,31,32,32,33];
+export function milestoneShardCost(targetLevel) {
+  if (targetLevel <= 25) return MILESTONE_SHARD_COSTS[targetLevel - 1];
+  return 35 + Math.floor((targetLevel - 26) / 2);
+}
+export const milestoneRiceCost = targetLevel => Math.min(2000, 100 + 50 * (targetLevel - 1));
+// Giá nâng từ level hiện tại lên level+1 theo loại thuộc tính.
+export function attrSkillCostFor(key, level) {
+  return MILESTONE_KEYS.includes(key) ? milestoneShardCost(level + 1) : attrSkillCost(level);
+}
+export function attrSkillRiceCostFor(key, level) {
+  return MILESTONE_KEYS.includes(key) ? milestoneRiceCost(level + 1) : attrSkillRiceCost(level);
+}
+export function milestoneTotalCost(toLevel) {
+  let shards = 0, rice = 0;
+  for (let l = 1; l <= toLevel; l++) { shards += milestoneShardCost(l); rice += milestoneRiceCost(l); }
+  return { shards, rice };
+}
+export const oldAttrTotalShards = level => 5 * level + 15 * level * (level - 1) / 2;
+// Hiệu quả mốc Thống/Trí (dữ liệu cho client/Binh Bộ áp vào trận).
+export function attrMilestoneEffects(player) {
+  const skills = attrSkills(player);
+  const c = skills.command, i = skills.intellect;
+  return {
+    command: { level: c, bonusHp: c >= 25 ? 3 : c >= 12 ? 2 : c >= 5 ? 1 : 0, prestige: c >= 50 },
+    intellect: { level: i, bonusDrawPerTurn: i >= 25 ? 2 : i >= 5 ? 1 : 0,
+      bonusStartingCards: i >= 12 ? 1 : 0, prestige: i >= 50 },
+  };
+}
+export function attrMilestoneLabel(key, milestone) {
+  if (key === "command") return {5:"+1 máu tối đa",12:"+2 máu tối đa",25:"+3 máu tối đa (trần)",50:"Uy danh Thống Lĩnh"}[milestone] || "";
+  if (key === "intellect") return {5:"+1 lá rút mỗi lượt",12:"+1 lá bài khởi đầu",25:"+2 lá rút mỗi lượt (trần)",50:"Uy danh Mưu Lược"}[milestone] || "";
+  return "";
+}
+// Định hướng tu luyện + đếm ngày phía server.
+export function ensureAttrFocusDay(player, now) {
+  const day = attrShardDayKey(now);
+  if (!player.attrFocus || typeof player.attrFocus !== "object") player.attrFocus = { key: "", changedDay: "", day, convertedToday: 0, gainedToday: 0 };
+  if (player.attrFocus.day !== day) { player.attrFocus.day = day; player.attrFocus.convertedToday = 0; player.attrFocus.gainedToday = 0; }
+  return player.attrFocus;
+}
+// Chuyển đổi người cũ một lần có biên lai: hoàn chênh lệch giá cũ-mới
+// trần 600 mảnh/loại, vượt trần đổi 20kg lúa/mảnh. Không hoàn lúa cũ.
+export function migrateAttrCurve(player, now) {
+  if (player.attrCurveV2) return null;
+  player.attrSkills = attrSkills(player); player.attrShards = attrShards(player);
+  const refunds = {};
+  for (const key of MILESTONE_KEYS) {
+    const level = player.attrSkills[key];
+    if (!level) { refunds[key] = { shards: 0, rice: 0 }; continue; }
+    const diff = Math.max(0, oldAttrTotalShards(level) - milestoneTotalCost(level).shards);
+    const shards = Math.min(600, diff), rice = (diff - shards) * 20;
+    player.attrShards[key] += shards;
+    player.foodKg = (Number.isSafeInteger(player.foodKg) ? player.foodKg : 0) + rice;
+    refunds[key] = { shards, rice };
+  }
+  player.attrCurveV2 = { at: now, refunds };
+  return refunds;
+}
+// Payload hiển thị cho Hình Bộ: client không hard-code giá/mốc.
+export function attrTrainingView(player, now) {
+  const skills = attrSkills(player), shards = attrShards(player);
+  const focus = ensureAttrFocusDay(player, now);
+  const effects = attrMilestoneEffects(player);
+  const attrs = {};
+  for (const key of ATTR_KEYS) {
+    const level = skills[key];
+    const nextMilestone = MILESTONE_KEYS.includes(key)
+      ? ATTR_MILESTONES.find(m => m > level) || null : null;
+    let toMilestone = null;
+    if (nextMilestone) {
+      let needShards = 0, needRice = 0;
+      for (let l = level + 1; l <= nextMilestone; l++) { needShards += milestoneShardCost(l); needRice += milestoneRiceCost(l); }
+      toMilestone = { milestone: nextMilestone, levelsLeft: nextMilestone - level,
+        shardsNeeded: needShards, riceNeeded: needRice,
+        shardsShort: Math.max(0, needShards - shards[key]),
+        label: attrMilestoneLabel(key, nextMilestone) };
+    }
+    attrs[key] = { level, shards: shards[key],
+      nextCost: attrSkillCostFor(key, level), nextRice: attrSkillRiceCostFor(key, level),
+      milestones: MILESTONE_KEYS.includes(key) ? ATTR_MILESTONES : [],
+      nextMilestone, toMilestone,
+      effect: key === "command" ? effects.command : key === "intellect" ? effects.intellect : null };
+  }
+  return { attrs, effects,
+    focus: { key: focus.key || "", canChangeToday: focus.changedDay !== focus.day,
+      convertedToday: focus.convertedToday, convertCap: ATTR_FOCUS_CONVERT_DAILY_CAP,
+      gainedToday: focus.gainedToday } };
+}
 
 const cleanCount = (value, max) => Number.isSafeInteger(value) && value >= 0 ? Math.min(value, max) : 0;
 
@@ -51,26 +147,36 @@ export function grantAttrShards(player, drops, now) {
       player.attrShards[key] += give;
       player.attrShardDay.count += give;
       granted[key] = give;
+      const focus = ensureAttrFocusDay(player, now);
+      if (focus.key === key) focus.gainedToday += give;
     }
   }
   return granted;
 }
 
 // Mảnh rơi theo đóng góp thật trong trận chiến dịch 1v1.
-export function attrShardDrops({ won, defending, stats }) {
+export function attrShardDrops({ won, defending, stats, focus = "" }) {
   const damage = Math.max(0, Number(stats?.damageDealt) || 0);
   const scrolls = Math.max(0, Number(stats?.scrollsPlayed) || 0);
   const healing = Math.max(0, Number(stats?.healingDone) || 0);
   const kills = Math.max(0, Number(stats?.kills) || 0);
-  if (!won) return scrolls >= 1 ? { intellect: 1 } : { force: 1 };
+  if (!won) {
+    // Thống hồi >=2 máu rơi mảnh cả khi thua, tối đa 1/trận; Trí giữ Cẩm Nang.
+    if (healing >= 2 && focus === "command") return { command: 1 };
+    if (scrolls >= 1) return { intellect: 1 };
+    if (healing >= 2) return { command: 1 };
+    return { force: 1 };
+  }
   const drops = { force: 1 };
   if (kills > 0 || damage >= 4) drops.force += 1;
   if (scrolls >= 2) drops.intellect = 1;
   if (healing >= 2) drops.command = 1;
   if (defending) drops.politics = 1;
-  // Tối đa 3 mảnh mỗi trận thắng, ưu tiên Võ rồi Trí/Thống/Chính.
+  // Tối đa 3 mảnh mỗi trận thắng; cắt thừa Võ -> Chính -> Trí/Thống,
+  // mảnh định hướng (focus) không bao giờ bị cắt.
   let total = Object.values(drops).reduce((sum, n) => sum + n, 0);
-  for (const key of ["politics", "command", "intellect", "force"]) {
+  for (const key of ["force", "politics", "intellect", "command"]) {
+    if (key === focus) continue;
     while (total > 3 && drops[key] > 0) { drops[key] -= 1; total -= 1; if (!drops[key]) delete drops[key]; }
   }
   return drops;

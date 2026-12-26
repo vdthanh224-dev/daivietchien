@@ -4,7 +4,7 @@ import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
-import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCost, attrSkillRiceCost, ATTR_SHARD_CONVERT_COST, commandHp} from "./campaign_rules.js";
+import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
@@ -76,7 +76,7 @@ const makeSoldier = (number, level, random, side = "", name = "") => {
   return { number, kind, elite: kind === "elite" };
 };
 const freshGarrison = (now, random, level = 1, side = "", name = "") => ({ soldiers: Array.from({ length: garrisonCap(level, name, side) }, (_, i) => makeSoldier(i + 1, level, random, side, name)), nextNumber: garrisonCap(level, name, side) + 1, lastRegenAt: now, engaged: {} });
-export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,foodKg:Number.isSafeInteger(saved?.foodKg)?saved.foodKg:0,timber:Number.isSafeInteger(saved?.timber)?saved.timber:0,attributes:baseAttributes(saved),attrShards:attrShards(saved),attrSkills:attrSkills(saved),attrShardDay:saved?.attrShardDay||null,renownTotal:saved?.renownTotal||0};
+export const campaignPlayer = saved => saved?.resetVersion === CAMPAIGN_RESET_VERSION ? saved : {resetVersion:CAMPAIGN_RESET_VERSION,side:"",province:"",travel:null,assault:null,battle:null,factionBonusClaimed:!!(saved?.factionBonusClaimed || saved?.side),starterGiftClaimed:!!saved?.starterGiftClaimed,foodKg:Number.isSafeInteger(saved?.foodKg)?saved.foodKg:0,timber:Number.isSafeInteger(saved?.timber)?saved.timber:0,attributes:baseAttributes(saved),attrShards:attrShards(saved),attrSkills:attrSkills(saved),attrShardDay:saved?.attrShardDay||null,attrFocus:saved?.attrFocus||null,attrCurveV2:saved?.attrCurveV2||null,attrReceipts:saved?.attrReceipts||{},renownTotal:saved?.renownTotal||0};
 export function accrueEstateRice(estate, now, politics = 75) {
   let changed = false, produced = 0;
   const settle = (field, until, force = false) => {
@@ -301,7 +301,7 @@ export function marketPrices(now){
 
 export async function campaignAction(db, user, input, now = Date.now(), random = Math.random, runtime = null) {
   const uid = String(user?.$id || "");
-  if (!uid || uid.length > 100 || !["campaign_view","campaign_join","campaign_claim_starter","campaign_move","campaign_begin","campaign_act","campaign_retreat","campaign_heal","campaign_watch","campaign_attr_upgrade","campaign_attr_convert","campaign_build_province","campaign_claim_daily","campaign_claim_season","campaign_market_trade"].includes(input?.action)) fail("Thao tác không hợp lệ.");
+  if (!uid || uid.length > 100 || !["campaign_view","campaign_join","campaign_claim_starter","campaign_move","campaign_begin","campaign_act","campaign_retreat","campaign_heal","campaign_watch","campaign_attr_upgrade","campaign_attr_convert","campaign_attr_focus","campaign_build_province","campaign_claim_daily","campaign_claim_season","campaign_market_trade"].includes(input?.action)) fail("Thao tác không hợp lệ.");
   const id = await playerId(uid);
   return db.transaction(async tx => {
     const [savedWorld, savedPlayer, member] = await Promise.all([tx.get("guilds",WORLD_ID),tx.get("guilds",id),
@@ -309,6 +309,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     const world = savedWorld?.resetVersion === CAMPAIGN_RESET_VERSION ? savedWorld : freshWorld();
     const player = campaignPlayer(savedPlayer);
     requireCampaignAccess(user, savedPlayer, input.action);
+    const attrRefunds = migrateAttrCurve(player, now);
     world.events||=[];
     const seasonNow=seasonIndexOf(now);
     if(world.seasonIndex===undefined){world.seasonIndex=seasonNow;}
@@ -327,7 +328,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if (!people.has(entry.uid)) people.set(entry.uid,await tx.get("guilds",entry.pid));
       return people.get(entry.uid);
     };
-    let changed = world !== savedWorld, playerChanged = player !== savedPlayer, bonus = 0, starterGranted = false;
+    let changed = world !== savedWorld, playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false;
     function returnToCapital(person) {
       const capital = SIDES[person.side];
       if (!capital || (person.province === capital && !person.travel && !person.assault && !person.battle && !person.queueProvince)) return false;
@@ -436,7 +437,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         for(const [entry,seat,won] of [[winner,winnerSeat,true],[loser,winnerSeat===1?2:1,false]]) {
           if(!entry?.uid) continue;
           const person=await getPerson(entry);
-          const granted=grantAttrShards(person,attrShardDrops({won,defending:seat===2,stats:state.matchStatsBySeat?.[seat]}),now);
+          const granted=grantAttrShards(person,attrShardDrops({won,defending:seat===2,stats:state.matchStatsBySeat?.[seat],focus:person.attrFocus?.key||""}),now);
           if(Object.keys(granted).length) person.lastAttrShards={id:state.roomId,shards:granted,at:now};
         }
       }
@@ -484,21 +485,45 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         wallet.silver = silver; await tx.put("guild_members",uid,wallet);
         starterGranted = playerChanged = true;
       }
+    } else if(input.action==="campaign_attr_focus") {
+      const key=input.attr;
+      if(!ATTR_KEYS.includes(key))fail("Thuộc tính định hướng không hợp lệ.");
+      const focus=ensureAttrFocusDay(player,now);
+      if(focus.key!==key){
+        if(focus.changedDay===focus.day)fail("Hôm nay đã đổi định hướng tu luyện rồi, mai đổi tiếp nhé.");
+        focus.key=key;focus.changedDay=focus.day;focus.gainedToday=0;playerChanged=true;
+      }
     } else if(input.action==="campaign_attr_upgrade") {
       const key=input.attr;
       if(!ATTR_KEYS.includes(key))fail("Thuộc tính không hợp lệ.");
       player.attrSkills=attrSkills(player);player.attrShards=attrShards(player);
-      const level=player.attrSkills[key];
-      const cost=attrSkillCost(level), rice=attrSkillRiceCost(level);
-      if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp: cần "+cost+" mảnh.");
-      if(!Number.isSafeInteger(player.foodKg)||player.foodKg<rice)fail("Chưa đủ lúa để nâng cấp: cần "+rice+" kg.");
-      player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;
+      const receipt=typeof input.requestId==="string"?input.requestId.slice(0,80):"";
+      player.attrReceipts=player.attrReceipts&&typeof player.attrReceipts==="object"?player.attrReceipts:{};
+      if(!(receipt&&player.attrReceipts["upgrade:"+receipt])){
+        const level=player.attrSkills[key];
+        const cost=attrSkillCostFor(key,level), rice=attrSkillRiceCostFor(key,level);
+        if(player.attrShards[key]<cost)fail("Chưa đủ mảnh để nâng cấp: cần "+cost+" mảnh.");
+        if(!Number.isSafeInteger(player.foodKg)||player.foodKg<rice)fail("Chưa đủ lúa để nâng cấp: cần "+rice+" kg.");
+        player.attrShards[key]-=cost;player.foodKg-=rice;player.attrSkills[key]=level+1;playerChanged=true;
+        if(receipt){player.attrReceipts["upgrade:"+receipt]=now;const ks=Object.keys(player.attrReceipts);for(const k of ks.slice(0,Math.max(0,ks.length-100)))delete player.attrReceipts[k];}
+      }
     } else if(input.action==="campaign_attr_convert") {
       const from=input.from,to=input.to;
       if(!ATTR_KEYS.includes(from)||!ATTR_KEYS.includes(to)||from===to)fail("Loại mảnh đổi không hợp lệ.");
       player.attrShards=attrShards(player);
-      if(player.attrShards[from]<ATTR_SHARD_CONVERT_COST)fail("Cần "+ATTR_SHARD_CONVERT_COST+" mảnh để đổi lấy 1 mảnh khác.");
-      player.attrShards[from]-=ATTR_SHARD_CONVERT_COST;player.attrShards[to]+=1;playerChanged=true;
+      const focus=ensureAttrFocusDay(player,now);
+      const receipt=typeof input.requestId==="string"?input.requestId.slice(0,80):"";
+      player.attrReceipts=player.attrReceipts&&typeof player.attrReceipts==="object"?player.attrReceipts:{};
+      if(!(receipt&&player.attrReceipts["convert:"+receipt])){
+        const toFocus=focus.key===to;
+        const cost=toFocus?ATTR_FOCUS_CONVERT_COST:ATTR_SHARD_CONVERT_COST;
+        if(toFocus&&focus.convertedToday>=ATTR_FOCUS_CONVERT_DAILY_CAP)fail("Hôm nay đã đổi đủ "+ATTR_FOCUS_CONVERT_DAILY_CAP+" mảnh định hướng.");
+        if(player.attrShards[from]<cost)fail("Cần "+cost+" mảnh để đổi lấy 1 mảnh khác.");
+        player.attrShards[from]-=cost;player.attrShards[to]+=1;
+        if(toFocus){focus.convertedToday++;focus.gainedToday++;}
+        playerChanged=true;
+        if(receipt){player.attrReceipts["convert:"+receipt]=now;const ks=Object.keys(player.attrReceipts);for(const k of ks.slice(0,Math.max(0,ks.length-100)))delete player.attrReceipts[k];}
+      }
     } else if(input.action==="campaign_build_province") {
       const target=input.province;
       if(!validProvince(target))fail("Tỉnh không hợp lệ.");
@@ -667,7 +692,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     reply.sides=world.sides;
     {const scores=factionScores(world);reply.season={index:world.seasonIndex,endsAt:(world.seasonIndex+1)*SEASON_MS,goal:SEASON_GOAL,scores,standings:Object.keys(scores).sort((a,b)=>scores[b]-scores[a]),lastSeason:world.lastSeason||null,canClaimSeason:!!(world.lastSeason&&player.side&&(player.seasonClaimedIndex??-1)<world.lastSeason.index)};}
     {const daily=dailyOf(player,now);reply.daily={day:daily.day,quests:DAILY_QUESTS.map(q=>({...q,progress:Math.min(q.target,daily.progress[q.id]||0),claimed:daily.claimed.includes(q.id)}))};}
-    reply.market=marketPrices(now);reply.report=report;reply.bonus=bonus;reply.starterGranted=starterGranted;
+    reply.market=marketPrices(now);reply.report=report;reply.bonus=bonus;reply.starterGranted=starterGranted;reply.attrTraining=attrTrainingView(player,now);if(attrRefunds)reply.attrRefunds=attrRefunds;
     reply.provinces=Object.fromEntries(Object.keys(geography.centers).map(name=>{const pl=provinceLevelOf(world,name);return [name,{owner:world.owners[name]||"",soldiers:world.garrisons[name].soldiers.length,players:world.players[name]||0,neighbors:geography.neighbors[name],burning:!!world.battles[name],level:pl.level,progress:pl.progress/10,progressPermille:pl.progress,levelCost:provinceLevelCost(pl.level),garrisonCap:garrisonCap(pl.level,name,world.owners[name]),station:isStation(name)}];}));
     const wallet=bonus || starterGranted ? await tx.get("guild_members",uid) : wallets.get(uid);
     if(wallet) {reply.wallet={silver:wallet.silver,shards:wallet.shards||{}};reply.bossPoints=wallet.bossPoints||0;}
