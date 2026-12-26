@@ -3067,7 +3067,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       casterSeat,
       targetSeat,
       damage: totalDamage,
-      anBinhActive,
+      anBinhActive: Boolean(options.anBinhActive || slashCard.anBinhActive),
       capTapSlash: Boolean(options.capTapSlash),
       damageElement,
       ignoreArmor,
