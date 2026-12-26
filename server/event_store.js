@@ -33,6 +33,38 @@ export const RESOURCE_POINTS = {
   material: 10, wood: 5, chest: 200, item: 100,
 };
 const ACTIONS = new Set(["spend", "gacha", "upgrade", "chest", "item", "gift", "donate"]);
+export const SEAL_DAILY = { "vuong-ca-nhan": 5, "vuong-quan-doan": 8, khanh: 15, "hoang-de": 30 };
+export const EVENT_REWARDS = {
+  personal: [{rank:1,gold:60,tickets:2,silver:5000},{rank:2,gold:40,tickets:1,silver:3000},
+    {rank:3,gold:30,tickets:1,silver:2000},{rankFrom:4,rankTo:10,gold:15,silver:1000},
+    {rankFrom:11,rankTo:50,gold:5,silver:500}],
+  guildLeader: [{rank:1,gold:100,tickets:2,silver:10000},{rank:2,gold:50,tickets:1,silver:5000},
+    {rank:3,gold:30,tickets:1,silver:3000},{rankFrom:4,rankTo:10,gold:15,silver:2000}],
+  guildMember: [{rank:1,gold:20,silver:2000,goldPool:400,fund:1000},{rank:2,gold:10,silver:1000,goldPool:200,fund:600},
+    {rank:3,gold:5,silver:500,goldPool:100,fund:400},{rankFrom:4,rankTo:10,gold:0,silver:0,fund:200}],
+  khanh: [{rank:1,gold:300,tickets:5,silver:20000},{rank:2,gold:200,tickets:3,silver:12000},
+    {rank:3,gold:150,tickets:2,silver:8000},{rankFrom:4,rankTo:10,gold:75,tickets:1,silver:4000},
+    {rankFrom:11,rankTo:50,gold:25,silver:1000}],
+  emperor: [{rank:1,gold:1000,tickets:10,skinTickets:5,silver:100000},{rank:2,gold:600,tickets:6,skinTickets:3,silver:60000},
+    {rank:3,gold:400,tickets:4,skinTickets:2,silver:40000},{rankFrom:4,rankTo:10,gold:200,tickets:2,silver:20000}],
+};
+export const rewardFor = (table, rank) => table.find(r => r.rank === rank || (rank >= (r.rankFrom||99) && rank <= (r.rankTo||0))) || null;
+const ranked = map => Object.entries(map || {}).map(([id,e])=>({id,...e}))
+  .filter(e=>e.score>0).sort((a,b)=>b.score-a.score || a.updatedAt-b.updatedAt);
+function mailReward(state, uid, period, kind, rank, reward, at) {
+  if (!uid || !reward) return;
+  const id = period + ":" + kind + ":" + rank + ":" + uid;
+  const box = (state.mail ||= {})[uid] ||= [];
+  if (!box.some(m => m.id === id)) box.push({ id, period, kind, rank, reward, at, claimed: false });
+}
+function grantSeal(state, uid, kind, at) {
+  if (!uid || !SEAL_DAILY[kind]) return;
+  const seals = (state.seals ||= {})[uid] ||= {};
+  const old = seals[kind];
+  // Cùng loại chỉ làm mới hạn 30 ngày, không cộng dồn KC/ngày.
+  seals[kind] = { kind, dailyGold: SEAL_DAILY[kind], grantedAt: at,
+    expiresAt: at + 30 * DAY, lastClaimAt: old?.lastClaimAt || at };
+}
 const clean = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
 const fail = (m) => { throw new Error(m); };
 
@@ -41,7 +73,7 @@ export function vuongPeriod(now) {
   const start = VUONG_ANCHOR + index * VUONG_PERIOD_MS;
   const i = index % 12;
   const guildName = GUILD_TITLES[i];
-  return { index, start, end: start + VUONG_PERIOD_MS, name: PERSONAL_TITLES[i], personalName: PERSONAL_TITLES[i], guildName, rule: VUONG_RULES[i].rule, congName: guildName.replace(/Vương$/, "Công") };
+  return { index, start, end: start + VUONG_PERIOD_MS, closeAt: start + VUONG_PERIOD_MS - 2*3600000, name: PERSONAL_TITLES[i], personalName: PERSONAL_TITLES[i], guildName, rule: VUONG_RULES[i].rule, congName: guildName.replace(/Vương$/, "Công") };
 }
 export function khanhPeriod(now) {
   // 01/03, 01/06, 01/09, 01/12 hằng năm từ 2027, mỗi kỳ 4 ngày, 8 tên xoay vòng.
@@ -51,9 +83,9 @@ export function khanhPeriod(now) {
       const start = Date.UTC(year, month - 1, 1) - ICT;
       const index = (year - 2027) * 4 + [3, 6, 9, 12].indexOf(month);
       if (now >= start && now < start + KHANH_DURATION_MS) {
-        return { index, start, end: start + KHANH_DURATION_MS, name: KHANH_TITLES[index % 8], active: true };
+        return { index, start, end: start + KHANH_DURATION_MS, closeAt: start + KHANH_DURATION_MS - 2*3600000, name: KHANH_TITLES[index % 8], active: true };
       }
-      if (start > now) return { index, start, end: start + KHANH_DURATION_MS, name: KHANH_TITLES[index % 8], active: false };
+      if (start > now) return { index, start, end: start + KHANH_DURATION_MS, closeAt: start + KHANH_DURATION_MS - 2*3600000, name: KHANH_TITLES[index % 8], active: false };
     }
   }
   return null;
@@ -84,7 +116,7 @@ export function pointsFor(resource, amount) {
   return Math.min(1000000, Math.round(amount * rate));
 }
 function freshState() {
-  return { periods: {}, khanh: {}, titles: {}, emperor: {}, receipts: {}, profiles: {} };
+  return { periods: {}, khanh: {}, titles: {}, emperor: {}, receipts: {}, profiles: {}, mail: {}, seals: {} };
 }
 function grant(state, uid, name, kind, at, periodKey) {
   (state.titles[uid] ||= []).push({ name, kind, at, period: periodKey });
@@ -99,40 +131,74 @@ function topEntry(map) {
   return best;
 }
 async function settle(state, tx, now) {
+  state.mail ||= {}; state.seals ||= {};
   for (const [key, p] of Object.entries(state.periods)) {
-    if (p.settled || now < p.end) continue;
+    const closeAt = p.closeAt || (p.end - 2*3600000);
+    if (p.settled || now < closeAt) continue;
     p.settled = true; p.winners = {};
     for (const [cohort, scores] of Object.entries(p.personal || {})) {
-      const w = topEntry(scores);
-      if (!w) continue;
+      const rows = ranked(scores);
+      rows.slice(0, 50).forEach((w, i) =>
+        mailReward(state, w.id, key + ":" + cohort, "vuong-ca-nhan", i + 1, rewardFor(EVENT_REWARDS.personal, i + 1), closeAt));
+      const w = rows[0]; if (!w) continue;
       p.winners[cohort] = { personal: w.id, score: w.score };
-      grant(state, w.id, p.personalName || p.name, "vuong-ca-nhan", p.end, key);
+      grant(state, w.id, p.personalName || p.name, "vuong-ca-nhan", closeAt, key);
+      grantSeal(state, w.id, "vuong-ca-nhan", closeAt);
       const emp = (state.emperor[w.id] ||= { name: w.name, vuong: 0, khanh: 0, nhiepScore: 0 });
       emp.name = w.name; emp.vuong += 1;
     }
     for (const [cohort, scores] of Object.entries(p.guild || {})) {
-      const w = topEntry(scores);
-      if (!w) continue;
-      // Snapshot bang chủ/thành viên tại lúc chốt từ kho quân đoàn thật.
-      const g = tx ? await tx.get("guilds", w.id).catch(() => null) : null;
-      const leader = g?.leader || w.leader;
-      const members = Array.isArray(g?.members) && g.members.length ? g.members : (w.members || []);
-      (p.winners[cohort] ||= {}).guild = w.id;
-      if (leader) grant(state, leader, p.guildName || p.name, "vuong-quan-doan", p.end, key);
-      for (const mid of members) {
-        if (mid !== leader) grant(state, mid, p.congName, "cong-quan-doan", p.end, key);
+      const rows = ranked(scores);
+      for (const [i, w] of rows.slice(0, 10).entries()) {
+        const rank = i + 1;
+        const g = tx ? await tx.get("guilds", w.id).catch(() => null) : null;
+        const leader = w.leader || g?.leader; // bang chủ lúc chốt, đổi sau không chuyển Ấn
+        mailReward(state, leader, key + ":" + cohort, "vuong-quan-doan", rank, rewardFor(EVENT_REWARDS.guildLeader, rank), closeAt);
+        const memberReward = rewardFor(EVENT_REWARDS.guildMember, rank);
+        const contributors = Object.entries(w.contributors || {}).filter(([,v]) => v > 0).map(([id]) => id);
+        if (memberReward && contributors.length) {
+          const goldEach = memberReward.goldPool
+            ? Math.min(memberReward.gold, Math.floor(memberReward.goldPool / contributors.length)) : memberReward.gold;
+          for (const mid of contributors) if (mid !== leader)
+            mailReward(state, mid, key + ":" + cohort, "vuong-quan-doan-thanh-vien", rank,
+              { gold: goldEach, silver: memberReward.silver }, closeAt);
+        }
+        if (g && memberReward?.fund) { // quỹ CHQĐ cộng đúng, chặn trần quỹ
+          const cap = 2 * [4200,13500,40000,80000,143000,232000,360000,537000,795000][Math.min(8,(g.level||1)-1)] || 1000000;
+          g.fund = Math.min((g.level||1) >= 10 ? 1000000 : cap, (g.fund||0) + memberReward.fund);
+          if (tx) await tx.put("guilds", w.id, g);
+        }
+        if (rank === 1) {
+          (p.winners[cohort] ||= {}).guild = w.id;
+          if (leader) { grant(state, leader, p.guildName || p.name, "vuong-quan-doan", closeAt, key);
+            grantSeal(state, leader, "vuong-quan-doan", closeAt); }
+          for (const mid of contributors) if (mid !== leader) grant(state, mid, p.congName, "cong-quan-doan", closeAt, key);
+        }
       }
     }
   }
   for (const [key, p] of Object.entries(state.khanh)) {
-    if (p.settled || now < p.end) continue;
+    const closeAt = p.closeAt || (p.end - 2*3600000);
+    if (p.settled || now < closeAt) continue;
     p.settled = true;
-    const w = topEntry(p.scores);
-    if (!w) continue;
-    p.winner = w.id;
-    grant(state, w.id, p.name, "khanh", p.end, key);
-    const emp = (state.emperor[w.id] ||= { name: w.name, vuong: 0, khanh: 0, nhiepScore: 0 });
-    emp.name = w.name; emp.khanh += 1;
+    const rows = ranked(p.scores);
+    rows.slice(0, 50).forEach((w, i) =>
+      mailReward(state, w.id, key, "khanh", i + 1, rewardFor(EVENT_REWARDS.khanh, i + 1), closeAt));
+    const w = rows[0];
+    if (w) {
+      p.winner = w.id;
+      grant(state, w.id, p.name, "khanh", closeAt, key);
+      grantSeal(state, w.id, "khanh", closeAt);
+      const emp = (state.emperor[w.id] ||= { name: w.name, vuong: 0, khanh: 0, nhiepScore: 0 });
+      emp.name = w.name; emp.khanh += 1;
+    }
+    if (p.name === "Văn Võ Khanh" && !p.emperorSettled) {
+      p.emperorSettled = true;
+      emperorRanking(state).filter(e => e.points > 0).slice(0, 10).forEach((e, i) => {
+        mailReward(state, e.id, key, "hoang-de", i + 1, rewardFor(EVENT_REWARDS.emperor, i + 1), closeAt);
+        if (i === 0) { grant(state, e.id, "Hoàng Đế", "hoang-de", closeAt, key); grantSeal(state, e.id, "hoang-de", closeAt); }
+      });
+    }
   }
 }
 export function emperorRanking(state) {
@@ -150,7 +216,7 @@ const STATE_ID = "ev_phong_vuong_v1";
 
 export async function eventAction(db, user, input, now = Date.now()) {
   const action = input.action;
-  if (!["event_view", "event_spend"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
+  if (!["event_view", "event_spend", "event_mail_claim", "event_seal_claim"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
   const uid = user.$id;
   const createdAt = Date.parse(user.$createdAt || "") || now;
   const cohort = cohortOf(createdAt, now);
@@ -167,6 +233,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
       if (!receipt) fail("Thiếu mã giao dịch sự kiện.");
       if (!state.receipts[receipt]) {
         gained = pointsFor(resource, amount);
+        if (now >= vuongPeriod(now).closeAt) gained = 0; // sau 22:00 không tính kỳ/không chuyển kỳ sau
         if (gained > 0) {
           state.receipts[receipt] = now;
           const vp = vuongPeriod(now);
@@ -190,11 +257,12 @@ export async function eventAction(db, user, input, now = Date.now()) {
                   { name: g.name, score: 0, updatedAt: now, leader: g.leader, members: g.members });
                 ge.name = g.name; ge.leader = g.leader; ge.members = g.members;
                 ge.score += gained; ge.updatedAt = now;
+                (ge.contributors ||= {})[uid] = (ge.contributors[uid] || 0) + gained;
               }
             }
           }
           const kp = khanhPeriod(now);
-          if (kp?.active) {
+          if (kp?.active && now < kp.closeAt) {
             const key = `khanh-${kp.index}`;
             const p = (state.khanh[key] ||= { ...kp, scores: {} });
             const mine = (p.scores[uid] ||= { name: state.profiles[uid].name, score: 0, updatedAt: now });
@@ -205,6 +273,30 @@ export async function eventAction(db, user, input, now = Date.now()) {
       // Dọn biên lai cũ để state không phình.
       const ids = Object.keys(state.receipts);
       if (ids.length > 5000) for (const id of ids.slice(0, ids.length - 5000)) delete state.receipts[id];
+    }
+    let claimedMail = null, sealClaimedGold = 0;
+    if (action === "event_mail_claim" || action === "event_seal_claim") {
+      const member = await tx.get("guild_members", uid).catch(() => null) || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, skinTickets: 0 };
+      if (action === "event_mail_claim") {
+        const box = (state.mail ||= {})[uid] || [];
+        const mail = box.find(m => m.id === clean(input.mailId, 160));
+        if (!mail) fail("Thư thưởng không tồn tại.");
+        if (!mail.claimed) {
+          mail.claimed = true; claimedMail = mail;
+          member.silver = (member.silver||0) + (mail.reward.silver||0);
+          member.gold = (member.gold||0) + (mail.reward.gold||0);
+          member.tickets = (member.tickets||0) + (mail.reward.tickets||0);
+          member.skinTickets = (member.skinTickets||0) + (mail.reward.skinTickets||0);
+        } else claimedMail = { ...mail, duplicate: true };
+      } else {
+        for (const seal of Object.values((state.seals ||= {})[uid] || {})) {
+          if (now >= seal.expiresAt) continue;
+          const days = Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY));
+          if (days > 0) { sealClaimedGold += days * seal.dailyGold; seal.lastClaimAt += days * DAY; }
+        }
+        member.gold = (member.gold||0) + sealClaimedGold;
+      }
+      await tx.put("guild_members", uid, member);
     }
     await tx.put("guilds", STATE_ID, state);
     const vp = vuongPeriod(now);
@@ -228,6 +320,14 @@ export async function eventAction(db, user, input, now = Date.now()) {
         showEmperorBeside: kp.active && kp.name === "Văn Võ Khanh" },
       emperor: emperorRanking(state).slice(0, 50),
       myTitles: state.titles[uid] || [],
+      rewards: EVENT_REWARDS, sealDaily: SEAL_DAILY,
+      mail: ((state.mail || {})[uid] || []).filter(m => !m.claimed),
+      claimedMail, sealClaimedGold,
+      mySeals: Object.values((state.seals || {})[uid] || {}).map(seal => ({ ...seal,
+        active: now < seal.expiresAt,
+        daysLeft: Math.max(0, Math.ceil((seal.expiresAt - now) / DAY)),
+        claimableGold: now < seal.expiresAt
+          ? Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY)) * seal.dailyGold : 0 })),
       calendar: { vuong: PERSONAL_TITLES.map((name, i) => ({ name, guildName: GUILD_TITLES[i], cong: GUILD_TITLES[i].replace(/Vương$/, "Công"), rule: VUONG_RULES[i].rule })),
         khanh: KHANH_TITLES },
     };
