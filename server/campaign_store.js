@@ -48,18 +48,20 @@ export const PROVINCE_BUILD_MIN = 30;
 export const PROVINCE_BUILD_MAX = 1000;
 // Tổng Mộc Liệu cho một cấp tỉnh: cấp 1 cần 3.000 (5 ngày Xưởng Gỗ Lv.1),
 // tăng 1.000 mỗi cấp. Lên cấp 5 tổng 18.000, cấp 8 tổng 42.000.
-export const provinceLevelCost = level => 2000 + 1000 * level;
-export const provinceBuildGain = (level, amount, side = "") => Math.max(1, Math.round(amount * 1000 * factionTraits(side).buildFactor / provinceLevelCost(level)));
+export const provinceLevelCost = level => 3000 + 1000 * (level - 1) + 250 * (level - 1) * (level - 1);
+export const provinceBuildGain = (level, amount, side = "") => amount * 1000 * factionTraits(side).buildFactor / provinceLevelCost(level);
 // Mỗi cấp tỉnh +2 lính đồn trú tối đa: cấp 1 là 15, cấp 5 là 23, cấp 8 là 29.
 export const isStation = name => typeof name === "string" && name.startsWith("Trạm ");
 export const STATION_GARRISON = 8;
-export const garrisonCap = (level, name = "", side = "") => isStation(name) ? STATION_GARRISON : GARRISON_SIZE + 2 * (Math.max(1, level) - 1) + (FACTION_TRAITS[side]?.capBonus || 0);
+export const garrisonCap = (level, name = "", side = "") => isStation(name) ? STATION_GARRISON
+  : GARRISON_SIZE + 2 * Math.min(Math.max(1, level) - 1, 7) + Math.max(0, Math.min(level, 10) - 8) + (FACTION_TRAITS[side]?.capBonus || 0);
+export const provinceLandPoints = level => 100 + 10 * Math.min(Math.max(1, level) - 1, 7) + 5 * Math.max(0, Math.min(level, 10) - 8);
 export function provinceLevelOf(world, name) {
   const saved = world?.provinceLevels?.[name];
   const level = Number.isSafeInteger(saved?.level) && saved.level >= 1 ? saved.level : 1;
   // Dữ liệu cũ lưu tiến độ theo phần trăm (0..99), dữ liệu mới theo phần nghìn.
-  const raw = Number.isSafeInteger(saved?.progress) ? saved.progress : 0;
-  const progress = Math.min(999, Math.max(0, saved?.permille ? raw : raw * 10));
+  const raw = Number.isFinite(saved?.progress) ? saved.progress : 0;
+  const progress = Math.min(999.999, Math.max(0, saved?.permille ? raw : raw * 10));
   return { level, progress };
 }
 // Tỉ lệ lính đồn trú theo cấp tỉnh: tinh anh 15% +2%/cấp (trần 45%),
@@ -318,7 +320,7 @@ export function factionScores(world){
   const scores={trinh:0,nguyen:0,tayson:0};
   for(const name of Object.keys(geography.centers)){
     const owner=world.owners?.[name]; if(!Object.hasOwn(scores,owner))continue;
-    scores[owner]+= isStation(name)?40:100 + (provinceLevelOf(world,name).level-1)*10;
+    scores[owner]+= isStation(name)?40:provinceLandPoints(provinceLevelOf(world,name).level);
   }
   return scores;
 }
@@ -418,6 +420,17 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     }
     if (player.defeat && !player.queueProvince && returnToCapital(player)) playerChanged = true;
     world.garrisons ||= {}; world.battles ||= {}; world.provinceLevels ||= {};
+    world.provinceRefund ||= {};
+    for (const [name, saved] of Object.entries(world.provinceLevels)) {
+      if ((saved?.level || 1) > 10 && !world.provinceRefund[name]) {
+        let refund = 0; for (let l = 10; l < saved.level; l++) refund += provinceLevelCost(l);
+        refund = Math.min(50000, refund);
+        world.provinceRefund[name] = { amount: refund, at: now, fromLevel: saved.level, to: uid };
+        saved.level = 10; saved.progress = 0;
+        if (player) { player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund; playerChanged = true; }
+        changed = true;
+      }
+    }
     const snapAtBefore = world.revivalSnapshot?.at;
     const revivalShares = effectiveShares(world, now);
     if (world.revivalSnapshot?.at !== snapAtBefore) changed = true;
@@ -616,13 +629,25 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const amount=input.amount;
       if(!Number.isSafeInteger(amount)||amount<PROVINCE_BUILD_MIN||amount>PROVINCE_BUILD_MAX)fail("Mỗi lần xây dùng từ "+PROVINCE_BUILD_MIN+" đến "+PROVINCE_BUILD_MAX+" Mộc Liệu.");
       const current=provinceLevelOf(world,target);
+      if(current.level>=10)fail("Tỉnh đã đạt cấp tối đa Lv10.");
       if(!Number.isSafeInteger(player.timber)||player.timber<amount)fail("Chưa đủ Mộc Liệu: đang có "+(Number.isSafeInteger(player.timber)?player.timber:0)+", cần "+amount+".");
-      player.timber-=amount; addSeasonContribution(player, world.seasonIndex, 20*amount/200);
+      player.timber-=amount;
+      { const dayKey=new Date(now+7*3600000).toISOString().slice(0,10);
+        if(player.buildContribDay?.day!==dayKey)player.buildContribDay={day:dayKey,points:0};
+        const pts=Math.min(amount/20, Math.max(0,40-player.buildContribDay.points));
+        player.buildContribDay.points+=pts; addSeasonContribution(player, world.seasonIndex, pts); }
       let {level,progress}=current;
-      const gain=provinceBuildGain(level,amount,player.side);
+      const dayKey=new Date(now+7*3600000).toISOString().slice(0,10);
+      world.provinceBuildDay||={};
+      if(world.provinceBuildDay[target]?.day!==dayKey)world.provinceBuildDay[target]={day:dayKey,amount:0};
+      const usedToday=world.provinceBuildDay[target].amount;
+      const fullPart=Math.max(0,Math.min(amount,2000-usedToday));
+      const effective=fullPart+(amount-fullPart)*0.25;
+      world.provinceBuildDay[target].amount+=amount;
+      const gain=provinceBuildGain(level,effective,player.side);
       progress+=gain;
       let leveled=false;
-      while(progress>=1000){progress-=1000;level+=1;leveled=true;}
+      while(progress>=1000&&level<10){progress-=1000;level+=1;leveled=true;} if(level>=10)progress=0;
       world.provinceLevels[target]={level,progress,permille:true};
       if(leveled){
         // Trần lính tăng 2 mỗi cấp: bổ sung ngay 2 lính vào chỗ mới.
