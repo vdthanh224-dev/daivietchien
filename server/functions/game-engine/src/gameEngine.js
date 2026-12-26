@@ -8043,13 +8043,13 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   if (state.phase === "AWAIT_AN_TICH") {
     if (!heroHasSkill(respondent, "AN_TICH")) return { error: "Ẩn Tích không còn hiệu lực" };
-    if ((respondent.anTichCards || []).length > 0) return { error: "Ẩn Tích chỉ được tích khi chưa có lá Ẩn" };
+    if ((respondent.anTichCards || []).length >= 2) return { error: "Ẩn Tích chỉ tích tối đa 2 lá Ẩn" };
     if (accepted) {
       const index = respondent.hand.findIndex((card) => card.id === cardId);
       if (index < 0) return { error: "Ẩn Tích cần chọn 1 lá trên tay" };
       respondent.anTichCards = respondent.anTichCards || [];
       respondent.anTichCards.push(respondent.hand.splice(index, 1)[0]);
-      recordAction(state, { type: "AN_TICH_HIDDEN", casterSeat: respondentSeat, skillActivations: [{ name: "Ẩn Tích", seat: respondentSeat }], description: `🌫️ ${respondent.generalName} đặt úp 1 lá làm [Ẩn].` });
+      recordAction(state, { type: "AN_TICH_HIDDEN", casterSeat: respondentSeat, skillActivations: [{ name: "Ẩn Tích", seat: respondentSeat }], description: `🌫️ ${respondent.generalName} đặt úp 1 lá làm [Ẩn] (${respondent.anTichCards.length}/2).` });
     }
     respondent.usedSkills = respondent.usedSkills || {};
     respondent.usedSkills.AnTichResolved = true;
@@ -11343,13 +11343,13 @@ function handleEndTurnWithSkills(state, casterSeat) {
   }
 
   if (isPlayPhase && heroHasSkill(caster, "AN_TICH") && !caster.usedSkills?.AnTichResolved
-      && !(caster.anTichCards || []).length && !state.turnDamageDealt && caster.hand.length) {
+      && (caster.anTichCards || []).length < 2 && !state.turnDamageDealt && caster.hand.length) {
     state.phase = "AWAIT_AN_TICH";
     state.waitingTargetSeat = casterSeat;
     state.waitingReactionType = "AN_TICH";
     state.waitingTimer = 40;
     state.timerStartAt = Date.now();
-    recordAction(state, { type: "AN_TICH_PROMPT", casterSeat, skillActivations: [{ name: "Ẩn Tích", seat: casterSeat }], description: `🌫️ ${caster.generalName} có thể đặt úp 1 lá làm [Ẩn], dùng như Đỡ sau này.` });
+    recordAction(state, { type: "AN_TICH_PROMPT", casterSeat, skillActivations: [{ name: "Ẩn Tích", seat: casterSeat }], description: `🌫️ ${caster.generalName} có thể đặt úp 1 lá làm [Ẩn] (tối đa 2 lá), dùng như Đỡ sau này.` });
     return { success: true, state };
   }
 
@@ -16074,7 +16074,8 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     if ((target.judgements || []).some((card) => card.subType === CARD_SUBTYPES.BAI_COC_BACH_DANG)) return { error: "Mục tiêu đã có Bãi Cọc Bạch Đằng" };
     const source = player.hand.splice(index, 1)[0];
     const virtual = { id: `THUY_CHIEN_${seat}_${Date.now()}`, name: "Bãi Cọc Bạch Đằng", suit: source.suit, rank: source.rank, category: CARD_CATEGORIES.DELAYED_SCROLL, subType: CARD_SUBTYPES.BAI_COC_BACH_DANG, attachedBySeat: seat, desc: "Bãi Cọc Bạch Đằng" };
-    recordAction(state, { type: "THUY_CHIEN_TRIGGERED", casterSeat: seat, targetSeat: target.seat, skillActivations: [{ name: "Thủy Chiến", seat }], description: `🌊 ${player.generalName} dùng 1 lá ${source.suit} như Bãi Cọc Bạch Đằng lên ${target.generalName}.` });
+    drawCards(state, seat, 1);
+    recordAction(state, { type: "THUY_CHIEN_TRIGGERED", casterSeat: seat, targetSeat: target.seat, skillActivations: [{ name: "Thủy Chiến", seat }], description: `🌊 ${player.generalName} dùng 1 lá ${source.suit} như Bãi Cọc Bạch Đằng lên ${target.generalName} và rút 1 lá.` });
     return startNullifyChain(state, virtual, seat, target.seat);
   }
 

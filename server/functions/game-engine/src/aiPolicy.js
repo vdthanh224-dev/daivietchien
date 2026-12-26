@@ -249,7 +249,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
     if (heroHasSkill(ai, 'THUY_CHIEN') && !enemy.judgements?.some((c) => c.subType === S.BAI_COC_BACH_DANG)) {
       const cost = spare.find((c) => ['Diamond', 'Club'].includes(c.suit));
-      if (cost) skill('Thủy Chiến', enemy, cost, 70 + targetScore(enemy) / 40 - keep(cost) / 2);
+      if (cost) skill('Thủy Chiến', enemy, cost, 85 + targetScore(enemy) / 40 - keep(cost) / 2); // đặt cọc được rút bù 1 lá
     }
     if (heroHasSkill(ai, 'VAN_AN') && (used.VanAnCount || 0) < 2 && spare.length >= 2 && !enemy.judgements?.some((c) => c.subType === S.BAI_COC_BACH_DANG)) {
       skill('Vạn An', enemy, spare.slice(0, 2).map((c) => c.id).join('|'), 55 + targetScore(enemy) / 50);

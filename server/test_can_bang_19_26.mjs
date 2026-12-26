@@ -69,3 +69,35 @@ assert.match(SKILLS.AN_TICH.description,/sau đó rút 1 lá/);
  assert.ok(st.actionHistory.some(a=>a.type==='AN_TICH_DRAW'));
 }
 console.log('PASS test_can_bang_19_26');
+// Kế 2: Thủy Chiến đặt Bãi Cọc rút 1; bị chặn thì không rút
+assert.match(SKILLS.THUY_CHIEN.description,/Bãi Cọc Bạch Đằng, sau đó rút 1 lá/);
+assert.match(SKILLS.AN_TICH.description,/tối đa 2 lá/);
+{
+ const st=fresh();const nq=st.players[1];st.turnSeat=2;
+ nq.hand=[card('yellow','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Diamond')];
+ assert.equal(handleUseSkill(st,2,'Thủy Chiến',3,'yellow').success,true);
+ assert.equal(nq.hand.length,1,'Thủy Chiến đặt cọc rút bù 1');
+ assert.ok(st.actionHistory.some(a=>a.type==='THUY_CHIEN_TRIGGERED'&&/rút 1 lá/.test(a.description)));
+ const st2=fresh();const nq2=st2.players[1],nx2=st2.players[2];st2.turnSeat=2;nx2.hp=2;
+ nq2.hand=[card('yellow2','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Club')];
+ assert.match(handleUseSkill(st2,2,'Thủy Chiến',3,'yellow2').error,/Thiên Cảm/);
+ assert.equal(nq2.hand.length,1,'bị Thiên Cảm chặn không mất lá, không rút');
+ assert.equal(nq2.hand[0].id,'yellow2');
+}
+// Kế 2: Ẩn Tích trần 2 lá — tích thêm lá thứ hai, đủ 2 không hỏi nữa
+{
+ const st=fresh();const nx=st.players[2];st.turnSeat=3;
+ nx.anTichCards=[card('hidden1','Trảm')];
+ nx.hand=[card('hide2','Trảm'),card('keep','Đỡ',CARD_SUBTYPES.DODGE)];
+ assert.equal(handleEndTurn(st,3).success,true);
+ assert.equal(st.phase,'AWAIT_AN_TICH','đã có 1 Ẩn vẫn được tích lá thứ hai');
+ assert.equal(handleRespondAction(st,3,true,'hide2').success,true);
+ assert.equal(nx.anTichCards.length,2,'đủ 2 lá Ẩn');
+ // lượt sau của chính mình: đủ 2 thì không hỏi
+ st.phase='PLAY';st.turnSeat=3;delete nx.usedSkills.AnTichResolved;st.turnDamageDealt=false;
+ nx.hand=[card('keep2','Đỡ',CARD_SUBTYPES.DODGE)];
+ assert.equal(handleEndTurn(st,3).success,true);
+ assert.notEqual(st.phase,'AWAIT_AN_TICH','đủ 2 lá Ẩn không hỏi nữa');
+ assert.equal(nx.anTichCards.length,2);
+}
+console.log('PASS test_can_bang_19_26 ke2');
