@@ -180,8 +180,8 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     // trả lại kết quả cũ, không đổi/trừ lần hai.
     const receipts = member.displayNameReceipts && typeof member.displayNameReceipts === "object"
       ? member.displayNameReceipts : {};
-    if (requestId && Object.hasOwn(receipts,requestId)) {
-      const r = receipts[requestId];
+    if (requestId && Object.hasOwn(receipts,"r:"+requestId)) {
+      const r = receipts["r:"+requestId];
       return {
         ...current, ok: true, duplicate: true,
         name: r.name, previousName: r.previousName || "",
@@ -259,7 +259,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     member.displayNameChangedAt = now;
     member.displayNameChangeCount = fee.changeCount + 1;
     if (requestId) {
-      receipts[requestId] = { name: checked.name, previousName: current.name,
+      receipts["r:"+requestId] = { name: checked.name, previousName: current.name,
         payWith, silver: chargeSilver, gold: chargeGold, at: now };
       const keys = Object.keys(receipts);
       for (const key of keys.slice(0, Math.max(0, keys.length - 20))) delete receipts[key];
