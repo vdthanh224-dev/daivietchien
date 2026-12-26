@@ -137,7 +137,7 @@ async function receiptId(uid, match) {
 }
 function pruneReceipts(m) {
   const keys = Object.keys(m.receipts || {});
-  if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete m.receipts[k];
+  const now=Date.now(); for(const k of keys){const v=m.receipts[k]; if(typeof v==="number"&&now-v>90*86400000)delete m.receipts[k];} const rest=Object.keys(m.receipts||{}); if(rest.length>5000)for(const k of rest.slice(0,rest.length-5000))delete m.receipts[k];
 }
 
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
