@@ -188,7 +188,8 @@ export async function estateAction(db, user, input, now = Date.now()) {
     if (estate.refundB && !estate.refundB2) {
       const oldCost = (base, lv) => base * lv * (lv + 1) / 2;
       const newCost = (kind, lv) => { let t = 0; for (let l = 1; l <= lv; l++) { const p = estateUpgradeCost(kind, l); t += p.silver + p.rice * 0.5 + p.wood; } return t; };
-      const eff = b => Math.max(b.level || 0, b.job?.level || 0);
+      const eff = b => Math.max(b.level || 0,
+        (b.job && b.job.startedAt && b.job.startedAt < estate.refundB.at) ? b.job.level || 0 : 0);
       const levels = { villa: eff(estate.villa), fields: estate.fields.map(eff), woodshops: estate.woodshops.map(eff) };
       const prev = estate.refundB.levels || { villa: 0, fields: [], woodshops: [] };
       const missing = levels.villa > (prev.villa || 0)
