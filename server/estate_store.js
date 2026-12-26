@@ -1,6 +1,6 @@
 import { playerId, campaignPlayer, accrueEstateRice } from "./campaign_store.js";
 
-import {campaignAttributes, ricePolitics} from "./campaign_rules.js";
+import {campaignAttributes, ricePolitics, estateRiceCap, estateWoodCap, estateStorageHours} from "./campaign_rules.js";
 import { recordGuildTaskEvent } from "./guild_store.js";
 
 const fail = message => { throw Error(message); };
@@ -52,12 +52,15 @@ function accrueOneWoodshop(shop, now, politics = 75) {
     if (!elapsed) return 0;
     const units = (shop.woodRemainder || 0) + elapsed * woodPerDay(shop.level) * politics;
     const wood = Math.floor(units / (86400000 * 75));
+    const cap = estateWoodCap(shop.level, politics);
+    const before = shop.storedWood || 0;
+    const stored = before >= cap ? before : Math.min(cap, before + wood);
     if (!Number.isSafeInteger(units) || wood < 0) throw Error("Số gỗ trong xưởng không hợp lệ.");
-    if (!wood && !force) return 0;
-    shop.storedWood = (shop.storedWood || 0) + wood;
-    shop.woodRemainder = units % (86400000 * 75);
+    if (!wood && !force && stored < cap) return 0;
+    shop.storedWood = stored;
+    shop.woodRemainder = stored >= cap ? 0 : units % (86400000 * 75);
     shop.woodAt = until;
-    return wood;
+    return stored - before;
   };
   let produced = 0, changed = false;
   if (shop.job && shop.job.finishAt <= now) {
@@ -102,7 +105,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
         for (const [index, field] of estate.fields.entries()) {
           if (input.fieldIndex !== -1 && index !== input.fieldIndex) continue;
           const kg = field.level > 0 ? field.storedKg || 0 : 0;
-          if (kg) { harvestedKg += kg; harvestedFields.push(index); field.storedKg = 0; }
+          if (kg) { harvestedKg += kg; harvestedFields.push(index); field.storedKg = 0; field.riceAt = now; field.riceRemainder75 = 0; }
         }
         if (!harvestedKg) fail("Chưa có lúa để thu hoạch.");
         const food = (player.foodKg || 0) + harvestedKg;
@@ -122,7 +125,7 @@ export async function estateAction(db, user, input, now = Date.now()) {
         for (const [index, shop] of estate.woodshops.entries()) {
           if (woodIndex !== -1 && index !== woodIndex) continue;
           harvestedWood += shop.level > 0 ? shop.storedWood || 0 : 0;
-          shop.storedWood = 0;
+          shop.storedWood = 0; shop.woodAt = now; shop.woodRemainder = 0;
         }
         if (!harvestedWood) fail("Xưởng Gỗ chưa có Mộc Liệu để thu.");
         // Mộc Liệu trữ phía server trong hồ sơ chiến dịch, dùng xây tỉnh thành.
@@ -163,6 +166,17 @@ export async function estateAction(db, user, input, now = Date.now()) {
       await tx.put("guilds", pid, player);
     }
     const {harvestReceipts, woodReceipts, ...publicEstate} = estate;
+    { const politics = ricePolitics(player);
+      const cell = (level, stored, cap, perHour) => ({ level, stored, cap, perHour,
+        storageHours: estateStorageHours(level), full: cap > 0 && stored >= cap,
+        fullAt: cap <= 0 ? 0 : stored >= cap ? now : now + Math.ceil((cap - stored) / perHour * 3600000) });
+      const fields = estate.fields.map(f => cell(f.level, f.storedKg || 0, estateRiceCap(f.level, politics),
+        f.level ? (25 + 3 * (f.level - 1)) * politics / 75 : 0));
+      const woodshops = estate.woodshops.map(w => cell(w.level, w.storedWood || 0, estateWoodCap(w.level, politics),
+        w.level ? (25 + 3 * (w.level - 1)) * politics / 150 : 0));
+      publicEstate.storage = { fields, woodshops, politics,
+        riceStored: fields.reduce((a, c) => a + c.stored, 0), riceCap: fields.reduce((a, c) => a + c.cap, 0),
+        woodStored: woodshops.reduce((a, c) => a + c.stored, 0), woodCap: woodshops.reduce((a, c) => a + c.cap, 0) }; }
     return { attributes:campaignAttributes(player), estate: publicEstate, buildSeconds: BUILD_SECONDS, harvestedKg, harvestedFields, harvestedWood, timber: Number.isSafeInteger(player.timber) ? player.timber : 0, foodKg: player.foodKg || 0, availableSilver, serverTime: now, wallet: { silver: wallet.silver, shards: wallet.shards || {}, gold: Number.isSafeInteger(wallet.gold) ? wallet.gold : 0, tickets: Number.isSafeInteger(wallet.tickets) ? wallet.tickets : 0 }, bossPoints: wallet.bossPoints || 0 };
   });
 }

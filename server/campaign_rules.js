@@ -135,6 +135,11 @@ export function campaignAttributes(player) {
 }
 export const commandHp = attributes => Math.floor(Math.max(0, attributes.command - 75) / 25);
 export const ricePolitics = player => Math.max(75, campaignAttributes(player).politics);
+// Trần chứa Dinh Thự Hộ Bộ: giờ chứa min(36,24+cấp-1), trần nhân Chính/75.
+export const estateStorageHours = level => level > 0 ? Math.min(36, 24 + level - 1) : 0;
+export const estateRiceCap = (level, politics = 75) => level > 0
+  ? Math.floor((25 + 3 * (level - 1)) * estateStorageHours(level) * politics / 75) : 0;
+export const estateWoodCap = (level, politics = 75) => Math.floor(estateRiceCap(level, politics) / 2);
 
 // Ngày theo giờ Việt Nam để trần mảnh ngày reset đúng nửa đêm địa phương.
 export const attrShardDayKey = now => new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 10);
