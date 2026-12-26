@@ -12488,7 +12488,12 @@ function handleAIReactionWithSkills(state, aiSeat) {
   }
 
   if (state.phase === "AWAIT_HOA_DAN" && state.waitingTargetSeat === aiSeat) {
-    return handleRespondAction(state, aiSeat, ai.hp < ai.maxHp, null);
+    const hoaDanCosts = state.players
+      .filter((player) => isLivingPlayer(player) && areTeammatesInState(state, aiSeat, player.seat))
+      .flatMap((player) => (player.equipments || []).map((equipment) => aiEquipmentValue(player, equipment)));
+    const cheapestHoaDanCost = hoaDanCosts.length ? Math.min(...hoaDanCosts) : Infinity;
+    const hoaDanWorthIt = ai.hp < ai.maxHp && (cheapestHoaDanCost <= 42 || (ai.hp <= 2 && cheapestHoaDanCost <= 55));
+    return handleRespondAction(state, aiSeat, hoaDanWorthIt, null);
   }
 
   if (state.phase === "AWAIT_DUNG_NUOC" && state.waitingTargetSeat === aiSeat) {
