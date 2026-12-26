@@ -293,7 +293,7 @@ const STATE_ID = "ev_phong_vuong_v1";
 
 export async function eventAction(db, user, input, now = Date.now()) {
   const action = input.action;
-  if (!["event_view", "event_spend", "event_mail_claim", "event_seal_claim"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
+  if (!["event_view", "event_spend", "event_mail_claim", "event_seal_claim", "event_mail_claim_all"].includes(action)) fail("Thao tác sự kiện không hợp lệ.");
   const uid = user.$id;
   const createdAt = Date.parse(user.$createdAt || "") || now;
   const cohort = cohortOf(createdAt, now);
@@ -302,6 +302,8 @@ export async function eventAction(db, user, input, now = Date.now()) {
     let dirty = await settle(state, tx, now);
     if (finalizeExpiredSeals(state, uid, now)) dirty = true;
     if (pruneEventState(state, now, uid)) dirty = true;
+    const box0=((state.mail||={})[uid]||=[]); state.mail[uid]=box0;
+    if(!box0.some(m=>m.id==="tan_thu_gift")){box0.push({id:"tan_thu_gift",title:"Quà Tân Thủ Tướng Quân",reward:{silver:5000,tickets:1},claimed:false,at:now});dirty=true;}
     const profileName = clean(user.name, 40) || "Người chơi";
     if (state.profiles[uid]?.name !== profileName || state.profiles[uid]?.createdAt !== createdAt) {
       state.profiles[uid] = { name: profileName, createdAt }; dirty = true;
@@ -389,9 +391,19 @@ export async function eventAction(db, user, input, now = Date.now()) {
       if (ids.length > 5000) { dirty = true; for (const id of ids.slice(0, ids.length - 5000)) delete state.receipts[id]; }
     }
     let claimedMail = null, sealClaimedGold = 0;
-    if (action === "event_mail_claim" || action === "event_seal_claim") {
+    if (action === "event_mail_claim" || action === "event_seal_claim" || action === "event_mail_claim_all") {
       const member = await tx.get("guild_members", uid).catch(() => null) || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, skinTickets: 0 };
-      if (action === "event_mail_claim") {
+      if (action === "event_mail_claim_all") {
+        claimedMail=[];
+        for(const mail of ((state.mail||={})[uid]||[])){ if(mail.claimed)continue; mail.claimed=true; claimedMail.push(mail);
+          member.silver=(member.silver||0)+(mail.reward.silver||0); member.gold=(member.gold||0)+(mail.reward.gold||0);
+          member.tickets=(member.tickets||0)+(mail.reward.tickets||0); member.skinTickets=(member.skinTickets||0)+(mail.reward.skinTickets||0); }
+        // Ấn cùng transaction
+        for (const seal of Object.values((state.seals ||= {})[uid] || {})) { if(now>=seal.expiresAt)continue;
+          const elapsedDays=Math.floor((now-seal.lastClaimAt)/DAY); const days=Math.min(3,elapsedDays);
+          if(days>0){sealClaimedGold+=days*seal.dailyGold; seal.lastClaimAt=elapsedDays>3?now-((now-seal.lastClaimAt)%DAY):seal.lastClaimAt+days*DAY;} }
+        member.gold=(member.gold||0)+sealClaimedGold;
+      } else if (action === "event_mail_claim") {
         const box = (state.mail ||= {})[uid] || [];
         const mail = box.find(m => m.id === clean(input.mailId, 160));
         if (!mail) fail("Thư thưởng không tồn tại.");
