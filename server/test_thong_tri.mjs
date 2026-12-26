@@ -35,8 +35,8 @@ assert.equal(attrMilestoneEffects({ attrSkills: { command: 5 } }).command.bonusH
 assert.equal(attrMilestoneEffects({ attrSkills: { command: 25 } }).command.bonusHp, 3);
 assert.equal(attrMilestoneEffects({ attrSkills: { command: 60 } }).command.bonusHp, 3);
 assert.deepEqual(attrMilestoneEffects({ attrSkills: { intellect: 12 } }).intellect,
-  { level: 12, bonusDrawPerTurn: 1, bonusStartingCards: 1, prestige: false });
-assert.equal(attrMilestoneEffects({ attrSkills: { intellect: 50 } }).intellect.bonusDrawPerTurn, 2);
+  { level: 12, npcOnly: true, bonusFirstTurnDraw: 1, bonusDrawPerTurnNpc: 0, bonusStartingCards: 1, prestige: false });
+assert.equal(attrMilestoneEffects({ attrSkills: { intellect: 50 } }).intellect.bonusDrawPerTurnNpc, 2);
 
 // Chuyển đổi người cũ: Lv5 hoàn 115, Lv10 hoàn 555, Lv12 hoàn 600 + 4580kg; một lần
 for (const [level, shards, rice] of [[5, 115, 0], [10, 555, 0], [12, 600, 4580]]) {
