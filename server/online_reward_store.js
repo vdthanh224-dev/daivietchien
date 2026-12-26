@@ -183,13 +183,14 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     state.claimed = validClaimed(state.claimed);
     state.seconds = Math.min(MAX_SECONDS, Math.max(0, int(state.seconds)));
     if (state.day !== today) {
-      // Qua ngày mới phía máy chủ: trục chạy lại từ đầu. Không tính khoảng
-      // hở vắt qua nửa đêm để tránh cộng giây của ngày cũ sang ngày mới.
+      // Qua ngày mới: giữ lastSeen cũ để tính phần giây sau nửa đêm như view,
+      // không ghi đè bằng now trước khi tính (mất 60s ngày mới).
+      const ramToday = ramClaim && ramClaim.state.day === today;
+      const lastSeen = ramToday ? int(ramClaim.state.lastSeenAt) : int(state.lastSeenAt);
       state.day = today;
-      state.seconds = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.seconds) : 0;
-      state.claimed = ramClaim && ramClaim.state.day === today ? validClaimed(ramClaim.state.claimed) : [];
-      state.lastSeenAt = ramClaim && ramClaim.state.day === today ? int(ramClaim.state.lastSeenAt) : now;
-      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(int(state.lastSeenAt), now));
+      state.seconds = ramToday ? int(ramClaim.state.seconds) : 0;
+      state.claimed = ramToday ? validClaimed(ramClaim.state.claimed) : [];
+      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(lastSeen, now));
       state.lastSeenAt = now;
     } else {
       state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(int(state.lastSeenAt), now));
