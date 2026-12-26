@@ -2512,6 +2512,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           await tx.put("guild_members",account.$id,m); return {ok:true,legal:m.legal,limitMinutes:age<18?60:null}; }
         return {ok:true,emailVerified:!!account.emailVerification,legal:m.legal||null,emailReward:!!m.emailReward};
       }));
+      if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") return reply(await guildDb.transaction(async tx=>{
+        const m=await tx.get("guild_members",account.$id)||{};
+        if(input.action==="logout_all"){ m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; await tx.put("guild_members",account.$id,m); return {ok:true,sessionEpoch:m.sessionEpoch}; }
+        if(input.action==="account_delete_request"){ m.deletion={requestedAt:Date.now(),deleteAt:Date.now()+30*86400000,locked:true}; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; await tx.put("guild_members",account.$id,m); return {ok:true,deletion:m.deletion}; }
+        if(input.action==="account_delete_cancel"){ delete m.deletion; await tx.put("guild_members",account.$id,m); return {ok:true,cancelled:true}; }
+        return {ok:true,deletion:m.deletion||null};
+      }));
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
