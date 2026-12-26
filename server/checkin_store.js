@@ -1,0 +1,25 @@
+// Điểm danh tháng + nhiệm vụ ngày: khóa theo ngày/tháng Việt Nam phía server, biên lai chống nhận trùng.
+export function vnDay(now = Date.now()) { const d = new Date(now + 7 * 3600000); return d.toISOString().slice(0, 10); }
+export async function checkinAction(db, user, input, now = Date.now()) {
+  const day = vnDay(now), month = day.slice(0, 7);
+  if (input.action === "checkin_view") {
+    const m = await db.transaction(tx => tx.get("guild_members", user.$id)) || {};
+    const r = m.receipts || {};
+    return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],
+      monthDays: Object.keys(r).filter(k => k.startsWith("checkin:" + month)).length };
+  }
+  if (!["checkin_claim", "daily_quest_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
+  return db.transaction(async tx => {
+    const m = await tx.get("guild_members", user.$id) || {};
+    m.receipts = m.receipts || {};
+    const key = input.action === "checkin_claim" ? "checkin:" + day
+      : "dailyquest:" + day + ":" + String(input.questId || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40);
+    if (input.action === "daily_quest_claim" && key.endsWith(":")) throw new Error("Thiếu nhiệm vụ.");
+    if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
+    const silver = input.action === "checkin_claim" ? 100 : 50;
+    m.silver = (m.silver || 0) + silver;
+    m.receipts[key] = now;
+    await tx.put("guild_members", user.$id, m);
+    return { ok: true, serverDay: day, serverMonth: month, granted: { silver }, walletDelta: { silver } };
+  });
+}
