@@ -581,15 +581,15 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
       world.lastSeason=(world.seasonArchive&&(world.seasonArchive[input.seasonIndex]||world.seasonArchive[player.seasonContributionPrevIndex]||world.seasonArchive[player.seasonContributionIndex]))||world.lastSeason; if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
-      if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
+      player.seasonClaimed=player.seasonClaimed||{}; if(player.seasonClaimed[world.lastSeason.index])fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
-      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):player.seasonContributionIndex===undefined?(player.seasonContribution||0):0); if(!player.joinedAt)player.joinedAt=now;
+      const contribution=(player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):player.seasonContributionIndex===undefined&&!player.seasonMigrated?(player.seasonContribution||0):0); if(!player.joinedAt)player.joinedAt=now;
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
       const base=seasonRewards(rank);
       const reward={silver:Math.floor(base.silver*F),foodKg:Math.floor(base.foodKg*F),timber:Math.floor(base.timber*F)};
-      player.seasonClaimedIndex=world.lastSeason.index;
+      player.seasonClaimedIndex=world.lastSeason.index; player.seasonClaimed[world.lastSeason.index]=now; player.seasonMigrated=true;
       player.foodKg=(player.foodKg||0)+reward.foodKg;player.timber=(player.timber||0)+reward.timber;
       const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
       wallet.silver=(wallet.silver||0)+reward.silver;await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);
