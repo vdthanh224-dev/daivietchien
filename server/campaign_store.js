@@ -320,6 +320,39 @@ export function factionScores(world){
 export const SEASON_GOAL = 1500;
 
 export const seasonRewards = rank => rank===1?{silver:20000,foodKg:2000,timber:1000}:rank===2?{silver:12000,foodKg:1200,timber:600}:{silver:8000,foodKg:800,timber:400};
+// Đóng góp mùa: mọi nguồn qua một helper, luôn ghi map theo mùa hiện tại để
+// hoạt động xen giữa mùa mới không ghi đè/mất đóng góp mùa cũ chưa claim.
+export function addSeasonContribution(person, seasonIndex, points) {
+  if (!person || !Number.isFinite(points) || points <= 0) return 0;
+  person.seasonContribBySeason ||= {};
+  if (person.seasonContributionIndex !== seasonIndex) {
+    if (person.seasonContributionIndex !== undefined)
+      person.seasonContribBySeason[person.seasonContributionIndex] = person.seasonContribution || 0;
+    person.seasonContributionPrevIndex = person.seasonContributionIndex;
+    person.seasonContributionPrev = person.seasonContribution || 0;
+    person.seasonContributionIndex = seasonIndex;
+    person.seasonContribution = person.seasonContribBySeason[seasonIndex] || 0;
+  }
+  person.seasonContribution = (person.seasonContribution || 0) + points;
+  person.seasonContribBySeason[seasonIndex] = person.seasonContribution;
+  return points;
+}
+export function seasonContributionOf(person, index) {
+  if (!person || index === undefined || index === null) return 0;
+  const map = person.seasonContribBySeason;
+  if (map && Object.hasOwn(map, index)) return map[index] || 0;
+  if (person.seasonContributionIndex === index) return person.seasonContribution || 0;
+  if (person.seasonContributionPrevIndex === index) return person.seasonContributionPrev || 0;
+  if (person.seasonContributionIndex === undefined && !person.seasonMigrated) return person.seasonContribution || 0;
+  return 0;
+}
+// Thắng NPC: 10 trận đầu/ngày VN 20 điểm, 20 trận tiếp 5 điểm, sau đó 0.
+export function npcWinContribution(person, now) {
+  const day = vietnamDay(now);
+  if (person.seasonNpcWins?.day !== day) person.seasonNpcWins = { day, count: 0 };
+  person.seasonNpcWins.count += 1;
+  return person.seasonNpcWins.count <= 10 ? 20 : person.seasonNpcWins.count <= 30 ? 5 : 0;
+}
 export const DAILY_QUESTS = [
   {id:"win",label:"Thắng 1 trận giao chiến",target:1,reward:{silver:500,foodKg:100}},
   {id:"build",label:"Xây dựng 200 Mộc Liệu",target:200,reward:{silver:300,timber:50}},
@@ -467,7 +500,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const silver=Math.round((loser.uid?125:50)*traits.silverFactor), renown=Math.round((loser.uid?108:47)*traits.renownFactor);
         wallet.silver=(wallet.silver||0)+silver;
         person.renownTotal=(person.renownTotal||0)+renown;
-        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1;}
+        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1;} addSeasonContribution(person, world.seasonIndex, loser.uid ? 108 : npcWinContribution(person, now));
         const board=await renownBoard(tx,now);
         const prior=board.entries[winner.uid];
         board.entries[winner.uid]={uid:winner.uid,pid:winner.pid,name:winner.name,points:(prior?.points||0)+renown,scoredAt:now};
@@ -579,7 +612,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!Number.isSafeInteger(amount)||amount<PROVINCE_BUILD_MIN||amount>PROVINCE_BUILD_MAX)fail("Mỗi lần xây dùng từ "+PROVINCE_BUILD_MIN+" đến "+PROVINCE_BUILD_MAX+" Mộc Liệu.");
       const current=provinceLevelOf(world,target);
       if(!Number.isSafeInteger(player.timber)||player.timber<amount)fail("Chưa đủ Mộc Liệu: đang có "+(Number.isSafeInteger(player.timber)?player.timber:0)+", cần "+amount+".");
-      player.timber-=amount; if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContribBySeason=player.seasonContribBySeason||{}; if(player.seasonContributionIndex!==undefined)player.seasonContribBySeason[player.seasonContributionIndex]=player.seasonContribution||0; player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+20*amount/200;
+      player.timber-=amount; addSeasonContribution(player, world.seasonIndex, 20*amount/200);
       let {level,progress}=current;
       const gain=provinceBuildGain(level,amount,player.side);
       progress+=gain;
@@ -613,14 +646,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
       {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"military_quest",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
-      if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContribBySeason=player.seasonContribBySeason||{}; if(player.seasonContributionIndex!==undefined)player.seasonContribBySeason[player.seasonContributionIndex]=player.seasonContribution||0; player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+10; player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
+      addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
       world.lastSeason=(world.seasonArchive&&(world.seasonArchive[input.seasonIndex]||world.seasonArchive[player.seasonContributionPrevIndex]||world.seasonArchive[player.seasonContributionIndex]))||world.lastSeason; if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
       player.seasonClaimed=player.seasonClaimed||{}; if(player.seasonClaimed[world.lastSeason.index])fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
-      const contribution=((player.seasonContribBySeason&&player.seasonContribBySeason[world.lastSeason.index])||player.seasonContributionIndex===world.lastSeason.index?(player.seasonContribution||0):player.seasonContributionPrevIndex===world.lastSeason.index?(player.seasonContributionPrev||0):player.seasonContributionIndex===undefined&&!player.seasonMigrated?(player.seasonContribution||0):0); if(!player.joinedAt)player.joinedAt=now;
+      const contribution=seasonContributionOf(player, world.lastSeason.index); if(!player.joinedAt)player.joinedAt=now;
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
       const base=seasonRewards(rank);
@@ -718,7 +751,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const prevOwner=world.owners[province]||"";
         world.owners[province]=side;
         world.events.push({at:now,type:"capture",province,from:prevOwner,to:side});world.events=world.events.slice(-100);
-        for(const entry of arena.attackers.filter(e=>e.side===side&&e.uid)){const person=await getPerson(entry);if(person){const d=dailyOf(person,now);d.progress.capture=(d.progress.capture||0)+1;}}
+        for(const entry of arena.attackers.filter(e=>e.side===side&&e.uid)){const person=await getPerson(entry);if(person){const d=dailyOf(person,now);d.progress.capture=(d.progress.capture||0)+1;if(prevOwner!==side)addSeasonContribution(person, world.seasonIndex, 100);}}
         const allies=arena.attackers.filter(e=>e.side===side);
         arena.attackers=arena.attackers.filter(e=>e.side!==side);
         if(arena.attackers.length) {
