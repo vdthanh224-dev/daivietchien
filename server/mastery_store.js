@@ -62,7 +62,10 @@ export async function masteryAction(db,user,input,now=Date.now()){
       if(!h||tier<2||tier>10) fail("Mốc Công Huân không hợp lệ.");
       if(masteryTier(int(h.xp))<tier) fail("Chưa đạt mốc Công Huân này.");
       if(h.claimed.includes(tier)) return view({duplicate:true,granted:{}});
-      h.claimed.push(tier); const granted=grantReward(hero,tier);
+      h.claimed.push(tier);
+      // Claim thường bậc 3/5/8 ghi luôn biên lai retro để bù hồi tố không cấp lần hai.
+      if([3,5,8].includes(tier)) state.receipts[`retro:${hero}:${tier}`]=now;
+      const granted=grantReward(hero,tier);
       await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state);
       return view({duplicate:false,granted});
     }
