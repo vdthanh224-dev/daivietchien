@@ -2490,6 +2490,19 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
         return {ok:true,audio:m.audio};
       }));
+      if(String(input.action).startsWith("account_level_")) return reply(await guildDb.transaction(async tx=>{
+        const m=await tx.get("guild_members",account.$id)||{}; m.accountExp=Math.max(0,Number(m.accountExp)||0); m.accountLevelClaimed=m.accountLevelClaimed||{};
+        const milestones={10:{silver:2000,heroTicket:1,frame:"tan_khoa"},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,cardBack:"van_ly"},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,frame:"danh_tuong"},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:50,cardBack:"thien_ha"}};
+        const level=Math.min(50,1+Math.floor(Math.sqrt(m.accountExp/50)));
+        if(input.action==="account_level_claim"){ for(const [lv,r] of Object.entries(milestones)){ if(level>=Number(lv)&&!m.accountLevelClaimed[lv]){ m.accountLevelClaimed[lv]=Date.now();
+          m.silver=(Number(m.silver)||0)+(r.silver||0); m.diamond=(Number(m.diamond)||0)+(r.diamond||0);
+          m.heroTicket=(Number(m.heroTicket)||0)+(r.heroTicket||0); m.skinTicket=(Number(m.skinTicket)||0)+(r.skinTicket||0);
+          m.shardChoice=(Number(m.shardChoice)||0)+(r.shardChoice||0);
+          m.frames=m.frames||[]; if(r.frame&&!m.frames.includes(r.frame))m.frames.push(r.frame);
+          m.cardBacks=m.cardBacks||[]; if(r.cardBack&&!m.cardBacks.includes(r.cardBack))m.cardBacks.push(r.cardBack); } }
+          await tx.put("guild_members",account.$id,m); }
+        return {ok:true,level,exp:m.accountExp,milestones,claimed:m.accountLevelClaimed};
+      }));
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
