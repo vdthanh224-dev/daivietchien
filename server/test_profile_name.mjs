@@ -43,17 +43,19 @@ ok(Array.from(safeAccountDisplayName({ $id: "u1", name: "Một Cái Tên Rất D
 
 // Đổi tên + đồng bộ sổ
 let view = await profileNameAction(db, alice, { action: "profile_name_view" }, { now });
-ok(view.name === "Alice Cũ" && view.fee === null && view.cooldownUntil === 0, "view tên cũ, không tự chốt phí/cooldown");
-let changed = await profileNameAction(db, alice, { action: "profile_name_change", name: "Trần Hưng Đạo" }, { now });
+ok(view.name === "Alice Cũ" && view.fee.freeRemaining === true && view.fee.silver === 20000 && view.fee.gold === 100 && view.cooldownUntil === 0, "view còn lần đầu miễn phí, phí 20000/100, không cooldown");
+let changed = await profileNameAction(db, alice, { action: "profile_name_change", name: "Trần Hưng Đạo", requestId: "alice-1" }, { now });
 ok(changed.ok && changed.name === "Trần Hưng Đạo" && changed.previousName === "Alice Cũ", "đổi tên thành công, giữ tên cũ");
+ok(changed.charged.silver === 0 && changed.charged.gold === 0 && changed.fee.freeRemaining === false, "lần đầu miễn phí, hết miễn phí sau đổi");
 view = await profileNameAction(db, alice, { action: "profile_name_view" }, { now });
 ok(view.name === "Trần Hưng Đạo" && view.previousName === "Alice Cũ", "view sau đổi đồng bộ");
 const member = rows.get("guild_members:user_alice_1111");
 ok(member.name === "Trần Hưng Đạo" && member.displayName === "Trần Hưng Đạo", "member row đồng bộ name/displayName");
-// Trùng: cảnh báo + mã phân biệt, không mạo danh im lặng
+// Trùng: không đổi, không trừ, giữ lần miễn phí
 const dup = await profileNameAction(db, bob, { action: "profile_name_change", name: "Tran Hung Dao" }, { now });
-ok(dup.ok && dup.duplicate === true && dup.duplicateCount === 1 && dup.nameCode === "2222", "trùng khác dấu cảnh báo kèm mã");
-ok(/trùng/.test(dup.message), "thông điệp trùng rõ ràng");
+ok(!dup.ok && dup.code === "duplicate_name" && dup.duplicateCount === 1, "trùng khác dấu bị chặn, không mạo danh");
+const bobView = await profileNameAction(db, bob, { action: "profile_name_view" }, { now });
+ok(bobView.name === "Bob Cũ" && bobView.fee.freeRemaining === true, "trùng không trừ, giữ lần miễn phí");
 // Tên cũ đang giữ 7 ngày: người khác không chiếm được
 const carol = { $id: "user_carol_3333", name: "Carol" };
 const steal = await profileNameAction(db, carol, { action: "profile_name_change", name: "Alice Cũ" }, { now });
@@ -67,5 +69,32 @@ const adminView = await profileNameAction(db, admin, { action: "profile_name_vie
 ok(adminView.isAdmin === true && adminView.name === "Quản Trị", "admin thật giữ tên + isAdmin");
 const fakeView = await profileNameAction(db, { $id: "user_fake_0002", name: "Quản Trị" }, { action: "profile_name_view" }, { now });
 ok(fakeView.isAdmin === false && fakeView.name !== "Quản Trị", "người thường tên Quản Trị bị thay, không huy hiệu");
+
+
+// Phí lần sau: thiếu tiền không đổi/không trừ; đủ Bạc trừ đúng; retry không trừ đôi
+rows.set("guild_members:user_alice_1111", { ...rows.get("guild_members:user_alice_1111"), silver: 15000, gold: 50 });
+const poor = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", payWith: "silver", requestId: "alice-2" }, { now });
+ok(!poor.ok && poor.code === "insufficient_silver" && poor.need === 20000 && poor.have === 15000 && poor.missing === 5000, "thiếu Bạc hiện cần/có/thiếu");
+ok(rows.get("guild_members:user_alice_1111").silver === 15000, "thiếu Bạc không trừ một phần");
+const poorGold = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", payWith: "gold", requestId: "alice-2g" }, { now });
+ok(!poorGold.ok && poorGold.code === "insufficient_gold" && poorGold.missing === 50, "thiếu Kim Cương hiện cần/có/thiếu");
+const noPay = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", requestId: "alice-2n" }, { now });
+ok(!noPay.ok && noPay.code === "pay_with_required", "chưa chọn cách trả phí bị chặn");
+const badName = await profileNameAction(db, alice, { action: "profile_name_change", name: "Admin", payWith: "silver", requestId: "alice-bad" }, { now });
+ok(!badName.ok && rows.get("guild_members:user_alice_1111").silver === 15000, "tên dành riêng không trừ");
+rows.set("guild_members:user_alice_1111", { ...rows.get("guild_members:user_alice_1111"), silver: 25000, gold: 150 });
+const paid = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", payWith: "silver", requestId: "alice-3" }, { now });
+ok(paid.ok && paid.charged.silver === 20000 && paid.walletDelta.silver === -20000, "lần sau trừ 20000 Bạc");
+ok(rows.get("guild_members:user_alice_1111").silver === 5000, "ví Bạc còn 5000 sau trừ");
+const retry = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", payWith: "silver", requestId: "alice-3" }, { now });
+ok(retry.ok && retry.duplicate === true && rows.get("guild_members:user_alice_1111").silver === 5000, "retry cùng requestId không trừ đôi");
+const paidGold = await profileNameAction(db, alice, { action: "profile_name_change", name: "Đạo Vương Gia", payWith: "gold", requestId: "alice-4" }, { now });
+ok(paidGold.ok && paidGold.charged.gold === 100 && rows.get("guild_members:user_alice_1111").gold === 50, "đổi tiếp ngay bằng 100 Kim Cương, không cooldown");
+const samePaid = await profileNameAction(db, alice, { action: "profile_name_change", name: "Đạo Vương Gia", payWith: "gold", requestId: "alice-5" }, { now });
+ok(samePaid.ok && samePaid.unchanged === true && rows.get("guild_members:user_alice_1111").gold === 50, "trùng tên hiện tại không trừ");
+// Bản ghi cũ đã từng đổi trước khi có phí: coi như đã dùng lần miễn phí
+rows.set("guild_members:user_legacy_7777", { displayName: "Tên Cũ Lâu", silver: 0, gold: 0 });
+const legacyView = await profileNameAction(db, { $id: "user_legacy_7777", name: "Tên Cũ Lâu" }, { action: "profile_name_view" }, { now });
+ok(legacyView.fee.freeRemaining === false && legacyView.fee.changeCount === 1, "đã đổi trước đây thì hết miễn phí");
 
 console.log(`\n${pass} PASS`);

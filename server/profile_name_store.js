@@ -4,6 +4,9 @@
 export const DISPLAY_NAME_MIN = 3;
 export const DISPLAY_NAME_MAX = 16;
 export const PREVIOUS_NAME_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
+// Bệ hạ chốt 2026-12-27: lần đầu miễn phí, sau 20.000 Bạc hoặc 100 Kim Cương/lần, không cooldown.
+export const RENAME_FEE_SILVER = 20000;
+export const RENAME_FEE_GOLD = 100;
 const INDEX_ID = "display_names_v1";
 
 export function foldDisplayName(value) {
@@ -102,6 +105,27 @@ function duplicateInfo(index, key, uid) {
   return { duplicate: others.length > 0, duplicateCount: others.length };
 }
 
+// Số lần đã đổi: bản ghi cũ chưa có bộ đếm nhưng đã từng đổi (displayName
+// đã ghi) coi như đã dùng lần miễn phí; chưa từng đổi thì còn miễn phí.
+export function renameChangeCount(member) {
+  const raw = Number(member?.displayNameChangeCount);
+  if (Number.isSafeInteger(raw) && raw >= 0) return raw;
+  return member?.displayName ? 1 : 0;
+}
+
+function feeOf(member) {
+  const changeCount = renameChangeCount(member);
+  return {
+    freeFirst: true,
+    freeRemaining: changeCount === 0,
+    changeCount,
+    silver: RENAME_FEE_SILVER,
+    gold: RENAME_FEE_GOLD,
+  };
+}
+
+const walletInt = (value) => (Number.isSafeInteger(value) ? value : 0);
+
 function viewOf(account, member, index, isAdmin, now) {
   const uid = String(account?.$id || "");
   const stored = normalizeDisplayName(member?.displayName || "");
@@ -122,8 +146,9 @@ function viewOf(account, member, index, isAdmin, now) {
     duplicateCount: dup.duplicateCount,
     minLength: DISPLAY_NAME_MIN,
     maxLength: DISPLAY_NAME_MAX,
-    // Phí/thời gian chờ đổi tên chưa được Bệ hạ chốt: không tự trừ/khóa.
-    fee: null,
+    fee: feeOf(member),
+    balances: { silver: walletInt(member?.silver), gold: walletInt(member?.gold) },
+    // Bệ hạ chốt thu phí/lần, không thời gian chờ.
     cooldownUntil: 0,
   };
 }
@@ -146,17 +171,69 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   }
   const checked = validateDisplayName(input.name, { isAdmin });
   if (!checked.ok) return { ok: false, code: checked.code, error: checked.error };
+  const requestId = String(input.requestId || "").slice(0, 80);
   return db.transaction(async (tx) => {
     const member = await tx.get("guild_members", uid) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
     const current = viewOf(account, member, index, isAdmin, now);
+    // Biên lai chống trừ đôi: thử lại cùng requestId (mất mạng/bấm đúp)
+    // trả lại kết quả cũ, không đổi/trừ lần hai.
+    const receipts = member.displayNameReceipts && typeof member.displayNameReceipts === "object"
+      ? member.displayNameReceipts : {};
+    if (requestId && receipts[requestId]) {
+      const r = receipts[requestId];
+      return {
+        ...current, ok: true, duplicate: true,
+        name: r.name, previousName: r.previousName || "",
+        charged: { payWith: r.payWith || "", silver: walletInt(r.silver), gold: walletInt(r.gold) },
+        walletDelta: { silver: -walletInt(r.silver), gold: -walletInt(r.gold) },
+        message: "Đã đổi danh xưng trên mọi bề mặt.",
+      };
+    }
     if (displayNameKey(current.name) === checked.key) {
-      return { ...current, ok: true, unchanged: true, message: "Danh xưng không thay đổi." };
+      return { ...current, ok: true, unchanged: true, charged: { payWith: "", silver: 0, gold: 0 },
+        walletDelta: { silver: 0, gold: 0 }, message: "Danh xưng không thay đổi." };
     }
     // Tên cũ của người khác đang giữ 7 ngày chống mạo danh: chưa ai được lấy.
     const held = index.previous[checked.key];
     if (held && String(held.uid || "") !== uid && Number(held.until || 0) > now) {
       return { ok: false, code: "previous_held", error: "Tên này vừa được người chơi khác sử dụng, hãy chọn tên khác." };
+    }
+    // Tên trùng người chơi khác: không đổi, không trừ phí.
+    const dupNow = duplicateInfo(index, checked.key, uid);
+    if (dupNow.duplicate) {
+      return { ok: false, code: "duplicate_name", duplicate: true, duplicateCount: dupNow.duplicateCount,
+        error: "Danh xưng này đã có người dùng, hãy chọn tên khác. Chưa trừ phí." };
+    }
+    // Phí: lần đầu miễn phí; từ lần sau chọn Bạc hoặc Kim Cương.
+    // Mọi kiểm tra tên đã qua ở trên nên tên lọc/trùng không bao giờ bị trừ.
+    const fee = feeOf(member);
+    let payWith = "";
+    let chargeSilver = 0;
+    let chargeGold = 0;
+    if (!fee.freeRemaining) {
+      payWith = String(input.payWith || "");
+      if (payWith !== "silver" && payWith !== "gold") {
+        return { ok: false, code: "pay_with_required", fee,
+          error: "Hãy chọn trả phí bằng Bạc hoặc Kim Cương." };
+      }
+      if (payWith === "silver") {
+        const have = walletInt(member.silver);
+        if (have < RENAME_FEE_SILVER) {
+          return { ok: false, code: "insufficient_silver", fee,
+            need: RENAME_FEE_SILVER, have, missing: RENAME_FEE_SILVER - have,
+            error: `Chưa đủ Bạc: cần ${RENAME_FEE_SILVER}, đang có ${have}, còn thiếu ${RENAME_FEE_SILVER - have}. Chưa đổi danh xưng.` };
+        }
+        chargeSilver = RENAME_FEE_SILVER;
+      } else {
+        const have = walletInt(member.gold);
+        if (have < RENAME_FEE_GOLD) {
+          return { ok: false, code: "insufficient_gold", fee,
+            need: RENAME_FEE_GOLD, have, missing: RENAME_FEE_GOLD - have,
+            error: `Chưa đủ Kim Cương: cần ${RENAME_FEE_GOLD}, đang có ${have}, còn thiếu ${RENAME_FEE_GOLD - have}. Chưa đổi danh xưng.` };
+        }
+        chargeGold = RENAME_FEE_GOLD;
+      }
     }
     const oldKey = displayNameKey(current.name);
     if (oldKey) {
@@ -173,19 +250,31 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     for (const [key, entry] of Object.entries(index.previous)) {
       if (Number(entry?.until || 0) <= now) delete index.previous[key];
     }
+    if (chargeSilver) member.silver = walletInt(member.silver) - chargeSilver;
+    if (chargeGold) member.gold = walletInt(member.gold) - chargeGold;
     member.name = checked.name;
     member.displayName = checked.name;
     member.previousDisplayName = current.name;
     member.previousDisplayNameUntil = now + PREVIOUS_NAME_HOLD_MS;
     member.displayNameChangedAt = now;
+    member.displayNameChangeCount = fee.changeCount + 1;
+    if (requestId) {
+      receipts[requestId] = { name: checked.name, previousName: current.name,
+        payWith, silver: chargeSilver, gold: chargeGold, at: now };
+      const keys = Object.keys(receipts);
+      for (const key of keys.slice(0, Math.max(0, keys.length - 20))) delete receipts[key];
+      member.displayNameReceipts = receipts;
+    }
     await tx.put("guild_members", uid, member);
     await tx.put("guilds", INDEX_ID, index);
     const view = viewOf(account, member, index, isAdmin, now);
     return {
       ...view,
       previousName: current.name,
-      message: view.duplicate
-        ? `Đã đổi danh xưng. Tên này đang trùng với ${view.duplicateCount} người chơi khác; mã phân biệt của bạn là #${view.nameCode}.`
+      charged: { payWith, silver: chargeSilver, gold: chargeGold },
+      walletDelta: { silver: -chargeSilver, gold: -chargeGold },
+      message: fee.freeRemaining
+        ? "Đã đổi danh xưng miễn phí lần đầu trên mọi bề mặt."
         : "Đã đổi danh xưng trên mọi bề mặt.",
     };
   });
