@@ -145,7 +145,7 @@ const PROTECTED_RECEIPT = /^(marketday:|gacha:|checkin:|checkin_milestone:|daily
 export function pruneReceipts(m, now = Date.now()) {
   if (!m.receipts) return;
   const today = new Date(now + 7*3600000).toISOString().slice(0,10);
-  for (const k of Object.keys(m.receipts)) {
+  for (const k of Object.keys(m.receipts)) { if (k.includes("undefined")) { delete m.receipts[k]; continue; }
     const v = m.receipts[k];
     if (k.startsWith("marketday:")) {
       const day = k.split(":")[1] || "";

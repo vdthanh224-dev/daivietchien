@@ -261,12 +261,12 @@ async function settleGuildMatch(room,seat) {
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
-    damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:room.id}).catch(()=>{});
+    damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
   if (result.lootEligible && room.draft.modeId!=="boss_coop")
-    await meritAction(guildDb,account,{action:"merit_match",matchId:room.id+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
-    await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.id+":"+seat,won:!!result.isWinner}).catch(()=>{});
-    await seasonAction(guildDb,account,{action:"season_match_xp",matchId:room.id+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
-    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:room.id+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
+    await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
+    await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner}).catch(()=>{});
+    await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
+    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
   return settled;
 }
 function settleGuildRoom(room) {
@@ -1374,7 +1374,7 @@ function ensureLocalRoom(roomId, players = null, forceReinit = false, modeId = "
     };
     rooms.set(roomId, room);
     scheduleBattleSave(room, roomId);
-  } else if (forceReinit && Array.isArray(players)) {
+  } else if (forceReinit && Array.isArray(players) && !room.draft && room.state?.status !== "FINISHED") {
     room.state = initGame(roomId, players, modeId);
     room.lastActivity = Date.now();
     scheduleBattleSave(room, roomId);
@@ -3119,7 +3119,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             // AI). Tell the client plainly so it can return to the lobby.
             return socket.send(JSON.stringify({ type: "ERROR", code: "RESUME_NOT_FOUND", error: "Trận dang dở không còn trên máy chủ. Hãy về sảnh để tìm trận mới." }));
           }
-          const forceReinit = hasFullPlayers && (!room || !room.state || room.state.status === "FINISHED");
+          const forceReinit = hasFullPlayers && !room?.draft && (!room || !room.state);
           room = await ensureLocalRoom(roomId, hasFullPlayers ? players : null, forceReinit, modeId || "2v2");
           if (!room) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đủ thông tin 4 người chơi để khởi tạo phòng" }));
@@ -3464,6 +3464,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
       let room = rooms.get(roomId);
       if (!room) room = await restoreBattleRoom(roomId);
+      const httpAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+      if (!httpAccount?.$id) return new Response(JSON.stringify({ success: false, error: "Cần đăng nhập xác thực" }), { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+      const httpSlot = room?.draft?.slots?.find((x) => x.seat === requestSeat);
+      const httpPlayer = room?.state?.players?.find((x) => x.seat === requestSeat);
+      const httpOwner = String(httpSlot?.accountId || httpPlayer?.userId || "");
+      if (room && httpOwner && httpOwner !== String(httpAccount.$id) && !httpOwner.startsWith(String(httpAccount.$id) + "_")) return new Response(JSON.stringify({ success: false, error: "Ghế không thuộc tài khoản" }), { status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
 
       if (action === "INIT_GAME") {
         if (requestSeat === 0) {
