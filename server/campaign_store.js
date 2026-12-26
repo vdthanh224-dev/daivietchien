@@ -538,7 +538,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const silver=Math.round((loser.uid?125:50)*traits.silverFactor), renown=Math.round((loser.uid?108:47)*traits.renownFactor);
         wallet.silver=(wallet.silver||0)+silver;
         person.renownTotal=(person.renownTotal||0)+renown;
-        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1; person.campaignStats=person.campaignStats||{}; person.campaignStats.wins=(person.campaignStats.wins||0)+1;} addSeasonContribution(person, world.seasonIndex, loser.uid ? 108 : npcWinContribution(person, now));
+        person.lastCampaignReward={id:state.roomId,silver,renown,at:now};{const d=dailyOf(person,now);d.progress.win=(d.progress.win||0)+1; person.campaignStats=person.campaignStats||{}; person.campaignStats.wins=(person.campaignStats.wins||0)+1; person.campaignStats.battles=(person.campaignStats.battles||0)+1;} addSeasonContribution(person, world.seasonIndex, loser.uid ? 108 : npcWinContribution(person, now));
         const board=await renownBoard(tx,now);
         const prior=board.entries[winner.uid];
         board.entries[winner.uid]={uid:winner.uid,pid:winner.pid,name:winner.name,points:(prior?.points||0)+renown,scoredAt:now};
@@ -547,7 +547,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         await tx.put("guild_members",winner.uid,wallet);wallets.set(winner.uid,wallet);
       }
       if(!state.campaignForfeit) {
-        for(const [entry,seat,won] of [[winner,winnerSeat,true],[loser,winnerSeat===1?2:1,false]]) {
+        for(const [entry,seat,won] of [[winner,winnerSeat,true],[loser,winnerSeat===1?2:1,false]]) { if(!won && entry.uid){const lp=await getPerson(entry); lp.campaignStats=lp.campaignStats||{}; lp.campaignStats.battles=(lp.campaignStats.battles||0)+1;}
           if(!entry?.uid) continue;
           const person=await getPerson(entry);
           try{ await meritAction(db,{ $id: entry.uid },{action:"merit_match",matchId:"campaign:"+province+":"+seat+":"+(state.matchId||state.id||province),won,kind:(winner.uid&&loser.uid)?"pvp":"npc"}); }catch{}
@@ -590,6 +590,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(player.starterStages[stage]) fail("Đợt quà này đã nhận rồi.");
       const stats=player.campaignStats||{};
       if(stage===2 && !((stats.battles||0)>=3 && (stats.wins||0)>=1)) fail("Cần hoàn thành 3 trận Chiến Dịch và thắng ít nhất 1 trận.");
+      if(!player.joinedAt) player.joinedAt=Math.min(now-7*86400000, Date.parse(user.$createdAt||"")||now-7*86400000);
       if(stage===3 && !(now-(player.joinedAt||now)>=7*86400000 && (stats.quests||0)>=5)) fail("Cần an cư 7 ngày và hoàn thành 5 nhiệm vụ Chiến Dịch.");
       if(![1,2,3].includes(stage)) fail("Đợt quà không hợp lệ.");
       const silver=[0,2000,3000,5000][stage]+(stage===3?Math.min(3000,player.pendingFactionBonus||0):0);
@@ -784,7 +785,6 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const defending=world.owners[province]===player.side;
       if(!defending&&(!(player.assault||player.defeat?.province===province)||!canOccupy(world,player.side,province)))fail("Không có cuộc chiếm đóng hợp lệ.");
       if(player.queueProvince && player.queueProvince!==province)fail("Bạn đã xếp hàng ở tỉnh khác.");
-      player.campaignStats=player.campaignStats||{}; player.campaignStats.battles=(player.campaignStats.battles||0)+1; playerChanged=true;
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
