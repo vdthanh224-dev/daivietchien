@@ -377,30 +377,26 @@ export function createDeck150() {
 
 // Hàm hỗ trợ các quy mô bộ bài linh hoạt theo Mục V:
 // 1v1: 60 lá | 2v2: 80 lá | 3-4 người: 100 lá | 5-6 người: 125 lá | 7-8 người: 150 lá
-export function createDeck(mode = 80) {
-  if (mode >= 150) return createDeck150();
-  if (mode <= 60) return createDeck80().slice(0, 60);
-  if (mode === 80) return createDeck80();
-  if (mode === 100) {
-    const d80 = createDeck80();
-    const extra = createDeck150().slice(80, 100);
-    return [...d80, ...extra];
+export function createDeck(mode = 104) {
+  const base = createDeck80();
+  const clone = (card, suffix) => ({...card, id: card.id + suffix});
+  if (mode >= 208) return [...base, ...base.map(c => clone(c, ":b2"))];
+  if (mode >= 130) {
+    const take = (pred, n) => base.filter(pred).slice(0, n);
+    const extra = [
+      ...take(c => c.subType === 0, 5), ...take(c => c.subType === 1, 2), ...take(c => c.subType === 2, 2),
+      ...take(c => c.subType === 3, 4), ...take(c => c.subType === 4, 1), ...take(c => c.subType === 5, 1),
+      ...take(c => ["Nỏ Thần Kim Quy","Trường Đao Nam Sơn","Thủy Kích Bạch Đằng","Giáp Đồng Sơn Vi","Thuyền Bạch Đằng"].includes(c.name), 5),
+      ...take(c => ["Diệu Kế Phá Mưu","Vườn Không Nhà Trống","Đột Kích Trộm Lương","Dụng Binh Như Thần","Huyết Chiến"].includes(c.name), 5),
+      ...take(c => c.name === "Cắt Đường Lương", 1)
+    ].map(c => clone(c, ":b5"));
+    return [...base, ...extra];
   }
-  if (mode === 125) {
-    const d80 = createDeck80();
-    const extra = createDeck150().slice(80, 125);
-    return [...d80, ...extra];
-  }
-  return createDeck80();
+  return base;
 }
 
-export function createFullDeck104() {
-  return createDeck80();
-}
-
-export function createDeck52() {
-  return createDeck80();
-}
+export function createFullDeck104() { return createDeck80(); }
+export function createDeck52() { return createDeck80(); }
 
 export function isSlash(card) {
   return card && (card.subType === CARD_SUBTYPES.ATTACK_NORMAL || card.subType === CARD_SUBTYPES.ATTACK_FIRE || card.subType === CARD_SUBTYPES.ATTACK_WATER);
