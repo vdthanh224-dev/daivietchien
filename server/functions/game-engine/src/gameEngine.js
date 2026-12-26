@@ -9126,7 +9126,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       }
       const colorKey = phongDuyenColorKey(found);
       if (seenColors.has(colorKey)) {
-        return { error: "Phòng Duyện chỉ được lấy các lá khác màu nhau (Đỏ / Trắng / Vàng / Đen)" };
+        return { error: "Phòng Duyện chỉ được lấy các lá khác màu nhau (Đỏ / Vàng / Xanh / Đen)" };
       }
       seenColors.add(colorKey);
       chosenCards.push(found);
@@ -12719,7 +12719,7 @@ export function continueTurnStart(state) {
       type: "DAI_VIET_PROMPT",
       casterSeat: player.seat,
       skillActivations: [{ name: "Đại Việt", seat: player.seat }],
-      description: `👑 <b>${player.generalName}</b> chọn màu cho [Đại Việt]: Đỏ / Trắng / Vàng / Đen. Chọn một ô màu và xác nhận để bắt đầu lượt.`
+      description: `👑 <b>${player.generalName}</b> chọn màu cho [Đại Việt]: Đỏ / Vàng / Xanh / Đen. Chọn một ô màu và xác nhận để bắt đầu lượt.`
     });
     return { success: true, state };
   }
