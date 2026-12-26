@@ -2465,10 +2465,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const input=await req.json();
       account.name=(await resolveAccountDisplayName(account)).name;
       if(String(input.action).startsWith("account_")) {
-        const stripLocal=(v)=>String(v||"").replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/gi,"[link đã gỡ]");
+        const stripLocal=(v)=>{try{const u=new URL(String(v||""));return u.protocol==="https:"&&u.hostname==="daivietchien.onrender.com"?u.toString():"";}catch{return "";}};
         if(input.action==="account_security_view") return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)});
         if(input.action==="account_change_request") {
-          if(!input.currentPassword) return reply({error:"Bắt buộc nhập mật khẩu hiện tại."},400);
+          if(input.currentPassword!==undefined) return reply({error:"Không gửi mật khẩu qua đường này; xác thực qua Appwrite."},400);
           const kind=input.kind==="password"?"password":"email";
           if(kind==="email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(input.newEmail||""))) return reply({error:"Email mới không hợp lệ."},400);
           return reply({ok:true,pending:true,kind,message:"Chờ xác thực; chưa đổi cho tới khi Bệ hạ chốt đường xác thực."});
