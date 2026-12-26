@@ -3,6 +3,12 @@ import { createHash } from "node:crypto";
 // Không seed XP prefs; chỉ khóa claimed cũ để không nhận lại.
 export const MASTERY_XP = [0,200,800,2000,4500,8500,14000,21000,29500,40000];
 export const masteryTier = xp => { let t=1; MASTERY_XP.forEach((v,i)=>{ if(xp>=v) t=i+1; }); return t; };
+// Một nguồn bảng thưởng Công Huân (Tể Tướng chốt 2026-12-26): claim/view/bù hồi tố cùng đọc.
+export const MASTERY_REWARDS = {
+  2:{shards:10}, 3:{silver:750,shards:5}, 4:{silver:1000},
+  5:{tickets:1,silver:1500}, 6:{shards:15}, 7:{skinTickets:1},
+  8:{silver:2000,shards:20}, 9:{materials:{ngoc_ty:1},silver:2500}, 10:{shardBoxes:1},
+};
 const int=v=>Math.max(0,Math.floor(Number(v)||0));
 const fail=m=>{throw new Error(m)};
 export async function masteryAction(db,user,input,now=Date.now()){
@@ -16,9 +22,33 @@ export async function masteryAction(db,user,input,now=Date.now()){
         state.heroes[id]={xp:0,claimed:(rec?.c||[]).filter(t=>t>=2&&t<=10)};
       await tx.put("guilds",stateId,state);
     }
+    const grantReward=(hero,tier)=>{
+      const r=MASTERY_REWARDS[tier]||{}, granted={};
+      if(r.silver){member.silver=int(member.silver)+r.silver;granted.silver=r.silver;}
+      if(r.tickets){member.tickets=int(member.tickets)+r.tickets;granted.tickets=r.tickets;}
+      if(r.skinTickets){member.skinTickets=int(member.skinTickets)+r.skinTickets;granted.skinTickets=r.skinTickets;}
+      if(r.shards){member.shards=member.shards||{};member.shards[hero]=int(member.shards[hero])+r.shards;granted.shards=r.shards;}
+      if(r.materials){member.materials=member.materials||{};for(const [k,v] of Object.entries(r.materials))member.materials[k]=int(member.materials[k])+v;granted.materials=r.materials;}
+      if(r.shardBoxes){state.shardBoxes=int(state.shardBoxes)+r.shardBoxes;granted.shardBoxes=r.shardBoxes;}
+      return granted;
+    };
+    // Bù hồi tố bậc 3/5/8 đã claimed rỗng: chỉ khi XP server thật đạt bậc, một lần theo biên lai.
+    const retroGranted={};
+    for(const [hero,h] of Object.entries(state.heroes||{})){
+      for(const tier of [3,5,8]){
+        const rk=`retro:${hero}:${tier}`;
+        if((h.claimed||[]).includes(tier)&&masteryTier(int(h.xp))>=tier&&!state.receipts[rk]){
+          state.receipts[rk]=now; retroGranted[`${hero}:${tier}`]=grantReward(hero,tier);
+        }
+      }
+    }
+    if(Object.keys(retroGranted).length){
+      await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state);
+    }
     const view=extra=>({ok:true,mastery:{heroes:state.heroes,shardBoxes:int(state.shardBoxes),
-      thresholds:MASTERY_XP},wallet:{silver:int(member.silver),gold:int(member.gold),
-      tickets:int(member.tickets),skinTickets:int(member.skinTickets)},...extra});
+      thresholds:MASTERY_XP,rewards:MASTERY_REWARDS},wallet:{silver:int(member.silver),gold:int(member.gold),
+      tickets:int(member.tickets),skinTickets:int(member.skinTickets)},
+      ...(Object.keys(retroGranted).length?{retroGranted}:{}),...extra});
     if(input.action==="mastery_match_xp"){ // nội bộ server
       const key=String(input.matchId||""), hero=String(int(input.heroId));
       if(key&&hero!=="0"&&!state.receipts[key]){ state.receipts[key]=1;
@@ -32,14 +62,7 @@ export async function masteryAction(db,user,input,now=Date.now()){
       if(!h||tier<2||tier>10) fail("Mốc Công Huân không hợp lệ.");
       if(masteryTier(int(h.xp))<tier) fail("Chưa đạt mốc Công Huân này.");
       if(h.claimed.includes(tier)) return view({duplicate:true,granted:{}});
-      h.claimed.push(tier); const granted={};
-      if(tier===2){member.shards=member.shards||{};member.shards[hero]=int(member.shards[hero])+10;granted.shards=10;}
-      if(tier===4){member.silver=int(member.silver)+1000;granted.silver=1000;}
-      if(tier===6){member.shards=member.shards||{};member.shards[hero]=int(member.shards[hero])+15;granted.shards=15;}
-      if(tier===7){member.skinTickets=int(member.skinTickets)+1;granted.skinTickets=1;}
-      if(tier===9){member.materials=member.materials||{};member.materials.ngoc_ty=int(member.materials.ngoc_ty)+1;
-        member.silver=int(member.silver)+2500;granted.materials={ngoc_ty:1};granted.silver=2500;}
-      if(tier===10){state.shardBoxes=int(state.shardBoxes)+1;granted.shardBoxes=1;}
+      h.claimed.push(tier); const granted=grantReward(hero,tier);
       await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state);
       return view({duplicate:false,granted});
     }

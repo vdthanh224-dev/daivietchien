@@ -141,7 +141,7 @@ async function receiptId(uid, match) {
 // - gacha:... giá trị {heroId, at}: không tỉa theo tuổi/số lượng, replay mọi mốc vẫn duplicate.
 // - namespace bảo vệ (checkin/dailyquest/merit/questprog/market/giftcode) giữ 90 ngày theo timestamp.
 // - trần số lượng chỉ tỉa biên lai guild thường, không bao giờ xóa namespace bảo vệ.
-const PROTECTED_RECEIPT = /^(marketday:|gacha:|checkin:|dailyquest:|merit|questprog:|market:|giftcode)/;
+const PROTECTED_RECEIPT = /^(marketday:|gacha:|checkin:|checkin_milestone:|dailyquest:|merit|questprog:|market:|giftcode)/;
 export function pruneReceipts(m, now = Date.now()) {
   if (!m.receipts) return;
   const today = new Date(now + 7*3600000).toISOString().slice(0,10);

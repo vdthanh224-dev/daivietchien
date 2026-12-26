@@ -1,6 +1,12 @@
 // Điểm danh tháng + nhiệm vụ ngày: khóa theo ngày/tháng Việt Nam phía server, biên lai chống nhận trùng.
 import { recordGuildTaskEvent } from "./guild_store.js";
 export function vnDay(now = Date.now()) { const d = new Date(now + 7 * 3600000); return d.toISOString().slice(0, 10); }
+// Một nguồn bảng thưởng (Tể Tướng chốt 2026-12-26).
+export const CHECKIN_MILESTONES = {
+  7:{silver:500,gold:2}, 14:{silver:1000,gold:5},
+  21:{silver:1500,tickets:1}, 28:{silver:2500,gold:10,skinTickets:1},
+};
+export const DAILY_QUEST_REWARDS = { checkin:25, play1:50, win1:75, play3:100, win3:150 };
 export async function checkinAction(db, user, input, now = Date.now()) {
   const day = vnDay(now), month = day.slice(0, 7);
   if (input.action === "checkin_view") {
@@ -9,7 +15,10 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     const claimedDays = Object.keys(r).filter(k => k.startsWith("checkin:" + month)).map(k => k.slice(8)).sort();
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],
       monthDays: claimedDays.length, claimedDays,
-      milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d })),
+      milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d,
+        reward: CHECKIN_MILESTONES[d], claimed: !!r[`checkin_milestone:${month}:${d}`],
+        claimable: claimedDays.length >= d && !r[`checkin_milestone:${month}:${d}`] })),
+      dailyQuestRewards: DAILY_QUEST_REWARDS,
       questProgress: (m.questProgress || {})[day] || {},
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
@@ -22,7 +31,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     p.play1 = (p.play1 || 0) + 1; p.play3 = (p.play3 || 0) + 1;
     if (input.won) { p.win1 = (p.win1 || 0) + 1; p.win3 = (p.win3 || 0) + 1; }
     await tx.put("guild_members", user.$id, m); return { ok: true, questProgress: p }; });
-  if (!["checkin_claim", "daily_quest_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
+  if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
     const m = await tx.get("guild_members", user.$id) || {};
     m.receipts = m.receipts || {};
@@ -36,8 +45,28 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUESTS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
+    if (input.action === "checkin_milestone_claim") {
+      const milestone = Number(input.milestone);
+      const reward = CHECKIN_MILESTONES[milestone];
+      if (!reward) throw new Error("Mốc điểm danh không hợp lệ.");
+      const claimMonth = String(input.month || month);
+      if (!/^\d{4}-\d{2}$/.test(claimMonth) || claimMonth > month) throw new Error("Tháng điểm danh không hợp lệ.");
+      const mk = `checkin_milestone:${claimMonth}:${milestone}`;
+      if (m.receipts[mk]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
+      const daysInMonth = Object.keys(m.receipts).filter(k => k.startsWith("checkin:" + claimMonth)).length;
+      if (daysInMonth < milestone) throw new Error("Chưa đạt mốc điểm danh này.");
+      m.receipts[mk] = now;
+      m.silver = (m.silver || 0) + (reward.silver || 0);
+      m.gold = (m.gold || 0) + (reward.gold || 0);
+      m.tickets = (m.tickets || 0) + (reward.tickets || 0);
+      m.skinTickets = (m.skinTickets || 0) + (reward.skinTickets || 0);
+      await tx.put("guild_members", user.$id, m);
+      return { ok: true, serverDay: day, serverMonth: claimMonth, milestone, granted: reward,
+        walletDelta: { silver: reward.silver||0, gold: reward.gold||0, tickets: reward.tickets||0, skinTickets: reward.skinTickets||0 } };
+    }
     if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
-    const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10 : 50; // bảng tăng theo ngày tháng, không phẳng
+    const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10
+      : DAILY_QUEST_REWARDS[String(input.questId || "")] || 0;
     m.silver = (m.silver || 0) + silver;
     m.receipts[key] = now;
     // Nhiệm vụ Quân Đoàn đúng nhãn: điểm danh thật -> checkin_open (cần mở trang đoàn),
