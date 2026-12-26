@@ -5,7 +5,7 @@ import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
-import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, attrMilestoneEffects, estateRiceCap, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
+import {campaignAttributes, baseAttributes, attrSkills, attrShards, grantAttrShards, attrShardDrops, ATTR_KEYS, attrSkillCostFor, attrSkillRiceCostFor, ATTR_SHARD_CONVERT_COST, ATTR_FOCUS_CONVERT_COST, ATTR_FOCUS_CONVERT_DAILY_CAP, commandHp, attrMilestoneEffects, estateRiceCap, estateRicePerDay, estateVillaBonus, migrateAttrCurve, attrTrainingView, ensureAttrFocusDay, attrShardDayKey} from "./campaign_rules.js";
 
 const WORLD_ID = "campaign_world";
 // Tăng số này rồi triển khai server để reset toàn bộ bản đồ và tiến độ xuất chinh.
@@ -123,8 +123,8 @@ export function accrueEstateRice(estate, now, politics = 75) {
     if (!Number.isSafeInteger(field.riceAt)) { field.riceAt = until; changed = true; }
     const elapsed = Math.max(0, until - field.riceAt);
     if (!elapsed) return;
-    const units = (field.riceRemainder75 ?? (field.riceRemainder || 0) * 75) + elapsed * (25 + 3 * (field.level - 1)) * politics;
-    const kg = Math.floor(units / 270000000);
+    const units = (field.riceRemainderB || 0) + elapsed / 86400000 * estateRicePerDay(field.level) * politics / 75 * estateVillaBonus(estate?.villa?.level);
+    const kg = Math.floor(units);
     const cap = estateRiceCap(field.level, politics);
     const before = field.storedKg || 0;
     // Cũ vượt trần giữ nguyên; chạm trần ngừng sản xuất, phần lẻ xóa, không bù ngược.
@@ -132,7 +132,7 @@ export function accrueEstateRice(estate, now, politics = 75) {
     if (!Number.isSafeInteger(units) || !Number.isSafeInteger(stored) || stored < 0) throw Error("Số lúa trên ruộng không hợp lệ.");
     if (!kg && !force && stored < cap) return;
     field.storedKg = stored;
-    field.riceRemainder75 = stored >= cap ? 0 : units % 270000000;
+    field.riceRemainderB = stored >= cap ? 0 : units - kg; delete field.riceRemainder75;
     delete field.riceRemainder;
     field.riceAt = until;
     produced += stored - before; changed = true;
