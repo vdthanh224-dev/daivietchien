@@ -2484,6 +2484,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const member=await guildDb.transaction(async tx=>await tx.get("guild_members",account.$id)||{});
         return reply(matchHistoryView(member));
       }
+      if(String(input.action).startsWith("audio_")) return reply(await guildDb.transaction(async tx=>{
+        const m=await tx.get("guild_members",account.$id)||{}; m.audio=m.audio||{music:0.8,sfx:0.8,voice:0.8,voiceId:"D"};
+        if(input.action==="audio_set"){ for(const k of ["music","sfx","voice"]) if(input[k]!==undefined) m.audio[k]=Math.min(1,Math.max(0,Number(input[k])||0));
+          if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
+        return {ok:true,audio:m.audio};
+      }));
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
