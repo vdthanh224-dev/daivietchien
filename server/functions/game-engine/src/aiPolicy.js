@@ -21,7 +21,8 @@ export function aiEquipmentValue(player, card) {
 export function aiCardKeepValue(player, card, state = null) {
   if (!card) return 0;
   if (isPeach(card)) return player.hp <= 2 ? 110 : 70;
-  if (isDodge(card) || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(card))) {
+  if (isDodge(card) || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(card))
+    || (heroHasSkill(player, 'THUY_BINH') && card.suit === 'Club')) {
     const count = (player.hand || []).filter((c) => isDodge(c) || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(c))).length;
     return (player.hp <= 2 ? 85 : 60) - Math.max(0, count - 1) * 12;
   }
@@ -38,7 +39,8 @@ export function aiCardKeepValue(player, card, state = null) {
     return spent ? 16 : Math.max(18, 48 - Math.max(0, count - 1) * 10);
   }
   if (card.subType === S.DAI_HONG_THUY) return 6;
-  if (card.subType === S.WINE) return player.hp <= 1 ? 70 : 25;
+  if (card.subType === S.WINE) return heroHasSkill(player, 'MAI_KIEM') ? 52 : player.hp <= 1 ? 70 : 25;
+  if (heroHasSkill(player, 'THUY_KE') && card.suit === 'Diamond' && !isSlash(card) && !isDodge(card)) return Math.max(30, 44);
   return 28;
 }
 
@@ -330,5 +332,63 @@ export function buildAiTurnPlans(state, ai, rules) {
   if (heroHasSkill(ai, 'CAI_CHE') && !used.CaiChe && spare.length) skill('Cải Chế', null, spare[0], 48);
   if (heroHasSkill(ai, 'THAN_CO') && foe) { const black = hand.find((c) => c.suit === 'Spade'); if (black) skill('Thần Cơ', foe, black, 66); }
   if (foe && ai.equipments?.some(isBronzeDrum) && !used.DiemTrong && foe.hand.length) skill('Điểm Trống', foe, null, 25);
+  // ===== Skill chủ động tướng 81-90 =====
+  const s8190 = ai.skillState8190 || {};
+  const scrollCost = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
+  for (const enemy of enemies) {
+    const attack = attackScore(enemy);
+    if (heroHasSkill(ai, 'MAI_KIEM') && slashAllowed && inRange(ai, enemy)) {
+      const wine = hand.find((c) => c.subType === S.WINE);
+      if (wine) skill('MAI_KIEM', enemy, wine, attack + 30);
+    }
+    if (heroHasSkill(ai, 'DA_TAP') && !used.DaTap8190 && scrollCost && enemy.equipments?.length
+      && !(enemy.skillState8190?.fireMark) && distance(ai, enemy) <= 2) {
+      const bestEquip = Math.max(...enemy.equipments.map((e) => aiEquipmentValue(enemy, e)));
+      skill('DA_TAP', enemy, scrollCost, 45 + bestEquip - keep(scrollCost) / 3);
+    }
+    if (heroHasSkill(ai, 'VAY_THANH') && !used.VayThanh8190 && spare.length
+      && (enemy.skillState8190?.vayMarks?.length || 0) < 2) {
+      skill('VAY_THANH', enemy, spare[0], 52 + Math.min(5, enemy.hand.length) * 4 - keep(spare[0]) / 3);
+    }
+    if (heroHasSkill(ai, 'CAU_PHONG') && !used.CauPhong8190 && spare.length) {
+      // Đưa lá Cẩm Nang/trang bị rẻ: địch nhận thì mình rút 2, từ chối địch mất 1 lá.
+      const letter = spare.find((c) => c.category !== C.BASIC) || spare[0];
+      skill('CAU_PHONG', enemy, letter, 58 - keep(letter) / 3);
+    }
+    if (heroHasSkill(ai, 'TAM_CONG') && !used.TamCong8190 && !used.BinhNgo8190
+      && (enemy.skillState8190?.duHangMarks?.length || 0) < 3) {
+      skill('TAM_CONG', enemy, null, 66 + (enemy.skillState8190?.duHangMarks?.length || 0) * 16);
+    }
+    if (heroHasSkill(ai, 'BINH_NGO') && !used.BinhNgo8190 && !used.TamCong8190 && enemy.hand.length >= 3) {
+      const scrolls = cheap.filter((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL).slice(0, 2);
+      if (scrolls.length === 2) {
+        skill('BINH_NGO', enemy, scrolls.map((c) => c.id).join('|'),
+          100 + enemy.hand.length * 14 - scrolls.reduce((sum, c) => sum + keep(c), 0) / 3);
+      }
+    }
+    if (heroHasSkill(ai, 'DIA_DAO') && distance(ai, enemy) <= 2 && !enemy.skillState8190?.ham && spare.length
+      && state.players.filter((p) => p.skillState8190?.ham?.ownerSeat === ai.seat).length < 2) {
+      skill('DIA_DAO', enemy, spare[0], 50 + (enemy.equipments?.some((e) => e.subType === S.ARMOR) ? 22 : 0) - keep(spare[0]) / 3);
+    }
+  }
+  if (heroHasSkill(ai, 'THUY_KE')) {
+    const white = spare.find((c) => c.suit === 'Diamond' && !isSlash(c) && !isDodge(c));
+    const benefit = enemies.reduce((v, p) => v + (p.hp <= 1 ? 130 : 32), 0)
+      - allies.reduce((v, p) => v + (p.hp <= 1 ? 420 : p.hp <= 2 ? 75 : 24), 0);
+    if (white && benefit > 0) skill('THUY_KE', null, white, benefit);
+  }
+  if (heroHasSkill(ai, 'KHU_MAT') && !s8190.khuMat && hand.length >= 2) {
+    const ally = [...friends].sort((a, b) => a.hp - b.hp)[0] || ai;
+    const matLenh = hand.find((c) => isDodge(c) || c.subType === S.FLAWLESS_DEFENSE) || spare[0];
+    if (matLenh) skill('KHU_MAT', ally, matLenh, ally.hp <= 1 ? 95 : 55);
+  }
+  if (heroHasSkill(ai, 'MA_YEN') && !s8190.maYen && !used.MaYen8190) {
+    const slash = cheap.find((c) => isSlash(c));
+    if (slash && (!slashAllowed || hand.filter(isSlash).length >= 2)) skill('MA_YEN', null, slash, 62);
+  }
+  if (s8190.ham && spare.length) {
+    const scroll = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
+    if (scroll) skill('DIA_DAO', null, scroll, 48 - keep(scroll) / 3);
+  }
   return plans.sort((a, b) => b.score - a.score);
 }

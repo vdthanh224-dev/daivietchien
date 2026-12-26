@@ -89,6 +89,16 @@ export const HEROES = {
   HERO_78: { id: 'HERO_78', name: 'Hồ Nguyên Trừng', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['THAN_CO', 'MONG_LUC'] },
   HERO_79: { id: 'HERO_79', name: 'Trần Ngỗi', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHUC_HUNG', 'TRONG_TRAN'] },
   HERO_80: { id: 'HERO_80', name: 'Trần Quý Khoáng', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KE_NGHIEP', 'ANH_LINH'] },
+  HERO_81: { id: 'HERO_81', name: 'Đặng Dung', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['MAI_KIEM', 'DA_TAP'] },
+  HERO_82: { id: 'HERO_82', name: 'Đặng Tất', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TRAN_PHAP', 'VAY_THANH'] },
+  HERO_83: { id: 'HERO_83', name: 'Nguyễn Cảnh Chân', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THUY_BINH', 'KHU_MAT'] },
+  HERO_84: { id: 'HERO_84', name: 'Nguyễn Cảnh Dị', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KY_CHIEN', 'MANG_GIAC'] },
+  HERO_85: { id: 'HERO_85', name: 'Nguyễn Biểu', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRINH_TIET', 'CAU_PHONG'] },
+  HERO_86: { id: 'HERO_86', name: 'Lê Lợi', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KHOI_NGHIA', 'CHI_LINH'] },
+  HERO_87: { id: 'HERO_87', name: 'Nguyễn Trãi', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['BINH_NGO', 'TAM_CONG'] },
+  HERO_88: { id: 'HERO_88', name: 'Lê Lai', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['LIEU_THAN', 'AO_BAO'] },
+  HERO_89: { id: 'HERO_89', name: 'Trần Nguyên Hãn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THUY_KE', 'DIA_DAO'] },
+  HERO_90: { id: 'HERO_90', name: 'Lưu Nhân Chú', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TRANG_TIET', 'MA_YEN'] },
   HERO_91: { id: 'HERO_91', name: 'Đinh Liệt', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THIET_KY', 'DO_GIA'] },
   HERO_92: { id: 'HERO_92', name: 'Phạm Văn Xảo', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRAN_TAY', 'AN_BINH'] },
   HERO_93: { id: 'HERO_93', name: 'Lê Sát', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DUNG_TUONG', 'NGHIEM_HINH'] },
@@ -132,14 +142,14 @@ export const HEROES = {
     name: 'Lê Lợi',
     faction: FACTIONS.DAI_VIET,
     maxHp: 4,
-    skills: ['BINH_NGO']
+    skills: ['KHOI_NGHIA', 'CHI_LINH']
   },
   NGUYEN_TRAI: {
     id: 'NGUYEN_TRAI',
     name: 'Nguyễn Trãi',
     faction: FACTIONS.DAI_VIET,
     maxHp: 3,
-    skills: ['THAN_CO']
+    skills: ['BINH_NGO', 'TAM_CONG']
   }
 };
 
@@ -263,7 +273,7 @@ export const SKILLS = {
     id: 'BINH_NGO',
     name: 'Bình Ngô',
     type: 'ACTIVE',
-    description: 'Giai đoạn ra bài, bạn có thể bỏ 2 lá bài để coi như đánh ra 1 lá [Nam Man Xâm Lấn] hoặc [Vạn Tiễn Tề Phát].'
+    description: 'Giai đoạn ra bài, bạn có thể bỏ 2 lá Cẩm Nang trên tay để chỉ định 1 người chơi phải bỏ toàn bộ bài trên tay. Lượt dùng Bình Ngô thì không dùng Tâm Công và ngược lại.'
   },
   THAN_CO: {
     id: 'THAN_CO',
@@ -519,6 +529,25 @@ export const SKILLS = {
   TRONG_TRAN: { id: 'TRONG_TRAN', name: 'Trống Trận', type: 'TRIGGERED', description: 'Mỗi khi đồng minh dùng Trảm, bạn nhận 1 Nhịp, tối đa 3. Đủ 3 Nhịp, tiêu hết để 1 đồng minh rút 1 lá. Bạn nhận sát thương thì mất 1 Nhịp.' },
   KE_NGHIEP: { id: 'KE_NGHIEP', name: 'Kế Nghiệp', type: 'TRIGGERED', description: 'Khi đồng minh cùng thế lực bị hạ gục, bạn thu toàn bộ bài trên tay và trang bị còn lại của người đó vào tay.' },
   ANH_LINH: { id: 'ANH_LINH', name: 'Anh Linh', type: 'TRIGGERED', description: 'Khi bạn chết, đặt toàn bộ bài trên tay úp làm Di Chiếu. Đầu lượt mỗi đồng minh, họ có thể lấy 1 lá Di Chiếu; người lấy lá cuối cùng hồi 1 Máu.' },
+  MAI_KIEM: { id: 'MAI_KIEM', name: 'Mài Kiếm', type: 'ACTIVE', description: 'Bạn có thể dùng lá Hủ Rượu như một lá Trảm Thường; đòn Trảm này không thể bị triệt tiêu bởi lá Đỡ.' },
+  DA_TAP: { id: 'DA_TAP', name: 'Dạ Tập', type: 'ACTIVE', description: '1 lần mỗi lượt, bỏ 1 Cẩm Nang, bí mật đặt dấu Lửa lên 1 trang bị của địch trong khoảng cách 2. Đầu lượt sau của bạn, trang bị đó bị đốt bỏ; chủ trang bị có thể bỏ 2 lá tay để dập lửa giữ trang bị. Mỗi địch tối đa 1 dấu Lửa.' },
+  TRAN_PHAP: { id: 'TRAN_PHAP', name: 'Trận Pháp', type: 'PASSIVE', description: 'Khi bạn sử dụng lá Cẩm Nang Vườn Không Nhà Trống, bạn có thể chọn đồng thời 2 mục tiêu thay vì 1.' },
+  VAY_THANH: { id: 'VAY_THANH', name: 'Vây Thành', type: 'ACTIVE', description: '1 lần mỗi lượt, bỏ 1 lá đặt dấu Vây lên 1 địch, tối đa 2 dấu/người. Mỗi dấu Vây khiến giới hạn trữ bài của họ -1 và khoảng cách từ đồng minh của bạn tới họ -1 (tối thiểu 1). Đầu lượt của bạn, bỏ 1 dấu Vây trên mỗi người; địch gây sát thương cho bạn thì gỡ hết dấu Vây của mình.' },
+  THUY_BINH: { id: 'THUY_BINH', name: 'Thủy Binh', type: 'PASSIVE', description: 'Bạn có thể dùng bất kỳ lá bài Vàng nào trên tay như một lá Đỡ.' },
+  KHU_MAT: { id: 'KHU_MAT', name: 'Khu Mật', type: 'ACTIVE', description: 'Giai đoạn ra bài, đặt 1 lá úp làm Mật Lệnh, tối đa 1, và chọn 1 đồng minh (kể cả mình). Khi đồng minh đó bị Trảm chỉ định, có thể lật Mật Lệnh: nếu là Đỡ/Diệu Kế thì dùng như lá đó; nếu không, đồng minh rút 1 lá rồi bỏ Mật Lệnh. Chưa dùng thì đầu lượt sau thu về tay.' },
+  KY_CHIEN: { id: 'KY_CHIEN', name: 'Kỵ Chiến', type: 'PASSIVE', description: 'Khoảng cách tấn công tính từ bạn tới tất cả người chơi khác luôn giảm 1 (nếu mang Ngựa Trắng Thuần Nông thì -2).' },
+  MANG_GIAC: { id: 'MANG_GIAC', name: 'Mắng Giặc', type: 'LIMITED', description: '1 lần mỗi trận, khi sát thương của người khác khiến bạn hấp hối, trước khi xét cứu, nguồn sát thương phải chọn: bỏ toàn bộ bài tay, hoặc nhận 1 sát thương không thể Đỡ. Bạn vẫn xét cứu như thường sau đó.' },
+  TRINH_TIET: { id: 'TRINH_TIET', name: 'Trinh Tiết', type: 'PASSIVE', description: 'Khi bạn là mục tiêu của lá Huyết Chiến, bạn có thể không ra lá Trảm mà không bị mất Máu; thay vào đó, kẻ phát động phải bỏ 1 lá bài trên tay.' },
+  CAU_PHONG: { id: 'CAU_PHONG', name: 'Cầu Phong', type: 'ACTIVE', description: '1 lần mỗi lượt, đưa 1 lá úp cho 1 địch làm Quốc Thư. Địch chọn: nhận thư — lật lá, nếu là Cẩm Nang/trang bị thì họ giữ lá và bạn rút 2; nếu là bài cơ bản họ phải trả bạn 1 lá tay họ chọn. Từ chối thư — họ bỏ 1 lá tay và bạn thu Quốc Thư về.' },
+  KHOI_NGHIA: { id: 'KHOI_NGHIA', name: 'Khởi Nghĩa', type: 'PASSIVE', description: 'Khi bạn trang bị Kiếm Thuận Thiên, mỗi đòn Trảm của bạn gây trúng đích sẽ gây thêm +1 sát thương. Đầu lượt, nếu trên tay hoặc trang bị chưa có Kiếm Thuận Thiên, nếu Kiếm Thuận Thiên nằm trên chồng bài rút hoặc bài bỏ, thu lấy nó.' },
+  CHI_LINH: { id: 'CHI_LINH', name: 'Chí Linh', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi bạn sắp nhận sát thương và bài tay không quá 2, có thể rút lui: bỏ 1 lá, giảm sát thương đó 1, rồi rút 1 lá vào đầu lượt sau. Không dùng khi hấp hối.' },
+  TAM_CONG: { id: 'TAM_CONG', name: 'Tâm Công', type: 'ACTIVE', description: '1 lần mỗi lượt, chọn 1 địch đặt dấu Dụ Hàng, tối đa 3 dấu/người. Đầu lượt của họ, với mỗi dấu họ chọn bỏ 1 lá tay hoặc giữ dấu. Đủ 3 dấu: họ phải giao bạn 1 trang bị hoặc 2 lá tay, rồi gỡ hết dấu. Lượt dùng Tâm Công thì không dùng Bình Ngô và ngược lại.' },
+  LIEU_THAN: { id: 'LIEU_THAN', name: 'Liều Thân', type: 'OPTIONAL', description: 'Khi một đồng minh khác nhận sát thương chí tử, bạn có thể tự giảm 1 Máu của mình để gánh toàn bộ sát thương đó thay cho mục tiêu.' },
+  AO_BAO: { id: 'AO_BAO', name: 'Áo Bào', type: 'LIMITED', description: '1 lần mỗi trận, khi 1 đồng minh khác sắp chết vì sát thương, bạn có thể khoác bào thay: chuyển toàn bộ sát thương chí tử đó sang bạn (bạn xét cứu như thường), đồng minh hồi 1 máu và rút 1 lá.' },
+  THUY_KE: { id: 'THUY_KE', name: 'Thủy Kế', type: 'ACTIVE', description: 'Bạn có thể sử dụng bất kỳ lá bài Trắng nào trên tay như một lá Cẩm Nang Giặc Tới.' },
+  DIA_DAO: { id: 'DIA_DAO', name: 'Địa Đạo', type: 'ACTIVE', description: 'Giai đoạn ra bài, bỏ 1 lá đào Hầm dưới 1 người trong khoảng cách 2, tối đa 2 Hầm trên sân. Trảm của bạn nhắm người có Hầm bỏ qua khoảng cách và Giáp; sau khi Trảm đó kết thúc, Hầm sập. Người có Hầm có thể bỏ 1 Cẩm Nang trong lượt của họ để lấp Hầm.' },
+  TRANG_TIET: { id: 'TRANG_TIET', name: 'Tráng Tiết', type: 'PASSIVE', description: 'Khi bạn đánh ra lá Trảm - Thủy, đòn đánh này bỏ qua hoàn toàn các hiệu ứng phòng vệ từ các lá Áo Giáp của mục tiêu.' },
+  MA_YEN: { id: 'MA_YEN', name: 'Mã Yên', type: 'ACTIVE', description: '1 lần mỗi vòng, đặt 1 lá Trảm úp làm Phục Binh, tối đa 1. Khi địch dùng Trảm nhắm bạn hoặc đồng minh kề bạn, sau khi đòn đó kết thúc, có thể lật Phục Binh gây 1 sát thương cho địch đó nếu họ trong khoảng cách 2. Chưa kích hoạt thì đầu lượt sau thu về tay.' },
   THIET_KY: { id: 'THIET_KY', name: 'Thiết Kỵ', type: 'PASSIVE', description: 'Khi dùng Trảm, bỏ qua hiệu ứng tăng khoảng cách của Chiến Mã phòng thủ của mục tiêu.' },
   DO_GIA: { id: 'DO_GIA', name: 'Đỗ Gia', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi Trảm của đồng minh bị địch dùng Đỡ vô hiệu, nếu bạn có lá Trảm, có thể bỏ lá Trảm đó để tập hậu: địch phải dùng thêm 1 Đỡ nữa, không thì nhận 1 sát thương kỹ năng. Đòn tập hậu không hưởng vũ khí/Hủ Rượu và không kích hoạt lại Đỗ Gia.' },
   TRAN_TAY: { id: 'TRAN_TAY', name: 'Trấn Tây', type: 'PASSIVE', description: 'Khi vùng trang bị của bạn hoàn toàn trống, sát thương bạn nhận từ Trảm thường giảm 1 điểm.' },
@@ -560,8 +589,10 @@ export function normalizeHeroId(heroId, generalName = "") {
     LY_THUONG_KIET: "HERO_47",
     "53": "TRAN_HUNG_DAO",
     "56": "TRAN_QUOC_TOAN",
-    "86": "LE_LOI",
-    "87": "NGUYEN_TRAI",
+    "81": "HERO_81", "82": "HERO_82", "83": "HERO_83", "84": "HERO_84", "85": "HERO_85",
+    "86": "HERO_86", "87": "HERO_87", "88": "HERO_88", "89": "HERO_89", "90": "HERO_90",
+    LE_LOI: "HERO_86",
+    NGUYEN_TRAI: "HERO_87",
     TRAN_QUOC_TUAN: "TRAN_HUNG_DAO",
     QUANG_TRUNG: "NGUYEN_HUE",
     LA_DUONG: "HERO_29",
@@ -717,8 +748,16 @@ export function normalizeHeroId(heroId, generalName = "") {
   if (key.includes("TRAN HUNG DAO") || key.includes("TRAN QUOC TUAN")) return "TRAN_HUNG_DAO";
   if (key.includes("LY THUONG KIET")) return "HERO_47";
   if (key.includes("TRAN QUOC TOAN")) return "TRAN_QUOC_TOAN";
-  if (key.includes("LE LOI")) return "LE_LOI";
-  if (key.includes("NGUYEN TRAI")) return "NGUYEN_TRAI";
+  if (key.includes("DANG DUNG")) return "HERO_81";
+  if (key.includes("DANG TAT")) return "HERO_82";
+  if (key.includes("NGUYEN CANH CHAN")) return "HERO_83";
+  if (key.includes("NGUYEN CANH DI")) return "HERO_84";
+  if (key.includes("NGUYEN BIEU")) return "HERO_85";
+  if (key.includes("LE LAI")) return "HERO_88";
+  if (key.includes("TRAN NGUYEN HAN")) return "HERO_89";
+  if (key.includes("LUU NHAN CHU")) return "HERO_90";
+  if (key.includes("LE LOI")) return "HERO_86";
+  if (key.includes("NGUYEN TRAI")) return "HERO_87";
   return "TRAN_HUNG_DAO";
 }
 
