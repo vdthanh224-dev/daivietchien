@@ -14,7 +14,14 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     m.receipts = m.receipts || {};
     const key = input.action === "checkin_claim" ? "checkin:" + day
       : "dailyquest:" + day + ":" + String(input.questId || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40);
-    if (input.action === "daily_quest_claim" && key.endsWith(":")) throw new Error("Thiếu nhiệm vụ.");
+    if (input.action === "daily_quest_claim") {
+      const QUESTS = { play1: 1, win1: 1, play3: 3, win3: 3, checkin: 1 };
+      const qid = String(input.questId || "");
+      if (!(qid in QUESTS)) throw new Error("Nhiệm vụ không hợp lệ.");
+      const prog = (m.questProgress && m.questProgress[day] && m.questProgress[day][qid]) || 0;
+      const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUESTS[qid];
+      if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
+    }
     if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
     const silver = input.action === "checkin_claim" ? 100 : 50;
     m.silver = (m.silver || 0) + silver;
