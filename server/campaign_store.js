@@ -590,7 +590,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(player.starterStages[stage]) fail("Đợt quà này đã nhận rồi.");
       const stats=player.campaignStats||{};
       if(stage===2 && !((stats.battles||0)>=3 && (stats.wins||0)>=1)) fail("Cần hoàn thành 3 trận Chiến Dịch và thắng ít nhất 1 trận.");
-      if(!player.joinedAt) player.joinedAt=Math.min(now-7*86400000, Date.parse(user.$createdAt||"")||now-7*86400000);
+      if(!player.joinedAt) player.joinedAt=Date.parse(user.$createdAt||"")||now;
       if(stage===3 && !(now-(player.joinedAt||now)>=7*86400000 && (stats.quests||0)>=5)) fail("Cần an cư 7 ngày và hoàn thành 5 nhiệm vụ Chiến Dịch.");
       if(![1,2,3].includes(stage)) fail("Đợt quà không hợp lệ.");
       const silver=[0,2000,3000,5000][stage]+(stage===3?Math.min(3000,player.pendingFactionBonus||0):0);
