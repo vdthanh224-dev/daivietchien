@@ -33,7 +33,7 @@ const metaOf = ([id, e], now) => ({
   id, grant: e.grant || {}, summary: summaryOf(e.grant || {}),
   used: (e.redeemedBy || []).length,
   maxUses: e.maxUses || 1000, expiresAt: e.expiresAt || 0,
-  disabled: !!e.disabled, expired: !!(e.expiresAt && now > e.expiresAt),
+  disabled: !!e.disabled || e.active === false, expired: !!(e.expiresAt && now > e.expiresAt),
   createdAt: e.createdAt || 0,
 });
 export async function giftcodeAction(db, user, input, now = Date.now()) {
@@ -55,7 +55,11 @@ export async function giftcodeAction(db, user, input, now = Date.now()) {
     if (action === "giftcode_admin_set") {
       const code = cleanCode(input.code);
       if (!validCode(code)) return { ok: false, error: "invalid_code", message: "Mã phải 4–64 ký tự chữ/số, gạch ngang hoặc gạch dưới." };
-      const grant = validateGrant(input.grant);
+      let grant = validateGrant(input.grant);
+      if (!grant && typeof input.reward === "string") {
+        const t = input.reward.toLowerCase(), num = re => { const m = t.match(re); return m ? Number(m[1].replace(/[.,]/g, "")) : 0; };
+        grant = validateGrant({ silver: num(/(\d[\d.,]*)\s*(?:bạc|silver)/), gold: num(/(\d[\d.,]*)\s*(?:kim cương|kc|gold)/), tickets: num(/(\d[\d.,]*)\s*(?:vé tướng|vé triệu hồi|ticket)/), skinTickets: num(/(\d[\d.,]*)\s*(?:vé skin|vé trang phục)/) });
+      }
       if (!grant) return { ok: false, error: "invalid_grant", message: "Quà vượt trần hoặc ngoài danh mục (Bạc 10.000 · Kim Cương 50 · Vé tướng 5 · Vé trang phục 2)." };
       const h = giftHash(code);
       if (state.codes[h]) return { ok: false, error: "exists", message: "Mã này đã tồn tại, hãy tạo mã khác." };
@@ -102,7 +106,7 @@ export async function giftcodeAction(db, user, input, now = Date.now()) {
     if (!validCode(code)) return fail("invalid", "Mã quà tặng không chính xác.");
     const entry = state.codes[h];
     if (!entry) return fail("invalid", "Mã quà tặng không chính xác.");
-    if (entry.disabled) return fail("disabled", "Mã quà tặng đã bị tắt.", false);
+    if (entry.disabled || entry.active === false) return fail("disabled", "Mã quà tặng đã bị tắt.", false);
     if (entry.expiresAt && now > entry.expiresAt) return fail("expired", "Mã quà tặng đã hết hạn.", false);
     entry.redeemedBy = entry.redeemedBy || [];
     if (entry.redeemedBy.includes(uid)) return { ok: false, error: "already_redeemed", message: "Bạn đã đổi mã quà tặng này rồi.", duplicate: true, granted: {} };
