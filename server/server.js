@@ -2495,7 +2495,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const milestones={10:{silver:2000,heroTicket:1,frame:"tan_khoa"},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,cardBack:"van_ly"},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,frame:"danh_tuong"},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:50,cardBack:"thien_ha"}};
         const level=Math.min(50,1+Math.floor(Math.sqrt(m.accountExp/50)));
         if(input.action==="account_level_claim"){ for(const [lv,r] of Object.entries(milestones)){ if(level>=Number(lv)&&!m.accountLevelClaimed[lv]){ m.accountLevelClaimed[lv]=Date.now();
-          m.walletDelta=m.walletDelta||{}; m.walletDelta.silver=(Number(m.wallet.silver)||0)+(r.silver||0); m.walletDelta.gold=(Number(m.walletDelta.gold)||0)+(r.diamond||0);
+          m.walletDelta=m.walletDelta||{}; m.walletDelta.silver=(Number(m.walletDelta.silver)||0)+(r.silver||0); m.walletDelta.gold=(Number(m.walletDelta.gold)||0)+(r.diamond||0);
           m.walletDelta.tickets=(Number(m.walletDelta.tickets)||0)+(r.heroTicket||0); m.walletDelta.skinTickets=(Number(m.walletDelta.skinTickets)||0)+(r.skinTicket||0);
           m.walletDelta.shardChoice=(Number(m.walletDelta.shardChoice)||0)+(r.shardChoice||0);
           m.frames=m.frames||[]; if(r.frame&&!m.frames.includes(r.frame))m.frames.push(r.frame);
