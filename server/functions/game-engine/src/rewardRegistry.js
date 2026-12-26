@@ -38,11 +38,11 @@ export function evaluateBounty(bounty, stats, context = {}) {
   const progress = Math.min(def.target, Math.max(0, raw));
   return { id: def.id, label: def.label, target: def.target, progress, completed: progress >= def.target };
 }
-export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinner, isAlive, isDisconnected, isMvp, finishedAt }) {
+export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinner, isAlive, isDisconnected, isMvp, finishedAt, rewardFactor = 1 }) {
   const supported = ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"].includes(modeId);
   const eligible = supported && !isDisconnected && (stats.cardsPlayed >= 2 || stats.damageDealt >= 1 || stats.turnsSurvived >= 2);
   const random = seededRandom(matchId + ":" + seat);
-  const count = (min, max) => min + Math.floor(random() * (max - min + 1));
+  const count = (min, max) => Math.max(1, Math.ceil((min + Math.floor(random() * (max - min + 1))) * rewardFactor));
   const lootDrops = [];
   if (eligible) {
     lootDrops.push({ itemId: "dong_do", count: !isWinner ? count(1, 2) : count(2, 4) });
@@ -57,8 +57,8 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
   const rewarded = eligible && evaluated?.completed;
   const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? 100 : 0,
     rewardItem: rewarded ? { itemId: Math.random() < 0.5 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
-  const masteryXP = eligible ? 15 + (isWinner ? 20 : 0)
-    + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0) : 0;
+  const masteryXP = eligible ? Math.ceil((15 + (isWinner ? 20 : 0)
+    + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0)) * rewardFactor) : 0;
   const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";
   return { masteryXP, lootDrops, lootEligible: eligible, lootReason,
     bountyResult, finishedAt };

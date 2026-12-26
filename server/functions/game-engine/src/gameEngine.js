@@ -13121,8 +13121,18 @@ export function getMatchResult(state, requestingSeat) {
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
   if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: 0 };
-  const silver = isWinner ? 150 : 75;
-  const exp = isWinner ? 20 : 12;
+  const modeRewardFactor = state.modeId === "dynasty_5" ? 1.5 : state.modeId === "dynasty_8" ? 2 : 1;
+  const allStats = Object.values(ensureMatchStatsBySeat(state));
+  const own = ensureMatchStatsBySeat(state)[player.seat] || {};
+  const contrib = st => (Number(st.damageDealt)||0) + (Number(st.healingDone)||0) + (Number(st.kills)||0)*2 + (Number(st.cardsPlayed)||0)*0.25;
+  const avgContrib = allStats.length ? allStats.reduce((a,st)=>a+contrib(st),0)/allStats.length : 0;
+  const maxTurns = Math.max(1, ...allStats.map(st=>Number(st.turnsSurvived)||0));
+  const afk = (Number(own.cardsPlayed)||0) < 2 && (Number(own.damageDealt)||0) < 1;
+  const participationFactor = modeRewardFactor === 1 ? 1 : afk ? 0.2
+    : 0.4 + 0.6 * Math.min(1, 0.4 * Math.min(1,(Number(own.turnsSurvived)||0)/maxTurns) + 0.6 * Math.min(1.2, avgContrib ? contrib(own)/avgContrib : 0));
+  const rewardFactor = modeRewardFactor * participationFactor;
+  const silver = Math.ceil((isWinner ? 150 : 75) * rewardFactor);
+  const exp = Math.ceil((isWinner ? 20 : 12) * rewardFactor);
   const statsBySeat = buildPublicMatchStats(state);
   const ownStats = ensureMatchStatsBySeat(state)[player.seat];
   const bossEligible = !state.rewardDisconnectedSeats?.includes(player.seat) && (ownStats.cardsPlayed >= 2 || ownStats.damageDealt >= 1 || ownStats.turnsSurvived >= 2);
@@ -13138,7 +13148,8 @@ export function getMatchResult(state, requestingSeat) {
     ...buildMatchRewards({ matchId: state.result.matchId, seat: player.seat, modeId: state.modeId,
       stats: ensureMatchStatsBySeat(state)[String(player.seat)], bounty: player.bounty, isWinner,
       isAlive: isLivingPlayer(player), isDisconnected: state.rewardDisconnectedSeats?.includes(player.seat) ?? (player.isDisconnected === true),
-      isMvp: statsBySeat[player.seat]?.isMvp, finishedAt: state.result.finishedAt }),
+      isMvp: statsBySeat[player.seat]?.isMvp, finishedAt: state.result.finishedAt, rewardFactor }),
+    modeRewardFactor, participationFactor: Math.round(participationFactor*100)/100, contributionScore: Math.round(contrib(own)*10)/10,
   };
 }
 
