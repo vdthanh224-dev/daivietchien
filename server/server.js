@@ -2916,7 +2916,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Không thể khởi tạo phòng chọn tướng" }));
           }
           // Promote real identities from late join payloads over temporary AI placeholders.
-          mergeRealDraftSlots(room, payload, draftAccount);
+          // Không gộp slots client: gói bị chặn không được đổi danh tính ghế.
           const draftSeat = resolveDraftSeat(room, currentSeat || boundSeat || requestSeat, payload, socket);
           if (!draftSeat) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Phòng đã đủ 4 ghế" }));
