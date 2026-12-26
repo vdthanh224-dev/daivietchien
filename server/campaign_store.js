@@ -848,6 +848,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         } else for(const entry of allies) {const person=await getPerson(entry);person.assault=null;person.queueProvince=null;person.lastBattle={province,won:true,at:now};}
         arenaChanged=changed=true;
       }
+      if(!arena.attackers.length && arena.foughtUids?.length) {arena.foughtUids=[];arenaChanged=true;}
       if(!arena.state && arena.attackers.length && arena.defenders.length) {await startArena(tx,arena,now,random);arenaChanged=true;}
       if(arena.state) for(const [i,entry] of [arena.attackers[0],arena.defenders[0]].entries()) if(entry?.uid) rememberEntry(entry,arena.state.players.find(p=>p.seat===i+1),await getPerson(entry));
       const burning=!!arena.state;
