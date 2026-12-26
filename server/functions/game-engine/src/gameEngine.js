@@ -4012,6 +4012,9 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       return { error: "Mục tiêu đã có cẩm nang trì hoãn cùng loại" };
     }
   }
+  if (isSlash(card) && caster.s7180?.noSlashThisTurn && state.turnSeat === casterSeat) {
+    return { error: "Truyền Nghệ: lượt dùng kỹ năng này bạn không được dùng Trảm" };
+  }
   const maxSlashesAllowed = getBaseMaxSlashes(state, caster);
   if (isSlash(card)
       && state.slashesUsedThisTurn >= maxSlashesAllowed
@@ -11363,7 +11366,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     recordAction(state, { type: "LAN_TRAI_BLOCK", casterSeat: attackerSeat, targetSeat,
       skillActivations: [{ name: "Lẫn Trại", seat: attackerSeat }],
       description: `🎭 [Lẫn Trại] khiến <b>${attacker.generalName}</b> chỉ có thể gây sát thương cho mục tiêu đã lẫn trại.` });
-    if (["AWAIT_AOE","AWAIT_SLASH_DEFENSE","AWAIT_DUEL"].includes(state.phase)) state.phase = "PLAY";
+    if (["AWAIT_AOE","AWAIT_SLASH_DEFENSE","AWAIT_DUEL","AWAIT_DOAN_DAO_CHOICE"].includes(state.phase)) { state.phase = "PLAY"; state.waitingTargetSeat = 0; state.waitingReactionType = "NONE"; }
     return { finalDamage: 0, enteredNearDeath: false };
   }
   if (state.bossId && finalDamage > 0) {
@@ -15814,8 +15817,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       if (cardId && eqIdx < 0) return { error: "Trang bị đã chọn để gỡ Mật Hiệu không còn hợp lệ" };
       const idx = eqIdx >= 0 ? eqIdx : (player.equipments || []).findIndex((e) => e.id === [...player.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0].id);
       discardCard(state, player.equipments.splice(idx, 1)[0]);
-      discardCard(state, owner.s7180.matHieu.card);
-      owner.s7180.matHieu = null;
+      const mhCard = owner.s7180.matHieu.card; owner.s7180.matHieu = null; discardCard(state, mhCard);
       recordAction(state, { type: "MAT_HIEU_REMOVED", casterSeat: seat, targetSeat: owner.seat,
         skillActivations: [{ name: "Mật Hiệu", seat }],
         description: `🎆 <b>${player.generalName}</b> bỏ 1 trang bị gỡ [Mật Hiệu] của ${owner.generalName}.` });
