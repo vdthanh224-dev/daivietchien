@@ -714,12 +714,12 @@ const ALLOWED_WS_ACTIONS = new Set([
   "CAMPAIGN_SUBSCRIBE", "CAMPAIGN_ACTION", "CAMPAIGN_UNSUBSCRIBE",
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
   "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME", "ABANDON_MATCH", "IM_BACK", "FAST_FORWARD_MATCH",
-  "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND",
+  "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND", "FRIEND_REMOVE", "FRIEND_BLOCK", "FRIEND_UNBLOCK", "FRIEND_INVITE_ROOM",
   "CHAT_SUBSCRIBE", "CHAT_UNSUBSCRIBE", "CHAT_SEND", "CHAT_BLOCK", "CHAT_REPORT",
   ...CUSTOM_ROOM_ACTIONS
 ]);
 
-const SOCIAL_ACTIONS = new Set(["SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND"]);
+const SOCIAL_ACTIONS = new Set(["SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND", "FRIEND_REMOVE", "FRIEND_BLOCK", "FRIEND_UNBLOCK", "FRIEND_INVITE_ROOM"]);
 
 function sendCustomRoomError(socket, error) {
   if (socket?.readyState === WebSocket.OPEN) {
@@ -2604,6 +2604,34 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             scored.sort((a, b) => b.score - a.score);
             const results = scored.slice(0, 25).map((item) => socialProfile(item.profile.userId));
             socket.send(JSON.stringify({ type: "FRIEND_SEARCH_RESULT", results, query: rawQuery }));
+            return;
+          }
+          if (["FRIEND_REMOVE","FRIEND_BLOCK","FRIEND_UNBLOCK","FRIEND_INVITE_ROOM"].includes(action)) {
+            const targetId = socialUserId(payload.targetUserId);
+            if (!targetId || targetId === socialId) return sendSocialError(socket, "Người chơi không hợp lệ");
+            globalThis.__blocked = globalThis.__blocked || new Map();
+            if (!globalThis.__blocked.has(socialId)) { const sv0 = await loadFriends(guildDb, socialId); globalThis.__blocked.set(socialId, new Set(sv0.blocked || [])); }
+            const blocked = globalThis.__blocked.get(socialId);
+            if (action === "FRIEND_INVITE_ROOM") {
+              if (!socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Chỉ mời được bạn bè");
+              const tp = socialProfiles.get(targetId);
+              if (tp?.socket?.readyState === WebSocket.OPEN)
+                tp.socket.send(JSON.stringify({ type: "FRIEND_ROOM_INVITE", fromUserId: socialId, fromUserName: name, roomId: String(payload.roomId || ""), code: String(payload.code || ""), expiresAt: Date.now() + 60000 }));
+              socket.send(JSON.stringify({ type: "FRIEND_INVITE_SENT", targetUserId: targetId }));
+              return;
+            }
+            if (action === "FRIEND_BLOCK") blocked.add(targetId);
+            if (action === "FRIEND_UNBLOCK") blocked.delete(targetId);
+            if (action === "FRIEND_REMOVE" || action === "FRIEND_BLOCK") {
+              socialFriendSet(socialId).delete(targetId);
+              if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId); socialFriends.set(targetId, new Set(sv.friends)); }
+              socialFriendSet(targetId).delete(socialId);
+              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)], incoming: [] });
+            }
+            await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
+              incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING"),
+              blocked: [...blocked] });
+            socket.send(JSON.stringify({ type: "FRIEND_LIST_UPDATE", ...socialSnapshot(socialId), blocked: [...blocked] }));
             return;
           }
           if (action === "FRIEND_REQUEST") {
