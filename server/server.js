@@ -258,7 +258,7 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
+    m.accountExp=(Number(m.accountExp)||0)+(result.isWinner?20:12); recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
@@ -2468,7 +2468,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
       account.name=(await resolveAccountDisplayName(account)).name;
-      if(String(input.action).startsWith("account_")) {
+      if(String(input.action).startsWith("account_")&&!String(input.action).startsWith("account_level_")) {
         const stripLocal=(v)=>{try{const u=new URL(String(v||""));return u.protocol==="https:"&&u.hostname==="daivietchien.onrender.com"?u.toString():"";}catch{return "";}};
         if(input.action==="account_security_view") return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)});
         if(input.action==="account_change_request") {
@@ -2495,9 +2495,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const milestones={10:{silver:2000,heroTicket:1,frame:"tan_khoa"},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,cardBack:"van_ly"},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,frame:"danh_tuong"},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:50,cardBack:"thien_ha"}};
         const level=Math.min(50,1+Math.floor(Math.sqrt(m.accountExp/50)));
         if(input.action==="account_level_claim"){ for(const [lv,r] of Object.entries(milestones)){ if(level>=Number(lv)&&!m.accountLevelClaimed[lv]){ m.accountLevelClaimed[lv]=Date.now();
-          m.silver=(Number(m.silver)||0)+(r.silver||0); m.diamond=(Number(m.diamond)||0)+(r.diamond||0);
-          m.heroTicket=(Number(m.heroTicket)||0)+(r.heroTicket||0); m.skinTicket=(Number(m.skinTicket)||0)+(r.skinTicket||0);
-          m.shardChoice=(Number(m.shardChoice)||0)+(r.shardChoice||0);
+          m.wallet=m.wallet||{}; m.wallet.silver=(Number(m.wallet.silver)||0)+(r.silver||0); m.wallet.diamond=(Number(m.wallet.diamond)||0)+(r.diamond||0);
+          m.wallet.heroTicket=(Number(m.wallet.heroTicket)||0)+(r.heroTicket||0); m.wallet.skinTicket=(Number(m.wallet.skinTicket)||0)+(r.skinTicket||0);
+          m.wallet.shardChoice=(Number(m.wallet.shardChoice)||0)+(r.shardChoice||0);
           m.frames=m.frames||[]; if(r.frame&&!m.frames.includes(r.frame))m.frames.push(r.frame);
           m.cardBacks=m.cardBacks||[]; if(r.cardBack&&!m.cardBacks.includes(r.cardBack))m.cardBacks.push(r.cardBack); } }
           await tx.put("guild_members",account.$id,m); }
