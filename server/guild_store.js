@@ -172,9 +172,14 @@ const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match"
 // 120s rồi AI kết trận -> settle mở khóa ngay khi trận kết thúc).
 export const BOSS_JOIN_GRACE_MS = 2 * 60000;
 export const BOSS_LOCK_MS = 10 * 60000;
+// Hết hạn: chưa xác nhận quá ân hạn join, hoặc đã xác nhận quá 10 phút từ confirmedAt.
+export function bossAttemptExpired(a, now = Date.now()) {
+  if (!a || a.settled) return true;
+  return a.confirmedAt ? now - Number(a.confirmedAt) >= BOSS_LOCK_MS
+                       : now - Number(a.startedAt || 0) >= BOSS_JOIN_GRACE_MS;
+}
 export function bossLockAttempt(attempts, now = Date.now()) {
-  return Object.values(attempts || {}).find(a => a && !a.settled &&
-    now - Number(a.startedAt || 0) < (a.confirmedAt ? BOSS_LOCK_MS : BOSS_JOIN_GRACE_MS)) || null;
+  return Object.values(attempts || {}).find(a => a && !bossAttemptExpired(a, now)) || null;
 }
 function chargeBossTurn(m, attempt) {
   if (!attempt || attempt.turnCharged !== false) return true; // attempt cũ đã trừ ở start
@@ -561,7 +566,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       unlockLevel: s.unlockLevel, choices: s.choices || null,
       heroChoiceRange: s.choices === "hero" ? { min: 1, max: 100 } : null,
       usedThisWeek: nonNeg(w.shop[s.id]) })),
-    boss: { busy: !!bossLockAttempt(guild?.boss?.attempts, now), activeFighter: (bossLockAttempt(guild?.boss?.attempts, now) || {}).uid || "", busyUntil: (() => { const a = bossLockAttempt(guild?.boss?.attempts, now); return a ? Number(a.startedAt || 0) + (a.confirmedAt ? BOSS_LOCK_MS : BOSS_JOIN_GRACE_MS) : 0; })(), state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
+    boss: { busy: !!bossLockAttempt(guild?.boss?.attempts, now), activeFighter: (bossLockAttempt(guild?.boss?.attempts, now) || {}).uid || "", busyUntil: (() => { const a = bossLockAttempt(guild?.boss?.attempts, now); return a ? (a.confirmedAt ? Number(a.confirmedAt) + BOSS_LOCK_MS : Number(a.startedAt || 0) + BOSS_JOIN_GRACE_MS) : 0; })(), state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
       hp: guild?.boss ? Math.max(0, guild.boss.hp) : 0, maxHp: guild?.boss?.maxHp || 0,
       cost: bossTier?.cost || 0, rewardFund: bossTier?.rewardFund || 0,
       tiers: GUILD_ECONOMY.bossTiers, summonedAt: guild?.boss?.summonedAt || 0,
@@ -588,6 +593,11 @@ export async function guildBossAttemptInfo(db,{uid,attemptId}, now = Date.now())
     const g = await tx.get("guilds", m.guild);
     const at = g?.boss?.attempts?.[attemptId];
     if (!at || at.uid !== uid || at.settled) return null;
+    // Chỉ xác nhận khi còn ân hạn/khóa và mình là người giữ khóa:
+    // attempt hết ân hạn không vào trận được nữa, tránh hai người cùng đánh.
+    if (bossAttemptExpired(at, now)) return null;
+    const holder = bossLockAttempt(g.boss.attempts, now);
+    if (!holder || holder !== at) return null;
     // Vào trận thật mới trừ lượt; vào lại cùng attempt không trừ đôi.
     if (!chargeBossTurn(m, at)) return null;
     if (!at.confirmedAt) at.confirmedAt = now;
@@ -611,6 +621,7 @@ export async function guildBossSettle(db, { uid, attemptId, damage, matchId }, n
     const attempt = g.boss.attempts?.[attemptId] || g.bossArchive?.[attemptId];
     if (!attempt || attempt.uid !== uid) fail("Lượt boss không hợp lệ.");
     if (attempt.settled) return { ok: true, duplicate: true, damage: attempt.damage, bossHp: Math.max(0, g.boss.hp), bossState: g.boss.state };
+    if (!archived && bossAttemptExpired(attempt, now)) fail("Lượt boss đã hết hạn.");
     const tier = GUILD_ECONOMY.bossTiers.find(t => t.tier === (archived ? attempt.tier : g.boss.tier));
     const rawDamage = Math.max(0, Math.floor(Number(damage) || 0));
     const effective = archived ? rawDamage : (g.boss.state === "alive" ? Math.min(rawDamage, Math.max(0, g.boss.hp)) : 0);
