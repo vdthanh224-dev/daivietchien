@@ -38,6 +38,7 @@ import { masteryAction } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
+import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { marketAction } from "./market_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
@@ -764,8 +765,85 @@ function socialUserId(value) {
 function normalizeTitles(value) { let list = value; if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = list.split(","); } } if (!Array.isArray(list)) return []; const ok = /^(admin|season_title|title_doc_chien|legend_\d+|master_\d+|epic_[a-z0-9_]+)$/; const out = []; for (const raw of list) { const id = String(raw || "").trim().toLowerCase(); if (ok.test(id) && !out.includes(id)) out.push(id); if (out.length >= 64) break; } return out; } function normalizeFrame(id) {
   return id === "avatar_frame_bach_dang" ? id : "default";
 }
-function socialUserName(value) {
-  return String(value || "Đại Tướng Quân").trim().slice(0, 32) || "Đại Tướng Quân";
+function socialUserName(value, isAdmin = false) {
+  const raw = String(value || "").trim();
+  if (!raw) return "Đại Tướng Quân";
+  return safeAccountDisplayName({ name: raw }, isAdmin);
+}
+
+const displayNameCache = new Map();
+async function resolveAccountDisplayName(account) {
+  const uid = String(account?.$id || "");
+  const isAdmin = accountIsAdmin(account);
+  if (!uid) return { name: socialUserName(account?.name, isAdmin), previousName: "", previousNameUntil: 0, isAdmin };
+  const cached = displayNameCache.get(uid);
+  if (cached && Date.now() - cached.at < 60_000) return cached;
+  let member = null;
+  try { member = await guildDb.get("guild_members", uid); } catch { member = null; }
+  const resolved = {
+    name: member?.displayName
+      ? safeAccountDisplayName({ $id: uid, name: member.displayName }, isAdmin)
+      : safeAccountDisplayName(account, isAdmin),
+    previousName: Number(member?.previousDisplayNameUntil || 0) > Date.now()
+      ? String(member.previousDisplayName || "") : "",
+    previousNameUntil: Number(member?.previousDisplayNameUntil || 0),
+    isAdmin,
+    at: Date.now(),
+  };
+  displayNameCache.set(uid, resolved);
+  return resolved;
+}
+
+function syncDisplayNameEverywhere(uid, name, previousName = "") {
+  displayNameCache.set(uid, {
+    name, previousName,
+    previousNameUntil: previousName ? Date.now() + 7 * 24 * 60 * 60 * 1000 : 0,
+    isAdmin: socialProfiles.get(uid)?.isAdmin === true,
+    at: Date.now(),
+  });
+  const profile = socialProfiles.get(uid);
+  if (profile) {
+    profile.userName = name;
+    profile.previousName = previousName;
+    profile.previousNameUntil = previousName ? Date.now() + 7 * 24 * 60 * 60 * 1000 : 0;
+    profile.nameVerified = true;
+  }
+  const snapshotTargets = new Set([uid, ...socialFriendSet(uid)]);
+  for (const request of socialRequests.values()) {
+    if (request.fromUserId === uid) {
+      request.fromUserName = name;
+      snapshotTargets.add(request.toUserId);
+    }
+  }
+  for (const target of snapshotTargets) sendSocialSnapshot(target);
+  for (const room of customRoomStore.renameUser(uid, name, previousName)) {
+    broadcastCustomRoomState(room);
+  }
+  for (const [roomId, room] of rooms.entries()) {
+    let draftTouched = false;
+    for (const slot of room.draft?.slots || []) {
+      if (slot.accountId === uid || accountMatchesUserId({ $id: uid }, slot.userId)) {
+        slot.userName = name;
+        slot.previousName = previousName;
+        draftTouched = true;
+      }
+    }
+    if (draftTouched && room.draft && !room.draft.isCompleted) {
+      broadcastRoom(room, draftMessage(roomId, room.draft, room));
+    }
+    let stateTouched = false;
+    for (const player of room.state?.players || []) {
+      if (accountMatchesUserId({ $id: uid }, player.userId)) {
+        player.userName = name;
+        player.previousName = previousName;
+        stateTouched = true;
+      }
+    }
+    if (stateTouched && room.state) {
+      broadcastRoom(room, { type: "STATE_SNAPSHOT", roomId, version: room.state.version, state: room.state });
+      scheduleBattleSave(room, roomId);
+    }
+  }
 }
 
 let lastSocialAppwriteSync = 0;
@@ -791,12 +869,12 @@ async function syncSocialProfilesFromAppwrite() {
         try {
           const parsed = JSON.parse(doc.userName);
           const uid = socialUserId(parsed.user_id || parsed.userId);
-          const name = String(parsed.name || parsed.userName || "").trim().slice(0, 32);
+          const name = socialProfiles.get(uid)?.nameVerified ? socialProfiles.get(uid).userName : "Người chơi";
           const level = Math.max(1, Number(parsed.level) || 1);
           if (uid && name) {
             const existing = socialProfiles.get(uid);
             if (existing) {
-              existing.userName = name;
+              
               existing.level = level;
               if (parsed.exp !== undefined) existing.exp = Number(parsed.exp);
               if (parsed.title !== undefined) existing.title = String(parsed.title); if (parsed.titles !== undefined) existing.titles = normalizeTitles(parsed.titles);
@@ -851,6 +929,9 @@ function socialProfile(userId) {
   return profile ? {
     userId: profile.userId,
     userName: profile.userName,
+    nameCode: displayNameCode(profile.userId),
+    previousName: Number(profile.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
+    isAdmin: profile.isAdmin === true,
     level: profile.level || 1,
     online: profile.socket?.readyState === WebSocket.OPEN
   } : null;
@@ -1044,7 +1125,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       isAdmin: battleIsAdmin,
       seat: currentSeat,
       userId: player?.userId || profile?.userId || socket.socialUserId || payload.userId || "",
-      userName: socialUserName(player?.userName || profile?.userName || payload.userName || `Người chơi ${currentSeat}`),
+      userName: socialUserName(player?.userName || profile?.userName || `Người chơi ${currentSeat}`, battleIsAdmin),
       title: battleTitles.title, titles: battleTitles.titles,
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
       avatarFrame: normalizeFrame(payload.avatarFrame ?? profile?.avatarFrame),
@@ -1981,7 +2062,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       seat,
       seatNumber: seat,
       userId: String(matched.userId && matched.userId !== "empty" ? matched.userId : (isAI ? `bot_${seat}` : (seat === boundSeat ? (payload.userId || "") : ""))),
-      userName: String(matched.userName && matched.userName !== "empty" ? matched.userName : (isAI ? `AI Ghế ${seat}` : (seat === boundSeat ? (payload.userName || "") : ""))),
+      userName: isAI ? `AI Ghế ${seat}` : "Người chơi",
       isAI,
       // For 4-seat team modes the server assigns the A-B-B-A pattern;
       // client-sent isDragon (legacy alternating seats) must not override it.
@@ -2343,6 +2424,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      account.name=(await resolveAccountDisplayName(account)).name;
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
@@ -2367,6 +2449,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return { ok:true, part, granted:g, walletDelta:g };
       }));
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
+      if(String(input.action).startsWith("profile_name_")) {
+        const result=await profileNameAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)});
+        if(result?.ok && input.action==="profile_name_change") syncDisplayNameEverywhere(account.$id,result.name,result.previousName||"");
+        return reply(result);
+      }
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
@@ -2375,7 +2462,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="leaderboard_view") {
         const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
         const all=[...socialProfiles.values()].sort((a,b)=>(b.militaryPoints||0)-(a.militaryPoints||0));
-        return reply({ok:true,total:all.length,page,pageSize:size,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,level:p.level,title:p.title||"",militaryPoints:p.militaryPoints||0,wins:p.wins||0,losses:p.losses||0}))});
+        return reply({ok:true,total:all.length,page,pageSize:size,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,nameCode:displayNameCode(p.userId),previousName:Number(p.previousNameUntil||0)>Date.now()?(p.previousName||""):"",isAdmin:p.isAdmin===true,level:p.level,title:p.title||"",militaryPoints:p.militaryPoints||0,wins:p.wins||0,losses:p.losses||0}))});
       }
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
@@ -2525,13 +2612,18 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
             socialFriends.set(socialId, new Set(saved.friends));
             for (const r of saved.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
-          const name = socialUserName(socialAccount.name);
+          const resolvedName = await resolveAccountDisplayName(socialAccount);
+          const name = resolvedName.name;
           if (action === "SOCIAL_REGISTER") {
             const level = Math.min(30, Math.max(1, Number(payload.level) || 1));
             const previous = socialProfiles.get(socialId);
             socialProfiles.set(socialId, {
               userId: socialId,
               userName: name,
+              previousName: resolvedName.previousName,
+              previousNameUntil: resolvedName.previousNameUntil,
+              isAdmin: resolvedName.isAdmin,
+              nameVerified: true,
               level: level || previous?.level || 1,
               exp: payload.exp !== undefined ? Number(payload.exp) : (previous?.exp || 0),
               title: String(payload.title !== undefined ? payload.title : (previous?.title || "")), titles: normalizeTitles(payload.titles !== undefined ? payload.titles : (previous?.titles || [])),
@@ -2733,7 +2825,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const actorId = roomAccount.$id;
           const actorMember = {
             userId: actorId,
-            userName: socialUserName(roomAccount.name),
+            userName: (await resolveAccountDisplayName(roomAccount)).name,
+            isAdmin: accountIsAdmin(roomAccount),
+            nameCode: displayNameCode(roomAccount.$id),
+            previousName: (await resolveAccountDisplayName(roomAccount)).previousName,
             level: Number(payload.level) || 1,
             rankIndex: Number(payload.rankIndex) || 0,
             rankStars: Number(payload.rankStars) || 0,
@@ -2944,7 +3039,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
-          if (draftAccount?.name) slot.userName = socialUserName(draftAccount.name);
+          slot.userName = (await resolveAccountDisplayName(draftAccount)).name;
+          slot.previousName = (await resolveAccountDisplayName(draftAccount)).previousName;
+          slot.isAdmin = accountIsAdmin(draftAccount);
           const wasAdmin = slot.isAdmin === true;
           // Không tin payload.isAdmin: chỉ JWT Appwrite đã xác thực mới là admin.
           slot.isAdmin = verifiedAdmin;

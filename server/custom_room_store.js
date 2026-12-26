@@ -41,6 +41,9 @@ function cleanMember(raw = {}) {
   return {
     userId,
     userName,
+    isAdmin: raw.isAdmin === true,
+    nameCode: String(raw.nameCode || "").slice(0, 8),
+    previousName: String(raw.previousName || "").slice(0, 32),
     level: Math.max(1, Number(raw.level) || 1),
     rankIndex: Math.max(0, Number(raw.rankIndex) || 0),
     rankStars: Math.max(0, Number(raw.rankStars) || 0),
@@ -81,6 +84,9 @@ function makeFilledSlot(slotNumber, member, isHost, is2v2) {
     isHost: Boolean(isHost),
     userId: member.userId,
     userName: member.userName,
+    isAdmin: member.isAdmin === true,
+    nameCode: member.nameCode || "",
+    previousName: member.previousName || "",
     level: member.level,
     rankIndex: member.rankIndex,
     rankStars: member.rankStars,
@@ -608,7 +614,25 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     return expired;
   }
 
+  function renameUser(userId, userName, previousName = "") {
+    const uid = String(userId || "").trim();
+    const changed = [];
+    for (const room of customRooms.values()) {
+      let touched = false;
+      for (const slot of room.slots) {
+        if (!slot.isEmpty && slot.userId === uid) {
+          slot.userName = String(userName || slot.userName).slice(0, 32);
+          slot.previousName = String(previousName || "").slice(0, 32);
+          touched = true;
+        }
+      }
+      if (touched) changed.push(room);
+    }
+    return changed;
+  }
+
   return {
+    renameUser,
     getRoom: (code) => customRooms.get(normalizeRoomCode(code)) || null,
     getUserRoomCode: (userId) => userToCode.get(String(userId || "").trim()) || "",
     size: () => customRooms.size,
