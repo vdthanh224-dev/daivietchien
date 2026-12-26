@@ -582,8 +582,8 @@ export function hydrateGameState(rawState, roomId = "") {
       if (state.pendingSkill8190.card) state.pendingSkill8190.card = hydrateCard(state.pendingSkill8190.card);
       if (state.pendingSkill8190.slashCard) state.pendingSkill8190.slashCard = hydrateCard(state.pendingSkill8190.slashCard);
       state.skill8190Prompt = state.skill8190Prompt && typeof state.skill8190Prompt === "object"
-        ? { skill: String(state.skill8190Prompt.skill || state.pendingSkill8190.skill || ""), ownerSeat: Number(state.skill8190Prompt.ownerSeat) || Number(state.pendingSkill8190.ownerSeat), targetSeat: Number(state.skill8190Prompt.targetSeat) || 0, description: String(state.skill8190Prompt.description || "") }
-        : { skill: String(state.pendingSkill8190.skill || ""), ownerSeat: Number(state.pendingSkill8190.ownerSeat), targetSeat: Number(state.pendingSkill8190.targetSeat) || 0, description: "" };
+        ? { skill: String(state.skill8190Prompt.skill || state.pendingSkill8190.skill || ""), ownerSeat: Number(state.skill8190Prompt.ownerSeat) || Number(state.pendingSkill8190.ownerSeat), targetSeat: Number(state.skill8190Prompt.targetSeat) || 0, description: String(state.skill8190Prompt.description || ""), options: Array.isArray(state.skill8190Prompt.options) ? state.skill8190Prompt.options : [], title: String(state.skill8190Prompt.title || ""), confirmText: String(state.skill8190Prompt.confirmText || ""), passText: String(state.skill8190Prompt.passText || "") }
+        : { skill: String(state.pendingSkill8190.skill || ""), ownerSeat: Number(state.pendingSkill8190.ownerSeat), targetSeat: Number(state.pendingSkill8190.targetSeat) || 0, description: "", options: [], title: "", confirmText: "", passText: "" };
       state.waitingTargetSeat = Number(state.pendingSkill8190.ownerSeat);
     } else {
       state.pendingSkill8190 = null;
@@ -592,6 +592,15 @@ export function hydrateGameState(rawState, roomId = "") {
       state.waitingTargetSeat = 0;
     }
   }
+  state.khacBiaOfferQueue = Array.isArray(state.khacBiaOfferQueue)
+    ? state.khacBiaOfferQueue.filter((i) => i && i.card).map((i) => ({ ownerSeat: Number(i.ownerSeat) || 0, card: hydrateCard(i.card) })).filter((i) => i.card && i.ownerSeat > 0) : [];
+  state.chieuDuPenaltyQueue = Array.isArray(state.chieuDuPenaltyQueue)
+    ? state.chieuDuPenaltyQueue.filter((i) => i && Number(i.attackerSeat) > 0)
+      .map((i) => ({ ownerSeat: Number(i.ownerSeat) || 0, attackerSeat: Number(i.attackerSeat) })) : [];
+  if (state.pendingSkill6170?.card) state.pendingSkill6170.card = hydrateCard(state.pendingSkill6170.card);
+  if (state.pendingSkill6170?.slashCard) state.pendingSkill6170.slashCard = hydrateCard(state.pendingSkill6170.slashCard);
+  if (Array.isArray(state.pendingSkill6170?.revealed)) state.pendingSkill6170.revealed = hydrateCardList(state.pendingSkill6170.revealed);
+  state.choiceQueue = Array.isArray(state.choiceQueue) ? state.choiceQueue.filter((i) => i && typeof i === "object" && Number(i.ownerSeat) > 0).map((i) => ({ ...i, ownerSeat: Number(i.ownerSeat), casterSeat: Number(i.casterSeat) || 0, card: i.card ? hydrateCard(i.card) : undefined })) : [];
   state.skill8190Queue = Array.isArray(state.skill8190Queue) ? state.skill8190Queue.filter((item) => item && typeof item === "object") : [];
   state.skill8190MaYenQueue = Array.isArray(state.skill8190MaYenQueue) ? state.skill8190MaYenQueue.filter((item) => item && typeof item === "object") : [];
   state.turnTimer = Math.max(0, Number(state.turnTimer) || 0);
@@ -1411,16 +1420,24 @@ function discardCard(state, card, reveal = true) {
     const _in6170 = state.players.some((x) => (x.s6170 && ([...(x.s6170.thienBinh||[]), ...(x.s6170.khacBia||[]), x.s6170.hamTu, x.s6170.truyenDaoBook?.card].some((c) => c && c.id === card.id)))
       || (x.s91100 && ([...(x.s91100.bases||[]), x.s91100.boat?.card, x.s91100.matVu].some((c) => c && c.id === card.id))));
     if (_in6170) return;
+    if ((state.choiceQueue || []).some((i) => i?.card?.id === card.id)) return;
+    if (state.pendingSkill6170?.card?.id === card.id) return;
     if (typeof s7180HiddenCard === "function" && s7180HiddenCard(state, card)) return;
     // Mộng Lục: người khác bỏ bài -> lấy 1 lá úp làm Trang Sách (1/vòng, tối đa 3)
     const _mongLuc = (state.players || []).find((x) => isLivingPlayer(x) && heroHasSkill(x, "MONG_LUC")
       && x.seat !== state.turnSeat && !s7180(x).roundUsed.MongLuc && s7180(x).trangSach.length < 3);
     if (_mongLuc) {
       s7180(_mongLuc).roundUsed.MongLuc = true;
-      s7180(_mongLuc).trangSach.push(card);
-      recordAction(state, { type: "MONG_LUC_COLLECT", casterSeat: _mongLuc.seat,
-        skillActivations: [{ name: "Mộng Lục", seat: _mongLuc.seat }],
-        description: `📖 <b>${_mongLuc.generalName}</b> ghi thêm 1 Trang Sách [Mộng Lục] (${s7180(_mongLuc).trangSach.length}/3).` });
+      if (s6170IsHuman(_mongLuc)) {
+        enqueueChoice(state, { kind: "MONG_LUC_COLLECT", ownerSeat: _mongLuc.seat, casterSeat: _mongLuc.seat, card,
+          skillName: "Mộng Lục", title: "📖 MỘNG LỤC: GHI TRANG SÁCH?",
+          desc: `📖 Lá [${card.name}] vừa bị bỏ. Ghi thành Trang Sách úp (${s7180(_mongLuc).trangSach.length}/3) hay bỏ qua? Hết giờ sẽ tự ghi.` });
+      } else {
+        s7180(_mongLuc).trangSach.push(card);
+        recordAction(state, { type: "MONG_LUC_COLLECT", casterSeat: _mongLuc.seat,
+          skillActivations: [{ name: "Mộng Lục", seat: _mongLuc.seat }],
+          description: `📖 <b>${_mongLuc.generalName}</b> ghi thêm 1 Trang Sách [Mộng Lục] (${s7180(_mongLuc).trangSach.length}/3).` });
+      }
       return;
     }
     if (s6170OnScrollDiscarded(state, card)) { s6170OnCardLeavesHand(state, 0, card); return; }
@@ -1961,6 +1978,7 @@ function resetWaitingState(state, clearActiveCard = true) {
   if (clearActiveCard) state.activeCard = null;
   maybeStartVanSachPrompt(state);
   startNextKhuyenNongPrompt(state);
+  if (state.phase === "PLAY") maybeStartQueued6170Prompt(state);
   if (state.phase === "PLAY") {
     s8190SlashEnded(state); // Hầm sập + xét Mã Yên sau khi Trảm kết thúc
     if (state.phase === "PLAY") s8190TryMaYenPrompt(state);
@@ -1980,9 +1998,41 @@ function s6170(player) {
 }
 function s6170Used(player, key) { return Boolean(player.usedSkills?.[key]); }
 function s6170MarkUsed(player, key) { player.usedSkills = player.usedSkills || {}; player.usedSkills[key] = true; }
+function preservePendingPromptCard(state, nextSkill, nextPending = {}) {
+  const old = state.pendingSkill6170;
+  if (!old) return;
+  if (old.skill === nextSkill && old.card?.id && old.card.id === nextPending.card?.id) return;
+  const cards = [];
+  if (old.card?.id) cards.push(old.card);
+  if (Array.isArray(old.revealed)) cards.push(...old.revealed.filter((c) => c?.id));
+  for (const card of cards) {
+    const inDiscard = (state._discard || []).some((c) => c.id === card.id);
+    const inQueue = (state.khacBiaOfferQueue || []).some((q) => q?.card?.id === card.id)
+      || (state.choiceQueue || []).some((q) => q?.card?.id === card.id);
+    const inHand = (state.players || []).some((pl) => (pl.hand || []).some((c) => c.id === card.id));
+    if (inDiscard || inQueue || inHand) continue;
+    if (old.skill === "KHAC_BIA_COLLECT") {
+      state.khacBiaOfferQueue = Array.isArray(state.khacBiaOfferQueue) ? state.khacBiaOfferQueue : [];
+      state.khacBiaOfferQueue.push({ ownerSeat: old.ownerSeat, card });
+    } else if (old.skill === "CHOICE_QUEUE" && old.choiceKind === "MONG_LUC_COLLECT") {
+      state.choiceQueue = Array.isArray(state.choiceQueue) ? state.choiceQueue : [];
+      state.choiceQueue.push({ ...old, kind: "MONG_LUC_COLLECT", card });
+    } else if (old.skill === "AI_LAO_CHOICE") {
+      state._deck = Array.isArray(state._deck) ? state._deck : [];
+      state._deck.unshift(card);
+    } else {
+      state._discard = Array.isArray(state._discard) ? state._discard : [];
+      state._discard.push(card);
+      state.discardCount = state._discard.length;
+    }
+  }
+}
 function s6170Prompt(state, skill, ownerSeat, targetSeat, description, pending) {
+  preservePendingPromptCard(state, skill, pending);
   state.pendingSkill6170 = { skill, ownerSeat, targetSeat, ...pending };
-  state.skill6170Prompt = { skill, ownerSeat, targetSeat, description };
+  state.skill6170Prompt = { skill, ownerSeat, targetSeat, description,
+    options: pending.options || [], title: pending.title || "",
+    confirmText: pending.confirmText || "", passText: pending.passText || "" };
   state.phase = "AWAIT_SKILL_6170";
   state.waitingTargetSeat = ownerSeat;
   state.waitingReactionType = skill;
@@ -1999,13 +2049,231 @@ function s6170ResumeSlash(state, pending, targetSeat, extraOptions = {}) {
   state.pendingSkill6170 = null;
   state.skill6170Prompt = null;
   return startSlashResolution(state, pending.slashCard, pending.casterSeat, targetSeat,
-    { ...pending.options, ...extraOptions });
+    { ...(pending.slashOptions || pending.options || {}), ...extraOptions });
 }
 function s6170SlashPending(slashCard, casterSeat, targetSeat, options, isWine, wineBonus) {
   return {
     slashCard: { ...slashCard }, casterSeat, targetSeat,
     options: { ...options, skipSlashInit: true, skipUuThiep: true, precomputedWineBuff: isWine, precomputedWineBonus: wineBonus }
   };
+}
+// ===== Khôi phục lựa chọn người chơi: Sát Thát / Khắc Bia / Chiêu Dụ =====
+// Người thật được chọn thật; AI/takeover/mất kết nối tự chọn hợp lệ như cũ;
+// hết giờ mặc định rõ ràng ghi trong mô tả prompt, không treo trận.
+function s6170IsHuman(player) {
+  return Boolean(player) && !player.isAI && !player.isAiTakeover && !player.isDisconnected;
+}
+function s6170CardLabel(card) {
+  const color = { RED: "Đỏ", BLACK: "Đen", WHITE: "Trắng", YELLOW: "Vàng" }[cardColor(card?.suit)] || "";
+  const rank = Number(card?.rank) > 0 ? ` ${card.rank}` : "";
+  return `${card?.name || "Lá bài"}${color ? ` · ${color}${rank}` : rank}`;
+}
+function s6170CardOptions(cards) {
+  return (cards || []).map((c) => ({ id: c.id, label: s6170CardLabel(c) }));
+}
+// ===== Hàng đợi lựa chọn dùng chung skill 61-100 =====
+// Người thật chọn thật khi trận về PLAY; AI/takeover/mất kết nối và hết giờ
+// dùng mặc định ít thiệt nhất ghi rõ trong prompt. Không chen chuỗi đang dở.
+function choiceQueueOf(state) {
+  state.choiceQueue = Array.isArray(state.choiceQueue) ? state.choiceQueue : [];
+  return state.choiceQueue;
+}
+function choiceCheapest(state, player, cards) {
+  return [...(cards || [])].sort((a, b) => aiCardKeepValue(player, a, state) - aiCardKeepValue(player, b, state))[0] || null;
+}
+function applyChoiceItem(state, item, choice = "", decline = false) {
+  const owner = state.players.find((x) => x.seat === Number(item.ownerSeat));
+  const caster = state.players.find((x) => x.seat === Number(item.casterSeat));
+  if (!owner) { if (item.card && !state._discard.some((c) => c.id === item.card.id)) state._discard.push(item.card); return; }
+  const skillName = item.skillName || "Kỹ năng";
+  if (item.kind === "DISCARD_HAND" || item.kind === "GIVE_HAND") {
+    const remaining = Math.max(1, Number(item.remaining) || 1);
+    let done = 0;
+    for (let i = 0; i < remaining && (owner.hand || []).length; i++) {
+      const wantedId = i === 0 && choice.startsWith("HAND:") ? choice.slice(5) : (i === 0 ? choice : "");
+      let idx = wantedId ? owner.hand.findIndex((c) => c.id === wantedId) : -1;
+      if (idx < 0) { const c = choiceCheapest(state, owner, owner.hand); idx = c ? owner.hand.findIndex((x) => x.id === c.id) : -1; }
+      if (idx < 0) break;
+      const card = owner.hand.splice(idx, 1)[0];
+      if (item.kind === "GIVE_HAND" && caster && isLivingPlayer(caster)) caster.hand.push(card);
+      else discardCard(state, card);
+      done++;
+    }
+    if (done) recordAction(state, { type: item.actionType || item.kind, casterSeat: Number(item.casterSeat) || owner.seat, targetSeat: owner.seat,
+      skillActivations: [{ name: skillName, seat: Number(item.casterSeat) || owner.seat }],
+      description: item.doneDesc || (item.kind === "GIVE_HAND"
+        ? `🖐️ <b>${owner.generalName}</b> giao ${done} lá cho ${caster?.generalName || "người nhận"} theo [${skillName}].`
+        : `🖐️ <b>${owner.generalName}</b> bỏ ${done} lá trên tay theo [${skillName}].`) });
+    return;
+  }
+  if (item.kind === "ANH_LINH_TAKE") {
+    const dc = state.diChieu;
+    if (decline || choice === "DECLINE") {
+      recordAction(state, { type: "ANH_LINH_DECLINED", casterSeat: owner.seat, targetSeat: dc?.ownerSeat || 0,
+        skillActivations: [{ name: "Anh Linh", seat: dc?.ownerSeat || owner.seat }],
+        description: `🕯️ <b>${owner.generalName}</b> chưa lấy [Di Chiếu] của Anh Linh, lá vẫn chờ đồng minh đầu lượt sau.` });
+      return;
+    }
+    if (dc?.cards?.length && isLivingPlayer(owner)) {
+      const card = dc.cards.shift(); owner.hand.push(card);
+      const last = dc.cards.length === 0;
+      if (last) { healPlayerHp(state, owner, 1); state.diChieu = null; }
+      recordAction(state, { type: "ANH_LINH_TAKE", casterSeat: owner.seat, targetSeat: dc.ownerSeat,
+        skillActivations: [{ name: "Anh Linh", seat: dc.ownerSeat }],
+        description: `🕯️ <b>${owner.generalName}</b> lấy 1 lá [Di Chiếu] của Anh Linh${last ? " — lá cuối cùng, hồi 1 Máu" : ""}.` });
+    }
+    return;
+  }
+  if (item.kind === "MONG_LUC_COLLECT") {
+    const card = item.card; if (!card) return;
+    if (!decline && choice !== "DECLINE" && isLivingPlayer(owner) && s7180(owner).trangSach.length < 3) {
+      s7180(owner).trangSach.push(card);
+      recordAction(state, { type: "MONG_LUC_COLLECT", casterSeat: owner.seat,
+        skillActivations: [{ name: "Mộng Lục", seat: owner.seat }],
+        description: `📖 <b>${owner.generalName}</b> ghi thêm 1 Trang Sách [Mộng Lục] (${s7180(owner).trangSach.length}/3).` });
+    } else if (!s6170OnScrollDiscarded(state, card)) {
+      if (!state._discard.some((c) => c.id === card.id)) state._discard.push(card);
+      state.discardCount = state._discard.length;
+      recordAction(state, { type: "MONG_LUC_DECLINED", casterSeat: owner.seat,
+        skillActivations: [{ name: "Mộng Lục", seat: owner.seat }],
+        description: `📖 <b>${owner.generalName}</b> bỏ qua [Mộng Lục], lá [${card.name}] vào chồng bỏ.` });
+    }
+    return;
+  }
+  if (item.kind === "TRONG_TRAN_BEAT") {
+    if (decline || choice === "DECLINE") {
+      recordAction(state, { type: "TRONG_TRAN_KEEP", casterSeat: owner.seat,
+        skillActivations: [{ name: "Trống Trận", seat: owner.seat }],
+        description: `🥁 <b>${owner.generalName}</b> giữ đủ 3 Nhịp [Trống Trận], chưa gõ trống.` });
+      return;
+    }
+    const allies = state.players.filter((x) => isLivingPlayer(x) && x.seat !== owner.seat && areTeammatesInState(state, owner.seat, x.seat));
+    const wanted = choice.startsWith("SEAT:") ? Number(choice.slice(5)) : 0;
+    const ally = allies.find((x) => x.seat === wanted) || [...allies].sort((a, b) => (a.hand || []).length - (b.hand || []).length || a.seat - b.seat)[0];
+    if (!ally || s7180(owner).nhip < 3) return;
+    s7180(owner).nhip = 0; drawCards(state, ally.seat, 1);
+    recordAction(state, { type: "TRONG_TRAN_BEAT", casterSeat: owner.seat, targetSeat: ally.seat,
+      skillActivations: [{ name: "Trống Trận", seat: owner.seat }],
+      description: `🥁 <b>${owner.generalName}</b> gõ đủ 3 Nhịp [Trống Trận], <b>${ally.generalName}</b> rút 1 lá.` });
+  }
+}
+function enqueueChoice(state, item) {
+  const owner = state.players.find((x) => x.seat === Number(item.ownerSeat));
+  if (!owner) { if (item.card && !state._discard.some((c) => c.id === item.card.id)) state._discard.push(item.card); return false; }
+  if (!s6170IsHuman(owner) || !isLivingPlayer(owner)) { applyChoiceItem(state, item, "", false); return false; }
+  const q = choiceQueueOf(state);
+  if (item.dedupeKey && q.some((x) => x.dedupeKey === item.dedupeKey)) return false;
+  q.push(item); return true;
+}
+function openChoiceItem(state, item) {
+  const owner = state.players.find((x) => x.seat === Number(item.ownerSeat));
+  if (!isLivingPlayer(owner)) { applyChoiceItem(state, item, "", false); return false; }
+  let options = [];
+  if (item.kind === "DISCARD_HAND" || item.kind === "GIVE_HAND") {
+    if (!(owner.hand || []).length) return false;
+    options = (owner.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `${item.kind === "GIVE_HAND" ? "🖐️ Giao" : "🖐️ Bỏ"} [${s6170CardLabel(c)}]` }));
+  } else if (item.kind === "ANH_LINH_TAKE") {
+    const dc = state.diChieu; if (!dc?.cards?.length) return false;
+    options = [{ id: "TAKE", label: `🕯️ Lấy 1 lá Di Chiếu (còn ${dc.cards.length})` }, { id: "DECLINE", label: "Chưa lấy, để chờ đầu lượt sau" }];
+  } else if (item.kind === "MONG_LUC_COLLECT") {
+    if (!item.card || s7180(owner).trangSach.length >= 3) { applyChoiceItem(state, item, "", false); return false; }
+    options = [{ id: "COLLECT", label: `📖 Ghi [${s6170CardLabel(item.card)}] thành Trang Sách` }, { id: "DECLINE", label: "Bỏ qua, để lá vào chồng bỏ" }];
+  } else if (item.kind === "TRONG_TRAN_BEAT") {
+    if (s7180(owner).nhip < 3) return false;
+    const allies = state.players.filter((x) => isLivingPlayer(x) && x.seat !== owner.seat && areTeammatesInState(state, owner.seat, x.seat));
+    if (!allies.length) return false;
+    options = [...allies.map((x) => ({ id: `SEAT:${x.seat}`, label: `🥁 Gõ trống cho ${x.generalName} rút 1 lá` })),
+      { id: "DECLINE", label: "Giữ đủ 3 Nhịp, chưa gõ" }];
+  } else return false;
+  s6170Prompt(state, "CHOICE_QUEUE", owner.seat, Number(item.casterSeat) || 0,
+    item.desc || `Chọn theo [${item.skillName || "kỹ năng"}]. Hết giờ hệ thống tự chọn mặc định ít thiệt nhất.`,
+    { ...item, choiceKind: item.kind, skillName: item.skillName || "Kỹ năng",
+      title: item.title || `✦ ${(item.skillName || "KỸ NĂNG").toUpperCase()}: CHỌN`, confirmText: item.confirmText || "XÁC NHẬN LỰA CHỌN NÀY",
+      passText: item.passText || "ĐỂ HỆ THỐNG TỰ CHỌN", options });
+  return true;
+}
+function maybeStartChoiceQueue(state) {
+  const q = choiceQueueOf(state);
+  while (q.length) {
+    const item = q.shift();
+    if (openChoiceItem(state, item)) return true;
+  }
+  return false;
+}
+
+// Mở prompt xếp hàng (Khắc Bia nhặt Bia / Chiêu Dụ trả giá) khi trận về PLAY,
+// không chen giữa chuỗi giải quyết đang dở. Trả true nếu đã mở prompt.
+function maybeStartQueued6170Prompt(state) {
+  if (!state || state.phase !== "PLAY" || state.status === "FINISHED") return false;
+  if (maybeStartChoiceQueue(state)) return true;
+  state.khacBiaOfferQueue = Array.isArray(state.khacBiaOfferQueue) ? state.khacBiaOfferQueue : [];
+  while (state.khacBiaOfferQueue.length) {
+    const offer = state.khacBiaOfferQueue[0];
+    const owner = state.players.find((x) => x.seat === offer.ownerSeat);
+    if (!isLivingPlayer(owner) || s6170(owner).khacBia.length >= 2) {
+      state.khacBiaOfferQueue.shift();
+      if (offer.card && !state._discard.some((c) => c.id === offer.card.id)) state._discard.push(offer.card);
+      continue;
+    }
+    state.khacBiaOfferQueue.shift();
+    s6170Prompt(state, "KHAC_BIA_COLLECT", owner.seat, 0,
+      `🪨 [Khắc Bia] Lá Cẩm Nang [${offer.card.name}] vừa vào chồng bỏ. Khắc thành Bia úp (${s6170(owner).khacBia.length}/2) hay bỏ qua? Hết giờ sẽ tự khắc.`,
+      { skillName: "Khắc Bia", card: offer.card, title: "🪨 KHẮC BIA: NHẶT BIA?",
+        confirmText: "🪨 KHẮC THÀNH BIA", passText: "BỎ QUA",
+        options: [
+          { id: "COLLECT", label: `🪨 Khắc [${offer.card.name}] thành Bia` },
+          { id: "DECLINE", label: "Bỏ qua, để lá vào chồng bỏ" },
+        ] });
+    return true;
+  }
+  state.chieuDuPenaltyQueue = Array.isArray(state.chieuDuPenaltyQueue) ? state.chieuDuPenaltyQueue : [];
+  while (state.chieuDuPenaltyQueue.length) {
+    const pen = state.chieuDuPenaltyQueue[0];
+    const attacker = state.players.find((x) => x.seat === pen.attackerSeat);
+    const owner = state.players.find((x) => x.seat === pen.ownerSeat);
+    if (!isLivingPlayer(attacker) || !owner) { state.chieuDuPenaltyQueue.shift(); continue; }
+    state.chieuDuPenaltyQueue.shift();
+    return s6170OpenChieuDuPenalty(state, owner, attacker, 3, true);
+  }
+  return false;
+}
+function s6170OpenChieuDuPenalty(state, owner, attacker, remaining, first) {
+  const hand = attacker.hand || [];
+  const equips = attacker.equipments || [];
+  if (!hand.length && !equips.length) { resetWaitingState(state); return true; }
+  const options = [];
+  if (first && equips.length && hand.length >= 3) {
+    for (const eq of equips) options.push({ id: `EQUIP:${eq.id}`, label: `🛡️ Bỏ trang bị [${eq.name}] thay 3 lá tay` });
+  }
+  if (hand.length >= 3 || !equips.length) {
+    for (const c of hand) options.push({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` });
+  } else {
+    for (const eq of equips) options.push({ id: `EQUIP:${eq.id}`, label: `🛡️ Bỏ trang bị [${eq.name}]` });
+  }
+  const need = Math.min(remaining, hand.length || remaining);
+  s6170Prompt(state, "CHIEU_DU_PENALTY", attacker.seat, owner.seat,
+    `🕊️ Bạn đã phá [Chiêu Dụ] của ${owner.generalName}: chọn bỏ ${need} lá trên tay${first && equips.length && hand.length >= 3 ? " hoặc 1 trang bị" : ""}. Còn phải bỏ ${need} lá. Hết giờ hệ thống tự bỏ lá ít giá trị nhất.`,
+    { skillName: "Chiêu Dụ", ownerSeat: attacker.seat, casterSeat: owner.seat,
+      remaining: need, first, title: "🕊️ CHIÊU DỤ: CHỌN GIÁ PHẢI TRẢ",
+      confirmText: "XÁC NHẬN BỎ LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ BỎ", options });
+  return true;
+}
+function s6170ApplyChieuDuPenaltyAuto(state, owner, attacker) {
+  const hand = attacker.hand || [];
+  if (hand.length >= 3) {
+    const sorted = [...hand].sort((a, b) => aiCardKeepValue(attacker, a, state) - aiCardKeepValue(attacker, b, state));
+    for (const c of sorted.slice(0, 3)) {
+      const idx = attacker.hand.findIndex((x) => x.id === c.id);
+      if (idx >= 0) discardCard(state, attacker.hand.splice(idx, 1)[0]);
+    }
+  } else if ((attacker.equipments || []).length > 0) {
+    discardCard(state, attacker.equipments.splice(0, 1)[0]);
+  } else {
+    for (const c of [...hand]) discardCard(state, attacker.hand.splice(attacker.hand.findIndex((x) => x.id === c.id), 1)[0]);
+  }
+  recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: owner.seat, targetSeat: attacker.seat,
+    skillActivations: [{ name: "Chiêu Dụ", seat: owner.seat }],
+    description: `🕊️ <b>${attacker.generalName}</b> phá [Chiêu Dụ] của ${owner.generalName}, phải bỏ 3 lá trên tay hoặc 1 trang bị!` });
 }
 // Sát Thát: lá bị đánh dấu rời tay địch (dùng/bỏ) -> chủ rút 2
 function s6170OnCardLeavesHand(state, ownerSeat, card) {
@@ -2023,13 +2291,24 @@ function s6170OnCardLeavesHand(state, ownerSeat, card) {
     }
   }
 }
-// Khắc Bia: Cẩm Nang vào chồng bỏ -> tự khắc thành Bia (1/vòng, tối đa 2)
+// Khắc Bia: Cẩm Nang vào chồng bỏ -> "có thể" khắc thành Bia (1/vòng, tối đa 2).
+// Người thật: xếp hàng hỏi khi trận về PLAY. AI: tự khắc như cũ.
 function s6170OnScrollDiscarded(state, card) {
   if (!card || ![CARD_CATEGORIES.INSTANT_SCROLL, CARD_CATEGORIES.DELAYED_SCROLL].includes(card.category)) return false;
   const owner = (state.players || []).find((p) => isLivingPlayer(p) && heroHasSkill(p, "KHAC_BIA")
     && !s6170Used(p, "KhacBiaCollect") && s6170(p).khacBia.length < 2);
   if (!owner) return false;
   s6170MarkUsed(owner, "KhacBiaCollect");
+  if (s6170IsHuman(owner)) {
+    state.khacBiaOfferQueue = Array.isArray(state.khacBiaOfferQueue) ? state.khacBiaOfferQueue : [];
+    state.khacBiaOfferQueue.push({ ownerSeat: owner.seat, card });
+    recordAction(state, {
+      type: "KHAC_BIA_OFFER", casterSeat: owner.seat,
+      skillActivations: [{ name: "Khắc Bia", seat: owner.seat }],
+      description: `🪨 <b>${owner.generalName}</b> có thể khắc lá Cẩm Nang [${card.name}] vừa vào chồng bỏ thành Bia [Khắc Bia].`
+    });
+    return true;
+  }
   s6170(owner).khacBia.push(card);
   recordAction(state, {
     type: "KHAC_BIA_COLLECT", casterSeat: owner.seat,
@@ -2067,27 +2346,23 @@ function s6170ExpireAtTurnStart(state, nextSeat) {
 function s6170OnDamage(state, attackerSeat, targetSeat, finalDamage) {
   if (finalDamage <= 0 || !attackerSeat) return;
   const attacker = state.players.find((p) => p.seat === Number(attackerSeat));
-  if (!attacker?.s6170) return;
-  if (attacker.s6170.lanTrai && attacker.s6170.lanTrai.targetSeat === Number(targetSeat)) attacker.s6170.lanTrai.damaged = true;
+  if (!attacker) return;
+  // Không return sớm khi attacker không có s6170: Chiêu Dụ nằm trên chủ skill,
+  // kẻ phá thường là tướng ngoài nhóm 61-70 (lỗi cũ làm phạt không bao giờ nổ).
+  if (attacker.s6170?.lanTrai && attacker.s6170.lanTrai.targetSeat === Number(targetSeat)) attacker.s6170.lanTrai.damaged = true;
   for (const p of state.players || []) {
     const cd = p.s6170?.chieuDu;
     if (cd && cd.targetSeat === Number(attackerSeat) && !cd.damaged) {
       cd.damaged = true;
-      const hand = attacker.hand || [];
-      if (hand.length >= 3) { // Chieu Du buff 40/60
-        const sorted = [...hand].sort((a, b) => aiCardKeepValue(attacker, a, state) - aiCardKeepValue(attacker, b, state));
-        for (const c of sorted.slice(0, 3)) {
-          const idx = attacker.hand.findIndex((x) => x.id === c.id);
-          if (idx >= 0) discardCard(state, attacker.hand.splice(idx, 1)[0]);
-        }
-      } else if ((attacker.equipments || []).length > 0) {
-        discardCard(state, attacker.equipments.splice(0, 1)[0]);
+      if (s6170IsHuman(attacker)) {
+        state.chieuDuPenaltyQueue = Array.isArray(state.chieuDuPenaltyQueue) ? state.chieuDuPenaltyQueue : [];
+        state.chieuDuPenaltyQueue.push({ ownerSeat: p.seat, attackerSeat: attacker.seat });
+        recordAction(state, { type: "CHIEU_DU_PENALTY_PENDING", casterSeat: p.seat, targetSeat: attacker.seat,
+          skillActivations: [{ name: "Chiêu Dụ", seat: p.seat }],
+          description: `🕊️ <b>${attacker.generalName}</b> phá [Chiêu Dụ] của ${p.generalName}: phải chọn bỏ 3 lá trên tay hoặc 1 trang bị!` });
       } else {
-        for (const c of [...hand]) discardCard(state, attacker.hand.splice(attacker.hand.findIndex((x) => x.id === c.id), 1)[0]);
+        s6170ApplyChieuDuPenaltyAuto(state, p, attacker);
       }
-      recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: p.seat, targetSeat: Number(attackerSeat),
-        skillActivations: [{ name: "Chiêu Dụ", seat: p.seat }],
-        description: `🕊️ <b>${attacker.generalName}</b> phá [Chiêu Dụ] của ${p.generalName}, phải bỏ 3 lá trên tay hoặc 1 trang bị!` });
     }
   }
 }
@@ -2109,7 +2384,7 @@ function s7180HiddenCard(state, card) {
 }
 function s7180Prompt(state, skill, ownerSeat, targetSeat, description, pending = {}) {
   state.pendingSkill7180 = { skill, ownerSeat, targetSeat, ...pending };
-  state.skill7180Prompt = { skill, ownerSeat, targetSeat, description };
+  state.skill7180Prompt = { skill, ownerSeat, targetSeat, description, options: pending.options || [], title: pending.title || "", confirmText: pending.confirmText || "", passText: pending.passText || "" };
   state.phase = "AWAIT_SKILL_7180";
   state.waitingTargetSeat = ownerSeat;
   state.waitingReactionType = skill;
@@ -2142,13 +2417,9 @@ function s7180ExpireAtTurnStart(state, nextSeat) {
   if (dc && dc.cards.length > 0) {
     const ally = state.players.find((x) => x.seat === nextSeat);
     if (ally && isLivingPlayer(ally) && areTeammatesInState(state, ally.seat, dc.ownerSeat)) {
-      const card = dc.cards.shift();
-      ally.hand.push(card);
-      const last = dc.cards.length === 0;
-      if (last) { healPlayerHp(state, ally, 1); state.diChieu = null; }
-      recordAction(state, { type: "ANH_LINH_TAKE", casterSeat: ally.seat, targetSeat: dc.ownerSeat,
-        skillActivations: [{ name: "Anh Linh", seat: dc.ownerSeat }],
-        description: `🕯️ <b>${ally.generalName}</b> lấy 1 lá [Di Chiếu] của Anh Linh${last ? " — lá cuối cùng, hồi 1 Máu" : ""}.` });
+      enqueueChoice(state, { kind: "ANH_LINH_TAKE", ownerSeat: ally.seat, casterSeat: dc.ownerSeat,
+        skillName: "Anh Linh", title: "🕯️ ANH LINH: LẤY DI CHIẾU?", dedupeKey: `ANH_LINH:${ally.seat}`,
+        desc: `🕯️ Đầu lượt, bạn có thể lấy 1 lá [Di Chiếu] của Anh Linh (còn ${dc.cards.length} lá${dc.cards.length === 1 ? ", lá cuối hồi 1 Máu" : ""}) hoặc chưa lấy. Hết giờ sẽ tự lấy.` });
     }
   }
 }
@@ -2190,14 +2461,10 @@ function s7180OnDamage(state, attackerSeat, targetSeat, finalDamage, damageEleme
     }
     if (p.seat === Number(targetSeat) && !mark.taken) {
       mark.taken = true;
-      if ((owner.hand || []).length > 0) {
-        const sorted = [...owner.hand].sort((a,b) => aiCardKeepValue(owner,a,state)-aiCardKeepValue(owner,b,state));
-        const idx = owner.hand.findIndex((x) => x.id === sorted[0].id);
-        if (idx >= 0) discardCard(state, owner.hand.splice(idx,1)[0]);
-      }
-      recordAction(state, { type: "LAP_QUAN_TAKEN", casterSeat: owner.seat, targetSeat: p.seat,
-        skillActivations: [{ name: "Lập Quân", seat: owner.seat }],
-        description: `👑 Tân Quân <b>${p.generalName}</b> nhận sát thương lần đầu, <b>${owner.generalName}</b> bỏ 1 lá [Lập Quân].` });
+      enqueueChoice(state, { kind: "DISCARD_HAND", ownerSeat: owner.seat, casterSeat: owner.seat, remaining: 1,
+        skillName: "Lập Quân", actionType: "LAP_QUAN_TAKEN", title: "👑 LẬP QUÂN: CHỌN LÁ BỎ",
+        desc: `👑 Tân Quân ${p.generalName} nhận sát thương lần đầu: bạn phải bỏ 1 lá trên tay. Chọn lá sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất.`,
+        doneDesc: `👑 Tân Quân <b>${p.generalName}</b> nhận sát thương lần đầu, <b>${owner.generalName}</b> bỏ 1 lá [Lập Quân].` });
     }
   }
   // Khai Hoang bị phá
@@ -2248,15 +2515,9 @@ function s7180OnSlashUsed(state, casterSeat) {
     const s = s7180(p);
     s.nhip = Math.min(3, s.nhip + 1);
     if (s.nhip >= 3) {
-      s.nhip = 0;
-      const allies = state.players.filter((x) => isLivingPlayer(x) && x.seat !== p.seat && areTeammatesInState(state, p.seat, x.seat));
-      const ally = allies.sort((a,b) => (a.hand||[]).length-(b.hand||[]).length)[0];
-      if (ally) {
-        drawCards(state, ally.seat, 1);
-        recordAction(state, { type: "TRONG_TRAN_BEAT", casterSeat: p.seat, targetSeat: ally.seat,
-          skillActivations: [{ name: "Trống Trận", seat: p.seat }],
-          description: `🥁 <b>${p.generalName}</b> gõ đủ 3 Nhịp [Trống Trận], <b>${ally.generalName}</b> rút 1 lá.` });
-      }
+      enqueueChoice(state, { kind: "TRONG_TRAN_BEAT", ownerSeat: p.seat, casterSeat: p.seat,
+        skillName: "Trống Trận", title: "🥁 TRỐNG TRẬN: GÕ CHO AI?", dedupeKey: `TRONG_TRAN:${p.seat}`,
+        desc: `🥁 Bạn đã đủ 3 Nhịp [Trống Trận]. Chọn đồng minh rút 1 lá, hoặc giữ đủ 3 Nhịp chưa gõ. Hết giờ hệ thống tự gõ cho đồng minh ít bài nhất.` });
     } else {
       recordAction(state, { type: "TRONG_TRAN_NHIP", casterSeat: p.seat, targetSeat: caster.seat,
         skillActivations: [{ name: "Trống Trận", seat: p.seat }],
@@ -2340,15 +2601,20 @@ function s91100ExpireAtTurnStart(state, nextSeat) {
     if (canOpen && !marked.s91100.hangPromptedThisTurn) {
       marked.s91100.hangPromptedThisTurn = true;
       return s91100Prompt(state, "DU_HANG_OPEN", marked.seat, owner.seat,
-        `🏳️ <b>${marked.generalName}</b> mang ${marks} dấu Hàng của ${owner.generalName}: mở cửa thành giao 1 trang bị hoặc bỏ 2 lá tay để gỡ hết dấu rồi rút 1, hoặc giữ dấu (đồng minh của ${owner.generalName} đánh gần hơn${marks >= 2 ? "; đầu lượt kế phải bỏ 1 lá" : ""}).`,
-        { skillName: "Dụ Hàng", casterSeat: owner.seat, resumeTurnStart: true });
+        `🏳️ <b>${marked.generalName}</b> mang ${marks} dấu Hàng của ${owner.generalName}: mở cửa thành giao 1 trang bị hoặc bỏ 2 lá tay để gỡ hết dấu rồi rút 1, hoặc giữ dấu (đồng minh của ${owner.generalName} đánh gần hơn${marks >= 2 ? "; đầu lượt kế phải bỏ 1 lá" : ""}). Chọn đúng trang bị/lá sẽ bỏ; hết giờ hệ thống tự mở thành bằng cách ít thiệt nhất.`,
+        { skillName: "Dụ Hàng", casterSeat: owner.seat, resumeTurnStart: true,
+          title: "🏳️ DỤ HÀNG: MỞ CỬA THÀNH?", confirmText: "🏳️ MỞ THÀNH BẰNG LỰA CHỌN NÀY", passText: "GIỮ THÀNH, GIỮ DẤU",
+          options: [
+            ...(marked.equipments || []).map((e) => ({ id: `EQUIP:${e.id}`, label: `🛡️ Bỏ trang bị [${e.name}] mở thành` })),
+            ...((marked.hand || []).length >= 2 ? (marked.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] (lá 1/2)` })) : []),
+            { id: "DECLINE", label: "Giữ thành, vẫn mang dấu Hàng" },
+          ] });
     }
     if (marks >= 2 && marked.s91100.hangPenaltyDue && (marked.hand || []).length > 0) {
-      const worst = [...marked.hand].sort((a,b)=>aiCardKeepValue(marked,a,state)-aiCardKeepValue(marked,b,state))[0];
-      discardCard(state, marked.hand.splice(marked.hand.findIndex((c)=>c.id===worst.id),1)[0]);
-      recordAction(state, { type: "DU_HANG_PENALTY", casterSeat: owner.seat, targetSeat: marked.seat,
-        skillActivations: [{ name: "Dụ Hàng", seat: owner.seat }],
-        description: `🏳️ <b>${marked.generalName}</b> đủ 2 dấu Hàng mà không mở thành, phải bỏ 1 lá tay.` });
+      enqueueChoice(state, { kind: "DISCARD_HAND", ownerSeat: marked.seat, casterSeat: owner.seat, remaining: 1,
+        skillName: "Dụ Hàng", actionType: "DU_HANG_PENALTY", title: "🏳️ DỤ HÀNG: CHỌN LÁ BỎ",
+        desc: `🏳️ Bạn đủ 2 dấu Hàng mà không mở thành: phải bỏ 1 lá trên tay. Chọn lá sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất.`,
+        doneDesc: `🏳️ <b>${marked.generalName}</b> đủ 2 dấu Hàng mà không mở thành, phải bỏ 1 lá tay.` });
     }
     if (marks >= 2) marked.s91100.hangPenaltyDue = true;
   }
@@ -2396,16 +2662,13 @@ function s91100OnDiscardPhase(state, discarderSeat, count) {
 }
 function s91100CleanupDead(state, victim) {
   const s = victim?.s91100; if (!s) return;
-  for (const c of [...(s.bases || [])]) discardCard(state, c);
-  s.bases = [];
-  if (s.boat?.card) discardCard(state, s.boat.card);
-  s.boat = null;
-  if (s.matVu) discardCard(state, s.matVu);
-  s.matVu = null;
+  for (const c of (s.bases || []).splice(0)) discardCard(state, c);
+  if (s.boat?.card) { const c = s.boat.card; s.boat = null; discardCard(state, c); }
+  if (s.matVu) { const c = s.matVu; s.matVu = null; discardCard(state, c); }
   s.hangMarks = 0; s.seal = null; s.daVuHidden = false;
   for (const p of state.players || []) {
     if (p.s91100?.boat && Number(p.s91100.boat.allySeat) === victim.seat) {
-      discardCard(state, p.s91100.boat.card); p.s91100.boat = null;
+      const c = p.s91100.boat.card; p.s91100.boat = null; discardCard(state, c);
     }
     if (p.s91100?.hangOwnerSeat === victim.seat) { p.s91100.hangMarks = 0; p.s91100.hangOwnerSeat = 0; }
     if (p.s91100?.seal?.ownerSeat === victim.seat) p.s91100.seal = null;
@@ -3037,9 +3300,12 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       { skillName: "Thiên Binh", ...s6170SlashPending(slashCard, casterSeat, target.seat, options, isWine, wineBonus) });
   }
   if (!options.skipDoiNan && heroHasSkill(target, "DOI_NAN") && !s6170Used(target, "DoiNan") && (target.hand || []).length > 0) {
+    const _dnSlash = s6170SlashPending(slashCard, casterSeat, target.seat, options, isWine, wineBonus);
     return s6170Prompt(state, "DOI_NAN", target.seat, target.seat,
-      `🎭 <b>${target.generalName}</b> có thể bỏ 1 lá kích hoạt [Đối Nan]: ${caster.generalName} phải bỏ lá cùng màu, không thì đòn Trảm bị vô hiệu.`,
-      { skillName: "Đối Nan", ...s6170SlashPending(slashCard, casterSeat, target.seat, options, isWine, wineBonus) });
+      `🎭 <b>${target.generalName}</b> có thể bỏ 1 lá kích hoạt [Đối Nan]: ${caster.generalName} phải bỏ lá cùng màu, không thì đòn Trảm bị vô hiệu. Chọn đúng lá sẽ bỏ; hết giờ sẽ không kích hoạt.`,
+      { skillName: "Đối Nan", ..._dnSlash, slashOptions: _dnSlash.options, casterSeat,
+        title: "🎭 ĐỐI NAN: CHỌN LÁ BỎ", confirmText: "🎭 BỎ LÁ NÀY KÍCH HOẠT", passText: "KHÔNG KÍCH HOẠT",
+        options: [...(target.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không kích hoạt Đối Nan" }] });
   }
   const nghichYTarget = !options.skipNghichY && heroHasSkill(target, "NGHICH_Y") && (target.hand || []).length > 0
     ? state.players.find((candidate) => isLivingPlayer(candidate) && candidate.seat !== target.seat && candidate.seat !== casterSeat && !isDaTrachSlashBlocked(candidate, slashCard) && hasWeaponRange(state, target.seat, candidate.seat))
@@ -3088,9 +3354,12 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   const anBinhActive = Boolean(options.anBinhActive || slashCard.anBinhActive);
   const dungHanActive = heroHasSkill(caster, "DUNG_HAN") && Number(target.hp) > Number(caster.hp);
   if (!options.skipDaVu && heroHasSkill(target, "DA_VU") && !s6170Used(target, "DaVu") && (target.hand || []).length > 0) {
+    const _dvSlash = s6170SlashPending(slashCard, casterSeat, target.seat, options, isWine, wineBonus);
     return s91100Prompt(state, "DA_VU", target.seat, target.seat,
-      `🌧️ <b>${target.generalName}</b> có thể bỏ 1 lá kích hoạt [Dạ Vũ] lẩn vào mưa đêm vô hiệu đòn Trảm (bỏ thêm 1 trang bị nếu có, mất dấu với đồng minh tới đầu lượt sau).`,
-      { skillName: "Dạ Vũ", ...s6170SlashPending(slashCard, casterSeat, target.seat, options, isWine, wineBonus) });
+      `🌧️ <b>${target.generalName}</b> có thể bỏ 1 lá kích hoạt [Dạ Vũ] lẩn vào mưa đêm vô hiệu đòn Trảm (bỏ thêm 1 trang bị nếu có, mất dấu với đồng minh tới đầu lượt sau). Chọn đúng lá tay, rồi chọn trang bị; hết giờ sẽ không kích hoạt.`,
+      { skillName: "Dạ Vũ", ..._dvSlash, slashOptions: _dvSlash.options,
+        title: "🌧️ DẠ VŨ: CHỌN LÁ TAY BỎ", confirmText: "🌧️ BỎ LÁ NÀY LẨN MƯA", passText: "KHÔNG KÍCH HOẠT",
+        options: [...(target.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không kích hoạt Dạ Vũ" }] });
   }
   const canVeGuard = !options.skipCanVe ? findCanVeGuard(state, casterSeat, target.seat) : null;
   if (canVeGuard) {
@@ -3616,7 +3885,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       && !isDodge(selectedCard) && selectedCard.subType !== CARD_SUBTYPES.FLAWLESS_DEFENSE) {
     return { error: `Nghiêm Hình: loại bài ${sealedKind === "BASIC" ? "cơ bản" : sealedKind === "SCROLL" ? "Cẩm Nang" : "trang bị"} của bạn đang bị niêm phong` };
   }
-  if (isSlash(selectedCard) && heroHasSkill(caster, "AN_BINH") && s91100(caster).theMarks >= 2 && payload?.anBinh !== false) {
+  if (isSlash(selectedCard) && heroHasSkill(caster, "AN_BINH") && s91100(caster).theMarks >= 2 && payload?.anBinh !== false && caster.anBinhEnabled !== false) {
     s91100(caster).theMarks -= 2;
     selectedCard.anBinhActive = true;
     recordAction(state, { type: "AN_BINH_TRIGGERED", casterSeat, targetSeat: Number(targetSeat)||0,
@@ -3865,8 +4134,10 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
         && !s6170Used(daVuTarget, "DaVu") && (daVuTarget.hand || []).length > 0) {
       caster.hand.push(realCard);
       return s91100Prompt(state, "DA_VU_SCROLL", daVuTarget.seat, daVuTarget.seat,
-        `🌧️ <b>${daVuTarget.generalName}</b> có thể bỏ 1 lá kích hoạt [Dạ Vũ] vô hiệu ${selectedCard.name} (bỏ thêm 1 trang bị nếu có, mất dấu tới đầu lượt sau).`,
-        { skillName: "Dạ Vũ", casterSeat, playCardId: cardId, playTargetSeat: targetSeat, playPayload: { ...(payload || {}), _daVuResolved: true } });
+        `🌧️ <b>${daVuTarget.generalName}</b> có thể bỏ 1 lá kích hoạt [Dạ Vũ] vô hiệu ${selectedCard.name} (bỏ thêm 1 trang bị nếu có, mất dấu tới đầu lượt sau). Chọn đúng lá tay, rồi chọn trang bị; hết giờ sẽ không kích hoạt.`,
+        { skillName: "Dạ Vũ", casterSeat, playCardId: cardId, playTargetSeat: targetSeat, playPayload: { ...(payload || {}), _daVuResolved: true },
+          title: "🌧️ DẠ VŨ: CHỌN LÁ TAY BỎ", confirmText: "🌧️ BỎ LÁ NÀY LẨN MƯA", passText: "KHÔNG KÍCH HOẠT",
+          options: [...(daVuTarget.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không kích hoạt Dạ Vũ" }] });
     }
   }
   if (!payload?._doiNanResolved && [CARD_CATEGORIES.INSTANT_SCROLL, CARD_CATEGORIES.DELAYED_SCROLL].includes(selectedCard.category)
@@ -3876,8 +4147,10 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
         && !s6170Used(doiNanTarget, "DoiNan") && (doiNanTarget.hand || []).length > 0) {
       caster.hand.push(realCard);
       return s6170Prompt(state, "DOI_NAN_SCROLL", doiNanTarget.seat, doiNanTarget.seat,
-        `🎭 <b>${doiNanTarget.generalName}</b> có thể bỏ 1 lá kích hoạt [Đối Nan] chống ${selectedCard.name}: ${caster.generalName} phải bỏ lá cùng màu, không thì Cẩm Nang bị vô hiệu.`,
-        { skillName: "Đối Nan", casterSeat, playCardId: cardId, playTargetSeat: targetSeat, playPayload: { ...(payload || {}), _doiNanResolved: true } });
+        `🎭 <b>${doiNanTarget.generalName}</b> có thể bỏ 1 lá kích hoạt [Đối Nan] chống ${selectedCard.name}: ${caster.generalName} phải bỏ lá cùng màu, không thì Cẩm Nang bị vô hiệu. Chọn đúng lá sẽ bỏ; hết giờ sẽ không kích hoạt.`,
+        { skillName: "Đối Nan", casterSeat, playCardId: cardId, playTargetSeat: targetSeat, playPayload: { ...(payload || {}), _doiNanResolved: true },
+          title: "🎭 ĐỐI NAN: CHỌN LÁ BỎ", confirmText: "🎭 BỎ LÁ NÀY KÍCH HOẠT", passText: "KHÔNG KÍCH HOẠT",
+          options: [...(doiNanTarget.hand || []).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không kích hoạt Đối Nan" }] });
     }
   }
   card = { ...selectedCard }; // Use the properly modified copy with Nỏ Thần
@@ -4451,8 +4724,9 @@ function beginSlashAfterDodge(state, caster, targetSeat, defenseName = "Đỡ", 
       cardId: defenseCard?.id || "", cardName: defenseCard?.name || defenseName, defenseSkill,
       description: `🛡️ ${target?.generalName || ""} đã dùng ${defenseName} hóa giải đòn Trảm!` });
     s7180Prompt(state, "DO_BAN", caster.seat, targetSeat,
-      `⚔️ [Đồ Bàn] Trảm bị Đỡ! ${caster.generalName} có thể bỏ 1 lá để đánh thêm 1 Trảm vào ${target?.generalName || ""} (không tính giới hạn). Nếu đòn thứ hai cũng bị Đỡ, mất 1 Máu.`,
-      { skillName: "Đồ Bàn" });
+      `⚔️ [Đồ Bàn] Trảm bị Đỡ! ${caster.generalName} có thể bỏ 1 lá để đánh thêm 1 Trảm vào ${target?.generalName || ""} (không tính giới hạn). Chọn lá Trảm đánh tiếp, rồi chọn lá bỏ. Nếu đòn thứ hai cũng bị Đỡ, mất 1 Máu. Hết giờ sẽ không đánh tiếp.`,
+      { skillName: "Đồ Bàn", step: "SLASH", title: "⚔️ ĐỒ BÀN: CHỌN TRẢM ĐÁNH TIẾP", confirmText: "⚔️ DÙNG TRẢM NÀY", passText: "KHÔNG ĐÁNH TIẾP",
+        options: [...(caster.hand || []).filter((c) => isSlash(c)).map((c) => ({ id: `SLASH:${c.id}`, label: `⚔️ Đánh [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không đánh tiếp" }] });
     return;
   }
   if (caster && activeCard.doBanSecond && isLivingPlayer(caster)) {
@@ -4463,11 +4737,10 @@ function beginSlashAfterDodge(state, caster, targetSeat, defenseName = "Đỡ", 
     state._doBanPenaltySeat = caster.seat;
   }
   if (activeCard.capTapSlash && caster && isLivingPlayer(caster) && (caster.hand || []).length > 0) {
-    const worst = [...caster.hand].sort((a,b)=>aiCardKeepValue(caster,a,state)-aiCardKeepValue(caster,b,state))[0];
-    discardCard(state, caster.hand.splice(caster.hand.findIndex((c)=>c.id===worst.id),1)[0]);
-    recordAction(state, { type: "CAP_TAP_TIRED", casterSeat: caster.seat, targetSeat,
-      skillActivations: [{ name: "Cấp Tập", seat: caster.seat }],
-      description: `🐎 Đòn [Cấp Tập] của <b>${caster.generalName}</b> bị Đỡ, quân mệt phải bỏ thêm 1 lá tay.` });
+    enqueueChoice(state, { kind: "DISCARD_HAND", ownerSeat: caster.seat, casterSeat: caster.seat, remaining: 1,
+      skillName: "Cấp Tập", actionType: "CAP_TAP_TIRED", title: "🐎 CẤP TẬP: CHỌN LÁ BỎ",
+      desc: `🐎 Đòn [Cấp Tập] bị Đỡ, quân mệt: bạn phải bỏ thêm 1 lá trên tay. Chọn lá sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất.`,
+      doneDesc: `🐎 Đòn [Cấp Tập] của <b>${caster.generalName}</b> bị Đỡ, quân mệt phải bỏ thêm 1 lá tay.` });
   }
   if (!activeCard.doGiaSlash && caster && target && isLivingPlayer(target)) {
     const doGia = state.players.find((cand) => isLivingPlayer(cand) && cand.seat !== caster.seat && cand.seat !== targetSeat
@@ -6489,8 +6762,10 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
       && (caster.hand || []).some((c) => isSlash(c))
       && state.players.some((x) => isLivingPlayer(x) && x.seat !== caster.seat && x.seat !== Number(targetSeat) && !areTeammatesInState(state, caster.seat, x.seat) && hasWeaponRange(state, caster.seat, x.seat))) {
     return s91100Prompt(state, "CAP_TAP", caster.seat, Number(targetSeat),
-      `🐎 <b>${caster.generalName}</b> có thể bỏ 1 lá kích hoạt [Cấp Tập], dùng thêm 1 Trảm nhắm người khác không tính giới hạn (chọn lá bỏ; hệ thống chọn mục tiêu địch yếu nhất trong tầm, hoặc gửi kèm mục tiêu).`,
-      { skillName: "Cấp Tập", casterSeat: caster.seat, firstTargetSeat: Number(targetSeat) });
+      `🐎 <b>${caster.generalName}</b> có thể bỏ 1 lá kích hoạt [Cấp Tập], dùng thêm 1 Trảm nhắm người khác không tính giới hạn. Chọn lá bỏ, rồi lá Trảm, rồi mục tiêu; hết giờ sẽ không kích hoạt.`,
+      { skillName: "Cấp Tập", casterSeat: caster.seat, firstTargetSeat: Number(targetSeat), step: "COST",
+        title: "🐎 CẤP TẬP: CHỌN LÁ BỎ", confirmText: "🐎 BỎ LÁ NÀY", passText: "KHÔNG KÍCH HOẠT",
+        options: [...(caster.hand || []).filter((c) => !isSlash(c)).map((c) => ({ id: `COST:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })), { id: "DECLINE", label: "Không kích hoạt Cấp Tập" }] });
   }
   if (state.phase === "PLAY") {
     if (!continueLienChau(state)) resetWaitingState(state);
@@ -7296,6 +7571,134 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     const pending = state.pendingSkill6170;
     if (!pending || pending.ownerSeat !== respondentSeat) return { error: "Kỹ năng không còn hiệu lực" };
     const casterP = state.players.find((x) => x.seat === pending.casterSeat);
+    if (["SAT_THAT_MARK", "KHAC_BIA_COLLECT", "KHAC_BIA_USE", "CHIEU_DU_PENALTY", "CHOICE_QUEUE", "DOI_NAN_PAY"].includes(pending.skill)) {
+      const choice = String(payload?.choice || cardId || targetCardId || "");
+      const decline = accepted === false || choice === "DECLINE";
+      if (pending.skill === "CHOICE_QUEUE") {
+        const item = { ...pending, kind: pending.choiceKind || pending.kind };
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        applyChoiceItem(state, item, choice, choice === "DECLINE");
+        resetWaitingState(state);
+        if (state.phase === "PLAY" && state.turnStart) return continueTurnStart(state);
+        return { success: true, state };
+      }
+      if (pending.skill === "DOI_NAN_PAY") {
+        const resume = pending.resumePending || {};
+        const needColor = pending.needColor;
+        const matches = (respondent.hand || []).filter((c) => cardColor(c.suit) === needColor);
+        const wantedId = choice.startsWith("HAND:") ? choice.slice(5) : choice;
+        const paid = matches.find((c) => c.id === wantedId) || choiceCheapest(state, respondent, matches);
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        if (paid) {
+          discardCard(state, respondent.hand.splice(respondent.hand.findIndex((c) => c.id === paid.id), 1)[0]);
+          recordAction(state, { type: "DOI_NAN_PAID", casterSeat: pending.doiNanOwnerSeat, targetSeat: respondentSeat,
+            skillActivations: [{ name: "Đối Nan", seat: pending.doiNanOwnerSeat }],
+            description: `🎭 [Đối Nan]: ${respondent.generalName} bỏ lá cùng màu để đòn tiếp tục.` });
+          if (pending.isScroll) {
+            resetWaitingState(state);
+            return handlePlayCard(state, state.turnSeat, resume.playCardId, resume.playTargetSeat, resume.playPayload);
+          }
+          return s6170ResumeSlash(state, resume, resume.targetSeat, { skipDoiNan: true });
+        }
+        resetWaitingState(state);
+        return { success: true, state };
+      }
+      if (pending.skill === "SAT_THAT_MARK") {
+        const target = state.players.find((x) => x.seat === pending.targetSeat);
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        if (target && isLivingPlayer(target) && (target.hand || []).length) {
+          const chosen = !decline && target.hand.some((c) => c.id === choice) ? choice
+            : [...target.hand].sort((a, b) => aiCardKeepValue(target, b, state) - aiCardKeepValue(target, a, state))[0].id;
+          s6170(respondent).satThatMark = { targetSeat: target.seat, cardId: chosen };
+          recordAction(state, { type: "SAT_THAT_MARK", casterSeat: respondentSeat, targetSeat: target.seat,
+            skillActivations: [{ name: "Sát Thát", seat: respondentSeat }],
+            description: `🗡️ <b>${respondent.generalName}</b> vào trại địch kích hoạt [Sát Thát], bí mật đánh dấu 1 lá trên tay ${target.generalName}.` });
+        }
+        resetWaitingState(state);
+        return { success: true, state };
+      }
+      if (pending.skill === "KHAC_BIA_COLLECT") {
+        const card = pending.card;
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        if (!decline && choice !== "DECLINE" && card && s6170(respondent).khacBia.length < 2) {
+          s6170(respondent).khacBia.push(card);
+          recordAction(state, { type: "KHAC_BIA_COLLECT", casterSeat: respondentSeat,
+            skillActivations: [{ name: "Khắc Bia", seat: respondentSeat }],
+            description: `🪨 <b>${respondent.generalName}</b> kích hoạt [Khắc Bia], khắc lá [${card.name}] thành Bia úp (${s6170(respondent).khacBia.length}/2).` });
+        } else if (card && !state._discard.some((c) => c.id === card.id)) {
+          state._discard.push(card);
+          recordAction(state, { type: "KHAC_BIA_DECLINED", casterSeat: respondentSeat,
+            skillActivations: [{ name: "Khắc Bia", seat: respondentSeat }],
+            description: `🪨 <b>${respondent.generalName}</b> bỏ qua [Khắc Bia], lá [${card.name}] vào chồng bỏ.` });
+        }
+        resetWaitingState(state);
+        return { success: true, state };
+      }
+      if (pending.skill === "KHAC_BIA_USE") {
+        const bia = s6170(respondent).khacBia;
+        const useIdx = !decline && bia.some((c) => c.id === choice) ? bia.findIndex((c) => c.id === choice) : 0;
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        if (bia.length < 2) { resetWaitingState(state); return { success: true, state }; }
+        const useCard = bia.splice(useIdx, 1)[0];
+        const costBia = bia.splice(0, 1)[0];
+        discardCard(state, costBia);
+        recordAction(state, { type: "KHAC_BIA_USE", casterSeat: respondentSeat, targetSeat: Number(pending.useTargetSeat) || 0,
+          skillActivations: [{ name: "Khắc Bia", seat: respondentSeat }],
+          description: `🪨 <b>${respondent.generalName}</b> bỏ 1 Bia, dùng Bia còn lại như [${useCard.name}] theo [Khắc Bia]!` });
+        respondent.hand.push(useCard);
+        resetWaitingState(state);
+        return handlePlayCard(state, respondentSeat, useCard.id, pending.useTargetSeat,
+          { ...(pending.usePayload || {}), _doiNanResolved: true, _hamTuResolved: true });
+      }
+      // CHIEU_DU_PENALTY: người phá Chiêu Dụ tự chọn từng lá / trang bị
+      const owner = state.players.find((x) => x.seat === pending.casterSeat) || respondent;
+      if (decline || !choice) {
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        // Mặc định hết giờ/bỏ chọn: bỏ phần còn lại theo cách ít thiệt nhất.
+        const remaining = Math.max(1, Number(pending.remaining) || 3);
+        if (pending.first) s6170ApplyChieuDuPenaltyAuto(state, owner, respondent);
+        else {
+          const sorted = [...(respondent.hand || [])].sort((a, b) => aiCardKeepValue(respondent, a, state) - aiCardKeepValue(respondent, b, state));
+          for (const c of sorted.slice(0, remaining)) {
+            const idx = respondent.hand.findIndex((x) => x.id === c.id);
+            if (idx >= 0) discardCard(state, respondent.hand.splice(idx, 1)[0]);
+          }
+          recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: owner.seat, targetSeat: respondentSeat,
+            skillActivations: [{ name: "Chiêu Dụ", seat: owner.seat }],
+            description: `🕊️ <b>${respondent.generalName}</b> đã trả giá phá [Chiêu Dụ] của ${owner.generalName}.` });
+        }
+        resetWaitingState(state);
+        return { success: true, state };
+      }
+      if (choice.startsWith("EQUIP:")) {
+        const eqId = choice.slice(6);
+        const idx = (respondent.equipments || []).findIndex((c) => c.id === eqId);
+        state.pendingSkill6170 = null; state.skill6170Prompt = null;
+        if (idx >= 0) discardCard(state, respondent.equipments.splice(idx, 1)[0]);
+        else s6170ApplyChieuDuPenaltyAuto(state, owner, respondent);
+        if (idx >= 0) recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: owner.seat, targetSeat: respondentSeat,
+          skillActivations: [{ name: "Chiêu Dụ", seat: owner.seat }],
+          description: `🕊️ <b>${respondent.generalName}</b> bỏ 1 trang bị trả giá phá [Chiêu Dụ] của ${owner.generalName}.` });
+        resetWaitingState(state);
+        return { success: true, state };
+      }
+      const handId = choice.startsWith("HAND:") ? choice.slice(5) : choice;
+      const hIdx = (respondent.hand || []).findIndex((c) => c.id === handId);
+      if (hIdx < 0) return { error: "Lá đã chọn không còn trên tay" };
+      discardCard(state, respondent.hand.splice(hIdx, 1)[0]);
+      const remaining = Math.max(0, (Number(pending.remaining) || 3) - 1);
+      state.pendingSkill6170 = null; state.skill6170Prompt = null;
+      if (remaining > 0 && (respondent.hand || []).length) {
+        resetWaitingState(state);
+        if (state.phase === "PLAY") s6170OpenChieuDuPenalty(state, owner, respondent, remaining, false);
+        return { success: true, state };
+      }
+      recordAction(state, { type: "CHIEU_DU_PENALTY", casterSeat: owner.seat, targetSeat: respondentSeat,
+        skillActivations: [{ name: "Chiêu Dụ", seat: owner.seat }],
+        description: `🕊️ <b>${respondent.generalName}</b> bỏ bài tay trả giá phá [Chiêu Dụ] của ${owner.generalName}.` });
+      resetWaitingState(state);
+      return { success: true, state };
+    }
     const discardFromHand = (pred) => {
       let idx = cardId ? respondent.hand.findIndex((c) => c.id === cardId && pred(c)) : -1;
       if (idx < 0) idx = respondent.hand.findIndex(pred);
@@ -7324,10 +7727,11 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state); state.phase = "PLAY";
       if (target && isLivingPlayer(target)) {
         if (choice === "GIVE_ONE" && (target.hand || []).length) {
-          const worst = [...target.hand].sort((a,b)=>aiCardKeepValue(target,a,state)-aiCardKeepValue(target,b,state))[0];
-          target.hand.splice(target.hand.findIndex((c)=>c.id===worst.id),1); respondent.hand.push(worst);
-          recordAction(state, { type: "NGHIEM_HINH_GIVE", casterSeat: respondentSeat, targetSeat: target.seat, skillActivations: [{ name: "Nghiêm Hình", seat: respondentSeat }],
-            description: `⚖️ ${target.generalName} giao 1 lá cho <b>${respondent.generalName}</b> thay niêm phong [Nghiêm Hình].` });
+          enqueueChoice(state, { kind: "GIVE_HAND", ownerSeat: target.seat, casterSeat: respondentSeat, remaining: 1,
+            skillName: "Nghiêm Hình", actionType: "NGHIEM_HINH_GIVE", title: "⚖️ NGHIÊM HÌNH: CHỌN LÁ GIAO",
+            desc: `⚖️ Bạn giao 1 lá cho ${respondent.generalName} thay niêm phong [Nghiêm Hình]. Chọn đúng lá sẽ giao; hết giờ hệ thống tự giao lá ít giá trị nhất.`,
+            doneDesc: `⚖️ ${target.generalName} giao 1 lá cho <b>${respondent.generalName}</b> thay niêm phong [Nghiêm Hình].` });
+          if (state.phase === "PLAY") maybeStartQueued6170Prompt(state);
         } else {
           const kind = choice.replace("SEAL_", "") || pending.kinds?.[0] || "BASIC";
           s91100(target).seal = { kind, ownerSeat: respondentSeat };
@@ -7347,44 +7751,89 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       return { success: true, state };
     }
     if (pending.skill === "DU_HANG_OPEN") {
-      state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state);
-      if (accepted) {
-        if ((respondent.equipments || []).length && choice !== "DISCARD2") {
-          const eq = [...respondent.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0];
-          discardCard(state, respondent.equipments.splice(respondent.equipments.findIndex((c)=>c.id===eq.id),1)[0]);
-        } else {
-          for (let i = 0; i < 2 && respondent.hand.length; i++) {
-            const worst = [...respondent.hand].sort((a,b)=>aiCardKeepValue(respondent,a,state)-aiCardKeepValue(respondent,b,state))[0];
-            discardCard(state, respondent.hand.splice(respondent.hand.findIndex((c)=>c.id===worst.id),1)[0]);
-          }
-        }
+      const finishOpen = () => {
         respondent.s91100.hangMarks = 0; respondent.s91100.hangOwnerSeat = 0; respondent.s91100.hangPenaltyDue = false;
         drawCards(state, respondentSeat, 1);
         recordAction(state, { type: "DU_HANG_OPENED", casterSeat: pending.casterSeat, targetSeat: respondentSeat, skillActivations: [{ name: "Dụ Hàng", seat: pending.casterSeat }],
           description: `🏳️ <b>${respondent.generalName}</b> mở cửa thành hàng, gỡ hết dấu Hàng và rút 1 lá.` });
-      } else {
+        state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state);
+        return continueTurnStart(state);
+      };
+      if (choice === "DECLINE" || accepted === false) {
+        state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state);
         recordAction(state, { type: "DU_HANG_HELD", casterSeat: pending.casterSeat, targetSeat: respondentSeat, skillActivations: [{ name: "Dụ Hàng", seat: pending.casterSeat }],
           description: `🏳️ <b>${respondent.generalName}</b> quyết giữ thành, vẫn mang dấu Hàng.` });
+        return continueTurnStart(state);
       }
-      return continueTurnStart(state);
+      if (pending.step === "HAND2") {
+        const firstId = pending.firstHandId;
+        const secondId = choice.startsWith("HAND:") ? choice.slice(5) : choice;
+        const ids = [firstId, secondId].filter(Boolean);
+        for (const id of ids) {
+          let idx = respondent.hand.findIndex((c) => c.id === id);
+          if (idx < 0) { const c = choiceCheapest(state, respondent, respondent.hand); idx = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
+          if (idx >= 0) discardCard(state, respondent.hand.splice(idx, 1)[0]);
+        }
+        return finishOpen();
+      }
+      if (choice.startsWith("EQUIP:")) {
+        const eqId = choice.slice(6);
+        let idx = (respondent.equipments || []).findIndex((c) => c.id === eqId);
+        if (idx < 0 && (respondent.equipments || []).length) idx = respondent.equipments.findIndex((c) => c.id === [...respondent.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0].id);
+        if (idx >= 0) { discardCard(state, respondent.equipments.splice(idx, 1)[0]); return finishOpen(); }
+      }
+      if (choice.startsWith("HAND:") && (respondent.hand || []).length >= 2) {
+        const firstId = choice.slice(5);
+        if (respondent.hand.some((c) => c.id === firstId)) {
+          return s91100Prompt(state, "DU_HANG_OPEN", respondentSeat, pending.casterSeat,
+            `🏳️ Đã chọn lá thứ nhất để mở thành. Chọn lá tay thứ hai sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất còn lại.`,
+            { skillName: "Dụ Hàng", casterSeat: pending.casterSeat, resumeTurnStart: true, step: "HAND2", firstHandId: firstId,
+              title: "🏳️ DỤ HÀNG: CHỌN LÁ THỨ HAI", confirmText: "🏳️ BỎ LÁ NÀY MỞ THÀNH", passText: "ĐỂ HỆ THỐNG TỰ BỎ",
+              options: (respondent.hand || []).filter((c) => c.id !== firstId).map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] (lá 2/2)` })) });
+        }
+      }
+      // AI / hết giờ / lựa chọn cũ: mở thành bằng cách ít thiệt nhất.
+      if ((respondent.equipments || []).length && choice !== "DISCARD2") {
+        const eq = [...respondent.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0];
+        discardCard(state, respondent.equipments.splice(respondent.equipments.findIndex((c)=>c.id===eq.id),1)[0]);
+      } else {
+        for (let i = 0; i < 2 && respondent.hand.length; i++) {
+          const worst = choiceCheapest(state, respondent, respondent.hand);
+          discardCard(state, respondent.hand.splice(respondent.hand.findIndex((c)=>c.id===worst.id),1)[0]);
+        }
+      }
+      return finishOpen();
     }
     if (pending.skill === "DA_VU" || pending.skill === "DA_VU_SCROLL") {
-      if (!accepted || !respondent.hand.length) {
+      const daVuChoice = String(payload?.choice || cardId || "");
+      if (pending.step !== "EQUIP" && (daVuChoice === "DECLINE" || accepted === false || !respondent.hand.length)) {
         if (pending.skill === "DA_VU") return s6170ResumeSlash(state, pending, pending.targetSeat, { skipDaVu: true });
         state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state); state.phase = "PLAY";
         return handlePlayCardWithSkills(state, pending.casterSeat, pending.playCardId, pending.playTargetSeat, pending.playPayload || {});
       }
-      const idx = respondent.hand.findIndex((c) => c.id === cardId);
-      const cost = idx >= 0 ? respondent.hand.splice(idx, 1)[0] : respondent.hand.splice(respondent.hand.length - 1, 1)[0];
-      discardCard(state, cost);
+      if (pending.step !== "EQUIP" && s6170IsHuman(respondent) && (respondent.equipments || []).length > 1) {
+        const wantedId = daVuChoice.startsWith("HAND:") ? daVuChoice.slice(5) : daVuChoice;
+        const costCard = respondent.hand.find((c) => c.id === wantedId) || choiceCheapest(state, respondent, respondent.hand);
+        return s91100Prompt(state, pending.skill, respondentSeat, pending.targetSeat,
+          `🌧️ Đã chọn lá tay [${costCard.name}] để lẩn mưa. Chọn trang bị sẽ bỏ thêm; hết giờ hệ thống tự bỏ trang bị ít giá trị nhất.`,
+          { ...pending, step: "EQUIP", daVuCostId: costCard.id,
+            title: "🌧️ DẠ VŨ: CHỌN TRANG BỊ BỎ", confirmText: "🌧️ BỎ TRANG BỊ NÀY", passText: "ĐỂ HỆ THỐNG TỰ BỎ",
+            options: (respondent.equipments || []).map((e) => ({ id: `EQUIP:${e.id}`, label: `🛡️ Bỏ trang bị [${e.name}]` })) });
+      }
+      const costId = pending.daVuCostId || (daVuChoice.startsWith("HAND:") ? daVuChoice.slice(5) : daVuChoice);
+      let idx = respondent.hand.findIndex((c) => c.id === costId);
+      if (idx < 0) { const c = choiceCheapest(state, respondent, respondent.hand); idx = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
+      if (idx >= 0) discardCard(state, respondent.hand.splice(idx, 1)[0]);
       if ((respondent.equipments || []).length) {
-        const eq = [...respondent.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0];
-        discardCard(state, respondent.equipments.splice(respondent.equipments.findIndex((c)=>c.id===eq.id),1)[0]);
+        const eqId = daVuChoice.startsWith("EQUIP:") ? daVuChoice.slice(6) : "";
+        let eqIdx = respondent.equipments.findIndex((c) => c.id === eqId);
+        if (eqIdx < 0) { const eq = [...respondent.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0]; eqIdx = respondent.equipments.findIndex((c)=>c.id===eq.id); }
+        if (eqIdx >= 0) discardCard(state, respondent.equipments.splice(eqIdx,1)[0]);
       }
       s6170MarkUsed(respondent, "DaVu"); s91100(respondent).daVuHidden = true;
       state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state); state.phase = "PLAY";
       recordAction(state, { type: "DA_VU_TRIGGERED", casterSeat: respondentSeat, targetSeat: pending.casterSeat, skillActivations: [{ name: "Dạ Vũ", seat: respondentSeat }],
-        description: `🌧️ <b>${respondent.generalName}</b> bỏ 1 lá${(respondent.equipments||[]).length ? "" : " và 1 trang bị"} kích hoạt [Dạ Vũ], lẩn vào mưa đêm vô hiệu lá nhắm mình, mất dấu tới đầu lượt sau.` });
+        description: `🌧️ <b>${respondent.generalName}</b> bỏ 1 lá và 1 trang bị (nếu có) kích hoạt [Dạ Vũ], lẩn vào mưa đêm vô hiệu lá nhắm mình, mất dấu tới đầu lượt sau.` });
       return { success: true, state };
     }
     if (pending.skill === "DO_GIA") {
@@ -7407,22 +7856,47 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       return { success: true, state };
     }
     if (pending.skill === "CAP_TAP") {
+      const capChoice = String(payload?.choice || cardId || "");
+      if (capChoice === "DECLINE" || accepted === false) {
+        state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state); state.phase = "PLAY";
+        return { success: true, state };
+      }
+      const capTargets = () => state.players.filter((x) => isLivingPlayer(x) && x.seat !== respondentSeat && x.seat !== pending.firstTargetSeat && !areTeammatesInState(state, respondentSeat, x.seat) && hasWeaponRange(state, respondentSeat, x.seat));
+      if (pending.step === "COST" && capChoice.startsWith("COST:")) {
+        const costId = capChoice.slice(5);
+        if (!respondent.hand.some((c) => c.id === costId && !isSlash(c))) return { error: "Lá bỏ Cấp Tập không còn hợp lệ" };
+        return s91100Prompt(state, "CAP_TAP", respondentSeat, pending.firstTargetSeat,
+          `🐎 Đã chọn lá bỏ. Chọn lá Trảm đánh thêm; hết giờ hệ thống tự chọn Trảm ít giá trị nhất.`,
+          { ...pending, step: "SLASH", capTapCostId: costId, title: "🐎 CẤP TẬP: CHỌN TRẢM", confirmText: "🐎 DÙNG TRẢM NÀY", passText: "ĐỂ HỆ THỐNG TỰ CHỌN",
+            options: (respondent.hand || []).filter((c) => isSlash(c)).map((c) => ({ id: `SLASH:${c.id}`, label: `⚔️ Đánh [${s6170CardLabel(c)}]` })) });
+      }
+      if (pending.step === "SLASH") {
+        const slashId = capChoice.startsWith("SLASH:") ? capChoice.slice(6) : (respondent.hand.find((c) => isSlash(c))?.id || "");
+        if (!respondent.hand.some((c) => c.id === slashId && isSlash(c))) return { error: "Lá Trảm Cấp Tập không còn hợp lệ" };
+        return s91100Prompt(state, "CAP_TAP", respondentSeat, pending.firstTargetSeat,
+          `🐎 Đã chọn lá bỏ và lá Trảm. Chọn mục tiêu địch trong tầm; hết giờ hệ thống tự chọn địch yếu nhất trong tầm.`,
+          { ...pending, step: "TARGET", capTapSlashId: slashId, title: "🐎 CẤP TẬP: CHỌN MỤC TIÊU", confirmText: "🐎 TRẢM MỤC TIÊU NÀY", passText: "ĐỂ HỆ THỐNG TỰ CHỌN",
+            options: capTargets().map((x) => ({ id: `SEAT:${x.seat}`, label: `🎯 Trảm ${x.generalName} (${x.hp}/${x.maxHp} Máu)` })) });
+      }
       state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state); state.phase = "PLAY";
-      if (!accepted) return { success: true, state };
-      const costIdx = respondent.hand.findIndex((c) => c.id === cardId && !isSlash(c));
-      const slashIdx = respondent.hand.findIndex((c) => isSlash(c) && c.id !== cardId);
-      if (costIdx < 0 || slashIdx < 0) return { success: true, state };
-      const targetSeat2 = Number(payload?.targetSeat || payload?.capTapTargetSeat) || (state.players
-        .filter((x) => isLivingPlayer(x) && x.seat !== respondentSeat && x.seat !== pending.firstTargetSeat && !areTeammatesInState(state, respondentSeat, x.seat) && hasWeaponRange(state, respondentSeat, x.seat))
-        .sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0]?.seat || 0);
+      const costId = pending.capTapCostId || cardId;
+      let costIdx = respondent.hand.findIndex((c) => c.id === costId && !isSlash(c));
+      if (costIdx < 0) { const c = choiceCheapest(state, respondent, (respondent.hand || []).filter((x) => !isSlash(x))); costIdx = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
+      const slashId = pending.capTapSlashId || "";
+      let slashCard = respondent.hand.find((c) => c.id === slashId && isSlash(c)) || choiceCheapest(state, respondent, (respondent.hand || []).filter((c) => isSlash(c) && c.id !== respondent.hand[costIdx]?.id));
+      if (costIdx < 0 || !slashCard) return { success: true, state };
+      const wantedSeat = capChoice.startsWith("SEAT:") ? Number(capChoice.slice(5)) : Number(payload?.targetSeat || payload?.capTapTargetSeat || targetSeat) || 0;
+      const targetSeat2 = capTargets().some((x) => x.seat === wantedSeat) ? wantedSeat
+        : (capTargets().sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0]?.seat || 0);
       const target2 = state.players.find((p) => p.seat === targetSeat2);
       if (!target2 || !isLivingPlayer(target2)) return { success: true, state };
       const cost = respondent.hand.splice(costIdx, 1)[0]; discardCard(state, cost);
-      const slash = respondent.hand.find((c) => isSlash(c));
+      slashCard = respondent.hand.find((c) => c.id === slashCard.id);
+      if (!slashCard) return { success: true, state };
       s6170MarkUsed(respondent, "CapTap");
       recordAction(state, { type: "CAP_TAP_TRIGGERED", casterSeat: respondentSeat, targetSeat: targetSeat2, skillActivations: [{ name: "Cấp Tập", seat: respondentSeat }],
         description: `🐎 <b>${respondent.generalName}</b> bỏ 1 lá kích hoạt [Cấp Tập], hành quân cấp tốc Trảm thêm ${target2.generalName} không tính giới hạn.` });
-      return handlePlayCardWithSkills(state, respondentSeat, slash.id, targetSeat2, { capTapSlash: true, anBinh: false });
+      return handlePlayCardWithSkills(state, respondentSeat, slashCard.id, targetSeat2, { capTapSlash: true, anBinh: false });
     }
   }
   if (pending.skill === "HONG_HOC") {
@@ -7475,12 +7949,33 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         }
         return s6170ResumeSlash(state, pending, pending.targetSeat, { skipDoiNan: true });
       }
-      const cost = discardFromHand(() => true);
-      if (!cost) return { error: "Đối Nan cần bỏ 1 lá" };
+      const doiChoice = String(payload?.choice || cardId || "");
+      if (doiChoice === "DECLINE") {
+        if (isScroll) {
+          state.pendingSkill6170 = null; state.skill6170Prompt = null; resetWaitingState(state);
+          return handlePlayCard(state, pending.casterSeat || state.turnSeat, pending.playCardId, pending.playTargetSeat, pending.playPayload);
+        }
+        return s6170ResumeSlash(state, pending, pending.targetSeat, { skipDoiNan: true });
+      }
+      const wantedCostId = doiChoice.startsWith("HAND:") ? doiChoice.slice(5) : doiChoice;
+      let costIdxDn = respondent.hand.findIndex((c) => c.id === wantedCostId);
+      if (costIdxDn < 0) { const c = choiceCheapest(state, respondent, respondent.hand); costIdxDn = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
+      if (costIdxDn < 0) return { error: "Đối Nan cần bỏ 1 lá" };
+      const cost = respondent.hand.splice(costIdxDn, 1)[0]; discardCard(state, cost);
       s6170MarkUsed(respondent, "DoiNan");
       const needColor = cardColor(cost.suit);
       const casterHand = casterP?.hand || [];
-      const matchIdx = casterHand.findIndex((c) => cardColor(c.suit) === needColor);
+      const matchesDn = casterHand.filter((c) => cardColor(c.suit) === needColor);
+      if (matchesDn.length > 1 && casterP && s6170IsHuman(casterP)) {
+        const resumePending = { ...pending, options: pending.slashOptions || pending.options };
+        return s6170Prompt(state, "DOI_NAN_PAY", casterP.seat, respondentSeat,
+          `🎭 [Đối Nan] ${respondent.generalName} đã bỏ lá màu ${needColor}. Bạn phải bỏ 1 lá cùng màu để đòn tiếp tục. Chọn đúng lá sẽ bỏ; hết giờ hệ thống tự bỏ lá cùng màu ít giá trị nhất.`,
+          { skillName: "Đối Nan", casterSeat: casterP.seat, doiNanOwnerSeat: respondentSeat, needColor, isScroll, resumePending,
+            title: "🎭 ĐỐI NAN: CHỌN LÁ CÙNG MÀU BỎ", confirmText: "🎭 BỎ LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ BỎ",
+            options: matchesDn.map((c) => ({ id: `HAND:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })) });
+      }
+      const matchCard = choiceCheapest(state, casterP, matchesDn);
+      const matchIdx = matchCard ? casterHand.findIndex((c) => c.id === matchCard.id) : -1;
       if (matchIdx >= 0) {
         const paid = casterHand.splice(matchIdx, 1)[0];
         discardCard(state, paid);
@@ -7533,12 +8028,24 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (!pending || pending.ownerSeat !== respondentSeat) return { error: "Kỹ năng không còn hiệu lực" };
     state.pendingSkill7180 = null; state.skill7180Prompt = null;
     if (pending.skill === "DO_BAN") {
-      if (!accepted) { resetWaitingState(state); return { success: true, state }; }
+      const doBanChoice = String(payload?.choice || cardId || "");
+      if (doBanChoice === "DECLINE" || accepted === false) { resetWaitingState(state); return { success: true, state }; }
+      if (pending.step === "SLASH" && doBanChoice.startsWith("SLASH:")) {
+        const slashId = doBanChoice.slice(6);
+        if (!respondent.hand.some((c) => c.id === slashId && isSlash(c))) return { error: "Lá Trảm Đồ Bàn không còn hợp lệ" };
+        return s7180Prompt(state, "DO_BAN", respondentSeat, pending.targetSeat,
+          `⚔️ Đã chọn Trảm đánh tiếp. Chọn lá sẽ bỏ để kích hoạt [Đồ Bàn]; hết giờ hệ thống tự bỏ lá ít giá trị nhất còn lại.`,
+          { skillName: "Đồ Bàn", step: "COST", doBanSlashId: slashId, title: "⚔️ ĐỒ BÀN: CHỌN LÁ BỎ", confirmText: "⚔️ BỎ LÁ NÀY ĐÁNH TIẾP", passText: "ĐỂ HỆ THỐNG TỰ BỎ",
+            options: (respondent.hand || []).filter((c) => c.id !== slashId).map((c) => ({ id: `COST:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}]` })) });
+      }
       const ids = parseSkillCardIds(cardId);
-      let slashIdx = respondent.hand.findIndex((c) => ids.includes(c.id) && isSlash(c));
-      if (slashIdx < 0) slashIdx = respondent.hand.findIndex((c) => isSlash(c));
-      let costIdx = respondent.hand.findIndex((c, i) => i !== slashIdx && ids.includes(c.id));
-      if (costIdx < 0) costIdx = respondent.hand.findIndex((c, i) => i !== slashIdx);
+      let slashIdx = respondent.hand.findIndex((c) => c.id === pending.doBanSlashId && isSlash(c));
+      if (slashIdx < 0) slashIdx = respondent.hand.findIndex((c) => ids.includes(c.id) && isSlash(c));
+      if (slashIdx < 0) { const c = choiceCheapest(state, respondent, (respondent.hand || []).filter((x) => isSlash(x))); slashIdx = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
+      const wantedCostId = doBanChoice.startsWith("COST:") ? doBanChoice.slice(5) : "";
+      let costIdx = respondent.hand.findIndex((c, i) => i !== slashIdx && c.id === wantedCostId);
+      if (costIdx < 0) costIdx = respondent.hand.findIndex((c, i) => i !== slashIdx && ids.includes(c.id));
+      if (costIdx < 0) { const c = choiceCheapest(state, respondent, (respondent.hand || []).filter((x, i) => i !== slashIdx)); costIdx = c ? respondent.hand.findIndex((x) => x.id === c.id) : -1; }
       if (slashIdx < 0 || costIdx < 0) { resetWaitingState(state); return { error: "Đồ Bàn cần bỏ 1 lá và đánh thêm 1 Trảm" }; }
       const slashCard = respondent.hand[slashIdx];
       const cost = respondent.hand[costIdx];
@@ -9947,8 +10454,9 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         owner.s6170.truyenDaoBook = null;
         discardCard(state, book);
         if (!isDodge(book) && (respondent.hand || []).length > 0) {
-          const worst = [...respondent.hand].sort((a, b) => aiCardKeepValue(respondent, a, state) - aiCardKeepValue(respondent, b, state))[0];
-          discardCard(state, respondent.hand.splice(respondent.hand.findIndex((c) => c.id === worst.id), 1)[0]);
+          enqueueChoice(state, { kind: "DISCARD_HAND", ownerSeat: respondentSeat, casterSeat: owner.seat, remaining: 1,
+            skillName: "Truyền Đạo", actionType: "TRUYEN_DAO_DISCARD", title: "📖 TRUYỀN ĐẠO: CHỌN LÁ BỎ",
+            desc: `📖 Sách [Truyền Đạo] không phải Đỡ: bạn phải bỏ 1 lá trên tay. Chọn lá sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất.` });
         }
         const casterTd = state.players.find((x) => x.seat === (state.activeCard ? state.activeCard.casterSeat : 0));
         recordAction(state, { type: "TRUYEN_DAO_DODGE", casterSeat: owner.seat, targetSeat: respondentSeat,
@@ -13459,7 +13967,8 @@ function handleAIReactionWithSkills(state, aiSeat) {
       || ((skill === "DOI_NAN" || skill === "DOI_NAN_SCROLL") && ai.hp <= 2)
       || (skill === "DO_GIA" && ai.hp >= 2)
       || ((skill === "DA_VU" || skill === "DA_VU_SCROLL") && ai.hp <= 2)
-      || ["CAP_TAP","NGHIEM_HINH_CHOICE","AI_LAO_CHOICE","DU_HANG_OPEN","MAT_VU_PLACE"].includes(skill);
+      || ["CAP_TAP","NGHIEM_HINH_CHOICE","AI_LAO_CHOICE","DU_HANG_OPEN","MAT_VU_PLACE",
+          "SAT_THAT_MARK","KHAC_BIA_COLLECT","KHAC_BIA_USE","CHIEU_DU_PENALTY","CHOICE_QUEUE","DOI_NAN_PAY"].includes(skill);
     return handleRespondAction(state, aiSeat, Boolean(accept), null);
   }
   return { error: "Không có phản ứng nào đang chờ AI này" };
@@ -13486,7 +13995,8 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
       || (skill === "DOI_NAN" && waitingPlayer.hp <= 2)
       || (skill === "DO_GIA" && waitingPlayer.hp >= 2)
       || ((skill === "DA_VU" || skill === "DA_VU_SCROLL") && waitingPlayer.hp <= 2)
-      || ["CAP_TAP","NGHIEM_HINH_CHOICE","AI_LAO_CHOICE","DU_HANG_OPEN","MAT_VU_PLACE"].includes(skill);
+      || ["CAP_TAP","NGHIEM_HINH_CHOICE","AI_LAO_CHOICE","DU_HANG_OPEN","MAT_VU_PLACE",
+          "SAT_THAT_MARK","KHAC_BIA_COLLECT","KHAC_BIA_USE","CHIEU_DU_PENALTY","CHOICE_QUEUE","DOI_NAN_PAY"].includes(skill);
     return handleRespondAction(state, waitingSeat, Boolean(accept), null);
   } else if (state.phase === "AWAIT_SLASH_DEFENSE") {
     return handleRespondAction(state, waitingSeat, false, null);
@@ -13638,6 +14148,12 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
       state.timerStartAt = Date.now();
       changed = true;
   }
+  if (state.phase === "PLAY" && ((state.choiceQueue || []).length || (state.khacBiaOfferQueue || []).length || (state.chieuDuPenaltyQueue || []).length)) {
+    if (maybeStartQueued6170Prompt(state)) {
+      state.timerStartAt = Date.now();
+      return { changed: true, important: true };
+    }
+  }
   const elapsedMs = Date.now() - state.timerStartAt;
   const elapsed = Math.floor(elapsedMs / 1000);
   const newTimer = Math.max(0, 40 - elapsed);
@@ -13703,6 +14219,9 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     }
   }
   else if (state.phase === "PLAY" && state.turnSeat > 0) {
+    if (maybeStartQueued6170Prompt(state)) {
+      return { changed: true, important: true };
+    }
     if (state.turnTimer !== newTimer) {
        state.turnTimer = newTimer;
        changed = true;
@@ -14036,7 +14555,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
           availableScrolls: getAvailableThangMocScrolls(state, state.waitingTargetSeat)
         }
       : null,
-    skill8190Prompt: state.phase === "AWAIT_SKILL_8190" ? (state.skill8190Prompt || null) : null,
+    skill8190Prompt: state.phase === "AWAIT_SKILL_8190" ? (viewerSeat === state.waitingTargetSeat ? state.skill8190Prompt : { ...(state.skill8190Prompt || {}), options: [] }) : null,
     pendingVanSach: (state.phase === "AWAIT_VAN_SACH")
       ? {
           seat: state.waitingTargetSeat,
@@ -14049,7 +14568,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         }
       : null,
     skill6170Prompt: state.phase === "AWAIT_SKILL_6170" ? (viewerSeat === state.waitingTargetSeat ? state.skill6170Prompt : { ...(state.skill6170Prompt || {}), options: [] }) : null,
-    skill7180Prompt: state.phase === "AWAIT_SKILL_7180" ? state.skill7180Prompt : null,
+    skill7180Prompt: state.phase === "AWAIT_SKILL_7180" ? (viewerSeat === state.waitingTargetSeat ? state.skill7180Prompt : { ...(state.skill7180Prompt || {}), options: [] }) : null,
     matchStatsBySeat: buildPublicMatchStats(state),
     lastAction: sanitizeActionForClient(state.lastAction, viewerSeat),
     // Keep the recent log bounded so a long match cannot exceed the client's
@@ -14102,11 +14621,13 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         : [],
       s7180Public: {
         mamVangCount: p.s7180?.mamVang?.length || 0,
+        mamVangCards: viewerSeat === p.seat ? (p.s7180?.mamVang || []).map(cardSummary) : [],
         trangSachCount: p.s7180?.trangSach?.length || 0,
         trangSachCards: viewerSeat === p.seat ? (p.s7180?.trangSach || []).map(cardSummary) : [],
         nhip: p.s7180?.nhip || 0,
         lapQuanOwnerSeat: p.s7180?.lapQuanMark?.ownerSeat || 0,
         matHieuOwnerSeat: p.s7180?.matHieu?.ownerSeat || 0,
+        matHieuTargetSeat: p.s7180?.matHieu?.targetSeat || 0,
         datMoiOwnerSeat: p.s7180?.datMoi?.ownerSeat || 0,
         truyenNgheMode: p.s7180?.truyenNghe?.mode || "",
         tayDoTargetSeat: p.s7180?.tayDo?.targetSeat || 0,
@@ -14288,8 +14809,16 @@ function s8190DiscardFromHand(state, player, count, cardIds = null) {
   return discarded;
 }
 function s8190Prompt(state, skill, ownerSeat, targetSeat, description, pending = {}) {
+  const old8190 = state.pendingSkill8190;
+  if (old8190?.card?.id && old8190.kind !== pending.kind
+      && !(state._discard || []).some((c) => c.id === old8190.card.id)
+      && !(state.players || []).some((pl) => (pl.hand || []).some((c) => c.id === old8190.card.id))) {
+    state._discard = Array.isArray(state._discard) ? state._discard : [];
+    state._discard.push(old8190.card);
+    state.discardCount = state._discard.length;
+  }
   state.pendingSkill8190 = { skill, ownerSeat: Number(ownerSeat), targetSeat: Number(targetSeat) || 0, ...pending };
-  state.skill8190Prompt = { skill, ownerSeat: Number(ownerSeat), targetSeat: Number(targetSeat) || 0, description };
+  state.skill8190Prompt = { skill, ownerSeat: Number(ownerSeat), targetSeat: Number(targetSeat) || 0, description, options: pending.options || [], title: pending.title || "", confirmText: pending.confirmText || "", passText: pending.passText || "" };
   state.phase = "AWAIT_SKILL_8190";
   state.waitingTargetSeat = Number(ownerSeat);
   state.waitingReactionType = skill;
@@ -14334,8 +14863,10 @@ function s8190StartQueuedPrompt(state, item) {
     const equip = (victim.equipments || []).find((e) => e.id === mark.equipId);
     if (!equip) { s8190(victim).fireMark = null; return null; }
     return s8190Prompt(state, "DA_TAP", victim.seat, item.ownerSeat,
-      `🔥 Dấu [Lửa] của ${owner?.generalName || "Đặng Dung"} trên ${formatCardText(equip)} sắp cháy: ${victim.generalName} bỏ 2 lá tay để dập lửa giữ trang bị, hoặc để trang bị bị đốt bỏ.`,
-      { kind: "DA_TAP_BURN", resume: "TURN_START" });
+      `🔥 Dấu [Lửa] của ${owner?.generalName || "Đặng Dung"} trên ${formatCardText(equip)} sắp cháy: ${victim.generalName} bỏ 2 lá tay để dập lửa giữ trang bị, hoặc để trang bị bị đốt bỏ. Chọn từng lá sẽ bỏ; hết giờ trang bị sẽ cháy.`,
+      { kind: "DA_TAP_BURN", resume: "TURN_START", title: "🔥 DẠ TẬP: DẬP LỬA HAY ĐỂ CHÁY?", confirmText: "🔥 BỎ LÁ NÀY DẬP LỬA", passText: "ĐỂ TRANG BỊ CHÁY",
+        options: [...((victim.hand || []).length >= 2 ? (victim.hand || []).map((c) => ({ id: `DOUSE:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] dập lửa (lá 1/2)` })) : []),
+          { id: "DECLINE", label: `Để ${equip.name} bị đốt bỏ` }] });
   }
   if (item.kind === "TAM_CONG_TURN") {
     const marked = s8190Player(state, item.markedSeat);
@@ -14346,12 +14877,16 @@ function s8190StartQueuedPrompt(state, item) {
     const owner = s8190Player(state, ownerSeat);
     if (marks.length >= 3) {
       return s8190Prompt(state, "TAM_CONG", marked.seat, ownerSeat,
-        `📜 ${marked.generalName} đủ 3 dấu [Dụ Hàng] của ${owner?.generalName || "Nguyễn Trãi"}: phải giao 1 trang bị hoặc 2 lá tay cho ${owner?.generalName || "Nguyễn Trãi"}, rồi gỡ hết dấu.`,
-        { kind: "TAM_CONG_GIVE", resume: "TURN_START" });
+        `📜 ${marked.generalName} đủ 3 dấu [Dụ Hàng] của ${owner?.generalName || "Nguyễn Trãi"}: phải giao 1 trang bị hoặc 2 lá tay cho ${owner?.generalName || "Nguyễn Trãi"}, rồi gỡ hết dấu. Chọn đúng trang bị/lá sẽ giao; hết giờ hệ thống tự giao cách ít thiệt nhất.`,
+        { kind: "TAM_CONG_GIVE", resume: "TURN_START", title: "📜 TÂM CÔNG: CHỌN GIÁ GIAO", confirmText: "📜 GIAO LỰA CHỌN NÀY", passText: "ĐỂ HỆ THỐNG TỰ GIAO",
+          options: [...(marked.equipments || []).map((e) => ({ id: `EQUIP:${e.id}`, label: `🛡️ Giao trang bị [${e.name}]` })),
+            ...((marked.hand || []).length >= 2 ? (marked.hand || []).map((c) => ({ id: `GIVE:${c.id}`, label: `🖐️ Giao [${s6170CardLabel(c)}] (lá 1/2)` })) : [])] });
     }
     return s8190Prompt(state, "TAM_CONG", marked.seat, ownerSeat,
-      `📜 Đầu lượt, ${marked.generalName} có ${marks.length} dấu [Dụ Hàng]: với mỗi dấu chọn bỏ 1 lá tay để gỡ dấu, hoặc giữ dấu.`,
-      { kind: "TAM_CONG_TURN", resume: "TURN_START" });
+      `📜 Đầu lượt, ${marked.generalName} có ${marks.length} dấu [Dụ Hàng]: với mỗi dấu chọn bỏ 1 lá tay để gỡ dấu, hoặc giữ dấu. Chọn từng lá sẽ bỏ; hết giờ sẽ giữ dấu.`,
+      { kind: "TAM_CONG_TURN", resume: "TURN_START", title: "📜 TÂM CÔNG: GỠ DẤU HAY GIỮ?", confirmText: "📜 BỎ LÁ NÀY GỠ 1 DẤU", passText: "GIỮ DẤU",
+        options: [...(marked.hand || []).map((c) => ({ id: `DISCARD:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] gỡ 1 dấu` })),
+          { id: "KEEP", label: `Giữ ${marks.length} dấu Dụ Hàng` }] });
   }
   return null;
 }
@@ -14539,8 +15074,11 @@ function s8190MaybeDamagePrompt(state, target, finalDamage, sourceDescription, d
     if (lai) {
       const aoBaoReady = heroHasSkill(lai, "AO_BAO") && !s8190(lai).aoBaoUsed;
       s8190Prompt(state, "LIEU_THAN", lai.seat, target.seat,
-        `🧥 ${target.generalName} sắp chết vì ${finalDamage} sát thương: ${lai.generalName} có thể [Liều Thân] tự giảm 1 Máu gánh toàn bộ sát thương thay đồng minh${aoBaoReady ? ", hoặc [Áo Bào] (1 lần/trận, chọn cardId=AO_BAO) chuyển toàn bộ sát thương sang mình, đồng minh hồi 1 máu và rút 1 lá" : ""}.`,
-        { kind: "LIEU_THAN", damage, aoBaoReady });
+        `🧥 ${target.generalName} sắp chết vì ${finalDamage} sát thương: ${lai.generalName} có thể [Liều Thân] tự giảm 1 Máu gánh toàn bộ sát thương thay đồng minh${aoBaoReady ? ", hoặc [Áo Bào] (1 lần/trận) chuyển toàn bộ sát thương sang mình, đồng minh hồi 1 máu và rút 1 lá" : ""}. Hết giờ sẽ không gánh thay.`,
+        { kind: "LIEU_THAN", damage, aoBaoReady, title: "🧥 LIỀU THÂN / ÁO BÀO: GÁNH THAY?", confirmText: "🧥 GÁNH THAY ĐỒNG MINH", passText: "KHÔNG GÁNH THAY",
+          options: [...(aoBaoReady ? [{ id: "AO_BAO", label: "🧥 Áo Bào: chuyển sát thương, đồng minh hồi 1 + rút 1" }] : []),
+            { id: "LIEU_THAN", label: "🧥 Liều Thân: tự giảm 1 Máu gánh toàn bộ" },
+            { id: "DECLINE", label: "Không gánh thay" }] });
       return { finalDamage: 0, enteredNearDeath: false, pendingSkill8190: true };
     }
   }
@@ -14577,9 +15115,73 @@ function s8190Respond(state, respondentSeat, accepted, cardId, targetCardId, car
     return { error: "Prompt kỹ năng 81-90 không còn hiệu lực" };
   }
   const respondent = s8190Player(state, respondentSeat);
-  const chosenIds = Array.isArray(cardIds) && cardIds.length ? cardIds
+  let chosenIds = Array.isArray(cardIds) && cardIds.length ? cardIds
     : (Array.isArray(payload?.cardIds) && payload.cardIds.length ? payload.cardIds
       : (cardId ? String(cardId).split("|").map((id) => id.trim()).filter(Boolean) : []));
+  const choice8190 = String(payload?.choice || cardId || "");
+  // Lựa chọn nhiều bước của người thật (options): chọn từng lá/trang bị.
+  if (pending.kind === "DA_TAP_BURN" && choice8190.startsWith("DOUSE:") && !pending.firstDouseId) {
+    const firstId = choice8190.slice(6);
+    if ((respondent.hand || []).some((c) => c.id === firstId) && (respondent.hand || []).length >= 2) {
+      return s8190Prompt(state, "DA_TAP", respondentSeat, pending.targetSeat,
+        `🔥 Đã chọn lá thứ nhất dập lửa. Chọn lá tay thứ hai sẽ bỏ; hết giờ hệ thống tự bỏ lá ít giá trị nhất còn lại.`,
+        { ...pending, firstDouseId: firstId, title: "🔥 DẠ TẬP: CHỌN LÁ DẬP LỬA THỨ HAI", confirmText: "🔥 BỎ LÁ NÀY DẬP LỬA", passText: "ĐỂ HỆ THỐNG TỰ BỎ",
+          options: (respondent.hand || []).filter((c) => c.id !== firstId).map((c) => ({ id: `DOUSE:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] dập lửa (lá 2/2)` })) });
+    }
+  }
+  if (pending.kind === "DA_TAP_BURN" && pending.firstDouseId) {
+    const secondId = choice8190.startsWith("DOUSE:") ? choice8190.slice(6) : "";
+    chosenIds = [pending.firstDouseId, secondId].filter(Boolean);
+    accepted = true;
+  }
+  if (pending.kind === "DA_TAP_BURN" && choice8190 === "DECLINE") accepted = false;
+  if (pending.kind === "TAM_CONG_TURN" && choice8190.startsWith("DISCARD:")) {
+    const discardId = choice8190.slice(8);
+    const idx = (respondent.hand || []).findIndex((c) => c.id === discardId);
+    if (idx >= 0 && s8190(respondent).duHangMarks.length > 0) {
+      discardCard(state, respondent.hand.splice(idx, 1)[0]);
+      s8190(respondent).duHangMarks = s8190(respondent).duHangMarks.slice(1);
+      recordAction(state, { type: "TAM_CONG_DISCARD", casterSeat: pending.targetSeat, targetSeat: respondentSeat,
+        skillActivations: [{ name: "Tâm Công", seat: pending.targetSeat }],
+        description: `📜 ${respondent.generalName} bỏ 1 lá tay gỡ 1 dấu [Dụ Hàng] (còn ${s8190(respondent).duHangMarks.length}).` });
+      if (s8190(respondent).duHangMarks.length > 0 && (respondent.hand || []).length > 0) {
+        return s8190Prompt(state, "TAM_CONG", respondentSeat, pending.targetSeat,
+          `📜 Còn ${s8190(respondent).duHangMarks.length} dấu [Dụ Hàng]: bỏ thêm 1 lá tay để gỡ tiếp, hoặc giữ dấu còn lại. Hết giờ sẽ giữ dấu.`,
+          { ...pending, title: "📜 TÂM CÔNG: GỠ TIẾP HAY GIỮ?", confirmText: "📜 BỎ LÁ NÀY GỠ 1 DẤU", passText: "GIỮ DẤU CÒN LẠI",
+            options: [...(respondent.hand || []).map((c) => ({ id: `DISCARD:${c.id}`, label: `🖐️ Bỏ [${s6170CardLabel(c)}] gỡ 1 dấu` })),
+              { id: "KEEP", label: `Giữ ${s8190(respondent).duHangMarks.length} dấu còn lại` }] });
+      }
+      s8190ClearPrompt(state); state.phase = "PLAY"; state.waitingTargetSeat = 0; state.waitingReactionType = "NONE"; state.waitingTimer = 0;
+      return s8190AfterPrompt(state, pending.resume);
+    }
+  }
+  if (pending.kind === "TAM_CONG_TURN" && (choice8190 === "KEEP" || choice8190 === "DECLINE")) accepted = false;
+  if (pending.kind === "TAM_CONG_GIVE" && choice8190.startsWith("GIVE:") && !pending.firstGiveId) {
+    const firstId = choice8190.slice(5);
+    if ((respondent.hand || []).some((c) => c.id === firstId) && (respondent.hand || []).length >= 2) {
+      return s8190Prompt(state, "TAM_CONG", respondentSeat, pending.targetSeat,
+        `📜 Đã chọn lá thứ nhất sẽ giao. Chọn lá tay thứ hai; hết giờ hệ thống tự giao lá ít giá trị nhất còn lại.`,
+        { ...pending, firstGiveId: firstId, title: "📜 TÂM CÔNG: CHỌN LÁ GIAO THỨ HAI", confirmText: "📜 GIAO LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ GIAO",
+          options: (respondent.hand || []).filter((c) => c.id !== firstId).map((c) => ({ id: `GIVE:${c.id}`, label: `🖐️ Giao [${s6170CardLabel(c)}] (lá 2/2)` })) });
+    }
+  }
+  if (pending.kind === "TAM_CONG_GIVE" && pending.firstGiveId) {
+    const secondId = choice8190.startsWith("GIVE:") ? choice8190.slice(5) : "";
+    chosenIds = [pending.firstGiveId, secondId].filter(Boolean); accepted = true;
+  }
+  if (pending.kind === "TAM_CONG_GIVE" && choice8190.startsWith("EQUIP:")) {
+    targetCardId = choice8190.slice(6); chosenIds = [targetCardId]; accepted = true;
+  }
+  if (pending.kind === "CAU_PHONG" && choice8190.startsWith("ACCEPT_RETURN:")) {
+    accepted = true; chosenIds = [choice8190.slice("ACCEPT_RETURN:".length)];
+  }
+  if (pending.kind === "CAU_PHONG" && choice8190.startsWith("REFUSE_DISCARD:")) {
+    accepted = false; chosenIds = [choice8190.slice("REFUSE_DISCARD:".length)];
+  }
+  if (pending.kind === "CAU_PHONG" && choice8190 === "ACCEPT") accepted = true;
+  if (pending.kind === "CAU_PHONG" && choice8190 === "REFUSE") accepted = false;
+  if (pending.kind === "LIEU_THAN" && choice8190 === "DECLINE") accepted = false;
+  if (pending.kind === "LIEU_THAN" && (choice8190 === "AO_BAO" || choice8190 === "LIEU_THAN")) accepted = true;
   s8190ClearPrompt(state);
   state.phase = "PLAY";
   state.waitingTargetSeat = 0;
@@ -14615,7 +15217,7 @@ function s8190Respond(state, respondentSeat, accepted, cardId, targetCardId, car
     const owner = s8190Player(state, pending.targetSeat);
     const marks = s8190(marked).duHangMarks;
     if (pending.kind === "TAM_CONG_GIVE") {
-      const equipId = targetCardId || payload?.equipId || (chosenIds.length === 1 ? chosenIds[0] : null);
+      const equipId = targetCardId || payload?.equipId || (String(payload?.choice || "").startsWith("EQUIP:") ? String(payload.choice).slice(6) : (chosenIds.length === 1 && (marked.equipments || []).some((e) => e.id === chosenIds[0]) ? chosenIds[0] : null));
       const equipIdx = equipId ? (marked.equipments || []).findIndex((e) => e.id === equipId) : -1;
       let givenDesc = "";
       if (equipIdx >= 0 && owner) {
@@ -14769,7 +15371,7 @@ function s8190Respond(state, respondentSeat, accepted, cardId, targetCardId, car
   if (pending.kind === "LIEU_THAN") {
     const damage = pending.damage;
     const ally = s8190Player(state, damage.targetSeat);
-    const wantAoBao = accepted && (cardId === "AO_BAO" || payload?.skill === "AO_BAO" || payload?.aoBao === true);
+    const wantAoBao = accepted && (cardId === "AO_BAO" || payload?.choice === "AO_BAO" || payload?.skill === "AO_BAO" || payload?.aoBao === true);
     if (wantAoBao && pending.aoBaoReady && !s8190(respondent).aoBaoUsed) {
       s8190(respondent).aoBaoUsed = true;
       recordAction(state, {
@@ -14960,8 +15562,12 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     s8190MarkUsed(player, "CauPhong8190");
     const card = player.hand.splice(idx, 1)[0];
     return s8190Prompt(state, "CAU_PHONG", target.seat, seat,
-      `✉️ ${player.generalName} đưa 1 lá úp làm [Quốc Thư] cho ${target.generalName}: nhận thư (lật lá) hay từ chối (bỏ 1 lá tay, Quốc Thư trả về)?`,
-      { kind: "CAU_PHONG", casterSeat: seat, card });
+      `✉️ ${player.generalName} đưa 1 lá úp làm [Quốc Thư] cho ${target.generalName}: nhận thư (lật lá; nếu là bài cơ bản phải trả 1 lá tay bạn chọn) hay từ chối (bỏ 1 lá tay bạn chọn, Quốc Thư trả về)? Hết giờ hệ thống tự quyết ít thiệt nhất.`,
+      { kind: "CAU_PHONG", casterSeat: seat, card, title: "✉️ CẦU PHONG: NHẬN QUỐC THƯ?", confirmText: "✉️ XÁC NHẬN LỰA CHỌN NÀY", passText: "ĐỂ HỆ THỐNG TỰ QUYẾT",
+        options: (target.hand || []).length ? [
+          ...(target.hand || []).map((c) => ({ id: `ACCEPT_RETURN:${c.id}`, label: `✉️ Nhận thư; nếu cơ bản trả [${s6170CardLabel(c)}]` })),
+          ...(target.hand || []).map((c) => ({ id: `REFUSE_DISCARD:${c.id}`, label: `🚫 Từ chối, bỏ [${s6170CardLabel(c)}]` })),
+        ] : [{ id: "ACCEPT", label: "✉️ Nhận Quốc Thư" }, { id: "REFUSE", label: "🚫 Từ chối Quốc Thư" }] });
   }
 
   if (skill === "BINH_NGO" || skill === "TAM_CONG") {
@@ -15189,20 +15795,24 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     "mộng lục": "MONG_LUC", "mong luc": "MONG_LUC", "mong_luc": "MONG_LUC",
     "cải chế": "CAI_CHE", "cai che": "CAI_CHE", "cai_che": "CAI_CHE",
     "thần cơ": "THAN_CO", "than co": "THAN_CO", "than_co": "THAN_CO",
-    "tiền giấy": "TIEN_GIAY", "tien giay": "TIEN_GIAY", "tien_giay": "TIEN_GIAY"
+    "tiền giấy": "TIEN_GIAY", "tien giay": "TIEN_GIAY", "tien_giay": "TIEN_GIAY",
+    "trống trận": "TRONG_TRAN", "trong tran": "TRONG_TRAN", "trong_tran": "TRONG_TRAN",
+    "anh linh": "ANH_LINH", "anh_linh": "ANH_LINH"
   };
   const skill7180 = SK7180[norm];
   if (skill7180) {
-    if (!heroHasSkill(player, skill7180)) return { error: "Tướng không có kỹ năng này" };
+    const matHieuMarked = skill7180 === "MAT_HIEU" && state.players.some((x) => x.s7180?.matHieu?.targetSeat === seat);
+    if (!heroHasSkill(player, skill7180) && !matHieuMarked) return { error: "Tướng không có kỹ năng này" };
     // Mật Hiệu: mục tiêu bỏ trang bị gỡ (ngoài lượt)
     if (skill7180 === "MAT_HIEU" && player.s7180?.matHieu === undefined) {}
     const target7180 = state.players.find((x) => x.seat === Number(targetSeat));
     if (skill7180 === "MAT_HIEU" && state.players.some((x) => x.s7180?.matHieu?.targetSeat === seat)
-        && !(state.phase === "PLAY" && state.turnSeat === seat)) {
+        && state.phase === "PLAY") {
       const owner = state.players.find((x) => x.s7180?.matHieu?.targetSeat === seat);
-      const eqIdx = (player.equipments || []).findIndex((e) => e.id === cardId);
-      const idx = eqIdx >= 0 ? eqIdx : 0;
       if (!(player.equipments || []).length) return { error: "Cần bỏ 1 trang bị để gỡ Mật Hiệu" };
+      const eqIdx = (player.equipments || []).findIndex((e) => e.id === cardId);
+      if (cardId && eqIdx < 0) return { error: "Trang bị đã chọn để gỡ Mật Hiệu không còn hợp lệ" };
+      const idx = eqIdx >= 0 ? eqIdx : (player.equipments || []).findIndex((e) => e.id === [...player.equipments].sort((a,b)=>aiEquipmentValue(a)-aiEquipmentValue(b))[0].id);
       discardCard(state, player.equipments.splice(idx, 1)[0]);
       discardCard(state, owner.s7180.matHieu.card);
       owner.s7180.matHieu = null;
@@ -15241,6 +15851,16 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
         skillActivations: [{ name: "Mật Hiệu", seat }],
         description: `🎆 <b>${player.generalName}</b> đặt [Mật Hiệu] úp dưới <b>${target7180.generalName}</b>, chờ đầu lượt sau phát hiệu.` });
     } else if (skill7180 === "GIAU_VANG") {
+      if (extraData?.reorder || extraData?.mamCardId) {
+        const mamId = extraData?.mamCardId || cardId;
+        const mamIdx = s7180p.mamVang.findIndex((c) => c.id === mamId);
+        if (mamIdx < 0) return { error: "Mâm Vàng đã chọn không còn hợp lệ" };
+        const [mam] = s7180p.mamVang.splice(mamIdx, 1); s7180p.mamVang.unshift(mam);
+        recordAction(state, { type: "GIAU_VANG_REORDER", casterSeat: seat,
+          skillActivations: [{ name: "Giấu Vàng", seat }],
+          description: `🪙 <b>${player.generalName}</b> đổi thứ tự Mâm Vàng [Giấu Vàng], mâm đã chọn sẽ lật trước khi nhận sát thương.` });
+        refreshLastDelta(state); return { success: true, state };
+      }
       const ids = parseSkillCardIds(cardId);
       let placed = 0;
       for (const id of ids) {
@@ -15325,6 +15945,15 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
         skillActivations: [{ name: "Thần Cơ", seat }],
         description: `🔥 <b>${player.generalName}</b> dùng lá Đen như Trảm Hỏa [Thần Cơ] nhắm <b>${target7180.generalName}</b>.` });
       return startSlashResolution(state, fire, seat, target7180.seat, {});
+    } else if (skill7180 === "TRONG_TRAN") {
+      if (s7180p.nhip < 3) return { error: "Trống Trận cần đủ 3 Nhịp để gõ" };
+      if (!target7180 || target7180.seat === seat || !isLivingPlayer(target7180) || !areTeammatesInState(state, seat, target7180.seat)) return { error: "Trống Trận cần chọn 1 đồng minh" };
+      s7180p.nhip = 0; drawCards(state, target7180.seat, 1);
+      recordAction(state, { type: "TRONG_TRAN_BEAT", casterSeat: seat, targetSeat: target7180.seat,
+        skillActivations: [{ name: "Trống Trận", seat }],
+        description: `🥁 <b>${player.generalName}</b> gõ đủ 3 Nhịp [Trống Trận], <b>${target7180.generalName}</b> rút 1 lá.` });
+    } else if (skill7180 === "ANH_LINH") {
+      return { error: "Anh Linh tự hỏi đồng minh đầu lượt lấy Di Chiếu" };
     } else if (skill7180 === "TIEN_GIAY") {
       return { error: "Tiền Giấy tự kích hoạt ở giai đoạn bỏ bài: lá phải bỏ được trao cho người khác" };
     }
@@ -15333,11 +15962,18 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   }
 
 
-  const SK91100 = { "nghiêm hình":"NGHIEM_HINH","nghiem hinh":"NGHIEM_HINH","nghiem_hinh":"NGHIEM_HINH","dụ hàng":"DU_HANG","du hang":"DU_HANG","du_hang":"DU_HANG","ai lao":"AI_LAO","ai_lao":"AI_LAO","nghệ an":"NGHE_AN","nghe an":"NGHE_AN","nghe_an":"NGHE_AN","thuận hóa":"THUAN_HOA","thuan hoa":"THUAN_HOA","thuan_hoa":"THUAN_HOA","tiếp lương":"TIEP_LUONG","tiep luong":"TIEP_LUONG","tiep_luong":"TIEP_LUONG" };
+  const SK91100 = { "nghiêm hình":"NGHIEM_HINH","nghiem hinh":"NGHIEM_HINH","nghiem_hinh":"NGHIEM_HINH","dụ hàng":"DU_HANG","du hang":"DU_HANG","du_hang":"DU_HANG","ai lao":"AI_LAO","ai_lao":"AI_LAO","nghệ an":"NGHE_AN","nghe an":"NGHE_AN","nghe_an":"NGHE_AN","thuận hóa":"THUAN_HOA","thuan hoa":"THUAN_HOA","thuan_hoa":"THUAN_HOA","tiếp lương":"TIEP_LUONG","tiep luong":"TIEP_LUONG","tiep_luong":"TIEP_LUONG","án binh":"AN_BINH","an binh":"AN_BINH","an_binh":"AN_BINH" };
   const skill91100 = SK91100[norm];
   if (skill91100) { if (!heroHasSkill(player, skill91100)) return { error: "Tướng không có kỹ năng này" }; if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Kỹ năng chỉ dùng trong Giai đoạn Ra bài của bạn" };
   const ok91100 = (description, targetSeat2=0) => { recordAction(state, { type: "SKILL_91100", casterSeat: seat, targetSeat: targetSeat2, description }); refreshLastDelta(state); return { success: true, state }; };
 
+  if (skill91100 === "AN_BINH") {
+    player.anBinhEnabled = extraData?.enabled !== false;
+    recordAction(state, { type: "AN_BINH_TOGGLE", casterSeat: seat,
+      skillActivations: [{ name: "Án Binh", seat }],
+      description: `🛡️ <b>${player.generalName}</b> ${player.anBinhEnabled ? "bật" : "tắt"} tiêu dấu [Án Binh]: ${player.anBinhEnabled ? "Trảm kế tiếp đủ dấu sẽ tiêu 2 dấu Thế không thể Đỡ" : "giữ dấu Thế, Trảm thường không tiêu dấu"}.` });
+    refreshLastDelta(state); return { success: true, state };
+  }
   const table91100 = {
     NGHIEM_HINH: () => {
       if (!heroHasSkill(player, "NGHIEM_HINH") || s6170Used(player, "NghiemHinh")) return { error: "Nghiêm Hình chỉ dùng 1 lần mỗi lượt" };
@@ -15354,7 +15990,8 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       state.phase = "AWAIT_SKILL_6170";
       state.pendingSkill6170 = { skill: "NGHIEM_HINH_CHOICE", ownerSeat: seat, targetSeat: target.seat, skillName: "Nghiêm Hình", kinds };
       state.skill6170Prompt = { skill: "NGHIEM_HINH_CHOICE", ownerSeat: seat, targetSeat: target.seat,
-        description: `⚖️ Tay của ${target.generalName}: ${(target.hand||[]).map((c)=>formatCardText(c)).join(", ") || "(trống)"}. Chọn loại bài niêm phong tới đầu lượt sau của bạn (Đỡ/Diệu Kế khi bị nhắm vẫn dùng được).`,
+        description: `⚖️ Tay của ${target.generalName}: ${(target.hand||[]).map((c)=>s6170CardLabel(c)).join(", ") || "(trống)"}. Chọn loại bài niêm phong tới đầu lượt sau của bạn (Đỡ/Diệu Kế khi bị nhắm vẫn dùng được). Hết giờ hệ thống tự niêm phong loại đầu tiên.`,
+        title: "⚖️ NGHIÊM HÌNH: CHỌN LOẠI BÀI NIÊM PHONG", confirmText: "⚖️ NIÊM PHONG LOẠI NÀY", passText: "ĐỂ HỆ THỐNG TỰ CHỌN",
         options };
       state.waitingTargetSeat = seat; state.waitingReactionType = "NGHIEM_HINH_CHOICE"; state.waitingTimer = 40; state.timerStartAt = Date.now();
       recordAction(state, { type: "NGHIEM_HINH_PROMPT", seat, targetSeat: target.seat, skillActivations: [{ name: "Nghiêm Hình", seat: seat }],
@@ -15388,8 +16025,9 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       state.phase = "AWAIT_SKILL_6170";
       state.pendingSkill6170 = { skill: "AI_LAO_CHOICE", ownerSeat: seat, targetSeat: seat, skillName: "Ai Lao", revealed };
       state.skill6170Prompt = { skill: "AI_LAO_CHOICE", ownerSeat: seat, targetSeat: seat,
-        description: `🐘 Viện binh Ai Lao tới: chọn 1 lá Cẩm Nang/trang bị lấy lên tay, các lá còn lại xuống đáy chồng bài.`,
-        options: goods.map((c) => ({ id: c.id, label: formatCardText(c) })) };
+        description: `🐘 Viện binh Ai Lao tới: chọn 1 lá Cẩm Nang/trang bị lấy lên tay, các lá còn lại xuống đáy chồng bài. Hết giờ hệ thống tự lấy lá đầu tiên.`,
+        title: "🐘 AI LAO: CHỌN VIỆN BINH", confirmText: "🐘 LẤY LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ LẤY",
+        options: goods.map((c) => ({ id: c.id, label: s6170CardLabel(c) })) };
       state.waitingTargetSeat = seat; state.waitingReactionType = "AI_LAO_CHOICE"; state.waitingTimer = 40; state.timerStartAt = Date.now();
       recordAction(state, { type: "AI_LAO_PROMPT", seat, skillActivations: [{ name: "Ai Lao", seat: seat }],
         description: `🐘 <b>${player.generalName}</b> bỏ 1 lá cầu viện [Ai Lao], lật 3 lá trên cùng chờ chọn viện binh.` });
@@ -15418,8 +16056,12 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       const cs = s91100(player);
       if (cs.danMarks < 3) return { error: "Thuận Hóa cần tiêu 3 dấu Dân" };
       const target = state.players.find((x) => x.seat === Number(targetSeat));
+      const mode = String(extraData?.mode || "").toUpperCase();
+      if (mode === "HEAL" && !(target && isLivingPlayer(target) && target.seat !== seat && areTeammatesInState(state, seat, target.seat) && target.hp < target.maxHp)) {
+        return { error: "Thuận Hóa hồi máu cần chọn đồng minh đang thiếu máu" };
+      }
       cs.danMarks -= 3;
-      if (target && isLivingPlayer(target) && target.seat !== seat && areTeammatesInState(state, seat, target.seat) && target.hp < target.maxHp) {
+      if (mode !== "DRAW" && target && isLivingPlayer(target) && target.seat !== seat && areTeammatesInState(state, seat, target.seat) && target.hp < target.maxHp) {
         healPlayerHp(state, target, 1);
         return ok91100(`🌾 <b>${player.generalName}</b> tiêu 3 dấu Dân [Thuận Hóa], hồi 1 Máu cho ${target.generalName} (${target.hp}/${target.maxHp}).`, target.seat);
       }
@@ -15472,6 +16114,13 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       if (!(target.hand || []).length) return { error: "Địch không có bài trên tay" };
       if (!payCost()) return { error: "Sát Thát cần bỏ 1 lá" };
       s6170MarkUsed(player, "SatThat");
+      if (!extraData?.markCardId && s6170IsHuman(player)) {
+        return s6170Prompt(state, "SAT_THAT_MARK", seat, target.seat,
+          `🗡️ [Sát Thát] Bạn đã xem bài tay của ${target.generalName}. Chọn bí mật 1 lá để đánh dấu: nếu địch dùng/bỏ lá đó trước đầu lượt sau của bạn, bạn rút 2 lá. Hết giờ hệ thống tự đánh dấu lá giá trị cao nhất.`,
+          { skillName: "Sát Thát", title: `🗡️ SÁT THÁT: ĐÁNH DẤU BÀI ${target.generalName.toUpperCase()}`,
+            confirmText: "🗡️ ĐÁNH DẤU LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ ĐÁNH DẤU",
+            options: s6170CardOptions(target.hand) });
+      }
       const markId = extraData?.markCardId && target.hand.some((c) => c.id === extraData.markCardId)
         ? extraData.markCardId
         : [...target.hand].sort((a, b) => aiCardKeepValue(target, b, state) - aiCardKeepValue(target, a, state))[0].id;
@@ -15557,6 +16206,15 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     if (skill6170 === "KHAC_BIA") {
       const bia = s6170(player).khacBia;
       if (bia.length < 2) return { error: "Khắc Bia cần đủ 2 Bia (bỏ 1, dùng 1)" };
+      if (!extraData?.biaCardId && s6170IsHuman(player)) {
+        return s6170Prompt(state, "KHAC_BIA_USE", seat, Number(targetSeat) || 0,
+          `🪨 [Khắc Bia] Chọn Bia sẽ dùng như lá Cẩm Nang gốc; Bia còn lại bị bỏ. Hết giờ hệ thống tự dùng Bia đầu tiên.`,
+          { skillName: "Khắc Bia", useTargetSeat: Number(targetSeat) || 0,
+            usePayload: extraData?.payload || {},
+            title: "🪨 KHẮC BIA: CHỌN BIA ĐỂ DÙNG",
+            confirmText: "🪨 DÙNG BIA NÀY", passText: "ĐỂ HỆ THỐNG TỰ CHỌN",
+            options: s6170CardOptions(bia) });
+      }
       const useIdx = extraData?.biaCardId ? bia.findIndex((c) => c.id === extraData.biaCardId) : 0;
       if (useIdx < 0) return { error: "Bia đã chọn không còn" };
       const useCard = bia.splice(useIdx, 1)[0];

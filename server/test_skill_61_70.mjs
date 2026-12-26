@@ -33,6 +33,11 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   const s=game(["HERO_62","HERO_10","HERO_11","HERO_15"]);
   P(s,1).hand=[card("c1","Đỡ",2,"Heart")]; P(s,2).hand=[slash("e1"),dodge("e2")];
   let r=handleUseSkill(s,1,"Sát Thát",2,null,{}); assert.equal(r.success,true,r.error);
+  // Khôi phục lựa chọn: người thật xem bài địch và tự chọn lá đánh dấu.
+  assert.equal(s.phase,"AWAIT_SKILL_6170"); assert.equal(s.pendingSkill6170.skill,"SAT_THAT_MARK");
+  assert.equal(s.skill6170Prompt.options.length,2);
+  r=handleRespondAction(s,1,true,"e1"); assert.equal(r.success,true,r.error);
+  assert.equal(s.phase,"PLAY");
   assert.ok(P(s,1).s6170.satThatMark);
   const mark=P(s,1).s6170.satThatMark.cardId;
   s.turnSeat=2; s.phase="PLAY";
@@ -109,17 +114,24 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   assert.equal(s.phase,"PLAY");
   ok("67 Truyền Đạo Sách làm Đỡ");
 }
-// 68 Khắc Bia auto-collect
+// 68 Khắc Bia: người thật được hỏi nhặt Bia + chọn Bia để dùng
 {
   const s=game(["HERO_68","HERO_10","HERO_11","HERO_15"]);
   P(s,1).hand=[card("ex1","Dụng Binh Như Thần",13,"Heart",7,2),card("ex2","Dụng Binh Như Thần",13,"Diamond",7,2)];
   let r=handlePlayCard(s,1,"ex1",0); assert.equal(r.success,true,r.error);
+  assert.equal(s.phase,"AWAIT_SKILL_6170"); assert.equal(s.pendingSkill6170.skill,"KHAC_BIA_COLLECT");
+  r=handleRespondAction(s,1,true,"COLLECT"); assert.equal(r.success,true,r.error);
   assert.equal(P(s,1).s6170.khacBia.length,1,"bia 1");
   P(s,1).usedSkills={}; // sang vòng sau
   r=handlePlayCard(s,1,"ex2",0);
+  assert.equal(s.pendingSkill6170?.skill,"KHAC_BIA_COLLECT");
+  r=handleRespondAction(s,1,true,"COLLECT"); assert.equal(r.success,true,r.error);
   assert.equal(P(s,1).s6170.khacBia.length,2,"bia 2");
   const before=P(s,1).hand.length;
   r=handleUseSkill(s,1,"Khắc Bia",0); assert.equal(r.success,true,r.error);
+  assert.equal(s.pendingSkill6170?.skill,"KHAC_BIA_USE");
+  assert.equal(s.skill6170Prompt.options.length,2);
+  r=handleRespondAction(s,1,true,"ex2"); assert.equal(r.success,true,r.error);
   assert.equal(P(s,1).s6170.khacBia.length,0);
   assert.ok(P(s,1).hand.length>=before+2);
   ok("68 Khắc Bia khắc + dùng");
