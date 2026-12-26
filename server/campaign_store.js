@@ -321,7 +321,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     else if(world.seasonIndex<seasonNow){
       const scores=factionScores(world);
       const standings=Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
-      world.lastSeason={index:world.seasonIndex,scores,standings,settledAt:now};
+      world.lastSeason={index:world.seasonIndex,scores,standings,settledAt:now,closedAt:now};
       world.seasonIndex=seasonNow;
     }
     const reportSince=player.lastSeenAt||0;
@@ -477,7 +477,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           wallet.silver=(wallet.silver||0)+bonus;await tx.put("guild_members",uid,wallet);player.factionBonusClaimed=true;
         }
       }
-      player.attributes=baseAttributes(player);player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]=(world.sides[side]||0)+1;changed=playerChanged=true;
+      player.attributes=baseAttributes(player);player.joinedAt=player.joinedAt||now; player.side=side;player.province=SIDES[side];world.players[player.province]=(world.players[player.province]||0)+1;world.sides[side]=(world.sides[side]||0)+1;changed=playerChanged=true;
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
       if (!player.starterGiftClaimed) {
@@ -582,7 +582,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
       if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
-      const rank=world.lastSeason.standings.indexOf(player.side)+1;
+      const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
       const contribution=(member?.merit?.points||0)+(player.seasonContribution||0);
       if(contribution<100)fail("Đóng góp mùa dưới 100 không nhận thưởng.");
       const F=Math.min(1,contribution/1000);
