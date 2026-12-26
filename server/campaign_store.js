@@ -322,7 +322,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const scores=factionScores(world);
       const standings=Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
       world.lastSeason={index:world.seasonIndex,scores,standings,settledAt:now,closedAt:now};
-      world.seasonIndex=seasonNow;
+      world.seasonIndex=seasonNow; 
     }
     const reportSince=player.lastSeenAt||0;
     const report=reportSince&&now-reportSince>5*60*1000?world.events.filter(e=>e.at>reportSince).slice(-20):[];
@@ -333,7 +333,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if (!people.has(entry.uid)) people.set(entry.uid,await tx.get("guilds",entry.pid));
       return people.get(entry.uid);
     };
-    let changed = world !== savedWorld, playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false, justCrossedMilestone = null;
+    let changed = world !== savedWorld || (world.lastSeason && world.lastSeason.settledAt===now), playerChanged = player !== savedPlayer || !!attrRefunds, bonus = 0, starterGranted = false, justCrossedMilestone = null;
     function returnToCapital(person) {
       const capital = SIDES[person.side];
       if (!capital || (person.province === capital && !person.travel && !person.assault && !person.battle && !person.queueProvince)) return false;
