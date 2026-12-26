@@ -31,13 +31,13 @@ export const GUILD_ECONOMY = {
   upgradeCosts: [4200, 13500, 40000, 80000, 143000, 232000, 360000, 537000, 795000], // Lv1->2 ... Lv9->10
   maxLevel: 10, newGuildFund: 500,
   shop: [
-    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 120, limit: 10, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
-    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 300, limit: 5, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
-    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 500, limit: 2, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
-    { id: "command_token", label: "1 Lệnh Bài", price: 600, limit: 2, unlockLevel: 2, grant: { tokens: 1 } },
-    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 900, limit: 1, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
-    { id: "hero_ticket", label: "1 Vé Tướng", price: 1200, limit: 1, unlockLevel: 2, grant: { tickets: 1 } },
-    { id: "skin_ticket", label: "1 Vé Skin", price: 1800, limit: 1, unlockLevel: 3, grant: { skinTickets: 1 } },
+    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 80, limit: 5, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
+    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 200, limit: 3, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
+    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 300, limit: 2, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
+    { id: "command_token", label: "1 Lệnh Bài", price: 400, limit: 1, unlockLevel: 2, grant: { tokens: 1 } },
+    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 600, limit: 1, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
+    { id: "hero_ticket", label: "1 Vé Tướng", price: 800, limit: 1, unlockLevel: 2, grant: { tickets: 1 } },
+    { id: "skin_ticket", label: "1 Vé Skin", price: 1200, limit: 1, unlockLevel: 3, grant: { skinTickets: 1 } },
   ],
 };
 export const GUILD_TASKS = [
@@ -166,6 +166,31 @@ const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match"
   "guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
+function setContribTransfer(mem, from, kind, now) {
+  const have = nonNeg(mem.contrib[from]);
+  const amount = kind === "leave" ? Math.min(1000, Math.floor(have / 2)) : Math.min(2000, have);
+  mem.contrib[from] = have - amount;
+  mem.contribTransfer = { from, amount, kind, at: now, frozenUntil: now + 30 * 86400000 };
+  mem.guildCooldown = kind === "dissolve" ? null
+    : { until: now + 86400000, oldGuild: from, oldUntil: now + (kind === "kick" ? 7 : 3) * 86400000 };
+  (mem.guildMail ||= []).push({ at: now, kind, from, amount, frozen: have - amount,
+    cooldownUntil: mem.guildCooldown?.until || 0, oldGuildUntil: mem.guildCooldown?.oldUntil || 0 });
+  mem.guildMail = mem.guildMail.slice(-20);
+  return amount;
+}
+function applyContribTransfer(mem, guildId, now) {
+  const t = mem.contribTransfer; if (!t) return 0;
+  mem.contribTransfer = null;
+  if (t.from === guildId) return 0; // quay lại đoàn cũ: phần đóng băng còn nguyên, không nhân đôi
+  mem.contrib[guildId] = nonNeg(mem.contrib[guildId]) + t.amount;
+  (mem.contribLog ||= []).push({ from: t.from, to: guildId, amount: t.amount, kind: t.kind, at: now });
+  return t.amount;
+}
+function checkGuildCooldown(mem, guildId, now) {
+  const c = mem.guildCooldown; if (!c) return;
+  if (guildId === c.oldGuild && now < c.oldUntil) fail("Chưa hết thời gian chờ quay lại Quân Đoàn cũ.");
+  if (guildId !== c.oldGuild && now < c.until) fail("Chưa hết thời gian chờ vào Quân Đoàn mới (24 giờ).");
+}
 // Attempt chưa vào trận: ân hạn 2 phút để join, quá hạn mở khóa và chưa mất lượt.
 // Đã vào trận: khóa tối đa 10 phút (AFK bị AI thay sau 40+15s, rớt mạng ân hạn
 // 120s rồi AI kết trận -> settle mở khóa ngay khi trận kết thúc).
@@ -281,7 +306,9 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         return { ok: true, applicationPending: true, guild: { id: guildId, name: g.name } };
       }
       if (g.members.length >= guildCapacity(g.level)) fail("Quân đoàn đã đầy.");
+      checkGuildCooldown(m, guildId, now);
       g.members.push(uid); m.guild = guildId; m.joinedAt = now;
+      applyContribTransfer(m, guildId, now);
       m.role = g.leader === uid ? "LEADER" : (g.deputies.includes(uid) ? "DEPUTY" : "MEMBER");
       if (m.contrib[guildId] === undefined) m.contrib[guildId] = 0;
       markReceipt();
@@ -296,7 +323,8 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         await tx.put("guild_members", next, leader);
       }
       guildLog(g, uid, "leave", 0, "Rời Quân Đoàn", now);
-      m.guild = ""; m.role = ""; // contrib[guildId] đóng băng, quay lại tiêu tiếp
+      setContribTransfer(m, guildId, g.members.length ? "leave" : "dissolve", now);
+      m.guild = ""; m.role = "";
       markReceipt();
     } else if (action === "request") {
       requireGuild();
@@ -504,7 +532,9 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         if (g.members.length >= guildCapacity(g.level)) fail("Quân đoàn đã đầy.");
         const other = await readMember(input.applicant);
         if (other.guild) fail("Người xin đã vào đoàn khác.");
+        checkGuildCooldown(other, guildId, now);
         g.members.push(input.applicant); other.guild = guildId; other.joinedAt = now; other.role = "MEMBER";
+        applyContribTransfer(other, guildId, now);
         if (other.contrib[guildId] === undefined) other.contrib[guildId] = 0;
         await tx.put("guild_members", input.applicant, other);
       }
@@ -516,7 +546,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (g.leader !== uid && (g.deputies || []).includes(target)) fail("Phó không đuổi được phó.");
       g.members = g.members.filter(id => id !== target);
       g.deputies = (g.deputies || []).filter(id => id !== target);
-      const other = await readMember(target); other.guild = ""; other.role = "";
+      const other = await readMember(target); setContribTransfer(other, guildId, "kick", now); other.guild = ""; other.role = "";
       await tx.put("guild_members", target, other);
       guildLog(g, uid, "kick", 0, target, now); markReceipt();
     } else if (action === "guild_transfer") {
@@ -584,7 +614,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
         formula: "thành viên × 130 quỹ/ngày (nộp 40 + nhiệm vụ 40 + lãi boss ~50, nhịp chăm chỉ Hộ Bộ)" } },
     capacity: guild ? guildCapacity(guild.level) : guildCapacity(1),
     members, role: guild ? (guild.leader === uid ? "LEADER" : (guild.deputies || []).includes(uid) ? "DEPUTY" : "MEMBER") : "",
-    contrib: guild ? nonNeg(m.contrib[guildId]) : 0,
+    contrib: guild ? nonNeg(m.contrib[guildId]) : 0, contribTransfer: m.contribTransfer || null, guildCooldown: m.guildCooldown || null, guildMail: m.guildMail || [],
     donate: { tiers: GUILD_ECONOMY.donateTiers, donatedTier: d.donatedTier || null },
     tasks: { list: GUILD_TASKS.map(t => ({ ...t, done: !!d.tasksDone[t.id], claimed: !!d.tasksClaimed[t.id],
         contrib: GUILD_ECONOMY.taskContrib, fund: GUILD_ECONOMY.taskFund })),
