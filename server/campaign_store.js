@@ -580,7 +580,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(player.seasonContributionIndex!==world.seasonIndex){player.seasonContributionPrevIndex=player.seasonContributionIndex;player.seasonContributionPrev=player.seasonContribution||0;player.seasonContributionIndex=world.seasonIndex;player.seasonContribution=0;} player.seasonContribution=(player.seasonContribution||0)+10; player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");
-      if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
+      world.lastSeason=(world.seasonArchive&&(world.seasonArchive[input.seasonIndex]||world.seasonArchive[player.seasonContributionPrevIndex]||world.seasonArchive[player.seasonContributionIndex]))||world.lastSeason; if(!world.lastSeason)fail("Chưa có mùa nào chốt.");
       if((player.seasonClaimedIndex??-1)>=world.lastSeason.index)fail("Đã nhận thưởng mùa này.");
       if(player.joinedAt && world.lastSeason.closedAt && player.joinedAt>world.lastSeason.closedAt)fail("Gia nhập sau chốt không nhận thưởng mùa cũ.");
       const rank=1+Object.values(world.lastSeason.scores||{}).filter(v=>v>(world.lastSeason.scores[player.side]||0)).length; // hòa đồng hạng
