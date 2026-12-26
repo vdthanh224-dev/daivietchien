@@ -1704,8 +1704,8 @@ function cardColor(suit) {
 }
 
 function daiVietColorChoices() {
-  return [["RED", "Đỏ", "Đỏ"], ["WHITE", "Trắng", "Vàng"],
-    ["YELLOW", "Vàng", "Xanh"], ["BLACK", "Đen", "Đen"]].map(([color, label, suit]) => ({
+  return [["RED", "Đỏ", "Đỏ"], ["WHITE", "Vàng", "Vàng"],
+    ["YELLOW", "Xanh", "Xanh"], ["BLACK", "Đen", "Đen"]].map(([color, label, suit]) => ({
     id: `DAI_VIET:${color}`, name: `Đại Việt: ${label}`, suit, rank: 0,
     category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE,
     label,
@@ -4113,7 +4113,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       type: "DAI_VIET_DRAW",
       casterSeat,
       skillActivations: [{ name: "Đại Việt", seat: casterSeat }],
-      description: `👑 <b>${caster.generalName}</b> kích hoạt [Đại Việt], đánh lá màu ${playedCardColor} và rút 1 lá bài!`
+      description: `👑 <b>${caster.generalName}</b> kích hoạt [Đại Việt], đánh lá màu ${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[playedCardColor]||playedCardColor} và rút 1 lá bài!`
     });
   }
 
