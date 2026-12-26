@@ -387,7 +387,7 @@ export const SKILLS = {
     id: 'BAO_NO',
     name: 'Bạo Nộ',
     type: 'ACTIVE',
-    description: 'Bạn có thể sử dụng lá Hủ Rượu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá.'
+    description: 'Bạn có thể sử dụng lá Miếng Trầu không giới hạn số lần trong một lượt, sát thương được cộng dồn; cuối lượt nếu không gây sát thương cho ai và số máu của bạn là một trong những người nhiều máu nhất, bạn tự mất 1 Máu và rút 2 lá.'
   },
   NGOA_TRIEU: {
     id: 'NGOA_TRIEU',
@@ -529,7 +529,7 @@ export const SKILLS = {
   TRONG_TRAN: { id: 'TRONG_TRAN', name: 'Trống Trận', type: 'TRIGGERED', description: 'Mỗi khi đồng minh dùng Trảm, bạn nhận 1 Nhịp, tối đa 3. Đủ 3 Nhịp, tiêu hết để 1 đồng minh rút 1 lá. Bạn nhận sát thương thì mất 1 Nhịp.' },
   KE_NGHIEP: { id: 'KE_NGHIEP', name: 'Kế Nghiệp', type: 'TRIGGERED', description: 'Khi đồng minh cùng thế lực bị hạ gục, bạn thu toàn bộ bài trên tay và trang bị còn lại của người đó vào tay.' },
   ANH_LINH: { id: 'ANH_LINH', name: 'Anh Linh', type: 'TRIGGERED', description: 'Khi bạn chết, đặt toàn bộ bài trên tay úp làm Di Chiếu. Đầu lượt mỗi đồng minh, họ có thể lấy 1 lá Di Chiếu; người lấy lá cuối cùng hồi 1 Máu.' },
-  MAI_KIEM: { id: 'MAI_KIEM', name: 'Mài Kiếm', type: 'ACTIVE', description: 'Bạn có thể dùng lá Hủ Rượu như một lá Trảm Thường; đòn Trảm này không thể bị triệt tiêu bởi lá Đỡ; sau khi dùng, rút 2 lá.' },
+  MAI_KIEM: { id: 'MAI_KIEM', name: 'Mài Kiếm', type: 'ACTIVE', description: 'Bạn có thể dùng lá Miếng Trầu như một lá Trảm Thường; đòn Trảm này không thể bị triệt tiêu bởi lá Đỡ; sau khi dùng, rút 2 lá.' },
   DA_TAP: { id: 'DA_TAP', name: 'Dạ Tập', type: 'ACTIVE', description: '1 lần mỗi lượt, bỏ 1 Cẩm Nang, bí mật đặt dấu Lửa lên 1 trang bị của địch trong khoảng cách 3. Đầu lượt sau của bạn, trang bị đó bị đốt bỏ; chủ trang bị có thể bỏ 2 lá tay để dập lửa giữ trang bị. Mỗi địch tối đa 1 dấu Lửa.' },
   TRAN_PHAP: { id: 'TRAN_PHAP', name: 'Trận Pháp', type: 'PASSIVE', description: 'Khi bạn sử dụng lá Cẩm Nang Vườn Không Nhà Trống, bạn có thể chọn đồng thời 2 mục tiêu thay vì 1.' },
   VAY_THANH: { id: 'VAY_THANH', name: 'Vây Thành', type: 'ACTIVE', description: '1 lần mỗi lượt, bỏ 1 lá đặt dấu Vây lên 1 địch, tối đa 3 dấu/người. Mỗi dấu Vây khiến giới hạn trữ bài của họ -1 và khoảng cách từ đồng minh của bạn tới họ -1 (tối thiểu 1). Địch gây sát thương cho bạn thì gỡ hết dấu Vây của mình.' },
@@ -549,9 +549,9 @@ export const SKILLS = {
   TRANG_TIET: { id: 'TRANG_TIET', name: 'Tráng Tiết', type: 'PASSIVE', description: 'Khi bạn đánh ra lá Trảm - Thủy, đòn đánh này bỏ qua hoàn toàn các hiệu ứng phòng vệ từ các lá Áo Giáp của mục tiêu.' },
   MA_YEN: { id: 'MA_YEN', name: 'Mã Yên', type: 'ACTIVE', description: '1 lần mỗi vòng, đặt 1 lá Trảm úp làm Phục Binh, tối đa 1. Khi địch dùng Trảm nhắm bạn hoặc đồng minh kề bạn, sau khi đòn đó kết thúc, có thể lật Phục Binh gây 1 sát thương cho địch đó nếu họ trong khoảng cách 2. Chưa kích hoạt thì đầu lượt sau thu về tay.' },
   THIET_KY: { id: 'THIET_KY', name: 'Thiết Kỵ', type: 'PASSIVE', description: 'Khi dùng Trảm, bỏ qua hiệu ứng tăng khoảng cách của Chiến Mã phòng thủ của mục tiêu.' },
-  DO_GIA: { id: 'DO_GIA', name: 'Đỗ Gia', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi Trảm của đồng minh bị địch dùng Đỡ vô hiệu, nếu bạn có lá Trảm, có thể bỏ lá Trảm đó để tập hậu: địch phải dùng thêm 1 Đỡ nữa, không thì nhận 1 sát thương kỹ năng. Đòn tập hậu không hưởng vũ khí/Hủ Rượu và không kích hoạt lại Đỗ Gia.' },
+  DO_GIA: { id: 'DO_GIA', name: 'Đỗ Gia', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi Trảm của đồng minh bị địch dùng Đỡ vô hiệu, nếu bạn có lá Trảm, có thể bỏ lá Trảm đó để tập hậu: địch phải dùng thêm 1 Đỡ nữa, không thì nhận 1 sát thương kỹ năng. Đòn tập hậu không hưởng vũ khí/Miếng Trầu và không kích hoạt lại Đỗ Gia.' },
   TRAN_TAY: { id: 'TRAN_TAY', name: 'Trấn Tây', type: 'PASSIVE', description: 'Khi vùng trang bị của bạn hoàn toàn trống, sát thương bạn nhận từ Trảm thường giảm 1 điểm.' },
-  AN_BINH: { id: 'AN_BINH', name: 'Án Binh', type: 'TRIGGERED', description: 'Cuối lượt, nếu lượt này bạn không dùng Trảm, nhận 1 dấu Thế, tối đa 2. Khi dùng Trảm, có thể tiêu 2 dấu Thế: Trảm không thể bị Đỡ, sát thương vẫn là 1 và không cộng Hủ Rượu/vũ khí tăng sát thương. Bạn nhận sát thương thì mất 1 dấu Thế.' },
+  AN_BINH: { id: 'AN_BINH', name: 'Án Binh', type: 'TRIGGERED', description: 'Cuối lượt, nếu lượt này bạn không dùng Trảm, nhận 1 dấu Thế, tối đa 2. Khi dùng Trảm, có thể tiêu 2 dấu Thế: Trảm không thể bị Đỡ, sát thương vẫn là 1 và không cộng Miếng Trầu/vũ khí tăng sát thương. Bạn nhận sát thương thì mất 1 dấu Thế.' },
   DUNG_TUONG: { id: 'DUNG_TUONG', name: 'Dũng Tướng', type: 'ACTIVE', description: 'Bạn có thể sử dụng bất kỳ lá bài màu Đen nào trên tay như một lá Cẩm Nang Huyết Chiến.' },
   NGHIEM_HINH: { id: 'NGHIEM_HINH', name: 'Nghiêm Hình', type: 'ACTIVE', description: '1 lần mỗi lượt, bỏ 1 lá Đen, chọn 1 địch có bài tay và thẩm vấn: xem toàn bộ bài tay của họ, chọn 1 loại bài (cơ bản/Cẩm Nang/trang bị) bị niêm phong đến đầu lượt sau của bạn; họ không dùng được loại đó, trừ Đỡ/Diệu Kế khi bị nhắm. Nếu họ chỉ có 1 loại bài, họ có thể giao bạn 1 lá thay vì bị niêm phong.' },
   MAT_VU: { id: 'MAT_VU', name: 'Mật Vũ', type: 'OPTIONAL', description: 'Cuối lượt, bạn có thể đặt úp 1 lá bài trên tay; khi bị nhắm bởi Trảm, bạn có thể lật lá này tính như vừa đánh ra 1 lá Đỡ.' },

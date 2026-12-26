@@ -1697,8 +1697,8 @@ function hasBachDangBoat(player) {
 function cardColor(suit) {
   const s = String(suit || "").trim().toLowerCase();
   if (s === "heart" || s === "co" || s === "cơ" || s === "đỏ" || s === "do" || s === "red" || s === "♥") return "RED";
-  if (s === "diamond" || s === "ro" || s === "rô" || s === "trắng" || s === "trang" || s === "white" || s === "♦") return "WHITE";
-  if (s === "club" || s === "chuon" || s === "chuồn" || s === "tep" || s === "tép" || s === "vàng" || s === "vang" || s === "yellow" || s === "♣") return "YELLOW";
+  if (s === "diamond" || s === "ro" || s === "rô" || s === "vàng" || s === "vang" || s === "trắng" || s === "trang" || s === "white" || s === "♦") return "WHITE";
+  if (s === "club" || s === "chuon" || s === "chuồn" || s === "tep" || s === "tép" || s === "xanh" || s === "green" || s === "yellow" || s === "♣") return "YELLOW";
   if (s === "spade" || s === "bich" || s === "bích" || s === "đen" || s === "den" || s === "black" || s === "♠") return "BLACK";
   return "";
 }
@@ -3505,8 +3505,8 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     description: isTienThoaiSlash
       ? `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiến Thoái], dùng lá Đỡ như Trảm tấn công <b>${target.generalName}</b>!`
       : (slashCard.cocNgamConvert
-        ? `🌊 <b>${caster.generalName}</b> kích hoạt [Cọc Ngầm], dùng lá Đen như Trảm Thủy tấn công <b>${target.generalName}</b>!${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Hủ Rượu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
-        : (options.description || `🗡️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)}${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Hủ Rượu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${target.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`))
+        ? `🌊 <b>${caster.generalName}</b> kích hoạt [Cọc Ngầm], dùng lá Đen như Trảm Thủy tấn công <b>${target.generalName}</b>!${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
+        : (options.description || `🗡️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)}${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${target.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`))
   });
   return { success: true, state };
 }
@@ -3640,7 +3640,7 @@ export function resolveCardInHand(hand, cardIdOrName) {
     if (idx >= 0) return idx;
   }
   if (targetLower === "ruou" || targetLower.includes("ruou")) {
-    idx = hand.findIndex(c => c && ((c.id && c.id.includes("HR")) || (c.name && c.name.includes("Hủ Rượu"))));
+    idx = hand.findIndex(c => c && ((c.id && c.id.includes("HR")) || (c.name && c.name.includes("Miếng Trầu"))));
     if (idx >= 0) return idx;
   }
   if (targetLower === "do" || targetLower.includes("do")) {
@@ -3826,7 +3826,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       }
       if (equipIndex < 0 && heroHasSkill(caster, "MAI_KIEM") && isWine(card)
           && targetSeat && targetSeat !== casterSeat) {
-          card = { ...card, name: "Trảm", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL, element: "NORMAL", maiKiemUnblockable: true, originalCardName: "Hủ Rượu" };
+          card = { ...card, name: "Trảm", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL, element: "NORMAL", maiKiemUnblockable: true, originalCardName: "Miếng Trầu" };
       }
       if (equipIndex < 0 && heroHasSkill(caster, "THUY_KE") && cardColor(card.suit) === "WHITE"
           && (payload?.useSkill === "THUY_KE" || payload?.fromSkill === "Thủy Kế")) {
@@ -3873,7 +3873,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
   card = bossSlash(state, brawlSlash(state, card, casterSeat), casterSeat);
   const selectedCard = card;
   if (selectedCard.subType === CARD_SUBTYPES.WINE && caster.wineUsedThisTurn && !heroHasSkill(caster, "BAO_NO")) {
-    return { error: "Mỗi lượt chỉ được dùng 1 Hủ Rượu để tăng sát thương" };
+    return { error: "Mỗi lượt chỉ được dùng 1 Miếng Trầu để tăng sát thương" };
   }
   if (isDodge(selectedCard)) {
     return { error: "Lá Đỡ chỉ được dùng khi đang phản ứng một đòn tấn công" };
@@ -9559,7 +9559,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       element: active.damageElement,
       isWineBuff: active.isWineBuff,
       skillActivations,
-      description: `🗡️ <b>${caster ? caster.generalName : 'Người chơi'}</b> tung chiêu ${formatCardText(slashCard)}${active.isWineBuff ? " <color=#FFD700><b>(kèm hiệu ứng Hủ Rượu: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${effectiveTarget.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
+      description: `🗡️ <b>${caster ? caster.generalName : 'Người chơi'}</b> tung chiêu ${formatCardText(slashCard)}${active.isWineBuff ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${effectiveTarget.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
     });
     return { success: true, state };
   }
@@ -10961,7 +10961,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     return { success: true, state };
   }
 
-  // --- 4. PHẢN HỒI CỨU HẤP HỐI (Bánh Chưng / Hủ Rượu) ---
+  // --- 4. PHẢN HỒI CỨU HẤP HỐI (Bánh Chưng / Miếng Trầu) ---
   if (state.phase === "AWAIT_NEAR_DEATH") {
     const victim = state.players.find(x => x.seat === state.nearDeathVictimSeat);
     if (victim && respondent.isAI === true && respondent.seat !== victim.seat && !areTeammatesInState(state, respondent.seat, victim.seat)) {
@@ -10969,7 +10969,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       cardId = null;
     }
     if (accepted && victim) {
-      if (!cardId) return { error: "Cần chọn Bánh Chưng hoặc Hủ Rượu hợp lệ để cứu" };
+      if (!cardId) return { error: "Cần chọn Bánh Chưng hoặc Miếng Trầu hợp lệ để cứu" };
       const costIds = Array.isArray(cardIds) ? cardIds : payload?.cardIds;
       if (cardId === "THIEN_TAM" || payload?.skill === "THIEN_TAM" || String(cardId).includes(",")) {
         const ids = Array.isArray(costIds) && costIds.length ? costIds : String(cardId).split(",").map(id => id.trim());
@@ -11034,7 +11034,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: rescueCard.name,
           skillActivations: isTracLacUsed ? [{ name: "Trác Lạc", seat: respondent.seat }] : [],
           description: isTracLacUsed
-            ? `🍶 <b>${respondent.generalName}</b> kích hoạt [Trác Lạc], dùng lá Đen ${formatCardText(rescueCard)} như Hủ Rượu tự cứu sống bản thân (${victim.hp}/${victim.maxHp})!`
+            ? `🍶 <b>${respondent.generalName}</b> kích hoạt [Trác Lạc], dùng lá Đen ${formatCardText(rescueCard)} như Miếng Trầu tự cứu sống bản thân (${victim.hp}/${victim.maxHp})!`
             : `💮 <b>${respondent.generalName}</b> đã dùng ${formatCardText(rescueCard)} cứu sống <b>${victim.generalName}</b> (${victim.hp}/${victim.maxHp})!`
         });
 
@@ -11069,7 +11069,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         type: "NEAR_DEATH_PROMPT",
         casterSeat: nextAsker,
         targetSeat: victim ? victim.seat : 0,
-        description: `🆘 Đang hỏi Ghế ${nextAsker} có muốn dùng ${nextAsker === victim?.seat ? "Bánh Chưng hoặc Hủ Rượu" : "Bánh Chưng"} cứu <b>${victim ? victim.generalName : "người chơi"}</b> (${victim?.hp ?? 0} Máu; cần ${Math.max(1, 1 - (victim?.hp ?? 0))} lá, 40s)...`
+        description: `🆘 Đang hỏi Ghế ${nextAsker} có muốn dùng ${nextAsker === victim?.seat ? "Bánh Chưng hoặc Miếng Trầu" : "Bánh Chưng"} cứu <b>${victim ? victim.generalName : "người chơi"}</b> (${victim?.hp ?? 0} Máu; cần ${Math.max(1, 1 - (victim?.hp ?? 0))} lá, 40s)...`
       });
       refreshLastDelta(state);
       return { success: true, state };
@@ -15521,13 +15521,13 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
       return { error: "Đã dùng hết lượt Trảm trong lượt" };
     }
     const idx = findHand((c) => isWine(c));
-    if (idx < 0) return { error: "Mài Kiếm cần 1 lá Hủ Rượu trên tay" };
+    if (idx < 0) return { error: "Mài Kiếm cần 1 lá Miếng Trầu trên tay" };
     const wine = player.hand.splice(idx, 1)[0];
     const slash = { ...wine, name: "Trảm", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL, element: "NORMAL", maiKiemUnblockable: true };
     recordAction(state, {
       type: "MAI_KIEM_TRIGGERED", casterSeat: seat, targetSeat: target.seat, cardId: wine.id,
       skillActivations: [{ name, seat }],
-      description: `🗡️ ${player.generalName} kích hoạt [Mài Kiếm], dùng Hủ Rượu như Trảm Thường không thể Đỡ nhắm ${target.generalName}!`
+      description: `🗡️ ${player.generalName} kích hoạt [Mài Kiếm], dùng Miếng Trầu như Trảm Thường không thể Đỡ nhắm ${target.generalName}!`
     });
     drawCards(state, seat, 2); return startSlashResolution(state, slash, seat, target.seat, {});
   }
@@ -17239,7 +17239,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       return { error: "Trác Lạc chỉ dùng khi bạn còn <= 2 Máu" };
     }
     if (player.wineUsedThisTurn && !heroHasSkill(player, "BAO_NO")) {
-      return { error: "Mỗi lượt chỉ được dùng 1 Hủ Rượu để tăng sát thương" };
+      return { error: "Mỗi lượt chỉ được dùng 1 Miếng Trầu để tăng sát thương" };
     }
     let index = player.hand.findIndex(c => (c.id === cardId || String(c.id) === String(cardId) || c.name === cardId) && cardColor(c.suit) === "BLACK");
     if (index < 0 && !cardId) {
@@ -17261,7 +17261,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       cardId: sourceCard.id,
       cardName: sourceCard.name,
       skillActivations: [{ name: "Trác Lạc", seat }],
-      description: `🍶 <b>${player.generalName}</b> kích hoạt [Trác Lạc] (<=2 Máu), dùng lá Đen ${formatCardText(sourceCard)} xem như Hủ Rượu: Đòn Trảm kế tiếp được +1 sát thương!`
+      description: `🍶 <b>${player.generalName}</b> kích hoạt [Trác Lạc] (<=2 Máu), dùng lá Đen ${formatCardText(sourceCard)} xem như Miếng Trầu: Đòn Trảm kế tiếp được +1 sát thương!`
     });
     refreshLastDelta(state);
     return { success: true, state };
