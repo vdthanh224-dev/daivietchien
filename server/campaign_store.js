@@ -424,7 +424,8 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     for (const [name, saved] of Object.entries(world.provinceLevels)) {
       if ((saved?.level || 1) > 10 && !world.provinceRefund[name]) {
         const ledger = (world.provinceBuildLedger?.[name] || []).filter(e => e.fromLevel >= 10);
-        const paid = ledger.reduce((a, e) => a + e.amount, 0);
+        let paid = ledger.reduce((a, e) => a + e.amount, 0);
+        if (!paid) { for (let l = 10; l < saved.level; l++) paid += 2000 + 1000 * l; }
         const pool = Math.min(50000, paid);
         const shares = {};
         if (paid > 0) for (const e of ledger) shares[e.uid] = (shares[e.uid] || 0) + Math.floor(pool * e.amount / paid);
@@ -432,7 +433,17 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         saved.level = 10; saved.progress = 0;
         changed = true;
       }
-      const refund = world.provinceRefund[name];
+      let refund = world.provinceRefund[name];
+      if (refund && refund.pool === 0 && refund.fromLevel > 10 && !refund.legacyFixed) {
+        let paid = 0; for (let l = 10; l < refund.fromLevel; l++) paid += 2000 + 1000 * l;
+        refund.pool = Math.min(50000, paid); refund.paid = paid; refund.legacyFixed = true; changed = true;
+      }
+      if (refund?.pool > 0 && !Object.keys(refund.shares || {}).length && !refund.poolClaimed
+          && player?.side && player.side === world.owners[name]) {
+        refund.poolClaimed = uid;
+        player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund.pool;
+        playerChanged = true; changed = true;
+      }
       if (refund?.shares?.[uid] && !refund.claimed[uid] && player) {
         refund.claimed[uid] = now;
         player.timber = (Number.isSafeInteger(player.timber) ? player.timber : 0) + refund.shares[uid];
@@ -662,6 +673,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         if(progress>=999.999){level+=1;progress=0;leveled=true;} else break;
       }
       if(level>=10)progress=0;
+      if(remaining>0&&effective>0) player.timber+=Math.floor(remaining*amount/effective);
       world.provinceBuildLedger||={};
       (world.provinceBuildLedger[target]||=[]).push({uid,amount,effective,fromLevel,toLevel:level,at:now});
       world.provinceBuildLedger[target]=world.provinceBuildLedger[target].slice(-500);
