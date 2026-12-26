@@ -288,7 +288,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       extra = { duplicate: true };
     } else if (action === "tran_bao_buy") {
       const PACKS={hero_pack_1:{silver:25000,tickets:1},hero_pack_5:{silver:110000,tickets:5},hero_pack_10:{silver:215000,tickets:10},skin_pack_1:{silver:59000,skinTickets:1},skin_pack_5:{silver:285000,skinTickets:5},skin_pack_10:{silver:550000,skinTickets:10}};
-      const pack=PACKS[input.packId]; if(!pack) fail("Gói không hợp lệ.");
+      const pack=Object.hasOwn(PACKS,input.packId)?PACKS[input.packId]:null; if(!pack) fail("Gói không hợp lệ.");
       if(availableSilver(m)<pack.silver) fail("Không đủ Bạc.");
       m.silver=int(m.silver)-pack.silver; if(pack.tickets)m.tickets=int(m.tickets)+pack.tickets; if(pack.skinTickets)m.skinTickets=int(m.skinTickets)+pack.skinTickets;
       extra={tranBao:{packId:input.packId,silver:-pack.silver,tickets:pack.tickets||0,skinTickets:pack.skinTickets||0}}; markReceipt();
