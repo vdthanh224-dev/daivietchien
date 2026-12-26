@@ -586,7 +586,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
     } else if(input.action==="campaign_claim_starter") {
       if (!player.side) fail("Hãy chọn phe trước khi nhận quà tân thủ.");
       if (player.starterGiftClaimed && !player.starterStages) fail("Đã nhận quà tân thủ rồi.");
-      player.starterStages||={}; const stage=Number(input.stage||1);
+      player.starterStages||={}; const stage=input.stage===undefined?1:Number(input.stage); if(![1,2,3].includes(stage)) fail("Đợt quà không hợp lệ.");
       if(player.starterStages[stage]) fail("Đợt quà này đã nhận rồi.");
       const stats=player.campaignStats||{};
       if(stage===2 && !((stats.battles||0)>=3 && (stats.wins||0)>=1)) fail("Cần hoàn thành 3 trận Chiến Dịch và thắng ít nhất 1 trận.");
