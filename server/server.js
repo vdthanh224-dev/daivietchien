@@ -1175,9 +1175,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       const m = await tx.get("guild_members", me) || {}; m.chatBlocks = [...(cs.blocks.get(me)||[])];
       if (action === "CHAT_UNBLOCK") { cs.blocks.get(me)?.delete(String(payload.targetUserId||"")); m.chatBlocks=[...(cs.blocks.get(me)||[])]; }
       await tx.put("guild_members", me, m);
-      if (action === "CHAT_REPORT" && payload.targetUserId) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
+      if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
         t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now()}];
-        if (t.chatReporters.length >= 3) t.chatMuteUntil = Date.now() + 10*60000;
+        if (t.chatReporters.length >= 3) { t.chatMuteUntil = Date.now() + 10*60000; t.chatReporters = []; }
         await tx.put("guild_members", String(payload.targetUserId), t); }
     }); } catch {} }
     return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "", messageId: String(payload.messageId || "") }));
@@ -1288,6 +1288,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
   const cs2 = globalThis.__chatState;
   for (const recipient of recipients) {
     const rid = String(recipient.socialUserId || "");
+    if (guildDb && rid && !cs2?.blocks?.has(rid)) { try { const rm = await guildDb.get("guild_members", rid);
+      globalThis.__chatState = globalThis.__chatState || { last:new Map(), streakUser:"", streak:0, blocks:new Map(), reports:[] };
+      globalThis.__chatState.blocks.set(rid, new Set((rm?.chatBlocks||[]).map(String))); } catch {} }
     if (cs2?.blocks?.get(rid)?.has(String(sender.userId || ""))) continue; // Chặn lọc broadcast
     if (recipient.readyState === WebSocket.OPEN) recipient.send(packet);
   }
