@@ -2066,7 +2066,7 @@ function s6170IsHuman(player) {
   return Boolean(player) && !player.isAI && !player.isAiTakeover && !player.isDisconnected;
 }
 function s6170CardLabel(card) {
-  const color = { RED: "Đỏ", BLACK: "Đen", WHITE: "Trắng", YELLOW: "Vàng" }[cardColor(card?.suit)] || "";
+  const color = card?.suit || "";
   const rank = Number(card?.rank) > 0 ? ` ${card.rank}` : "";
   return `${card?.name || "Lá bài"}${color ? ` · ${color}${rank}` : rank}`;
 }
