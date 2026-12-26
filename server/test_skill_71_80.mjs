@@ -51,8 +51,8 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
 {const s=game(["HERO_75","HERO_10","HERO_11","HERO_15"]);
  let r=handleUseSkill(s,1,"Truyền Nghệ",4,"CONG");assert.equal(r.success,true,r.error);
  assert.equal(P(s,4).s7180.truyenNghe.mode,"CONG");
- P(s,1).hand=[slash("s1")];r=handlePlayCard(s,1,"s1",2);assert.ok(r.error,"owner cannot slash");
- ok("75 Truyền Nghệ Công + chủ không Trảm");}
+ P(s,1).hand=[slash("s1")];r=handlePlayCard(s,1,"s1",2);assert.ok(!r.error,"owner can slash after buff");
+ ok("75 Truyền Nghệ Công + chủ vẫn Trảm");}
 // 76 Tay Do
 {const s=game(["HERO_76","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[dodge("c1")];
  const before=getDistance(s,1,3);

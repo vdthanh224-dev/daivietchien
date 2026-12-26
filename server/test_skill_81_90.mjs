@@ -67,11 +67,11 @@ function turnStart(state, seat) {
 
 test("đăng ký tướng 81-90 + 20 skill", () => {
   const expect = {
-    81: ["Đặng Dung", 4, "MAI_KIEM", "DA_TAP"], 82: ["Đặng Tất", 4, "TRAN_PHAP", "VAY_THANH"],
+    81: ["Đặng Dung", 6, "MAI_KIEM", "DA_TAP"], 82: ["Đặng Tất", 5, "TRAN_PHAP", "VAY_THANH"],
     83: ["Nguyễn Cảnh Chân", 4, "THUY_BINH", "KHU_MAT"], 84: ["Nguyễn Cảnh Dị", 4, "KY_CHIEN", "MANG_GIAC"],
     85: ["Nguyễn Biểu", 3, "TRINH_TIET", "CAU_PHONG"], 86: ["Lê Lợi", 4, "KHOI_NGHIA", "CHI_LINH"],
     87: ["Nguyễn Trãi", 3, "BINH_NGO", "TAM_CONG"], 88: ["Lê Lai", 4, "LIEU_THAN", "AO_BAO"],
-    89: ["Trần Nguyên Hãn", 4, "THUY_KE", "DIA_DAO"], 90: ["Lưu Nhân Chú", 4, "TRANG_TIET", "MA_YEN"]
+    89: ["Trần Nguyên Hãn", 5, "THUY_KE", "DIA_DAO"], 90: ["Lưu Nhân Chú", 4, "TRANG_TIET", "MA_YEN"]
   };
   for (const [num, [name, hp, s1, s2]] of Object.entries(expect)) {
     const hero = heroes.HEROES[`HERO_${num}`];

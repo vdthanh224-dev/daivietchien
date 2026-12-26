@@ -258,7 +258,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       const cost = spare.find((c) => c.category === C.EQUIPMENT);
       if (cost) skill('Bình Sạn', enemy, cost, 58 + targetScore(enemy, 'disrupt') / 40);
     }
-    if (heroHasSkill(ai, 'TAY_PHU') && spare.length >= 2 && slashes.length > 0) {
+    if (heroHasSkill(ai, 'TAY_PHU') && spare.length >= 1 && slashes.length > 0) {
       const costs = spare.filter((c) => !canSlashWith(c)).slice(0, 2);
       if (costs.length === 2) skill('Tây Phu', enemy, costs.map((c) => c.id).join('|'), attack - 12);
     }
@@ -323,7 +323,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   // Skill 71-80 chủ động
   const s7180ai = ai.s7180 || {};
   if (heroHasSkill(ai, 'LAP_QUAN') && !s7180ai.roundUsed?.LapQuan && spare.length && allies.length) skill('Lập Quân', allies[0], spare[0], 58);
-  if (heroHasSkill(ai, 'MAT_HIEU') && !s7180ai.matHieuUsed && foe && spare.length) skill('Mật Hiệu', foe, spare[0], 70);
+  if (heroHasSkill(ai, 'MAT_HIEU') && !s7180ai.matHieu && foe && spare.length) skill('Mật Hiệu', foe, spare[0], 70);
   if (heroHasSkill(ai, 'GIAU_VANG') && (s7180ai.mamVang?.length || 0) < 2 && spare.length) skill('Giấu Vàng', null, spare.slice(0,2).map((c)=>c.id).join('|'), 52);
   if (heroHasSkill(ai, 'TRUYEN_NGHE') && !s7180ai.roundUsed?.TruyenNghe && allies.length) skill('Truyền Nghệ', allies[0], 'CONG', 56);
   if (heroHasSkill(ai, 'TAY_DO') && !s7180ai.roundUsed?.TayDo && foe && spare.length) skill('Tây Đô', foe, spare[0], 44);

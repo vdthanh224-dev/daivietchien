@@ -18,16 +18,16 @@ assert.match(SKILLS.AN_TICH.description,/tối đa 3 lá/);
 assert.match(SKILLS.CO_THU.description,/khác \+2/);
 assert.match(SKILLS.TRU_QUAN.description,/rút thêm 4 lá/);
 assert.match(SKILLS.TAN_TRUNG.description,/rút 2 lá bài/);
-assert.match(SKILLS.LIET_CHIEN.description,/không thắng, rút 2 lá/);
+assert.match(SKILLS.LIET_CHIEN.description,/không thắng, rút 3 lá/);
 assert.match(SKILLS.MAT_HIEU.description,/khoảng cách 2/);
-assert.match(SKILLS.CHAN_GIAP.description,/rút ngay 2 lá/);
+assert.match(SKILLS.CHAN_GIAP.description,/rút ngay 3 lá/);
 assert.match(SKILLS.DA_TAP.description,/khoảng cách 3/);
 assert.doesNotMatch(SKILLS.VAY_THANH.description,/Đầu lượt của bạn, bỏ 1 dấu/);
-assert.equal(HEROES.HERO_97.maxHp,4,'Nguyen Chich 4 mau');
+assert.equal(HEROES.HERO_97.maxHp,5,'Nguyen Chich 5 mau');
 assert.match(SKILLS.LAN_TRAI.description,/còn sống khi hết hiệu ứng, rút 1 lá/);
 assert.doesNotMatch(SKILLS.DU_CHAN.description,/bỏ 1 lá rồi đoán/);
 assert.match(SKILLS.CHIEU_DU.description,/bỏ 3 lá trên tay/);
-assert.match(SKILLS.THUY_KE.description,/sau đó rút 1 lá bài/);
+assert.match(SKILLS.THUY_KE.description,/sau đó rút 2 lá bài/);
 assert.match(SKILLS.VAN_SACH.description,/thứ nhất và thứ ba/);
 assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
 // --- Nghia Tu: bo 1 rut 2 (lai rong +1) ---
@@ -60,7 +60,7 @@ assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
 // --- Nguyen Chich vao tran 4 mau ---
 {
  const st=fresh([97,22,20,19]);
- assert.equal(st.players[0].maxHp,4);assert.equal(st.players[0].hp,4);
+ assert.equal(st.players[0].maxHp,5);assert.equal(st.players[0].hp,5);
 }
 // --- Mat Hieu dat duoc o khoang cach 2 ---
 {
@@ -75,7 +75,7 @@ assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
  p.hand=[card('armor','Khiên Mây Bện',CARD_SUBTYPES.ARMOR,CARD_CATEGORIES.EQUIPMENT,'Club')];
  const r=handlePlayCard(st,1,'armor',1);
  assert.equal(r.success,true,r.error);
- assert.equal(p.hand.length,2,'Chan Giap rut 2');
+ assert.equal(p.hand.length,3,'Chan Giap rut 3');
 }
 // --- Thuy Ke nut ky nang: bo 1 la Trang rut 1 ---
 {
@@ -83,6 +83,6 @@ assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
  p.hand=[card('white','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Diamond')];
  const r=handleUseSkill(st,1,'Thủy Kế',0,'white');
  assert.equal(r.success,true,r.error);
- assert.equal(p.hand.length,1,'Thuy Ke bo 1 rut 1');
+ assert.equal(p.hand.length,2,'Thuy Ke bo 1 rut 2');
 }
 console.log('PASS test_can_bang_40_60: mo ta 19 tuong + Nghia Tu/An Tich/Du Chan/Nguyen Chich/Mat Hieu/Chan Giap/Thuy Ke');

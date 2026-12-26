@@ -85,8 +85,8 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
  assert.equal(P(s,1).s91100.bases.length,3);
  const allyBefore=P(s,4).hand.length;
  let r=handleUseSkill(s,1,"Nghệ An",4,null,{ngheAnExpand:true});assert.equal(r.success,true,r.error);
- assert.equal(P(s,1).hand.length,2);assert.equal(P(s,4).hand.length,allyBefore+2);
- ok("97 Nghệ An 3 Căn Cứ mở rộng mình + đồng minh rút 2");}
+ assert.equal(P(s,1).hand.length,3);assert.equal(P(s,4).hand.length,allyBefore+3);
+ ok("97 Nghệ An 3 Căn Cứ mở rộng mình + đồng minh rút 3");}
 {const s=game(["HERO_97","HERO_10","HERO_11","HERO_15"]);
  P(s,1).hand=[card("sn","Thuận Thủ Khiên Dương",12,"Heart",7,2)];P(s,3).hand=[slash("e1")];
  let r=handlePlayCard(s,1,"sn",3);assert.ok(!r.error,r.error);ok("97 Bồ Câu Cẩm Nang không giới hạn khoảng cách");}
