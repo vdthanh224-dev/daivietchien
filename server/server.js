@@ -1175,7 +1175,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       const m = await tx.get("guild_members", me) || {}; m.chatBlocks = [...(cs.blocks.get(me)||[])];
       if (action === "CHAT_UNBLOCK") { cs.blocks.get(me)?.delete(String(payload.targetUserId||"")); m.chatBlocks=[...(cs.blocks.get(me)||[])]; }
       await tx.put("guild_members", me, m);
-      if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
+      if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId && ((history||[]).some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)) || lobbyChatHistoryCache.some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)))) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
         t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now()}];
         if (t.chatReporters.length >= 3) { t.chatMuteUntil = Date.now() + 10*60000; t.chatReporters = []; }
         await tx.put("guild_members", String(payload.targetUserId), t); }
