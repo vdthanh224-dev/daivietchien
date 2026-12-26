@@ -2649,7 +2649,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!socialProfiles.has(targetId)) return sendSocialError(socket, "Không tìm thấy người chơi này");
             if (socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Hai người đã là bạn");
             { const svB = await loadFriends(guildDb, targetId);
-              if ((svB.blocked || []).includes(socialId)) return sendSocialError(socket, "Không thể gửi lời mời"); }
+              const svA = await loadFriends(guildDb, socialId);
+              if ((svB.blocked || []).includes(socialId) || (svA.blocked || []).includes(targetId)) return sendSocialError(socket, "Không thể gửi lời mời"); }
             const duplicate = Array.from(socialRequests.values()).find((r) => r.status === "PENDING" && r.fromUserId === socialId && r.toUserId === targetId);
             if (!duplicate) {
               const reverse = Array.from(socialRequests.values()).find((r) => r.status === "PENDING" && r.fromUserId === targetId && r.toUserId === socialId);
