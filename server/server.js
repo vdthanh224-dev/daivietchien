@@ -2355,6 +2355,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
+      if(input.action==="leaderboard_view") {
+        const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
+        const all=[...socialProfiles.values()].sort((a,b)=>(b.militaryPoints||0)-(a.militaryPoints||0));
+        return reply({ok:true,total:all.length,page,pageSize:size,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,level:p.level,title:p.title||"",militaryPoints:p.militaryPoints||0,wins:p.wins||0,losses:p.losses||0}))});
+      }
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
         if(!slot || !await settleGuildMatch(room,slot.seat)) return reply({error:"Chưa xác nhận được trận đấu."},409);
