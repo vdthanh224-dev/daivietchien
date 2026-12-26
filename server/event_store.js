@@ -303,7 +303,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
     if (finalizeExpiredSeals(state, uid, now)) dirty = true;
     if (pruneEventState(state, now, uid)) dirty = true;
     const box0=((state.mail||={})[uid]||=[]); state.mail[uid]=box0;
-    if(!box0.some(m=>m.id==="tan_thu_gift")){box0.push({id:"tan_thu_gift",title:"Quà Tân Thủ Tướng Quân",reward:{silver:5000,tickets:1},claimed:false,at:now});dirty=true;}
+    if(!(state.welcomeMail||={})[uid]&&!box0.some(m=>m.id==="tan_thu_gift")){box0.push({id:"tan_thu_gift",title:"Quà Tân Thủ Tướng Quân",reward:{silver:5000,tickets:1},claimed:false,at:now});dirty=true;}
     const profileName = clean(user.name, 40) || "Người chơi";
     if (state.profiles[uid]?.name !== profileName || state.profiles[uid]?.createdAt !== createdAt) {
       state.profiles[uid] = { name: profileName, createdAt }; dirty = true;
@@ -395,7 +395,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
       const member = await tx.get("guild_members", uid).catch(() => null) || { name: state.profiles[uid].name, silver: 0, gold: 0, tickets: 0, skinTickets: 0 };
       if (action === "event_mail_claim_all") {
         claimedMail=[];
-        for(const mail of ((state.mail||={})[uid]||[])){ if(mail.claimed)continue; mail.claimed=true; claimedMail.push(mail);
+        for(const mail of ((state.mail||={})[uid]||[])){ if(mail.claimed)continue; mail.claimed=true; if(mail.id==="tan_thu_gift")(state.welcomeMail||={})[uid]=now; claimedMail.push(mail);
           member.silver=(member.silver||0)+(mail.reward.silver||0); member.gold=(member.gold||0)+(mail.reward.gold||0);
           member.tickets=(member.tickets||0)+(mail.reward.tickets||0); member.skinTickets=(member.skinTickets||0)+(mail.reward.skinTickets||0); }
         // Ấn cùng transaction
@@ -408,7 +408,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
         const mail = box.find(m => m.id === clean(input.mailId, 160));
         if (!mail) fail("Thư thưởng không tồn tại.");
         if (!mail.claimed) {
-          mail.claimed = true; claimedMail = mail;
+          mail.claimed = true; if(mail.id==="tan_thu_gift")(state.welcomeMail||={})[uid]=now; claimedMail = mail;
           member.silver = (member.silver||0) + (mail.reward.silver||0);
           member.gold = (member.gold||0) + (mail.reward.gold||0);
           member.tickets = (member.tickets||0) + (mail.reward.tickets||0);
