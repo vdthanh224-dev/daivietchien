@@ -2209,7 +2209,9 @@ function tickDraftRoom(roomId, room) {
     const botThresholdSec = isBot ? AI_THINK_DELAY_MS / 1000 : 40.0;
     if (elapsedMs >= botThresholdSec * 1000 || elapsed >= 40) {
       const used = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => slot.heroId));
-      let heroId = currentSlot.hoverHeroId > 0 && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
+      const hoverPool = getCandidateIdsForSlot(currentSlot);
+      const hoverOk = Number.isInteger(currentSlot.hoverHeroId) && currentSlot.hoverHeroId >= 1 && currentSlot.hoverHeroId <= (currentSlot.isAdmin ? 100 : 50) && (hoverPool.length === 0 || hoverPool.includes(currentSlot.hoverHeroId));
+      let heroId = hoverOk && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
       if (!heroId) {
         const pool = (currentSlot.candidateHeroIds && currentSlot.candidateHeroIds.length > 0)
           ? currentSlot.candidateHeroIds
@@ -3082,7 +3084,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const heroName = String(payload.heroName || getHeroName(heroId) || "");
           const targetSeat = currentSeat || boundSeat || Number(payload.seat || 0);
           const slot = room.draft.slots.find((s) => s.seat === targetSeat);
-          if (slot && !slot.isLocked) {
+          const hoverPool = slot ? getCandidateIdsForSlot(slot) : [];
+          const hoverValid = slot && Number.isInteger(heroId) && heroId >= 1 && heroId <= (slot.isAdmin ? 100 : 50) && (hoverPool.length === 0 || hoverPool.includes(heroId));
+          if (slot && !slot.isLocked && hoverValid) {
             slot.hoverHeroId = heroId;
             slot.hoverHeroName = heroName;
             if (isDynastyDraft(room.draft)) {
