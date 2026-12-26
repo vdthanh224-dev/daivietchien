@@ -2464,6 +2464,17 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
       account.name=(await resolveAccountDisplayName(account)).name;
+      if(String(input.action).startsWith("account_")) {
+        const stripLocal=(v)=>String(v||"").replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/gi,"[link đã gỡ]");
+        if(input.action==="account_security_view") return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)});
+        if(input.action==="account_change_request") {
+          if(!input.currentPassword) return reply({error:"Bắt buộc nhập mật khẩu hiện tại."},400);
+          const kind=input.kind==="password"?"password":"email";
+          if(kind==="email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(input.newEmail||""))) return reply({error:"Email mới không hợp lệ."},400);
+          return reply({ok:true,pending:true,kind,message:"Chờ xác thực; chưa đổi cho tới khi Bệ hạ chốt đường xác thực."});
+        }
+        return reply({error:"Thao tác tài khoản không hợp lệ."},400);
+      }
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
