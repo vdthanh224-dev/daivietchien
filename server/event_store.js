@@ -57,13 +57,38 @@ function mailReward(state, uid, period, kind, rank, reward, at) {
   const box = (state.mail ||= {})[uid] ||= [];
   if (!box.some(m => m.id === id)) box.push({ id, period, kind, rank, reward, at, claimed: false });
 }
+function sealMail(state, uid, id, kind, gold, at) {
+  if (!uid || gold <= 0) return;
+  const box = (state.mail ||= {})[uid] ||= [];
+  if (!box.some(m => m.id === id))
+    box.push({ id, period: "seal", kind, rank: 0, reward: { gold }, at, claimed: false });
+}
+// Phần tích trong trần 3 ngày tại mốc chốt (hết hạn/làm mới) gửi thư, biên lai riêng.
+function chốtPhầnChờẤn(state, uid, seal, chốtAt, idPrefix) {
+  const pending = Math.min(3, Math.floor((Math.min(chốtAt, seal.expiresAt) - seal.lastClaimAt) / DAY));
+  if (pending > 0) sealMail(state, uid, `${idPrefix}:${seal.kind}:${seal.expiresAt}:${uid}`,
+    seal.kind, pending * seal.dailyGold, chốtAt);
+  return pending;
+}
+export function finalizeExpiredSeals(state, uid, now) {
+  let changed = false;
+  for (const seal of Object.values((state.seals || {})[uid] || {})) {
+    if (now >= seal.expiresAt && !seal.expiryMailed) {
+      chốtPhầnChờẤn(state, uid, seal, seal.expiresAt, "seal-expiry");
+      seal.expiryMailed = true; seal.lastClaimAt = seal.expiresAt; changed = true;
+    }
+  }
+  return changed;
+}
 function grantSeal(state, uid, kind, at) {
   if (!uid || !SEAL_DAILY[kind]) return;
   const seals = (state.seals ||= {})[uid] ||= {};
   const old = seals[kind];
+  // Làm mới cùng loại: chốt phần chờ trong trần của Ấn cũ gửi thư trước, không xóa mất.
+  if (old && !old.expiryMailed) chốtPhầnChờẤn(state, uid, old, at, "seal-refresh");
   // Cùng loại chỉ làm mới hạn 30 ngày, không cộng dồn KC/ngày.
   seals[kind] = { kind, dailyGold: SEAL_DAILY[kind], grantedAt: at,
-    expiresAt: at + 30 * DAY, lastClaimAt: old?.lastClaimAt || at };
+    expiresAt: at + 30 * DAY, lastClaimAt: at };
 }
 const clean = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
 const fail = (m) => { throw new Error(m); };
@@ -269,6 +294,7 @@ export async function eventAction(db, user, input, now = Date.now()) {
   return db.transaction(async (tx) => {
     const state = await tx.get("guilds", STATE_ID) || freshState();
     let dirty = await settle(state, tx, now);
+    if (finalizeExpiredSeals(state, uid, now)) dirty = true;
     if (pruneEventState(state, now, uid)) dirty = true;
     const profileName = clean(user.name, 40) || "Người chơi";
     if (state.profiles[uid]?.name !== profileName || state.profiles[uid]?.createdAt !== createdAt) {
@@ -378,8 +404,16 @@ export async function eventAction(db, user, input, now = Date.now()) {
         } else {
         for (const seal of Object.values((state.seals ||= {})[uid] || {})) {
           if (now >= seal.expiresAt) continue;
-          const days = Math.min(3, Math.floor((now - seal.lastClaimAt) / DAY));
-          if (days > 0) { sealClaimedGold += days * seal.dailyGold; seal.lastClaimAt += days * DAY; }
+          const elapsedDays = Math.floor((now - seal.lastClaimAt) / DAY);
+          const days = Math.min(3, elapsedDays);
+          if (days > 0) {
+            sealClaimedGold += days * seal.dailyGold;
+            // Trần 3 ngày thật: vượt trần phần vượt mất, bấm lại ngay nhận 0,
+            // giữ phần lẻ chưa đủ ngày.
+            seal.lastClaimAt = elapsedDays > 3
+              ? now - ((now - seal.lastClaimAt) % DAY)
+              : seal.lastClaimAt + days * DAY;
+          }
         }
         member.gold = (member.gold||0) + sealClaimedGold;
         if (reqId) sealReceipts[uid + ":" + reqId] = sealClaimedGold;
