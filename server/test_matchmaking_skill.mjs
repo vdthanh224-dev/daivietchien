@@ -8,7 +8,7 @@ _resetEmaForTest();
 // Vừa/đông: band hẹp dần, nới theo chờ, hết 32s mở hết
 assert.ok(Math.abs(skillBand({active7d:50,queueHumans:8,required:4,waitedSec:0}) - 600) < 1);
 assert.ok(skillBand({active7d:100,queueHumans:8,required:4,waitedSec:0}) < 600);
-assert.equal(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:0}), 200);
+_resetEmaForTest(); assert.equal(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:0}), 200);
 assert.ok(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:16}) > 200);
 assert.equal(skillBand({active7d:1000,queueHumans:8,required:4,waitedSec:32}), Infinity);
 assert.equal(roomsCompatible([100],[900],200), false);
