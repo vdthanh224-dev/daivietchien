@@ -2475,6 +2475,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
         return reply({error:"Thao tác tài khoản không hợp lệ."},400);
       }
+      if(String(input.action).startsWith("match_history_")) return reply(await guildDb.transaction(async tx=>{
+        const m=await tx.get("guild_members",account.$id)||{}; m.matchHistory=m.matchHistory||{};
+        const mode=String(input.modeId||"all").slice(0,32);
+        if(input.action==="match_history_record"){ const e={at:Date.now(),mode,result:String(input.result||"").slice(0,16),heroId:Number(input.heroId)||0};
+          m.matchHistory[mode]=[...(m.matchHistory[mode]||[]),e].slice(-50); await tx.put("guild_members",account.$id,m); return {ok:true,count:m.matchHistory[mode].length}; }
+        return {ok:true,mode,history:(m.matchHistory[mode]||[]).slice(-50)};
+      }));
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
