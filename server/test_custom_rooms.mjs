@@ -72,6 +72,7 @@ assert.equal(store.setMode(r2.room.code, "u2", "dynasty_5").ok, true);
 assert.equal(r2.room.slots.length, 5);
 
 // Partial 4/5 dynasty -> enters matchmaking with 1 empty seat
+for (const uid of ["u5","u6","u7"]) store.setReady(r2.room.code, uid, true);
 const partialStart = store.startRoom(r2.room.code, "u2");
 assert.equal(partialStart.ok, true);
 assert.equal(partialStart.kind, "MATCHMAKING");
@@ -81,6 +82,7 @@ assert.equal(store.cancelMatchmaking(r2.room.code, "u2").ok, true);
 
 // Full 5/5 dynasty -> starts direct draft without public matchmaking
 assert.equal(store.joinRoom(r2.room.code, { userId: "u8", userName: "Player u8" }).ok, true);
+store.setReady(r2.room.code, "u8", true);
 const fullDynastyStart = store.startRoom(r2.room.code, "u2");
 assert.equal(fullDynastyStart.ok, true);
 assert.equal(fullDynastyStart.kind, "DIRECT_DRAFT");
