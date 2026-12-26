@@ -285,6 +285,8 @@ export function factionScores(world){
   return scores;
 }
 export const SEASON_GOAL = 1500;
+
+export function revivalForShare(share){const D=Math.max(0,(1/3-share)/(1/3));return {share,D,eliteBonus:Math.min(25,25*D),eliteCap:65,deputyLevel:D>=0.20?Math.max(3,5-Math.floor(3*D)):5,deputyRate:Math.min(25,15+10*D),generalLevel:D>=0.35?Math.max(5,8-Math.floor(4*D)):8,generalRate:Math.min(18,10+8*D),specialCap:75};}
 export const seasonRewards = rank => rank===1?{silver:20000,foodKg:2000,timber:1000}:rank===2?{silver:12000,foodKg:1200,timber:600}:{silver:8000,foodKg:800,timber:400};
 export const DAILY_QUESTS = [
   {id:"win",label:"Thắng 1 trận giao chiến",target:1,reward:{silver:500,foodKg:100}},
