@@ -509,7 +509,7 @@ async function sweepAppwriteMatchmaking() {
       });
       for (const source of ordered) {
         if (anchor.slots.every((slot) => !slot.isEmpty && !slot.isAI)) break;
-        if (!roomsCompatible(ranksOf(anchor), ranksOf(source), band)) {
+        if (!roomsCompatible(ranksOf(anchor), ranksOf(source), band, queueHumans)) {
           logMatchDecision({ mode: anchor.modeId, band, waitedSec, queueHumans, merged: false, reason: "band" });
           continue;
         }
@@ -2433,7 +2433,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
               if (member) { noteVerifiedRank(account.$id, member.pvpRank || 0);
-                if (payload.userId) noteVerifiedRank(payload.userId, member.pvpRank || 0); }
+                if (payload.userId && String(payload.userId) === String(account.$id)) noteVerifiedRank(payload.userId, member.pvpRank || 0); // alias khóa JWT }
             }
           }
           return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));

@@ -34,18 +34,20 @@ export function rankOf(id) {
   const hit = verifiedRank.get(String(id || ""));
   return hit ? hit.rank : null; // null = chưa xác thực, không tin rank client gửi
 }
-export function skillBand({ active7d: active = 0, queueHumans = 0, required = 4, waitedSec = 0 } = {}) {
+let emaActive = null;
+export function smoothActive(active) { // EMA + hysteresis ±10%
+  if (emaActive === null) emaActive = active;
+  else if (Math.abs(active - emaActive) > emaActive * 0.1) emaActive = emaActive * 0.8 + active * 0.2;
+  return emaActive;
+}
+export function skillBand({ active7d: rawActive = 0, queueHumans = 0, required = 4, waitedSec = 0 } = {}) {
+  const active = smoothActive(rawActive); // EMA nối thật vào band
   const c = MATCH_SKILL_CONFIG;
   if (waitedSec >= c.maxWaitSec) return Infinity;
   if (active < c.sparseActive7d || queueHumans < required) return Infinity; // ít: nới hết
   const t = Math.min(1, Math.max(0, Math.log10(Math.max(active, c.sparseActive7d) / c.sparseActive7d)));
   const base = c.mediumBand - (c.mediumBand - c.denseBand) * t; // log 600->200
   return base + waitedSec * c.widenPerSec;
-}
-let emaActive = null;
-export function smoothActive(active) { // EMA + hysteresis ±10%
-  if (emaActive === null || Math.abs(active - emaActive) > emaActive * 0.1) emaActive = emaActive === null ? active : emaActive * 0.8 + active * 0.2;
-  return emaActive;
 }
 export function roomsCompatible(anchorRanks, sourceRanks, band, queueHumans = 0) {
   const hasNew = [...anchorRanks, ...sourceRanks].some(r => r === null || r === undefined || r < 100);
