@@ -319,7 +319,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
-    } else if (action === "chronicle_gold_claim","chronicle_progress_record") {
+    } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
       const chapter = Number(input.chapter);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
       if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
