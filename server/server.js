@@ -2593,7 +2593,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
         return reply({ok:true,catalogVersion,cache:"versioned",heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION}); }
-      if(String(input.action).startsWith("account_level_")) {
+      if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
       }
@@ -3270,6 +3270,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
+            if (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object") slot.heroLevels = sanitizeHeroLevelsMap(lvlMember.heroLevels);
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
               if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
                 (slot.equippedSkins ||= {})[hid] = skinId;
