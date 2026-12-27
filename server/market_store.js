@@ -19,8 +19,8 @@ export async function marketAction(db, user, input, now = Date.now()) {
     mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
-      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S <= 0 || p.R <= 0 || p.S > 1e12 || p.R > 1e12) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; }
-      else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.price)/v.price < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; }
+      else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.base)/v.base < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
       return { stock: Math.round(p.S), midPer100: Math.round(mid * 100),
