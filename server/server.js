@@ -2353,7 +2353,7 @@ function tickDraftRoom(roomId, room) {
     if (elapsedMs >= botThresholdSec * 1000 || elapsed >= 40) {
       const used = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => slot.heroId));
       const hoverPool = getCandidateIdsForSlot(currentSlot);
-      const hoverOk = Number.isInteger(currentSlot.hoverHeroId) && currentSlot.hoverHeroId >= 1 && currentSlot.hoverHeroId <= (currentSlot.isAdmin ? 100 : 50) && (hoverPool.length === 0 || hoverPool.includes(currentSlot.hoverHeroId));
+      const hoverOk = Number.isInteger(currentSlot.hoverHeroId) && currentSlot.hoverHeroId >= 1 && currentSlot.hoverHeroId <= 100 && (hoverPool.length === 0 || hoverPool.includes(currentSlot.hoverHeroId));
       let heroId = hoverOk && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
       if (!heroId) {
         const filteredPool = getCandidateIdsForSlot(currentSlot);
@@ -3238,7 +3238,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
           const heroId = Number(payload.heroId || payload.hero_id || 0);
           const adminMayPickExtendedHero = requestedSlot.isAdmin === true;
-          if (!Number.isInteger(heroId) || heroId < 1 || heroId > (adminMayPickExtendedHero ? 100 : 50)) {
+          if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng không hợp lệ" }));
           }
           const selectedHeroIds = room.draft.slots.filter((entry) => entry.isLocked).map((entry) => entry.heroId);
@@ -3315,7 +3315,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const targetSeat = currentSeat || boundSeat || Number(payload.seat || 0);
           const slot = room.draft.slots.find((s) => s.seat === targetSeat);
           const hoverPool = slot ? getCandidateIdsForSlot(slot) : [];
-          const hoverValid = slot && Number.isInteger(heroId) && heroId >= 1 && heroId <= (slot.isAdmin ? 100 : 50) && (hoverPool.length === 0 || hoverPool.includes(heroId));
+          const hoverValid = slot && Number.isInteger(heroId) && heroId >= 1 && heroId <= 100 && (hoverPool.length === 0 || hoverPool.includes(heroId));
           if (slot && !slot.isLocked && hoverValid) {
             slot.hoverHeroId = heroId;
             slot.hoverHeroName = heroName;
