@@ -1325,7 +1325,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     burst.push(now);
     qp.times = burst; qp.lastAt = now; qp.history = [...qp.history, { id: phraseId, at: now }].slice(-10);
     globalThis.__quickPhraseState.set(qpKey, qp);
-    while (globalThis.__quickPhraseState.size > 10000) globalThis.__quickPhraseState.delete(globalThis.__quickPhraseState.keys().next().value);
+    if (globalThis.__quickPhraseState.size > 10000) for (const [k,v] of globalThis.__quickPhraseState) { if (k!==qpKey && now-(v.times?.[v.times.length-1]||0)>3600000) globalThis.__quickPhraseState.delete(k); if (globalThis.__quickPhraseState.size<=10000) break; }
     text = QUICK_PHRASES[phraseId];
     quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
   } else {
@@ -1360,7 +1360,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     } else {
       globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
       const cs = globalThis.__chatState, acct = String(sender.userId || socket.socialUserId || "");
-      if (guildDb && acct) { try { const m = await guildDb.get("guild_members", acct); if (m?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch { return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
+      if (!guildDb || !acct) return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); { try { const m = await guildDb.get("guild_members", acct); if (m?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch { return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
       const last = cs.last.get("battle:"+acct) || 0;
       if (acct && now - last < 3000) return sendChatError(socket, channel, "Vui lòng chờ 3 giây trước khi gửi tiếp");
       if (acct) cs.last.set("battle:"+acct, now);
