@@ -29,7 +29,7 @@ import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } f
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
-import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
+import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
@@ -1255,7 +1255,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     for (const b of (m0?.chatBlocks||[])) cs0.blocks.get(String(sender.userId)).add(String(b));
     if (channel === "lobby") { const sp = serverChatProfile(m0); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex; sender.titles = sp.titles; sender.title = sp.titles[0] || ""; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
-  } catch {} }
+  } catch { if (channel === "lobby" && action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
   if (channel === "lobby" && !guildDb) { sender.level = 1; sender.exp = 0; sender.rankIndex = 0; sender.titles = []; sender.title = ""; }
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
@@ -1271,7 +1271,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       await tx.put("guild_members", me, m);
       if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId && ((history||[]).some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)) || lobbyChatHistoryCache.some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)))) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
         t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now(),w:reportWeight(m)}];
-        if (t.chatReporters.reduce((a,r)=>a+(Number(r.w)||0.25),0) >= 3) { t.chatMuteUntil = Date.now() + reportMuteMs(t.chatMuteCount || 0); t.chatMuteCount = (t.chatMuteCount || 0) + 1; t.chatReporters = []; }
+        if (!(t.chatMuteUntil > Date.now()) && t.chatReporters.reduce((a,r)=>a+(Number(r.w)||0.25),0) >= 3) { if (!t.chatMuteFirstAt || Date.now()-t.chatMuteFirstAt>7*86400000) t.chatMuteFirstAt = Date.now(); t.chatMuteUntil = cappedMuteUntil(Date.now(), t.chatMuteCount || 0, t.chatMuteFirstAt); t.chatMuteCount = (t.chatMuteCount || 0) + 1; t.chatReporters = []; }
         await tx.put("guild_members", String(payload.targetUserId), t); }
     }); } catch {} }
     return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "", messageId: String(payload.messageId || "") }));

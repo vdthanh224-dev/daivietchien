@@ -130,7 +130,7 @@ export function serverChatProfile(member) {
   const level = levelForExp(Math.max(0, Number(member?.accountExp) || 0)).level;
   return { level, exp: Math.max(0, Number(member?.accountExp) || 0),
     rankIndex: Math.max(0, Number(member?.pvpRank) || 0),
-    titles: Array.isArray(member?.titles) ? member.titles.filter(t=>typeof t==="string").slice(0,64) : [] };
+    titles: [...new Set([member?.title, ...(Array.isArray(member?.ownedTitles)?member.ownedTitles:[]), ...(Array.isArray(member?.titles)?member.titles:[])].filter(t=>typeof t==="string"&&t).slice(0,64))] };
 }
 export function lobbyCooldownMs(level, activeChatters, isAdmin=false) {
   if (isAdmin) return 1000;
@@ -145,6 +145,9 @@ export function activeChatterCount(lastMap, now, windowMs = 2 * 60000) {
 }
 export function reportMuteMs(muteCount) {
   return [10, 30, 60, 1440][Math.min(3, Math.max(0, Number(muteCount) || 0))] * 60000;
+}
+export function cappedMuteUntil(now, muteCount, firstAt) {
+  return Math.min(now + reportMuteMs(muteCount), (Number.isFinite(Number(firstAt)) && firstAt !== undefined && firstAt !== null ? Number(firstAt) : now) + 24 * 3600000);
 }
 export function reportWeight(member) {
   const lv = serverChatProfile(member).level;

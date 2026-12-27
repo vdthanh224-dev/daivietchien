@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
+import { serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { cumulativeExp } from "./account_level_store.js";
 let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
 ok(serverChatProfile({accountExp:0}).level===1,"EXP0 Lv1 server");
@@ -14,4 +14,6 @@ ok(reportMuteMs(0)===600000&&reportMuteMs(1)===1800000&&reportMuteMs(3)===864000
 ok(serverChatProfile(undefined).level===1&&serverChatProfile(undefined).titles.length===0,"không bản ghi Lv1 danh hiệu rỗng");
 ok(reportWeight({accountExp:0})===0.25&&reportWeight({accountExp:cumulativeExp(10)})===1,"trọng số báo cáo theo cấp server");
 ok(3*reportWeight({accountExp:0})<3,"ba phụ Lv1 không đủ khóa");
+ok(serverChatProfile({title:"Vương",ownedTitles:["Khanh"]}).titles.join()=="Vương,Khanh","danh hiệu thật server giữ");
+ok(cappedMuteUntil(100000000,9,0)<=24*3600000,"trần khóa 24h không vô hạn");
 console.log(pass+" PASS");
