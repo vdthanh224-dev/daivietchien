@@ -146,3 +146,7 @@ export function activeChatterCount(lastMap, now, windowMs = 2 * 60000) {
 export function reportMuteMs(muteCount) {
   return [10, 30, 60, 1440][Math.min(3, Math.max(0, Number(muteCount) || 0))] * 60000;
 }
+export function reportWeight(member) {
+  const lv = serverChatProfile(member).level;
+  return lv >= 10 ? 1 : lv >= 5 ? 0.5 : 0.25;
+}
