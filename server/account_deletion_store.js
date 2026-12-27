@@ -28,9 +28,9 @@ async function purgeExpired(tx, uid, now) {
   if (m.guild) {
     const g = await tx.get("guilds", m.guild).catch(() => null);
     if (g) {
-      g.members = (g.members || []).filter(x => x !== uid);
-      g.deputies = (g.deputies || []).filter(x => x !== uid);
-      g.applications = (g.applications || []).filter(a => a.uid !== uid);
+      g.members = (Array.isArray(g.members) ? g.members : []).filter(x => x && x !== uid);
+      g.deputies = (Array.isArray(g.deputies) ? g.deputies : []).filter(x => x && x !== uid);
+      g.applications = (Array.isArray(g.applications) ? g.applications : []).filter(a => a && a.uid !== uid);
       { const alive = [];
         for (const cand of g.members) {
           const cm = await tx.get("guild_members", cand).catch(() => null);
@@ -66,11 +66,11 @@ async function purgeExpired(tx, uid, now) {
   }
   // Mọi kho suy ra từ uid: bạn bè, thông thạo, Chiến Dịch, Dinh Thự
   const friendRow = await tx.get("guilds", hashId("fr_","friends",uid)).catch(() => null);
-  for (const fid of friendRow?.friends || []) {
+  for (const fid of Array.isArray(friendRow?.friends) ? friendRow.friends : []) {
     const other = await tx.get("guilds", hashId("fr_","friends",fid)).catch(() => null);
-    if (other) { other.friends=(other.friends||[]).filter(x=>x!==uid);
-      other.incoming=(other.incoming||[]).filter(r=>r.fromUserId!==uid&&r.toUserId!==uid);
-      other.blocked=(other.blocked||[]).filter(x=>x!==uid);
+    if (other) { other.friends=(Array.isArray(other.friends)?other.friends:[]).filter(x=>x!==uid);
+      other.incoming=(Array.isArray(other.incoming)?other.incoming:[]).filter(r=>r&&r.fromUserId!==uid&&r.toUserId!==uid);
+      other.blocked=(Array.isArray(other.blocked)?other.blocked:[]).filter(x=>x!==uid);
       await tx.put("guilds", hashId("fr_","friends",fid), other); }
   }
   const campaignPid = "p" + createHash("sha256").update(uid).digest("hex").slice(0,30); // khớp playerId campaign_store
