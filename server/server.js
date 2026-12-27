@@ -1986,13 +1986,13 @@ function generate2v2RoundPools(draft, _round) {
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
     // Bể server sinh từ toàn bộ tướng, không lọc theo availableHeroIds client khai
     // (khai 1 tướng mạnh không thu hẹp bể được nữa).
-    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => id>=1 && id<=50 && !locked.has(id));
+    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => id>=1 && id<=100 && !locked.has(id));
     slot.candidateHeroIds = Array.from(new Set([...owned, ...allIds.filter((id) => !locked.has(id))])).slice(0, 8);
   }
 }
 
 function getCandidateIdsForSlot(slot) {
-  const cap = slot?.isAdmin ? 100 : 50; return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= cap) : [];
+  const cap = 100; // tướng thưởng Lv35 id 59/60 chọn được return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= cap) : [];
 }
 
 function draftMessage(roomId, draft, room = null) {
