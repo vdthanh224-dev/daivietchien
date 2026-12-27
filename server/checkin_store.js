@@ -19,7 +19,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
         reward: CHECKIN_MILESTONES[d], claimed: !!r[`checkin_milestone:${month}:${d}`],
         claimable: claimedDays.length >= d && !r[`checkin_milestone:${month}:${d}`] })),
       dailyQuestRewards: DAILY_QUEST_REWARDS,
-      questProgress: (m.questProgress || {})[day] || {},
+      questProgress: (()=>{const q=(m.questProgress&&typeof m.questProgress==="object"&&!Array.isArray(m.questProgress))?m.questProgress[day]:null; return (q&&typeof q==="object"&&!Array.isArray(q))?Object.fromEntries(["play1","play3","win1","win3"].map(k=>[k,Math.min(99,Math.max(0,Math.floor(Number(q[k])||0)))])):{};})(),
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
   if (input.action === "quest_progress") return db.transaction(async tx => {
