@@ -14,7 +14,7 @@ export async function deletionGate(db, account, action) {
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
   let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (m?.deletion?.locked) return { blocked:true, error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
-  if (m?.sessionEpochAt && (!account.authIssuedAt || (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < m.sessionEpochAt))
+  if (m?.sessionEpochAt && (!account.authIssuedAt || ((account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < m.sessionEpochAt && (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) !== m.sessionAllowedIat)))
     return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
@@ -139,7 +139,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (!m.deletion) return { ok: true, cancelled: false };
       if (now >= m.deletion.deleteAt) return { blocked:true, error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
       if (!freshAuth(account, now)) return { blocked:true, error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
-      delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionEpochAt=(()=>{const v=Number(account.authIssuedAt)||now;return v<1e12?v*1000:v;})(); // JWT hủy còn sống, cũ hơn chết
+      delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionAllowedIat=(()=>{const v=Number(account.authIssuedAt)||now;return v<1e12?v*1000:v;})(); m.sessionEpochAt=Math.max(Number(m.sessionEpochAt)||0, now); // epoch không lùi, JWT hủy sống qua allowedIat
       delete index[account.$id];
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
