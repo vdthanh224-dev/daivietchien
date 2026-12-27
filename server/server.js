@@ -3246,7 +3246,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này đã được chọn" }));
           }
           const candidatePool = getCandidateIdsForSlot(requestedSlot);
-          if (is2v2 && candidatePool.length > 0 && !candidatePool.includes(heroId)) {
+          if (candidatePool.length > 0 && !candidatePool.includes(heroId)) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này không nằm trong bể tướng của bạn" }));
           }
           const pickedSlot = requestedSlot;
