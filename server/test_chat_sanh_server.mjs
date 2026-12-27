@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
+import { cumulativeExp } from "./account_level_store.js";
+let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
+ok(serverChatProfile({accountExp:0}).level===1,"EXP0 Lv1 server");
+ok(serverChatProfile({accountExp:cumulativeExp(30),pvpRank:1234,titles:["Vương"]}).level===30,"cấp/hạng/danh hiệu server");
+ok(lobbyCooldownMs(1,1)===30000,"Lv1 vắng 30s");
+ok(lobbyCooldownMs(30,1)<lobbyCooldownMs(1,1),"cấp cao hồi sớm");
+ok(lobbyCooldownMs(1,20)>lobbyCooldownMs(1,1),"đông hồi muộn");
+const now=Date.now(), last=new Map([["a",now],["b",now-1000],["c",now-10*60000],["battle:d",now]]);
+ok(activeChatterCount(last,now)===2,"đông người chat thật cửa sổ 2 phút, AFK không tính");
+ok(STREAK_WINDOW_MS===300000,"streak cửa sổ 5 phút");
+ok(reportMuteMs(0)===600000&&reportMuteMs(1)===1800000&&reportMuteMs(3)===86400000,"khóa báo cáo tăng dần");
+console.log(pass+" PASS");

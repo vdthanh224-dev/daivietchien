@@ -123,3 +123,26 @@ export function createLobbyChatStore({ request, documentsPath, limit = LOBBY_CHA
     appendMany: (messages) => serial(async () => saveMessages(messages)),
   };
 }
+
+// Chat sảnh: cấp/hạng/danh hiệu phía server, streak có cửa sổ, đông người thật.
+import { levelForExp } from "./account_level_store.js";
+export function serverChatProfile(member) {
+  const level = levelForExp(Math.max(0, Number(member?.accountExp) || 0)).level;
+  return { level, exp: Math.max(0, Number(member?.accountExp) || 0),
+    rankIndex: Math.max(0, Number(member?.pvpRank) || 0),
+    titles: Array.isArray(member?.titles) ? member.titles.filter(t=>typeof t==="string").slice(0,64) : [] };
+}
+export function lobbyCooldownMs(level, activeChatters, isAdmin=false) {
+  if (isAdmin) return 1000;
+  const lv = Math.min(80, Math.max(1, Number(level) || 1));
+  const active = Math.max(1, Number(activeChatters) || 1);
+  return Math.min(90000, Math.max(3000, 30000 * (1 + (active - 1) * 0.1) / (1 + (lv - 1) * 0.15)));
+}
+export const STREAK_WINDOW_MS = 5 * 60000;
+export function activeChatterCount(lastMap, now, windowMs = 2 * 60000) {
+  let n = 0; for (const [k, t] of lastMap) if (!k.startsWith("battle:") && now - t < windowMs) n++;
+  return Math.max(1, n);
+}
+export function reportMuteMs(muteCount) {
+  return [10, 30, 60, 1440][Math.min(3, Math.max(0, Number(muteCount) || 0))] * 60000;
+}

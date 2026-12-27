@@ -29,7 +29,7 @@ import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } f
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
-import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT } from "./lobby_chat_store.js";
+import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
@@ -1253,6 +1253,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs0 = globalThis.__chatState; if (!cs0.blocks.has(String(sender.userId))) cs0.blocks.set(String(sender.userId), new Set());
     for (const b of (m0?.chatBlocks||[])) cs0.blocks.get(String(sender.userId)).add(String(b));
+    if (m0 && channel === "lobby") { const sp = serverChatProfile(m0); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex; if (sp.titles.length) sender.titles = sp.titles; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
   } catch {} }
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
@@ -1269,7 +1270,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       await tx.put("guild_members", me, m);
       if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId && ((history||[]).some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)) || lobbyChatHistoryCache.some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)))) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
         t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now()}];
-        if (t.chatReporters.length >= 3) { t.chatMuteUntil = Date.now() + 10*60000; t.chatReporters = []; }
+        if (t.chatReporters.length >= 3) { t.chatMuteUntil = Date.now() + reportMuteMs(t.chatMuteCount || 0); t.chatMuteCount = (t.chatMuteCount || 0) + 1; t.chatReporters = []; }
         await tx.put("guild_members", String(payload.targetUserId), t); }
     }); } catch {} }
     return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "", messageId: String(payload.messageId || "") }));
@@ -1337,12 +1338,10 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       const acct = String(sender.userId || socket.socialUserId || "");
       globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
       const cs = globalThis.__chatState;
+      if (now - (cs.streakAt || 0) > STREAK_WINDOW_MS) { cs.streak = 0; cs.streakUser = ""; }
       if (cs.streakUser === acct && cs.streak >= 5)
         return sendChatError(socket, channel, "Bạn đã gửi 5 tin liên tiếp, hãy chờ người khác lên tiếng");
-      const level = Math.min(30, Math.max(1, Number(sender.level) || 1)); // kẹp trần, Lv10000 không xuống sàn
-      const active = Math.max(1, lobbyChatSockets.size);
-      const cooldownMs = sender.isAdmin ? 1000 : Math.min(90000, Math.max(3000,
-        30000 * (1 + (active - 1) * 0.1) / (1 + (level - 1) * 0.15)));
+      const cooldownMs = lobbyCooldownMs(sender.level, activeChatterCount(cs.last, now), sender.isAdmin);
       const last = cs.last.get(acct) || 0;
       if (acct && now - last < cooldownMs) {
         const remain = Math.ceil((cooldownMs - (now - last)) / 1000);
@@ -1350,7 +1349,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
         return sendChatError(socket, channel, `Chat đang hồi, chờ ${remain} giây nữa`);
       }
       if (acct) cs.last.set(acct, now);
-      if (cs.streakUser === acct) cs.streak++; else { cs.streakUser = acct; cs.streak = 1; }
+      if (cs.streakUser === acct) cs.streak++; else { cs.streakUser = acct; cs.streak = 1; } cs.streakAt = now;
     } else {
       globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
       const cs = globalThis.__chatState, acct = String(sender.userId || socket.socialUserId || "");
