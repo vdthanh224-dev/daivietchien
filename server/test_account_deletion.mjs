@@ -9,6 +9,7 @@ const db={async transaction(fn){const tx={
 const now=Date.parse("2026-12-27T00:00:00Z"), DAY=86400000;
 const fresh={$id:"u1",authIssuedAt:now-60000}, stale={$id:"u1",authIssuedAt:now-3600000};
 rows.set("guild_members:u1",{name:"A",guild:"g1",legal:{fullName:"Nguyễn Văn A",birthDate:"2000-01-01",phone:"+84900000000"}});
+rows.set("guild_members:u2",{name:"B2",guild:"g1"});
 rows.set("guilds:g1",{name:"Đoàn",leader:"u1",deputies:["u2"],members:["u1","u2"]});
 rows.set("guilds:ev_phong_vuong_v1",{mail:{u1:[1]},titles:{u1:[1]},seals:{u1:{}},profiles:{u1:{}},emperor:{u1:{}}});
 let r=await accountDeletionAction(db,stale,{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},now);
@@ -69,4 +70,18 @@ rows.set("guild_members:u5",{sessionEpoch:1,sessionEpochAt:now});
 ok((await deletionGate(db,{$id:"u5"},"event_view"))?.code==="session_revoked","JWT thiếu iat sau epoch bị chặn");
 ok((await deletionGate(db,{$id:"u5",authIssuedAt:now-1000},"event_view"))?.code==="session_revoked","JWT cũ bị chặn");
 ok(await deletionGate(db,{$id:"u5",authIssuedAt:now+1000},"event_view")===null,"JWT mới qua");
+// hủy mở khóa WS + trưởng ma
+rows.set("guild_members:u6",{name:"F"});
+r=await accountDeletionAction(db,{$id:"u6",authIssuedAt:now},{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},now);
+ok((await deletionGate(db,{$id:"u6"},"ws_action"))?.code==="account_locked_deletion","chờ xóa khóa WS");
+r=await accountDeletionAction(db,{$id:"u6",authIssuedAt:now+60000},{action:"account_delete_cancel"},now+60000);
+ok(r.cancelled && await deletionGate(db,{$id:"u6"},"ws_action")===null,"hủy mở khóa WebSocket");
+rows.set("guild_members:u7",{guild:"g7",deletion:{deleteAt:now,locked:true}});
+rows.set("guild_members:u8",{deletion:{deleteAt:now+DAY,locked:true}});
+rows.set("guild_members:u9",{name:"I"});
+rows.set("guilds:g7",{leader:"u7",deputies:["u8","ghost"],members:["u7","u8","ghost","u9"],applications:[{uid:"u7"}]});
+rows.set("guilds:account_deletions_v1",{u7:now});
+await sweepDeletions(db,now+1000);
+ok(rows.get("guilds:g7").leader==="u9","trưởng chỉ trao người sống, bỏ phó ma");
+ok(!rows.get("guilds:g7").applications.length,"quét applications");
 console.log(`\n${pass} PASS`);

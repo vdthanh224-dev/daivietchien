@@ -30,7 +30,16 @@ async function purgeExpired(tx, uid, now) {
     if (g) {
       g.members = (g.members || []).filter(x => x !== uid);
       g.deputies = (g.deputies || []).filter(x => x !== uid);
-      if (g.leader === uid) g.leader = g.deputies[0] || g.members[0] || "";
+      g.applications = (g.applications || []).filter(a => a.uid !== uid);
+      if (g.leader === uid) {
+        g.leader = "";
+        for (const cand of [...g.deputies, ...g.members]) {
+          const cm = await tx.get("guild_members", cand).catch(() => null);
+          if (cm && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
+        }
+        g.members = g.members.filter(x => x === g.leader || true);
+        if (!g.leader) g.members = [];
+      }
       if (g.members.length) await tx.put("guilds", m.guild, g);
       else if (tx.remove) await tx.remove("guilds", m.guild).catch(() => {});
     }
@@ -118,7 +127,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (!m.deletion) return { ok: true, cancelled: false };
       if (now >= m.deletion.deleteAt) return { error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
       if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
-      delete m.deletion;
+      delete m.deletion; delete m.sessionEpochAt; delete m.hidden; // hủy là mở khóa WebSocket
       delete index[account.$id];
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
