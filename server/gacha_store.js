@@ -30,7 +30,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const take = n => { let left = n; for (const k of Object.keys(m.shards)) { const u = Math.min(left, freeOf(k)); m.shards[k] -= u; left -= u; if (!left) break; } };
     if (input.to === "ticket") {
       if (total < 20) throw new Error("Cần 20 mảnh để đổi 1 Vé.");
-      take(20); m.tickets = (m.tickets || 0) + 1; m.shardExchange.tickets++;
+      take(20); m.tickets = Math.max(0,Math.floor(Number(m.tickets)||0)) + 1; m.shardExchange.tickets++;
     } else {
       const hero = Math.floor(Number(input.heroId)); if (!(hero >= 1 && hero <= 100)) throw new Error("Tướng không hợp lệ.");
       if (total - freeOf(hero) < 3) throw new Error("Cần 3 mảnh tướng khác.");
@@ -47,7 +47,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     m.receipts = m.receipts || {};
     const key = input.requestId ? "gacha:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: 100, odds: "1/100", pity: false };
-    if ((m.tickets || 0) < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
+    m.tickets=Math.max(0,Math.floor(Number(m.tickets)||0)); if (m.tickets < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
     m.tickets -= 1;
     const heroId = gachaDrawHero();
     m.shards=(m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}; {const _n={}; for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _n[h]=(_n[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_n;} m.shards[heroId]=(m.shards[heroId]||0)+5; for(const k of Object.keys(m.receipts)) if(k.startsWith("gacha:")&&now-(m.receipts[k]?.at||0)>30*86400000) delete m.receipts[k];
