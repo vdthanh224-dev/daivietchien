@@ -326,7 +326,7 @@ async function settleGuildMatch(room,seat) {
     if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
       m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
-      const _base=(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12);
+      const _base=(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
       const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
       m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
