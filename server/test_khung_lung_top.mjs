@@ -32,3 +32,23 @@ ok(rows.get("guild_members:u1").gold===100,"claim trùng không cộng đôi");
 r=await eventAction(db,user,{action:"event_card_back_equip",cardBackId:""},now);
 ok(r.equippedCardBack==="default","gỡ lưng về mặc định");
 console.log(`\n${pass} PASS`);
+
+// Settle thật: trưởng + thành viên đóng góp ngang nhau, người không đóng góp không thư, chỉ trưởng Ấn
+const rows2=new Map();
+const db2={async transaction(fn){const tx={async get(t,id){return structuredClone(rows2.get(`${t}:${id}`)||null);},async put(t,id,v){rows2.set(`${t}:${id}`,structuredClone(v));}};return fn(tx);}};
+const closeAt=now-1000;
+const period={closeAt,end:closeAt+7200000,personal:{},guild:{"truoc-2027-02":{g1:{name:"Đoàn A",score:1000,updatedAt:closeAt-1000,leader:"leader",contributors:{leader:600,member:400,idle:0}}}},personalName:"Nhiếp Chính Vương",guildName:"Thống Lĩnh Vương",congName:"Thống Lĩnh Công"};
+rows2.set("guilds:ev_phong_vuong_v1",{periods:{"vuong-0":period},khanh:{},titles:{},emperor:{},receipts:{},profiles:{leader:{name:"Trưởng"},member:{name:"Thành viên"}},mail:{},seals:{}});
+rows2.set("guilds:g1",{name:"Đoàn A",leader:"leader",members:["leader","member","idle"],level:1,fund:0});
+rows2.set("guild_members:leader",{name:"Trưởng",guild:"g1"});
+rows2.set("guild_members:member",{name:"Thành viên",guild:"g1"});
+await eventAction(db2,{$id:"leader",$createdAt:new Date(now).toISOString()},{action:"event_view"},now);
+const st=rows2.get("guilds:ev_phong_vuong_v1");
+const leaderMail=st.mail.leader.filter(m=>m.kind?.startsWith("vuong-quan-doan")); const memberMail=st.mail.member.filter(m=>m.kind?.startsWith("vuong-quan-doan"));
+ok(leaderMail.length===1 && memberMail.length===1 && !st.mail.idle,"settle: trưởng+đóng góp có thư, không đóng góp không thư");
+ok(JSON.stringify(leaderMail[0].reward)===JSON.stringify(memberMail[0].reward),"settle: thưởng thành viên = trưởng gồm lưng");
+ok(memberMail[0].reward.cardBack.id==="card_back_top_vuong-quan-doan_1","settle: lưng Top1 Quân Đoàn");
+ok(!!st.seals.leader && !st.seals.member,"chỉ trưởng có Ấn");
+await eventAction(db2,{$id:"member",$createdAt:new Date(now).toISOString()},{action:"event_view"},now+1000);
+ok(rows2.get("guilds:ev_phong_vuong_v1").mail.member.filter(m=>m.kind?.startsWith("vuong-quan-doan")).length===1,"chốt lại không trùng thư");
+console.log(`\nTổng ${pass} PASS`);
