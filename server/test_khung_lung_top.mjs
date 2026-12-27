@@ -46,7 +46,7 @@ await eventAction(db2,{$id:"leader",$createdAt:new Date(now).toISOString()},{act
 const st=rows2.get("guilds:ev_phong_vuong_v1");
 const leaderMail=st.mail.leader.filter(m=>m.kind?.startsWith("vuong-quan-doan")); const memberMail=st.mail.member.filter(m=>m.kind?.startsWith("vuong-quan-doan"));
 ok(leaderMail.length===1 && memberMail.length===1 && !st.mail.idle,"settle: trưởng+đóng góp có thư, không đóng góp không thư");
-ok(JSON.stringify(leaderMail[0].reward)===JSON.stringify(memberMail[0].reward),"settle: thưởng thành viên = trưởng gồm lưng");
+ok(!memberMail[0].reward.cardBack && leaderMail[0].reward.cardBack,"settle: thành viên không lưng, trưởng có lưng");
 ok(memberMail[0].reward.cardBack.id==="card_back_top_vuong-quan-doan_1","settle: lưng Top1 Quân Đoàn");
 ok(!!st.seals.leader && !st.seals.member,"chỉ trưởng có Ấn");
 await eventAction(db2,{$id:"member",$createdAt:new Date(now).toISOString()},{action:"event_view"},now+1000);
