@@ -324,14 +324,14 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
       if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? m.ownedHeroes.length : Object.keys(m.shards||{}).length; m.chronicleProgress = m.chronicleProgress && typeof m.chronicleProgress==="object" ? m.chronicleProgress : {}; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
       else if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
-      m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" ? m.chronicleGold : {};
+      if (action === "chronicle_gold_claim") { m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" ? m.chronicleGold : {};
       if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
       else {
         m.chronicleGold[chapter] = now;
         m.pendingShards = nonNeg(m.pendingShards) + 5;
         extra = { granted: { pendingShards: 5 }, chronicleGold: m.chronicleGold };
         markReceipt();
-      }
+      } }
     } else if (action === "create" || action === "join") {
       if (m.guild) fail("Bạn đã có quân đoàn.");
       if (action === "create") {
