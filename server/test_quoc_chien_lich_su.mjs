@@ -22,4 +22,11 @@ ok(m.matchHistory.bucket_la.length===1,"bucket sống qua invalid settle");
 const m2={}; let allOk=true;
 for(const mode of MATCH_HISTORY_MODES){ const rr=recordMatchHistory(m2,{id:"m-"+mode+":1",mode,result:"win",at:1}); if(!rr.ok) allOk=false; }
 ok(allOk&&Object.keys(matchHistoryView(m2).summary).length===MATCH_HISTORY_MODES.length,"mọi mode ghi+summary");
+const mp={matchHistory:JSON.parse('{"__proto__":[{"id":"p:1"}],"constructor":{"x":1},"bucket_obj":{"a":[1,2]}}')};
+recordMatchHistory(mp,{id:"qc2:1",mode:"quoc_chien",result:"win",at:3});
+const round=JSON.parse(JSON.stringify(mp.matchHistory));
+ok(Object.hasOwn(round,"__proto__")&&round["__proto__"][0].id==="p:1","bucket __proto__ giữ own key");
+ok(round.constructor.x===1&&round.bucket_obj.a.join()==="1,2","bucket constructor/object giữ nguyên");
+ok({}.x===undefined&&Object.prototype.x===undefined,"không pollute prototype");
+ok(matchHistoryView(mp).unknownBuckets["__proto__"].length===1,"view unknownBuckets __proto__");
 console.log(pass+" PASS");

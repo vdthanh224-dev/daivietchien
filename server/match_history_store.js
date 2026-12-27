@@ -20,9 +20,9 @@ export function sanitizeMatchHistoryEntry(raw){
     lineup};
 }
 export function matchHistoryOf(member){
-  const out={}; const src=member?.matchHistory&&typeof member.matchHistory==="object"?member.matchHistory:{};
-  // Giữ bucket lạ nguyên trạng, không xóa dữ liệu cũ khi ghi mode mới.
-  for(const [mode,rows] of Object.entries(src)) if(!MATCH_HISTORY_MODES.includes(mode)) out[mode]=Array.isArray(rows)?rows:[];
+  const out=Object.create(null); const src=member?.matchHistory&&typeof member.matchHistory==="object"?member.matchHistory:{};
+  // Giữ bucket lạ nguyên trạng mọi kiểu (__proto__/constructor/object), null-prototype chống mất/pollute.
+  for(const [mode,rows] of Object.entries(src)) if(!MATCH_HISTORY_MODES.includes(mode)) out[mode]=rows;
   for(const mode of MATCH_HISTORY_MODES){
     const rows=Array.isArray(src[mode])?src[mode]:[];
     out[mode]=rows.map(sanitizeMatchHistoryEntry).filter(Boolean).sort((a,b)=>a.at-b.at).slice(-50);
