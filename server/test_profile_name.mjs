@@ -106,4 +106,39 @@ const bf = { $id: "user_backfill_8888", name: "Tên Gốc Độc" };
 await profileNameAction(db, bf, { action: "profile_name_view" }, { now });
 const stealBf = await profileNameAction(db, { $id: "user_thief_9999", name: "Kẻ Trộm" }, { action: "profile_name_change", name: "Tên Gốc Độc", requestId: "thief-1" }, { now });
 ok(!stealBf.ok && stealBf.code === "duplicate_name", "backfill account.name chống trùng");
+
+// Whitelist homoglyph: NFC/NFD Việt đạt; Cyrillic/Hy Lạp/toàn chiều rộng/ẩn/emoji chặn rõ ký tự
+ok(validateDisplayName("Trần Hưng Đạo").ok, "tiếng Việt NFC đạt");
+ok(validateDisplayName("Trần Hưng Đạo".normalize("NFD")).ok && validateDisplayName("Trần Hưng Đạo".normalize("NFD")).name === "Trần Hưng Đạo", "tiếng Việt NFD đạt và lưu NFC");
+for (const [fake,label] of [["Аdmin","Cyrillic Admin giả"],["Αdmin","Hy Lạp Admin giả"],["Ａｄｍｉｎ","toàn chiều rộng Admin giả"],["Trần Hưng Đạо","Cyrillic o giả người thật"],["Tên\u200bẨn","zero-width ẩn"],["Tên\ufeffẨn","BOM ẩn"],["Tên🔥Hay","emoji"],["Tên\u00a0Hay","NBSP ẩn"]]) {
+  const checked = validateDisplayName(fake);
+  ok(!checked.ok && checked.code === "bad_chars" && checked.invalidChars.length >= 1 && checked.error.includes("Chỉ dùng chữ Latinh/tiếng Việt"), `${label} bị chặn rõ ký tự`);
+}
+ok(validateDisplayName("Аdmin").error.includes("dành riêng"), "Admin homoglyph ghi giống dành riêng");
+ok(validateDisplayName("  Trần   Hưng Đạo  ").name === "Trần Hưng Đạo", "khoảng trắng đầu/cuối/liên tiếp được gọn rõ");
+ok(!validateDisplayName("...").ok && !validateDisplayName("A..B").ok, "dấu câu rỗng/liên tiếp không tạo khóa giả");
+// Người cũ homoglyph: thư/thẻ, đổi miễn phí không tính changeCount, không giữ khóa cũ
+rows.set("guild_members:user_homo_1212", { displayName: "Trần Hưng Đạо", name: "Trần Hưng Đạо", displayNameChangeCount: 3, silver: 0, gold: 0 });
+rows.set("guilds:display_names_v1", { ...rows.get("guilds:display_names_v1"),
+  names: { ...(rows.get("guilds:display_names_v1")?.names || {}), tranhungda: ["user_homo_1212"] },
+  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), tranhungdao: { uid: "user_homo_1212", name: "Trần Hưng Đạо", until: now + 86400000 } } });
+const homo = { $id: "user_homo_1212", name: "Trần Hưng Đạо" };
+const homoView = await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
+ok(homoView.renameRequired.required === true && homoView.renameRequired.free === true && homoView.renameRequired.mail.kind === "danh-xung-homoglyph", "homoglyph cũ có thư/thẻ đổi lại");
+ok(homoView.fee.homoglyphFreeRemaining === true && homoView.fee.changeCount === 3, "homoglyph cũ miễn phí riêng, changeCount giữ 3");
+ok(!rows.get("guilds:display_names_v1").names.tranhungda && !rows.get("guilds:display_names_v1").previous.tranhungdao, "re-key bỏ khóa homoglyph và tên cũ homoglyph");
+const homoChanged = await profileNameAction(db, homo, { action: "profile_name_change", name: "Đạo Hưng Trần", requestId: "homo-1" }, { now });
+ok(homoChanged.ok && homoChanged.homoglyphFree === true && homoChanged.charged.silver === 0 && homoChanged.charged.gold === 0, "đổi sửa homoglyph không trừ Bạc/Kim Cương");
+ok(rows.get("guild_members:user_homo_1212").displayNameChangeCount === 3, "đổi sửa homoglyph không tăng changeCount");
+const homoAfter = await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
+ok(homoAfter.renameRequired.required === false && homoAfter.name === "Đạo Hưng Trần", "đổi xong thẻ homoglyph biến mất");
+const homoRetry = await profileNameAction(db, homo, { action: "profile_name_change", name: "Đạo Hưng Trần", requestId: "homo-1" }, { now });
+ok(homoRetry.duplicate === true && rows.get("guild_members:user_homo_1212").displayNameChangeCount === 3, "retry homoglyph không tính lượt/trừ đôi");
+// Quét sổ toàn cục: khóa rỗng/khóa script lạ/tên cũ homoglyph của người khác bị gỡ
+rows.set("guilds:display_names_v1", { names: { ...(rows.get("guilds:display_names_v1")?.names || {}), "": ["x"], "аdmin": ["y"], validkey: ["z","z"] },
+  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), tranhungdao: { uid: "other", name: "Trần Hưng Đạо", until: now + 86400000 } } });
+await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
+const scanned = rows.get("guilds:display_names_v1");
+ok(!scanned.names[""] && !scanned.names["аdmin"] && scanned.names.validkey.length === 1 && !scanned.previous.tranhungdao, "quét re-key sổ: khóa rỗng/script lạ/tên cũ homoglyph bị gỡ");
+ok(validateDisplayName("Tên🔥Hay").invalidChars[0].utf16Index === 3, "ký tự sai có vị trí UTF-16 cho client tô đỏ");
 console.log(`\n${pass} PASS`);

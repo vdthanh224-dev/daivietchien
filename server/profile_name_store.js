@@ -41,28 +41,97 @@ const PROFANE_TOKENS = new Set([
   "địt", "lồn", "cặc", "buồi", "đéo", "đụ", "đĩ", "phò", "cave",
 ]);
 
+export function isAllowedDisplayNameCodepoint(code) {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+    || [32, 45, 46, 95, 258, 259, 272, 273, 296, 297, 360, 361, 416, 417, 431, 432].includes(code)
+    || (code >= 0x00c0 && code <= 0x00d6) || (code >= 0x00d8 && code <= 0x00f6)
+    || (code >= 0x00f8 && code <= 0x00ff) || (code >= 0x1ea0 && code <= 0x1ef9);
+}
+const HIDDEN_CODES = new Set([0x00ad,0x061c,0x180e,0x200b,0x200c,0x200d,0x200e,0x200f,0x202a,0x202b,0x202c,0x202d,0x202e,0x2060,0x2061,0x2062,0x2063,0x2064,0x2066,0x2067,0x2068,0x2069,0xfeff]);
+export function isHiddenDisplayNameCodepoint(code) {
+  return code < 32 || (code >= 0x7f && code <= 0x9f) || HIDDEN_CODES.has(code) || (code >= 0xfe00 && code <= 0xfe0f);
+}
+const COMBINING_MARKS = new Set([0x0300,0x0301,0x0302,0x0303,0x0306,0x0309,0x031b,0x0323]);
+const CONFUSABLE_SKELETON = new Map(Object.entries({
+  "А":"a","а":"a","Α":"a","α":"a","Ａ":"a","ａ":"a","В":"b","Β":"b","С":"c","с":"c","ϲ":"c","Ｃ":"c",
+  "Е":"e","е":"e","Ε":"e","ε":"e","Ｅ":"e","Н":"h","Η":"h","І":"i","і":"i","Ι":"i","ι":"i","Ｉ":"i",
+  "Ј":"j","Κ":"k","κ":"k","М":"m","Μ":"m","Ｍ":"m","Ν":"n","ν":"n","О":"o","о":"o","Ο":"o","ο":"o","Ｏ":"o","ｏ":"o",
+  "Р":"p","р":"p","Ρ":"p","ρ":"p","Ѕ":"s","ѕ":"s","Ｓ":"s","Т":"t","Τ":"t","τ":"t","ｕ":"u","Ｕ":"u",
+  "Х":"x","х":"x","Χ":"x","χ":"x","Ｘ":"x","Ｙ":"y","ｙ":"y","Ｚ":"z","ｚ":"z",
+  "ｄ":"d","ｍ":"m","ｎ":"n","ｒ":"r","ｔ":"t","ｖ":"v","ｗ":"w","ｇ":"g","ｌ":"l","ｐ":"p","ｓ":"s","ｂ":"b","ｃ":"c","ｅ":"e","ｆ":"f","ｈ":"h","ｊ":"j","ｋ":"k","ｑ":"q","ｘ":"x","ｙ":"y","ｚ":"z",
+  "Ｄ":"d","Ｍ":"m","Ｎ":"n","Ｒ":"r","Ｔ":"t","Ｖ":"v","Ｗ":"w","Ｇ":"g","Ｌ":"l","Ｐ":"p","Ｓ":"s","Ｂ":"b","Ｃ":"c","Ｅ":"e","Ｆ":"f","Ｈ":"h","Ｊ":"j","Ｋ":"k","Ｑ":"q","Ｘ":"x","Ｙ":"y","Ｚ":"z",
+}));
+export function displayNameInvalidChars(rawValue) {
+  const raw = String(rawValue || "");
+  const chars = Array.from(raw);
+  const invalid = [];
+  for (let i = 0; i < chars.length;) {
+    const start = i;
+    i += 1;
+    while (i < chars.length && /^\p{M}$/u.test(chars[i])) i += 1;
+    const cluster = chars.slice(start, i).join("");
+    const composed = Array.from(cluster.normalize("NFC"));
+    const valid = composed.length === 1 && isAllowedDisplayNameCodepoint(composed[0].codePointAt(0))
+      && chars.slice(start + 1, i).every((ch) => COMBINING_MARKS.has(ch.codePointAt(0)));
+    if (valid) continue;
+    for (let index = start; index < i; index += 1) {
+      const ch = chars[index];
+      const code = ch.codePointAt(0);
+      const hidden = isHiddenDisplayNameCodepoint(code);
+      invalid.push({ index, utf16Index: chars.slice(0, index).join("").length, char: ch, display: hidden ? `[ẩn U+${code.toString(16).toUpperCase().padStart(4,"0")}]` : ch,
+        code, codePoint: `U+${code.toString(16).toUpperCase().padStart(4,"0")}`, hidden,
+        label: hidden ? `ký tự ẩn U+${code.toString(16).toUpperCase().padStart(4,"0")}` : `U+${code.toString(16).toUpperCase().padStart(4,"0")}` });
+    }
+  }
+  return invalid;
+}
+function confusableSkeleton(value) {
+  let out = "";
+  for (const ch of String(value || "").normalize("NFC")) {
+    const mapped = CONFUSABLE_SKELETON.get(ch) || foldDisplayName(ch);
+    for (const c of mapped) if (/[a-z0-9]/.test(c)) out += c;
+  }
+  return out;
+}
 export function normalizeDisplayName(value) {
-  return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim();
+  // Chỉ gọn khoảng trắng ASCII; NBSP/tab/zero-width phải lộ diện để bị chặn.
+  return String(value || "").normalize("NFC").replace(/ +/g, " ").replace(/^ +| +$/g, "");
 }
 
 export function validateDisplayName(rawValue, { isAdmin = false } = {}) {
-  const name = normalizeDisplayName(rawValue);
+  const raw = String(rawValue || "");
+  const name = normalizeDisplayName(raw);
+  const invalidChars = displayNameInvalidChars(raw);
+  if (invalidChars.length) {
+    const labels = invalidChars.map((item) => item.hidden
+      ? `ký tự ẩn (${item.codePoint})` : `“${item.display}” (${item.codePoint})`);
+    let error = `Chỉ dùng chữ Latinh/tiếng Việt. Ký tự ${labels.join(", ")} không hợp lệ.`;
+    const skeleton = confusableSkeleton(raw);
+    const leet = skeleton.replace(/1/g, "i").replace(/0/g, "o").replace(/3/g, "e")
+      .replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
+    if (RESERVED_COMPACT.some((word) => {
+      const target = word.replace(/[^a-z0-9]+/g, "");
+      return skeleton.includes(target) || leet.includes(target);
+    }) || RESERVED_EXACT.has(skeleton)) error += " Tên này giống danh xưng dành riêng.";
+    return { ok: false, code: "bad_chars", name, invalidChars, error };
+  }
   const chars = Array.from(name);
   if (chars.length < DISPLAY_NAME_MIN) {
-    return { ok: false, code: "too_short", name, error: `Danh xưng cần ít nhất ${DISPLAY_NAME_MIN} ký tự.` };
+    return { ok: false, code: "too_short", name, invalidChars, error: `Danh xưng cần ít nhất ${DISPLAY_NAME_MIN} ký tự.` };
   }
   if (chars.length > DISPLAY_NAME_MAX) {
-    return { ok: false, code: "too_long", name, error: `Danh xưng tối đa ${DISPLAY_NAME_MAX} ký tự.` };
+    return { ok: false, code: "too_long", name, invalidChars, error: `Danh xưng tối đa ${DISPLAY_NAME_MAX} ký tự.` };
   }
-  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(name) || /[ ._-]$/.test(name) || /[._-]{2,}/.test(name)) {
-    return { ok: false, code: "bad_chars", name, error: "Danh xưng chỉ gồm chữ, số, khoảng trắng, dấu chấm, gạch ngang hoặc gạch dưới." };
+  if (/^[ ._-]/.test(name) || /[ ._-]$/.test(name) || /[._-]{2,}/.test(name)) {
+    return { ok: false, code: "bad_chars", name, invalidChars,
+      error: "Dấu chấm, gạch ngang hoặc gạch dưới chỉ đặt giữa các chữ/số và không đặt liên tiếp." };
   }
   const folded = foldDisplayName(name);
   const compact = displayNameKey(name);
   const tokens = folded.split(/[^a-z0-9]+/).filter(Boolean);
   const digits = name.replace(/\D/g, "");
-  if (/https?|www\.|@|\.(com|vn|net|org|io|gg)\b/i.test(name) || digits.length >= 9 || /^\d+$/.test(compact)) {
-    return { ok: false, code: "contact", name, error: "Danh xưng không được chứa liên kết hoặc số điện thoại." };
+  if (/https?|www\.|@|\.(com|vn|net|org|io|gg)\b/i.test(name) || digits.length >= 9 || /^\d+$/.test(compact) || !compact) {
+    return { ok: false, code: "contact", name, invalidChars, error: "Danh xưng không được chứa liên kết hoặc số điện thoại." };
   }
   const leet = compact.replace(/1/g, "i").replace(/0/g, "o").replace(/3/g, "e")
     .replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
@@ -73,13 +142,13 @@ export function validateDisplayName(rawValue, { isAdmin = false } = {}) {
       return compact.includes(target) || leet.includes(target);
     });
   if (reserved && !isAdmin) {
-    return { ok: false, code: "reserved", name, error: "Tên này dành riêng, hãy chọn tên khác." };
+    return { ok: false, code: "reserved", name, invalidChars, error: "Tên này dành riêng, hãy chọn tên khác." };
   }
   const rawTokens = name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (PROFANE_COMPACT.some((word) => compact.includes(word)) || rawTokens.some((t) => PROFANE_TOKENS.has(t))) {
-    return { ok: false, code: "profane", name, error: "Tên chứa từ chưa phù hợp, hãy chọn tên khác." };
+    return { ok: false, code: "profane", name, invalidChars, error: "Tên chứa từ chưa phù hợp, hãy chọn tên khác." };
   }
-  return { ok: true, name, key: compact };
+  return { ok: true, name, key: compact, invalidChars };
 }
 
 // Tên tài khoản cũ (trước khi có sổ): cắt trần 16, tên dành riêng/tục của
@@ -99,17 +168,72 @@ function cleanIndex(raw) {
   return index;
 }
 
-function backfillCurrentName(index, account, member, isAdmin) {
+function rawCurrentDisplayName(account, member) {
+  return String(member?.displayName || account?.name || "");
+}
+export function scanDisplayNameIndex(index, now = Date.now()) {
+  let changed = false;
+  for (const [key, holdersRaw] of Object.entries(index.names || {})) {
+    const holders = [...new Set((Array.isArray(holdersRaw) ? holdersRaw : []).map(String).filter(Boolean))];
+    if (!/^[a-z0-9]+$/.test(key) || !holders.length) { delete index.names[key]; changed = true; continue; }
+    if (JSON.stringify(holders) !== JSON.stringify(holdersRaw)) { index.names[key] = holders; changed = true; }
+  }
+  for (const [key, entry] of Object.entries(index.previous || {})) {
+    const name = String(entry?.name || "");
+    if (!/^[a-z0-9]+$/.test(key) || !entry?.uid || Number(entry.until || 0) <= now
+      || displayNameInvalidChars(name).length || displayNameKey(name) !== key) {
+      delete index.previous[key]; changed = true;
+    }
+  }
+  return changed;
+}
+function prepareCurrentName(index, account, member, isAdmin, now = Date.now()) {
   const uid = String(account?.$id || "");
-  const stored = normalizeDisplayName(member?.displayName || "");
-  const name = stored ? safeAccountDisplayName({ $id: uid, name: stored }, isAdmin)
-    : safeAccountDisplayName(account, isAdmin);
-  const key = displayNameKey(name);
-  if (!key || !uid) return false;
-  const holders = Array.isArray(index.names[key]) ? index.names[key].map(String) : [];
-  if (holders.includes(uid)) return false;
-  holders.push(uid); index.names[key] = holders.slice(-200);
-  return true;
+  const rawName = rawCurrentDisplayName(account, member);
+  const invalidChars = displayNameInvalidChars(rawName);
+  const safeName = safeAccountDisplayName({ $id: uid, name: rawName }, isAdmin);
+  let memberChanged = false;
+  let indexChanged = scanDisplayNameIndex(index, now);
+  if (invalidChars.length && !member.displayNameHomoglyphFreeUsed && !member.displayNameHomoglyphFree) {
+    member.displayNameHomoglyphFree = true;
+    member.displayNameHomoglyphName = rawName;
+    member.displayNameHomoglyphDetectedAt = now;
+    memberChanged = true;
+  }
+  if (member.previousDisplayName && displayNameInvalidChars(member.previousDisplayName).length) {
+    member.previousDisplayName = "";
+    member.previousDisplayNameUntil = 0;
+    memberChanged = true;
+  }
+  const safeKey = displayNameKey(safeName);
+  if (uid && safeKey) {
+    for (const [key, holdersRaw] of Object.entries(index.names)) {
+      const holders = (Array.isArray(holdersRaw) ? holdersRaw : []).map(String);
+      if (key !== safeKey && holders.includes(uid)) {
+        const next = holders.filter((holder) => holder !== uid);
+        if (next.length) index.names[key] = next; else delete index.names[key];
+        indexChanged = true;
+      }
+    }
+    const holders = Array.isArray(index.names[safeKey]) ? index.names[safeKey].map(String) : [];
+    if (!holders.includes(uid)) {
+      holders.push(uid);
+      index.names[safeKey] = holders.slice(-200);
+      indexChanged = true;
+    }
+  }
+  for (const [key, entry] of Object.entries(index.previous)) {
+    if (String(entry?.uid || "") === uid && displayNameInvalidChars(entry?.name || "").length) {
+      delete index.previous[key];
+      indexChanged = true;
+    }
+  }
+  const homoglyphFree = invalidChars.length > 0 && member.displayNameHomoglyphFree === true;
+  return { rawName, safeName, invalidChars, homoglyphFree,
+    renameRequired: invalidChars.length > 0, memberChanged, indexChanged };
+}
+function backfillCurrentName(index, account, member, isAdmin) {
+  return prepareCurrentName(index, account, member, isAdmin).indexChanged;
 }
 function duplicateInfo(index, key, uid) {
   const holders = Array.isArray(index.names[key]) ? index.names[key].map(String) : [];
@@ -125,11 +249,15 @@ export function renameChangeCount(member) {
   return member?.displayName ? 1 : 0;
 }
 
-function feeOf(member) {
+function feeOf(member, homoglyphFree = false) {
   const changeCount = renameChangeCount(member);
+  const firstFreeRemaining = changeCount === 0;
   return {
     freeFirst: true,
-    freeRemaining: changeCount === 0,
+    freeRemaining: firstFreeRemaining || homoglyphFree,
+    firstFreeRemaining,
+    homoglyphFreeRemaining: !!homoglyphFree,
+    freeReason: homoglyphFree ? "homoglyph" : (firstFreeRemaining ? "first" : ""),
     changeCount,
     silver: RENAME_FEE_SILVER,
     gold: RENAME_FEE_GOLD,
@@ -138,17 +266,25 @@ function feeOf(member) {
 
 const walletInt = (value) => (Number.isSafeInteger(value) ? value : 0);
 
-function viewOf(account, member, index, isAdmin, now) {
+function viewOf(account, member, index, isAdmin, now, prepared = null) {
   const uid = String(account?.$id || "");
-  const stored = normalizeDisplayName(member?.displayName || "");
-  const name = stored ? safeAccountDisplayName({ $id: uid, name: stored }, isAdmin)
-    : safeAccountDisplayName(account, isAdmin);
+  const state = prepared || prepareCurrentName(index, account, member, isAdmin, now);
+  const name = state.safeName;
   const previousName = normalizeDisplayName(member?.previousDisplayName || "");
   const previousUntil = Number(member?.previousDisplayNameUntil || 0);
   const dup = duplicateInfo(index, displayNameKey(name), uid);
+  const fee = feeOf(member, state.homoglyphFree);
   return {
     ok: true,
     name,
+    currentName: state.rawName,
+    renameRequired: state.renameRequired ? {
+      required: true, reason: "homoglyph", currentName: state.rawName,
+      invalidChars: state.invalidChars, free: state.homoglyphFree,
+      mail: { id: `danh-xung-homoglyph:${uid}`, kind: "danh-xung-homoglyph",
+        title: "Danh xưng cần đổi lại",
+        content: "Danh xưng hiện tại chứa ký tự giống chữ Latinh hoặc ký tự ẩn/biểu tượng. Hãy đổi sang chữ Latinh/tiếng Việt; lần đổi sửa này miễn phí, không tính lượt đổi và không hiện thẻ tiền." },
+    } : { required: false, reason: "", currentName: state.rawName, invalidChars: [], free: false, mail: null },
     previousName: previousName && previousUntil > now ? previousName : "",
     previousNameUntil: previousName && previousUntil > now ? previousUntil : 0,
     changedAt: Number(member?.displayNameChangedAt || 0),
@@ -158,9 +294,8 @@ function viewOf(account, member, index, isAdmin, now) {
     duplicateCount: dup.duplicateCount,
     minLength: DISPLAY_NAME_MIN,
     maxLength: DISPLAY_NAME_MAX,
-    fee: feeOf(member),
+    fee,
     balances: { silver: walletInt(member?.silver), gold: walletInt(member?.gold) },
-    // Bệ hạ chốt thu phí/lần, không thời gian chờ.
     cooldownUntil: 0,
   };
 }
@@ -173,22 +308,23 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     return db.transaction(async (tx) => {
       const member = await tx.get("guild_members", uid) || {};
       const index = cleanIndex(await tx.get("guilds", INDEX_ID));
-      if (backfillCurrentName(index, account, member, isAdmin))
-        await tx.put("guilds", INDEX_ID, index);
-      return viewOf(account, member, index, isAdmin, now);
+      const prepared = prepareCurrentName(index, account, member, isAdmin, now);
+      if (prepared.memberChanged) await tx.put("guild_members", uid, member);
+      if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
+      return viewOf(account, member, index, isAdmin, now, prepared);
     });
   }
   if (action !== "profile_name_change") {
     return { ok: false, code: "bad_action", error: "Hành động danh xưng không hợp lệ." };
   }
   const checked = validateDisplayName(input.name, { isAdmin });
-  if (!checked.ok) return { ok: false, code: checked.code, error: checked.error };
+  if (!checked.ok) return { ok: false, code: checked.code, error: checked.error, invalidChars: checked.invalidChars || [] };
   const requestId = String(input.requestId || "").slice(0, 80);
   return db.transaction(async (tx) => {
     const member = await tx.get("guild_members", uid) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
-    backfillCurrentName(index, account, member, isAdmin);
-    const current = viewOf(account, member, index, isAdmin, now);
+    const prepared = prepareCurrentName(index, account, member, isAdmin, now);
+    const current = viewOf(account, member, index, isAdmin, now, prepared);
     // Biên lai chống trừ đôi: thử lại cùng requestId (mất mạng/bấm đúp)
     // trả lại kết quả cũ, không đổi/trừ lần hai.
     const receipts = member.displayNameReceipts && typeof member.displayNameReceipts === "object"
@@ -202,7 +338,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
         message: "Yêu cầu đã xử lý trước đó; danh xưng hiện tại giữ nguyên, không trừ phí.",
       };
     }
-    if (displayNameKey(current.name) === checked.key) {
+    if (!prepared.renameRequired && displayNameKey(current.name) === checked.key) {
       return { ...current, ok: true, unchanged: true, charged: { payWith: "", silver: 0, gold: 0 },
         walletDelta: { silver: 0, gold: 0 }, message: "Danh xưng không thay đổi." };
     }
@@ -219,7 +355,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     }
     // Phí: lần đầu miễn phí; từ lần sau chọn Bạc hoặc Kim Cương.
     // Mọi kiểm tra tên đã qua ở trên nên tên lọc/trùng không bao giờ bị trừ.
-    const fee = feeOf(member);
+    const fee = feeOf(member, prepared.homoglyphFree);
     let payWith = "";
     let chargeSilver = 0;
     let chargeGold = 0;
@@ -252,7 +388,8 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
       const holders = (Array.isArray(index.names[oldKey]) ? index.names[oldKey] : [])
         .map(String).filter((holder) => holder !== uid);
       if (holders.length) index.names[oldKey] = holders; else delete index.names[oldKey];
-      index.previous[oldKey] = { uid, name: current.name, until: now + PREVIOUS_NAME_HOLD_MS };
+      if (!prepared.renameRequired)
+        index.previous[oldKey] = { uid, name: current.name, until: now + PREVIOUS_NAME_HOLD_MS };
     }
     const holders = Array.isArray(index.names[checked.key]) ? index.names[checked.key].map(String) : [];
     if (!holders.includes(uid)) holders.push(uid);
@@ -266,28 +403,36 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     if (chargeGold) member.gold = walletInt(member.gold) - chargeGold;
     member.name = checked.name;
     member.displayName = checked.name;
-    member.previousDisplayName = current.name;
-    member.previousDisplayNameUntil = now + PREVIOUS_NAME_HOLD_MS;
+    member.previousDisplayName = prepared.renameRequired ? "" : current.name;
+    member.previousDisplayNameUntil = prepared.renameRequired ? 0 : now + PREVIOUS_NAME_HOLD_MS;
     member.displayNameChangedAt = now;
-    member.displayNameChangeCount = fee.changeCount + 1;
+    member.displayNameChangeCount = prepared.homoglyphFree ? fee.changeCount : fee.changeCount + 1;
+    if (prepared.homoglyphFree) {
+      member.displayNameHomoglyphFree = false;
+      member.displayNameHomoglyphFreeUsed = true;
+      member.displayNameHomoglyphFixedAt = now;
+    }
     if (requestId) {
-      receipts["r:"+requestId] = { name: checked.name, previousName: current.name,
-        payWith, silver: chargeSilver, gold: chargeGold, at: now };
+      receipts["r:"+requestId] = { name: checked.name, previousName: prepared.rawName || current.name,
+        payWith, silver: chargeSilver, gold: chargeGold, homoglyphFree: prepared.homoglyphFree, at: now };
       const keys = Object.keys(receipts);
       for (const key of keys.slice(0, Math.max(0, keys.length - 20))) delete receipts[key];
       member.displayNameReceipts = receipts;
     }
     await tx.put("guild_members", uid, member);
     await tx.put("guilds", INDEX_ID, index);
-    const view = viewOf(account, member, index, isAdmin, now);
+    const view = viewOf({ ...account, name: checked.name }, member, index, isAdmin, now);
     return {
       ...view,
-      previousName: current.name,
+      previousName: prepared.rawName || current.name,
+      homoglyphFree: prepared.homoglyphFree,
       charged: { payWith, silver: chargeSilver, gold: chargeGold },
       walletDelta: { silver: -chargeSilver, gold: -chargeGold },
-      message: fee.freeRemaining
-        ? "Đã đổi danh xưng miễn phí lần đầu trên mọi bề mặt."
-        : "Đã đổi danh xưng trên mọi bề mặt.",
+      message: prepared.homoglyphFree
+        ? "Đã đổi danh xưng miễn phí do sửa ký tự giả dạng; không tính lượt đổi."
+        : (fee.firstFreeRemaining
+          ? "Đã đổi danh xưng miễn phí lần đầu trên mọi bề mặt."
+          : "Đã đổi danh xưng trên mọi bề mặt."),
     };
   });
 }
@@ -297,8 +442,10 @@ export async function backfillDisplayName(db, account, isAdmin = false) {
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
-    if (!backfillCurrentName(index, account, member, isAdmin)) return false;
-    await tx.put("guilds", INDEX_ID, index);
+    const prepared = prepareCurrentName(index, account, member, isAdmin);
+    if (!prepared.memberChanged && !prepared.indexChanged) return false;
+    if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);
+    if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
     return true;
   }).catch(() => false);
 }
