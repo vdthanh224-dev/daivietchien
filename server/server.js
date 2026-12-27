@@ -2041,7 +2041,7 @@ function sanitizeEquippedSkinsMap(raw) {
   for (const [rawKey, rawVal] of Object.entries(raw)) {
     const hid = Number(rawKey);
     const skinId = normalizeHeroSkinId(rawVal);
-    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default") {
+    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && !skinId.endsWith("_dac_biet")) {
       clean[String(hid)] = skinId;
     }
   }
@@ -3146,6 +3146,14 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           }
           if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
             slot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
+          }
+          // Skin Đặc Biệt thưởng cấp chỉ từ sổ server, client không tự khai.
+          if (guildDb && draftAccount?.$id) {
+            const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
+            for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
+              if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
+                (slot.equippedSkins ||= {})[hid] = skinId;
+            }
           }
           if (payload.masteryByHero) slot.masteryByHero = cleanDraftMastery(payload.masteryByHero);
           if (wasAdmin !== slot.isAdmin && !slot.isLocked) slot.candidateHeroIds = [];
