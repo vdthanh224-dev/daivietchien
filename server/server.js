@@ -183,6 +183,25 @@ async function accountGate(account, action = "ws") {
   }
   return null;
 }
+// Máy chủ tự đếm giờ dưới 18 mỗi 30 giây cho mọi kết nối đang mở,
+// không phụ thuộc heartbeat client: chơi liên tục 61 phút ghi đủ ~61 phút,
+// vắng mặt không có kết nối thì không cộng, tránh khóa oan.
+if (legalGateEnabled) setInterval(async () => {
+  const seen = new Map();
+  for (const profile of socialProfiles.values())
+    if (profile.socket?.readyState === WebSocket.OPEN && profile.socket.verifiedAccountId)
+      seen.set(profile.socket.verifiedAccountId, profile.socket);
+  for (const room of rooms.values())
+    for (const slot of room.draft?.slots || []) {
+      const sock = room.sockets?.get(slot.seat);
+      if (slot.accountId && sock?.readyState === WebSocket.OPEN) seen.set(slot.accountId, sock);
+    }
+  for (const [accountId, sock] of seen) {
+    const gate = await accountGate({$id:accountId}, "legal_sweep").catch(()=>null);
+    if (gate?.blocked && sock.readyState === WebSocket.OPEN)
+      sock.send(JSON.stringify({type:"LEGAL_BLOCKED", error:gate.error, code:gate.code, legal:gate.legal}));
+  }
+}, 30000).unref?.();
 const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
   const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
   if (!res.ok) throw new Error("otp webhook failed");
@@ -286,7 +305,8 @@ async function settleGuildMatch(room,seat) {
       m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
       const _base=result.isWinner?20:12;
-      const _add=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
+      const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
+      const _add=Math.max(0,Math.min(_farm,60-(m.expDay[_d]||0))); // trần EXP trận 60/ngày + phụ 30 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
       m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -1181,6 +1201,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     history = room.chatMessages ||= [];
   }
 
+  // Cổng tài khoản/pháp lý cho chat sảnh + chat trận + thoại nhanh.
+  { const gateId = socket.verifiedAccountId || room?.draft?.slots?.find((x)=>x.seat===currentSeat)?.accountId || (channel==="lobby" ? sender.userId : "");
+    if (gateId) { const _g = await accountGate({$id:String(gateId)}, "chat"); if (_g) return sendChatError(socket, channel, _g.error || "Tài khoản bị khóa."); } }
   // Restart: nap danh sach chan ben tu guild_members truoc khi loc lich su.
   if ((action === "CHAT_SUBSCRIBE" || action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK") && guildDb) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };

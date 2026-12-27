@@ -150,11 +150,29 @@ const normalizeColors = text => String(text || "")
   .replace(/màu (?:Vàng|Trắng)/g, "màu Cam")
   .replace(/bài Xanh(?! Dương)/g, "bài Xanh Dương")
   .replace(/lá Xanh(?! Dương)/g, "lá Xanh Dương");
+
+const EXTRA_SKILL_TEXT = {
+  TRAC_LAC:["Trác Lạc","Khi còn tối đa 2 Máu, trong giai đoạn ra bài bạn có thể bỏ 1 lá Đen xem như Miếng Trầu: đòn Trảm kế tiếp +1 sát thương."],
+  DAI_VIET:["Đại Việt","Đầu lượt, bạn chọn 1 màu bài; trong lượt đó, mỗi khi bạn đánh ra 1 lá có màu đã chọn, bạn rút 1 lá."],
+  THU_PHAP:["Thủ Pháp","Cuối lượt, nếu trong lượt bạn đã đánh bài thuộc ít nhất 3 màu khác nhau, bạn rút 3 lá rồi bỏ 1 lá."],
+  CAN_GIAN:["Can Gián","Khi một người chơi bị đặt Cẩm Nang Trì Hoãn, bạn có thể bỏ 1 lá Đỏ để hủy bỏ hoàn toàn lá cẩm nang đó."],
+  DINH_TRIEU:["Định Triều","Mỗi lượt một lần trong giai đoạn ra bài, bạn có thể trao 1 lá Cẩm Nang trên tay cho một người chơi khác rồi rút 1 lá."],
+  PHO_VUONG:["Phò Vương","Khi số trang bị của bạn nhiều nhất trên bàn, khoảng cách từ bạn tới người khác giảm 1 và từ người khác tới bạn tăng 1."],
+  THIET_DIEN:["Thiết Diện","Bạn miễn nhiễm hoàn toàn với Vườn Không Nhà Trống và Đột Kích Trộm Lương."],
+  THANG_MOC:["Thang Mộc","Cuối lượt của người chơi khác, bạn có thể rút 2 lá rồi tự gài 1 Cẩm Nang Trì Hoãn lên bản thân."],
+  GIAI_ACH:["Giải Ách","Khi bạn thoát khỏi hoặc hóa giải một Cẩm Nang Trì Hoãn, bạn rút 1 lá."],
+  TIEN_THOAI:["Tiến Thoái","Bạn có thể dùng lá Đỡ như Trảm và lá Trảm như Đỡ."],
+  KHAI_SANG:["Khai Sáng","Mỗi lượt một lần, khi bạn lắp Vũ Khí hoặc Giáp, bạn hồi 1 Máu."],
+  CHUYEN_CHE:["Chuyên Chế","Trong giai đoạn ra bài, bạn có thể bỏ 1 lá trên tay để hủy 1 trang bị của người khác; người đó phải ra 1 lá Trảm hoặc mất 1 Máu."],
+  DOAT_QUYEN:["Đoạt Quyền","Khi một người chơi khác bị hạ, bạn thu lấy 1 trang bị của người đó đặt vào vùng trang bị của mình."],
+  AP_PHU:["Ấp Phụ","Khi bạn nhận sát thương từ người khác, bạn rút 1 lá và thu hồi 1 lá từ mộ bài."],
+};
 export function heroSkillTabsView() {
   return Array.from({length:100},(_,i)=>i+1).map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
-    const goc = (hero.skills || []).map(id=>SKILLS[id]).filter(Boolean)
-      .map(s=>`${s.name}: ${normalizeColors(s.description)}`).join("\n");
+    const goc = (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
+      : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
+      .filter(Boolean).join("\n");
     const diff = SKILL_TAB_DIFFS[String(heroId)] || ["Không đổi","Không đổi","Không đổi"];
     const tab = (id,label,text)=>({id,label,text:normalizeColors(text),
       changed:text !== "Không đổi", tone:text === "Không đổi" ? "cold" : "hot",
