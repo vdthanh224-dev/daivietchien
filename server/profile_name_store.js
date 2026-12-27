@@ -441,7 +441,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
 }
 
 const _backfillCache=new Set(); export async function backfillDisplayName(db, account, isAdmin = false) {
-  if (!account?.$id) return false; const _ck=account.$id+":"+(account.name||""); if(_backfillCache.has(_ck)) return false;
+  if (!account?.$id) return false; const _ck=account.$id+":"+(account.name||"")+":"+(isAdmin?1:0)+":"+Math.floor(Date.now()/60000); if(_backfillCache.has(_ck)) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
