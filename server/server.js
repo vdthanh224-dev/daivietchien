@@ -1307,7 +1307,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (!QUICK_VOICES.has(voiceId)) {
       return sendChatError(socket, channel, "Giọng thoại không hợp lệ");
     }
-    const qpPlayer = room?.state?.players?.find(p => p.seat === currentSeat); if (!guildDb || !socket.verifiedAccountId || !room?.state?.matchId) return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); try { const _qm = await guildDb.get("guild_members", socket.verifiedAccountId); if (_qm?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch { return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); }
+    const qpPlayer = room?.state?.players?.find(p => p.seat === currentSeat); const _qpAcct=socket.verifiedAccountId || room?.draft?.slots?.find(x=>x.seat===currentSeat)?.accountId; if (!guildDb || !_qpAcct || !room?.state?.matchId) return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); try { const _qm = await guildDb.get("guild_members", _qpAcct); if (_qm?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch { return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); }
     if (qpPlayer && (qpPlayer.isAlive === false || qpPlayer.abandoned)) return sendChatError(socket, channel, "Người đã chết hoặc bỏ trận không thoại nhanh được");
     const qpKey = String(currentRoomId || "") + ":" + String(room?.state?.matchId || "") + ":" + String(currentSeat);
     globalThis.__quickPhraseState = globalThis.__quickPhraseState || new Map();
