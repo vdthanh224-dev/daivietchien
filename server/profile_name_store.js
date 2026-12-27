@@ -440,13 +440,13 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   });
 }
 
-export async function backfillDisplayName(db, account, isAdmin = false) {
-  if (!account?.$id) return false;
+const _backfillCache=new Set(); export async function backfillDisplayName(db, account, isAdmin = false) {
+  if (!account?.$id) return false; const _ck=account.$id+":"+(account.name||""); if(_backfillCache.has(_ck)) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
     const prepared = prepareCurrentName(index, account, member, isAdmin);
-    if (!prepared.memberChanged && !prepared.indexChanged) return false;
+    if (!prepared.memberChanged && !prepared.indexChanged) { _backfillCache.add(_ck); if(_backfillCache.size>10000)_backfillCache.clear(); return false; }
     if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);
     if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
     return true;
