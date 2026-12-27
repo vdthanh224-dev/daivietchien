@@ -141,4 +141,24 @@ await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
 const scanned = rows.get("guilds:display_names_v1");
 ok(!scanned.names[""] && !scanned.names["аdmin"] && scanned.names.validkey.length === 1 && !scanned.previous.tranhungdao, "quét re-key sổ: khóa rỗng/script lạ/tên cũ homoglyph bị gỡ");
 ok(validateDisplayName("Tên🔥Hay").invalidChars[0].utf16Index === 3, "ký tự sai có vị trí UTF-16 cho client tô đỏ");
+
+// Ð (Eth U+00D0) giả Đ: chặn, cùng khóa trùng/tên cũ, người giữ cũ đổi miễn phí
+for (const fake of ["Ðạo Vương Gia","Ðại Việt","ðạo Hay","Øscar Hay","Æsop Hay"]) {
+  const c = validateDisplayName(fake);
+  ok(!c.ok && c.code === "bad_chars" && c.invalidChars.length >= 1, `${fake} Eth/Latin-1 lạ bị chặn rõ ký tự`);
+}
+ok(validateDisplayName("Đạo Vương Gia").ok && validateDisplayName("Đại Việt").ok, "Đ/đ thật vẫn đạt");
+const { displayNameKey } = await import("./profile_name_store.js");
+ok(displayNameKey("Ðạo Vương Gia") === displayNameKey("Đạo Vương Gia"), "Ð và Đ cùng khóa chống trùng/tên cũ");
+const ethSteal = await profileNameAction(db, { $id: "user_eth_3434", name: "Kẻ Giả" }, { action: "profile_name_change", name: "Ðạo Vương Gia", requestId: "eth-1" }, { now });
+ok(!ethSteal.ok && ethSteal.code === "bad_chars", "Ð giả tên hiện tại bị chặn, không lách trùng");
+rows.set("guild_members:user_eth_old_5656", { displayName: "Ðại Tướng Quân", displayNameChangeCount: 2, silver: 0, gold: 0 });
+rows.set("guilds:display_names_v1", { ...rows.get("guilds:display_names_v1"),
+  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), daituongquan: { uid: "user_eth_old_5656", name: "Ðại Tướng Quân", until: now + 7*86400000 } } });
+const ethOld = { $id: "user_eth_old_5656", name: "Ðại Tướng Quân" };
+const ethView = await profileNameAction(db, ethOld, { action: "profile_name_view" }, { now });
+ok(ethView.renameRequired.required === true && ethView.renameRequired.free === true, "người giữ tên Ð cũ được thẻ đổi miễn phí");
+ok(!rows.get("guilds:display_names_v1").previous.daituongquan, "tên cũ Ð bị quét gỡ, không giữ 7 ngày");
+const ethChanged = await profileNameAction(db, ethOld, { action: "profile_name_change", name: "Đại Tướng Quân", requestId: "eth-2" }, { now });
+ok(ethChanged.ok && ethChanged.charged.silver === 0 && rows.get("guild_members:user_eth_old_5656").displayNameChangeCount === 2, "đổi Ð sang Đ miễn phí không tính lượt");
 console.log(`\n${pass} PASS`);

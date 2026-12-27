@@ -13,7 +13,7 @@ export function foldDisplayName(value) {
   return String(value || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
+    .replace(/[đĐÐð]/g, "d")
     .toLowerCase()
     .trim();
 }
@@ -41,11 +41,13 @@ const PROFANE_TOKENS = new Set([
   "địt", "lồn", "cặc", "buồi", "đéo", "đụ", "đĩ", "phò", "cave",
 ]);
 
+// Chỉ chữ Latinh cơ bản + chữ tiếng Việt tường minh. Không mở cả Latin-1:
+// Ð/ð (Eth) giả Đ/đ, Ø/Æ/ß/þ/Ñ đều không phải chữ tiếng Việt.
+const VIETNAMESE_LATIN1 = new Set(Array.from("ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúý").map((ch) => ch.codePointAt(0)));
 export function isAllowedDisplayNameCodepoint(code) {
   return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
     || [32, 45, 46, 95, 258, 259, 272, 273, 296, 297, 360, 361, 416, 417, 431, 432].includes(code)
-    || (code >= 0x00c0 && code <= 0x00d6) || (code >= 0x00d8 && code <= 0x00f6)
-    || (code >= 0x00f8 && code <= 0x00ff) || (code >= 0x1ea0 && code <= 0x1ef9);
+    || VIETNAMESE_LATIN1.has(code) || (code >= 0x1ea0 && code <= 0x1ef9);
 }
 const HIDDEN_CODES = new Set([0x00ad,0x061c,0x180e,0x200b,0x200c,0x200d,0x200e,0x200f,0x202a,0x202b,0x202c,0x202d,0x202e,0x2060,0x2061,0x2062,0x2063,0x2064,0x2066,0x2067,0x2068,0x2069,0xfeff]);
 export function isHiddenDisplayNameCodepoint(code) {
@@ -59,7 +61,7 @@ const CONFUSABLE_SKELETON = new Map(Object.entries({
   "Р":"p","р":"p","Ρ":"p","ρ":"p","Ѕ":"s","ѕ":"s","Ｓ":"s","Т":"t","Τ":"t","τ":"t","ｕ":"u","Ｕ":"u",
   "Х":"x","х":"x","Χ":"x","χ":"x","Ｘ":"x","Ｙ":"y","ｙ":"y","Ｚ":"z","ｚ":"z",
   "ｄ":"d","ｍ":"m","ｎ":"n","ｒ":"r","ｔ":"t","ｖ":"v","ｗ":"w","ｇ":"g","ｌ":"l","ｐ":"p","ｓ":"s","ｂ":"b","ｃ":"c","ｅ":"e","ｆ":"f","ｈ":"h","ｊ":"j","ｋ":"k","ｑ":"q","ｘ":"x","ｙ":"y","ｚ":"z",
-  "Ｄ":"d","Ｍ":"m","Ｎ":"n","Ｒ":"r","Ｔ":"t","Ｖ":"v","Ｗ":"w","Ｇ":"g","Ｌ":"l","Ｐ":"p","Ｓ":"s","Ｂ":"b","Ｃ":"c","Ｅ":"e","Ｆ":"f","Ｈ":"h","Ｊ":"j","Ｋ":"k","Ｑ":"q","Ｘ":"x","Ｙ":"y","Ｚ":"z",
+  "Ð":"d","ð":"d","Ø":"o","ø":"o","Æ":"ae","æ":"ae","ß":"ss","Þ":"th","þ":"th","Ñ":"n","ñ":"n","Ｄ":"d","Ｍ":"m","Ｎ":"n","Ｒ":"r","Ｔ":"t","Ｖ":"v","Ｗ":"w","Ｇ":"g","Ｌ":"l","Ｐ":"p","Ｓ":"s","Ｂ":"b","Ｃ":"c","Ｅ":"e","Ｆ":"f","Ｈ":"h","Ｊ":"j","Ｋ":"k","Ｑ":"q","Ｘ":"x","Ｙ":"y","Ｚ":"z",
 }));
 export function displayNameInvalidChars(rawValue) {
   const raw = String(rawValue || "");
