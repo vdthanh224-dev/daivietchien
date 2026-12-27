@@ -2636,7 +2636,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
-      if(String(input.action).startsWith("campaign_")) return reply(await campaignRuntime.action(account,input));
+      if(String(input.action).startsWith("campaign_")) { try { const _m=await guildDb.get("guild_members",account.$id); if(_m?.heroLevels) account.heroLevels=_m.heroLevels; } catch {} return reply(await campaignRuntime.action(account,input)); }
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
         const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
