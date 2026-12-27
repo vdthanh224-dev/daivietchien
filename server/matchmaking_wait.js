@@ -7,7 +7,7 @@ export const MATCHMAKING_WAIT_MAX_SEC = 32;
 export function matchmakingRequiredHumans(modeId) {
   if (modeId === "boss_coop") return 3;
   if (modeId === "dynasty_5") return 5;
-  if (modeId === "dynasty_8") return 8;
+  if (["dynasty_8","quoc_chien","4v4","ffa_8"].includes(modeId)) return 8;
   return 4; // 2v2, brawl_weekly và mọi chế độ 4 người
 }
 
