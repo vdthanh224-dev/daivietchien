@@ -117,9 +117,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const wins = int(input.wins);
       if (![1,3,5].includes(wins)) throw new Error("Mốc Loạn Đấu không hợp lệ.");
       { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
-      if (![_week,_prev].includes(state.weekly?.week) && state.prevWeekly?.week !== _prev) throw new Error("Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); if (state.weekly?.week !== _week && state.prevWeekly?.week === _prev && int(state.weekly?.brawlWins) < wins) state.weekly = state.prevWeekly; }
-      if (int(state.weekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
-      const key = "brawl-item" + wins + ":" + state.weekly.week;
+      if (![_week,_prev].includes(state.weekly?.week) && state.prevWeekly?.week !== _prev) throw new Error("Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); state._brawlWeekly = (state.prevWeekly?.week === _prev && int(state.prevWeekly?.brawlWins) >= wins && int(state.weekly?.brawlWins) < wins) ? state.prevWeekly : state.weekly; }
+      if (int(state._brawlWeekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
+      const key = "brawl-item" + wins + ":" + state._brawlWeekly.week; delete state._brawlWeekly;
       if (state.receipts[key]) return { ...view(state, member, now), duplicate: true, granted: {} };
       state.receipts[key] = 1; const granted = {};
       if (wins === 1) { member.silver = int(member.silver) + 500; granted.silver = 500;
