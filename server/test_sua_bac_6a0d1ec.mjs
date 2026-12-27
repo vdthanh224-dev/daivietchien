@@ -12,7 +12,8 @@ ok(cumulativeExp(50)===5385&&cumulativeExp(80)===13485,"tích lũy Lv50 5385 Lv8
 ok(Math.abs(cumulativeExp(50)/90-59.8)<0.2&&Math.abs(cumulativeExp(80)/90-149.8)<0.2,"trần 90 EXP/ngày nhịp Lv50~60 ngày Lv80~150 ngày");
 const src=fs.readFileSync(new URL("./server.js",import.meta.url),"utf8");
 ok(src.includes('accountGate({$id:String(gateId)}, "chat")'),"gate chat sảnh+trận+thoại nhanh");
-ok(src.includes("60-(m.expDay[_d]||0)"),"trần EXP trận 60/ngày");
+ok(src.includes("68-(m.expDay[_d]||0)"),"trần EXP trận 68 + phụ 22 = 90/ngày");
+ok(src.includes("ws_action")&&src.includes("campaignSockets")&&src.includes("legal_blocked")&&src.includes("LEGAL_WARNING"),"gate trung tâm trận/campaign, sweep campaign+đóng socket+cảnh báo 180");
 ok(src.includes("legal_sweep")&&src.includes("30000"),"sweep server 30 giây đếm giờ dưới 18");
 // Chơi liên tục 61 phút, sweep mỗi 30s: ghi đủ, chặn ở 60 phút
 const rows=new Map([["guild_members:kid",{legal:{complete:true,phoneVerifiedAt:1,birthDate:"2012-01-01"}}]]);

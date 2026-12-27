@@ -56,6 +56,7 @@ const customRoomStore = createCustomRoomStore();
 // Social data is kept in the Render process so online players can search and
 // exchange friend requests without coupling the lobby to a match room.
 const socialProfiles = new Map();
+const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm giờ Chiến Dịch
 const socialFriends = new Map();
 const socialRequests = new Map();
 let nextSocialRequestId = 1;
@@ -196,10 +197,20 @@ if (legalGateEnabled) setInterval(async () => {
       const sock = room.sockets?.get(slot.seat);
       if (slot.accountId && sock?.readyState === WebSocket.OPEN) seen.set(slot.accountId, sock);
     }
+  for (const [accountId, sock] of campaignSockets)
+    if (sock?.readyState === WebSocket.OPEN) seen.set(accountId, sock);
   for (const [accountId, sock] of seen) {
     const gate = await accountGate({$id:accountId}, "legal_sweep").catch(()=>null);
-    if (gate?.blocked && sock.readyState === WebSocket.OPEN)
+    if (sock.readyState !== WebSocket.OPEN) continue;
+    const remaining = gate?.legal?.minutesRemaining;
+    if (typeof remaining === "number" && remaining <= 30 && sock._legalWarnedDay !== gate.legal.serverDate) {
+      sock._legalWarnedDay = gate.legal.serverDate;
+      sock.send(JSON.stringify({type:"LEGAL_WARNING", warning:gate.legal.warning180, minutesRemaining:remaining}));
+    }
+    if (gate?.blocked) {
       sock.send(JSON.stringify({type:"LEGAL_BLOCKED", error:gate.error, code:gate.code, legal:gate.legal}));
+      sock.close(4003, "legal_blocked");
+    }
   }
 }, 30000).unref?.();
 const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
@@ -306,7 +317,7 @@ async function settleGuildMatch(room,seat) {
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
       const _base=result.isWinner?20:12;
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
-      const _add=Math.max(0,Math.min(_farm,60-(m.expDay[_d]||0))); // trần EXP trận 60/ngày + phụ 30 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
+      const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
       m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -2627,6 +2638,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if (campaignLease) clearTimeout(campaignLease);
       campaignLease = null;
       const uid = campaignAccount?.$id;
+      if (uid && campaignSockets.get(uid) === socket) campaignSockets.delete(uid);
       campaignAccount = null;
       if (uid && campaignRuntime) await campaignRuntime.unsubscribe(uid, campaignListener);
     };
@@ -2673,6 +2685,28 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const roomId = resolveMatchmakingRoomId(requestedRoomId);
         const requestSeat = normalizeSeat(payload.seat);
 
+        // Gate trung tâm: mọi hành động chơi (trận/campaign/pick/hover/check/abandon)
+        // kiểm lại tài khoản/pháp lý, cache 10 giây/socket tránh dội DB.
+        if (!["PING","CLIENT_CAPS","CAMPAIGN_UNSUBSCRIBE","CHAT_UNSUBSCRIBE"].includes(action)) {
+          const gateId = socket.verifiedAccountId || campaignAccount?.$id
+            || rooms.get(roomId)?.draft?.slots?.find((x)=>x.seat===currentSeat)?.accountId || "";
+          if (gateId) {
+            const cache = socket._gateCache;
+            if (!cache || cache.id !== gateId || Date.now() - cache.at > 10000) {
+              const _g = await accountGate({$id:String(gateId)}, "ws_action");
+              socket._gateCache = { id: gateId, at: Date.now(), blocked: _g };
+              if (_g) {
+                socket.send(JSON.stringify({type:"LEGAL_BLOCKED", error:_g.error, code:_g.code, legal:_g.legal}));
+                socket.close(4003, "legal_blocked");
+                return;
+              }
+            } else if (cache.blocked) {
+              socket.send(JSON.stringify({type:"LEGAL_BLOCKED", error:cache.blocked.error, code:cache.blocked.code}));
+              socket.close(4003, "legal_blocked");
+              return;
+            }
+          }
+        }
         if (action.startsWith("CAMPAIGN_")) {
           try {
             if (!campaignRuntime) throw Error("Máy chủ chưa cấu hình xuất chinh.");
@@ -2685,7 +2719,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
-              campaignAccount = account;
+              campaignAccount = account; campaignSockets.set(account.$id, socket);
               await campaignRuntime.subscribe(account, campaignListener, payload.province);
               if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
               // Same account binding as the 2v2 draft; refresh it periodically.
