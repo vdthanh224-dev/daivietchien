@@ -48,7 +48,7 @@ export function createCard(id, name, suit, rank, category, subType, desc, range 
   if (category === CARD_CATEGORIES.BASIC && subType === CARD_SUBTYPES.ATTACK_NORMAL) name = "Trảm";
   const numericRank = Number(rank);
   const normalizedRank = Number.isFinite(numericRank) && numericRank >= 10 ? mapLegacyRank(numericRank) : Math.max(0, Math.min(10, (numericRank || 0) >= 9 && [...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0) % 2 === 0 ? 10 : (numericRank || 0)));
-  const suitColor = { Spade: "Đen", Club: "Xanh", Diamond: "Vàng", Heart: "Đỏ" }[suit] || suit;
+  const suitColor = { Spade: "Đen", Club: "Xanh Dương", Diamond: "Cam", Heart: "Đỏ" }[suit] || suit;
   if (subType === CARD_SUBTYPES.WINE) name = "Miếng Trầu";
   return { id, name, suit: suitColor, rank: normalizedRank, category, subType, desc, range, distMod };
 }
@@ -173,7 +173,7 @@ export function createDeck80() {
   list.push(createCard("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
   list.push(createCard("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
   list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
-  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng"));
+  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Cam"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 4 LÁ
@@ -213,10 +213,10 @@ export function createDeck80() {
   // 12. CẨM NANG TRÌ HOÃN — 3 LÁ
   // ==========================================
   list.push(createCard("D80_TH_CA_SamSet", "Đại Hồng Thủy", "Club", 0, 3, 19, "Phán xét: Bài Đen từ 1 đến 6 chịu 3 sát thương Thủy, trượt chuyển tiếp cho người ngồi kế"));
-  list.push(createCard("D80_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
+  list.push(createCard("D80_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Cam -> bỏ qua Rút bài"));
   list.push(createCard("D80_TH_HK_TramAo", "Trầm Ảo Sa Bẫy", "Heart", 9, 3, 21, "Phán xét: Không phải bài Đỏ -> bỏ qua Ra bài"));
-  list.push(createCard("D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
-  list.push(createCard("D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Cam hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Cam hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Cam hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Cam hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
 
   return list;
 }
@@ -232,12 +232,12 @@ export function createDeck150() {
   for (let r of spadeRanks) {
     list.push(createCard(`D150_TN_S${r}`, "Trảm Thường", "Spade", mapLegacyRank(r), 0, 0, "Tấn công gây 1 sát thương thường"));
   }
-  // Bài Vàng × 10: 2..J
+  // Bài Xanh Dương × 10: 2..J
   const clubRanks = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   for (let r of clubRanks) {
     list.push(createCard(`D150_TN_C${r}`, "Trảm Thường", "Club", mapLegacyRank(r), 0, 0, "Tấn công gây 1 sát thương thường"));
   }
-  // Bài Trắng × 10: 2..J
+  // Bài Cam × 10: 2..J
   const diaRanks = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   for (let r of diaRanks) {
     list.push(createCard(`D150_TN_D${r}`, "Trảm Thường", "Diamond", mapLegacyRank(r), 0, 0, "Tấn công gây 1 sát thương thường"));
@@ -368,11 +368,11 @@ export function createDeck150() {
   // 12. CẨM NANG TRÌ HOÃN — 4 LÁ (1 Đại Hồng Thủy, 2 Cắt Lương, 1 Trầm Ảo)
   // ==========================================
   list.push(createCard("D150_TH_CA_SamSet", "Đại Hồng Thủy", "Club", 0, 3, 19, "Phán xét: Bài Đen từ 1 đến 6 chịu 3 sát thương Thủy, trượt chuyển tiếp cho người ngồi kế"));
-  list.push(createCard("D150_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
-  list.push(createCard("D150_TH_C4_CatLuong", "Cắt Đường Lương", "Club", 2, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
+  list.push(createCard("D150_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Cam -> bỏ qua Rút bài"));
+  list.push(createCard("D150_TH_C4_CatLuong", "Cắt Đường Lương", "Club", 2, 3, 20, "Phán xét: Không phải bài Cam -> bỏ qua Rút bài"));
   list.push(createCard("D150_TH_HK_TramAo", "Trầm Ảo Sa Bẫy", "Heart", 9, 3, 21, "Phán xét: Không phải bài Đỏ -> bỏ qua Ra bài"));
-  list.push(createCard("D150_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
-  list.push(createCard("D150_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D150_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Cam hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Cam hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D150_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Cam hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Cam hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
 
   return list;
 }

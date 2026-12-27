@@ -95,7 +95,7 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   const s=game(["HERO_66","HERO_10","HERO_11","HERO_15"]);
   P(s,1).hand=[dodge("c1"),dodge("c2")];
   const top=s._deck[s._deck.length-1];
-  const color={Heart:"RED",Spade:"BLACK",Diamond:"WHITE",Club:"YELLOW"}[top.suit];
+  const color={"Đỏ":"RED","Đen":"BLACK","Cam":"ORANGE","Xanh Dương":"BLUE"}[top.suit];
   const before=P(s,1).hand.length;
   let r=handleUseSkill(s,1,"Dự Chấn",0,null,{color}); assert.equal(r.success,true,r.error);
   assert.equal(P(s,1).hand.length,before+2); // Du Chan bo phi buff 40/60

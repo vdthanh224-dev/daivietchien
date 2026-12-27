@@ -240,9 +240,9 @@ function settleCamLac(state) {
       const { player } = owner;
       if (!isLivingPlayer(player)) continue;
       const retained = new Set(camLacCards(player).map(card => card.id));
-      const yellow = new Set(owner.cards.filter(card => cardColor(card.suit) === "YELLOW" && !retained.has(card.id)).map(card => card.id));
+      const yellow = new Set(owner.cards.filter(card => cardColor(card.suit) === "BLUE" && !retained.has(card.id)).map(card => card.id));
       for (const used of context.used) {
-        if (used.seat === player.seat && cardColor(used.card.suit) === "YELLOW") yellow.add(used.card.id);
+        if (used.seat === player.seat && cardColor(used.card.suit) === "BLUE") yellow.add(used.card.id);
       }
       for (const id of yellow) {
         const first = drawCards(state, player.seat, 1);
@@ -533,7 +533,7 @@ export function hydrateGameState(rawState, roomId = "") {
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, rawPlayer, seat),
       role,
       isAI: !!rawPlayer.isAI,
-      turnPlayedColors: [...(rawPlayer.turnPlayedColors instanceof Set ? rawPlayer.turnPlayedColors : Array.isArray(rawPlayer.turnPlayedColors) ? rawPlayer.turnPlayedColors : [])].filter(color => ["RED", "WHITE", "YELLOW", "BLACK"].includes(color)),
+      turnPlayedColors: [...(rawPlayer.turnPlayedColors instanceof Set ? rawPlayer.turnPlayedColors : Array.isArray(rawPlayer.turnPlayedColors) ? rawPlayer.turnPlayedColors : [])].filter(color => ["RED", "ORANGE", "BLUE", "BLACK"].includes(color)),
       usedSkills: persistedUsedSkills,
       isAlive: rawPlayer.isAlive !== undefined ? !!rawPlayer.isAlive : true,
       isWineBuffActive: !!rawPlayer.isWineBuffActive,
@@ -825,12 +825,12 @@ function formatCardText(card) {
       colorLabel = "Đỏ";
       colorHex = "#FF5252";
       break;
-    case "WHITE":
-      colorLabel = "Trắng";
-      colorHex = "#FAFAFA";
+    case "ORANGE":
+      colorLabel = "Cam";
+      colorHex = "#FF9800";
       break;
-    case "YELLOW":
-      colorLabel = "Vàng";
+    case "BLUE":
+      colorLabel = "Cam";
       colorHex = "#FFD54F";
       break;
     case "BLACK":
@@ -1399,7 +1399,7 @@ export function drawCards(state, seat, count = 2, allowDying = false) {
       p.hand.push(card);
       drawn.push(card);
       const context = camLacActions.get(state);
-      if (context && !context.settling && cardColor(card.suit) === "YELLOW") {
+      if (context && !context.settling && cardColor(card.suit) === "BLUE") {
         const owner = context.owners.find(owner => owner.player === p);
         if (owner && !owner.cards.some(held => held.id === card.id)) owner.cards.push(card);
       }
@@ -1722,15 +1722,15 @@ function hasBachDangBoat(player) {
 function cardColor(suit) {
   const s = String(suit || "").trim().toLowerCase();
   if (s === "heart" || s === "co" || s === "cơ" || s === "đỏ" || s === "do" || s === "red" || s === "♥") return "RED";
-  if (s === "diamond" || s === "ro" || s === "rô" || s === "vàng" || s === "vang" || s === "trắng" || s === "trang" || s === "white" || s === "♦") return "WHITE";
-  if (s === "club" || s === "chuon" || s === "chuồn" || s === "tep" || s === "tép" || s === "xanh" || s === "green" || s === "yellow" || s === "♣") return "YELLOW";
+  if (s === "diamond" || s === "ro" || s === "rô" || s === "cam" || s === "orange" || s === "vàng" || s === "vang" || s === "trắng" || s === "trang" || s === "white" || s === "♦") return "ORANGE";
+  if (s === "club" || s === "chuon" || s === "chuồn" || s === "tep" || s === "tép" || s === "xanh dương" || s === "xanh duong" || s === "blue" || s === "xanh" || s === "green" || s === "yellow" || s === "♣") return "BLUE";
   if (s === "spade" || s === "bich" || s === "bích" || s === "đen" || s === "den" || s === "black" || s === "♠") return "BLACK";
   return "";
 }
 
 function daiVietColorChoices() {
-  return [["RED", "Đỏ", "Đỏ"], ["WHITE", "Vàng", "Vàng"],
-    ["YELLOW", "Xanh", "Xanh"], ["BLACK", "Đen", "Đen"]].map(([color, label, suit]) => ({
+  return [["RED", "Đỏ", "Đỏ"], ["ORANGE", "Cam", "Cam"],
+    ["BLUE", "Xanh Dương", "Xanh Dương"], ["BLACK", "Đen", "Đen"]].map(([color, label, suit]) => ({
     id: `DAI_VIET:${color}`, name: `Đại Việt: ${label}`, suit, rank: 0,
     category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE,
     label,
@@ -1792,7 +1792,7 @@ function isRedCardSuit(suit) {
 
 function isBlackCardSuit(suit) {
   const c = cardColor(suit);
-  if (c === "BLACK" || c === "YELLOW") return true;
+  if (c === "BLACK" || c === "BLUE") return true;
   const s = String(suit || "").trim().toLowerCase();
   return s === "spade" || s === "club" || s === "bich" || s === "chuon" || s === "tep" || s === "black" || s === "♠" || s === "♣";
 }
@@ -1837,7 +1837,7 @@ function getEquippedKhienMay(player) {
       (e.name && (e.name.includes("Khiên Mây") || e.name.includes("Khien May") || e.name.includes("Khiên"))) ||
       (e.cardName && (e.cardName.includes("Khiên Mây") || e.cardName.includes("Khien May") || e.cardName.includes("Khiên"))) ||
       (e.id && e.id.toLowerCase().includes("khienmay")) ||
-      (e.desc && (e.desc.includes("Khiên Mây") || e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Trắng") || e.desc.includes("lớn hơn 4")))
+      (e.desc && (e.desc.includes("Khiên Mây") || e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Cam") || e.desc.includes("lớn hơn 4")))
     )
   ) || null;
 }
@@ -1933,12 +1933,12 @@ function canUseCardAsDodge(player, card) {
     || rawHeroId === "NGUYEN_CANH_CHAN"
     || heroName === "NGUYEN CANH CHAN";
 
-  if (heroHasSkill(player, "THUY_BINH") && cardColor(card?.suit) === "YELLOW") return true;
+  if (heroHasSkill(player, "THUY_BINH") && cardColor(card?.suit) === "BLUE") return true;
   if (heroHasSkill(player, "TRAN_THU") && card?.category === CARD_CATEGORIES.EQUIPMENT) return true;
   if (heroHasSkill(player, "TIEN_THOAI") && isSlash(card)) return true;
 
   return (isLyThuongKiet && isSlash(card))
-    || (isNguyenCanhChan && card?.suit === "Xanh");
+    || (isNguyenCanhChan && card?.suit === "Xanh Dương");
 }
 
 function canUseCardAsDodgeAgainstSlash(player, card, attacker, slashCard, gameState = null) {
@@ -3274,7 +3274,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       cardId: slashCard.id,
       cardName: slashCard.name,
       skillActivations: [{ name: "Giáp Tây Sơn", seat: targetSeat }],
-      description: `🛡️ [Giáp Tây Sơn] vô hiệu hóa Trảm bài Đen/Vàng của ${caster.generalName}!`
+      description: `🛡️ [Giáp Tây Sơn] vô hiệu hóa Trảm bài Đen/Cam của ${caster.generalName}!`
     });
     return { success: true, state };
   }
@@ -3377,7 +3377,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
   const isTranNamUnavoidable = Boolean(slashCard.tranNamUnavoidable || options.inheritedActiveCard?.tranNamActive)
     || (heroHasSkill(caster, "TRAN_NAM")
       && slashCard.subType === CARD_SUBTYPES.ATTACK_NORMAL
-      && ["BLACK", "YELLOW"].includes(cardColor(slashCard.suit)));
+      && ["BLACK", "BLUE"].includes(cardColor(slashCard.suit)));
   const isThuongTuong = hasThuongTuong(caster);
   const anBinhActive = Boolean(options.anBinhActive || slashCard.anBinhActive);
   const dungHanActive = heroHasSkill(caster, "DUNG_HAN") && Number(target.hp) > Number(caster.hp);
@@ -3450,7 +3450,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     const skillName = isPhaTong ? "Phá Tống" : (isThuongTuong ? "Thượng Tướng" : "Trấn Nam");
     const desc = isPhaTong
       ? `⚔️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)} không thể Đỡ nhờ [Phá Tống] nhắm vào <b>${target.generalName}</b>!`
-      : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Vàng kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`;
+      : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Cam kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`;
     recordAction(state, {
       type: "SLASH_ATTACK_UNAVOIDABLE",
       casterSeat,
@@ -3854,7 +3854,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
           && targetSeat && targetSeat !== casterSeat) {
           card = { ...card, name: "Trảm", category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL, element: "NORMAL", maiKiemUnblockable: true, originalCardName: "Miếng Trầu" };
       }
-      if (equipIndex < 0 && heroHasSkill(caster, "THUY_KE") && cardColor(card.suit) === "WHITE"
+      if (equipIndex < 0 && heroHasSkill(caster, "THUY_KE") && cardColor(card.suit) === "ORANGE"
           && (payload?.useSkill === "THUY_KE" || payload?.fromSkill === "Thủy Kế")) {
           card = { ...card, name: "Giặc Tới", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.GIAC_TOI, thuyKeConvert: true, desc: "Ép tất cả người chơi khác phải đánh 1 Trảm hoặc chịu 1 sát thương" };
       }
@@ -4139,7 +4139,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
       type: "DAI_VIET_DRAW",
       casterSeat,
       skillActivations: [{ name: "Đại Việt", seat: casterSeat }],
-      description: `👑 <b>${caster.generalName}</b> kích hoạt [Đại Việt], đánh lá màu ${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[playedCardColor]||playedCardColor} và rút 1 lá bài!`
+      description: `👑 <b>${caster.generalName}</b> kích hoạt [Đại Việt], đánh lá màu ${{RED:"Đỏ",ORANGE:"Cam",YELLOW:"Xanh Dương",BLACK:"Đen"}[playedCardColor]||playedCardColor} và rút 1 lá bài!`
     });
   }
 
@@ -4534,7 +4534,7 @@ function resolveBaiCocAction(state, continuation, nullified) {
     });
   } else {
     const judgeCard = drawJudgementCard(state) || { id: "JUDGECARD", suit: "Đỏ", rank: 9 };
-    const safe = judgeCard.suit === "Đỏ" || judgeCard.suit === "Vàng";
+    const safe = judgeCard.suit === "Đỏ" || judgeCard.suit === "Cam";
     const judgementCount = 1;
     if (trap) trap.baiCocJudgementCount = judgementCount;
     recordAction(state, {
@@ -4545,8 +4545,8 @@ function resolveBaiCocAction(state, continuation, nullified) {
       cardName: "Bãi Cọc Bạch Đằng",
       judgeCard: { id: judgeCard.id, suit: judgeCard.suit, rank: judgeCard.rank, name: judgeCard.name || "Bài Phán Xét" },
       description: safe
-        ? `🪵 [Bãi Cọc Bạch Đằng] phán xét Đỏ/Trắng, ${actor?.generalName || "Người chơi"} được dùng hành động. Bãi Cọc rời đi sau phán xét.`
-        : `🪵 [Bãi Cọc Bạch Đằng] phán xét Vàng/Đen, hủy hành động của ${actor?.generalName || "người chơi"} và gây 1 sát thương thường. Bãi Cọc rời đi sau phán xét.`
+        ? `🪵 [Bãi Cọc Bạch Đằng] phán xét Đỏ/Cam, ${actor?.generalName || "Người chơi"} được dùng hành động. Bãi Cọc rời đi sau phán xét.`
+        : `🪵 [Bãi Cọc Bạch Đằng] phán xét Cam/Đen, hủy hành động của ${actor?.generalName || "người chơi"} và gây 1 sát thương thường. Bãi Cọc rời đi sau phán xét.`
     });
     if (!safe) {
       let actionIndex = actor?.hand?.findIndex((card) => card.id === continuation?.actionCardId) ?? -1;
@@ -6610,13 +6610,13 @@ function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
 function resolveSlashDamageAfterDefense(state, targetSeat) {
   const activeCard = state.activeCard || {};
   const target = state.players.find((player) => player.seat === targetSeat);
-  if (!activeCard.thuMucResolved && !heroHasSkill(state.players.find(player => player.seat === activeCard.casterSeat), "QUY_NAM") && heroHasSkill(target, "THU_MUC") && target.hand?.some((card) => ["RED", "WHITE"].includes(cardColor(card.suit)))) {
+  if (!activeCard.thuMucResolved && !heroHasSkill(state.players.find(player => player.seat === activeCard.casterSeat), "QUY_NAM") && heroHasSkill(target, "THU_MUC") && target.hand?.some((card) => ["RED", "ORANGE"].includes(cardColor(card.suit)))) {
     state.phase = "AWAIT_THU_MUC";
     state.waitingTargetSeat = targetSeat;
     state.waitingReactionType = "THU_MUC";
     state.waitingTimer = 40;
     state.timerStartAt = Date.now();
-    recordAction(state, { type: "THU_MUC_PROMPT", casterSeat: targetSeat, targetSeat, skillActivations: [{ name: "Thủ Mục", seat: targetSeat }], description: `🛡️ ${target.generalName} có thể bỏ 1 lá bài Đỏ hoặc bài Trắng kích hoạt [Thủ Mục], giảm 1 sát thương Trảm.` });
+    recordAction(state, { type: "THU_MUC_PROMPT", casterSeat: targetSeat, targetSeat, skillActivations: [{ name: "Thủ Mục", seat: targetSeat }], description: `🛡️ ${target.generalName} có thể bỏ 1 lá bài Đỏ hoặc bài Cam kích hoạt [Thủ Mục], giảm 1 sát thương Trảm.` });
     return { success: true, state };
   }
   const rawDamage = Number(activeCard.damage);
@@ -8162,8 +8162,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   if (state.phase === "AWAIT_DAI_VIET_COLOR") {
     const rawColor = String(targetCardId || payload?.targetCardId || payload?.color || cardId || "").trim().toUpperCase();
     const chosenColor = rawColor.replace(/^DAI_VIET:/, "");
-    if (!accepted || !["RED", "WHITE", "YELLOW", "BLACK"].includes(chosenColor)) {
-      return { error: "Đại Việt: hãy chọn màu Đỏ, Vàng, Xanh hoặc Đen" };
+    if (!accepted || !["RED", "ORANGE", "BLUE", "BLACK"].includes(chosenColor)) {
+      return { error: "Đại Việt: hãy chọn màu Đỏ, Cam, Xanh Dương hoặc Đen" };
     }
     respondent.daiVietColor = chosenColor;
     respondent.turnPlayedColors = [];
@@ -8172,7 +8172,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       casterSeat: respondentSeat,
       color: chosenColor,
       skillActivations: [{ name: "Đại Việt", seat: respondentSeat }],
-      description: `👑 <b>${respondent.generalName}</b> chọn màu bài <b>${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[chosenColor]||chosenColor}</b> cho [Đại Việt] trong lượt này.`
+      description: `👑 <b>${respondent.generalName}</b> chọn màu bài <b>${{RED:"Đỏ",ORANGE:"Cam",YELLOW:"Xanh Dương",BLACK:"Đen"}[chosenColor]||chosenColor}</b> cho [Đại Việt] trong lượt này.`
     });
     resetWaitingState(state);
     return continueTurnStart(state);
@@ -8181,12 +8181,12 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   if (state.phase === "AWAIT_TARGET_CARD" && state.targetCardSelection?.effectType === "DAI_VIET_COLOR") {
     const token = targetCardId || cardId || payload?.targetCardId || "";
     const color = String(token).replace(/^DAI_VIET:/, "").toUpperCase();
-    if (!accepted || !["RED", "WHITE", "YELLOW", "BLACK"].includes(color)) return { error: "Đại Việt: hãy chọn một màu bài" };
+    if (!accepted || !["RED", "ORANGE", "BLUE", "BLACK"].includes(color)) return { error: "Đại Việt: hãy chọn một màu bài" };
     respondent.daiVietColor = color;
     respondent.turnPlayedColors = [];
     state.targetCardSelection = null;
     resetWaitingState(state);
-    recordAction(state, { type: "DAI_VIET_COLOR_CHOSEN", casterSeat: respondentSeat, color, skillActivations: [{ name: "Đại Việt", seat: respondentSeat }], description: `👑 <b>${respondent.generalName}</b> chọn màu <b>${{RED:"Đỏ",WHITE:"Vàng",YELLOW:"Xanh",BLACK:"Đen"}[color]||color}</b> cho [Đại Việt].` });
+    recordAction(state, { type: "DAI_VIET_COLOR_CHOSEN", casterSeat: respondentSeat, color, skillActivations: [{ name: "Đại Việt", seat: respondentSeat }], description: `👑 <b>${respondent.generalName}</b> chọn màu <b>${{RED:"Đỏ",ORANGE:"Cam",YELLOW:"Xanh Dương",BLACK:"Đen"}[color]||color}</b> cho [Đại Việt].` });
     return continueTurnStart(state);
   }
 
@@ -9172,7 +9172,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       }
       const colorKey = phongDuyenColorKey(found);
       if (seenColors.has(colorKey)) {
-        return { error: "Phòng Duyện chỉ được lấy các lá khác màu nhau (Đỏ / Vàng / Xanh / Đen)" };
+        return { error: "Phòng Duyện chỉ được lấy các lá khác màu nhau (Đỏ / Cam / Xanh Dương / Đen)" };
       }
       seenColors.add(colorKey);
       chosenCards.push(found);
@@ -10457,8 +10457,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   if (state.phase === "AWAIT_THU_MUC") {
     const activeCard = state.activeCard || {};
     if (accepted) {
-      const index = respondent.hand.findIndex((card) => card.id === cardId && ["RED", "WHITE"].includes(cardColor(card.suit)));
-      if (index < 0) return { error: "Thủ Mục cần bỏ 1 lá bài Đỏ hoặc bài Trắng trên tay" };
+      const index = respondent.hand.findIndex((card) => card.id === cardId && ["RED", "ORANGE"].includes(cardColor(card.suit)));
+      if (index < 0) return { error: "Thủ Mục cần bỏ 1 lá bài Đỏ hoặc bài Cam trên tay" };
       const discarded = respondent.hand.splice(index, 1)[0];
       discardCard(state, discarded);
       const currentDamage = Number(activeCard.damage);
@@ -12386,9 +12386,9 @@ function resolveJudgementCard(state, judgementCard, targetSeat) {
       ? "🌊🌊🌊 [Đại Hồng Thủy] phán xét bài Đen " + judgeCard.rank + ": <b>" + target.generalName + "</b> chuẩn bị chịu 3 sát thương Thủy!"
       : (recipient ? "🌊 [Đại Hồng Thủy] phán xét bài " + judgeCard.suit + " " + judgeCard.rank + " không trúng, chuẩn bị chuyển sang <b>" + recipient.generalName + "</b>." : "🌊 [Đại Hồng Thủy] không trúng và không còn vùng phán xét hợp lệ, lá bài bị bỏ.");
   } else if (judgementCard.subType === CARD_SUBTYPES.SUPPLY_SHORTAGE) {
-    triggered = judgeCard.suit !== "Xanh";
+    triggered = judgeCard.suit !== "Xanh Dương";
     actionType = triggered ? "SUPPLY_SHORTAGE_TRIGGERED" : "SUPPLY_SHORTAGE_PASSED";
-    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Xanh, hóa giải Cắt Đường Lương.";
+    description = triggered ? "🌾❌ <b>" + target.generalName + "</b> phán xét bài " + judgeCard.suit + " " + judgeCard.rank + (state.bossId && targetSeat === 4 ? ", giảm 1 lá rút trong lượt này." : ", chuẩn bị bỏ qua Giai đoạn Rút bài.") : "🌾✅ <b>" + target.generalName + "</b> phán xét ra bài Xanh Dương Dương, hóa giải Cắt Đường Lương.";
   } else if (judgementCard.subType === CARD_SUBTYPES.ACEDIA && heroHasSkill(target, "BAO_THU")) {
     triggered = false;
     actionType = "BAO_THU_IMMUNE";
@@ -12770,7 +12770,7 @@ export function continueTurnStart(state) {
       type: "DAI_VIET_PROMPT",
       casterSeat: player.seat,
       skillActivations: [{ name: "Đại Việt", seat: player.seat }],
-      description: `👑 <b>${player.generalName}</b> chọn màu cho [Đại Việt]: Đỏ / Vàng / Xanh / Đen. Chọn một ô màu và xác nhận để bắt đầu lượt.`
+      description: `👑 <b>${player.generalName}</b> chọn màu cho [Đại Việt]: Đỏ / Cam / Xanh Dương / Đen. Chọn một ô màu và xác nhận để bắt đầu lượt.`
     });
     return { success: true, state };
   }
@@ -13351,7 +13351,7 @@ export function handleAIStep(state, aiSeat) {
     if (heroHasSkill(ai, "THIEN_BINH")) aiRes = trySkill("Thiên Binh", 0);
     if (!aiRes && heroHasSkill(ai, "HAM_TU")) aiRes = trySkill("Hàm Tử", 0);
     if (!aiRes && heroHasSkill(ai, "SAT_THAT") && enemy) aiRes = trySkill("Sát Thát", enemy.seat);
-    if (!aiRes && heroHasSkill(ai, "DU_CHAN")) aiRes = trySkill("Dự Chấn", 0, null, { color: ["RED","BLACK","WHITE","YELLOW"][Math.floor(Math.random()*4)] });
+    if (!aiRes && heroHasSkill(ai, "DU_CHAN")) aiRes = trySkill("Dự Chấn", 0, null, { color: ["RED","BLACK","ORANGE","BLUE"][Math.floor(Math.random()*4)] });
     if (!aiRes && heroHasSkill(ai, "TRUYEN_DAO") && ally) aiRes = trySkill("Truyền Đạo", ally.seat);
     if (!aiRes && heroHasSkill(ai, "CHIEU_DU") && enemy) aiRes = trySkill("Chiêu Dụ", enemy.seat);
     if (!aiRes && heroHasSkill(ai, "LAN_TRAI") && enemy) aiRes = trySkill("Lẫn Trại", enemy.seat);
@@ -13451,7 +13451,7 @@ function handleAIReactionWithSkills(state, aiSeat) {
   }
 
   if (state.phase === "AWAIT_DAI_VIET_COLOR" && state.waitingTargetSeat === aiSeat) {
-    const colors = ["RED", "WHITE", "YELLOW", "BLACK"];
+    const colors = ["RED", "ORANGE", "BLUE", "BLACK"];
     colors.sort((left, right) => (ai.hand || []).filter((card) => cardColor(card.suit) === right).length - (ai.hand || []).filter((card) => cardColor(card.suit) === left).length);
     return handleRespondAction(state, aiSeat, true, colors[0]);
   }
@@ -13625,7 +13625,7 @@ function handleAIReactionWithSkills(state, aiSeat) {
   }
 
   if (state.phase === "AWAIT_THU_MUC" && state.waitingTargetSeat === aiSeat) {
-    const cost = cheapest(ai.hand).find((card) => ["RED", "WHITE"].includes(cardColor(card.suit)));
+    const cost = cheapest(ai.hand).find((card) => ["RED", "ORANGE"].includes(cardColor(card.suit)));
     return cost
       ? handleRespondAction(state, aiSeat, true, cost.id)
       : handleRespondAction(state, aiSeat, false, null);
@@ -13982,7 +13982,7 @@ function handleAIReactionWithSkills(state, aiSeat) {
       return handleRespondAction(state, aiSeat, false, null);
     }
     if (selection?.effectType === "DAI_VIET_COLOR") {
-      const colors = ["RED", "WHITE", "YELLOW", "BLACK"];
+      const colors = ["RED", "ORANGE", "BLUE", "BLACK"];
       const colorValue = (color) => (ai.hand || []).filter((card) => cardColor(card.suit) === color)
         .reduce((sum, card) => sum + (isDodge(card) ? 0.1 : isPeach(card) && ai.hp === ai.maxHp ? 0.2 : 1), 0);
       colors.sort((left, right) => colorValue(right) - colorValue(left));
@@ -15709,14 +15709,14 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
   }
 
   if (skill === "THUY_KE") {
-    const idx = findHand((c) => cardColor(c.suit) === "WHITE");
-    if (idx < 0) return { error: "Thủy Kế cần 1 lá bài Trắng trên tay" };
+    const idx = findHand((c) => cardColor(c.suit) === "ORANGE");
+    if (idx < 0) return { error: "Thủy Kế cần 1 lá bài Cam trên tay" };
     const white = player.hand.splice(idx, 1)[0];
     const giacToi = { ...white, name: "Giặc Tới", category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.GIAC_TOI, desc: "Ép tất cả người chơi khác phải đánh 1 Trảm hoặc chịu 1 sát thương" };
     recordAction(state, {
       type: "THUY_KE_TRIGGERED", casterSeat: seat, cardId: white.id,
       skillActivations: [{ name, seat }],
-      description: `🌊 ${player.generalName} kích hoạt [Thủy Kế], dùng 1 lá Trắng như [Giặc Tới] và rút 2 lá bài!`
+      description: `🌊 ${player.generalName} kích hoạt [Thủy Kế], dùng 1 lá Cam như [Giặc Tới] và rút 2 lá bài!`
     });
     drawCards(state, seat, 2); // Thuy Ke buff 11 tuong
     return executeCardEffect(state, giacToi, seat, 0, {});
@@ -15885,8 +15885,8 @@ function c1(p) {
 function c1Owner(state, skill) {
   return (state.players || []).find((p) => isLivingPlayer(p) && heroHasSkill(p, skill)) || null;
 }
-function c1IsRed(card) { return ["RED", "WHITE"].includes(cardColor(card?.suit)); }
-function c1IsBlack(card) { return ["BLACK", "YELLOW"].includes(cardColor(card?.suit)); }
+function c1IsRed(card) { return ["RED", "ORANGE"].includes(cardColor(card?.suit)); }
+function c1IsBlack(card) { return ["BLACK", "BLUE"].includes(cardColor(card?.suit)); }
 function c1Kind(card) {
   if (isSlash(card)) return "SLASH";
   if (card?.category === CARD_CATEGORIES.EQUIPMENT) return "EQUIP";
@@ -17061,8 +17061,9 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     }
     if (skill6170 === "DU_CHAN") {
       if (s6170Used(player, "DuChan")) return { error: "Dự Chấn chỉ dùng 1 lần mỗi lượt" };
-      const guess = String(extraData?.color || targetSeat || "RED").toUpperCase();
-      if (!["RED", "BLACK", "WHITE", "YELLOW"].includes(guess)) return { error: "Dự Chấn cần đoán màu Đỏ/Đen/Trắng/Vàng" };
+      const guessRaw = String(extraData?.color || targetSeat || "RED").toUpperCase();
+      const guess = { WHITE: "ORANGE", YELLOW: "BLUE" }[guessRaw] || guessRaw;
+    if (!["RED", "BLACK", "ORANGE", "BLUE"].includes(guess)) return { error: "Dự Chấn cần đoán màu Đỏ/Đen/Cam/Xanh Dương" };
       // Du Chan buff 40/60: khong con phi bo 1 la;
       s6170MarkUsed(player, "DuChan");
       ensureDrawPile(state);
@@ -17611,8 +17612,8 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   if (norm.includes("thủy chiến") || norm.includes("thuy chien")) {
     if (state.phase !== "PLAY" || state.turnSeat !== seat || !heroHasSkill(player, "THUY_CHIEN")) return { error: "Thủy Chiến chỉ dùng trong lượt của bạn" };
     const target = state.players.find((candidate) => candidate.seat === Number(targetSeat));
-    const index = player.hand.findIndex((card) => card.id === cardId && ["Vàng", "Xanh"].includes(card.suit));
-    if (index < 0) return { error: "Thủy Chiến cần 1 lá bài Trắng hoặc bài Vàng trên tay" };
+    const index = player.hand.findIndex((card) => card.id === cardId && ["Cam", "Xanh Dương"].includes(card.suit));
+    if (index < 0) return { error: "Thủy Chiến cần 1 lá bài Cam hoặc bài Cam trên tay" };
     if (!target || !isLivingPlayer(target) || target.seat === seat) return { error: "Thủy Chiến cần chọn 1 người khác" };
     if (heroHasSkill(target, "THUY_CHIEN")) return { error: "Thủy Chiến: mục tiêu không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng" };
     if (heroHasSkill(target, "THIEN_CAM") && target.hp <= 2) return { error: "Thiên Cảm: mục tiêu không thể nhận Cẩm Nang Trì Hoãn khi còn 2 Máu trở xuống" };
@@ -17856,7 +17857,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       category: CARD_CATEGORIES.DELAYED_SCROLL,
       subType: CARD_SUBTYPES.BAI_COC_BACH_DANG,
       attachedBySeat: seat,
-      desc: "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng tiếp tục."
+      desc: "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Cam hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Cam tiếp tục."
     };
     recordAction(state, {
       type: "VAN_AN_TRIGGERED",

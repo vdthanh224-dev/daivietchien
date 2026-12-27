@@ -22,7 +22,7 @@ export function aiCardKeepValue(player, card, state = null) {
   if (!card) return 0;
   if (isPeach(card)) return player.hp <= 2 ? 110 : 70;
   if (isDodge(card) || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(card))
-    || (heroHasSkill(player, 'THUY_BINH') && card.suit === "Xanh")) {
+    || (heroHasSkill(player, 'THUY_BINH') && card.suit === "Xanh Dương")) {
     const count = (player.hand || []).filter((c) => isDodge(c) || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(c))).length;
     return (player.hp <= 2 ? 85 : 60) - Math.max(0, count - 1) * 12;
   }
@@ -40,7 +40,7 @@ export function aiCardKeepValue(player, card, state = null) {
   }
   if (card.subType === S.DAI_HONG_THUY) return 6;
   if (card.subType === S.WINE) return heroHasSkill(player, 'MAI_KIEM') ? 52 : player.hp <= 1 ? 70 : 25;
-  if (heroHasSkill(player, 'THUY_KE') && card.suit === "Vàng" && !isSlash(card) && !isDodge(card)) return Math.max(30, 44);
+  if (heroHasSkill(player, 'THUY_KE') && card.suit === "Cam" && !isSlash(card) && !isDodge(card)) return Math.max(30, 44);
   return 28;
 }
 
@@ -105,7 +105,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       for (const target of slashTargets(card)) {
         const fire = card.subType === S.ATTACK_FIRE || convertedAsSonChien;
         const elemental = fire || card.subType === S.ATTACK_WATER;
-        const normalBlocked = (target.equipments || []).some((e) => e.name === 'Giáp Tây Sơn') && ["Đen", "Xanh"].includes(card.suit)
+        const normalBlocked = (target.equipments || []).some((e) => e.name === 'Giáp Tây Sơn') && ["Đen", "Xanh Dương"].includes(card.suit)
           && !(ai.equipments || []).some((e) => e.name?.includes('Thuận Thiên')) && !fire;
         if (normalBlocked) continue;
         const damage = 1 + (ai.isWineBuffActive ? 1 : 0) + (Number(ai.dienHongBuff) || 0);
@@ -248,7 +248,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       }
     }
     if (heroHasSkill(ai, 'THUY_CHIEN') && !enemy.judgements?.some((c) => c.subType === S.BAI_COC_BACH_DANG)) {
-      const cost = spare.find((c) => ["Vàng", "Xanh"].includes(c.suit));
+      const cost = spare.find((c) => ["Cam", "Xanh Dương"].includes(c.suit));
       if (cost) skill('Thủy Chiến', enemy, cost, 85 + targetScore(enemy) / 40 - keep(cost) / 2); // đặt cọc được rút bù 1 lá
     }
     if (heroHasSkill(ai, 'VAN_AN') && (used.VanAnCount || 0) < 2 && spare.length >= 2 && !enemy.judgements?.some((c) => c.subType === S.BAI_COC_BACH_DANG)) {
@@ -372,7 +372,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
   }
   if (heroHasSkill(ai, 'THUY_KE')) {
-    const white = spare.find((c) => c.suit === "Vàng" && !isSlash(c) && !isDodge(c));
+    const white = spare.find((c) => c.suit === "Cam" && !isSlash(c) && !isDodge(c));
     const benefit = enemies.reduce((v, p) => v + (p.hp <= 1 ? 130 : 32), 0)
       - allies.reduce((v, p) => v + (p.hp <= 1 ? 420 : p.hp <= 2 ? 75 : 24), 0);
     if (white && benefit > -25) skill('THUY_KE', null, white, benefit + 25);
