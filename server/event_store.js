@@ -206,7 +206,7 @@ async function settle(state, tx, now) {
         if (memberReward && contributors.length) {
           for (const mid of contributors) if (mid !== leader)
             mailReward(state, mid, key + ":" + cohort, "vuong-quan-doan-thanh-vien", rank,
-              withCardBack({ ...memberReward }, "vuong-quan-doan", rank, closeAt), closeAt);
+              { ...memberReward }, closeAt);
         }
         const fundByRank = {1:1000,2:600,3:400};
         const fund = fundByRank[rank] || (rank<=10?200:0);
