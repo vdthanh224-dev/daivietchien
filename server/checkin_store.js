@@ -71,7 +71,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     let expBonus = 0;
     if (input.action === "daily_quest_claim") {
       m.expBonusDay = m.expBonusDay || {};
-      expBonus = Math.max(0, Math.min(2, 30 - (m.expBonusDay[day] || 0)));
+      expBonus = Math.max(0, Math.min(4, 30 - (m.expBonusDay[day] || 0)));
       m.expBonusDay[day] = (m.expBonusDay[day] || 0) + expBonus;
       m.accountExp = (Number(m.accountExp) || 0) + expBonus;
     }

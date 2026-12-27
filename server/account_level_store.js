@@ -37,6 +37,8 @@ export const HERO_CHOICES = {
 export const SKIN_HERO = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 };
 function migrate(member) {
   member.accountExp = Math.max(0, int(member.accountExp));
+  if (!member.accountExp && Number(member.accountLevel || member.level) > 1)
+    member.accountExp = cumulativeExp(Math.min(LEVEL_CAP, Number(member.accountLevel || member.level)));
   if (!member.expCurveV2) member.expCurveV2 = Date.now(); // hồi tố giữ nguyên EXP đã có
   member.accountLevelClaimed = member.accountLevelClaimed && typeof member.accountLevelClaimed === "object" ? member.accountLevelClaimed : {};
   member.ownedHeroes = Array.isArray(member.ownedHeroes) ? [...new Set(member.ownedHeroes.map(Number).filter(x=>x>=1&&x<=100))] : [];
@@ -46,11 +48,11 @@ function migrate(member) {
   // Bù hồi tố: thưởng mốc cũ ghi walletDelta chết, chuyển vào ví chuẩn một lần.
   if (member.walletDelta && typeof member.walletDelta === "object" && !member.walletDeltaCompensated) {
     const wd = member.walletDelta;
-    member.silver = int(member.silver) + int(wd.silver);
-    member.gold = int(member.gold) + int(wd.gold);
-    member.tickets = int(member.tickets) + int(wd.tickets);
-    member.skinTickets = int(member.skinTickets) + int(wd.skinTickets);
-    member.pendingShards = int(member.pendingShards) + int(wd.shardChoice);
+    member.silver = int(member.silver) + Math.max(0, int(wd.silver));
+    member.gold = int(member.gold) + Math.max(0, int(wd.gold));
+    member.tickets = int(member.tickets) + Math.max(0, int(wd.tickets));
+    member.skinTickets = int(member.skinTickets) + Math.max(0, int(wd.skinTickets));
+    member.pendingShards = int(member.pendingShards) + Math.max(0, int(wd.shardChoice));
     member.walletDeltaCompensated = Date.now();
     delete member.walletDelta;
   }
@@ -63,6 +65,11 @@ function migrate(member) {
     const days = Object.keys(member.expDay).sort();
     if (days.length > 7) for (const d of days.slice(0, days.length - 7)) delete member.expDay[d];
   }
+  // Bù claimed bản lỗi thiếu skin mốc 50/80.
+  const claimed = member.accountLevelClaimed || {};
+  member.skins = Array.isArray(member.skins) ? member.skins : [];
+  if (claimed[50] && !member.skins.includes("trieu_thi_trinh_dac_biet")) member.skins.push("trieu_thi_trinh_dac_biet");
+  if (claimed[80] && !member.skins.includes("thi_sach_dac_biet")) member.skins.push("thi_sach_dac_biet");
   return member;
 }
 export function accountLevelView(member) {
@@ -131,7 +138,12 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       const heroId = Number(input.heroId), amount = Number(input.amount);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
       if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
+      const rid = String(input.requestId || "").slice(0, 80);
+      m.shardSpendReceipts = m.shardSpendReceipts && typeof m.shardSpendReceipts === "object" ? m.shardSpendReceipts : {};
+      if (rid && Object.hasOwn(m.shardSpendReceipts, "r:" + rid))
+        return { ...accountLevelView(m), duplicate: true, granted: {} };
       if (int(m.pendingShards) < amount) return { error: "Không đủ mảnh tự chọn.", code: "insufficient_shards" };
+      if (rid) m.shardSpendReceipts["r:" + rid] = now;
       m.pendingShards = int(m.pendingShards) - amount;
       m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
       m.shards[heroId] = int(m.shards[heroId]) + amount;

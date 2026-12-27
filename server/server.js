@@ -270,8 +270,8 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    m.expReceipts=m.expReceipts||{}; const _ek=(room.state?.matchId||room.roomId)+":"+seat;
-    if(!m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    m.expReceipts=m.expReceipts||{}; const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
+    if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
       m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
       const _base=result.isWinner?20:12;
@@ -1986,7 +1986,8 @@ function generate2v2RoundPools(draft, _round) {
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
     // Bể server sinh từ toàn bộ tướng, không lọc theo availableHeroIds client khai
     // (khai 1 tướng mạnh không thu hẹp bể được nữa).
-    slot.candidateHeroIds = allIds.filter((id) => !locked.has(id)).slice(0, 8);
+    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => id>=1 && id<=50 && !locked.has(id));
+    slot.candidateHeroIds = Array.from(new Set([...owned, ...allIds.filter((id) => !locked.has(id))])).slice(0, 8);
   }
 }
 
@@ -2086,9 +2087,10 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
       ? explicitLevel
       : (slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? slot.heroLevel ?? 1)
   ) : 1;
+  const serverSkin = slot.equippedSkins?.[String(hid)];
   const resolvedSkin = slot.isAI || slot.isAdmin
     ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
-    : "default";
+    : (typeof serverSkin === "string" && serverSkin.endsWith("_dac_biet") ? serverSkin : "default");
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = HERO_MAX_HP[hid] || 4;
   const rawStartingHp = Number(heroInfo?.startingHp);
@@ -3163,8 +3165,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // Skin Đặc Biệt thưởng cấp chỉ từ sổ server, client không tự khai.
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
-            if (Array.isArray(lvlMember?.ownedHeroes) && lvlMember.ownedHeroes.length)
-              slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...lvlMember.ownedHeroes.map(Number)]));
+            if (Array.isArray(lvlMember?.ownedHeroes) && lvlMember.ownedHeroes.length) {
+              slot.serverOwnedHeroIds = lvlMember.ownedHeroes.map(Number);
+              slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
+              slot.candidateHeroIds = [];
+            }
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
               if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
                 (slot.equippedSkins ||= {})[hid] = skinId;
