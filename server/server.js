@@ -2582,7 +2582,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
         return {ok:true,audio:m.audio};
       }));
-      if(input.action==="hero_catalog_view") return reply({ok:true,heroAvailability:heroAvailabilityView(),heroSkillTabs:heroSkillTabsView(),heroKySu:heroKySuView(input.heroId),kySuVersion:KY_SU_VERSION});
+      if(input.action==="hero_catalog_view"){ const hid=Number(input.heroId)||0;
+        const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
+        return reply({ok:true,catalogVersion:KY_SU_VERSION,cache:"versioned",heroAvailability:filt(heroAvailabilityView()),heroSkillTabs:filt(heroSkillTabsView()),heroKySu:heroKySuView(input.heroId),kySuVersion:KY_SU_VERSION}); }
       if(String(input.action).startsWith("account_level_")) {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
