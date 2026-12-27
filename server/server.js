@@ -336,10 +336,10 @@ async function settleGuildMatch(room,seat) {
   if (bossAttemptId && !player.abandoned && !slot.abandoned && result.lootEligible) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
   if (!player.abandoned && !slot.abandoned && result.lootEligible) {
-    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
-    await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,pvpReal:opponentSeats.length>0}).catch(()=>{});
-    await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
-    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
+    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
+    await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,pvpReal:opponentSeats.length>0}).catch(()=>{});
+    await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
+    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
   return settled;
 }
