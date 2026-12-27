@@ -13226,7 +13226,7 @@ export function getMatchResult(state, requestingSeat) {
   const player = state.players.find((p) => p.seat === Number(requestingSeat));
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
-  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: 0 };
+  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: isWinner?20:12, lootEligible: !player.abandoned, masteryXP: isWinner?35:15, lootDrops: [] };
   const modeRewardFactor = state.modeId === "dynasty_5" ? 1.5 : state.modeId === "dynasty_8" ? 2 : 1;
   const allStats = Object.values(ensureMatchStatsBySeat(state));
   const own = ensureMatchStatsBySeat(state)[player.seat] || {};
