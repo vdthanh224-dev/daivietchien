@@ -2717,7 +2717,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (SOCIAL_ACTIONS.has(action)) {
           // JWT bắt buộc: userId lấy từ JWT, không tin client tự khai (chống mạo danh).
           const socialAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await deletionGate(guildDb,socialAccount,"ws").catch(()=>({blocked:true})); if(_dg?.blocked) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await deletionGate(guildDb,socialAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
           const socialId = socialAccount.$id;
           if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
@@ -2932,7 +2932,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         if (CUSTOM_ROOM_ACTIONS.has(action)) {
           const roomAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(roomAccount?.$id){await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await deletionGate(guildDb,roomAccount,"ws").catch(()=>({blocked:true})); if(_dg?.blocked) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(roomAccount?.$id){await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await deletionGate(guildDb,roomAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!roomAccount) return sendCustomRoomError(socket, "Cần đăng nhập xác thực để dùng phòng tùy chỉnh");
           const actorId = roomAccount.$id;
           const actorMember = {
@@ -3339,7 +3339,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         // C. KHỞI TẠO HOẶC THAM GIA / KẾT NỐI LẠI PHÒNG ĐẤU
         if (action === "JOIN_ROOM" || action === "INIT_GAME" || action === "RECONNECT_GAME") {
           const joinAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(joinAccount?.$id){await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await deletionGate(guildDb,joinAccount,"ws").catch(()=>({blocked:true})); if(_dg?.blocked) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(joinAccount?.$id){await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await deletionGate(guildDb,joinAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!joinAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để vào trận" }));
           const joinSlot = room?.draft?.slots?.find((x) => x.seat === boundSeat);
           const joinPlayer = room?.state?.players?.find((x) => x.seat === boundSeat);
