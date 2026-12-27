@@ -2061,7 +2061,7 @@ function generate2v2RoundPools(draft, _round) {
     // Bể server sinh từ toàn bộ tướng, không lọc theo availableHeroIds client khai
     // (khai 1 tướng mạnh không thu hẹp bể được nữa).
     const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => isHeroAvailableInMode(id, draft.modeId) && !locked.has(id));
-    slot.candidateHeroIds = Array.from(new Set([...owned, ...allIds.filter((id) => !locked.has(id))])).slice(0, 8);
+    slot.candidateHeroIds = Array.from(new Set([...owned, ...allIds.filter((id) => !locked.has(id))]));
   }
 }
 
