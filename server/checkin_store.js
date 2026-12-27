@@ -41,7 +41,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const QUESTS = { play1: 1, win1: 1, play3: 3, win3: 3, checkin: 1 };
       const qid = String(input.questId || "");
       if (!(qid in QUESTS)) throw new Error("Nhiệm vụ không hợp lệ.");
-      const prog = (m.questProgress && m.questProgress[day] && m.questProgress[day][qid]) || 0;
+      const _q=(m.questProgress&&typeof m.questProgress==="object"&&!Array.isArray(m.questProgress)&&m.questProgress[day]&&typeof m.questProgress[day]==="object"&&!Array.isArray(m.questProgress[day]))?m.questProgress[day]:{}; const prog=Math.min(99,Math.max(0,Math.floor(Number(_q[qid])||0)));
       const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUESTS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
