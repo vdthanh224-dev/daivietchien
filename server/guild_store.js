@@ -694,7 +694,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       buyPrices: GUILD_ECONOMY.bossBuyPrices,
       canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns && d.bossBought < 3 },
     log: guild?.log || [], asked: m.asked, received: m.received,
-    bossPoints: nonNeg(m.bossPoints), wallet: walletView(m) };
+    bossPoints: nonNeg(m.bossPoints), relicCatalog: {armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}, relicsUnlocked: Object.entries({armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}).filter(([,v])=>v<=nonNeg(m.bossPoints)).map(([k])=>k), relicNotice: "Thánh Vật chưa đủ ngưỡng sẽ không được mang vào boss tuần; xem relicCatalog/relicsUnlocked.", wallet: walletView(m) };
 }
 
 export async function guildBossAttemptInfo(db,{uid,attemptId}, now = Date.now()){
