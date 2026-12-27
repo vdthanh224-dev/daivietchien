@@ -1258,7 +1258,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       let evTitles = []; try { const ev = await guildDb.get("guilds", "ev_phong_vuong_v1"); evTitles = (ev?.titles?.[String(sender.userId)] || []).map(x => x?.name || x).filter(x => typeof x === "string" && x); } catch {}
       sender.titles = [...new Set([...sp.titles, ...evTitles])].slice(0,64); sender.title = sender.titles[0] || ""; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
-  } catch { if (channel === "lobby" && action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
+  } catch { if (action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
   if (channel === "lobby" && !guildDb) { sender.level = 1; sender.exp = 0; sender.rankIndex = 0; sender.titles = []; sender.title = ""; }
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
@@ -1325,7 +1325,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     burst.push(now);
     qp.times = burst; qp.lastAt = now; qp.history = [...qp.history, { id: phraseId, at: now }].slice(-10);
     globalThis.__quickPhraseState.set(qpKey, qp);
-    if (globalThis.__quickPhraseState.size > 10000) for (const [k,v] of globalThis.__quickPhraseState) if (now-(v.lastAt||0)>3600000) globalThis.__quickPhraseState.delete(k);
+    while (globalThis.__quickPhraseState.size > 10000) globalThis.__quickPhraseState.delete(globalThis.__quickPhraseState.keys().next().value);
     text = QUICK_PHRASES[phraseId];
     quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
   } else {
