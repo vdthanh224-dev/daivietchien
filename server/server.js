@@ -201,7 +201,7 @@ if (legalGateEnabled) setInterval(async () => {
   for (const [accountId, sock] of campaignSockets)
     if (sock?.readyState === WebSocket.OPEN) seen.set(accountId, sock);
   for (const [accountId, sock] of seen) {
-    const gate = await accountGate({$id:accountId, authIssuedAt:sock.verifiedAuthIssuedAt}, "legal_sweep").catch(()=>null);
+    const gate = await accountGate({$id:accountId, authIssuedAt: sock.verifiedAccountId===accountId ? sock.verifiedAuthIssuedAt : undefined}, "legal_sweep").catch(()=>null);
     if (sock.readyState !== WebSocket.OPEN) continue;
     const remaining = gate?.legal?.minutesRemaining;
     if (typeof remaining === "number" && remaining <= 30 && sock._legalWarnedDay !== gate.legal.serverDate) {
