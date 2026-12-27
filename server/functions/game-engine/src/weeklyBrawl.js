@@ -22,7 +22,7 @@ export function createBrawlDeck(mutatorId, size = 80) {
   if (mutatorId === "VAN_TIEN") {
     const arrowRain = deck.find(c => c.category === 2 && c.subType === S.ARROW_RAIN);
     if (arrowRain) {
-      for (const [i, color] of ["Black", "Yellow", "White"].entries()) {
+      for (const [i, color] of ["Đen", "Xanh Dương", "Cam"].entries()) {
         const index = deck.findIndex(c => c.category === 0 && c.subType === S.ATTACK_NORMAL);
         if (index < 0) break;
         deck[index] = { ...arrowRain, suit: color, id: `${arrowRain.id}:vt${i + 1}` };
