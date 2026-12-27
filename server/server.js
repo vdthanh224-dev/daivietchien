@@ -342,7 +342,7 @@ async function settleGuildMatch(room,seat) {
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  return {...(settled||{}),pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1)};
+  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1)}; return {...(settled||{}),...slot._settleDelta};
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
@@ -2649,7 +2649,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
         if(!slot || !await settleGuildMatch(room,slot.seat)) return reply({error:"Chưa xác nhận được trận đấu."},409);
-        return reply(await guildAction(guildDb,account,{action:"view"}));
+        const _v=await guildAction(guildDb,account,{action:"view"}); return reply({..._v,...(slot._settleDelta||{})});
       }
       return reply(await guildAction(guildDb,account,input));
     } catch(e) {return reply({error:e.message},400);}
