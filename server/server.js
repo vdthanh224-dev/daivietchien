@@ -42,6 +42,7 @@ import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./pr
 import { marketAction } from "./market_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { accountLevelAction } from "./account_level_store.js";
+import { accountDeletionAction, deletionGate } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
@@ -217,6 +218,7 @@ async function guildAccount(jwt) {
   if (hit && hit.until > Date.now()) return hit.account;
   const response=await appwriteMatchmakingRequest("/account",{headers:{"X-Appwrite-JWT":jwt}});
   const account = response?.ok ? await response.json() : null;
+  if (account?.$id) { try { const p=JSON.parse(Buffer.from(jwt.split(".")[1],"base64url").toString()); if(p.iat) account.authIssuedAt=p.iat*1000; } catch {} }
   if (account?.$id) {
     if (jwtCache.size > 5000) jwtCache.clear();
     jwtCache.set(key, { account, until: Date.now() + 60000 });
@@ -2477,6 +2479,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       const input=await req.json();
+      const delGate=await deletionGate(guildDb,account,String(input.action||""));
+      if(delGate) return reply(delGate,403);
       account.name=(await resolveAccountDisplayName(account)).name;
       if(legalGateEnabled && !String(input.action).startsWith("legal_") && !String(input.action).startsWith("verify_") && !["email_reward_claim","email_verification_send","account_security_view","account_change_request","logout_all"].includes(input.action) && !String(input.action).startsWith("account_delete_")) {
         const gate=await legalGateCheck(guildDb,account);
@@ -2513,13 +2517,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return reply(result, result?.error ? (result.code==="otp_provider_unconfigured"?503:400) : 200);
       }
       if(input.action==="email_verification_send") return reply({error:"Gửi lại thư xác thực qua Appwrite từ client; máy chủ không giả đã gửi.",code:"use_appwrite_email_verification"},400);
-      if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") return reply(await guildDb.transaction(async tx=>{
-        const m=await tx.get("guild_members",account.$id)||{};
-        if(input.action==="logout_all"){ m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; await tx.put("guild_members",account.$id,m); return {ok:true,sessionEpoch:m.sessionEpoch}; }
-        if(input.action==="account_delete_request"){ m.deletion={requestedAt:Date.now(),deleteAt:Date.now()+30*86400000,locked:true}; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; await tx.put("guild_members",account.$id,m); return {ok:true,deletion:m.deletion}; }
-        if(input.action==="account_delete_cancel"){ delete m.deletion; await tx.put("guild_members",account.$id,m); return {ok:true,cancelled:true}; }
-        return {ok:true,deletion:m.deletion||null};
-      }));
+      if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") {
+        const result=await accountDeletionAction(guildDb,account,input);
+        return reply(result, result?.error?400:200);
+      }
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));

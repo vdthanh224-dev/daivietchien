@@ -1,0 +1,98 @@
+// Xóa tài khoản: ân hạn 30 ngày, đăng nhập lại + xác thực mạnh là hủy xóa.
+const DAY = 86400000;
+export const DELETION_GRACE_MS = 30 * DAY;
+const INDEX_ID = "account_deletions_v1";
+const RETENTION_ID = "deletion_retention_v1";
+function freshAuth(account, now) {
+  const iat = Number(account?.authIssuedAt) || 0;
+  return iat > 0 && now - iat <= 10 * 60000 && iat <= now + 60000;
+}
+export async function deletionGate(db, account, action) {
+  if (!account?.$id) return null;
+  if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
+  const m = await db.transaction(async tx => await tx.get("guild_members", account.$id)).catch(() => null);
+  if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion };
+  if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+  return null;
+}
+async function purgeExpired(tx, uid, now) {
+  const m = await tx.get("guild_members", uid);
+  if (!m?.deletion || now < m.deletion.deleteAt) return false;
+  // Chuyển trưởng Quân Đoàn trước khi xóa
+  if (m.guild) {
+    const g = await tx.get("guilds", m.guild).catch(() => null);
+    if (g) {
+      g.members = (g.members || []).filter(x => x !== uid);
+      g.deputies = (g.deputies || []).filter(x => x !== uid);
+      if (g.leader === uid) g.leader = g.deputies[0] || g.members[0] || "";
+      if (g.members.length) await tx.put("guilds", m.guild, g);
+      else if (tx.remove) await tx.remove("guilds", m.guild).catch(() => {});
+    }
+  }
+  // Gỡ khỏi sự kiện + sổ danh xưng
+  const ev = await tx.get("guilds", "ev_phong_vuong_v1").catch(() => null);
+  if (ev) {
+    for (const k of ["mail","titles","seals","profiles","emperor"]) if (ev[k]) delete ev[k][uid];
+    await tx.put("guilds", "ev_phong_vuong_v1", ev);
+  }
+  const names = await tx.get("guilds", "display_names_v1").catch(() => null);
+  if (names && typeof names === "object") {
+    const scrub = (o) => { if (!o || typeof o !== "object") return;
+      for (const [k,v] of Object.entries(o)) { if (k === uid || v === uid || v?.uid === uid) delete o[k]; else scrub(v); } };
+    scrub(names); await tx.put("guilds", "display_names_v1", names);
+  }
+  // Lưu tối thiểu pháp lý tách kho 6 tháng + tombstone chống khôi phục backup
+  const retention = await tx.get("guilds", RETENTION_ID).catch(() => null) || {};
+  retention[uid] = { deletedAt: now, retainUntil: now + 180 * DAY,
+    legal: m.legal ? { fullName: m.legal.fullName||"", birthDate: m.legal.birthDate||"", phone: m.legal.phone||"" } : null };
+  await tx.put("guilds", RETENTION_ID, retention);
+  if (tx.remove) await tx.remove("guild_members", uid).catch(() => {});
+  else await tx.put("guild_members", uid, { deletedAt: now, deletion: m.deletion });
+  return true;
+}
+export async function accountDeletionAction(db, account, input, now = Date.now()) {
+  const action = String(input.action || "");
+  return db.transaction(async tx => {
+    const index = await tx.get("guilds", INDEX_ID).catch(() => null) || {};
+    // Job quét hết hạn mỗi lần chạm đường xóa
+    let indexDirty = false;
+    for (const [uid, deleteAt] of Object.entries(index)) {
+      if (now >= deleteAt && await purgeExpired(tx, uid, now)) { delete index[uid]; indexDirty = true; }
+    }
+    const m = await tx.get("guild_members", account.$id) || {};
+    if (action === "logout_all") {
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1;
+      await tx.put("guild_members", account.$id, m);
+      if (indexDirty) await tx.put("guilds", INDEX_ID, index);
+      return { ok: true, sessionEpoch: m.sessionEpoch };
+    }
+    if (action === "account_delete_request") {
+      if (m.deletion?.locked) { // lặp không dời hạn
+        if (indexDirty) await tx.put("guilds", INDEX_ID, index);
+        return { ok: true, duplicate: true, deletion: m.deletion, sessionEpoch: m.sessionEpoch || 0 };
+      }
+      if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) trước khi yêu cầu xóa.", code: "reauth_required" };
+      if (String(input.confirmText || "").trim().toUpperCase() !== "XÓA TÀI KHOẢN")
+        return { error: "Gõ XÓA TÀI KHOẢN để xác nhận.", code: "confirm_text_required" };
+      m.deletion = { requestedAt: now, deleteAt: now + DELETION_GRACE_MS, locked: true, hidden: true };
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; // đăng xuất mọi thiết bị
+      index[account.$id] = m.deletion.deleteAt;
+      await tx.put("guild_members", account.$id, m);
+      await tx.put("guilds", INDEX_ID, index);
+      return { ok: true, deletion: m.deletion, sessionEpoch: m.sessionEpoch };
+    }
+    if (action === "account_delete_cancel") {
+      if (!m.deletion) return { ok: true, cancelled: false };
+      if (now >= m.deletion.deleteAt) return { error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
+      if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
+      delete m.deletion;
+      delete index[account.$id];
+      await tx.put("guild_members", account.$id, m);
+      await tx.put("guilds", INDEX_ID, index);
+      return { ok: true, cancelled: true };
+    }
+    if (indexDirty) await tx.put("guilds", INDEX_ID, index);
+    return { ok: true, deletion: m.deletion || null,
+      daysLeft: m.deletion ? Math.max(0, Math.ceil((m.deletion.deleteAt - now) / DAY)) : null };
+  });
+}

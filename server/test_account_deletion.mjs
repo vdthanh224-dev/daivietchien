@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { accountDeletionAction, deletionGate } from "./account_deletion_store.js";
+let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
+const rows=new Map();
+const db={async transaction(fn){const tx={
+  async get(t,id){return structuredClone(rows.get(`${t}:${id}`)||null);},
+  async put(t,id,v){rows.set(`${t}:${id}`,structuredClone(v));},
+  async remove(t,id){rows.delete(`${t}:${id}`);}};return fn(tx);}};
+const now=Date.parse("2026-12-27T00:00:00Z"), DAY=86400000;
+const fresh={$id:"u1",authIssuedAt:now-60000}, stale={$id:"u1",authIssuedAt:now-3600000};
+rows.set("guild_members:u1",{name:"A",guild:"g1",legal:{fullName:"Nguyễn Văn A",birthDate:"2000-01-01",phone:"+84900000000"}});
+rows.set("guilds:g1",{name:"Đoàn",leader:"u1",deputies:["u2"],members:["u1","u2"]});
+rows.set("guilds:ev_phong_vuong_v1",{mail:{u1:[1]},titles:{u1:[1]},seals:{u1:{}},profiles:{u1:{}},emperor:{u1:{}}});
+let r=await accountDeletionAction(db,stale,{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},now);
+ok(r.code==="reauth_required","yêu cầu xóa cần xác thực lại");
+r=await accountDeletionAction(db,fresh,{action:"account_delete_request"},now);
+ok(r.code==="confirm_text_required","thiếu gõ xác nhận bị chặn");
+r=await accountDeletionAction(db,fresh,{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},now);
+ok(r.deletion.deleteAt===now+30*DAY && r.deletion.locked && r.sessionEpoch===1,"ân hạn30+khóa+đăng xuất mọi thiết bị");
+const gate=await deletionGate(db,fresh,"event_view");
+ok(gate?.code==="account_locked_deletion","gate chặn chơi khi chờ xóa");
+ok(await deletionGate(db,fresh,"account_delete_cancel")===null,"đường hủy xóa vẫn mở");
+r=await accountDeletionAction(db,fresh,{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},now+10*DAY);
+ok(r.duplicate && r.deletion.deleteAt===now+30*DAY,"lặp yêu cầu không dời hạn");
+r=await accountDeletionAction(db,{$id:"u1",authIssuedAt:now+10*DAY},{action:"account_delete_cancel"},now+10*DAY);
+ok(r.cancelled && !rows.get("guild_members:u1").deletion,"đăng nhập lại xác thực hủy xóa trong30");
+// Yêu cầu lại rồi hết hạn: job xóa mọi kho, chuyển trưởng, lưu tối thiểu
+const t2=now+20*DAY;
+r=await accountDeletionAction(db,{$id:"u1",authIssuedAt:t2},{action:"account_delete_request",confirmText:"XÓA TÀI KHOẢN"},t2);
+ok(r.deletion.deleteAt===t2+30*DAY,"yêu cầu lại sau hủy được");
+r=await accountDeletionAction(db,{$id:"u1",authIssuedAt:t2+31*DAY},{action:"account_delete_cancel"},t2+31*DAY);
+ok(!rows.has("guild_members:u1"),"hết hạn job xóa guild_members");
+ok(rows.get("guilds:g1").leader==="u2" && !rows.get("guilds:g1").members.includes("u1"),"chuyển trưởng đoàn");
+const ev=rows.get("guilds:ev_phong_vuong_v1");
+ok(!ev.mail.u1 && !ev.profiles.u1 && !ev.emperor.u1,"gỡ kho sự kiện");
+const ret=rows.get("guilds:deletion_retention_v1").u1;
+ok(ret.legal.fullName==="Nguyễn Văn A" && ret.retainUntil>ret.deletedAt,"lưu tối thiểu pháp lý tách kho");
+console.log(`\n${pass} PASS`);
