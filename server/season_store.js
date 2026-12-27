@@ -41,7 +41,7 @@ function seedClaimed(user, season) {
 function view(state, member, now = Date.now()) {
   return { ok: true, season: { seasonId: state.seasonId, xp: Math.min(14000,Math.max(0,Number(state.xp)||0)),
     level: Math.min(SEASON_MAX_TIER, Math.max(0,Math.floor(Math.min(14000,Math.max(0,Number(state.xp)||0)) / SEASON_XP_PER_TIER))),
-    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: state.prevSeason || null,
+    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: (state.prevSeason&&typeof state.prevSeason==="object"&&!Array.isArray(state.prevSeason))?state.prevSeason:null, prevWeekly: state.prevWeekly||null, brawlClaimUntil: state.prevWeekly?.week ? new Date(Date.parse(state.prevWeekly.week+"T00:00:00Z")+14*86400000).toISOString() : null,
     progress: (() => { const _vn=new Date(now+7*3600000), _day=_vn.toISOString().slice(0,10), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10);
       const d=state.daily?.day===_day?state.daily:{day:_day,plays:0,wins:0}, w=state.weekly?.week===_week?state.weekly:{week:_week,plays:0,wins:0,brawlWins:0}, r=(state.receipts&&typeof state.receipts==="object"&&!Array.isArray(state.receipts))?state.receipts:{};
       const has=k=>!!r[k+":"+(k.startsWith("daily")?d.day:w.week)];
@@ -70,9 +70,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
     if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
-    state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(Number).filter(t=>t>=1&&t<=SEASON_MAX_TIER))] : [];
+    state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))] : [];
     state.cosmetics = Array.isArray(state.cosmetics) ? state.cosmetics : [];
-    if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=int(state.prevSeason.xp); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>t>=1&&t<=SEASON_MAX_TIER))]:[]; }
+    if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=int(state.prevSeason.xp); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
@@ -85,7 +85,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         const monday = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() - ((vn.getUTCDay() + 6) % 7)));
         const week = monday.toISOString().slice(0, 10); // khóa tuần thứ Hai giờ Việt Nam
         state.daily = state.daily?.day === day ? state.daily : { day, plays: 0, wins: 0 };
-        state.weekly = state.weekly?.week === week ? state.weekly : { week, plays: 0, wins: 0, brawlWins: 0 };
+        if (state.weekly?.week !== week) { if (state.weekly?.week) state.prevWeekly = state.weekly; state.weekly = { week, plays: 0, wins: 0, brawlWins: 0 }; }
         state.daily.plays++; state.weekly.plays++;
         if (input.won) { state.daily.wins++; state.weekly.wins++; }
         const bonus = (cond, xp, k) => { if (cond && !state.receipts[k]) { state.receipts[k] = 1; grant += xp; } };
@@ -117,7 +117,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const wins = int(input.wins);
       if (![1,3,5].includes(wins)) throw new Error("Mốc Loạn Đấu không hợp lệ.");
       { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
-      if (![ _week,_prev].includes(state.weekly?.week)) throw new Error("Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); }
+      if (![_week,_prev].includes(state.weekly?.week) && state.prevWeekly?.week !== _prev) throw new Error("Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); if (state.weekly?.week !== _week && state.prevWeekly?.week === _prev && int(state.weekly?.brawlWins) < wins) state.weekly = state.prevWeekly; }
       if (int(state.weekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
       const key = "brawl-item" + wins + ":" + state.weekly.week;
       if (state.receipts[key]) return { ...view(state, member, now), duplicate: true, granted: {} };
