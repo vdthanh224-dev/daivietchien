@@ -1308,8 +1308,8 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       return sendChatError(socket, channel, "Giọng thoại không hợp lệ");
     }
     const qpPlayer = room?.state?.players?.find(p => p.seat === currentSeat);
-    if (qpPlayer && (qpPlayer.alive === false || qpPlayer.hp <= 0 || qpPlayer.abandoned)) return sendChatError(socket, channel, "Người đã chết hoặc bỏ trận không thoại nhanh được");
-    const qpKey = String(currentRoomId || "") + ":" + String(currentSeat);
+    if (qpPlayer && (qpPlayer.isAlive === false || qpPlayer.abandoned)) return sendChatError(socket, channel, "Người đã chết hoặc bỏ trận không thoại nhanh được");
+    const qpKey = String(currentRoomId || "") + ":" + String(room?.state?.matchId || "") + ":" + String(currentSeat);
     globalThis.__quickPhraseState = globalThis.__quickPhraseState || new Map();
     const qp = globalThis.__quickPhraseState.get(qpKey) || { times: [], history: [] };
     if (qp.lastAt !== undefined && now - qp.lastAt < QUICK_PHRASE_COOLDOWN_MS) {
@@ -1325,6 +1325,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     burst.push(now);
     qp.times = burst; qp.lastAt = now; qp.history = [...qp.history, { id: phraseId, at: now }].slice(-10);
     globalThis.__quickPhraseState.set(qpKey, qp);
+    if (globalThis.__quickPhraseState.size > 10000) for (const [k,v] of globalThis.__quickPhraseState) if (now-(v.lastAt||0)>3600000) globalThis.__quickPhraseState.delete(k);
     text = QUICK_PHRASES[phraseId];
     quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
   } else {
@@ -1359,7 +1360,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     } else {
       globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
       const cs = globalThis.__chatState, acct = String(sender.userId || socket.socialUserId || "");
-      if (guildDb && acct) { try { const m = await guildDb.get("guild_members", acct); if (m?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch {} }
+      if (guildDb && acct) { try { const m = await guildDb.get("guild_members", acct); if (m?.chatMuteUntil > now) return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat"); } catch { return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
       const last = cs.last.get("battle:"+acct) || 0;
       if (acct && now - last < 3000) return sendChatError(socket, channel, "Vui lòng chờ 3 giây trước khi gửi tiếp");
       if (acct) cs.last.set("battle:"+acct, now);
