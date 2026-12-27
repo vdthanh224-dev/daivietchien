@@ -1253,7 +1253,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs0 = globalThis.__chatState; if (!cs0.blocks.has(String(sender.userId))) cs0.blocks.set(String(sender.userId), new Set());
     for (const b of (m0?.chatBlocks||[])) cs0.blocks.get(String(sender.userId)).add(String(b));
-    if (channel === "lobby") { const sp = serverChatProfile(m0); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex; sender.titles = sp.titles; sender.title = sp.titles[0] || ""; }
+    if (channel === "lobby") { const sp = serverChatProfile(m0); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex;
+      let evTitles = []; try { const ev = await guildDb.get("guilds", "ev_phong_vuong_v1"); evTitles = (ev?.titles?.[String(sender.userId)] || []).map(x => x?.name || x).filter(x => typeof x === "string" && x); } catch {}
+      sender.titles = [...new Set([...sp.titles, ...evTitles])].slice(0,64); sender.title = sender.titles[0] || ""; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
   } catch { if (channel === "lobby" && action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
   if (channel === "lobby" && !guildDb) { sender.level = 1; sender.exp = 0; sender.rankIndex = 0; sender.titles = []; sender.title = ""; }
@@ -1271,7 +1273,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       await tx.put("guild_members", me, m);
       if (action === "CHAT_REPORT" && payload.targetUserId && payload.messageId && ((history||[]).some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)) || lobbyChatHistoryCache.some(m=>String(m.id)===String(payload.messageId)&&String(m.userId)===String(payload.targetUserId)))) { const t = await tx.get("guild_members", String(payload.targetUserId)) || {};
         t.chatReporters = [...(t.chatReporters||[]).filter(r=>typeof r==="object"&&Date.now()-r.at<7*86400000&&r.by!==me), {by:me,at:Date.now(),w:reportWeight(m)}];
-        if (!(t.chatMuteUntil > Date.now()) && t.chatReporters.reduce((a,r)=>a+(Number(r.w)||0.25),0) >= 3) { if (!t.chatMuteFirstAt || Date.now()-t.chatMuteFirstAt>7*86400000) t.chatMuteFirstAt = Date.now(); t.chatMuteUntil = cappedMuteUntil(Date.now(), t.chatMuteCount || 0, t.chatMuteFirstAt); t.chatMuteCount = (t.chatMuteCount || 0) + 1; t.chatReporters = []; }
+        if (!(t.chatMuteUntil > Date.now()) && t.chatReporters.reduce((a,r)=>a+(Number(r.w)||0.25),0) >= 3 + (t.chatMuteCount || 0) * 3) { if (!t.chatMuteFirstAt || Date.now()-t.chatMuteFirstAt>7*86400000) t.chatMuteFirstAt = Date.now(); t.chatMuteUntil = cappedMuteUntil(Date.now(), t.chatMuteCount || 0, t.chatMuteFirstAt); t.chatMuteCount = (t.chatMuteCount || 0) + 1; t.chatReporters = []; }
         await tx.put("guild_members", String(payload.targetUserId), t); }
     }); } catch {} }
     return socket.send(JSON.stringify({ type: action === "CHAT_BLOCK" ? "CHAT_BLOCKED" : action === "CHAT_UNBLOCK" ? "CHAT_UNBLOCKED" : "CHAT_REPORTED", targetUserId: payload.targetUserId || "", messageId: String(payload.messageId || "") }));
