@@ -2653,6 +2653,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               await leaveCampaign();
             } else if (action === "CAMPAIGN_SUBSCRIBE") {
               const account = await guildAccount(payload.accountJwt);
+              if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
               if (!account?.$id) throw Error("Vui lòng đăng nhập lại.");
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
@@ -2688,6 +2689,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // rankPoints client gửi trong payload bị bỏ qua hoàn toàn.
           if (payload.accountJwt) {
             const account = await guildAccount(payload.accountJwt).catch(() => null);
+              if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
             if (account?.$id) {
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
@@ -2715,6 +2717,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (SOCIAL_ACTIONS.has(action)) {
           // JWT bắt buộc: userId lấy từ JWT, không tin client tự khai (chống mạo danh).
           const socialAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+              if(socialAccount?.$id) await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount));
           if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
           const socialId = socialAccount.$id;
           if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
@@ -2929,6 +2932,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         if (CUSTOM_ROOM_ACTIONS.has(action)) {
           const roomAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+              if(roomAccount?.$id) await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount));
           if (!roomAccount) return sendCustomRoomError(socket, "Cần đăng nhập xác thực để dùng phòng tùy chỉnh");
           const actorId = roomAccount.$id;
           const actorMember = {
@@ -3335,6 +3339,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         // C. KHỞI TẠO HOẶC THAM GIA / KẾT NỐI LẠI PHÒNG ĐẤU
         if (action === "JOIN_ROOM" || action === "INIT_GAME" || action === "RECONNECT_GAME") {
           const joinAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+              if(joinAccount?.$id) await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount));
           if (!joinAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để vào trận" }));
           const joinSlot = room?.draft?.slots?.find((x) => x.seat === boundSeat);
           const joinPlayer = room?.state?.players?.find((x) => x.seat === boundSeat);
@@ -3430,6 +3435,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // save never flashes a popup for a finished/expired match.
           const seat = boundSeat || requestSeat;
           const checkAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+              if(checkAccount?.$id) await backfillDisplayName(guildDb,checkAccount,accountIsAdmin(checkAccount));
           if (!checkAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để kiểm tra/bỏ trận" }));
           const existingRoom = rooms.get(roomId) || await restoreBattleRoom(roomId);
           const draftSlot = existingRoom?.draft?.slots?.find((entry) => entry.seat === seat) || null;
@@ -3695,6 +3701,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       let room = rooms.get(roomId);
       if (!room) room = await restoreBattleRoom(roomId);
       const httpAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
+              if(httpAccount?.$id) await backfillDisplayName(guildDb,httpAccount,accountIsAdmin(httpAccount));
       if (!httpAccount?.$id) return new Response(JSON.stringify({ success: false, error: "Cần đăng nhập xác thực" }), { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
       const httpSlot = room?.draft?.slots?.find((x) => x.seat === requestSeat);
       const httpPlayer = room?.state?.players?.find((x) => x.seat === requestSeat);
