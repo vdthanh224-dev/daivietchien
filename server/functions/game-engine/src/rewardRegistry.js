@@ -39,7 +39,7 @@ export function evaluateBounty(bounty, stats, context = {}) {
   return { id: def.id, label: def.label, target: def.target, progress, completed: progress >= def.target };
 }
 export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinner, isAlive, isDisconnected, isMvp, finishedAt, rewardFactor = 1 }) {
-  const supported = ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"].includes(modeId);
+  const supported = ["2v2","1v1","dynasty_5","dynasty_8","brawl_weekly","boss_coop","quoc_chien","4v4","ffa_8","ffa_4","guild_boss_solo","campaign_1v1"].includes(modeId); if (["quoc_chien","4v4","ffa_8"].includes(modeId)) rewardFactor = Math.max(rewardFactor, 2); if (modeId==="1v1") rewardFactor = Math.min(rewardFactor, 0.7);
   const eligible = supported && !isDisconnected && (stats.cardsPlayed >= 2 || stats.damageDealt >= 1 || stats.turnsSurvived >= 2);
   const random = seededRandom(matchId + ":" + seat);
   const count = (min, max) => Math.max(1, Math.ceil((min + Math.floor(random() * (max - min + 1))) * rewardFactor));
