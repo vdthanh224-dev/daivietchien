@@ -44,6 +44,26 @@ function migrate(member) {
   member.skins = Array.isArray(member.skins) ? [...new Set(member.skins.map(String))] : [];
   member.equippedSkins = member.equippedSkins && typeof member.equippedSkins === "object" ? member.equippedSkins : {};
   member.heroChoiceClaimed = member.heroChoiceClaimed && typeof member.heroChoiceClaimed === "object" ? member.heroChoiceClaimed : {};
+  // Bù hồi tố: thưởng mốc cũ ghi walletDelta chết, chuyển vào ví chuẩn một lần.
+  if (member.walletDelta && typeof member.walletDelta === "object" && !member.walletDeltaCompensated) {
+    const wd = member.walletDelta;
+    member.silver = int(member.silver) + int(wd.silver);
+    member.gold = int(member.gold) + int(wd.gold);
+    member.tickets = int(member.tickets) + int(wd.tickets);
+    member.skinTickets = int(member.skinTickets) + int(wd.skinTickets);
+    member.pendingShards = int(member.pendingShards) + int(wd.shardChoice);
+    member.walletDeltaCompensated = Date.now();
+    delete member.walletDelta;
+  }
+  // Dọn biên lai EXP: giữ tối đa 500 khóa mới nhất, expDay giữ 7 ngày VN gần nhất.
+  if (member.expReceipts && typeof member.expReceipts === "object") {
+    const keys = Object.keys(member.expReceipts);
+    if (keys.length > 500) for (const k of keys.slice(0, keys.length - 500)) delete member.expReceipts[k];
+  }
+  if (member.expDay && typeof member.expDay === "object") {
+    const days = Object.keys(member.expDay).sort();
+    if (days.length > 7) for (const d of days.slice(0, days.length - 7)) delete member.expDay[d];
+  }
   return member;
 }
 export function accountLevelView(member) {
@@ -61,7 +81,7 @@ export function accountLevelView(member) {
 }
 export async function accountLevelAction(db, account, input, now = Date.now()) {
   const action = String(input.action || "");
-  if (!["account_level_view","account_level_claim","account_level_hero_claim","account_level_skin_equip"].includes(action))
+  if (!["account_level_view","account_level_claim","account_level_hero_claim","account_level_skin_equip","account_level_shard_spend"].includes(action))
     return { error: "Thao tác cấp tài khoản không hợp lệ.", code: "invalid_action" };
   return db.transaction(async tx => {
     const m = migrate(await tx.get("guild_members", account.$id) || {});
@@ -107,6 +127,17 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       m.equippedSkins[heroId] = skinId;
       await tx.put("guild_members", account.$id, m);
       return { ...accountLevelView(m), equipped: { heroId, skinId } };
+    }
+    if (action === "account_level_shard_spend") {
+      const heroId = Number(input.heroId), amount = Number(input.amount);
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
+      if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
+      if (int(m.pendingShards) < amount) return { error: "Không đủ mảnh tự chọn.", code: "insufficient_shards" };
+      m.pendingShards = int(m.pendingShards) - amount;
+      m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
+      m.shards[heroId] = int(m.shards[heroId]) + amount;
+      await tx.put("guild_members", account.$id, m);
+      return { ...accountLevelView(m), granted: { shards: { [heroId]: amount } } };
     }
     await tx.put("guild_members", account.$id, m); // lưu migrate hồi tố
     return accountLevelView(m);

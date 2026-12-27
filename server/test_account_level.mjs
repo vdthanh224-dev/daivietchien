@@ -40,3 +40,14 @@ ok(r.level===80 && r.skins.includes("thi_sach_dac_biet") && r.skins.includes("tr
 r=await accountLevelAction(db,{$id:"max"},{action:"account_level_skin_equip",skinId:"thi_sach_dac_biet"},now);
 ok(r.equipped.heroId===3,"trang bị skin Thi Sách thật");
 console.log(`\n${pass} PASS`);
+// Bù walletDelta cũ + tiêu mảnh tự chọn + dọn biên lai
+rows.set("guild_members:bu",{accountExp:cumulativeExp(20),expCurveV2:1,silver:0,walletDelta:{silver:5000,gold:10,tickets:2,skinTickets:1,shardChoice:15},
+  expReceipts:Object.fromEntries(Array.from({length:600},(_,i)=>["k"+i,1]))});
+r=await accountLevelAction(db,{$id:"bu"},{action:"account_level_view"},now);
+ok(r.wallet.silver===5000 && r.wallet.pendingShards===15 && !rows.get("guild_members:bu").walletDelta,"bù walletDelta cũ vào ví chuẩn một lần");
+ok(Object.keys(rows.get("guild_members:bu").expReceipts).length===500,"dọn expReceipts còn 500");
+r=await accountLevelAction(db,{$id:"bu"},{action:"account_level_shard_spend",heroId:9,amount:10},now);
+ok(r.granted.shards[9]===10 && r.wallet.pendingShards===5 && r.wallet.shards[9]===10,"tiêu mảnh tự chọn vào tướng");
+r=await accountLevelAction(db,{$id:"bu"},{action:"account_level_shard_spend",heroId:9,amount:99},now);
+ok(r.code==="insufficient_shards","tiêu quá mảnh bị chặn");
+console.log(`Tổng ${pass} PASS`);
