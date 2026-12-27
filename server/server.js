@@ -29,8 +29,9 @@ import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } f
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
-import { createLobbyChatStore, LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
-import { createCustomRoomStore, mergeAppwriteMatchmakingRooms } from "./custom_room_store.js";
+import { LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
+import { createCustomRoomStore } from "./custom_room_store.js";
+import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./matchmaking_queue_store.js";
 import { createCampaignRuntime } from "./campaign_runtime.js";
 import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
@@ -93,28 +94,33 @@ const startTime = Date.now();
 const instanceId = `node_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const clusterChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("dvc_cluster_bus") : null;
 
-// Matchmaking documents are published directly by the Godot clients to
-// Appwrite.  Render still acts as the authority for the actual game room, so
-// keep a small server-side consolidator running as a safety net when two
-// clients publish at the same time and never observe each other's room.
+// Ghép trận + lịch sử chat + cosmetic đều phía máy chủ (JWT/TablesDB private),
+// không còn phụ thuộc collection matchmaking_queue quyền any.
 const APPWRITE_MATCHMAKING_ENDPOINT = "https://sgp.cloud.appwrite.io/v1";
 const APPWRITE_MATCHMAKING_PROJECT = "6a885457002da3f3d47e";
-const APPWRITE_MATCHMAKING_DATABASE = "game";
-const APPWRITE_MATCHMAKING_COLLECTION = "matchmaking_queue";
-const APPWRITE_MATCHMAKING_MAX_AGE_MS = 180000;
-const APPWRITE_MATCHMAKING_POLL_MS = 2000;
 const APPWRITE_CHAT_ENV = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_CHAT_ENABLED") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_CHAT_ENABLED : undefined);
 const APPWRITE_CHAT_ENABLED = APPWRITE_CHAT_ENV !== "false";
-const lobbyChatStore = createLobbyChatStore({
-  request: appwriteMatchmakingRequest,
-  documentsPath: `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents`,
-  onCleanupError: (error) => console.error("[Lobby Chat] History cleanup failed:", error.message),
-});
-// Appwrite history is durable, but every read consumes the database read
-// quota. Keep one server-side snapshot so reconnecting lobby clients do not
-// repeatedly query the same 50 messages (and can still open chat during a
-// temporary Appwrite read outage).
+const lobbyChatStore = {
+  history: async () => {
+    if (!guildDb) return [];
+    const row = await guildDb.get("guilds", "lobby_chat_history_v1").catch(() => null);
+    return Array.isArray(row?.messages) ? row.messages.slice(-LOBBY_CHAT_HISTORY_LIMIT) : [];
+  },
+  appendMany: async (messages) => {
+    if (!guildDb) throw new Error("Chưa cấu hình kho chat private");
+    return guildDb.transaction(async tx => {
+      const row = await tx.get("guilds", "lobby_chat_history_v1") || { messages: [] };
+      const byId = new Map((row.messages || []).map(m => [String(m.id), m]));
+      for (const m of messages) byId.set(String(m.id), m);
+      row.messages = [...byId.values()].sort((a,b)=>(a.timestamp||0)-(b.timestamp||0)).slice(-LOBBY_CHAT_HISTORY_LIMIT);
+      await tx.put("guilds", "lobby_chat_history_v1", row);
+      return messages;
+    });
+  },
+};
+// Lịch sử chat private trong TablesDB; giữ snapshot RAM để client vào sảnh
+// không đọc lại kho mỗi lần và vẫn mở được chat khi kho tạm lỗi.
 let lobbyChatHistoryCache = [];
 let lobbyChatHistoryLoaded = false;
 let lobbyChatHistoryLoadPromise = null;
@@ -126,25 +132,10 @@ const LOBBY_CHAT_FLUSH_BATCH_SIZE = 20;
 let pendingLobbyChatMessages = [];
 let lobbyChatFlushTimer = null;
 let lobbyChatFlushPromise = null;
-let matchmakingSweepRunning = false;
-// Appwrite matchmaking is only swept while at least one connected client is
-// actively searching. This avoids background database reads when the lobby
-// is idle; sockets are removed automatically when a search is cancelled or
-// disconnected.
 const activeMatchmakingSockets = new Set();
-// A client can finish the Appwrite lobby flow with the id of a room that was
-// merged while it was polling. Keep the redirect in Render too, so its first
-// JOIN_DRAFT reaches the same in-memory room as every other player.
-const matchmakingRoomAliases = new Map();
 
 function resolveMatchmakingRoomId(roomId) {
-  let resolved = String(roomId || "");
-  const visited = new Set();
-  while (resolved && matchmakingRoomAliases.has(resolved) && !visited.has(resolved)) {
-    visited.add(resolved);
-    resolved = matchmakingRoomAliases.get(resolved);
-  }
-  return resolved;
+  return typeof matchmakingQueue !== "undefined" ? matchmakingQueue.resolveAlias(roomId) : String(roomId || "");
 }
 
 function matchmakingUrl(path) {
@@ -352,325 +343,9 @@ function settleGuildRoom(room) {
     .catch(()=>{room.guildRetryAt=Date.now()+5000;})
     .finally(()=>{room.guildSettling=false;});
 }
-function matchmakingDocumentPath(documentId) {
-  return `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(documentId)}`;
-}
-
-function decodeMatchmakingRoom(doc) {
-  const raw = String(doc?.userName || "");
-  const parts = raw.split("|");
-  if (parts.length < 8 || !["ROOMV2", "ROOM4"].includes(parts[0])) return null;
-  let modeId = "2v2";
-  let slotStart = 5;
-  let slotCount = 4;
-  if (parts[0] === "ROOMV2") {
-    modeId = parts[5] || "2v2";
-    slotCount = Math.max(4, Number(parts[6]) || 4);
-    slotStart = 7;
-  } else if (Number.isInteger(Number(parts[4]))) {
-    slotStart = 5;
-  }
-  const slots = [];
-  for (let index = slotStart; index < Math.min(parts.length, slotStart + slotCount); index += 1) {
-    const values = parts[index].split(",");
-    const userId = values[0] || "empty";
-    const dynasty = String(modeId).startsWith("dynasty_");
-    slots.push({
-      seatNumber: index - slotStart + 1,
-      userId,
-      userName: values[1] || "",
-      // Vương Triều has no 2v2 rank. Do not carry a rank value through its
-      // matchmaking records, even when an older client still sends one.
-      rankPoints: dynasty ? 0 : (Number(values[2]) || 0),
-      isDragon: values[3] === "1",
-      isAI: values[4] === "1",
-      isEmpty: userId === "" || userId === "empty",
-    });
-  }
-  while (slots.length < slotCount) {
-    const seatNumber = slots.length + 1;
-    slots.push({ seatNumber, userId: "empty", userName: "", rankPoints: 0, isDragon: seatNumber === 1 || seatNumber === 4, isAI: false, isEmpty: true });
-  }
-  return {
-    roomId: parts[1] || "",
-    hostUserId: parts[2] || "",
-    status: parts[3] || "WAITING",
-    version: Number(parts[4]) || 1,
-    modeId,
-    slots,
-    documentId: String(doc?.$id || ""),
-    timestamp: Number(doc?.timestamp) || 0,
-    hostRankPoints: String(modeId).startsWith("dynasty_") ? 0 : (Number(doc?.rankPoints) || 0),
-  };
-}
-
-function encodeMatchmakingRoom(room) {
-  const clean = (value, max = 60) => String(value ?? "").replace(/[|:,]/g, "_").trim().slice(0, max);
-  const slots = Array.isArray(room.slots) ? room.slots : [];
-  const count = Math.max(4, slots.length);
-  const modeId = clean(room.modeId || "2v2", 16);
-  const isDynasty = modeId.startsWith("dynasty_");
-  const parts = ["ROOMV2", clean(room.roomId, 18), clean(room.hostUserId), clean(room.status || "WAITING", 10), String(Number(room.version) || 1), modeId, String(count)];
-  for (let index = 0; index < count; index += 1) {
-    const slot = slots[index] || {};
-    const empty = slot.isEmpty === true || !slot.userId || slot.userId === "empty";
-    parts.push(empty
-      ? `empty,,0,${slot.isDragon ? 1 : (index === 0 || index === 2 ? 1 : 0)},0`
-      : `${clean(slot.userId)},${clean(slot.userName, 14)},${isDynasty ? 0 : (Number(slot.rankPoints) || 0)},${slot.isDragon ? 1 : 0},${slot.isAI ? 1 : 0}`);
-  }
-  return parts.join("|");
-}
-
-function matchmakingRealPlayers(room) {
-  return (room?.slots || []).filter((slot) => !slot.isEmpty && !slot.isAI && slot.userId && slot.userId !== "empty");
-}
-
-function matchmakingRoomPayload(room, status = "ROOM_WAITING") {
-  const now = Date.now();
-  if (status === "ROOM_WAITING") room.status = "WAITING";
-  if (status === "ROOM_STARTED") room.status = "STARTED";
-  if (status === "ROOM_FINISHED") room.status = "FINISHED";
-  if (status === "ROOM_MERGED") room.status = "MERGED";
-  room.version = (Number(room.version) || 1) + 1;
-  room.timestamp = now;
-  return {
-    data: {
-      userId: status,
-      userName: encodeMatchmakingRoom(room),
-      rankPoints: String(room.modeId || "2v2").startsWith("dynasty_") ? 0 : (Number(room.hostRankPoints) || 0),
-      timestamp: now,
-    },
-    permissions: ["read(\"any\")", "update(\"any\")", "delete(\"any\")"],
-  };
-}
-
-async function reconcileMatchmakingAliases(documents = []) {
-  const documentList = Array.isArray(documents) ? documents : [];
-  const documentByRoomId = new Map();
-  for (const document of documentList) {
-    const roomId = String(document?.userName || "").split("|")[1] || "";
-    if (roomId) documentByRoomId.set(roomId, document);
-  }
-  for (const [sourceRoomId, targetRoomId] of matchmakingRoomAliases) {
-    const sourceDocument = documentByRoomId.get(sourceRoomId);
-    const targetDocument = documentByRoomId.get(targetRoomId);
-    if (!sourceDocument || !targetDocument) continue;
-    const targetRoom = decodeMatchmakingRoom(targetDocument);
-    if (!targetRoom) continue;
-    const sourceRoom = decodeMatchmakingRoom(sourceDocument);
-    if (!sourceRoom) continue;
-    sourceRoom.slots = targetRoom.slots.map((slot) => ({ ...slot }));
-    sourceRoom.version = Math.max(sourceRoom.version, targetRoom.version);
-    const mirrorStatus = targetRoom.status === "STARTED"
-      ? "ROOM_STARTED"
-      : targetRoom.status === "FINISHED"
-        ? "ROOM_FINISHED"
-        : "ROOM_MERGED";
-    await appwriteMatchmakingRequest(matchmakingDocumentPath(sourceRoom.documentId), {
-      method: "PATCH",
-      body: JSON.stringify(matchmakingRoomPayload(sourceRoom, mirrorStatus)),
-    });
-  }
-}
-
-function mergeMatchmakingDraftSlots(targetDraft, sourceDraft) {
-  if (!targetDraft || !sourceDraft || !Array.isArray(targetDraft.slots) || !Array.isArray(sourceDraft.slots)) return;
-  for (const sourceSlot of sourceDraft.slots) {
-    const sourceUid = String(sourceSlot?.userId || "").trim();
-    const sourceName = String(sourceSlot?.userName || "").trim();
-    const isReal = sourceUid && sourceUid !== "empty" && !sourceUid.startsWith("bot_") && !/^user_\d+$/i.test(sourceUid);
-    if (!isReal) continue;
-    let targetSlot = targetDraft.slots.find((slot) => String(slot?.userId || "").trim() === sourceUid);
-    if (!targetSlot && sourceName) targetSlot = targetDraft.slots.find((slot) => String(slot?.userName || "").trim() === sourceName);
-    if (!targetSlot) targetSlot = targetDraft.slots.find((slot) => slot.isAI || !slot.userId || slot.userId === "empty");
-    if (!targetSlot || targetSlot.isLocked) continue;
-    Object.assign(targetSlot, {
-      userId: sourceUid,
-      userName: sourceName,
-      isAI: false,
-      isEmpty: false,
-      isDragon: sourceSlot.isDragon === true,
-      rankPoints: String(targetDraft.modeId || "").startsWith("dynasty_") ? 0 : (Number(sourceSlot.rankPoints) || 0),
-    });
-  }
-  targetDraft.revision = Math.max(Number(targetDraft.revision) || 0, Number(sourceDraft.revision) || 0) + 1;
-}
-
-function mergeInMemoryMatchRooms(sourceRoomId, targetRoomId) {
-  const source = rooms.get(sourceRoomId);
-  const target = rooms.get(targetRoomId);
-  if (!source || source === target) return;
-  if (!target) {
-    source.roomId = targetRoomId;
-    rooms.set(targetRoomId, source);
-    rooms.delete(sourceRoomId);
-    if (source.draft) source.draft.roomId = targetRoomId;
-    if (source.state) source.state.roomId = targetRoomId;
-    void battleStore.remove(sourceRoomId);
-    scheduleBattleSave(source, targetRoomId);
-    return;
-  }
-  if (source.draft && target.draft) mergeMatchmakingDraftSlots(target.draft, source.draft);
-  else if (source.draft && !target.draft) target.draft = source.draft;
-  if (!target.state && source.state) target.state = source.state;
-  for (const [sourceSeat, socket] of source.sockets || []) {
-    const sourceSlot = source.draft?.slots?.find((slot) => slot.seat === sourceSeat);
-    const uid = String(sourceSlot?.userId || "").trim();
-    const name = String(sourceSlot?.userName || "").trim();
-    const targetSlot = target.draft?.slots?.find((slot) => (uid && String(slot.userId || "").trim() === uid) || (name && String(slot.userName || "").trim() === name));
-    const targetSeat = targetSlot?.seat || sourceSeat;
-    const previous = target.sockets.get(targetSeat);
-    if (!previous || previous === socket || previous.readyState !== WebSocket.OPEN) target.sockets.set(targetSeat, socket);
-    else {
-      try { socket.close(1000, "Merged into authoritative room"); } catch {}
-    }
-  }
-  target.lastActivity = Date.now();
-  rooms.delete(sourceRoomId);
-  void battleStore.remove(sourceRoomId);
-  scheduleBattleSave(target, targetRoomId);
-  if (target.draft && !target.draft.isCompleted) broadcastRoom(target, draftMessage(targetRoomId, target.draft));
-}
-
-let lastExpiredRoomsCleanup = 0;
-
-async function sweepAppwriteMatchmaking() {
-  if (matchmakingSweepRunning) return;
-  matchmakingSweepRunning = true;
-  try {
-    const limit = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
-    const now = Date.now();
-    // ROOM_WAITING is the only status needed for live matching.
-    // Clean up expired documents for other statuses once every 60s to save Appwrite queries.
-    const shouldCleanupExpired = now - lastExpiredRoomsCleanup > 60000;
-    const matchmakingStatuses = shouldCleanupExpired
-      ? ["ROOM_WAITING", "ROOM_MERGED", "ROOM_STARTED", "ROOM_FINISHED"]
-      : ["ROOM_WAITING"];
-    if (shouldCleanupExpired) lastExpiredRoomsCleanup = now;
-
-    const documents = [];
-    for (const status of matchmakingStatuses) {
-      const query = encodeURIComponent(JSON.stringify({ method: "equal", attribute: "userId", values: [status] }));
-      const response = await appwriteMatchmakingRequest(`/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents?queries[0]=${query}&queries[1]=${limit}`);
-      if (!response?.ok) continue;
-      const body = await response.json();
-      if (Array.isArray(body?.documents)) documents.push(...body.documents);
-    }
-    const body = { documents: [...new Map(documents.map((document) => [String(document?.$id || ""), document])).values()] };
-    const roomsWaiting = [];
-    for (const document of Array.isArray(body?.documents) ? body.documents : []) {
-      const room = decodeMatchmakingRoom(document);
-      if (!room || !room.documentId) continue;
-      if (!room.timestamp || now - room.timestamp > APPWRITE_MATCHMAKING_MAX_AGE_MS) {
-        await appwriteMatchmakingRequest(`/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(room.documentId)}`, { method: "DELETE" });
-        continue;
-      }
-      if (room.status === "WAITING" && String(document.userId || "") === "ROOM_WAITING") roomsWaiting.push(room);
-    }
-    const byMode = new Map();
-    for (const room of roomsWaiting) {
-      const mode = room.modeId || "2v2";
-      if (!byMode.has(mode)) byMode.set(mode, []);
-      byMode.get(mode).push(room);
-    }
-    for (const candidates of byMode.values()) {
-      candidates.sort((a, b) => matchmakingRealPlayers(b).length - matchmakingRealPlayers(a).length || a.roomId.localeCompare(b.roomId));
-      const anchor = candidates[0];
-      if (!anchor) continue;
-      const anchorPlayers = matchmakingRealPlayers(anchor);
-      const seen = new Set(anchorPlayers.map((player) => String(player.userId)));
-      const queueHumans = candidates.reduce((a, r) => a + matchmakingRealPlayers(r).length, 0);
-      const waitedSec = Math.max(0, (now - (anchor.timestamp || now)) / 1000);
-      const band = skillBand({ active7d: activePlayers7d(now), queueHumans,
-        required: matchmakingRequiredHumans(anchor.modeId || "2v2"), waitedSec });
-      const ranksOf = room => matchmakingRealPlayers(room).map(p => rankOf(p.userId));
-      const ordered = candidates.slice(1).sort((a, b) => {
-        const dist = r => { const x = ranksOf(r).filter(v => v !== null), y = ranksOf(anchor).filter(v => v !== null);
-          return x.length && y.length ? Math.abs(x[0] - y[0]) : 0; };
-        return dist(a) - dist(b);
-      });
-      for (const source of ordered) {
-        if (anchor.slots.every((slot) => !slot.isEmpty && !slot.isAI)) break;
-        if (!roomsCompatible(ranksOf(anchor), ranksOf(source), band, queueHumans)) {
-          logMatchDecision({ mode: anchor.modeId, band, waitedSec, queueHumans, merged: false, reason: "band" });
-          continue;
-        }
-        const mergeOutcome = mergeAppwriteMatchmakingRooms(anchor, source);
-        if (mergeOutcome.changed) logMatchDecision({ mode: anchor.modeId, band: Number.isFinite(band) ? band : "open",
-          waitedSec, queueHumans, active7d: activePlayers7d(now), merged: true,
-          humans: matchmakingRealPlayers(anchor).length });
-        // Đủ 4 người thật 2v2: chia đội cân mạnh-yếu theo rank server xác thực.
-        if (mergeOutcome.changed && (anchor.modeId || "2v2") === "2v2"
-            && matchmakingRealPlayers(anchor).length === 4 && anchor.slots.length === 4) {
-          const players = matchmakingRealPlayers(anchor).map(p => ({ ...p, rank: rankOf(p.userId) }));
-          const balanced = balanceTeams4(players);
-          anchor.slots = balanced.map((p, i) => ({ ...p, seatNumber: i + 1, isDragon: i === 0 || i === 3, isEmpty: false, isAI: false }));
-        }
-        if (!mergeOutcome.changed) continue;
-        const anchorPath = `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(anchor.documentId)}`;
-        const updated = await appwriteMatchmakingRequest(anchorPath, { method: "PATCH", body: JSON.stringify(matchmakingRoomPayload(anchor)) });
-        if (!updated?.ok) continue;
-        // Keep the in-memory document snapshot used by alias reconciliation
-        // in step with the just-patched anchor response.
-        const anchorDocumentSnapshot = body.documents.find((document) => String(document?.$id || "") === String(anchor.documentId));
-        if (anchorDocumentSnapshot) {
-          anchorDocumentSnapshot.userId = "ROOM_WAITING";
-          anchorDocumentSnapshot.userName = encodeMatchmakingRoom(anchor);
-          anchorDocumentSnapshot.timestamp = anchor.timestamp;
-        }
-        const sourcePath = `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents/${encodeURIComponent(source.documentId)}`;
-        matchmakingRoomAliases.set(source.roomId, anchor.roomId);
-        mergeInMemoryMatchRooms(source.roomId, anchor.roomId);
-        source.slots = anchor.slots.map((slot) => ({ ...slot }));
-        source.version = Math.max(source.version, anchor.version);
-        source.status = "MERGED";
-        await appwriteMatchmakingRequest(sourcePath, { method: "PATCH", body: JSON.stringify(matchmakingRoomPayload(source, "ROOM_MERGED")) });
-        console.log(`[Render Matchmaking] Gộp phòng ${source.roomId} vào ${anchor.roomId} (${matchmakingRealPlayers(anchor).length} người thật).`);
-      }
-    }
-    await reconcileMatchmakingAliases(body?.documents);
-  } catch (error) {
-    console.error("[Render Matchmaking] Sweep error:", error.message);
-  } finally {
-    matchmakingSweepRunning = false;
-  }
-}
-
-let matchmakingSweepTimer = null;
-
-function startMatchmakingSweep() {
-  // Quét ngay lập tức không độ trễ khi có người tìm trận
-  sweepAppwriteMatchmaking();
-  if (!matchmakingSweepTimer) {
-    matchmakingSweepTimer = setInterval(() => {
-      sweepAppwriteMatchmaking();
-    }, APPWRITE_MATCHMAKING_POLL_MS);
-    console.log(`[Render Matchmaking] Bắt đầu quét ghép trận theo yêu cầu (người tìm trận: ${activeMatchmakingSockets.size}).`);
-  }
-}
-
-function stopMatchmakingSweep() {
-  if (matchmakingSweepTimer && activeMatchmakingSockets.size === 0) {
-    clearInterval(matchmakingSweepTimer);
-    matchmakingSweepTimer = null;
-    console.log("[Render Matchmaking] Dừng quét ghép trận (không còn ai trong hàng chờ).");
-  }
-}
-
-function registerMatchmakingSocket(socket) {
-  if (!socket) return;
-  activeMatchmakingSockets.add(socket);
-  startMatchmakingSweep();
-}
-
-function unregisterMatchmakingSocket(socket) {
-  if (!socket) return;
-  if (activeMatchmakingSockets.delete(socket)) {
-    if (activeMatchmakingSockets.size === 0) {
-      stopMatchmakingSweep();
-    }
-  }
-}
+const matchmakingQueue = createMatchmakingQueue({ rankOf, activePlayers7d, skillBand, roomsCompatible, requiredHumans: matchmakingRequiredHumans });
+function registerMatchmakingSocket(socket) { if (socket) activeMatchmakingSockets.add(socket); }
+function unregisterMatchmakingSocket(socket) { if (socket) activeMatchmakingSockets.delete(socket); }
 
 function clusterBroadcast(data) {
   if (clusterChannel) {
@@ -924,82 +599,29 @@ function syncDisplayNameEverywhere(uid, name, previousName = "") {
   }
 }
 
-let lastSocialAppwriteSync = 0;
-let socialAppwriteSyncRunning = false;
-
+let lastSocialSync = 0;
+let socialSyncRunning = false;
+// Hồ sơ xã hội/cosmetic từ kho private: leaderboard_index_v1 + cosmetic_index_v1
+// (guilds) và guild_members.cosmetic; không đọc collection công khai nữa.
 async function syncSocialProfilesFromAppwrite() {
-  if (socialAppwriteSyncRunning) return;
-  socialAppwriteSyncRunning = true;
-  lastSocialAppwriteSync = Date.now();
+  if (socialSyncRunning || !guildDb || Date.now() - lastSocialSync < 300000) return;
+  socialSyncRunning = true; lastSocialSync = Date.now();
   try {
-    let offset = 0;
-    const limit = 50;
-    while (true) {
-      const q_equal = encodeURIComponent(JSON.stringify({ method: "equal", attribute: "userId", values: ["LEADERBOARD_PLAYER"] }));
-      const q_limit = encodeURIComponent(JSON.stringify({ method: "limit", values: [limit] }));
-      const q_offset = encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] }));
-      const path = `/databases/${APPWRITE_MATCHMAKING_DATABASE}/collections/${APPWRITE_MATCHMAKING_COLLECTION}/documents?queries[0]=${q_equal}&queries[1]=${q_limit}&queries[2]=${q_offset}`;
-      const res = await appwriteMatchmakingRequest(path);
-      if (!res || !res.ok) break;
-      const data = await res.json();
-      if (!data.documents || data.documents.length === 0) break;
-      for (const doc of data.documents) {
-        try {
-          const parsed = JSON.parse(doc.userName);
-          const uid = socialUserId(parsed.user_id || parsed.userId);
-          const name = socialProfiles.get(uid)?.nameVerified ? socialProfiles.get(uid).userName : "Người chơi";
-          const level = Math.max(1, Number(parsed.level) || 1);
-          if (uid && name) {
-            const existing = socialProfiles.get(uid);
-            if (existing) {
-              
-              existing.level = level;
-              if (parsed.exp !== undefined) existing.exp = Number(parsed.exp);
-              if (parsed.title !== undefined) existing.title = String(parsed.title); if (parsed.titles !== undefined) existing.titles = normalizeTitles(parsed.titles);
-              if (parsed.profile_bg !== undefined) existing.profileBg = Number(parsed.profile_bg);
-              if (parsed.avatar_frame !== undefined) existing.avatarFrame = normalizeFrame(parsed.avatar_frame);
-              if (parsed.profile_bg_skin !== undefined || parsed.profileBgSkinId !== undefined) {
-                existing.profileBgSkinId = normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId);
-              }
-              if (parsed.rank_index !== undefined) existing.rankIndex = Number(parsed.rank_index);
-              if (parsed.rank_stars !== undefined) existing.rankStars = Number(parsed.rank_stars);
-              if (parsed.rank_acc !== undefined) existing.rankAcc = Number(parsed.rank_acc);
-              if (parsed.military_points !== undefined) existing.militaryPoints = Number(parsed.military_points);
-              if (parsed.wins !== undefined) existing.wins = Number(parsed.wins);
-              if (parsed.losses !== undefined) existing.losses = Number(parsed.losses);
-              if (parsed.generals_count !== undefined) existing.generalsCount = Number(parsed.generals_count);
-            } else {
-              socialProfiles.set(uid, {
-                userId: uid,
-                userName: name,
-                level,
-                exp: Number(parsed.exp || 0),
-                title: String(parsed.title || ""), titles: normalizeTitles(parsed.titles),
-                profileBg: Number(parsed.profile_bg || 0),
-                avatarFrame: normalizeFrame(parsed.avatar_frame),
-                profileBgSkinId: normalizeHeroSkinId(parsed.profile_bg_skin ?? parsed.profileBgSkinId),
-                rankIndex: Number(parsed.rank_index || 0),
-                rankStars: Number(parsed.rank_stars || 0),
-                rankAcc: Number(parsed.rank_acc || 0),
-                militaryPoints: Number(parsed.military_points || 0),
-                wins: Number(parsed.wins || 0),
-                losses: Number(parsed.losses || 0),
-                generalsCount: Number(parsed.generals_count || 1),
-                socket: null
-              });
-            }
-          }
-        } catch (e) {}
-      }
-      offset += data.documents.length;
-      if (offset >= (data.total || 0)) break;
+    const [index, cosmetics] = await Promise.all([
+      guildDb.get("guilds", "leaderboard_index_v1").catch(() => null),
+      guildDb.get("guilds", "cosmetic_index_v1").catch(() => null),
+    ]);
+    for (const [uidRaw, v] of Object.entries(index || {})) {
+      const uid = socialUserId(uidRaw); if (!uid) continue;
+      const cos = cosmetics?.[uid] || {};
+      const existing = socialProfiles.get(uid);
+      const patch = { profileBg: Number(cos.profile_bg) || 0, avatarFrame: normalizeFrame(cos.avatar_frame),
+        profileBgSkinId: normalizeHeroSkinId(cos.profile_bg_skin), cardBack: String(cos.card_back || "default") };
+      if (existing) Object.assign(existing, patch);
+      else socialProfiles.set(uid, { userId: uid, userName: String(v?.name || "Người chơi"), level: 1, ...patch, socket: null });
     }
-    lastSocialAppwriteSync = Date.now();
-  } catch (err) {
-    console.error("[Social] Failed to sync profiles from Appwrite:", err.message);
-  } finally {
-    socialAppwriteSyncRunning = false;
-  }
+  } catch (err) { console.error("[Social] Sync private profiles failed:", err.message); }
+  finally { socialSyncRunning = false; }
 }
 
 function socialProfile(userId) {
@@ -1260,7 +882,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       sender.titles = [...new Set([...sp.titles, ...evTitles])].slice(0,64); sender.title = sender.titles[0] || ""; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
   } catch { if (action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
-  if (channel === "lobby" && !guildDb) { sender.level = 1; sender.exp = 0; sender.rankIndex = 0; sender.titles = []; sender.title = ""; }
+  if (channel === "lobby" && !guildDb) { sender.level = sender.level || 1; }
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
@@ -2552,7 +2174,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     try {
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
-      await backfillDisplayName(guildDb, account, accountIsAdmin(account));
+      if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       const _raw=await req.text(); if(_raw.length>65536) return reply({error:"body_too_large"},413); const input=JSON.parse(_raw||"{}");
       const delGate=await deletionGate(guildDb,account,String(input.action||""));
       if(delGate) return reply(delGate,403);
@@ -2627,7 +2249,26 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         await tx.put("guild_members", account.$id, m);
         return { ok:true, part, granted:g, walletDelta:g };
       }));
-      await backfillDisplayName(guildDb, account, accountIsAdmin(account));
+      if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
+      if(String(input.action).startsWith("mm_")) {
+        if(["mm_enqueue","mm_join"].includes(input.action)){const g=await accountGate(account,"matchmaking");if(g)return reply(g,403);}
+        noteActivePlayer(account.$id);
+        const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
+        const rank=member?Math.max(0,Number(member.pvpRank)||0):0; noteVerifiedRank(account.$id,rank);
+        const result=matchmakingQueue.action(account,input,{name:account.name,rank});
+        return reply(result,result?.error?400:200);
+      }
+      if(input.action==="profile_cosmetic_set") {
+        const cosmetic=await guildDb.transaction(async tx=>{
+          const m=await tx.get("guild_members",account.$id)||{};
+          const clean=sanitizeCosmetic(input,m); m.cosmetic=clean; await tx.put("guild_members",account.$id,m);
+          const idx=await tx.get("guilds","cosmetic_index_v1")||{}; idx[account.$id]=clean;
+          await tx.put("guilds","cosmetic_index_v1",idx); return clean;});
+        const prof=socialProfiles.get(account.$id);
+        if(prof){prof.profileBg=cosmetic.profile_bg;prof.avatarFrame=normalizeFrame(cosmetic.avatar_frame);
+          prof.profileBgSkinId=normalizeHeroSkinId(cosmetic.profile_bg_skin);prof.cardBack=cosmetic.card_back;}
+        return reply({ok:true,cosmetic});
+      }
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("profile_name_")) {
         const result=await profileNameAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)});
@@ -2642,9 +2283,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="leaderboard_view") {
         const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
         let all=[...socialProfiles.values()]; if(!all.some(p=>p.userId===account.$id)) all.push({userId:account.$id,userName:account.name||""}); try{const _idx=await guildDb.get("guilds","leaderboard_index_v1")||{}; for(const [uid,v] of Object.entries(_idx)) if(!all.some(p=>p.userId===uid)) all.push({userId:uid,userName:v?.name||""}); await guildDb.put("guilds","leaderboard_index_v1",Object.fromEntries(all.map(p=>[p.userId,{name:p.userName||""}])));}catch{}
-        for (const prof of all) { try { const me=await guildDb.get("guild_members",prof.userId); prof.militaryPoints=me?(Number(me.pvpRank)||Number(me.militaryPoints)||Number(me.masteryTotal)||0):0; prof.wins=me?(Number(me.wins)||0):0; prof.losses=me?(Number(me.losses)||0):0; prof.level=me?levelForExp(Math.max(0,Number(me.accountExp)||0)).level:1; } catch { prof.militaryPoints=0; } }
+        const _cosIdx=await guildDb.get("guilds","cosmetic_index_v1").catch(()=>null)||{}; for (const prof of all) { try { const me=await guildDb.get("guild_members",prof.userId); const _cos=me?.cosmetic||_cosIdx[prof.userId]||{}; prof.profileBg=Number(_cos.profile_bg??prof.profileBg)||0; prof.avatarFrame=normalizeFrame(_cos.avatar_frame??prof.avatarFrame); prof.profileBgSkinId=normalizeHeroSkinId(_cos.profile_bg_skin??prof.profileBgSkinId); prof.cardBack=String(_cos.card_back||prof.cardBack||"default"); prof.militaryPoints=me?(Number(me.pvpRank)||Number(me.militaryPoints)||Number(me.masteryTotal)||0):0; prof.wins=me?(Number(me.wins)||0):0; prof.losses=me?(Number(me.losses)||0):0; prof.level=me?levelForExp(Math.max(0,Number(me.accountExp)||0)).level:1; } catch { prof.militaryPoints=0; } }
         all.sort((a,b)=>(b.militaryPoints||0)-(a.militaryPoints||0));
-        return reply({ok:true,total:all.length,page,pageSize:size,selfRank:(all.findIndex(p=>p.userId===account.$id)+1)||null,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,nameCode:displayNameCode(p.userId),previousName:Number(p.previousNameUntil||0)>Date.now()?(p.previousName||""):"",isAdmin:p.isAdmin===true,level:p.level,title:"",rankTier:Math.min(12,1+Math.floor(Math.max(0,p.militaryPoints||0)/100)),militaryPoints:Math.max(0,Math.floor(Number(p.militaryPoints)||0)),wins:p.wins||0,losses:p.losses||0}))});
+        return reply({ok:true,total:all.length,page,pageSize:size,selfRank:(all.findIndex(p=>p.userId===account.$id)+1)||null,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,nameCode:displayNameCode(p.userId),previousName:Number(p.previousNameUntil||0)>Date.now()?(p.previousName||""):"",isAdmin:p.isAdmin===true,level:p.level,title:"",rankTier:Math.min(12,1+Math.floor(Math.max(0,p.militaryPoints||0)/100)),militaryPoints:Math.max(0,Math.floor(Number(p.militaryPoints)||0)),wins:p.wins||0,losses:p.losses||0,profileBg:p.profileBg||0,avatarFrame:p.avatarFrame||"default",profileBgSkinId:p.profileBgSkinId||"default",cardBack:p.cardBack||"default"}))});
       }
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);
@@ -2750,7 +2391,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               await leaveCampaign();
             } else if (action === "CAMPAIGN_SUBSCRIBE") {
               const account = await guildAccount(payload.accountJwt);
-              if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
+              if(account?.$id&&guildDb) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
               if (!account?.$id) throw Error("Vui lòng đăng nhập lại.");
               { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
               if (socket.readyState !== WebSocket.OPEN) return;
@@ -2787,10 +2428,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // rankPoints client gửi trong payload bị bỏ qua hoàn toàn.
           if (payload.accountJwt) {
             const account = await guildAccount(payload.accountJwt).catch(() => null);
-              if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
+              if(account?.$id&&guildDb) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
             if (account?.$id) {
               const _g = await accountGate(account, "matchmaking");
-              if (_g) return socket.send(JSON.stringify({ type: "ERROR", code: _g.code, error: _g.error }));
+              if (_g) return socket.send(JSON.stringify({ type: "ERROR", ..._g }));
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
               if (member) { noteVerifiedRank(account.$id, member.pvpRank || 0);
@@ -2817,7 +2458,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (SOCIAL_ACTIONS.has(action)) {
           // JWT bắt buộc: userId lấy từ JWT, không tin client tự khai (chống mạo danh).
           const socialAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await accountGate(socialAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(socialAccount?.$id){if(guildDb) await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await accountGate(socialAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
           const socialId = socialAccount.$id;
           await ensureFriendsLoaded(socialId);
@@ -3028,7 +2669,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         if (CUSTOM_ROOM_ACTIONS.has(action)) {
           const roomAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(roomAccount?.$id){await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await accountGate(roomAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(roomAccount?.$id){if(guildDb) await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await accountGate(roomAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!roomAccount) return sendCustomRoomError(socket, "Cần đăng nhập xác thực để dùng phòng tùy chỉnh");
           const actorId = roomAccount.$id;
           const actorMember = {
@@ -3195,9 +2836,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (action === "JOIN_DRAFT") {
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
-          await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
+          if(guildDb) await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
           const wsGate = await accountGate(draftAccount, "join_draft");
-          if (wsGate) return socket.send(JSON.stringify({ type: "ERROR", code: wsGate.code, error: wsGate.error }));
+          if (wsGate) return socket.send(JSON.stringify({ type: "ERROR", ...wsGate }));
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
           if (!getModeRules(payload.modeId || "2v2")) {
@@ -3212,8 +2853,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // A reconnect must resume the same draft. Recreating a room merely
           // because every socket was briefly closed resets already locked picks
           // and makes the player choose a hero again.
+          const mmRoster = matchmakingQueue.startedRoster(roomId);
+          if (mmRoster && !mmRoster.slots.some(x => !x.isAI && mmMatchesAccount(draftAccount, x.userId)))
+            return socket.send(JSON.stringify({ type: "ERROR", error: "Tài khoản không thuộc phòng ghép trận" }));
           const hasRealSeat = room?.draft?.slots?.some((x) => isRealDraftIdentity(x.userId, x.userName)); const fresh = !room || (!activeBattle && !hasRealSeat && (draftShapeChanged || room.draft?.isCompleted));
-          if (fresh) room = createDraftRoom(roomId, payload, boundSeat);
+          if (fresh) room = createDraftRoom(roomId, mmRoster ? { ...payload, modeId: mmRoster.modeId, slots: mmRoster.slots } : payload, boundSeat);
           if (!room?.draft) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Không thể khởi tạo phòng chọn tướng" }));
           }
@@ -3430,7 +3074,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         // C. KHỞI TẠO HOẶC THAM GIA / KẾT NỐI LẠI PHÒNG ĐẤU
         if (action === "JOIN_ROOM" || action === "INIT_GAME" || action === "RECONNECT_GAME") {
           const joinAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(joinAccount?.$id){await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await accountGate(joinAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(joinAccount?.$id){if(guildDb) await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await accountGate(joinAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!joinAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để vào trận" }));
           const joinSlot = room?.draft?.slots?.find((x) => x.seat === boundSeat);
           const joinPlayer = room?.state?.players?.find((x) => x.seat === boundSeat);
@@ -3526,7 +3170,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // save never flashes a popup for a finished/expired match.
           const seat = boundSeat || requestSeat;
           const checkAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(checkAccount?.$id) await backfillDisplayName(guildDb,checkAccount,accountIsAdmin(checkAccount));
+              if(checkAccount?.$id) if(guildDb) await backfillDisplayName(guildDb,checkAccount,accountIsAdmin(checkAccount));
           if (!checkAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để kiểm tra/bỏ trận" }));
           const existingRoom = rooms.get(roomId) || await restoreBattleRoom(roomId);
           const draftSlot = existingRoom?.draft?.slots?.find((entry) => entry.seat === seat) || null;
@@ -3792,7 +3436,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       let room = rooms.get(roomId);
       if (!room) room = await restoreBattleRoom(roomId);
       const httpAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(httpAccount?.$id) await backfillDisplayName(guildDb,httpAccount,accountIsAdmin(httpAccount));
+              if(httpAccount?.$id) if(guildDb) await backfillDisplayName(guildDb,httpAccount,accountIsAdmin(httpAccount));
       if (!httpAccount?.$id) return new Response(JSON.stringify({ success: false, error: "Cần đăng nhập xác thực" }), { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
       const httpSlot = room?.draft?.slots?.find((x) => x.seat === requestSeat);
       const httpPlayer = room?.state?.players?.find((x) => x.seat === requestSeat);
@@ -3900,5 +3544,5 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
 
 // Job purge xóa tài khoản: quét lúc khởi động + mỗi giờ.
-setTimeout(() => sweepDeletions(guildDb).catch(() => {}), 30000).unref?.();
-setInterval(() => sweepDeletions(guildDb).catch(() => {}), 3600000).unref?.();
+setTimeout(() => sweepDeletions(guildDb).catch(() => {}), 30000)?.unref?.();
+setInterval(() => sweepDeletions(guildDb).catch(() => {}), 3600000)?.unref?.();
