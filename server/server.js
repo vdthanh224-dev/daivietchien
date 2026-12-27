@@ -2175,7 +2175,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
-      const _raw=await req.text(); if(_raw.length>65536) return reply({error:"body_too_large"},413); const input=JSON.parse(_raw||"{}");
+      const _raw=await req.text(); if(new TextEncoder().encode(_raw).length>65536) return reply({error:"body_too_large"},413); const input=JSON.parse(_raw||"{}");
       const delGate=await deletionGate(guildDb,account,String(input.action||""));
       if(delGate) return reply(delGate,403);
       account.name=(await resolveAccountDisplayName(account)).name;
