@@ -719,7 +719,10 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       daily.claimed.push(quest.id); player.campaignStats=player.campaignStats||{}; player.campaignStats.quests=(player.campaignStats.quests||0)+1;
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
-      {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;recordGuildTaskEvent(wallet,"estate_campaign",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
+      {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};if(quest.reward.silver)wallet.silver=(wallet.silver||0)+quest.reward.silver;
+        const _bd=new Date(now+7*3600000).toISOString().slice(0,10); wallet.expBonusDay=wallet.expBonusDay||{};
+        const _eb=Math.max(0,Math.min(2,30-(wallet.expBonusDay[_bd]||0)));
+        wallet.expBonusDay[_bd]=(wallet.expBonusDay[_bd]||0)+_eb; wallet.accountExp=(Number(wallet.accountExp)||0)+_eb;recordGuildTaskEvent(wallet,"estate_campaign",now);await tx.put("guild_members",uid,wallet);wallets.set(uid,wallet);}
       guildWorkDone=true;addSeasonContribution(player, world.seasonIndex, 10); player.lastDailyClaim={questId:quest.id,reward:quest.reward,at:now};playerChanged=true;
     } else if(input.action==="campaign_claim_season") {
       if(!player.side)fail("Hãy chọn phe trước.");

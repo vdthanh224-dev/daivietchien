@@ -68,11 +68,18 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10
       : DAILY_QUEST_REWARDS[String(input.questId || "")] || 0;
     m.silver = (m.silver || 0) + silver;
+    let expBonus = 0;
+    if (input.action === "daily_quest_claim") {
+      m.expBonusDay = m.expBonusDay || {};
+      expBonus = Math.max(0, Math.min(2, 30 - (m.expBonusDay[day] || 0)));
+      m.expBonusDay[day] = (m.expBonusDay[day] || 0) + expBonus;
+      m.accountExp = (Number(m.accountExp) || 0) + expBonus;
+    }
     m.receipts[key] = now;
     // Nhiệm vụ Quân Đoàn đúng nhãn: điểm danh thật -> checkin_open (cần mở trang đoàn),
     // hoàn thành Quân Lệnh/nhiệm vụ ngày -> military_quest.
     recordGuildTaskEvent(m, input.action === "checkin_claim" ? "checkin" : "military_quest", now);
     await tx.put("guild_members", user.$id, m);
-    return { ok: true, serverDay: day, serverMonth: month, granted: { silver }, walletDelta: { silver } };
+    return { ok: true, serverDay: day, serverMonth: month, granted: { silver, exp: expBonus }, walletDelta: { silver } };
   });
 }
