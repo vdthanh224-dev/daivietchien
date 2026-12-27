@@ -17,9 +17,9 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
       for (const [k, v] of Object.entries(ITEMS)) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
     mk.history = mk.history || []; mk.volume = mk.volume || {};
-    // Pool co giãn theo DAU7: scale S,R cùng tỉ lệ giữ giá mid, không trần mua bán.
-    for (const [k, v] of Object.entries(ITEMS)) { const target = v.stock(dau7), p = mk[k];
-      if (p.S > 0 && Math.abs(p.S - target) / target > 0.5) { const f = target / p.S; p.S *= f; p.R *= f; } }
+    // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
+    for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S <= 0 || p.R <= 0) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
       return { stock: Math.round(p.S), midPer100: Math.round(mid * 100),
@@ -33,7 +33,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
       for (const k of Object.keys(ITEMS)) caps[k] = { buyCapLeft: null, sellCapLeft: null, unlimited: true };
       let quote = null;
       if (input.action === "market_quote" && ITEMS[input.item]) {
-        const q0 = Math.max(1, Math.floor(Number(input.quantity) || 100));
+        const q0 = Math.min(1000000000, Math.max(1, Math.floor(Number(input.quantity) || 100)));
         const poolQ = mk[input.item];
         quote = { item: input.item, quantity: q0, available: q0 < poolQ.S,
           buySilver: q0 < poolQ.S ? marketQuote(poolQ, "buy", q0) : null,
