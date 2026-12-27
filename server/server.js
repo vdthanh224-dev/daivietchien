@@ -59,6 +59,7 @@ const socialProfiles = new Map();
 const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm giờ Chiến Dịch
 const socialFriends = new Map();
 const socialRequests = new Map();
+const socialFriendsLoaded = new Set();
 let nextSocialRequestId = 1;
 const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
@@ -1015,6 +1016,19 @@ function socialProfile(userId) {
 function socialFriendSet(userId) {
   if (!socialFriends.has(userId)) socialFriends.set(userId, new Set());
   return socialFriends.get(userId);
+}
+async function ensureFriendsLoaded(userId) {
+  if (socialFriendsLoaded.has(userId)) return socialFriendSet(userId);
+  const saved = await loadFriends(guildDb, userId);
+  const set = socialFriendSet(userId);
+  for (const f of saved.friends || []) set.add(f); // hợp nhất, không ghi đè RAM
+  for (const r of saved.incoming || []) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r);
+  globalThis.__blocked = globalThis.__blocked || new Map();
+  const blocked = globalThis.__blocked.get(userId) || new Set();
+  for (const b of saved.blocked || []) blocked.add(b);
+  globalThis.__blocked.set(userId, blocked);
+  socialFriendsLoaded.add(userId);
+  return set;
 }
 
 function socialSnapshot(userId) {
@@ -2794,9 +2808,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await accountGate(socialAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
           const socialId = socialAccount.$id;
-          if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
-            socialFriends.set(socialId, new Set(saved.friends));
-            for (const r of saved.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
+          await ensureFriendsLoaded(socialId);
           const resolvedName = await resolveAccountDisplayName(socialAccount);
           const name = resolvedName.name;
           if (action === "SOCIAL_REGISTER") {
@@ -2928,14 +2940,14 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               for (const r of socialRequests.values()) if (r.status === "PENDING" && ((r.fromUserId===socialId&&r.toUserId===targetId)||(r.fromUserId===targetId&&r.toUserId===socialId))) r.status = "DECLINED"; }
             if (action === "FRIEND_UNBLOCK") blocked.delete(targetId);
             if (action === "FRIEND_REMOVE" || action === "FRIEND_BLOCK") {
+              await ensureFriendsLoaded(targetId);
               socialFriendSet(socialId).delete(targetId);
-              if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId); socialFriends.set(targetId, new Set(sv.friends)); }
               socialFriendSet(targetId).delete(socialId);
               { const svT = await loadFriends(guildDb, targetId);
-              await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)],
+              await saveFriends(guildDb, targetId, { exact: true, friends: [...socialFriendSet(targetId)],
                 incoming: (svT.incoming||[]).filter(r=>r.fromUserId!==socialId) }); }
             }
-            await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
+            await saveFriends(guildDb, socialId, { exact: ["FRIEND_REMOVE","FRIEND_BLOCK"].includes(action), friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING"),
               blocked: [...blocked] });
             socket.send(JSON.stringify({ type: "FRIEND_LIST_UPDATE", ...socialSnapshot(socialId), blocked: [...blocked] }));
@@ -2948,6 +2960,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               await syncSocialProfilesFromAppwrite();
             }
             if (!socialProfiles.has(targetId)) return sendSocialError(socket, "Không tìm thấy người chơi này");
+            await ensureFriendsLoaded(targetId);
             if (socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Hai người đã là bạn");
             { const svB = await loadFriends(guildDb, targetId);
               const svA = await loadFriends(guildDb, socialId);
@@ -2974,9 +2987,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
-            if (!socialFriends.has(targetId)) { const sv = await loadFriends(guildDb, targetId);
-              socialFriends.set(targetId, new Set(sv.friends));
-              for (const r of sv.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
+
             await saveFriends(guildDb, targetId, { friends: [...socialFriendSet(targetId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === targetId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(targetId);
@@ -2987,6 +2998,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!request || request.toUserId !== socialId || request.status !== "PENDING") return sendSocialError(socket, "Lời mời không còn hiệu lực");
             { const svR = await loadFriends(guildDb, socialId);
               if ((svR.blocked || []).includes(request.fromUserId)) { request.status = "DECLINED"; return sendSocialError(socket, "Lời mời không còn hiệu lực"); } }
+            await ensureFriendsLoaded(request.fromUserId);
             request.status = accept === true ? "ACCEPTED" : "DECLINED";
             if (accept === true) {
               socialFriendSet(socialId).add(request.fromUserId);
@@ -2994,9 +3006,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             await saveFriends(guildDb, socialId, { friends: [...socialFriendSet(socialId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === socialId && r.status === "PENDING") });
-            if (!socialFriends.has(request.fromUserId)) { const sv = await loadFriends(guildDb, request.fromUserId);
-              socialFriends.set(request.fromUserId, new Set(sv.friends));
-              for (const r of sv.incoming) if (!socialRequests.has(r.requestId)) socialRequests.set(r.requestId, r); }
+
             await saveFriends(guildDb, request.fromUserId, { friends: [...socialFriendSet(request.fromUserId)],
               incoming: [...socialRequests.values()].filter(r => r.toUserId === request.fromUserId && r.status === "PENDING") });
             sendSocialSnapshot(socialId); sendSocialSnapshot(request.fromUserId);
