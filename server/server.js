@@ -1307,7 +1307,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (!QUICK_VOICES.has(voiceId)) {
       return sendChatError(socket, channel, "Giọng thoại không hợp lệ");
     }
-    const qpKey = String(socket.socialUserId || socket.accountId || "") + ":" + String(currentRoomId || "");
+    const qpPlayer = room?.state?.players?.find(p => p.seat === currentSeat);
+    if (qpPlayer && (qpPlayer.alive === false || qpPlayer.hp <= 0 || qpPlayer.abandoned)) return sendChatError(socket, channel, "Người đã chết hoặc bỏ trận không thoại nhanh được");
+    const qpKey = String(currentRoomId || "") + ":" + String(currentSeat);
     globalThis.__quickPhraseState = globalThis.__quickPhraseState || new Map();
     const qp = globalThis.__quickPhraseState.get(qpKey) || { times: [], history: [] };
     if (qp.lastAt !== undefined && now - qp.lastAt < QUICK_PHRASE_COOLDOWN_MS) {
