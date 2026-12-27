@@ -3262,8 +3262,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // Skin Đặc Biệt thưởng cấp chỉ từ sổ server, client không tự khai.
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
-            if (Array.isArray(lvlMember?.ownedHeroes) && lvlMember.ownedHeroes.length) {
-              slot.serverOwnedHeroIds = ADMIN_FULL_HERO_EMAILS.has(String(account?.email||"").toLowerCase()) ? Array.from({length:100},(_,i)=>i+1) : lvlMember.ownedHeroes.map(Number);
+            if (true) {
+              slot.serverOwnedHeroIds = ADMIN_FULL_HERO_EMAILS.has(String(draftAccount?.email||"").toLowerCase()) ? Array.from({length:100},(_,i)=>i+1) : (Array.isArray(lvlMember?.ownedHeroes)?lvlMember.ownedHeroes.map(Number):[]);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
