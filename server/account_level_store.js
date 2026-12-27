@@ -80,7 +80,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: member.ownedHeroes, skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: member.heroLevels || {},
+    ownedHeroes: member.ownedHeroes, skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: (member.heroLevels && typeof member.heroLevels==="object" && !Array.isArray(member.heroLevels)) ? member.heroLevels : {},
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
