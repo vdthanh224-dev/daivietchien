@@ -287,8 +287,8 @@ function viewOf(account, member, index, isAdmin, now, prepared = null) {
         title: "Danh xưng cần đổi lại",
         content: "Danh xưng hiện tại chứa ký tự giống chữ Latinh hoặc ký tự ẩn/biểu tượng. Hãy đổi sang chữ Latinh/tiếng Việt; lần đổi sửa này miễn phí, không tính lượt đổi và không hiện thẻ tiền." },
     } : { required: false, reason: "", currentName: state.rawName, invalidChars: [], free: false, mail: null },
-    previousName: previousName && previousUntil > now ? previousName : "",
-    previousNameUntil: previousName && previousUntil > now ? previousUntil : 0,
+    previousName: previousName && previousUntil > now && !displayNameInvalidChars(previousName).length ? previousName : "",
+    previousNameUntil: previousName && previousUntil > now && !displayNameInvalidChars(previousName).length ? previousUntil : 0,
     changedAt: Number(member?.displayNameChangedAt || 0),
     isAdmin: !!isAdmin,
     nameCode: displayNameCode(uid),
@@ -415,7 +415,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
       member.displayNameHomoglyphFixedAt = now;
     }
     if (requestId) {
-      receipts["r:"+requestId] = { name: checked.name, previousName: prepared.rawName || current.name,
+      receipts["r:"+requestId] = { name: checked.name, previousName: prepared.renameRequired ? "" : (prepared.rawName || current.name),
         payWith, silver: chargeSilver, gold: chargeGold, homoglyphFree: prepared.homoglyphFree, at: now };
       const keys = Object.keys(receipts);
       for (const key of keys.slice(0, Math.max(0, keys.length - 20))) delete receipts[key];
@@ -426,7 +426,8 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     const view = viewOf({ ...account, name: checked.name }, member, index, isAdmin, now);
     return {
       ...view,
-      previousName: prepared.rawName || current.name,
+      previousName: prepared.renameRequired ? "" : (prepared.rawName || current.name),
+      previousNameUntil: prepared.renameRequired ? 0 : view.previousNameUntil,
       homoglyphFree: prepared.homoglyphFree,
       charged: { payWith, silver: chargeSilver, gold: chargeGold },
       walletDelta: { silver: -chargeSilver, gold: -chargeGold },

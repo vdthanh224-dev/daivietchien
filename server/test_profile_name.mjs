@@ -161,4 +161,8 @@ ok(ethView.renameRequired.required === true && ethView.renameRequired.free === t
 ok(!rows.get("guilds:display_names_v1").previous.daituongquan, "tên cũ Ð bị quét gỡ, không giữ 7 ngày");
 const ethChanged = await profileNameAction(db, ethOld, { action: "profile_name_change", name: "Đại Tướng Quân", requestId: "eth-2" }, { now });
 ok(ethChanged.ok && ethChanged.charged.silver === 0 && rows.get("guild_members:user_eth_old_5656").displayNameChangeCount === 2, "đổi Ð sang Đ miễn phí không tính lượt");
+ok(ethChanged.previousName === "" && ethChanged.previousNameUntil === 0, "response đổi tên không hiện tên cũ Ð bảy ngày");
+const ethView2 = await profileNameAction(db, { $id: "user_eth_old_5656", name: "Đại Tướng Quân" }, { action: "profile_name_view" }, { now });
+ok(ethView2.previousName === "" && ethView2.previousNameUntil === 0, "view sau đổi không hiện tên cũ giả dạng");
+ok(!JSON.stringify(rows.get("guild_members:user_eth_old_5656").displayNameReceipts || {}).includes("Ðại"), "biên lai không lưu tên cũ Ð");
 console.log(`\n${pass} PASS`);
