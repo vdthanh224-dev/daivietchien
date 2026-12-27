@@ -290,7 +290,6 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       const PACKS={hero_pack_1:{silver:7000,tickets:1},hero_pack_10:{silver:63000,gold:50,tickets:10},skin_pack_1:{silver:10000,skinTickets:1},skin_pack_10:{silver:90000,gold:80,skinTickets:10,capSkin:5}};
       const pack=Object.hasOwn(PACKS,input.packId)?PACKS[input.packId]:null; if(!pack) fail("Gói không hợp lệ.");
       const week=guildWeek(now); if(m.tranBaoWeek?.week!==week)m.tranBaoWeek={week,tickets:0,skinTickets:0};
-      if(m.tranBaoWeek.tickets+(pack.tickets||0)>10||m.tranBaoWeek.skinTickets+(pack.capSkin||pack.skinTickets||0)>5)fail("Đã đạt trần mua tuần.");
       const useGold=input.payWith==="gold"; if(useGold&&!pack.gold)fail("Gói này không bán bằng Kim Cương.");
       if(useGold){if(availableGold(m)<pack.gold)fail("Không đủ Kim Cương."); m.gold=int(m.gold)-pack.gold;}
       else{if(availableSilver(m)<pack.silver)fail("Không đủ Bạc."); m.silver=int(m.silver)-pack.silver;}
@@ -469,7 +468,6 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (!item) fail("Vật phẩm không hợp lệ.");
       if (g.level < item.unlockLevel) fail("Quân Đoàn cần Lv" + item.unlockLevel + " để đổi vật phẩm này.");
       const used = nonNeg(m.weekly.shop[item.id]);
-      if (used >= item.limit) fail("Tuần này đã đổi đủ giới hạn vật phẩm này.");
       let choice = item.fixedChoice || clean(input.choice, 40);
       if (item.choices === "hero") {
         const hero = Number(input.choice);
