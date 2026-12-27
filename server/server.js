@@ -3093,6 +3093,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (action === "JOIN_DRAFT") {
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
+          await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
           const wsDel = await deletionGate(guildDb, draftAccount, "join_draft").catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản."}));
           if (wsDel?.code) return socket.send(JSON.stringify({ type: "ERROR", code: wsDel.code, error: wsDel.error }));
           if (legalGateEnabled) {
