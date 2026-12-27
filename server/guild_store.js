@@ -530,7 +530,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       requireGuild();
       if (g.boss?.state !== "alive") fail("Chỉ mua lượt khi đang có boss.");
       const d = m.daily;
-      if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) fail("Còn lượt miễn phí, đánh hết rồi hãy mua thêm.");
+      if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) fail("Còn lượt miễn phí, đánh hết rồi hãy mua thêm."); if (d.bossBought >= 3) fail("Đã mua đủ 3 lượt boss hôm nay.");
       const price = GUILD_ECONOMY.bossBuyPrices[Math.min(d.bossBought, GUILD_ECONOMY.bossBuyPrices.length - 1)];
       if (price.silver) {
         if (availableSilver(m) < price.silver) fail("Không đủ Bạc mua lượt.");
@@ -691,7 +691,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
     bossTurns: { free: GUILD_ECONOMY.bossFreeTurns, freeUsed: d.bossFreeUsed, bought: d.bossBought,
       remaining: Math.max(0, GUILD_ECONOMY.bossFreeTurns - d.bossFreeUsed) + Math.max(0, d.bossBought - d.bossBoughtUsed),
       buyPrices: GUILD_ECONOMY.bossBuyPrices,
-      canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns },
+      canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns && d.bossBought < 3 },
     log: guild?.log || [], asked: m.asked, received: m.received,
     bossPoints: nonNeg(m.bossPoints), wallet: walletView(m) };
 }
