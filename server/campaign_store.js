@@ -3,6 +3,7 @@ import geography from "./map_geography.json" with { type: "json" };
 import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState, drawCards, recordAction, applyCampaignFatigue } from "./functions/game-engine/src/gameEngine.js";
 import { recordGuildTaskEvent } from "./guild_store.js";
 import { getHeroById } from "./functions/game-engine/src/heroes.js";
+import { isHeroAvailableInMode } from "./hero_catalog.js";
 
 import {RENOWN_ID, renownBoard} from "./campaign_renown.js";
 import {buildMatchHistoryEntry,recordMatchHistory} from "./match_history_store.js";
@@ -786,7 +787,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       {const d=dailyOf(player,now);d.progress.move=(d.progress.move||0)+1;}guildWorkDone=true;world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);world.moves[uid]=trip;player.travel=trip;changed=playerChanged=true;
     } else if(input.action==="campaign_heal") {
       if(player.queueProvince)fail("Không thể mua hồi máu khi đang giao chiến hoặc xếp hàng.");
-      const heroId=input.heroId,amount=input.amount,health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
+      const heroId=input.heroId,amount=input.amount; if(!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng này chưa có trong Chiến Dịch."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
       if(!Number.isSafeInteger(amount)||amount<1||amount>health.healthyHp-health.hp)fail("Số máu hồi không hợp lệ.");
       if(!Number.isSafeInteger(player.foodKg)||player.foodKg<amount*100)fail("Không đủ lương thảo: cần 100 kg cho mỗi máu.");
       if(typeof input.requestId!=="string"||!/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId))fail("Thiếu mã giao dịch hồi phục.");
@@ -801,7 +802,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
-        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>50)fail("Tướng xuất chinh không hợp lệ."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
+        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>50||!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng xuất chinh không hợp lệ hoặc chưa có trong Chiến Dịch."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
         const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:1,health,kills:0,side:player.side,attributes:campaignAttributes(player)};
         if(defending) {

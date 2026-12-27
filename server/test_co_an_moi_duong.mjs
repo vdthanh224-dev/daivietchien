@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { isHeroAvailableInMode, availableHeroIds, heroModeGroup } from "./hero_catalog.js";
+let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
+ok(heroModeGroup("guild_boss_solo")==="1v1","guild_boss_solo ánh xạ 1v1");
+for(const id of [80,88]) for(const m of ["1v1","campaign_1v1","guild_boss_solo"]) ok(!isHeroAvailableInMode(id,m),`tướng ${id} ẩn ${m}`);
+for(const id of [80,88]) ok(isHeroAvailableInMode(id,"2v2"),`tướng ${id} vẫn có Gốc`);
+for(const id of [2,4,7,10,13,19,25,26,29,33]) for(const m of ["2v2","1v1","campaign_1v1","guild_boss_solo","dynasty_5","dynasty_8","quoc_chien","4v4"]) ok(!isHeroAvailableInMode(id,m),`mười đợt1 ${id} ẩn ${m}`);
+ok(!availableHeroIds("guild_boss_solo").includes(88)&&availableHeroIds("guild_boss_solo").length===88,"bể solo boss 88 tướng");
+const src=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
+ok(src.includes('isHeroAvailableInMode(heroId,"campaign_1v1")')&&src.split('isHeroAvailableInMode(heroId,"campaign_1v1")').length===3,"campaign_begin+heal cùng kiểm cờ ẩn");
+console.log(pass+" PASS");
