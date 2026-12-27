@@ -2589,7 +2589,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if(input.heroId!==undefined&&(!Number.isInteger(input.heroId)||input.heroId<1||input.heroId>100)) return reply({ok:false,error:"heroId không hợp lệ",code:"bad_hero_id"});
         const hid=input.heroId||0, avail=heroAvailabilityView(), tabs=heroSkillTabsView(), ky=heroKySuView(input.heroId);
         const {createHash}=await import("node:crypto");
-        const catalogVersion=createHash("sha256").update(JSON.stringify([avail,tabs,KY_SU_VERSION])).digest("hex").slice(0,16);
+        const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
         return reply({ok:true,catalogVersion,cache:"versioned",heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION}); }
