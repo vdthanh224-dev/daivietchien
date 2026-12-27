@@ -1325,7 +1325,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     burst.push(now);
     qp.times = burst; qp.lastAt = now; qp.history = [...qp.history, { id: phraseId, at: now }].slice(-10);
     globalThis.__quickPhraseState.set(qpKey, qp);
-    while (globalThis.__quickPhraseState.size > 10000) { const _k=globalThis.__quickPhraseState.keys().next().value; if (_k===qpKey) break; globalThis.__quickPhraseState.delete(_k); }
+    { const _cur=globalThis.__quickPhraseState.get(qpKey); globalThis.__quickPhraseState.delete(qpKey); globalThis.__quickPhraseState.set(qpKey,_cur); while (globalThis.__quickPhraseState.size > 10000) globalThis.__quickPhraseState.delete(globalThis.__quickPhraseState.keys().next().value); }
     text = QUICK_PHRASES[phraseId];
     quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
   } else {
