@@ -424,9 +424,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
             bp = Math.min(bp, Math.max(0, 220 - m.bossDay.points));
             m.bossDay.count++; m.bossDay.points += bp; }
           m.bossPoints = nonNeg(m.bossPoints) + bp; }
-        m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + (match.won ? 25 : -10)); // rank PvP server
+        const pvpRankDelta = match.pvpRankEligible === true ? (match.won ? 25 : -10) : 0;
+        m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + pvpRankDelta); // rank PvP server, chỉ trận PvP thật
         if (match.lootEligible) for (const d of (match.lootDrops||[])) if (["dong_do","sat_lam_son","go_lim","tram_huong","ngoc_ty"].includes(d.itemId)) { m.materials[d.itemId]=nonNeg(m.materials[d.itemId])+Math.min(10,nonNeg(d.count)); }
-        await tx.put("guilds", id, { receipt: true });
+        await tx.put("guilds", id, { receipt: true, modeId: String(match.modeId || ""),
+          seat: Number(match.seat) || 0, opponentSeats: Array.isArray(match.opponentSeats) ? match.opponentSeats : [],
+          won: !!match.won, pvpRankDelta, at: now });
       }
       await tx.put("guild_members", uid, m);
       return true;
