@@ -317,7 +317,7 @@ async function settleGuildMatch(room,seat) {
   const opponentSeats = opponents.filter(p => !p.isAI && !String(p.heroId || "").startsWith("BOSS_")
     && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
   // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
-  const pvpRankEligible = ((player.abandoned||slot.abandoned) || (!player.afkTakeover && !player.disconnectedAt && !player.aiTakeover)) && (Number(player.afkStreak)||0) < 2 && PVP_RANK_MODES.has(room.draft.modeId)
+  const pvpRankEligible = ((player.abandoned||slot.abandoned) || (!player.afkTakeover && !player.disconnectedAt && !player.everDisconnected && !player.aiTakeover)) && (Number(player.afkStreak)||0) < 2 && PVP_RANK_MODES.has(room.draft.modeId)
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && !player.abandoned && !slot.abandoned, lootDrops: (!player.abandoned && !slot.abandoned) ? result.lootDrops : []});
@@ -3734,7 +3734,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               if (player && !player.isAI) {
                 player.isDisconnected = true;
                 player.isAiTakeover = false;
-                player.disconnectedAt = Date.now();
+                player.disconnectedAt = Date.now(); player.everDisconnected = true;
                 recordAction(room.state, {
                   type: "PLAYER_DISCONNECTED",
                   casterSeat: closedSeat,
