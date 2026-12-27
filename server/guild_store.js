@@ -322,7 +322,8 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
       const chapter = Number(input.chapter);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
-      if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
+      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? m.ownedHeroes.length : Object.keys(m.shards||{}).length; m.chronicleProgress = m.chronicleProgress && typeof m.chronicleProgress==="object" ? m.chronicleProgress : {}; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
+      else if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
       m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" ? m.chronicleGold : {};
       if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
       else {
