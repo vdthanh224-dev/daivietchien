@@ -82,6 +82,14 @@ export async function legalAction(db, account, input, opts = {}) {
     const code = String(opts.generateCode ? opts.generateCode() : Math.floor(100000 + Math.random() * 900000)).padStart(6, "0");
     const prepared = await db.transaction(async tx => {
       const m = await tx.get("guild_members", account.$id) || {};
+      if (m.legal?.complete && m.legal.birthDate !== v.birthDate)
+        return { error: "Ngày sinh đã khóa sau xác thực; không thể đổi tuổi. Liên hệ hỗ trợ kèm giấy tờ giám hộ nếu khai sai.", code: "birthdate_locked" };
+      const phoneIdx = await tx.get("guilds", "otp_phone_index_v1") || {};
+      const pKey = await sha256(v.phone + "|" + (opts.secret || ""));
+      const pRec = phoneIdx[pKey]?.day === vnDayKey(now) ? phoneIdx[pKey] : { day: vnDayKey(now), count: 0 };
+      if (pRec.count >= 5) return { error: "Số điện thoại này đã đạt trần gửi OTP hôm nay.", code: "otp_phone_daily_limit" };
+      pRec.count += 1; phoneIdx[pKey] = pRec;
+      await tx.put("guilds", "otp_phone_index_v1", phoneIdx);
       const prev = m.legalOtp || {};
       const day = vnDayKey(now);
       const sentToday = prev.day === day ? int(prev.sentToday) : 0;
@@ -111,6 +119,12 @@ export async function legalAction(db, account, input, opts = {}) {
     }
     if (action === "email_reward_claim" || action === "verify_email_claim") {
       if (!account.emailVerification) return { error: "Email chưa được máy chủ xác thực.", code: "email_unverified" };
+      if (m.emailReward === true && !m.emailRewardCompensated) {
+        m.emailRewardCompensated = now; m.silver = int(m.silver) + 500;
+        m.pendingShards = int(m.pendingShards) + 5;
+        await tx.put("guild_members", account.$id, m);
+        return { ok: true, compensated: true, granted: { silver: 500, pendingShards: 5 }, emailReward: { claimed: true } };
+      }
       if (m.emailReward) return { ok: true, duplicate: true, granted: {}, emailReward: { claimed: true } };
       const heroId = Number(input.heroId);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng nhận 5 mảnh." };
@@ -157,6 +171,7 @@ export async function legalAction(db, account, input, opts = {}) {
       return { ok: true, data: { fullName: m.legal.fullName, birthDate: m.legal.birthDate, phone: m.legal.phone, guardian: m.legal.guardian, consent: m.legal.consent, phoneVerifiedAt: m.legal.phoneVerifiedAt, retentionMonthsAfterStop: 6 } };
     }
     if (action === "legal_data_delete_request") {
+      if (m.legal?.consent) m.legal.consent.marketing = false;
       m.legalDeleteRequest = { at: now, respondBy: now + 2 * 86400000, note: "Phần luật bắt buộc lưu giữ trong thời gian sử dụng + 06 tháng sau khi ngừng; phần còn lại xóa theo hạn luật định." };
       await tx.put("guild_members", account.$id, m);
       return { ok: true, request: m.legalDeleteRequest };
@@ -178,7 +193,18 @@ export async function legalAction(db, account, input, opts = {}) {
   });
 }
 export async function legalGateCheck(db, account, now = Date.now()) {
-  const member = await db.transaction(async tx => await tx.get("guild_members", account.$id) || {});
+  const member = await db.transaction(async tx => {
+    const m = await tx.get("guild_members", account.$id) || {};
+    // Đếm giờ dưới 18 phía máy chủ mỗi lần chạm cổng, không chờ heartbeat client.
+    if (m.legal?.complete && ageOn(m.legal.birthDate, now) < 18) {
+      const day = vnDayKey(now);
+      const play = m.legalPlay?.day === day ? m.legalPlay : { day, seconds: 0, lastSeenAt: now };
+      play.seconds = int(play.seconds) + Math.min(3600, Math.max(0, Math.floor((now - int(play.lastSeenAt || now)) / 1000)));
+      play.lastSeenAt = now; m.legalPlay = play;
+      await tx.put("guild_members", account.$id, m);
+    }
+    return m;
+  });
   const view = legalView(member, now);
   if (!view.complete) return { blocked: true, code: "legal_required", error: "Cần hoàn tất họ tên, ngày sinh và xác thực SĐT Việt Nam bằng OTP trước khi chơi.", legal: view };
   if (view.minutesRemaining !== null && view.minutesRemaining <= 0) return { blocked: true, code: "under18_limit", error: "Người chơi dưới 18 tuổi đã đạt giới hạn 60 phút với trò chơi này hôm nay.", legal: view };

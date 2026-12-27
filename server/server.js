@@ -3090,6 +3090,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (action === "JOIN_DRAFT") {
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
+          const wsDel = await deletionGate(guildDb, draftAccount, "join_draft").catch(() => null);
+          if (wsDel?.code) return socket.send(JSON.stringify({ type: "ERROR", code: wsDel.code, error: wsDel.error }));
+          if (legalGateEnabled) {
+            const wsGate = await legalGateCheck(guildDb, draftAccount).catch(() => null);
+            if (wsGate?.blocked) return socket.send(JSON.stringify({ type: "ERROR", code: wsGate.code, error: wsGate.error }));
+          }
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
           if (!getModeRules(payload.modeId || "2v2")) {
