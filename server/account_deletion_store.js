@@ -115,7 +115,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     const m = await tx.get("guild_members", account.$id) || {};
     if (m.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     if (action === "logout_all") {
-      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now;
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; delete m.sessionAllowedIat;
       await tx.put("guild_members", account.$id, m);
       if (indexDirty) await tx.put("guilds", INDEX_ID, index);
       return { ok: true, sessionEpoch: m.sessionEpoch };
@@ -129,7 +129,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (String(input.confirmText || "").trim().toUpperCase() !== "XÓA TÀI KHOẢN")
         return { blocked:true, error: "Gõ XÓA TÀI KHOẢN để xác nhận.", code: "confirm_text_required" };
       m.deletion = { requestedAt: now, deleteAt: now + DELETION_GRACE_MS, locked: true, hidden: true };
-      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; // đăng xuất mọi thiết bị
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; delete m.sessionAllowedIat; // đăng xuất mọi thiết bị
       index[account.$id] = m.deletion.deleteAt;
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
