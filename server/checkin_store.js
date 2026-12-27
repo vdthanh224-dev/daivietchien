@@ -26,10 +26,10 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     const m = await tx.get("guild_members", user.$id) || {}; m.receipts = (m.receipts && typeof m.receipts==="object" && !Array.isArray(m.receipts)) ? m.receipts : {};
     const rk = "questprog:" + String(input.matchId || "");
     if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true };
-    m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = (m.questProgress && typeof m.questProgress==="object" && !Array.isArray(m.questProgress)) ? m.questProgress : {}; for (const d of Object.keys(m.questProgress)) if (d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d];
+    m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = (m.questProgress && typeof m.questProgress==="object" && !Array.isArray(m.questProgress)) ? m.questProgress : {}; for (const d of Object.keys(m.questProgress)) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d>day || d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d]; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && (!Number.isFinite(m.receipts[k]) || m.receipts[k]>now)) delete m.receipts[k];
     const p = m.questProgress[day] = (m.questProgress[day] && typeof m.questProgress[day]==="object" && !Array.isArray(m.questProgress[day])) ? m.questProgress[day] : {};
-    p.play1 = (p.play1 || 0) + 1; p.play3 = (p.play3 || 0) + 1;
-    if (input.won && input.pvpReal) { p.win1 = (p.win1 || 0) + 1; p.win3 = (p.win3 || 0) + 1; }
+    for (const q of ["play1","play3","win1","win3"]) p[q]=Math.max(0,Math.floor(Number(p[q])||0)); p.play1++; p.play3++;
+    if (input.won && input.pvpReal) { p.win1++; p.win3++; }
     await tx.put("guild_members", user.$id, m); return { ok: true, questProgress: p }; });
   if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
