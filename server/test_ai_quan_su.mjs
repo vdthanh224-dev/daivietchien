@@ -55,18 +55,21 @@ const ok = (r) => assert.equal(r?.success, true, r?.error);
   assert.equal(state.players[0].s7180.matHieu?.targetSeat, 2);
 }
 
-// Truyền Nghệ chọn Thủ cho đồng minh 1 máu; có đòn kết liễu thì Trảm trước.
+// Nguyễn Sư Tề (chữa skill đợt 4): đủ 2 Nghĩa, ít máu thì AI Trung Nghĩa hồi máu;
+// có đòn kết liễu thì Trảm trước.
 {
   const state = board(75);
-  state.players[3].hp = 1;
+  state.players[0].hp = 2;
+  state.players[0].chua35 = { nghia: 2 };
+  state.players[0].hand = [card('dodge-a', S.DODGE), card('dodge-b', S.DODGE)];
   ok(handleAIStep(state, 1));
-  assert.equal(state.players[3].s7180.truyenNghe?.mode, 'THU');
+  assert.equal(state.players[0].hp, 3, 'AI bỏ 2 Nghĩa Trung Nghĩa hồi 1 máu');
 
   const lethal = board(75);
   lethal.players[1].hp = 1;
   lethal.players[0].hand = [card('slash', S.ATTACK_NORMAL, C.BASIC, "Đen")];
   ok(handleAIStep(lethal, 1));
-  assert.equal(lethal.activeCard?.targetSeat, 2, 'Không dùng Truyền Nghệ chặn đòn kết liễu');
+  assert.equal(lethal.activeCard?.targetSeat, 2, 'Không dùng skill chặn đòn kết liễu');
 }
 
 // Tây Phu không Huyết Chiến địch đầy bài khi chỉ có 1 Trảm; đánh địch ít bài.
@@ -108,16 +111,14 @@ const ok = (r) => assert.equal(r?.success, true, r?.error);
   assert(state.players[0].s6170.satThatMark?.targetSeat === 2);
 }
 
-// Khắc Bia: không nhặt lá yếu khi chưa có Bia; dùng Bia tốt nhất.
+// Trương Hán Siêu (chữa skill đợt 5): AI Thơ Phú bảo vệ đồng minh ít máu.
 {
   const state = board(68);
-  const weak = card('weak', S.DAI_HONG_THUY, C.DELAYED_SCROLL, "Xanh Dương");
-  const strong = card('strong', S.EX_NIHILO, C.INSTANT_SCROLL);
-  assert.equal(aiShouldCollectKhacBia(state.players[0], weak, state), false);
-  assert.equal(aiShouldCollectKhacBia(state.players[0], strong, state), true);
-  state.players[0].s6170.khacBia = [card('bia-acedia', S.ACEDIA, C.DELAYED_SCROLL), strong];
+  state.players[3].hp = 2;
+  state.players[0].hand = [card('w1', S.WINE, C.BASIC, "Xanh Dương"),
+    card('w2', S.WINE, C.BASIC, "Cam"), card('d1', S.DODGE)];
   ok(handleAIStep(state, 1));
-  assert(state.actionHistory.some((a) => a.type === 'KHAC_BIA_USE' && a.description.includes('strong')));
+  assert.equal(state.players[3].chua35?.handBonus, 1, 'AI Thơ Phú cho đồng minh trữ bài +1');
 }
 
 // Chiêu Dụ nhắm địch sắp hành động và nhiều bài, không chỉ địch ít máu.
@@ -204,25 +205,24 @@ const ok = (r) => assert.equal(r?.success, true, r?.error);
   }
 }
 
-// Prompt Nghiêm Hình niêm phong loại bài giá trị cao.
+// Lê Sát (chữa skill đợt 5): AI Quyết Chiến khi có Trảm.
 {
   const state = board(93);
-  state.phase = 'AWAIT_SKILL_6170'; state.waitingTargetSeat = 1;
-  state.players[1].hand = [card('slash', S.ATTACK_NORMAL), card('draw', S.EX_NIHILO, C.INSTANT_SCROLL),
-    card('aoe', S.ARROW_RAIN, C.INSTANT_SCROLL)];
-  state.pendingSkill6170 = { skill: 'NGHIEM_HINH_CHOICE', ownerSeat: 1, targetSeat: 2, kinds: ['BASIC', 'SCROLL'] };
-  ok(handleAIReaction(state, 1));
-  assert.equal(state.players[1].s91100.seal?.kind, 'SCROLL');
+  state.players[0].hand = [card('slash', S.ATTACK_NORMAL, C.BASIC, "Đen"),
+    card('dodge', S.DODGE)];
+  ok(handleAIStep(state, 1));
+  assert.ok(state.players[0].chua35?.quyetSeat, 'AI Quyết Chiến chọn một địch');
 }
 
-// Dũng Tướng là đổi lá Đen thành Huyết Chiến, không phải skill no-op gây treo.
+// Dũng Tướng mới: lá Đen dùng như Trảm không giới hạn khoảng cách.
 {
   const state = board(93);
+  state.players[0].chua35 = { quyetSeq: state.c35TurnSeq, quyetSeat: 2,
+    quyetUntilSeq: (state.c35TurnSeq || 0) + 4 };
   state.players[1].hand = [];
-  state.players[0].hand = [card('black-wine', S.WINE, C.BASIC, "Đen"),
-    card('slash', S.ATTACK_NORMAL, C.BASIC, "Đỏ")];
+  state.players[0].hand = [card('black-wine', S.WINE, C.BASIC, "Đen")];
   ok(handleAIStep(state, 1));
-  assert.notEqual(state.phase, 'PLAY', 'Dũng Tướng phải mở Huyết Chiến/Diệu Kế, không đứng yên');
+  assert.notEqual(state.phase, 'PLAY', 'Dũng Tướng phải mở pha Đỡ của Trảm, không đứng yên');
   assert(!state.players[0].hand.some((c) => c.id === 'black-wine'));
 }
 

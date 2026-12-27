@@ -55,7 +55,11 @@ const totalCards = (s) => s._deck.length + s._discard.length + s.players.reduce(
     assert.equal(unfinishedModesForHero(Number(id.slice(5))).length, 4, id + " ẩn 4 mode");
   }
   const names = Object.values(SKILLS).map((x) => x.name);
-  assert.equal(new Set(names).size, names.length, "không trùng tên skill");
+  // Đợt 3-6: 12 tên trùng có chủ đích với skill tướng cũ (client đã chốt tên),
+  // dispatch theo ID sở hữu nên không cướp skill nhau.
+  const dupAllow = ["An Dân","Can Gián","Nhiếp Chính","Cải Cách","Tiền Giấy","Bình Ngô","Liều Thân","Áo Bào","Tiên Phong","Vây Thành","Dũng Tướng","Mật Vũ"];
+  const dup = names.filter((n, i) => names.indexOf(n) !== i);
+  assert.ok(dup.every((n) => dupAllow.includes(n)), "trùng tên ngoài allowlist: " + dup.join(","));
   assert.ok(heroSkillTabsView(), "tab diffs");
   ok("10 tướng skill mới 2 chữ, maxHp cân bằng, ẩn 4 mode, có tab diff");
 }

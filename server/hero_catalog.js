@@ -10,7 +10,9 @@ const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
 // Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
 export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
   ...[2,4,7,10,13,19,25,26,29,33,34,40,43,44,45,48,50,54,56,58].map(id => [id, ALL_MODES]),
-  [80, ["1v1"]], [88, ["1v1"]],
+  // Chữa skill 35 tướng đợt 3-6 chưa nghiệm thu: ẩn cả 4 mode.
+  ...[59,72,98,5,16,18,27,42,52,60,61,66,71,75,76,79,86,88,90,91,92,63,68,69,74,83,84,89,93,94,95,96,97,99,100].map(id => [id, ALL_MODES]),
+  [80, ["1v1"]],
 ]));
 export function heroModeGroup(modeId = "2v2") {
   const id = String(modeId || "2v2");
@@ -122,8 +124,8 @@ const SKILL_TAB_DIFFS = {
     "Không đổi"
   ],
   "61": [
-    "Hồng Hộc: không kích hoạt, vì không có đồng minh.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Hồng Hộc.",
+    "Voi Chiến: Không đổi. Giẫm Trận: không bảo vệ được ai, vì không có người bạn.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Voi Chiến, Giẫm Trận.",
     "Không đổi"
   ],
   "67": [
@@ -132,13 +134,13 @@ const SKILL_TAB_DIFFS = {
     "Không đổi"
   ],
   "75": [
-    "Truyền Nghệ: không kích hoạt, vì không có đồng minh.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Truyền Nghệ.",
+    "Hộ Giá: không kích hoạt, vì không có người bạn. Trung Nghĩa: không nhận được Nghĩa.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Hộ Giá, Trung Nghĩa.",
     "Không đổi"
   ],
   "79": [
-    "Trống Trận: không tích Nhịp, vì không có đồng minh dùng Trảm.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Trống Trận.",
+    "Phục Quốc: Không đổi. Hịch Văn: chọn chính bạn dùng thêm 1 Trảm.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Phục Quốc, Hịch Văn.",
     "Không đổi"
   ],
   "80": [
@@ -152,48 +154,163 @@ const SKILL_TAB_DIFFS = {
     "Không đổi"
   ],
   "83": [
-    "Không đổi",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Khu Mật.",
+    "Mật Thư: Không đổi. Giấu Tin: bạn nhận lại lá úp không phải Đỏ.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Mật Thư, Giấu Tin.",
     "Không đổi"
   ],
   "88": [
-    "Liều Thân: không kích hoạt, vì không có đồng minh khác. Áo Bào: không kích hoạt, vì không có đồng minh khác.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Liều Thân, Áo Bào.",
+    "Liều Thân, Áo Bào: không kích hoạt, vì không có người bạn khác.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Liều Thân, Áo Bào.",
     "Không đổi"
   ],
   "90": [
-    "Mã Yên: chỉ phản kích khi địch Trảm nhắm bạn, không có đồng minh kề.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Mã Yên.",
+    "Phục Binh, Đêm Tập: không kích hoạt, vì không có người bạn để địch Trảm.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Phục Binh, Đêm Tập.",
     "Không đổi"
   ],
   "91": [
-    "Đỗ Gia: không kích hoạt, vì không có đồng minh dùng Trảm.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Đỗ Gia.",
+    "Tiên Phong: Không đổi. Đoạt Cờ: trang bị lấy được đưa cho chính bạn.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Tiên Phong, Đoạt Cờ.",
     "Không đổi"
   ],
   "94": [
-    "Dụ Hàng: bỏ phần giảm khoảng cách từ đồng minh; phần còn lại Không đổi.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Dụ Hàng.",
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Mật Vũ, Ẩn Thân.",
     "Không đổi"
   ],
   "95": [
     "Không đổi",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Dạ Vũ.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Khuyển Đội, Săn Mồi.",
     "Không đổi"
   ],
   "97": [
-    "Nghệ An: đủ 3 Căn Cứ chỉ bạn rút 3 lá, không có đồng minh cùng rút.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Nghệ An.",
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Du Kích, Rút Lui.",
     "Không đổi"
   ],
   "99": [
-    "Thuận Hóa: bỏ lựa chọn hồi máu đồng minh; phần còn lại Không đổi.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Thuận Hóa.",
+    "Nghĩa Binh: không nhận được Nghĩa, vì không có người bạn gây sát thương. Phá Vây: không dùng được.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Nghĩa Binh, Phá Vây.",
     "Không đổi"
   ],
   "100": [
-    "Tiếp Lương: không kích hoạt, vì không có đồng minh nhận thuyền.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Tiếp Lương.",
+    "Hộ Tống: chọn chính bạn, địch Trảm bạn phải bỏ 1 lá. Mở Đường: Trảm của bạn bỏ qua 1 khoảng cách.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Hộ Tống, Mở Đường.",
+    "Không đổi"
+  ],
+  "59": [
+    "Đan Sọt: chọn chính bạn trữ bài +1. Phá Trận: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Đan Sọt, Phá Trận.",
+    "Không đổi"
+  ],
+  "72": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Bắc Phạt, Tử Tiết.",
+    "Không đổi"
+  ],
+  "98": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Giữ Thành, Tuẫn Tiết.",
+    "Không đổi"
+  ],
+  "5": [
+    "Hộ Quốc, Linh Ứng: không kích hoạt, vì không có người bạn khác.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Hộ Quốc, Linh Ứng.",
+    "Không đổi"
+  ],
+  "16": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Sóng Lớn, Cưỡi Sóng.",
+    "Không đổi"
+  ],
+  "18": [
+    "Tự Chủ: đất tự chủ là chính bạn. An Dân: không kích hoạt, vì không có người đất tự chủ khác.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Tự Chủ, An Dân.",
+    "Không đổi"
+  ],
+  "27": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Hồi Hương, Nghĩa Quân.",
+    "Không đổi"
+  ],
+  "42": [
+    "Can Gián: không kích hoạt, vì không có người bạn. Thanh Liêm: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Can Gián, Thanh Liêm.",
+    "Không đổi"
+  ],
+  "52": [
+    "Xuất Gia: Không đổi. Từ Bi: chỉ kích hoạt khi bạn cứu đối thủ hấp hối.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Xuất Gia, Từ Bi.",
+    "Không đổi"
+  ],
+  "60": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Lặn Nước, Đục Thuyền.",
+    "Không đổi"
+  ],
+  "66": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Giữ Sổ, Đối Chiếu.",
+    "Không đổi"
+  ],
+  "71": [
+    "Nhiếp Chính: chọn chính bạn dùng thêm 1 Trảm. Thoái Vị: không kích hoạt, vì không có người bạn khác.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Nhiếp Chính, Thoái Vị.",
+    "Không đổi"
+  ],
+  "76": [
+    "Cải Cách: hai người đổi 1 lá cho nhau. Tiền Giấy: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Cải Cách, Tiền Giấy.",
+    "Không đổi"
+  ],
+  "86": [
+    "Thuận Thiên: Không đổi. Bình Ngô: bạn tự hồi 1 máu.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Thuận Thiên, Bình Ngô.",
+    "Không đổi"
+  ],
+  "92": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Vây Thành, Tuyệt Lương.",
+    "Không đổi"
+  ],
+  "63": [
+    "Giữ Ải: không kích hoạt, vì địch chỉ Trảm được bạn. Chặn Đường: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Giữ Ải, Chặn Đường.",
+    "Không đổi"
+  ],
+  "68": [
+    "Bạch Đằng: Không đổi. Thơ Phú: chọn chính bạn trữ bài +1 và địch tới bạn +1 khoảng cách.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Bạch Đằng, Thơ Phú.",
+    "Không đổi"
+  ],
+  "69": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Sứ Bộ, Đối Đáp.",
+    "Không đổi"
+  ],
+  "74": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Trấn Biên, Tuần Tra.",
+    "Không đổi"
+  ],
+  "84": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Kỳ Binh, Đánh Úp.",
+    "Không đổi"
+  ],
+  "89": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Thủy Quân, Đốt Thuyền.",
+    "Không đổi"
+  ],
+  "93": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Dũng Tướng, Quyết Chiến.",
+    "Không đổi"
+  ],
+  "96": [
+    "Lão Tướng: Không đổi. Trấn Quân: bạn tự hồi 1 máu.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Lão Tướng, Trấn Quân.",
     "Không đổi"
   ]
 };

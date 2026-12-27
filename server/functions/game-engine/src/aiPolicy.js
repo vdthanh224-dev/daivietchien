@@ -110,7 +110,9 @@ export function aiCardKeepValue(player, card, state = null) {
     return heroHasSkill(player, 'MAI_KIEM') ? 58 : 28;
   }
   if (heroHasSkill(player, 'THUY_KE') && aiCardColor(card) === 'ORANGE' && !isSlash(card) && !isDodge(card)) return 42;
-  if (heroHasSkill(player, 'DUNG_TUONG') && aiCardColor(card) === 'BLACK') return 40;
+  if (heroHasSkill(player, 'DUNG_TUONG_LE') && aiCardColor(card) === 'BLACK') return 44;
+  if (heroHasSkill(player, 'DUC_THUYEN') && aiCardColor(card) === 'BLACK') return 38;
+  if (heroHasSkill(player, 'HO_QUOC') && card?.suit === 'Đỏ' && allies.some((x) => x.hp <= 2)) return 58;
   if (heroHasSkill(player, 'THAN_CO') && aiCardColor(card) === 'BLACK') return 40;
   return 28;
 }
@@ -631,12 +633,12 @@ export function buildAiTurnPlans(state, ai, rules) {
     const black = spare.find((c) => aiCardColor(c) === 'BLACK' && !isSlash(c));
     if (black && enemies.some((enemy) => inRange(ai, enemy))) skill('Chế Nỏ', null, null, 76);
   }
-  if (heroHasSkill(ai, 'DUNG_TUONG') && slashAllowed) {
+  if (heroHasSkill(ai, 'DUNG_TUONG_LE') && slashAllowed) {
     for (const enemy of enemies) {
       const black = spare.find((c) => aiCardColor(c) === 'BLACK' && !isSlash(c));
       if (black) {
-        const score = duelScore(enemy) - keep(black) / 3;
-        if (score > 46) play(black, enemy, score, { useSkill: 'DUNG_TUONG' });
+        const score = 62 + targetScore(enemy, 'slash') / 4 - keep(black) / 3;
+        if (score > 46) play(black, enemy, score, { useSkill: 'DUNG_TUONG_LE' });
       }
     }
   }
@@ -813,6 +815,53 @@ export function buildAiTurnPlans(state, ai, rules) {
     const wantBia = hand.some((c) => isSlash(c)) && (ai.hp >= 3 || enemies.some((x) => (x.chua2?.bay || 0) > 0));
     skill('Áo Chàm', null, null, 30, { stance: wantBia ? 'BIA' : 'RUNG' });
   }
+  // --- Chữa skill 35 tướng: plan chủ động, friends/enemies đã lọc theo
+  // aiKnownTeammates; chỉ đọc chua35 của chính AI, giữ Đỡ/Bánh Chưng cứu.
+  const c35s = ai.chua35 || {};
+  const allyLow = allies[0] || null;
+  if (heroHasSkill(ai, 'TRAN_QUAN') && allyLow && allyLow.hp <= 2 && spare.length)
+    skill('Trấn Quân', allyLow, spare[0], 120 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'TRUNG_NGHIA') && (c35s.nghia || 0) >= 2 && ai.hp <= 2)
+    skill('Trung Nghĩa', null, null, 115);
+  if (heroHasSkill(ai, 'NGHIA_QUAN') && (c35s.nghia || 0) >= 2 && foe && slashAllowed)
+    skill('Nghĩa Quân', foe, null, 78);
+  if (heroHasSkill(ai, 'PHA_VAY') && (c35s.nghia || 0) >= 2 && allyLow && allyLow.hand.length >= 2)
+    skill('Phá Vây', allyLow, null, 82);
+  if (heroHasSkill(ai, 'BAC_PHAT') && foe) skill('Bắc Phạt', foe, null, 74);
+  if (heroHasSkill(ai, 'VAY_THANH_XAO') && foe) skill('Vây Thành', foe, null, 70);
+  if (heroHasSkill(ai, 'QUYET_CHIEN') && foe && hand.some((c) => isSlash(c)))
+    skill('Quyết Chiến', foe, null, 72);
+  if (heroHasSkill(ai, 'HO_TONG') && allyLow) skill('Hộ Tống', allyLow, null, 68);
+  if (heroHasSkill(ai, 'DAN_SOT') && allyLow) skill('Đan Sọt', allyLow, null, 60);
+  if (heroHasSkill(ai, 'NHIEP_CHINH_TRAN') && allyLow && allyLow.hand.length >= 2)
+    skill('Nhiếp Chính', allyLow, null, 76);
+  if (heroHasSkill(ai, 'HICH_VAN') && allyLow && allyLow.hand.length >= 2 && spare.length)
+    skill('Hịch Văn', allyLow, spare[0], 72 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'GIAM_TRAN') && allyLow) skill('Giẫm Trận', null, null, 66);
+  if (heroHasSkill(ai, 'SONG_LON') && foe) skill('Sóng Lớn', null, null, 64);
+  if (heroHasSkill(ai, 'SU_BO') && foe && foe.hand.length >= 2) skill('Sứ Bộ', foe, null, 62);
+  if (heroHasSkill(ai, 'TUAN_TRA') && foe) skill('Tuần Tra', foe, null, 58);
+  if (heroHasSkill(ai, 'THO_PHU') && allyLow && spare.length && hand.length >= 3)
+    skill('Thơ Phú', allyLow, spare[0], 63 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'DUC_THUYEN') && spare.some((c) => aiCardColor(c) === 'BLACK')
+      && enemies.some((x) => (x.equipments || []).length))
+    skill('Đục Thuyền', null, null, 80);
+  if (heroHasSkill(ai, 'DOT_THUYEN') && enemies.some((x) => (x.equipments || []).length))
+    skill('Đốt Thuyền', null, null, 84);
+  if (heroHasSkill(ai, 'DANH_UP') && (ai.equipments || []).length
+      && hand.some((c) => isSlash(c)) && foe && !inRange(ai, foe))
+    skill('Đánh Úp', null, null, 77);
+  if (heroHasSkill(ai, 'CAI_CACH_HO') && hand.length >= 5) skill('Cải Cách', null, null, 56);
+  if (heroHasSkill(ai, 'TIEN_GIAY_HO') && hand.length >= 4 && foe)
+    skill('Tiền Giấy', foe, null, 71);
+  if (heroHasSkill(ai, 'PHUC_BINH_LUU') && !c35s.ambushCard && hand.length >= 4 && spare.length)
+    skill('Phục Binh', null, spare[0], 67 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'MAT_THU') && !c35s.matThuCard && hand.length >= 4 && spare.length)
+    skill('Mật Thư', null, spare[0], 65 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'MAT_VU_LE') && !c35s.matVuCard && hand.length >= 4 && spare.length)
+    skill('Mật Vũ', null, spare[0], 69 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'XUAT_GIA') && ai.hp <= 2 && c35s.stance35 !== 'TU')
+    skill('Xuất Gia', null, null, 59, { stance: 'TU' });
   return plans.sort((a, b) => b.score - a.score);
 }
 

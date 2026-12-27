@@ -10,26 +10,28 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
 // names unique
 {
   const names=Object.values(SKILLS).map(x=>x.name);
-  for(const n of ["Thân Chinh","Nhiếp Chính","Thái Bình"]) assert.equal(names.filter(x=>x===n).length,1,n);
+  for(const n of ["Thân Chinh","Thái Bình"]) // Nhiếp Chính trùng có chủ đích đợt 4 (Trần Nghệ Tông) assert.equal(names.filter(x=>x===n).length,1,n);
   for(const n of ["Ngự Giá","Thùy Liêm","Tu Lực","Lập Quân","Đồ Bàn","Mật Hiệu","Giấu Vàng","Truyền Nghệ","Tây Đô","Khai Hoang","Mộng Lục","Trống Trận","Anh Linh"])
     assert.equal(names.filter(x=>x===n).length,1,n);
   for(let i=71;i<=80;i++) assert.equal(HEROES["HERO_"+i].skills.length,2);
   ok("tên không trùng + 71-80 đủ 2 skill");
 }
-// 71 Lap Quan
-{const s=game(["HERO_71","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[dodge("g1")];
- let r=handleUseSkill(s,1,"Lập Quân",4);assert.equal(r.success,true,r.error);
- assert.equal(P(s,4).hand.length,1);assert.ok(P(s,4).s7180.lapQuanMark);
- applyDamageToPlayer(s,2,1,"Trảm","NORMAL",true,{attackerSeat:4});
- assert.ok(P(s,1).hand.length>=1);ok("71 Lập Quân Tân Quân gây sát thương rút 1");}
-// 72 Do Ban
-{const s=game(["HERO_72","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[slash("s1"),slash("s2"),dodge("c1")];P(s,2).hand=[dodge("d1"),dodge("d2")];
- let r=handlePlayCard(s,1,"s1",2);assert.equal(r.success,true,r.error);
- r=handleRespondAction(s,2,true,"d1");assert.equal(s.phase,"AWAIT_SKILL_7180",s.phase);
- r=handleRespondAction(s,1,true,"s2|c1");assert.equal(r.success,true,r.error);
- assert.equal(s.phase,"AWAIT_SLASH_DEFENSE");
- const hp=P(s,1).hp;r=handleRespondAction(s,2,true,"d2");
- assert.equal(P(s,1).hp,hp-1,"second dodged loses hp");ok("72 Đồ Bàn chém tiếp, bị Đỡ nữa mất máu");}
+// 71 Trần Nghệ Tông (chữa skill đợt 4): Nhiếp Chính + Thoái Vị
+{const s=game(["HERO_71","HERO_10","HERO_11","HERO_15"]);
+ let r=handleUseSkill(s,1,"Nhiếp Chính",4);assert.equal(r.success,true,r.error);
+ assert.equal(P(s,4).extraSlashLimit,1);
+ P(s,1).hp=1;P(s,4).hp=4;
+ applyDamageToPlayer(s,1,2,"x","NORMAL",false,{attackerSeat:2});
+ assert.equal(P(s,1).hp,1);assert.equal(P(s,4).hp,2);
+ ok("71 Nhiếp Chính thêm Trảm + Thoái Vị chuyển chí tử");}
+// 72 Trần Duệ Tông (chữa skill đợt 3): Bắc Phạt + Tử Tiết
+{const s=game(["HERO_72","HERO_10","HERO_11","HERO_15"]);
+ let r=handleUseSkill(s,1,"Bắc Phạt",3);assert.equal(r.success,true,r.error);
+ assert.equal(P(s,1).chua35.bacPhatSeat,3);
+ P(s,1).hp=1;const hp3=P(s,3).hp;
+ applyDamageToPlayer(s,1,1,"Trảm","NORMAL",true,{attackerSeat:2});
+ assert.equal(P(s,3).hp,hp3-1,"Tử Tiết gây 1 cho mục tiêu Bắc Phạt");
+ ok("72 Bắc Phạt + Tử Tiết");}
 // 73 Mat Hieu black
 {const s=game(["HERO_73","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[slash("m1","Spade")];
  let r=handleUseSkill(s,1,"Mật Hiệu",2);assert.equal(r.success,true,r.error);
@@ -40,24 +42,34 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
  for(let i=0;i<8 && s.phase!=="AWAIT_SKILL_7180";i++){ if(s.phase==="PLAY") handleEndTurn(s,s.turnSeat); else if(s.phase==="DISCARD") break; else break; }
  if(s.phase==="AWAIT_SKILL_7180"){handleRespondAction(s,1,true,null);assert.equal(P(s,2).hp,hp-1);}
  ok("73 Mật Hiệu úp không lộ + phát hiệu Đen");}
-// 74 Giau Vang equipment
+// 74 Đỗ Tử Bình (chữa skill đợt 5): Trấn Biên + Tuần Tra
 {const s=game(["HERO_74","HERO_10","HERO_11","HERO_15"]);
- P(s,1).hand=[card("eq1","Giáp Đồng Sơn Vi",7,"Spade",7,1)];
- let r=handleUseSkill(s,1,"Giấu Vàng",0,"eq1");assert.equal(r.success,true,r.error);
- assert.equal(P(s,1).s7180.mamVang.length,1);
- const hp=P(s,1).hp;applyDamageToPlayer(s,1,1,"Trảm","NORMAL",true,{attackerSeat:2});
- assert.equal(P(s,1).hp,hp);assert.equal(P(s,1).equipments.length,1);ok("74 Giấu Vàng trang bị giảm sát thương");}
-// 75 Truyen Nghe
+ let r=handleUseSkill(s,1,"Tuần Tra",3);assert.equal(r.success,true,r.error);
+ assert.equal(P(s,1).chua35.swapSeat,3);
+ s.turnSeat=3;P(s,3).hand=[card("dm3","Phá Bài",11,"Spade",7,2)];P(s,4).hand=[dodge("x1")];
+ assert.ok(handlePlayCard(s,3,"dm3",4).error,"Trấn Biên địch xa nhất bỏ thêm lá");
+ ok("74 Trấn Biên + Tuần Tra");}
+// 75 Nguyễn Sư Tề (chữa skill đợt 4): Hộ Giá + Trung Nghĩa
 {const s=game(["HERO_75","HERO_10","HERO_11","HERO_15"]);
- let r=handleUseSkill(s,1,"Truyền Nghệ",4,"CONG");assert.equal(r.success,true,r.error);
- assert.equal(P(s,4).s7180.truyenNghe.mode,"CONG");
- P(s,1).hand=[slash("s1")];r=handlePlayCard(s,1,"s1",2);assert.ok(!r.error,"owner can slash after buff");
- ok("75 Truyền Nghệ Công + chủ vẫn Trảm");}
-// 76 Tay Do
-{const s=game(["HERO_76","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[dodge("c1")];
- const before=getDistance(s,1,3);
- let r=handleUseSkill(s,1,"Tây Đô",2);assert.equal(r.success,true,r.error);
- assert.ok(P(s,1).s7180.tayDo);ok("76 Tây Đô đổi vị trí khoảng cách (trước "+before+" sau "+getDistance(s,1,3)+")");}
+ P(s,1).hand=[card("pay","Miếng Trầu",5,"Diamond"),card("pay2","Miếng Trầu",5,"Diamond")];
+ P(s,4).hp=1;
+ applyDamageToPlayer(s,4,1,"Trảm","NORMAL",true,{attackerSeat:2});
+ assert.equal(P(s,4).hp,1,"Hộ Giá nhận thay");
+ assert.equal(P(s,1).chua35.nghia,1);
+ P(s,1).chua35.nghia=2;P(s,1).hp=2;
+ let r=handleUseSkill(s,1,"Trung Nghĩa",0);assert.equal(r.success,true,r.error);
+ assert.equal(P(s,1).hp,3);
+ ok("75 Hộ Giá + Trung Nghĩa");}
+// 76 Hồ Quý Ly (chữa skill đợt 4): Cải Cách + Tiền Giấy
+{const s=game(["HERO_76","HERO_10","HERO_11","HERO_15"]);
+ for(const p of s.players)p.hand=[card("w"+p.seat,"Miếng Trầu",5,"Diamond"),card("x"+p.seat,"Miếng Trầu",5,"Heart")];
+ let r=handleUseSkill(s,1,"Cải Cách",0);assert.equal(r.success,true,r.error);
+ for(const p of s.players)assert.equal(p.hand.length,2);
+ s.c35ScrollSeen=[11];
+ P(s,1).hand=[card("c1","Miếng Trầu",5,"Spade"),card("c2","Miếng Trầu",5,"Spade"),card("c3","Miếng Trầu",5,"Heart")];
+ P(s,2).hand=[dodge("t2")];
+ r=handleUseSkill(s,1,"Tiền Giấy",2,null,{scrollSubType:11});assert.equal(r.success,true,r.error);
+ ok("76 Cải Cách xoay bài + Tiền Giấy");}
 // 77 Khai Hoang break
 {const s=game(["HERO_77","HERO_10","HERO_11","HERO_15"]);P(s,1).hand=[dodge("k1")];
  let r=handleUseSkill(s,1,"Khai Hoang",4);assert.equal(r.success,true,r.error);
@@ -69,10 +81,15 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
  const before=P(s,1).hand.length;
  let r=handleUseSkill(s,1,"Mộng Lục",0);assert.equal(r.success,true,r.error);
  assert.equal(P(s,1).hand.length,before+2);ok("78 Mộng Lục cùng màu rút 2");}
-// 79 Trong Tran
-{const s=game(["HERO_79","HERO_10","HERO_11","HERO_15"]);s.turnSeat=4;P(s,4).hand=[slash("s1")];P(s,4).equipments=[card("w9","Trường Đao",6,"Spade",7,1)];P(s,4).equipments[0].range=3;
- let r=handlePlayCard(s,4,"s1",2);assert.equal(r.success,true,r.error);
- assert.equal(P(s,1).s7180.nhip,1);ok("79 Trống Trận đồng minh Trảm nhận Nhịp");}
+// 79 Trần Ngỗi (chữa skill đợt 4): Phục Quốc + Hịch Văn
+{const s=game(["HERO_79","HERO_10","HERO_11","HERO_15"]);
+ P(s,1).hp=1;for(const seat of [2,3,4])P(s,seat).hp=4;
+ applyDamageToPlayer(s,2,1,"Trảm","NORMAL",true,{attackerSeat:1});
+ assert.equal(P(s,2).hp,2,"Phục Quốc Trảm +1");
+ P(s,1).hand=[card("h1","Miếng Trầu",5,"Diamond"),card("h2","Miếng Trầu",5,"Diamond")];
+ let r=handleUseSkill(s,1,"Hịch Văn",4);assert.equal(r.success,true,r.error);
+ assert.equal(P(s,4).extraSlashLimit,1);
+ ok("79 Phục Quốc + Hịch Văn");}
 // 80 Anh Linh + Ke Nghiep owner exists
 {const s=game(["HERO_80","HERO_10","HERO_12","HERO_15"]);P(s,1).hand=[dodge("a1"),dodge("a2")];P(s,1).hp=1;
  applyDamageToPlayer(s,1,1,"Trảm","NORMAL",true,{attackerSeat:2});

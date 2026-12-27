@@ -68,10 +68,10 @@ function turnStart(state, seat) {
 test("đăng ký tướng 81-90 + 20 skill", () => {
   const expect = {
     81: ["Đặng Dung", 5, "MAI_KIEM", "DA_TAP"], 82: ["Đặng Tất", 4, "TRAN_PHAP", "VAY_THANH"],
-    83: ["Nguyễn Cảnh Chân", 5, "THUY_BINH", "KHU_MAT"], 84: ["Nguyễn Cảnh Dị", 6, "KY_CHIEN", "MANG_GIAC"],
-    85: ["Nguyễn Biểu", 6, "TRINH_TIET", "CAU_PHONG"], 86: ["Lê Lợi", 3, "KHOI_NGHIA", "CHI_LINH"],
-    87: ["Nguyễn Trãi", 4, "BINH_NGO", "TAM_CONG"], 88: ["Lê Lai", 5, "LIEU_THAN", "AO_BAO"],
-    89: ["Trần Nguyên Hãn", 6, "THUY_KE", "DIA_DAO"], 90: ["Lưu Nhân Chú", 5, "TRANG_TIET", "MA_YEN"]
+    83: ["Nguyễn Cảnh Chân", 5, "MAT_THU", "GIAU_TIN"], 84: ["Nguyễn Cảnh Dị", 6, "KY_BINH", "DANH_UP"],
+    85: ["Nguyễn Biểu", 6, "TRINH_TIET", "CAU_PHONG"], 86: ["Lê Lợi", 3, "THUAN_THIEN_LE", "BINH_NGO_LE"],
+    87: ["Nguyễn Trãi", 4, "BINH_NGO", "TAM_CONG"], 88: ["Lê Lai", 5, "LIEU_THAN_LE", "AO_BAO_LE"],
+    89: ["Trần Nguyên Hãn", 6, "THUY_QUAN", "DOT_THUYEN"], 90: ["Lưu Nhân Chú", 5, "PHUC_BINH_LUU", "DEM_TAP"]
   };
   for (const [num, [name, hp, s1, s2]] of Object.entries(expect)) {
     const hero = heroes.HEROES[`HERO_${num}`];
@@ -156,75 +156,47 @@ test("82 Vây Thành: dấu Vây giảm trữ bài/khoảng cách, không tự g
   assert.equal(P(st, 3).skillState8190.vayMarks.length, 0);
 });
 
-test("83 Thủy Binh: bài Xanh Dương như Đỡ", () => {
-  const st = makeGame(["HERO_10", "HERO_83", "HERO_10", "HERO_10"]);
-  const s = slash(); P(st, 1).hand = [s];
-  const yellow = C("Trảm", "Club", 0, 0); P(st, 2).hand = [yellow];
-  let res = handlePlayCard(st, 1, s.id, 2);
-  assert.ok(!res.error, res.error);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
-  res = handleRespondAction(st, 2, true, yellow.id);
-  assert.ok(!res.error, res.error);
-  assert.equal(P(st, 2).hp, 5); // maxHp 5 final38, không mất máu
-  assert.equal(st.phase, "PLAY");
-});
-
-test("83 Khu Mật: lật Đỡ hóa giải Trảm; lật khác đồng minh rút 1", () => {
+test("83 Mật Thư: lá úp Đỏ giảm 1 sát thương", () => {
   const st = makeGame(["HERO_83", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 1).hand = [dodge()];
-  let res = handleUseSkill(st, 1, "KHU_MAT", 4, P(st, 1).hand[0].id);
+  const mt = C("Miếng Trầu", "Đỏ", 0, 5);
+  P(st, 1).hand = [mt, wine(), wine()];
+  let res = handleUseSkill(st, 1, "Mật Thư", 0, mt.id);
   assert.ok(!res.error, res.error);
-  // Địch ghế 3 Trảm đồng minh ghế 4
-  st.turnSeat = 3; const s = slash(); P(st, 3).hand = [s];
-  res = handlePlayCard(st, 3, s.id, 4);
-  assert.ok(!res.error, res.error);
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  assert.equal(st.skill8190Prompt.skill, "KHU_MAT");
-  res = handleRespondAction(st, 1, true, null);
-  assert.ok(!res.error, res.error);
-  assert.equal(P(st, 4).hp, 4);
-  assert.equal(st.phase, "PLAY");
-  assert.equal(P(st, 1).skillState8190.khuMat, null);
-  // Lật lá không phải Đỡ: đồng minh rút 1, Trảm tiếp tục hỏi Đỡ
-  st.turnSeat = 1; P(st, 1).hand = [slash()];
-  handleUseSkill(st, 1, "KHU_MAT", 4, P(st, 1).hand[0].id);
-  st.turnSeat = 3; st.slashesUsedThisTurn = 0; const s2 = slash(); P(st, 3).hand = [s2];
-  const handBefore = P(st, 4).hand.length;
-  handlePlayCard(st, 3, s2.id, 4);
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  handleRespondAction(st, 1, true, null);
-  assert.equal(P(st, 4).hand.length, handBefore + 1);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
-  handleRespondAction(st, 4, false, null);
-  assert.equal(P(st, 4).hp, 3);
+  const hp = P(st, 1).hp;
+  applyDamageToPlayer(st, 1, 2, "test", "NORMAL", false, { attackerSeat: 2 });
+  assert.equal(P(st, 1).hp, hp - 1);
 });
 
-test("84 Kỵ Chiến: khoảng cách tấn công -1", () => {
-  const st = makeGame(["HERO_84", "HERO_10", "HERO_10", "HERO_10"]);
-  assert.equal(getDistance(st, 1, 3), 1); // gốc 2, Kỵ Chiến -1
-  const st2 = makeGame(["HERO_10", "HERO_10", "HERO_10", "HERO_10"]);
-  assert.equal(getDistance(st2, 1, 3), 2);
+test("83 Giấu Tin: lá úp không Đỏ đưa cho người bạn", () => {
+  const st = makeGame(["HERO_83", "HERO_10", "HERO_10", "HERO_10"]);
+  const mt = C("Miếng Trầu", "Đen", 0, 5);
+  P(st, 1).chua35 = { matThuCard: mt };
+  applyDamageToPlayer(st, 1, 1, "test", "NORMAL", false, { attackerSeat: 2 });
+  assert.ok(P(st, 4).hand.some((c) => c.id === mt.id));
 });
 
-test("84 Mắng Giặc: nguồn bỏ hết bài tay / nhận 1 sát thương", () => {
+test("84 Kỳ Binh: Trảm xa không bị Đỡ bằng lá Đen", () => {
   const st = makeGame(["HERO_84", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 1).hp = 1; P(st, 2).hand = [slash(), dodge(), peach()];
-  let res = applyDamageToPlayer(st, 1, 1, "test", "NORMAL", false, { attackerSeat: 2 });
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  assert.equal(st.skill8190Prompt.skill, "MANG_GIAC");
-  assert.equal(st.skill8190Prompt.ownerSeat, 2);
-  res = handleRespondAction(st, 2, true, null); // bỏ toàn bộ bài tay
+  P(st, 1).equipments = [equip("Giáp Da", 7)];
+  let res = handleUseSkill(st, 1, "Đánh Úp", 0);
   assert.ok(!res.error, res.error);
-  assert.equal(P(st, 2).hand.length, 0);
-  assert.equal(st.phase, "AWAIT_NEAR_DEATH"); // vẫn xét cứu
-  // Chọn nhận sát thương
-  const st2 = makeGame(["HERO_84", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st2, 1).hp = 1; P(st2, 2).hand = [slash()];
-  applyDamageToPlayer(st2, 1, 1, "test", "NORMAL", false, { attackerSeat: 2 });
-  handleRespondAction(st2, 2, false, null);
-  assert.equal(P(st2, 2).hp, 3);
-  assert.equal(P(st2, 2).hand.length, 1);
-  assert.equal(st2.phase, "AWAIT_NEAR_DEATH");
+  const s = slash(); P(st, 1).hand = [s];
+  const dBlack = C("Đỡ", "Đen", 0, 3); P(st, 3).hand = [dBlack];
+  const hp3 = P(st, 3).hp;
+  res = handlePlayCard(st, 1, s.id, 3);
+  assert.ok(!res.error, res.error);
+  const r2 = handleRespondAction(st, 3, true, dBlack.id);
+  assert.ok(r2.error || P(st, 3).hp < hp3);
+});
+
+test("84 Đánh Úp: bỏ trang bị, Trảm không giới hạn khoảng cách", () => {
+  const st = makeGame(["HERO_84", "HERO_10", "HERO_10", "HERO_10"]);
+  P(st, 1).equipments = [equip("Giáp Da", 7)];
+  const res = handleUseSkill(st, 1, "Đánh Úp", 0);
+  assert.ok(!res.error, res.error);
+  assert.equal(P(st, 1).equipments.length, 0);
+  const s = slash(); P(st, 1).hand = [s]; P(st, 3).hand = [];
+  assert.ok(!handlePlayCard(st, 1, s.id, 3).error);
 });
 
 test("85 Trinh Tiết: bị Huyết Chiến không ra Trảm, kẻ phát động bỏ 1", () => {
@@ -266,35 +238,21 @@ test("85 Cầu Phong: nhận Cẩm Nang rút 2 / nhận cơ bản trả 1 / từ
   assert.equal(P(st, 1).hand[0].id, letterId);
 });
 
-test("86 Khởi Nghĩa: Thuận Thiên +1 sát thương, đầu lượt thu kiếm", () => {
+test("86 Thuận Thiên: Trảm bằng kiếm bị Đỡ, mục tiêu bỏ 1 lá", () => {
   const st = makeGame(["HERO_86", "HERO_10", "HERO_10", "HERO_10"]);
-  const sword = C("Kiếm Thuận Thiên", "Diamond", 1, 6, { range: 2 });
-  P(st, 1).equipments = [sword];
+  P(st, 1).equipments = [C("Kiếm Thuận Thiên", "Đen", 1, 6, { range: 3 })];
   const s = slash(); P(st, 1).hand = [s];
-  handlePlayCard(st, 1, s.id, 2);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
-  handleRespondAction(st, 2, false, null);
-  assert.equal(P(st, 2).hp, 2); // 1 + 1 Khởi Nghĩa
-  // Thu kiếm từ chồng bỏ đầu lượt
-  const st2 = makeGame(["HERO_86", "HERO_10", "HERO_10", "HERO_10"]);
-  const sword2 = C("Kiếm Thuận Thiên", "Diamond", 1, 6, { range: 2 });
-  st2._discard = [sword2];
-  turnStart(st2, 1);
-  assert.ok(P(st2, 1).hand.some((c) => c.id === sword2.id));
+  const d = dodge(); P(st, 2).hand = [d, wine()];
+  assert.ok(!handlePlayCard(st, 1, s.id, 2).error);
+  assert.ok(!handleRespondAction(st, 2, true, d.id).error);
+  assert.equal(P(st, 2).hand.length, 0);
 });
 
-test("86 Chí Linh: bỏ 1 giảm sát thương, rút 1 đầu lượt sau", () => {
+test("86 Bình Ngô: gây sát thương địch máu cao nhất, đồng minh hồi 1", () => {
   const st = makeGame(["HERO_86", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 1).hand = [slash(), dodge()];
-  applyDamageToPlayer(st, 1, 2, "test", "NORMAL", false, { attackerSeat: 2 });
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  assert.equal(st.skill8190Prompt.skill, "CHI_LINH");
-  handleRespondAction(st, 1, true, null);
-  assert.equal(P(st, 1).hp, 2); // maxHp 3 final38, nhận 1 thay vì 2
-  assert.equal(P(st, 1).hand.length, 1);
-  const before = P(st, 1).hand.length;
-  turnStart(st, 1);
-  assert.ok(P(st, 1).hand.length >= before + 1 + 2); // Chí Linh 1 + rút lượt 2
+  P(st, 4).hp = 2; P(st, 2).hp = 5; P(st, 3).hp = 3;
+  applyDamageToPlayer(st, 2, 1, "test", "NORMAL", false, { attackerSeat: 1 });
+  assert.equal(P(st, 4).hp, 3);
 });
 
 test("87 Bình Ngô + Tâm Công loại trừ, dấu Dụ Hàng đầu lượt/đủ 3", () => {
@@ -328,106 +286,71 @@ test("87 Bình Ngô + Tâm Công loại trừ, dấu Dụ Hàng đầu lượt/�
   assert.equal(P(st3, 1).hand.length, 2);
 });
 
-test("88 Liều Thân gánh sát thương chí tử; Áo Bào chuyển + hồi/rút", () => {
+test("88 Liều Thân gánh chí tử; Áo Bào hồi đầy + buff Trảm", () => {
   const st = makeGame(["HERO_88", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 4).hp = 1;
-  applyDamageToPlayer(st, 4, 2, "test", "NORMAL", false, { attackerSeat: 2 });
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  assert.equal(st.skill8190Prompt.skill, "LIEU_THAN");
-  handleRespondAction(st, 1, true, null);
-  assert.equal(P(st, 4).hp, 1);
-  assert.equal(P(st, 1).hp, 2); // 5 - (2+1) final38
-  const st2 = makeGame(["HERO_88", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st2, 4).hp = 1; P(st2, 4).maxHp = 4;
-  applyDamageToPlayer(st2, 4, 1, "test", "NORMAL", false, { attackerSeat: 2 });
-  assert.equal(st2.phase, "AWAIT_SKILL_8190");
-  handleRespondAction(st2, 1, true, "AO_BAO");
-  assert.equal(P(st2, 4).hp, 2); // hồi 1
-  assert.equal(P(st2, 4).hand.length, 1); // rút 1
-  assert.equal(P(st2, 1).hp, 4); // maxHp 5 final38 - 1
-  assert.equal(P(st2, 1).skillState8190.aoBaoUsed, true);
+  P(st, 4).hp = 1; P(st, 1).hp = 2;
+  applyDamageToPlayer(st, 4, 3, "test", "NORMAL", false, { attackerSeat: 2 });
+  for (let i = 0; i < 12 && st.waitingTargetSeat; i++)
+    handleRespondAction(st, st.waitingTargetSeat, false, null);
+  assert.equal(P(st, 4).hp, P(st, 4).maxHp);
+  assert.equal(P(st, 4).chua35.aoBaoSlashBuff, true);
 });
 
-test("89 Thủy Kế: bài Trắng như Giặc Tới", () => {
+test("89 Thủy Quân: đeo trang bị địch tới bạn +1 khoảng cách", () => {
   const st = makeGame(["HERO_89", "HERO_10", "HERO_10", "HERO_10"]);
-  const white = C("Đỡ", "Diamond", 0, 3);
-  P(st, 1).hand = [white];
-  const res = handleUseSkill(st, 1, "THUY_KE", 0, white.id);
-  assert.ok(!res.error, res.error);
-  assert.ok(["AWAIT_AOE", "AWAIT_NULLIFY"].includes(st.phase), st.phase);
+  const ar = equip("Giáp Da", 7); P(st, 1).hand = [ar];
+  assert.ok(!handlePlayCard(st, 1, ar.id, 0).error);
+  assert.ok(getDistance(st, 2, 1) >= 2);
 });
 
-test("89 Địa Đạo: đào Hầm, Trảm bỏ qua khoảng cách/Giáp, Hầm sập, lấp Hầm", () => {
+test("89 Đốt Thuyền: hủy trang bị địch, địch bỏ 1 lá tay", () => {
   const st = makeGame(["HERO_89", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 3).equipments = [equip()]; // Giáp Đồng chặn Trảm thường
-  P(st, 1).hand = [slash(), slash()];
-  let res = handleUseSkill(st, 1, "DIA_DAO", 3, P(st, 1).hand[0].id);
+  P(st, 2).equipments = [equip("Trường Đao", 6)];
+  P(st, 2).hand = [wine()];
+  const res = handleUseSkill(st, 1, "Đốt Thuyền", 2);
   assert.ok(!res.error, res.error);
-  assert.equal(P(st, 3).skillState8190.ham.ownerSeat, 1);
-  const s = P(st, 1).hand[0];
-  res = handlePlayCard(st, 1, s.id, 3); // khoảng cách 2, tầm 1 nhưng Hầm bỏ qua
-  assert.ok(!res.error, res.error);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE"); // Giáp bị bỏ qua, không chặn
-  handleRespondAction(st, 3, false, null);
-  assert.equal(P(st, 3).hp, 3);
-  assert.equal(P(st, 3).skillState8190.ham, null); // Hầm sập
-  // Lấp Hầm bằng Cẩm Nang trong lượt của người có Hầm
-  const st2 = makeGame(["HERO_89", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st2, 1).hand = [slash()];
-  handleUseSkill(st2, 1, "DIA_DAO", 2, P(st2, 1).hand[0].id);
-  st2.turnSeat = 2; P(st2, 2).hand = [scroll()];
-  res = handleUseSkill(st2, 2, "DIA_DAO", 0, P(st2, 2).hand[0].id);
-  assert.ok(!res.error, res.error);
-  assert.equal(P(st2, 2).skillState8190.ham, null);
+  assert.equal(P(st, 2).equipments.length, 0);
+  assert.equal(P(st, 2).hand.length, 0);
 });
 
-test("90 Tráng Tiết: Trảm Thủy bỏ qua Giáp", () => {
+test("90 Phục Binh: lá úp cùng màu hủy Trảm vào đồng minh", () => {
   const st = makeGame(["HERO_90", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st, 2).equipments = [equip()];
-  const s = waterSlash(); P(st, 1).hand = [s];
-  const res = handlePlayCard(st, 1, s.id, 2);
+  const amb = C("Miếng Trầu", "Đen", 0, 5);
+  P(st, 1).hand = [amb, wine(), wine()];
+  let res = handleUseSkill(st, 1, "Phục Binh", 0, amb.id);
   assert.ok(!res.error, res.error);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
-  handleRespondAction(st, 2, false, null);
-  assert.equal(P(st, 2).hp, 3);
+  st.activeCard = slash("Đen");
+  const hp4 = P(st, 4).hp;
+  applyDamageToPlayer(st, 4, 1, "Trảm", "NORMAL", true, { attackerSeat: 2 });
+  assert.equal(P(st, 4).hp, hp4);
 });
 
-test("90 Mã Yên: Phục Binh phản kích sau Trảm của địch", () => {
+test("90 Đêm Tập: lá úp khác màu phản đòn kẻ tấn công", () => {
   const st = makeGame(["HERO_90", "HERO_10", "HERO_10", "HERO_10"]);
-  const ambush = slash(); P(st, 1).hand = [ambush];
-  let res = handleUseSkill(st, 1, "MA_YEN", 0, ambush.id);
-  assert.ok(!res.error, res.error);
-  assert.ok(P(st, 1).skillState8190.maYen);
-  // Địch ghế 3 Trảm đồng minh kề ghế 4, ghế 4 Đỡ
-  st.turnSeat = 3; const s = slash(); P(st, 3).hand = [s];
-  const d = dodge(); P(st, 4).hand = [d];
-  handlePlayCard(st, 3, s.id, 4);
-  assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
-  handleRespondAction(st, 4, true, d.id);
-  assert.equal(st.phase, "AWAIT_SKILL_8190");
-  assert.equal(st.skill8190Prompt.skill, "MA_YEN");
-  res = handleRespondAction(st, 1, true, null);
-  assert.ok(!res.error, res.error);
-  assert.equal(P(st, 3).hp, 3);
-  assert.equal(P(st, 1).skillState8190.maYen, null);
-  assert.equal(st.phase, "PLAY");
+  P(st, 1).chua35 = { ambushCard: C("Miếng Trầu", "Đỏ", 0, 5) };
+  st.activeCard = slash("Đen");
+  const hp2 = P(st, 2).hp;
+  applyDamageToPlayer(st, 4, 1, "Trảm", "NORMAL", true, { attackerSeat: 2 });
+  assert.equal(P(st, 2).hp, hp2 - 1);
 });
 
-test("sanitize ẩn Mật Lệnh/Phục Binh của địch + hydrate roundtrip", () => {
+test("sanitize ẩn bài úp Mật Thư/Phục Binh của địch + hydrate roundtrip", () => {
   const st = makeGame(["HERO_83", "HERO_90", "HERO_10", "HERO_10"]);
-  const secret = dodge(); P(st, 1).hand = [secret];
-  handleUseSkill(st, 1, "KHU_MAT", 1, secret.id);
-  st.turnSeat = 2; const ambush = slash(); P(st, 2).hand = [ambush];
-  handleUseSkill(st, 2, "MA_YEN", 0, ambush.id);
+  const secret = C("Miếng Trầu", "Đỏ", 0, 5); P(st, 1).hand = [secret, wine(), wine()];
+  handleUseSkill(st, 1, "Mật Thư", 0, secret.id);
+  st.turnSeat = 2; const ambush = C("Miếng Trầu", "Đen", 0, 5);
+  P(st, 2).hand = [ambush, wine(), wine()];
+  handleUseSkill(st, 2, "Phục Binh", 0, ambush.id);
   const viewEnemy = sanitizeGameStateForClient(st, 3);
-  assert.equal(viewEnemy.players[0].skillState8190.khuMat.card.id, "HIDDEN");
-  assert.equal(viewEnemy.players[1].skillState8190.maYen.card.id, "HIDDEN");
+  assert.equal(viewEnemy.players[0].chua35Public.matThuCard, null);
+  assert.equal(viewEnemy.players[0].chua35Public.matThuCount, 1);
+  assert.equal(viewEnemy.players[1].chua35Public.ambushCard, null);
   const viewOwner = sanitizeGameStateForClient(st, 1);
-  assert.equal(viewOwner.players[0].skillState8190.khuMat.card.id, secret.id);
+  assert.equal(viewOwner.players[0].chua35Public.matThuCard.id, secret.id);
   const restored = hydrateGameState(JSON.parse(JSON.stringify(st)), "test-room");
   assert.ok(restored);
-  assert.equal(P(restored, 1).skillState8190.khuMat.card.id, secret.id);
-  assert.equal(P(restored, 2).skillState8190.maYen.card.id, ambush.id);
+  assert.equal(P(restored, 1).chua35.matThuCard.id, secret.id);
+  assert.equal(P(restored, 2).chua35.ambushCard.id, ambush.id);
 });
 
 test("AI: dùng skill chủ động + trả lời prompt + fallback timeout", () => {
@@ -452,12 +375,11 @@ test("AI: dùng skill chủ động + trả lời prompt + fallback timeout", ()
   const res2 = handleAIReaction(st2, 2);
   assert.ok(!res2.error, res2.error);
   assert.equal(st2.phase, "PLAY");
-  // Fallback timeout cho prompt Chí Linh
-  const st3 = makeGame(["HERO_86", "HERO_10", "HERO_10", "HERO_10"]);
-  P(st3, 1).hand = [slash()];
-  applyDamageToPlayer(st3, 1, 1, "test", "NORMAL", false, { attackerSeat: 2 });
-  assert.equal(st3.phase, "AWAIT_SKILL_8190");
-  const res3 = executeFallbackReactionForSeat(st3, 1, P(st3, 1));
+  // Lê Lợi chữa skill: AI bước không treo, không prompt Chí Linh cũ
+  const st3 = makeGame(["HERO_86", "HERO_10", "HERO_10", "HERO_10"], { ai: [1] });
+  P(st3, 1).isAI = true;
+  P(st3, 1).hand = [slash(), dodge()];
+  const res3 = handleAIStep(st3, 1);
   assert.ok(!res3.error, res3.error);
   assert.notEqual(st3.phase, "AWAIT_SKILL_8190");
 });

@@ -46,7 +46,11 @@ const totalCards = (s) => s._deck.length + s._discard.length + s.players.reduce(
     }
   }
   const names = Object.values(SKILLS).map((x) => x.name);
-  assert.equal(new Set(names).size, names.length, "không trùng tên skill");
+  // Đợt 3-6: 12 tên trùng có chủ đích với skill tướng cũ (client đã chốt tên),
+  // dispatch theo ID sở hữu nên không cướp skill nhau.
+  const dupAllow = ["An Dân","Can Gián","Nhiếp Chính","Cải Cách","Tiền Giấy","Bình Ngô","Liều Thân","Áo Bào","Tiên Phong","Vây Thành","Dũng Tướng","Mật Vũ"];
+  const dup = names.filter((n, i) => names.indexOf(n) !== i);
+  assert.ok(dup.every((n) => dupAllow.includes(n)), "trùng tên ngoài allowlist: " + dup.join(","));
   ok("10 tướng skill mới, tên hai chữ, không trùng");
 }
 // Bình Thuế 1v1: thu từ địch giàu sang mình, không thuế ngược, cấm Trảm lượt đó
