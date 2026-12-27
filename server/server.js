@@ -309,7 +309,7 @@ async function settleGuildMatch(room,seat) {
   const account={$id:slot.accountId,name:slot.userName};
   // Mọi trận xong đều ghi nhiệm vụ Quân Đoàn chơi/thắng phía server;
   // bossPoints chỉ cộng khi đủ điều kiện như cũ.
-  const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
+  const eligible = !player.abandoned && !slot.abandoned && ((result.isWinner && result.lootEligible) || result.bossPoints > 0);
   // pvpRank chỉ trận PvP thật: mode PvP + ghế đối địch là người thật khác đội.
   const PVP_RANK_MODES = new Set(["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"]);
   const opponents = state.players.filter(p => p.seat !== seat
@@ -317,7 +317,7 @@ async function settleGuildMatch(room,seat) {
   const opponentSeats = opponents.filter(p => !p.isAI && !String(p.heroId || "").startsWith("BOSS_")
     && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
   // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
-  const pvpRankEligible = PVP_RANK_MODES.has(room.draft.modeId)
+  const pvpRankEligible = !player.abandoned && !slot.abandoned && PVP_RANK_MODES.has(room.draft.modeId)
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible});
@@ -335,8 +335,8 @@ async function settleGuildMatch(room,seat) {
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
-  if (result.lootEligible && !player.abandoned && !slot.abandoned && room.draft.modeId!=="boss_coop") {
-    await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
+  if (result.lootEligible && !player.abandoned && !slot.abandoned) {
+    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
