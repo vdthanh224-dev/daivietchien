@@ -3798,5 +3798,5 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
 
 // Job purge xóa tài khoản: quét lúc khởi động + mỗi giờ.
-setTimeout(() => sweepDeletions(db).catch(() => {}), 30000).unref?.();
-setInterval(() => sweepDeletions(db).catch(() => {}), 3600000).unref?.();
+setTimeout(() => sweepDeletions(guildDb).catch(() => {}), 30000).unref?.();
+setInterval(() => sweepDeletions(guildDb).catch(() => {}), 3600000).unref?.();
