@@ -1306,22 +1306,22 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (!QUICK_VOICES.has(voiceId)) {
       return sendChatError(socket, channel, "Giọng thoại không hợp lệ");
     }
-    if (socket.lastQuickPhraseAt !== undefined && now - socket.lastQuickPhraseAt < QUICK_PHRASE_COOLDOWN_MS) {
+    const qpKey = String(socket.socialUserId || socket.accountId || "") + ":" + String(currentRoomId || "");
+    globalThis.__quickPhraseState = globalThis.__quickPhraseState || new Map();
+    const qp = globalThis.__quickPhraseState.get(qpKey) || { times: [], history: [] };
+    if (qp.lastAt !== undefined && now - qp.lastAt < QUICK_PHRASE_COOLDOWN_MS) {
       return sendChatError(socket, channel, "Vui lòng chờ trước khi thoại tiếp");
     }
-    if (socket.lastQuickPhraseId === phraseId && socket.lastQuickPhraseIdAt !== undefined
-        && now - socket.lastQuickPhraseIdAt < QUICK_PHRASE_REPEAT_MS) {
+    if (qp.history.slice(-3).some(h => h.id === phraseId && now - h.at < QUICK_PHRASE_REPEAT_MS)) {
       return sendChatError(socket, channel, "Đừng lặp lại cùng một câu quá nhanh");
     }
-    const burst = (socket.quickPhraseTimes || []).filter((t) => now - t < QUICK_PHRASE_BURST_WINDOW_MS);
+    const burst = (qp.times || []).filter((t) => now - t < QUICK_PHRASE_BURST_WINDOW_MS);
     if (burst.length >= QUICK_PHRASE_BURST_LIMIT) {
       return sendChatError(socket, channel, "Thoại quá nhiều, hãy chờ một chút");
     }
     burst.push(now);
-    socket.quickPhraseTimes = burst;
-    socket.lastQuickPhraseAt = now;
-    socket.lastQuickPhraseId = phraseId;
-    socket.lastQuickPhraseIdAt = now;
+    qp.times = burst; qp.lastAt = now; qp.history = [...qp.history, { id: phraseId, at: now }].slice(-10);
+    globalThis.__quickPhraseState.set(qpKey, qp);
     text = QUICK_PHRASES[phraseId];
     quickPhrase = { kind: "quick_phrase", phraseId, voiceId };
   } else {
