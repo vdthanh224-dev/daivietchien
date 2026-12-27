@@ -14,7 +14,7 @@ export async function deletionGate(db, account, action) {
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
   let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (m?.deletion?.locked) return { blocked:true, error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
-  if (m?.sessionEpochAt && (!account.authIssuedAt || ((account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < m.sessionEpochAt && (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) !== m.sessionAllowedIat)))
+  if (m?.sessionEpochAt && (!account.authIssuedAt || ((account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < m.sessionEpochAt && (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < (m.sessionAllowedIat||Infinity))))
     return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
