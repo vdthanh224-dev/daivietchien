@@ -1810,7 +1810,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
       seat: player.seat, userId: player.userId, userName: player.userName,
       heroId: player.heroId, heroLevel: player.heroLevel, skinId: player.skinId, ...masteryDisplay(player),
       generalName: player.generalName, maxHp: player.maxHp, startingHp: player.startingHp, hp: player.hp,
-      isAlly: dynasty ? slots.find(s => s.seat === player.seat)?.isDragon : player.isAlly, isAI: player.isAI,
+      isAlly: dynasty ? null : player.isAlly, isAI: player.isAI,
       role: Number(player.seat) === Number(seat) || player.role === "KING" ? player.role || "" : undefined,
     }));
   }
