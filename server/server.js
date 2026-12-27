@@ -178,7 +178,7 @@ const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhook
 async function accountGate(account, action = "ws") {
   if (!account?.$id || !guildDb) return null;
   const del = await deletionGate(guildDb, account, action).catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}));
-  if (del) return del; if((action==="matchmaking"||action==="join_draft")&&!ADMIN_FULL_HERO_EMAILS.has(String(account?.email||"").toLowerCase())){try{const _m=await guildDb.get("guild_members",account.$id); if(Number(_m?.pvpLockUntil)>Date.now()) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",until:Number(_m.pvpLockUntil)};}catch{return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"};}}
+  if (del) return del; if((action==="matchmaking"||action==="join_draft")&&!ADMIN_FULL_HERO_EMAILS.has(String(account?.email||"").toLowerCase())){try{const _m=await guildDb.get("guild_members",account.$id); if(Number(_m?.pvpLockUntil)>Date.now()) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",reason:"abandon",until:Number(_m.pvpLockUntil),remainingMs:Math.max(0,Number(_m.pvpLockUntil)-Date.now()),serverNow:Date.now(),abandonCount:Number(_m.abandonDay?.count)||1,rankDelta:-10};}catch{return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"};}}
   if (legalGateEnabled) {
     const gate = await legalGateCheck(guildDb, account).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý.",code:"legal_gate_unavailable"}));
     if (gate?.blocked) return gate;
