@@ -11,7 +11,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
   return db.transaction(async tx => {
     let mk = await tx.get("guilds", "market_v1");
     mk = mk || null;
-    if (mk) { mk.active7d = (mk.active7d || []).filter(a => now - a.at < 7 * 86400000 && a.uid !== user.$id);
+    if (mk) { mk.active7d = (Array.isArray(mk.active7d) ? mk.active7d : []).filter(a => a && Number.isFinite(a.at) && now - a.at < 7 * 86400000 && a.uid !== user.$id);
       mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
     const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
@@ -32,7 +32,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
       const caps = {};
       for (const k of Object.keys(ITEMS)) caps[k] = { buyCapLeft: null, sellCapLeft: null, unlimited: true };
       let quote = null;
-      if (input.action === "market_quote" && ITEMS[input.item]) {
+      if (input.action === "market_quote" && Object.hasOwn(ITEMS, input.item)) {
         const q0 = Math.min(1000000000, Math.max(1, Math.floor(Number(input.quantity) || 100)));
         const poolQ = mk[input.item];
         quote = { item: input.item, quantity: q0, available: q0 < poolQ.S,
@@ -42,7 +42,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
       return { ...view(), caps, quote }; // view/quote không ghi
     }
     if (input.action !== "market_trade") throw new Error("Thao tác không hợp lệ.");
-    const item = ITEMS[input.item]; if (!item) throw new Error("Mặt hàng không hợp lệ.");
+    const item = Object.hasOwn(ITEMS, input.item) ? ITEMS[input.item] : null; if (!item) throw new Error("Mặt hàng không hợp lệ.");
     const side = input.side === "sell" ? "sell" : "buy";
     const q = Math.floor(Number(input.quantity) || 0);
     if (!Number.isSafeInteger(q) || q < 1) throw new Error("Số lượng không hợp lệ.");
@@ -59,10 +59,10 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (side === "sell" && input.minSilver !== undefined && silver < Number(input.minSilver)) throw new Error("Giá đã trượt quá mức chấp nhận.");
     const baseAmt = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
     if (side === "buy") {
-      if ((m.silver || 0) < silver) throw new Error("Chưa đủ Bạc trên sổ server.");
+      m.silver = Number.isFinite(m.silver) ? m.silver : 0; if (m.silver < silver) throw new Error("Chưa đủ Bạc trên sổ server.");
       m.silver -= silver; {const fk=input.item==="rice"?"foodKg":"timber"; cp[fk]=(cp[fk]||0)+q+(m[input.item]||0)+(m[fk]||0); m[input.item]=0; m[fk]=0;} pool.S -= q; pool.R += baseAmt;
     } else {
-      {const fk=input.item==="rice"?"foodKg":"timber"; const tot=(cp[fk]||0)+(m[fk]||0)+(m[input.item]||0); if(tot<q) throw new Error("Chưa đủ hàng trên sổ server."); cp[fk]=tot-q; m[fk]=0; m[input.item]=0;} m.silver = (m.silver || 0) + silver; pool.S += q; pool.R -= baseAmt;
+      {const fk=input.item==="rice"?"foodKg":"timber"; const tot=(cp[fk]||0)+(m[fk]||0)+(m[input.item]||0); if(tot<q) throw new Error("Chưa đủ hàng trên sổ server."); cp[fk]=tot-q; m[fk]=0; m[input.item]=0;} m.silver = (Number.isFinite(m.silver) ? m.silver : 0) + silver; pool.S += q; pool.R -= baseAmt;
     }
     m.receipts[dayKey] = used + q;
     mk.volume = mk.volume || {}; mk.volume[input.item] = (mk.volume[input.item] || 0) + q;
