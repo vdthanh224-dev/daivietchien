@@ -91,6 +91,8 @@ async function purgeExpired(tx, uid, now) {
     }
   }
   // Lưu tối thiểu pháp lý tách kho 6 tháng + tombstone chống khôi phục backup
+  for (const docId of ["market_v1"]) { const doc = await tx.get("guilds", docId).catch(() => null);
+    if (doc && Array.isArray(doc.active7d)) { doc.active7d = doc.active7d.filter(a => a && a.uid !== uid); await tx.put("guilds", docId, doc); } }
   const retention = await tx.get("guilds", RETENTION_ID).catch(() => null) || {};
   retention[uid] = { deletedAt: now, retainUntil: now + 180 * DAY,
     legal: m.legal ? { fullName: m.legal.fullName||"", birthDate: m.legal.birthDate||"", phone: m.legal.phone||"" } : null };
