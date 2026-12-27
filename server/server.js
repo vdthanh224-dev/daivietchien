@@ -311,10 +311,13 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   // pvpRank chỉ trận PvP thật: mode PvP + ghế đối địch là người thật khác đội.
   const PVP_RANK_MODES = new Set(["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"]);
-  const opponentSeats = state.players.filter(p => p.seat !== seat && !p.isAI
-    && p.teamId && player.teamId && p.teamId !== player.teamId
-    && room.draft.slots.some(x => x.seat === p.seat && x.accountId)).map(p => p.seat);
-  const pvpRankEligible = PVP_RANK_MODES.has(room.draft.modeId) && opponentSeats.length > 0;
+  const opponents = state.players.filter(p => p.seat !== seat
+    && p.teamId && player.teamId && p.teamId !== player.teamId);
+  const opponentSeats = opponents.filter(p => !p.isAI && !String(p.heroId || "").startsWith("BOSS_")
+    && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
+  // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
+  const pvpRankEligible = PVP_RANK_MODES.has(room.draft.modeId)
+    && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};

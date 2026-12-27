@@ -18,4 +18,5 @@ await guildAction(db,user,{action:"match"},{matchId:"m-loss",finishedAt:3,won:fa
 ok(rows.get("guild_members:u1").pvpRank===115,"PvP thua -10");
 const src=fs.readFileSync(new URL("./server.js",import.meta.url),"utf8");
 ok(src.includes("PVP_RANK_MODES")&&src.includes("!p.isAI")&&src.includes("x.accountId"),"server xét modeId+ghế người đối địch");
+ok(src.includes("x.accountId !== slot.accountId")&&src.includes("opponentSeats.length === opponents.length"),"cùng tài khoản hai ghế/ghế máy đối địch không farm rank");
 console.log(pass+" PASS");
