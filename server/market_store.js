@@ -1,7 +1,7 @@
 import { playerId, campaignPlayer } from "./campaign_store.js";
-// Chợ cung cầu kho thanh khoản Hộ Bộ: chênh 6% mỗi chiều, trần ngày, scale DAU7.
-const ITEMS = { rice: { base: 0.4, buyCap: 5000, sellCap: 7000, stock: d => 50000 + 10000 * d },
-  wood: { base: 1.2, buyCap: 2500, sellCap: 3500, stock: d => 25000 + 5000 * d } };
+// Chợ cung cầu kho thanh khoản Hộ Bộ: chênh 6% mỗi chiều, không giới hạn mua bán, scale DAU7.
+const ITEMS = { rice: { base: 0.4, stock: d => 50000 + 10000 * d },
+  wood: { base: 1.2, stock: d => 25000 + 5000 * d } };
 function vnDay(now) { return new Date(now + 7 * 3600000).toISOString().slice(0, 10); }
 export function marketQuote(pool, side, q) {
   const base = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
@@ -26,12 +26,10 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (input.action === "market_view" || input.action === "market_quote") {
       const m0 = await tx.get("guild_members", user.$id) || {}; const r0 = m0.receipts || {};
       const caps = {};
-      for (const k of Object.keys(ITEMS)) caps[k] = {
-        buyCapLeft: Math.max(0, ITEMS[k].buyCap - (Number(r0[`marketday:${vnDay(now)}:${k}:buy`]) || 0)),
-        sellCapLeft: Math.max(0, ITEMS[k].sellCap - (Number(r0[`marketday:${vnDay(now)}:${k}:sell`]) || 0)) };
+      for (const k of Object.keys(ITEMS)) caps[k] = { buyCapLeft: null, sellCapLeft: null, unlimited: true };
       let quote = null;
       if (input.action === "market_quote" && ITEMS[input.item]) {
-        const q0 = Math.min(5000, Math.max(1, Math.floor(Number(input.quantity) || 100)));
+        const q0 = Math.max(1, Math.floor(Number(input.quantity) || 100));
         quote = { item: input.item, quantity: q0,
           buySilver: marketQuote(mk[input.item], "buy", q0),
           sellSilver: marketQuote(mk[input.item], "sell", q0), expiresAt: now + 30000 };
@@ -43,15 +41,13 @@ export async function marketAction(db, user, input, now = Date.now()) {
     const item = ITEMS[input.item]; if (!item) throw new Error("Mặt hàng không hợp lệ.");
     const side = input.side === "sell" ? "sell" : "buy";
     const q = Math.floor(Number(input.quantity) || 0);
-    if (q < 1 || q > 5000) throw new Error("Số lượng 1–5000.");
+    if (!Number.isSafeInteger(q) || q < 1) throw new Error("Số lượng không hợp lệ.");
     const m = await tx.get("guild_members", user.$id) || {}; const pid=await playerId(user.$id); const cp=campaignPlayer(await tx.get("guilds",pid));
     m.receipts = m.receipts || {};
     const key = input.requestId ? "market:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) return { ...view(), duplicate: true };
     const dayKey = `marketday:${vnDay(now)}:${input.item}:${side}`;
     const used = Number(m.receipts[dayKey]) || 0;
-    const cap = side === "buy" ? item.buyCap : item.sellCap;
-    if (used + q > cap) throw new Error("Vượt trần giao dịch hôm nay.");
     const pool = mk[input.item];
     if (side === "buy" && q >= pool.S) throw new Error("Kho chợ không đủ hàng.");
     const silver = marketQuote(pool, side, q);

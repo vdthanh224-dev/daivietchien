@@ -31,13 +31,13 @@ export const GUILD_ECONOMY = {
   upgradeCosts: [4200, 13500, 40000, 80000, 143000, 232000, 360000, 537000, 795000], // Lv1->2 ... Lv9->10
   maxLevel: 10, newGuildFund: 500,
   shop: [
-    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 80, limit: 5, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
-    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 200, limit: 3, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
-    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 300, limit: 2, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
-    { id: "command_token", label: "1 Lệnh Bài", price: 400, limit: 1, unlockLevel: 2, grant: { tokens: 1 } },
-    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 600, limit: 1, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
-    { id: "hero_ticket", label: "1 Vé Tướng", price: 800, limit: 1, unlockLevel: 2, grant: { tickets: 1 } },
-    { id: "skin_ticket", label: "1 Vé Skin", price: 1200, limit: 1, unlockLevel: 3, grant: { skinTickets: 1 } },
+    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 80, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
+    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 200, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
+    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 300, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
+    { id: "command_token", label: "1 Lệnh Bài", price: 400, unlockLevel: 2, grant: { tokens: 1 } },
+    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 600, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
+    { id: "hero_ticket", label: "1 Vé Tướng", price: 800, unlockLevel: 2, grant: { tickets: 1 } },
+    { id: "skin_ticket", label: "1 Vé Skin", price: 1200, unlockLevel: 3, grant: { skinTickets: 1 } },
   ],
 };
 export const GUILD_TASKS = [
@@ -287,29 +287,28 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (alreadyApplied && action !== "match") {
       extra = { duplicate: true };
     } else if (action === "tran_bao_buy") {
-      const PACKS={hero_pack_1:{silver:7000,tickets:1},hero_pack_10:{silver:63000,gold:50,tickets:10},skin_pack_1:{silver:10000,skinTickets:1},skin_pack_10:{silver:90000,gold:80,skinTickets:10,capSkin:5}};
+      const PACKS={hero_pack_1:{silver:7000,tickets:1},hero_pack_10:{silver:63000,gold:50,tickets:10},skin_pack_1:{silver:10000,skinTickets:1},skin_pack_10:{silver:90000,gold:80,skinTickets:10}};
       const pack=Object.hasOwn(PACKS,input.packId)?PACKS[input.packId]:null; if(!pack) fail("Gói không hợp lệ.");
       const week=guildWeek(now); if(m.tranBaoWeek?.week!==week)m.tranBaoWeek={week,tickets:0,skinTickets:0};
       const useGold=input.payWith==="gold"; if(useGold&&!pack.gold)fail("Gói này không bán bằng Kim Cương.");
       if(useGold){if(availableGold(m)<pack.gold)fail("Không đủ Kim Cương."); m.gold=int(m.gold)-pack.gold;}
       else{if(availableSilver(m)<pack.silver)fail("Không đủ Bạc."); m.silver=int(m.silver)-pack.silver;}
       if(pack.tickets){m.tickets=int(m.tickets)+pack.tickets;m.tranBaoWeek.tickets+=pack.tickets;}
-      if(pack.skinTickets){m.skinTickets=int(m.skinTickets)+pack.skinTickets;m.tranBaoWeek.skinTickets+=(pack.capSkin||pack.skinTickets);}
+      if(pack.skinTickets){m.skinTickets=int(m.skinTickets)+pack.skinTickets;m.tranBaoWeek.skinTickets+=pack.skinTickets;}
       extra={tranBao:{packId:input.packId,silver:useGold?0:-pack.silver,gold:useGold?-pack.gold:0,tickets:pack.tickets||0,skinTickets:pack.skinTickets||0,week:m.tranBaoWeek}}; markReceipt();
     } else if (action === "craft_view" || action === "craft_recipe") {
-      const RECIPES={shard_box:{cost:{dong_do:25,sat_lam_son:15},silver:2000,limit:3},dynasty_summon:{cost:{go_lim:8,tram_huong:8},silver:1500},skin_ticket:{cost:{ngoc_ty:3,tram_huong:12},limit:2},card_back_dong_son:{cost:{dong_do:20,go_lim:10},unique:true},avatar_frame_bach_dang:{cost:{ngoc_ty:2,go_lim:15},silver:3000,unique:true},title_doc_chien:{cost:{sat_lam_son:15,tram_huong:15},unique:true}};
+      const RECIPES={shard_box:{cost:{dong_do:25,sat_lam_son:15},silver:2000},dynasty_summon:{cost:{go_lim:8,tram_huong:8},silver:1500},skin_ticket:{cost:{ngoc_ty:3,tram_huong:12}},card_back_dong_son:{cost:{dong_do:20,go_lim:10},unique:true},avatar_frame_bach_dang:{cost:{ngoc_ty:2,go_lim:15},silver:3000,unique:true},title_doc_chien:{cost:{sat_lam_son:15,tram_huong:15},unique:true}};
       const week=guildWeek(now); if(m.craftWeek?.week!==week) m.craftWeek={week,counts:{}};
       if(action==="craft_recipe"){
         const id=clean(input.recipeId,40), r=RECIPES[id]; if(!r) fail("Công thức không tồn tại.");
         if(r.unique && ((m.craftUniqueMarks||[]).includes(id) || (m.cosmetics||[]).includes(id))) fail("Đã mở khóa.");
-        if(r.limit && nonNeg(m.craftWeek.counts[id])>=r.limit) fail("Đã hết lượt tuần này.");
         if(availableSilver(m)<(r.silver||0)) fail("Chưa đủ Bạc.");
         for(const [mat,n] of Object.entries(r.cost)) if(nonNeg(m.materials[mat])<n) fail("Thiếu vật liệu "+mat+".");
         if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng.");}
         if(id==="dynasty_summon" && !["Trưng Vương / Văn Lang","Ngô – Đinh – Tiền Lê","Lý","Trần"].includes(input.era)) fail("Hãy chọn triều đại.");
         for(const [mat,n] of Object.entries(r.cost)) m.materials[mat]=nonNeg(m.materials[mat])-n;
         m.silver=int(m.silver)-(r.silver||0);
-        if(r.limit) m.craftWeek.counts[id]=nonNeg(m.craftWeek.counts[id])+1;
+        m.craftWeek.counts[id]=nonNeg(m.craftWeek.counts[id])+1;
         if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng."); m.shards[h]=nonNeg(m.shards[h])+10; extra={granted:{shards:{[h]:10}}};}
         else if(id==="skin_ticket"){m.skinTickets=nonNeg(m.skinTickets)+1; extra={granted:{skinTickets:1}};}
         else if(id==="dynasty_summon"){const eras={"Trưng Vương / Văn Lang":[1,21],"Ngô – Đinh – Tiền Lê":[22,37],"Lý":[38,47],"Trần":[48,75]}; const p=eras[input.era]; if(!p) fail("Hãy chọn triều đại."); const h=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); m.shards[h]=nonNeg(m.shards[h])+15; extra={granted:{heroId:h,shards:{[h]:15}}};}
@@ -528,8 +527,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (g.boss?.state !== "alive") fail("Chỉ mua lượt khi đang có boss.");
       const d = m.daily;
       if (d.bossFreeUsed < GUILD_ECONOMY.bossFreeTurns) fail("Còn lượt miễn phí, đánh hết rồi hãy mua thêm.");
-      if (d.bossBought >= GUILD_ECONOMY.bossBuyPrices.length) fail("Hôm nay đã mua đủ 3 lượt thêm.");
-      const price = GUILD_ECONOMY.bossBuyPrices[d.bossBought];
+      const price = GUILD_ECONOMY.bossBuyPrices[Math.min(d.bossBought, GUILD_ECONOMY.bossBuyPrices.length - 1)];
       if (price.silver) {
         if (availableSilver(m) < price.silver) fail("Không đủ Bạc mua lượt.");
         m.silver = int(m.silver) - price.silver;
@@ -672,7 +670,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       claimedToday: Object.keys(d.tasksClaimed).length, maxClaim: GUILD_ECONOMY.taskMaxClaimPerDay,
       weekly: { done: nonNeg(w.tasksDoneCount), target: GUILD_ECONOMY.weeklyTaskTarget,
         claimed: !!w.weeklyTaskClaimed, reward: GUILD_ECONOMY.weeklyTaskReward } },
-    shop: GUILD_ECONOMY.shop.map(s => ({ id: s.id, label: s.label, price: s.price, limit: s.limit,
+    shop: GUILD_ECONOMY.shop.map(s => ({ id: s.id, label: s.label, price: s.price, limit: null, unlimited: true,
       unlockLevel: s.unlockLevel, choices: s.choices || null,
       heroChoiceRange: s.choices === "hero" ? { min: 1, max: 100 } : null,
       usedThisWeek: nonNeg(w.shop[s.id]) })),
@@ -689,7 +687,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
     bossTurns: { free: GUILD_ECONOMY.bossFreeTurns, freeUsed: d.bossFreeUsed, bought: d.bossBought,
       remaining: Math.max(0, GUILD_ECONOMY.bossFreeTurns - d.bossFreeUsed) + Math.max(0, d.bossBought - d.bossBoughtUsed),
       buyPrices: GUILD_ECONOMY.bossBuyPrices,
-      canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns && d.bossBought < 3 },
+      canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns },
     log: guild?.log || [], asked: m.asked, received: m.received,
     bossPoints: nonNeg(m.bossPoints), wallet: walletView(m) };
 }

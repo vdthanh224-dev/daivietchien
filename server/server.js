@@ -24,6 +24,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
+import { availableHeroIds, heroAvailabilityView, heroSkillTabsView, isHeroAvailableInMode } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -172,6 +173,16 @@ const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : unde
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
 const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
+async function accountGate(account, action = "ws") {
+  if (!account?.$id || !guildDb) return null;
+  const del = await deletionGate(guildDb, account, action).catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}));
+  if (del) return del;
+  if (legalGateEnabled) {
+    const gate = await legalGateCheck(guildDb, account).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý.",code:"legal_gate_unavailable"}));
+    if (gate?.blocked) return gate;
+  }
+  return null;
+}
 const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
   const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
   if (!res.ok) throw new Error("otp webhook failed");
@@ -1835,7 +1846,7 @@ function randomTeamSeats(count = 4) {
   return new Set(seats.slice(0, Math.floor(count / 2)));
 }
 
-function draftSeatCount(modeId) { return modeId === "guild_boss_solo" ? 2 : modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4); }
+function draftSeatCount(modeId) { return ["guild_boss_solo","1v1","campaign_1v1"].includes(modeId) ? 2 : modeId === "dynasty_5" ? 5 : (["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId) ? 8 : 4); }
 function arrangeDraftSlots(slots, modeId) {
   if (!String(modeId).startsWith("dynasty_")) return slots;
   // Assign seats once per room, independently of join order. The king occupies seat 1.
@@ -1968,10 +1979,9 @@ function slotIsActuallyAI(room, slot) {
 
 
 function generate2v2RoundPools(draft, _round) {
-  if (isDynastyDraft(draft)) return;
   const activeSeats = draft.activeSeats || [draft.slots.find((slot) => !slot.isLocked)?.seat || draft.slots[0]?.seat || 1];
   const locked = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => Number(slot.heroId)));
-  const allIds = Array.from({ length: 50 }, (_, i) => i + 1); // luôn toàn bộ, bỏ requestedIds client
+  const allIds = availableHeroIds(draft.modeId || "2v2"); // một nguồn cờ ẩn, bỏ requestedIds client
   for (let i = allIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [allIds[i], allIds[j]] = [allIds[j], allIds[i]];
@@ -1979,21 +1989,19 @@ function generate2v2RoundPools(draft, _round) {
   for (const slot of draft.slots) {
     if (!slot || !activeSeats.includes(slot.seat) || slot.isLocked) continue;
     if (slot.isAdmin) {
-      slot.candidateHeroIds = Array.from(new Set(slot.availableHeroIds || []))
-        .map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= 100 && !locked.has(id));
+      slot.candidateHeroIds = allIds.filter((id) => !locked.has(id));
       continue;
     }
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
     // Bể server sinh từ toàn bộ tướng, không lọc theo availableHeroIds client khai
     // (khai 1 tướng mạnh không thu hẹp bể được nữa).
-    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => id>=1 && id<=100 && !locked.has(id));
+    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => isHeroAvailableInMode(id, draft.modeId) && !locked.has(id));
     slot.candidateHeroIds = Array.from(new Set([...owned, ...allIds.filter((id) => !locked.has(id))])).slice(0, 8);
   }
 }
 
-function getCandidateIdsForSlot(slot) {
-  const cap = 100;
-  return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= cap) : [];
+function getCandidateIdsForSlot(slot, modeId = "2v2") {
+  return Array.isArray(slot?.candidateHeroIds) ? slot.candidateHeroIds.map(Number).filter((id) => isHeroAvailableInMode(id, modeId)) : [];
 }
 
 function draftMessage(roomId, draft, room = null) {
@@ -2024,6 +2032,7 @@ function draftMessage(roomId, draft, room = null) {
     timer: draft.timer,
     slots,
     selectedHeroIds: slots.filter((slot) => slot.isLocked && slot.heroId > 0).map((slot) => slot.heroId),
+    heroAvailability: heroAvailabilityView().filter((h) => h.statusText),
   };
 }
 
@@ -2118,7 +2127,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const heroId = Number(matched.heroId || matched.hero_id || 0);
     const slotLevels = sanitizeHeroLevelsMap(matched.heroLevels);
     const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
-    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins, true);
+    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins, false);
     const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
     const baseMaxHp = HERO_MAX_HP[heroId] || 4;
     const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
@@ -2149,7 +2158,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       maxHp: baseMaxHp,
       startingHp: startHp,
       hp: startHp,
-      isLocked: Boolean(matched.isLocked && heroId > 0),
+      isLocked: Boolean(matched.isLocked && isHeroAvailableInMode(heroId, modeId)),
     };
   }), modeId);
 }
@@ -2186,8 +2195,8 @@ function createDraftRoom(roomId, payload, boundSeat) {
   draft.availableHeroIds = Array.from(new Set(requestedHeroIds));
   const initialSlot = slots.find((slot) => slot.seat === boundSeat);
   if (initialSlot) initialSlot.availableHeroIds = draft.availableHeroIds;
+  generate2v2RoundPools(draft, 1);
   if (is2v2) {
-    generate2v2RoundPools(draft, 1);
     // Rebuild the picker after a process/socket restart from the locks carried
     // in JOIN_DRAFT instead of sending the room back to seat 1.
     const nextSlot = draft.slots.find((slot) => !slot.isLocked);
@@ -2331,14 +2340,10 @@ function tickDraftRoom(roomId, room) {
           used.add(draft.slots[idx].hoverHeroId);
         }
       }
-      const filteredPool = getCandidateIdsForSlot(currentSlot);
-      const pool = filteredPool.length > 0
-        ? filteredPool
-        : Array.from({ length: 50 }, (_, i) => i + 1);
+      const filteredPool = getCandidateIdsForSlot(currentSlot, draft.modeId);
+      const pool = filteredPool.length > 0 ? filteredPool : availableHeroIds(draft.modeId);
       const candidates = pool.filter((id) => !used.has(id));
-      const heroId = candidates.length > 0
-        ? candidates[Math.floor(Math.random() * candidates.length)]
-        : 1;
+      const heroId = candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : availableHeroIds(draft.modeId).find((id) => !used.has(id)) || 1;
       currentSlot.hoverHeroId = heroId;
       currentSlot.hoverHeroName = getHeroName(heroId);
       if (isDynastyDraft(draft)) {
@@ -2352,14 +2357,12 @@ function tickDraftRoom(roomId, room) {
     const botThresholdSec = isBot ? AI_THINK_DELAY_MS / 1000 : 40.0;
     if (elapsedMs >= botThresholdSec * 1000 || elapsed >= 40) {
       const used = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => slot.heroId));
-      const hoverPool = getCandidateIdsForSlot(currentSlot);
-      const hoverOk = Number.isInteger(currentSlot.hoverHeroId) && currentSlot.hoverHeroId >= 1 && currentSlot.hoverHeroId <= 100 && (hoverPool.length === 0 || hoverPool.includes(currentSlot.hoverHeroId));
+      const hoverPool = getCandidateIdsForSlot(currentSlot, draft.modeId);
+      const hoverOk = hoverPool.includes(currentSlot.hoverHeroId);
       let heroId = hoverOk && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
       if (!heroId) {
-        const filteredPool = getCandidateIdsForSlot(currentSlot);
-        const pool = filteredPool.length > 0
-          ? filteredPool
-          : Array.from({ length: 50 }, (_, i) => i + 1);
+        const filteredPool = getCandidateIdsForSlot(currentSlot, draft.modeId);
+        const pool = filteredPool.length > 0 ? filteredPool : availableHeroIds(draft.modeId);
         const candidates = pool.filter((id) => !used.has(id));
         heroId = candidates.length > 0
           ? candidates[Math.floor(Math.random() * candidates.length)]
@@ -2519,6 +2522,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
         return {ok:true,audio:m.audio};
       }));
+      if(input.action==="hero_catalog_view") return reply({ok:true,heroAvailability:heroAvailabilityView(),heroSkillTabs:heroSkillTabsView()});
       if(String(input.action).startsWith("account_level_")) {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
@@ -2655,6 +2659,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               const account = await guildAccount(payload.accountJwt);
               if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
               if (!account?.$id) throw Error("Vui lòng đăng nhập lại.");
+              { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
               campaignAccount = account;
@@ -2691,6 +2696,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const account = await guildAccount(payload.accountJwt).catch(() => null);
               if(account?.$id) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
             if (account?.$id) {
+              const _g = await accountGate(account, "matchmaking");
+              if (_g) return socket.send(JSON.stringify({ type: "ERROR", code: _g.code, error: _g.error }));
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
               if (member) { noteVerifiedRank(account.$id, member.pvpRank || 0);
@@ -2717,7 +2724,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (SOCIAL_ACTIONS.has(action)) {
           // JWT bắt buộc: userId lấy từ JWT, không tin client tự khai (chống mạo danh).
           const socialAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await deletionGate(guildDb,socialAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(socialAccount?.$id){await backfillDisplayName(guildDb,socialAccount,accountIsAdmin(socialAccount)); const _dg=await accountGate(socialAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!socialAccount) return sendSocialError(socket, "Cần đăng nhập xác thực để dùng bạn bè");
           const socialId = socialAccount.$id;
           if (!socialFriends.has(socialId)) { const saved = await loadFriends(guildDb, socialId);
@@ -2932,7 +2939,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         if (CUSTOM_ROOM_ACTIONS.has(action)) {
           const roomAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(roomAccount?.$id){await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await deletionGate(guildDb,roomAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(roomAccount?.$id){await backfillDisplayName(guildDb,roomAccount,accountIsAdmin(roomAccount)); const _dg=await accountGate(roomAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!roomAccount) return sendCustomRoomError(socket, "Cần đăng nhập xác thực để dùng phòng tùy chỉnh");
           const actorId = roomAccount.$id;
           const actorMember = {
@@ -3100,12 +3107,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
           await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
-          const wsDel = await deletionGate(guildDb, draftAccount, "join_draft").catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản."}));
-          if (wsDel?.code) return socket.send(JSON.stringify({ type: "ERROR", code: wsDel.code, error: wsDel.error }));
-          if (legalGateEnabled) {
-            const wsGate = await legalGateCheck(guildDb, draftAccount).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý."}));
-            if (wsGate?.blocked) return socket.send(JSON.stringify({ type: "ERROR", code: wsGate.code, error: wsGate.error }));
-          }
+          const wsGate = await accountGate(draftAccount, "join_draft");
+          if (wsGate) return socket.send(JSON.stringify({ type: "ERROR", code: wsGate.code, error: wsGate.error }));
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
           if (!getModeRules(payload.modeId || "2v2")) {
@@ -3245,8 +3248,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (selectedHeroIds.includes(heroId)) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này đã được chọn" }));
           }
-          const candidatePool = getCandidateIdsForSlot(requestedSlot);
-          if (!requestedSlot.isAdmin && !candidatePool.includes(heroId)) {
+          const candidatePool = getCandidateIdsForSlot(requestedSlot, room.draft.modeId);
+          if (!isHeroAvailableInMode(heroId, room.draft.modeId)) {
+            return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này chưa có trong chế độ này" }));
+          }
+          if (!candidatePool.includes(heroId)) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này không nằm trong bể tướng của bạn" }));
           }
           const pickedSlot = requestedSlot;
@@ -3254,7 +3260,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             pickedSlot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
           }
           if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
-            pickedSlot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
+            const serverSpecial = Object.fromEntries(Object.entries(pickedSlot.equippedSkins || {}).filter(([,v]) => String(v).endsWith("_dac_biet")));
+            pickedSlot.equippedSkins = { ...sanitizeEquippedSkinsMap(payload.equippedSkins), ...serverSpecial };
           }
           const explicitHeroLevel = payload.heroLevel !== undefined ? normalizeHeroLevel(payload.heroLevel) : null;
           const explicitSkinId = (payload.skinId !== undefined || payload.skin_id !== undefined)
@@ -3314,8 +3321,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const heroName = String(payload.heroName || getHeroName(heroId) || "");
           const targetSeat = currentSeat || boundSeat || Number(payload.seat || 0);
           const slot = room.draft.slots.find((s) => s.seat === targetSeat);
-          const hoverPool = slot ? getCandidateIdsForSlot(slot) : [];
-          const hoverValid = slot && Number.isInteger(heroId) && heroId >= 1 && heroId <= 100 && (hoverPool.length === 0 || hoverPool.includes(heroId));
+          const hoverPool = slot ? getCandidateIdsForSlot(slot, room.draft.modeId) : [];
+          const hoverValid = slot && hoverPool.includes(heroId);
           if (slot && !slot.isLocked && hoverValid) {
             slot.hoverHeroId = heroId;
             slot.hoverHeroName = heroName;
@@ -3339,7 +3346,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         // C. KHỞI TẠO HOẶC THAM GIA / KẾT NỐI LẠI PHÒNG ĐẤU
         if (action === "JOIN_ROOM" || action === "INIT_GAME" || action === "RECONNECT_GAME") {
           const joinAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
-              if(joinAccount?.$id){await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await deletionGate(guildDb,joinAccount,"ws").catch(()=>({blocked:true})); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
+              if(joinAccount?.$id){await backfillDisplayName(guildDb,joinAccount,accountIsAdmin(joinAccount)); const _dg=await accountGate(joinAccount,"ws"); if(_dg) return socket.send(JSON.stringify({type:"ERROR",error:_dg.error||"Tài khoản đang chờ xóa."}));}
           if (!joinAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để vào trận" }));
           const joinSlot = room?.draft?.slots?.find((x) => x.seat === boundSeat);
           const joinPlayer = room?.state?.players?.find((x) => x.seat === boundSeat);

@@ -10,10 +10,10 @@ function freshAuth(account, now) {
 export async function deletionGate(db, account, action) {
   if (!account?.$id) return null;
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
-  const m = await db.transaction(async tx => await tx.get("guild_members", account.$id)).catch(() => null);
+  let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion };
   if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
-  const retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)).catch(() => null);
+  let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   return null;
 }

@@ -29,12 +29,10 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const total = Object.keys(m.shards).reduce((a, k) => a + freeOf(k), 0);
     const take = n => { let left = n; for (const k of Object.keys(m.shards)) { const u = Math.min(left, freeOf(k)); m.shards[k] -= u; left -= u; if (!left) break; } };
     if (input.to === "ticket") {
-      if (m.shardExchange.tickets >= 2) throw new Error("Đã chạm trần đổi Vé tuần này.");
       if (total < 20) throw new Error("Cần 20 mảnh để đổi 1 Vé.");
       take(20); m.tickets = (m.tickets || 0) + 1; m.shardExchange.tickets++;
     } else {
       const hero = Math.floor(Number(input.heroId)); if (!(hero >= 1 && hero <= 100)) throw new Error("Tướng không hợp lệ.");
-      if (m.shardExchange.chosen >= 20) throw new Error("Đã chạm trần đổi mảnh tự chọn tuần này.");
       if (total - freeOf(hero) < 3) throw new Error("Cần 3 mảnh tướng khác.");
       let left = 3; for (const k of Object.keys(m.shards)) { if (+k === hero) continue; const u = Math.min(left, freeOf(k)); m.shards[k] -= u; left -= u; if (!left) break; }
       m.shards[hero] = (m.shards[hero] || 0) + 1; m.shardExchange.chosen++;

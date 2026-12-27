@@ -1,6 +1,8 @@
 // Mode rules contain table-level configuration only. Card behavior stays in
 // the card registry and game engine so it can be reused by every mode.
 const MODE_RULES = Object.freeze({
+  "1v1": Object.freeze({ id: "1v1", minPlayers: 2, maxPlayers: 2, deckSize: 104, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) === 1 ? "dragon" : "phoenix", isAllyForSeat: seat => Number(seat) === 1, teamLabel: id => id === "dragon" ? "Phe Rồng" : "Phe Phượng" }),
+  "quoc_chien": Object.freeze({ id: "quoc_chien", minPlayers: 8, maxPlayers: 8, deckSize: 208, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) % 2 === 1 ? "dragon" : "phoenix", isAllyForSeat: seat => Number(seat) % 2 === 1, teamLabel: id => id === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)" }),
   "campaign_1v1": Object.freeze({ id: "campaign_1v1", minPlayers: 2, maxPlayers: 2, deckSize: 104, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) === 1 ? "attacker" : "garrison", isAllyForSeat: seat => Number(seat) === 1, teamLabel: id => id === "attacker" ? "Quân xuất chinh" : "Quân đóng tỉnh" }),
   "2v2": Object.freeze({
     id: "2v2",
