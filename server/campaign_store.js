@@ -565,7 +565,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         }
       }
       else if(loser) {const g=world.garrisons[province];g.soldiers=g.soldiers.filter(s=>s.number!==loser.number);if(g.soldiers.length===garrisonCap(provinceLevelOf(world,province).level,province,world.owners[province])-1)g.lastRegenAt=now;changed=true;}
-      for(const [entry,seat] of [[arena.attackers[0],1],[arena.defenders[0],2]]) {
+      for(const [entry,seat] of [[winner,winnerSeat],[loser,winnerSeat===1?2:1]]) {
         if(!entry?.uid) continue;
         const doc=wallets.get(entry.uid)||await tx.get("guild_members",entry.uid)||{name:entry.name,silver:0,shards:{},bossPoints:0};
         recordMatchHistory(doc,buildMatchHistoryEntry({matchId:state.roomId,mode:"campaign_1v1",seat,state,
@@ -582,13 +582,14 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
 
     }
     await settle();
+    let purgedHidden = false;
     // Quét hàng chờ cũ: tướng chưa xong (cờ ẩn) xếp hàng từ trước bị gỡ mọi đường.
     if (arena) {
       for (const side of ["attackers","defenders"]) {
         const before = arena[side].length;
         arena[side] = arena[side].filter((e, i) => !e.uid || isHeroAvailableInMode(e.heroId, "campaign_1v1")
           || (arena.state && arena.state.status !== "FINISHED" && i === 0));
-        if (arena[side].length !== before) arenaChanged = true;
+        if (arena[side].length !== before) { arenaChanged = true; purgedHidden = true; }
       }
       if (player.queueProvince === province && !entries().some(e => e.uid === uid)) {
         player.queueProvince = null; player.selectedHeroId = null; playerChanged = true;
@@ -598,7 +599,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         const hidden = heads.map(e => !!(e?.uid && !isHeroAvailableInMode(e.heroId, "campaign_1v1")));
         if (hidden[0] && hidden[1]) {
           // Hai đầu cùng tướng ẩn: gỡ cả hai, không bên nào thắng, không trận mới rollback.
-          arena.attackers.shift(); arena.defenders.shift(); arena.state = null; arenaChanged = true;
+          arena.attackers.shift(); arena.defenders.shift(); arena.state = null; arenaChanged = true; purgedHidden = true;
           if (player.queueProvince === province && !entries().some(e => e.uid === uid)) {
             player.queueProvince = null; player.selectedHeroId = null; playerChanged = true;
           }
@@ -607,7 +608,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
         if (headHidden >= 0) {
           arena.state.campaignForfeit = true; arena.state.status = "FINISHED";
           arena.state.winningTeamId = headHidden === 0 ? "garrison" : "attacker";
-          await settle(); arenaChanged = true;
+          await settle(); arenaChanged = true; purgedHidden = true;
         }
         }
       }
@@ -844,8 +845,10 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       }
     } else if(input.action==="campaign_act") {
       const seat=campaignSeat(arena,uid);
-      if(!seat)fail("Bạn đang chờ hoặc xem trận, không thể điều khiển.");
-      applyBattleAction(arena.state,input,seat);arenaChanged=true;
+      if(!seat && !purgedHidden)fail("Bạn đang chờ hoặc xem trận, không thể điều khiển.");
+      // Vừa quét tướng ẩn/forfeit trong cùng lượt: không fail để tránh rollback, trả view đã lưu.
+      if(seat && arena.state && arena.state.status !== "FINISHED") { applyBattleAction(arena.state,input,seat); }
+      arenaChanged=true;
     } else if(input.action==="campaign_retreat") {
       if(!player.assault&&!player.queueProvince&&!player.defeat)fail("Không có cuộc giao chiến để rút quân.");
       const seat=campaignSeat(arena,uid);

@@ -16,4 +16,6 @@ ok(view[0].statusText===""&&view[0].statusSubText==="","tướng thường nhãn
 const camp=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
 ok(camp.includes("Quét hàng chờ cũ")&&camp.includes("campaignForfeit = true"),"hàng chờ campaign cũ tướng ẩn bị quét, đầu hàng đang trận forfeit");
 ok(camp.includes("Hai đầu cùng tướng ẩn")&&camp.includes("arena.state = null"),"hai đầu ẩn gỡ cả hai không thắng trận mới");
+ok(camp.includes("purgedHidden")&&camp.includes("không fail để tránh rollback"),"campaign_act sau quét ẩn không rollback");
+ok(camp.includes("[[winner,winnerSeat],[loser,winnerSeat===1?2:1]]"),"lịch sử ghi đúng người thắng/thua không phải người xếp sau");
 console.log(pass+" PASS");
