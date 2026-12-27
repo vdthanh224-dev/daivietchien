@@ -21,7 +21,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     return { ok: true, refunded };
   });
   if (input.action === "gacha_exchange") return db.transaction(async tx => {
-    const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {};
+    const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {}; { const _n={}; for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _n[h]=(_n[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_n; }
     const week = Math.floor((now + 7 * 3600000) / (7 * 86400000));
     if (m.shardExchange?.week !== week) m.shardExchange = { week, chosen: 0, tickets: 0 };
     const lockedOf = k => ((m.shardLocks || {})[k] || []).filter(l => l.until > now).reduce((a, l) => a + (l.count | 0), 0);
