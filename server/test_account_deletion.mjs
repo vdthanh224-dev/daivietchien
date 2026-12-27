@@ -95,4 +95,5 @@ rows.set("guilds:merit_board_"+mc,{entries:{u10:500,u12:100}});
 await sweepDeletions(db,now+1000);
 ok(rows.get("guilds:g10").leader==="u12","trưởng không trao người ngoài đoàn");
 ok(!("u10" in rows.get("guilds:merit_board_"+mc).entries),"quét merit_board");
+ok(!rows.get("guilds:g10").members.includes("u11")&&!rows.get("guilds:g10").deputies.includes("u11"),"members/deputies dọn người ngoài đoàn");
 console.log(`\n${pass} PASS`);

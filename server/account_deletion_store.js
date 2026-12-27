@@ -31,15 +31,21 @@ async function purgeExpired(tx, uid, now) {
       g.members = (g.members || []).filter(x => x !== uid);
       g.deputies = (g.deputies || []).filter(x => x !== uid);
       g.applications = (g.applications || []).filter(a => a.uid !== uid);
-      if (g.leader === uid) {
-        g.leader = "";
-        for (const cand of [...g.deputies, ...g.members]) {
+      { const alive = [];
+        for (const cand of g.members) {
           const cm = await tx.get("guild_members", cand).catch(() => null);
-          if (cm && cm.guild === m.guild && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
+          if (cm && cm.guild === m.guild && !cm.deletedAt) alive.push(cand);
         }
-        g.members = g.members.filter(x => x === g.leader || true);
-        if (!g.leader) g.members = [];
-      }
+        g.members = alive;
+        g.deputies = g.deputies.filter(x => alive.includes(x));
+        if (g.leader === uid || !alive.includes(g.leader)) {
+          g.leader = "";
+          for (const cand of [...g.deputies, ...g.members]) {
+            const cm = await tx.get("guild_members", cand).catch(() => null);
+            if (cm && cm.guild === m.guild && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
+          }
+          if (!g.leader) { g.members = []; g.deputies = []; }
+        } }
       if (g.members.length) await tx.put("guilds", m.guild, g);
       else if (tx.remove) await tx.remove("guilds", m.guild).catch(() => {});
     }

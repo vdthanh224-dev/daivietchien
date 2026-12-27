@@ -1238,7 +1238,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
 
   // Cổng tài khoản/pháp lý cho chat sảnh + chat trận + thoại nhanh.
   { const gateId = socket.verifiedAccountId || room?.draft?.slots?.find((x)=>x.seat===currentSeat)?.accountId || (channel==="lobby" ? sender.userId : "");
-    if (gateId) { const _g = await accountGate({$id:String(gateId)}, "chat"); if (_g) return sendChatError(socket, channel, _g.error || "Tài khoản bị khóa."); } }
+    if (gateId) { const _g = await accountGate({$id:String(gateId), authIssuedAt: socket.verifiedAccountId===String(gateId) ? socket.verifiedAuthIssuedAt : undefined}, "chat"); if (_g) return sendChatError(socket, channel, _g.error || "Tài khoản bị khóa."); } }
   // Restart: nap danh sach chan ben tu guild_members truoc khi loc lich su.
   if ((action === "CHAT_SUBSCRIBE" || action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK") && guildDb) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
