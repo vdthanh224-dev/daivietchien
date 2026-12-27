@@ -24,7 +24,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {}; { const _n={}; for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _n[h]=(_n[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_n; }
     const week = Math.floor((now + 7 * 3600000) / (7 * 86400000));
     if (m.shardExchange?.week !== week) m.shardExchange = { week, chosen: 0, tickets: 0 };
-    const lockedOf = k => ((m.shardLocks || {})[k] || []).filter(l => l.until > now).reduce((a, l) => a + (l.count | 0), 0);
+    { const _l={}; for(const [k,v] of Object.entries(m.shardLocks||{})){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100&&Array.isArray(v)) _l[h]=(_l[h]||[]).concat(v);} m.shardLocks=_l; } const lockedOf = k => ((m.shardLocks || {})[k] || []).filter(l => l.until > now).reduce((a, l) => a + (l.count | 0), 0);
     const freeOf = k => Math.max(0, Math.max(0, m.shards[k] | 0) - lockedOf(k));
     const total = Object.keys(m.shards).reduce((a, k) => a + freeOf(k), 0);
     const take = n => { let left = n; for (const k of Object.keys(m.shards)) { const u = Math.min(left, freeOf(k)); m.shards[k] -= u; left -= u; if (!left) break; } };
@@ -40,6 +40,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     await tx.put("guild_members", user.$id, m);
     return { ok: true, shardExchange: m.shardExchange };
   });
+  if (input.action === "gacha_unlock") return db.transaction(async tx => { const m = await tx.get("guild_members", user.$id) || {}; m.shards=m.shards||{}; { const _n={}; for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _n[h]=(_n[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_n; } const hero=Math.floor(Number(input.heroId)); if(!(hero>=1&&hero<=100)) throw new Error("Tướng không hợp lệ."); m.ownedHeroes=Array.isArray(m.ownedHeroes)?m.ownedHeroes:[]; if(m.ownedHeroes.map(Number).includes(hero)) return {ok:true,duplicate:true,ownedHeroes:m.ownedHeroes}; if((m.shards[hero]|0)<10) throw new Error("Cần 10 mảnh để mở tướng."); m.shards[hero]-=10; m.ownedHeroes.push(hero); await tx.put("guild_members",user.$id,m); return {ok:true,heroId:hero,ownedHeroes:m.ownedHeroes,shards:m.shards}; });
   if (input.action !== "gacha_draw") throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
     const m = await tx.get("guild_members", user.$id) || {};
