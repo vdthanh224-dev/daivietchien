@@ -2547,7 +2547,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("profile_name_")) {
         const result=await profileNameAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)});
-        if(result?.ok && input.action==="profile_name_change") syncDisplayNameEverywhere(account.$id,result.name,result.previousName||"");
+        if(result?.ok && !result.duplicate && input.action==="profile_name_change") syncDisplayNameEverywhere(account.$id,result.name,result.previousName||"");
         return reply(result);
       }
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));

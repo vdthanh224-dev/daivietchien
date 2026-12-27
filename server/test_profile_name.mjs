@@ -97,4 +97,13 @@ rows.set("guild_members:user_legacy_7777", { displayName: "Tên Cũ Lâu", silve
 const legacyView = await profileNameAction(db, { $id: "user_legacy_7777", name: "Tên Cũ Lâu" }, { action: "profile_name_view" }, { now });
 ok(legacyView.fee.freeRemaining === false && legacyView.fee.changeCount === 1, "đã đổi trước đây thì hết miễn phí");
 
+// Replay biên lai cũ sau khi đã đổi tên mới: trả hiện tại, delta 0, không trừ
+const replayOld = await profileNameAction(db, alice, { action: "profile_name_change", name: "Hưng Đạo Vương", payWith: "silver", requestId: "alice-3" }, { now });
+ok(replayOld.duplicate === true && replayOld.name === "Đạo Vương Gia" && replayOld.walletDelta.silver === 0 && replayOld.charged.silver === 0, "replay cũ trả tên hiện tại delta 0");
+ok(rows.get("guild_members:user_alice_1111").silver === 5000, "replay cũ không trừ lại");
+// Backfill account.name: view đăng ký vào sổ, người khác lấy trùng bị chặn
+const bf = { $id: "user_backfill_8888", name: "Tên Gốc Độc" };
+await profileNameAction(db, bf, { action: "profile_name_view" }, { now });
+const stealBf = await profileNameAction(db, { $id: "user_thief_9999", name: "Kẻ Trộm" }, { action: "profile_name_change", name: "Tên Gốc Độc", requestId: "thief-1" }, { now });
+ok(!stealBf.ok && stealBf.code === "duplicate_name", "backfill account.name chống trùng");
 console.log(`\n${pass} PASS`);

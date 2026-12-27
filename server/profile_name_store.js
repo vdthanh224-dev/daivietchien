@@ -99,6 +99,18 @@ function cleanIndex(raw) {
   return index;
 }
 
+function backfillCurrentName(index, account, member, isAdmin) {
+  const uid = String(account?.$id || "");
+  const stored = normalizeDisplayName(member?.displayName || "");
+  const name = stored ? safeAccountDisplayName({ $id: uid, name: stored }, isAdmin)
+    : safeAccountDisplayName(account, isAdmin);
+  const key = displayNameKey(name);
+  if (!key || !uid) return false;
+  const holders = Array.isArray(index.names[key]) ? index.names[key].map(String) : [];
+  if (holders.includes(uid)) return false;
+  holders.push(uid); index.names[key] = holders.slice(-200);
+  return true;
+}
 function duplicateInfo(index, key, uid) {
   const holders = Array.isArray(index.names[key]) ? index.names[key].map(String) : [];
   const others = holders.filter((holder) => holder !== uid);
@@ -158,13 +170,13 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   if (!uid) return { ok: false, code: "unauthorized", error: "Vui lòng đăng nhập lại." };
   const action = String(input.action || "");
   if (action === "profile_name_view") {
-    const [member, rawIndex] = await Promise.all([
-      db.get ? db.get("guild_members", uid).catch(() => null)
-        : db.transaction((tx) => tx.get("guild_members", uid)).catch(() => null),
-      db.get ? db.get("guilds", INDEX_ID).catch(() => null)
-        : db.transaction((tx) => tx.get("guilds", INDEX_ID)).catch(() => null),
-    ]);
-    return viewOf(account, member || {}, cleanIndex(rawIndex), isAdmin, now);
+    return db.transaction(async (tx) => {
+      const member = await tx.get("guild_members", uid) || {};
+      const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+      if (backfillCurrentName(index, account, member, isAdmin))
+        await tx.put("guilds", INDEX_ID, index);
+      return viewOf(account, member, index, isAdmin, now);
+    });
   }
   if (action !== "profile_name_change") {
     return { ok: false, code: "bad_action", error: "Hành động danh xưng không hợp lệ." };
@@ -175,6 +187,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   return db.transaction(async (tx) => {
     const member = await tx.get("guild_members", uid) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+    backfillCurrentName(index, account, member, isAdmin);
     const current = viewOf(account, member, index, isAdmin, now);
     // Biên lai chống trừ đôi: thử lại cùng requestId (mất mạng/bấm đúp)
     // trả lại kết quả cũ, không đổi/trừ lần hai.
@@ -184,10 +197,9 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
       const r = receipts["r:"+requestId];
       return {
         ...current, ok: true, duplicate: true,
-        name: r.name, previousName: r.previousName || "",
-        charged: { payWith: r.payWith || "", silver: walletInt(r.silver), gold: walletInt(r.gold) },
-        walletDelta: { silver: -walletInt(r.silver), gold: -walletInt(r.gold) },
-        message: "Đã đổi danh xưng trên mọi bề mặt.",
+        charged: { payWith: "", silver: 0, gold: 0 },
+        walletDelta: { silver: 0, gold: 0 },
+        message: "Yêu cầu đã xử lý trước đó; danh xưng hiện tại giữ nguyên, không trừ phí.",
       };
     }
     if (displayNameKey(current.name) === checked.key) {
