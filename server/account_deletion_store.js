@@ -14,7 +14,7 @@ export async function deletionGate(db, account, action) {
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
   let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
-  if (m?.sessionEpochAt && account.authIssuedAt && account.authIssuedAt < m.sessionEpochAt)
+  if (m?.sessionEpochAt && (!account.authIssuedAt || account.authIssuedAt < m.sessionEpochAt))
     return { error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
@@ -55,7 +55,7 @@ async function purgeExpired(tx, uid, now) {
       other.incoming=(other.incoming||[]).filter(r=>r.fromUserId!==uid&&r.toUserId!==uid);
       await tx.put("guilds", hashId("fr_","friends",fid), other); }
   }
-  const campaignPid = "p" + createHash("sha256").update(uid).digest("hex").slice(0,15);
+  const campaignPid = "p" + createHash("sha256").update(uid).digest("hex").slice(0,30); // khớp playerId campaign_store
   for (const id of [hashId("fr_","friends",uid), hashId("mh_","mastery",uid), campaignPid, "e"+campaignPid.slice(1)])
     if (tx.remove) await tx.remove("guilds", id).catch(() => {});
   // Quét uid/email khỏi các sổ dùng chung
@@ -89,7 +89,10 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     for (const [uid, deleteAt] of Object.entries(index)) {
       if (now >= deleteAt && await purgeExpired(tx, uid, now)) { delete index[uid]; indexDirty = true; }
     }
+    const retention = await tx.get("guilds", RETENTION_ID).catch(() => null);
+    if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     const m = await tx.get("guild_members", account.$id) || {};
+    if (m.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     if (action === "logout_all") {
       m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now;
       await tx.put("guild_members", account.$id, m);

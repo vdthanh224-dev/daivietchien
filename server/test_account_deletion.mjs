@@ -56,4 +56,17 @@ const ret3=rows.get("guilds:deletion_retention_v1");
 ok(ret3.u1.deletedAt&&!ret3.u1.legal,"sweep180 ẩn danh giữ tombstone");
 const gate2=await deletionGate(db,{$id:"u1",authIssuedAt:now+200*DAY},"event_view");
 ok(gate2?.code==="account_deleted","tombstone chặn hồi sinh");
+// campaign mã kho đúng 30hex + tombstone không hồi sinh + JWT cũ
+const pid="p"+createHash("sha256").update("u4").digest("hex").slice(0,30);
+rows.set("guild_members:u4",{deletion:{deleteAt:now,locked:true}});
+rows.set("guilds:account_deletions_v1",{u4:now});
+rows.set("guilds:"+pid,{faction:"x"}); rows.set("guilds:e"+pid.slice(1),{lv:1});
+await sweepDeletions(db,now+1000);
+ok(!rows.has("guilds:"+pid)&&!rows.has("guilds:e"+pid.slice(1)),"purge campaign+estate đúng mã kho");
+r=await accountDeletionAction(db,{$id:"u4",authIssuedAt:now+2000},{action:"logout_all"},now+2000);
+ok(r.code==="account_deleted"&&!rows.has("guild_members:u4"),"tombstone không hồi sinh qua logout");
+rows.set("guild_members:u5",{sessionEpoch:1,sessionEpochAt:now});
+ok((await deletionGate(db,{$id:"u5"},"event_view"))?.code==="session_revoked","JWT thiếu iat sau epoch bị chặn");
+ok((await deletionGate(db,{$id:"u5",authIssuedAt:now-1000},"event_view"))?.code==="session_revoked","JWT cũ bị chặn");
+ok(await deletionGate(db,{$id:"u5",authIssuedAt:now+1000},"event_view")===null,"JWT mới qua");
 console.log(`\n${pass} PASS`);
