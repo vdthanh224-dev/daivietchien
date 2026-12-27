@@ -291,3 +291,14 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
     };
   });
 }
+
+export async function backfillDisplayName(db, account, isAdmin = false) {
+  if (!account?.$id) return false;
+  return db.transaction(async tx => {
+    const member = await tx.get("guild_members", account.$id) || {};
+    const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+    if (!backfillCurrentName(index, account, member, isAdmin)) return false;
+    await tx.put("guilds", INDEX_ID, index);
+    return true;
+  }).catch(() => false);
+}

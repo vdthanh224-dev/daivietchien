@@ -38,7 +38,7 @@ import { masteryAction } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
-import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
+import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { marketAction } from "./market_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { accountLevelAction } from "./account_level_store.js";
@@ -2553,6 +2553,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         await tx.put("guild_members", account.$id, m);
         return { ok:true, part, granted:g, walletDelta:g };
       }));
+      await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
       if(String(input.action).startsWith("profile_name_")) {
         const result=await profileNameAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)});
