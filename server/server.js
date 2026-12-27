@@ -2185,10 +2185,10 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const isRealUid = matchedUid !== "" && matchedUid !== "empty" && !isBotUid;
     const isAI = isRealUid ? false : (matched.isAI !== undefined ? Boolean(matched.isAI) : isBotUid);
     const heroId = Number(matched.heroId || matched.hero_id || 0);
-    const slotLevels = sanitizeHeroLevelsMap(matched.heroLevels);
-    const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
-    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins, false);
-    const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
+    const slotLevels = {};
+    const slotHeroLevel = 1;
+    const slotSkins = {};
+    const slotSkinId = "default";
     const baseMaxHp = HERO_MAX_HP[heroId] || 4;
     const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
     const startHp = (Number.isFinite(rawStartHp) && rawStartHp > 0) ? rawStartHp : baseMaxHp;
