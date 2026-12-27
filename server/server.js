@@ -208,7 +208,7 @@ if (legalGateEnabled) setInterval(async () => {
       sock._legalWarnedDay = gate.legal.serverDate;
       sock.send(JSON.stringify({type:"LEGAL_WARNING", warning:gate.legal.warning180, minutesRemaining:remaining}));
     }
-    if (gate?.blocked) {
+    if (gate?.blocked && sock.verifiedAccountId===accountId) {
       sock.send(JSON.stringify({type:"LEGAL_BLOCKED", error:gate.error, code:gate.code, legal:gate.legal}));
       sock.close(4003, "legal_blocked");
     }
