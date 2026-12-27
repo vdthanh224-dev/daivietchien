@@ -38,11 +38,12 @@ function seedClaimed(user, season) {
   if (!data || Number(data.seasonId) !== season || !Array.isArray(data.claimedTiers)) return [];
   return [...new Set(data.claimedTiers.map(Number).filter(t => t >= 1 && t <= SEASON_MAX_TIER))].sort((a, b) => a - b);
 }
-function view(state, member) {
+function view(state, member, now = Date.now()) {
   return { ok: true, season: { seasonId: state.seasonId, xp: state.xp,
     level: Math.min(SEASON_MAX_TIER, Math.floor(state.xp / SEASON_XP_PER_TIER)),
     claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: state.prevSeason || null,
-    progress: (() => { const d=state.daily||{}, w=state.weekly||{}, r=state.receipts||{};
+    progress: (() => { const _vn=new Date(now+7*3600000), _day=_vn.toISOString().slice(0,10), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10);
+      const d=state.daily?.day===_day?state.daily:{day:_day,plays:0,wins:0}, w=state.weekly?.week===_week?state.weekly:{week:_week,plays:0,wins:0,brawlWins:0}, r=(state.receipts&&typeof state.receipts==="object"&&!Array.isArray(state.receipts))?state.receipts:{};
       const has=k=>!!r[k+":"+(k.startsWith("daily")?d.day:w.week)];
       return { daily:{day:d.day||"",plays:int(d.plays),wins:int(d.wins),
           milestones:{play1:has("daily-play1"),play3:has("daily-play3"),win1:has("daily-win1"),win3:has("daily-win3")}},
@@ -68,6 +69,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         pendingShards: int(old?.pendingShards), cosmetics: Array.isArray(old?.cosmetics) ? old.cosmetics : [], receipts: {},
         prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
+    if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
