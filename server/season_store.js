@@ -70,6 +70,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
     if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
+    state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(Number).filter(t=>t>=1&&t<=SEASON_MAX_TIER))] : [];
+    state.cosmetics = Array.isArray(state.cosmetics) ? state.cosmetics : [];
+    if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=int(state.prevSeason.xp); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>t>=1&&t<=SEASON_MAX_TIER))]:[]; }
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
@@ -108,14 +111,14 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         state.xp = Math.min(SEASON_MAX_TIER * SEASON_XP_PER_TIER, int(state.xp) + grant);
         await tx.put("guilds", stateId, state);
       }
-      return view(state, member);
+      return view(state, member, now);
     }
     if (input.action === "season_brawl_claim") {
       const wins = int(input.wins);
       if (![1,3,5].includes(wins)) throw new Error("Mốc Loạn Đấu không hợp lệ.");
       if (int(state.weekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
       const key = "brawl-item" + wins + ":" + state.weekly.week;
-      if (state.receipts[key]) return { ...view(state, member), duplicate: true, granted: {} };
+      if (state.receipts[key]) return { ...view(state, member, now), duplicate: true, granted: {} };
       state.receipts[key] = 1; const granted = {};
       if (wins === 1) { member.silver = int(member.silver) + 500; granted.silver = 500;
         member.materials = member.materials || {}; member.materials.dong_do = int(member.materials.dong_do) + 5; granted.materials = { dong_do: 5 }; }
@@ -126,7 +129,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       if (wins === 5) { member.materials = member.materials || {}; member.materials.ngoc_ty = int(member.materials.ngoc_ty) + 1;
         state.pendingShards = int(state.pendingShards) + 5; granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
       await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state);
-      return { ...view(state, member), duplicate: false, granted };
+      return { ...view(state, member, now), duplicate: false, granted };
     }
     if (input.action === "season_claim") {
       const tier = Number(input.tier);
@@ -135,7 +138,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const prevLevel = prev && prev.until > now ? Math.min(SEASON_MAX_TIER, Math.floor(int(prev.xp) / SEASON_XP_PER_TIER)) : 0;
       const fromPrev = !!input.prevSeason && tier <= prevLevel;
       if (!Number.isInteger(tier) || tier < 1 || (tier > level && !fromPrev)) throw new Error("Chưa đạt mốc Chiếu Chỉ này.");
-      if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) return { ...view(state, member), duplicate: true, granted: {} };
+      if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) return { ...view(state, member, now), duplicate: true, granted: {} };
       const r = tierReward(tier);
       if (fromPrev) { prev.claimed.push(tier); prev.claimed.sort((a, b) => a - b); }
       else { state.claimed.push(tier); state.claimed.sort((a, b) => a - b); }
@@ -148,9 +151,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       if (r.skin && !state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet");
       await tx.put("guild_members", uid, member);
       await tx.put("guilds", stateId, state);
-      return { ...view(state, member), duplicate: false, granted: r };
+      return { ...view(state, member, now), duplicate: false, granted: r };
     }
-    if (input.action === "season_view") { await tx.put("guilds", stateId, state); return view(state, member); }
+    if (input.action === "season_view") { await tx.put("guilds", stateId, state); return view(state, member, now); }
     throw new Error("Thao tác Chiếu Chỉ không hợp lệ.");
   });
 }
