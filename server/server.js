@@ -41,6 +41,7 @@ import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { marketAction } from "./market_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
+import { accountLevelAction } from "./account_level_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
@@ -267,7 +268,7 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    m.expReceipts=m.expReceipts||{}; const _ek=(room.state?.matchId||room.roomId)+":"+seat; if(!m.expReceipts[_ek]){m.expReceipts[_ek]=1; const _d=new Date().toISOString().slice(0,10); m.expDay=m.expDay||{}; const _add=Math.min(30-(m.expDay[_d]||0),result.isWinner?20:12); if(_add>0){m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}} recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
+    m.expReceipts=m.expReceipts||{}; const _ek=(room.state?.matchId||room.roomId)+":"+seat; if(!m.expReceipts[_ek]){m.expReceipts[_ek]=1; const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10); m.expDay=m.expDay||{}; const _add=Math.min(120-(m.expDay[_d]||0),result.isWinner?20:12); if(_add>0){m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}} recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
@@ -2503,19 +2504,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
         return {ok:true,audio:m.audio};
       }));
-      if(String(input.action).startsWith("account_level_")) return reply(await guildDb.transaction(async tx=>{
-        const m=await tx.get("guild_members",account.$id)||{}; m.accountExp=Math.max(0,Number(m.accountExp)||0); m.accountLevelClaimed=m.accountLevelClaimed||{};
-        const milestones={10:{silver:2000,heroTicket:2},15:{silver:3000,shardChoice:10},20:{silver:5000,heroTicket:2,diamond:10},25:{silver:7500,skinTicket:1},30:{silver:10000,heroTicket:3,diamond:20,skinTicket:2},35:{silver:12500,shardChoice:20},40:{silver:15000,skinTicket:2,diamond:30,shardChoice:20},45:{silver:20000,heroTicket:5},50:{silver:30000,skinTicket:5,diamond:100,skin:"trieu_thi_trinh_dac_biet"},55:{silver:25000,heroTicket:5},60:{silver:30000,skinTicket:3,diamond:50},65:{silver:35000,shardChoice:30},70:{silver:40000,heroTicket:8,diamond:80},75:{silver:50000,skinTicket:5,shardChoice:50},80:{silver:60000,skinTicket:10,diamond:100,skin:"thi_sach_dac_biet"}};
-        const level=Math.min(80,1+Math.floor(Math.sqrt(m.accountExp/50)));
-        if(input.action==="account_level_claim"){ for(const [lv,r] of Object.entries(milestones)){ if(level>=Number(lv)&&!m.accountLevelClaimed[lv]){ m.accountLevelClaimed[lv]=Date.now();
-          m.walletDelta=m.walletDelta||{}; m.walletDelta.silver=(Number(m.walletDelta.silver)||0)+(r.silver||0); m.walletDelta.gold=(Number(m.walletDelta.gold)||0)+(r.diamond||0);
-          m.walletDelta.tickets=(Number(m.walletDelta.tickets)||0)+(r.heroTicket||0); m.walletDelta.skinTickets=(Number(m.walletDelta.skinTickets)||0)+(r.skinTicket||0);
-          m.walletDelta.shardChoice=(Number(m.walletDelta.shardChoice)||0)+(r.shardChoice||0);
-          m.frames=m.frames||[]; if(r.frame&&!m.frames.includes(r.frame))m.frames.push(r.frame);
-          m.skins=m.skins||[]; if(r.skin&&!m.skins.includes(r.skin))m.skins.push(r.skin); m.cardBacks=m.cardBacks||[]; if(r.cardBack&&!m.cardBacks.includes(r.cardBack))m.cardBacks.push(r.cardBack); } }
-          await tx.put("guild_members",account.$id,m); }
-        return {ok:true,level,exp:m.accountExp,milestones,claimed:m.accountLevelClaimed};
-      }));
+      if(String(input.action).startsWith("account_level_")) {
+        const result=await accountLevelAction(guildDb,account,input);
+        return reply(result, result?.error?400:200);
+      }
       if(String(input.action).startsWith("legal_")||String(input.action).startsWith("verify_")||input.action==="email_reward_claim") {
         const result=await legalAction(guildDb,account,input,{deliverOtp,secret:envGet("OTP_HASH_SECRET")||guildKey||""});
         return reply(result, result?.error ? (result.code==="otp_provider_unconfigured"?503:400) : 200);
