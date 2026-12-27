@@ -23,10 +23,10 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
   if (input.action === "quest_progress") return db.transaction(async tx => {
-    const m = await tx.get("guild_members", user.$id) || {}; m.receipts = m.receipts || {};
+    const m = await tx.get("guild_members", user.$id) || {}; m.receipts = (m.receipts && typeof m.receipts==="object" && !Array.isArray(m.receipts)) ? m.receipts : {};
     const rk = "questprog:" + String(input.matchId || "");
     if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true };
-    m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = m.questProgress || {}; for (const d of Object.keys(m.questProgress)) if (d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d];
+    m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = (m.questProgress && typeof m.questProgress==="object" && !Array.isArray(m.questProgress)) ? m.questProgress : {}; for (const d of Object.keys(m.questProgress)) if (d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d];
     const p = m.questProgress[day] = m.questProgress[day] || {};
     p.play1 = (p.play1 || 0) + 1; p.play3 = (p.play3 || 0) + 1;
     if (input.won && input.pvpReal) { p.win1 = (p.win1 || 0) + 1; p.win3 = (p.win3 || 0) + 1; }
@@ -34,7 +34,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
   if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
     const m = await tx.get("guild_members", user.$id) || {};
-    m.receipts = m.receipts || {};
+    m.receipts = (m.receipts && typeof m.receipts==="object" && !Array.isArray(m.receipts)) ? m.receipts : {};
     const key = input.action === "checkin_claim" ? "checkin:" + day
       : "dailyquest:" + day + ":" + String(input.questId || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40);
     if (input.action === "daily_quest_claim") {
