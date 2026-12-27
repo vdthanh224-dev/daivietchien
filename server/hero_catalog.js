@@ -7,9 +7,9 @@ export const HERO_MODE_GROUPS = Object.freeze({
   goc: "Gốc (2v2)", "1v1": "1v1", vuong_trieu: "Vương Triều", quoc_chien: "Quốc Chiến",
 });
 const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
-// Mười tướng chữa skill đợt 1 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
+// Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
 export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
-  ...[2,4,7,10,13,19,25,26,29,33].map(id => [id, ALL_MODES]),
+  ...[2,4,7,10,13,19,25,26,29,33,34,40,43,44,45,48,50,54,56,58].map(id => [id, ALL_MODES]),
   [80, ["1v1"]], [88, ["1v1"]],
 ]));
 export function heroModeGroup(modeId = "2v2") {
@@ -69,6 +69,56 @@ const SKILL_TAB_DIFFS = {
   "33": [
     "Định Quốc: phần đồng minh hấp hối và đổi thế khi đồng minh sắp nhận sát thương không kích hoạt.",
     "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Định Quốc.",
+    "Không đổi"
+  ],
+  "34": [
+    "Định Mưu: Kẻ Tiếm là địch duy nhất, người được bảo vệ chỉ gồm chính bạn. Trừ Gian: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Định Mưu, Trừ Gian.",
+    "Không đổi"
+  ],
+  "40": [
+    "Phát Chẩn: tự bỏ lá Đỏ/Cam hồi 1 máu, không nhận Ân; Ngự Chinh: đồng minh hồi thành tự hồi, tha địch vẫn áp dụng.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Phát Chẩn, Ngự Chinh.",
+    "Không đổi"
+  ],
+  "43": [
+    "Cày Tịch: tự đổi bài với Ruộng đầu lượt nhưng lượt đó không Trảm. Nhiếp Triều: chuộc chỉ áp cho chính bạn.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Cày Tịch, Nhiếp Triều.",
+    "Không đổi"
+  ],
+  "44": [
+    "Đắp Đất: không có đồng đội góp Bao Đất, khoảng cách chỉ giảm cho chính bạn. Leo Thành: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Đắp Đất, Leo Thành.",
+    "Không đổi"
+  ],
+  "45": [
+    "Áo Chàm: bỏ phần đồng đội bị Trảm dẫn địch vào rừng. Vườn Trống: Kho Rừng cuối lượt tự đeo, lượt sau bắt buộc Ra Bìa Rừng.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Áo Chàm, Vườn Trống.",
+    "Không đổi"
+  ],
+  "48": [
+    "Khai Triều: hai Quan để trống, mỗi vòng dùng một Quan cho chính mình. Nhường Ngôi: bạn tự làm Tân Vương.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Khai Triều, Nhường Ngôi.",
+    "Không đổi"
+  ],
+  "50": [
+    "Di Ngôn: qua cơn hấp hối thì Di Ngôn đặt lên chính bạn; chết thì không có người nhận. Oán Hận: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Oán Hận, Di Ngôn.",
+    "Không đổi"
+  ],
+  "54": [
+    "Đoạt Sáo: Trảm địch bị Đỡ chỉ tính khi chính bạn Đỡ. Tụng Bình: người bạn hồi máu chỉ gồm chính bạn.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Đoạt Sáo, Tụng Bình.",
+    "Không đổi"
+  ],
+  "56": [
+    "Nát Cam: chỉ tích Chí khi Trảm của bạn bị Đỡ, không có người bạn gây sát thương. Cờ Nghĩa: không có người bạn bỏ lá tăng sát thương.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Nát Cam, Cờ Nghĩa.",
+    "Không đổi"
+  ],
+  "58": [
+    "Không đổi",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. Áp cho: Bán Than, Vân Đồn.",
     "Không đổi"
   ],
   "61": [
@@ -160,15 +210,12 @@ const EXTRA_SKILL_TEXT = {
   THU_PHAP:["Thủ Pháp","Cuối lượt, nếu trong lượt bạn đã đánh bài thuộc ít nhất 3 màu khác nhau, bạn rút 3 lá rồi bỏ 1 lá."],
   CAN_GIAN:["Can Gián","Khi một người chơi bị đặt Cẩm Nang Trì Hoãn, bạn có thể bỏ 1 lá Đỏ để hủy bỏ hoàn toàn lá cẩm nang đó."],
   DINH_TRIEU:["Định Triều","Mỗi lượt một lần trong giai đoạn ra bài, bạn có thể trao 1 lá Cẩm Nang trên tay cho một người chơi khác rồi rút 1 lá."],
-  PHO_VUONG:["Phò Vương","Khi số trang bị của bạn nhiều nhất trên bàn, khoảng cách từ bạn tới người khác giảm 1 và từ người khác tới bạn tăng 1."],
   THIET_DIEN:["Thiết Diện","Bạn miễn nhiễm hoàn toàn với Vườn Không Nhà Trống và Đột Kích Trộm Lương."],
   THANG_MOC:["Thang Mộc","Cuối lượt của người chơi khác, bạn có thể rút 2 lá rồi tự gài 1 Cẩm Nang Trì Hoãn lên bản thân."],
   GIAI_ACH:["Giải Ách","Khi bạn thoát khỏi hoặc hóa giải một Cẩm Nang Trì Hoãn, bạn rút 1 lá."],
   TIEN_THOAI:["Tiến Thoái","Bạn có thể dùng lá Đỡ như Trảm và lá Trảm như Đỡ."],
-  KHAI_SANG:["Khai Sáng","Mỗi lượt một lần, khi bạn lắp Vũ Khí hoặc Giáp, bạn hồi 1 Máu."],
   CHUYEN_CHE:["Chuyên Chế","Trong giai đoạn ra bài, bạn có thể bỏ 1 lá trên tay để hủy 1 trang bị của người khác; người đó phải ra 1 lá Trảm hoặc mất 1 Máu."],
   DOAT_QUYEN:["Đoạt Quyền","Khi một người chơi khác bị hạ, bạn thu lấy 1 trang bị của người đó đặt vào vùng trang bị của mình."],
-  AP_PHU:["Ấp Phụ","Khi bạn nhận sát thương từ người khác, bạn rút 1 lá và thu hồi 1 lá từ mộ bài."],
 };
 export function heroSkillTabsView() {
   return Array.from({length:100},(_,i)=>i+1).map(heroId=>{

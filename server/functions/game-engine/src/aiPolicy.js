@@ -347,12 +347,6 @@ export function buildAiTurnPlans(state, ai, rules) {
     if (heroHasSkill(ai, 'BON_TOC') && !used.BonTocUsed && !used['BonToc_' + enemy.seat] && distance(ai, enemy) <= 1 && enemy.hand.length) { // final37 1 lan/luot
       skill('Bổn Tộc', enemy, null, 95 + Math.min(5, enemy.hand.length));
     }
-    if (heroHasSkill(ai, 'VAN_DON') && (used.VanDonThisTurn || 0) < 2 && !enemy.judgements?.some(c => c.subType === S.SUPPLY_SHORTAGE)) {
-      const cost = cheap.find(c => c.category === C.EQUIPMENT) || ai.equipments?.find(c => aiEquipmentValue(ai, c) < 50);
-      if (cost && validTarget({ ...cost, category: C.DELAYED_SCROLL, subType: S.SUPPLY_SHORTAGE }, enemy)) {
-        skill('Vân Đồn', enemy, cost, 105 - keep(cost) / 3);
-      }
-    }
     if (heroHasSkill(ai, 'PHUC_KICH') && !used.PhucKichUsed) {
       const cost = spare.find(c => c.suit === "Đen");
       if (cost && validTarget({ ...cost, category: C.INSTANT_SCROLL, subType: S.SNATCH }, enemy)) {
@@ -793,6 +787,32 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
   }
 
+  // --- Chữa skill đợt 2: plan chủ động, không nhìn bài úp/vai ẩn.
+  // Kẻ Tiếm chỉ đọc khi chính AI là Phạm Hạp (chua2 của mình).
+  const c2 = ai.chua2 || {};
+  if (heroHasSkill(ai, 'TRU_GIAN')) {
+    const tiem = (state.players || []).find((x) => x.seat === c2.tiemSeat);
+    if ((c2.chung || 0) >= 3 || ((c2.chung || 0) >= 2 && tiem && tiem.hp <= 1 && !tiem.dead))
+      skill('Trừ Gian', null, null, 130);
+  }
+  if (heroHasSkill(ai, 'LEO_THANH') && (c2.bao || []).length >= 3) skill('Leo Thành', null, null, 125);
+  if (heroHasSkill(ai, 'DAP_DAT') && foe && spare.length && hand.length >= 3)
+    skill('Đắp Đất', foe, spare[0], 66 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'CAY_TICH') && (c2.ruong || []).length < 3 && spare.length && hand.length >= 4)
+    skill('Cày Tịch', null, spare[0], 62 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'PHAT_CHAN') && spare.length && hand.length >= 4
+      && allies.some((x) => x.hp <= 2 || x.hand.length === 0))
+    skill('Phát Chẩn', null, spare[0], 58 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'OAN_HAN') && (c2.oan || 0) >= 2) skill('Oán Hận', null, null, 68);
+  if (heroHasSkill(ai, 'TUNG_BINH') && (c2.sao || 0) > 0) skill('Tụng Bình', null, null, 72);
+  if (heroHasSkill(ai, 'NAT_CAM') && (c2.chi || 0) >= 2 && hand.some((c) => isSlash(c)))
+    skill('Nát Cam', null, null, 69, { mode: 'EXTRA' });
+  if (heroHasSkill(ai, 'BAN_THAN') && !(c2.than || []).length && hand.length >= 4
+      && !hand.some((c) => isSlash(c))) skill('Bán Than', null, null, 65);
+  if (heroHasSkill(ai, 'AO_CHAM') && !c2.aoChamLost) {
+    const wantBia = enemies.some((x) => (x.chua2?.bay || 0) > 0) && hand.some((c) => isSlash(c));
+    skill('Áo Chàm', null, null, 30, { stance: wantBia ? 'BIA' : 'RUNG' });
+  }
   return plans.sort((a, b) => b.score - a.score);
 }
 
