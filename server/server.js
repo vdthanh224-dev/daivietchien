@@ -2641,7 +2641,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="leaderboard_view") {
         const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
         let all=[...socialProfiles.values()];
-        try { const me=await guildDb.get("guild_members",account.$id); if(me) { const prof=all.find(p=>p.userId===account.$id); if(prof) prof.militaryPoints=Number(me.militaryPoints)||Number(me.masteryTotal)||0; } } catch {}
+        for (const prof of all) { try { const me=await guildDb.get("guild_members",prof.userId); prof.militaryPoints=me?(Number(me.pvpRank)||Number(me.militaryPoints)||Number(me.masteryTotal)||0):0; prof.wins=me?(Number(me.wins)||0):0; prof.losses=me?(Number(me.losses)||0):0; prof.level=me?Math.floor((Number(me.accountExp)||0)/100):0; } catch { prof.militaryPoints=0; } }
         all.sort((a,b)=>(b.militaryPoints||0)-(a.militaryPoints||0));
         return reply({ok:true,total:all.length,page,pageSize:size,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,nameCode:displayNameCode(p.userId),previousName:Number(p.previousNameUntil||0)>Date.now()?(p.previousName||""):"",isAdmin:p.isAdmin===true,level:p.level,title:p.title||"",militaryPoints:p.militaryPoints||0,wins:p.wins||0,losses:p.losses||0}))});
       }
