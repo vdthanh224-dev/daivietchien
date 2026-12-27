@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { isHeroAvailableInMode, availableHeroIds, heroModeGroup } from "./hero_catalog.js";
+import { isHeroAvailableInMode, availableHeroIds, heroModeGroup, heroAvailabilityView } from "./hero_catalog.js";
 let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
 ok(heroModeGroup("guild_boss_solo")==="1v1","guild_boss_solo ánh xạ 1v1");
 for(const id of [80,88]) for(const m of ["1v1","campaign_1v1","guild_boss_solo"]) ok(!isHeroAvailableInMode(id,m),`tướng ${id} ẩn ${m}`);
@@ -9,4 +9,8 @@ for(const id of [2,4,7,10,13,19,25,26,29,33]) for(const m of ["2v2","1v1","campa
 ok(!availableHeroIds("guild_boss_solo").includes(88)&&availableHeroIds("guild_boss_solo").length===88,"bể solo boss 88 tướng");
 const src=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
 ok(src.includes('isHeroAvailableInMode(heroId,"campaign_1v1")')&&src.split('isHeroAvailableInMode(heroId,"campaign_1v1")').length===3,"campaign_begin+heal cùng kiểm cờ ẩn");
+const view=heroAvailabilityView();
+for(const id of [80,88]) ok(view[id-1].statusText==="Chưa có trong: 1v1\nGồm Chiến Dịch, boss Quân Đoàn solo"&&view[id-1].statusSubText==="Gồm Chiến Dịch, boss Quân Đoàn solo",`nhãn 1v1 dòng phụ tướng ${id}`);
+ok(view[1].statusSubText===""&&!view[1].statusText.includes("Gồm"),"mười đợt1 không dòng phụ thừa");
+ok(view[0].statusText===""&&view[0].statusSubText==="","tướng thường nhãn rỗng");
 console.log(pass+" PASS");

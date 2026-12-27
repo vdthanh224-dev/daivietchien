@@ -33,8 +33,11 @@ export function availableHeroIds(modeId = "2v2") {
 export function heroAvailabilityView() {
   return Array.from({length:100},(_,i)=>i+1).map(heroId=>{
     const unfinishedModes = unfinishedModesForHero(heroId);
-    return { heroId, unfinishedModes,
-      statusText: unfinishedModes.length ? `Chưa có trong: ${unfinishedModes.map(m=>HERO_MODE_GROUPS[m]).join(", ")}` : "" };
+    const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
+      ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
+    return { heroId, unfinishedModes, statusSubText,
+      statusText: unfinishedModes.length
+        ? `Chưa có trong: ${unfinishedModes.map(m=>HERO_MODE_GROUPS[m]).join(", ")}${statusSubText ? "\n" + statusSubText : ""}` : "" };
   });
 }
 const SKILL_TAB_DIFFS = {
