@@ -2487,6 +2487,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     try {
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
+      await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       const input=await req.json();
       const delGate=await deletionGate(guildDb,account,String(input.action||""));
       if(delGate) return reply(delGate,403);
