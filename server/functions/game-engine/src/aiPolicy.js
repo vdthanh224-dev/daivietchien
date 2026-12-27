@@ -810,7 +810,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   if (heroHasSkill(ai, 'BAN_THAN') && !(c2.than || []).length && hand.length >= 4
       && !hand.some((c) => isSlash(c))) skill('Bán Than', null, null, 65);
   if (heroHasSkill(ai, 'AO_CHAM') && !c2.aoChamLost) {
-    const wantBia = enemies.some((x) => (x.chua2?.bay || 0) > 0) && hand.some((c) => isSlash(c));
+    const wantBia = hand.some((c) => isSlash(c)) && (ai.hp >= 3 || enemies.some((x) => (x.chua2?.bay || 0) > 0));
     skill('Áo Chàm', null, null, 30, { stance: wantBia ? 'BIA' : 'RUNG' });
   }
   return plans.sort((a, b) => b.score - a.score);

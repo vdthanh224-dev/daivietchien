@@ -38,10 +38,10 @@ const totalCards = (s) => s._deck.length + s._discard.length + s.players.reduce(
 
 {
   const expect = {
-    HERO_34: ["DINH_MUU", "TRU_GIAN", 3], HERO_40: ["PHAT_CHAN", "NGU_CHINH", 4],
+    HERO_34: ["DINH_MUU", "TRU_GIAN", 4], HERO_40: ["PHAT_CHAN", "NGU_CHINH", 5],
     HERO_43: ["CAY_TICH", "NHIEP_TRIEU", 3], HERO_44: ["DAP_DAT", "LEO_THANH", 5],
-    HERO_45: ["AO_CHAM", "VUON_TRONG", 4], HERO_48: ["KHAI_TRIEU", "NHUONG_NGOI", 3],
-    HERO_50: ["OAN_HAN", "DI_NGON", 3], HERO_54: ["DOAT_SAO", "TUNG_BINH", 3],
+    HERO_45: ["AO_CHAM", "VUON_TRONG", 5], HERO_48: ["KHAI_TRIEU", "NHUONG_NGOI", 4],
+    HERO_50: ["OAN_HAN", "DI_NGON", 5], HERO_54: ["DOAT_SAO", "TUNG_BINH", 3],
     HERO_56: ["NAT_CAM", "CO_NGHIA", 4], HERO_58: ["BAN_THAN", "VAN_DON", 4]
   };
   for (const [id, [a, b, hp]] of Object.entries(expect)) {
