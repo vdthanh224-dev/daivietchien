@@ -139,7 +139,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (!m.deletion) return { ok: true, cancelled: false };
       if (now >= m.deletion.deleteAt) return { blocked:true, error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
       if (!freshAuth(account, now)) return { blocked:true, error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
-      delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionAllowedIat=(()=>{const v=Number(account.authIssuedAt)||now;return v<1e12?v*1000:v;})(); m.sessionEpochAt=Math.max(Number(m.sessionEpochAt)||0, now); // epoch không lùi, JWT hủy sống qua allowedIat
+      delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionAllowedIat=(()=>{const v=Number(account.authIssuedAt)||now;return v<1e12?v*1000:v;})(); m.sessionEpochAt=Math.max(Number(m.sessionEpochAt)||0, m.sessionAllowedIat); // epoch không lùi quá JWT hủy, đăng nhập mới sống
       delete index[account.$id];
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
