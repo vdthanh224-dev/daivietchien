@@ -199,7 +199,7 @@ export async function legalGateCheck(db, account, now = Date.now()) {
     if (m.legal?.complete && ageOn(m.legal.birthDate, now) < 18) {
       const day = vnDayKey(now);
       const play = m.legalPlay?.day === day ? m.legalPlay : { day, seconds: 0, lastSeenAt: now };
-      play.seconds = int(play.seconds) + Math.min(3600, Math.max(0, Math.floor((now - int(play.lastSeenAt || now)) / 1000)));
+      play.seconds = int(play.seconds) + Math.min(90, Math.max(0, Math.floor((now - int(play.lastSeenAt || now)) / 1000)));
       play.lastSeenAt = now; m.legalPlay = play;
       await tx.put("guild_members", account.$id, m);
     }
