@@ -24,7 +24,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
-import { availableHeroIds, heroAvailabilityView, heroSkillTabsView, isHeroAvailableInMode } from "./hero_catalog.js";
+import { availableHeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, KY_SU_VERSION } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -2522,7 +2522,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(["A","B","C","D"].includes(input.voiceId)) m.audio.voiceId=input.voiceId; await tx.put("guild_members",account.$id,m); }
         return {ok:true,audio:m.audio};
       }));
-      if(input.action==="hero_catalog_view") return reply({ok:true,heroAvailability:heroAvailabilityView(),heroSkillTabs:heroSkillTabsView()});
+      if(input.action==="hero_catalog_view") return reply({ok:true,heroAvailability:heroAvailabilityView(),heroSkillTabs:heroSkillTabsView(),heroKySu:heroKySuView(input.heroId),kySuVersion:KY_SU_VERSION});
       if(String(input.action).startsWith("account_level_")) {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);

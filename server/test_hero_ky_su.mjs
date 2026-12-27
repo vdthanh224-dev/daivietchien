@@ -1,0 +1,18 @@
+import { HEROES } from "./functions/game-engine/src/heroes.js";
+import { heroKySuView, heroSkillTabsView, heroAvailabilityView, KY_SU_VERSION } from "./hero_catalog.js";
+import { HERO_KY_SU, heroKySuText } from "./hero_ky_su.js";
+let pass=0; const ok=(c,m)=>{ if(!c) throw new Error("FAIL "+m); pass++; console.log("PASS",m); };
+const v=heroKySuView();
+ok(v.length===100,"đủ 100 tướng");
+ok(v.every((h,i)=>h.heroId===i+1),"ID tuần tự 1-100");
+ok(v.every(h=>h.heroName===HEROES[`HERO_${h.heroId}`].name),"tên khớp HEROES 100/100");
+ok(new Set(v.map(h=>h.kySu)).size===100,"100 đoạn duy nhất");
+ok(v.every(h=>h.available&&h.wordCount>=80&&h.wordCount<=130),"mỗi đoạn 80-130 chữ, có dữ liệu");
+ok(v.every(h=>h.isLegend===/truyền thuyết|thần tích/i.test(h.kySu)),"nhãn truyền thuyết nhất quán chính văn");
+ok(v[0].isLegend===true&&v[0].heroName==="Cao Lỗ","ID1 Cao Lỗ có nhãn truyền thuyết");
+ok(v[99].heroName==="Nguyễn Nhữ Lãm","ID100 Nguyễn Nhữ Lãm");
+ok(heroKySuView(9).length===1&&heroKySuView(9)[0].heroName==="Triệu Thị Trinh","lọc một tướng heroId=9");
+ok(heroKySuText(101).includes("đang được biên soạn"),"thiếu dữ liệu ghi Đang biên soạn, không bịa");
+ok(Object.keys(HERO_KY_SU).length===100&&KY_SU_VERSION==="2026-12-27","một nguồn 100 mục + version");
+ok(heroSkillTabsView().length===100&&heroAvailabilityView().length===100,"skillTabs/availability không vỡ");
+console.log(pass+" PASS");

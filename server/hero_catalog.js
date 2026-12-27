@@ -1,4 +1,6 @@
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
+import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
+export { KY_SU_VERSION };
 
 // Một nguồn duy nhất cho trạng thái tướng theo chế độ và mô tả skill 4 tab.
 export const HERO_MODE_GROUPS = Object.freeze({
@@ -162,5 +164,18 @@ export function heroSkillTabsView() {
       statusText:heroAvailabilityView()[heroId-1].statusText,
       tabs:[tab("goc","Gốc (2v2)",goc),tab("1v1","1v1",diff[0]),
         tab("vuong_trieu","Vương Triều",diff[1]),tab("quoc_chien","Quốc Chiến",diff[2])] };
+  });
+}
+
+// Ký sử một nguồn: đủ 100 tướng, tên lấy từ HEROES, nhãn truyền thuyết suy từ chính văn.
+export function heroKySuView(heroId) {
+  const ids = heroId === undefined || heroId === null || heroId === ""
+    ? Array.from({length:100},(_,i)=>i+1) : [Number(heroId)];
+  return ids.map(id=>{
+    const text = heroKySuText(id);
+    return { heroId:id, heroName:HEROES[`HERO_${id}`]?.name || `HERO_${id}`,
+      kySu:text, isLegend:/truyền thuyết|thần tích/i.test(text),
+      wordCount:text.trim().split(/\s+/).length,
+      available:Object.hasOwn(HERO_KY_SU, id) };
   });
 }
