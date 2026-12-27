@@ -317,9 +317,9 @@ async function settleGuildMatch(room,seat) {
   const opponentSeats = opponents.filter(p => !p.isAI && !String(p.heroId || "").startsWith("BOSS_")
     && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
   // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
-  const pvpRankEligible = !player.abandoned && !slot.abandoned && !player.afkTakeover && (Number(player.afkStreak)||0) < 2 && PVP_RANK_MODES.has(room.draft.modeId)
+  const pvpRankEligible = ((player.abandoned||slot.abandoned) || !player.afkTakeover) && (Number(player.afkStreak)||0) < 2 && PVP_RANK_MODES.has(room.draft.modeId)
     && opponents.length > 0 && opponentSeats.length === opponents.length;
-  const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner,
+  const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && !player.abandoned && !slot.abandoned, lootDrops: (!player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     m.expReceipts=m.expReceipts||{}; const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
@@ -330,6 +330,7 @@ async function settleGuildMatch(room,seat) {
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
       const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
       m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
+    if((player.abandoned||slot.abandoned)&&["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"].includes(room.draft.modeId)){const _d2=new Date(Date.now()+7*3600000).toISOString().slice(0,10); m.abandonDay=m.abandonDay?.day===_d2?m.abandonDay:{day:_d2,count:0}; m.abandonDay.count++; m.pvpLockUntil=Date.now()+[5,15,30][Math.min(2,m.abandonDay.count-1)]*60000;}
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
