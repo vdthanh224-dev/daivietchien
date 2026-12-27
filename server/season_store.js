@@ -39,8 +39,8 @@ function seedClaimed(user, season) {
   return [...new Set(data.claimedTiers.map(Number).filter(t => t >= 1 && t <= SEASON_MAX_TIER))].sort((a, b) => a - b);
 }
 function view(state, member, now = Date.now()) {
-  return { ok: true, season: { seasonId: state.seasonId, xp: Math.max(0,Number(state.xp)||0),
-    level: Math.min(SEASON_MAX_TIER, Math.floor(state.xp / SEASON_XP_PER_TIER)),
+  return { ok: true, season: { seasonId: state.seasonId, xp: Math.min(14000,Math.max(0,Number(state.xp)||0)),
+    level: Math.min(SEASON_MAX_TIER, Math.max(0,Math.floor(Math.min(14000,Math.max(0,Number(state.xp)||0)) / SEASON_XP_PER_TIER))),
     claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: state.prevSeason || null,
     progress: (() => { const _vn=new Date(now+7*3600000), _day=_vn.toISOString().slice(0,10), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10);
       const d=state.daily?.day===_day?state.daily:{day:_day,plays:0,wins:0}, w=state.weekly?.week===_week?state.weekly:{week:_week,plays:0,wins:0,brawlWins:0}, r=(state.receipts&&typeof state.receipts==="object"&&!Array.isArray(state.receipts))?state.receipts:{};
