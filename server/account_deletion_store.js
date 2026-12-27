@@ -44,7 +44,7 @@ async function purgeExpired(tx, uid, now) {
             const cm = await tx.get("guild_members", cand).catch(() => null);
             if (cm && cm.guild === m.guild && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
           }
-          if (!g.leader && g.members.length) g.pendingLeader = true;
+          if (!g.leader && g.members.length) { g.leader = g.deputies[0] || g.members[0]; g.pendingLeader = true; }
         } }
       if (g.members.length) await tx.put("guilds", m.guild, g);
       else { g.deleted = true; g.deletedAt = now; g.leader = ""; g.members = []; g.deputies = []; g.applications = [];
