@@ -4,7 +4,7 @@ export function gachaDrawHero(rand = Math.random) { return 1 + Math.floor(rand()
 export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_view") return db.transaction(async tx => { const m=await tx.get("guild_members",user.$id)||{}; const shards={}; if(m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards)) for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) shards[h]=(shards[h]||0)+Math.max(0,Math.floor(Number(v)||0));} return { ok:true, poolSize:GACHA_POOL_SIZE, odds:"1/100", pity:false, serverTime:now, shards, ownedHeroes:[...new Set((Array.isArray(m.ownedHeroes)?m.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100))], heroTickets:Math.max(0,Math.floor(Number(m.tickets)||0)), tickets:Math.max(0,Math.floor(Number(m.tickets)||0)), unlockCost:10, exchangeCost:3, ticketExchangeCost:20 }; });
   if (input.action === "gacha_refund") return db.transaction(async tx => {
-    const m = await tx.get("guild_members", user.$id) || {}; m.shards = m.shards || {};
+    const m = await tx.get("guild_members", user.$id) || {}; {const _s={}; if(m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards)) for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _s[h]=(_s[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_s; m.tickets=Math.max(0,Math.floor(Number(m.tickets)||0));}
     if (m.gachaRefund && Object.keys(m.gachaRefund).length) return { ok: true, duplicate: true, refunded: m.gachaRefund };
     const refunded = {};
     const levels = {};
