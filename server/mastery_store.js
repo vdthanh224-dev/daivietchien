@@ -53,7 +53,7 @@ export async function masteryAction(db,user,input,now=Date.now()){
       const key=String(input.matchId||""), hero=String(int(input.heroId));
       if(key&&hero!=="0"&&!state.receipts[key]){ state.receipts[key]=1;
         const h=state.heroes[hero]||={xp:0,claimed:[]};
-        h.xp=Math.min(40000,int(h.xp)+(input.won?35:15));
+        h.xp=Math.min(40000,int(h.xp)+(Number.isFinite(input.masteryXP)?Math.max(0,Math.min(60,Math.floor(input.masteryXP))):(input.won?35:15)));
         await tx.put("guilds",stateId,state); }
       return view({});
     }

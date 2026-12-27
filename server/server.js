@@ -335,11 +335,12 @@ async function settleGuildMatch(room,seat) {
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
-  if (result.lootEligible && room.draft.modeId!=="boss_coop")
+  if (result.lootEligible && !player.abandoned && !slot.abandoned && room.draft.modeId!=="boss_coop") {
     await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
-    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner}).catch(()=>{});
+    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
+  }
   return settled;
 }
 function settleGuildRoom(room) {
