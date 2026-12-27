@@ -80,14 +80,14 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: member.ownedHeroes, skins: member.skins, equippedSkins: member.equippedSkins,
+    ownedHeroes: member.ownedHeroes, skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: member.heroLevels || {},
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
 }
 export async function accountLevelAction(db, account, input, now = Date.now()) {
   const action = String(input.action || "");
-  if (!["account_level_view","account_level_claim","account_level_hero_claim","account_level_skin_equip","account_level_shard_spend"].includes(action))
+  if (!["account_level_view","account_level_claim","account_level_hero_claim","account_level_skin_equip","account_level_shard_spend","hero_level_upgrade"].includes(action))
     return { error: "Thao tác cấp tài khoản không hợp lệ.", code: "invalid_action" };
   return db.transaction(async tx => {
     const m = migrate(await tx.get("guild_members", account.$id) || {});
@@ -133,6 +133,17 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       m.equippedSkins[heroId] = skinId;
       await tx.put("guild_members", account.$id, m);
       return { ...accountLevelView(m), equipped: { heroId, skinId } };
+    }
+    if (action === "hero_level_upgrade") {
+      const heroId = Number(input.heroId);
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
+      m.heroLevels = m.heroLevels && typeof m.heroLevels === "object" ? m.heroLevels : {};
+      if ((m.heroLevels[heroId] || 1) >= 2) return { ...accountLevelView(m), duplicate: true };
+      m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
+      if (int(m.shards[heroId]) < 10) return { error: "Không đủ mảnh tướng.", code: "insufficient_shards" };
+      m.shards[heroId] = int(m.shards[heroId]) - 10; m.heroLevels[heroId] = 2;
+      await tx.put("guild_members", account.$id, m);
+      return { ...accountLevelView(m), upgraded: { heroId, level: 2 } };
     }
     if (action === "account_level_shard_spend") {
       const heroId = Number(input.heroId), amount = Number(input.amount);
