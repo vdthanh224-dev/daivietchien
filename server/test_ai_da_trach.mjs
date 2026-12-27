@@ -7,7 +7,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { CARD_SUBTYPES } from "./functions/game-engine/src/deck.js";
 
-function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade", rank = 7) {
+function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Đen", rank = 7) {
   return { id, name, subType, suit, rank, category: 0 };
 }
 
@@ -16,8 +16,8 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
   const state = initGame("test-ai-skip-da-trach", [
     { seat: 1, heroId: "HERO_1", isAI: true },  // AI (Team 1)
     { seat: 2, heroId: "HERO_14", isAI: false }, // Triệu Quang Phục (Team 2)
-    { seat: 3, heroId: "HERO_2", isAI: false },  // Team 1
-    { seat: 4, heroId: "HERO_4", isAI: false }   // Lê Chân (Team 2)
+    { seat: 3, heroId: "HERO_4", isAI: false },  // Lê Chân (Team 2)
+    { seat: 4, heroId: "HERO_2", isAI: false }   // Team 1
   ]);
 
   state.phase = "PLAY";
@@ -25,13 +25,14 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
   state.slashesUsedThisTurn = 0;
 
   // AI có 1 lá Trảm
-  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.SLASH)];
+  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL)];
+  state.players[0].equipments = [{ id: 'range-2', name: 'Trường Đao', subType: CARD_SUBTYPES.WEAPON, range: 2 }];
 
   // Seat 2 (Triệu Quang Phục) không có bài trên tay (Dạ Trạch kích hoạt)
   state.players[1].hand = [];
 
-  // Seat 4 (Lê Chân) có bài trên tay
-  state.players[3].hand = [makeCard("dodge-4", "Đỡ", CARD_SUBTYPES.DODGE)];
+  // Seat 3 (Lê Chân) có bài trên tay
+  state.players[2].hand = [makeCard("dodge-4", "Đỡ", CARD_SUBTYPES.DODGE)];
 
   // AI thực hiện lượt
   const res = handleAIStep(state, 1);
@@ -40,8 +41,8 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
   // Kiểm tra mục tiêu bị Trảm: Phải là Seat 4 (Lê Chân), tuyệt đối không được là Seat 2 (Triệu Quang Phục)
   const slashAction = state.actionHistory.find((a) => (a.type === "PLAY_SLASH" || a.type === "PLAY_CARD") && a.cardName?.includes("Trảm"));
   assert.ok(slashAction, "AI phải đánh lá Trảm");
-  assert.equal(slashAction.targetSeat, 4, "Mục tiêu của Trảm phải là Seat 4, không được đánh Triệu Quang Phục");
-  console.log("[PASS] Test 1: AI chọn Seat 4 thay vì Triệu Quang Phục 0 bài");
+  assert.equal(slashAction.targetSeat, 3, "Mục tiêu của Trảm phải là Seat 3, không được đánh Triệu Quang Phục");
+  console.log("[PASS] Test 1: AI chọn Seat 3 thay vì Triệu Quang Phục 0 bài");
 }
 
 // Test 2: AI không đánh Trảm khi kẻ địch duy nhất là Triệu Quang Phục đang không có bài
@@ -54,6 +55,7 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
   ]);
 
   // Seat 4 đã chết
+  state.players[2].hp = 0;
   state.players[3].hp = 0;
 
   state.phase = "PLAY";
@@ -61,7 +63,7 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
   state.slashesUsedThisTurn = 0;
 
   // AI có 1 lá Trảm
-  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.SLASH)];
+  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL)];
 
   // Triệu Quang Phục không có bài trên tay
   state.players[1].hand = [];
@@ -85,14 +87,15 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
     { seat: 4, heroId: "HERO_4", isAI: false }   // Dead (Team 2)
   ]);
 
+  state.players[2].hp = 0;
   state.players[3].hp = 0;
   state.phase = "PLAY";
   state.turnSeat = 1;
 
   // AI có cả Rượu và Trảm
   state.players[0].hand = [
-    makeCard("wine-1", "Hủ Rượu", CARD_SUBTYPES.WINE),
-    makeCard("slash-1", "Trảm", CARD_SUBTYPES.SLASH)
+    makeCard("wine-1", "Miếng Trầu", CARD_SUBTYPES.WINE),
+    makeCard("slash-1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL)
   ];
   state.players[1].hand = []; // Triệu Quang Phục 0 bài
 
@@ -112,13 +115,14 @@ function makeCard(id, name, subType = CARD_SUBTYPES.ATTACK_NORMAL, suit = "Spade
     { seat: 4, heroId: "HERO_4", isAI: false }   // Dead (Team 2)
   ]);
 
+  state.players[2].hp = 0;
   state.players[3].hp = 0;
   state.phase = "PLAY";
   state.turnSeat = 1;
   state.slashesUsedThisTurn = 0;
 
   // AI có Trảm
-  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.SLASH)];
+  state.players[0].hand = [makeCard("slash-1", "Trảm", CARD_SUBTYPES.ATTACK_NORMAL)];
 
   // Triệu Quang Phục CÓ bài trên tay (Dạ Trạch KHÔNG kích hoạt)
   state.players[1].hand = [makeCard("dodge-2", "Đỡ", CARD_SUBTYPES.DODGE)];

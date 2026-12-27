@@ -6,7 +6,7 @@ import {
   tickGameState,
 } from "./functions/game-engine/src/gameEngine.js";
 
-function makeCard(id, name, subType = 1, suit = "Spade", rank = 7) {
+function makeCard(id, name, subType = 1, suit = "Đen", rank = 7) {
   return { id, name, subType, suit, rank, category: 0 };
 }
 
@@ -26,6 +26,7 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   const slash = makeCard("slash-1", "Trảm", 1);
   state.players[0].hand = [slash];
   state.players[1].hand = [makeCard("hand-kct-1", "Sát", 1), makeCard("hand-kct-2", "Đỡ", 2)];
+  state.players[1].equipments = [{ id: "range-2", name: "Trường Đao", subType: 6, range: 2 }];
 
   const playRes = handlePlayCard(state, 1, slash.id, 2);
   assert.equal(playRes?.success, true);
@@ -36,8 +37,8 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   const aiRes = handleAIReaction(state, 2);
   assert.equal(aiRes?.success, true, "AI Nghịch Ý phản ứng thành công");
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE", "Sau Nghịch Ý phải chuyển sang AWAIT_SLASH_DEFENSE");
-  assert.equal(state.waitingTargetSeat, 3, "Mục tiêu bị chuyển Trảm phải là Seat 3 (kẻ địch trong tầm)");
-  assert.equal(state.activeCard.targetSeat, 3, "activeCard.targetSeat phải cập nhật thành Seat 3");
+  assert.equal(state.waitingTargetSeat, 4, "Mục tiêu bị chuyển Trảm phải là Seat 4 (kẻ địch trong tầm)");
+  assert.equal(state.activeCard.targetSeat, 4, "activeCard.targetSeat phải cập nhật thành Seat 4");
   console.log("✅ Test 1: AI Nghịch Ý chuyển Trảm sang kẻ địch trong tầm thành công");
 }
 
@@ -51,7 +52,7 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   ]);
   state.phase = "PLAY";
   state.turnSeat = 1;
-  state.players[2].hp = 0; // Seat 3 dead
+  state.players[3].hp = 0; // Seat 4 (địch còn lại) chết
 
   const slash = makeCard("slash-1", "Trảm", 1);
   state.players[0].hand = [slash];
@@ -83,6 +84,7 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   const slash = makeCard("slash-1", "Trảm", 1);
   state.players[0].hand = [slash];
   state.players[1].hand = [makeCard("hand-kct-1", "Sát", 1)];
+  state.players[1].equipments = [{ id: "range-2", name: "Trường Đao", subType: 6, range: 2 }];
   handlePlayCard(state, 1, slash.id, 2);
   assert.equal(state.phase, "AWAIT_NGHICH_Y");
 
@@ -91,7 +93,7 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   const tickRes = tickGameState(state);
   assert.equal(tickRes?.changed, true);
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE", "Game loop không bị treo, đã chuyển phase");
-  assert.equal(state.waitingTargetSeat, 3);
+  assert.equal(state.waitingTargetSeat, 4);
   console.log("✅ Test 3: tickGameState tự động phản ứng cho AI sau 2.5s không bị đơ kẹt");
 }
 
@@ -105,7 +107,7 @@ console.log("=== Testing AI Kiều Công Tiễn (Nghịch Ý) ===");
   ]);
   state.phase = "PLAY";
   state.turnSeat = 1;
-  state.players[2].hp = 0; // Kẻ địch duy nhất còn lại là caster Seat 1
+  state.players[3].hp = 0; // Kẻ địch duy nhất còn lại là caster Seat 1
 
   const slash = makeCard("slash-1", "Trảm", 1);
   state.players[0].hand = [slash];

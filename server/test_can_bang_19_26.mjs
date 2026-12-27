@@ -13,7 +13,7 @@ assert.match(SKILLS.DUONG_BINH.description,/rút 1 lá/);
 assert.match(SKILLS.NGHIA_TU.description,/1 lần mỗi vòng/);
 assert.match(SKILLS.COC_NGAM.description,/gây sát thương, bạn rút 1 lá/);
 assert.match(SKILLS.THIEN_CAM.description,/từ 2 trở xuống/);
-assert.match(SKILLS.AN_TICH.description,/sau đó rút 1 lá/);
+assert.match(SKILLS.AN_TICH.description,/sau đó rút 2 lá/);
 // Dưỡng Binh rút 1 + Nghĩa Tử 1/vòng
 {
  const st=fresh();const ddn=st.players[0];
@@ -57,7 +57,7 @@ assert.match(SKILLS.AN_TICH.description,/sau đó rút 1 lá/);
  const r2=handlePlayCard(st2,1,'delay3',3);
  assert.ok(r2.success||r2.error);assert.ok(!st2.actionHistory.some(a=>a.type==='THIEN_CAM_BLOCKED'),'hp3 không bị Thiên Cảm chặn');
 }
-// Ẩn Tích dùng Đỡ rút 1
+// Ẩn Tích dùng Đỡ rút 2 (final38)
 {
  const st=fresh([19,22,24,20]);const nx=st.players[2];st.turnSeat=2;
  nx.anTichCards=[card('hidden','Trảm')];
@@ -65,7 +65,7 @@ assert.match(SKILLS.AN_TICH.description,/sau đó rút 1 lá/);
  assert.equal(handlePlayCard(st,2,'slash',3).success,true);
  assert.equal(st.phase,'AWAIT_SLASH_DEFENSE');
  assert.equal(handleRespondAction(st,3,true,'AN_TICH').success,true);
- assert.equal(nx.hand.length,1,'Ẩn Đỡ rút 1');assert.equal(nx.hp,nx.maxHp);
+ assert.equal(nx.hand.length,2,'Ẩn Đỡ rút 2');assert.equal(nx.hp,nx.maxHp);
  assert.ok(st.actionHistory.some(a=>a.type==='AN_TICH_DRAW'));
 }
 console.log('PASS test_can_bang_19_26');
@@ -74,15 +74,15 @@ assert.match(SKILLS.THUY_CHIEN.description,/Bãi Cọc Bạch Đằng, sau đó 
 assert.match(SKILLS.AN_TICH.description,/tối đa 3 lá/);
 {
  const st=fresh();const nq=st.players[1];st.turnSeat=2;
- nq.hand=[card('yellow','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Diamond')];
- assert.equal(handleUseSkill(st,2,'Thủy Chiến',3,'yellow').success,true);
+ nq.hand=[card('orange','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Cam')];
+ assert.equal(handleUseSkill(st,2,'Thủy Chiến',3,'orange').success,true);
  assert.equal(nq.hand.length,1,'Thủy Chiến đặt cọc rút bù 1');
  assert.ok(st.actionHistory.some(a=>a.type==='THUY_CHIEN_TRIGGERED'&&/rút 1 lá/.test(a.description)));
  const st2=fresh();const nq2=st2.players[1],nx2=st2.players[2];st2.turnSeat=2;nx2.hp=2;
- nq2.hand=[card('yellow2','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Club')];
- assert.match(handleUseSkill(st2,2,'Thủy Chiến',3,'yellow2').error,/Thiên Cảm/);
+ nq2.hand=[card('blue2','Đỡ',CARD_SUBTYPES.DODGE,CARD_CATEGORIES.BASIC,'Xanh Dương')];
+ assert.match(handleUseSkill(st2,2,'Thủy Chiến',3,'blue2').error,/Thiên Cảm/);
  assert.equal(nq2.hand.length,1,'bị Thiên Cảm chặn không mất lá, không rút');
- assert.equal(nq2.hand[0].id,'yellow2');
+ assert.equal(nq2.hand[0].id,'blue2');
 }
 // Kế 2: Ẩn Tích trần 2 lá — tích thêm lá thứ hai, đủ 2 không hỏi nữa
 {

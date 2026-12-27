@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { initGame, applyDamageToPlayer, handleRespondAction, hydrateGameState, getDistance } from "./functions/game-engine/src/gameEngine.js";
 
 const mk = (extra = {}) => [1, 2, 3, 4].map((seat) => ({
-  seat, userId: `u${seat}`, generalName: `T${seat}`, heroId: `HERO_${seat + 4}`, maxHp: 4, isAI: true, ...extra[seat],
+  seat, userId: `u${seat}`, generalName: `T${seat}`, heroId: `HERO_${seat + 14}`, maxHp: 4, isAI: true, ...extra[seat],
 }));
 
 // 1) Pattern A-B-B-A + starting hands, both named-team flips pinned.

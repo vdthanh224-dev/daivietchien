@@ -67,11 +67,11 @@ function turnStart(state, seat) {
 
 test("đăng ký tướng 81-90 + 20 skill", () => {
   const expect = {
-    81: ["Đặng Dung", 6, "MAI_KIEM", "DA_TAP"], 82: ["Đặng Tất", 5, "TRAN_PHAP", "VAY_THANH"],
-    83: ["Nguyễn Cảnh Chân", 4, "THUY_BINH", "KHU_MAT"], 84: ["Nguyễn Cảnh Dị", 4, "KY_CHIEN", "MANG_GIAC"],
-    85: ["Nguyễn Biểu", 3, "TRINH_TIET", "CAU_PHONG"], 86: ["Lê Lợi", 4, "KHOI_NGHIA", "CHI_LINH"],
-    87: ["Nguyễn Trãi", 3, "BINH_NGO", "TAM_CONG"], 88: ["Lê Lai", 4, "LIEU_THAN", "AO_BAO"],
-    89: ["Trần Nguyên Hãn", 5, "THUY_KE", "DIA_DAO"], 90: ["Lưu Nhân Chú", 4, "TRANG_TIET", "MA_YEN"]
+    81: ["Đặng Dung", 5, "MAI_KIEM", "DA_TAP"], 82: ["Đặng Tất", 4, "TRAN_PHAP", "VAY_THANH"],
+    83: ["Nguyễn Cảnh Chân", 5, "THUY_BINH", "KHU_MAT"], 84: ["Nguyễn Cảnh Dị", 6, "KY_CHIEN", "MANG_GIAC"],
+    85: ["Nguyễn Biểu", 6, "TRINH_TIET", "CAU_PHONG"], 86: ["Lê Lợi", 3, "KHOI_NGHIA", "CHI_LINH"],
+    87: ["Nguyễn Trãi", 4, "BINH_NGO", "TAM_CONG"], 88: ["Lê Lai", 5, "LIEU_THAN", "AO_BAO"],
+    89: ["Trần Nguyên Hãn", 6, "THUY_KE", "DIA_DAO"], 90: ["Lưu Nhân Chú", 5, "TRANG_TIET", "MA_YEN"]
   };
   for (const [num, [name, hp, s1, s2]] of Object.entries(expect)) {
     const hero = heroes.HEROES[`HERO_${num}`];
@@ -156,7 +156,7 @@ test("82 Vây Thành: dấu Vây giảm trữ bài/khoảng cách, không tự g
   assert.equal(P(st, 3).skillState8190.vayMarks.length, 0);
 });
 
-test("83 Thủy Binh: bài Vàng như Đỡ", () => {
+test("83 Thủy Binh: bài Xanh Dương như Đỡ", () => {
   const st = makeGame(["HERO_10", "HERO_83", "HERO_10", "HERO_10"]);
   const s = slash(); P(st, 1).hand = [s];
   const yellow = C("Trảm", "Club", 0, 0); P(st, 2).hand = [yellow];
@@ -165,7 +165,7 @@ test("83 Thủy Binh: bài Vàng như Đỡ", () => {
   assert.equal(st.phase, "AWAIT_SLASH_DEFENSE");
   res = handleRespondAction(st, 2, true, yellow.id);
   assert.ok(!res.error, res.error);
-  assert.equal(P(st, 2).hp, 4);
+  assert.equal(P(st, 2).hp, 5); // maxHp 5 final38, không mất máu
   assert.equal(st.phase, "PLAY");
 });
 
@@ -236,7 +236,7 @@ test("85 Trinh Tiết: bị Huyết Chiến không ra Trảm, kẻ phát động
   assert.equal(st.phase, "AWAIT_DUEL");
   res = handleRespondAction(st, 2, false, null);
   assert.ok(!res.error, res.error);
-  assert.equal(P(st, 2).hp, 3); // maxHp 3, không mất máu
+  assert.equal(P(st, 2).hp, 6); // maxHp 6 final38, không mất máu
   assert.equal(P(st, 1).hand.length, 1);
   assert.equal(st.phase, "PLAY");
 });
@@ -290,7 +290,7 @@ test("86 Chí Linh: bỏ 1 giảm sát thương, rút 1 đầu lượt sau", () 
   assert.equal(st.phase, "AWAIT_SKILL_8190");
   assert.equal(st.skill8190Prompt.skill, "CHI_LINH");
   handleRespondAction(st, 1, true, null);
-  assert.equal(P(st, 1).hp, 3); // nhận 1 thay vì 2
+  assert.equal(P(st, 1).hp, 2); // maxHp 3 final38, nhận 1 thay vì 2
   assert.equal(P(st, 1).hand.length, 1);
   const before = P(st, 1).hand.length;
   turnStart(st, 1);
@@ -336,7 +336,7 @@ test("88 Liều Thân gánh sát thương chí tử; Áo Bào chuyển + hồi/r
   assert.equal(st.skill8190Prompt.skill, "LIEU_THAN");
   handleRespondAction(st, 1, true, null);
   assert.equal(P(st, 4).hp, 1);
-  assert.equal(P(st, 1).hp, 1); // 4 - (2+1)
+  assert.equal(P(st, 1).hp, 2); // 5 - (2+1) final38
   const st2 = makeGame(["HERO_88", "HERO_10", "HERO_10", "HERO_10"]);
   P(st2, 4).hp = 1; P(st2, 4).maxHp = 4;
   applyDamageToPlayer(st2, 4, 1, "test", "NORMAL", false, { attackerSeat: 2 });
@@ -344,7 +344,7 @@ test("88 Liều Thân gánh sát thương chí tử; Áo Bào chuyển + hồi/r
   handleRespondAction(st2, 1, true, "AO_BAO");
   assert.equal(P(st2, 4).hp, 2); // hồi 1
   assert.equal(P(st2, 4).hand.length, 1); // rút 1
-  assert.equal(P(st2, 1).hp, 3);
+  assert.equal(P(st2, 1).hp, 4); // maxHp 5 final38 - 1
   assert.equal(P(st2, 1).skillState8190.aoBaoUsed, true);
 });
 

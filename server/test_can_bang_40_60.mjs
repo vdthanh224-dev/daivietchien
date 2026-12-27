@@ -9,7 +9,7 @@ function fresh(heroes){
  st.status='PLAYING';st.phase='PLAY';st.turnSeat=1;return st;
 }
 // --- Mo ta dong bo luat 40/60 ---
-assert.match(SKILLS.LAP_LANG.description,/sát thương đã gây trong lượt \+1, tối đa 3 lá/);
+assert.match(SKILLS.LAP_LANG.description,/sát thương đã gây trong lượt, tối đa 2 lá/);
 assert.match(SKILLS.KHOI_BINH.description,/tối đa rút 2 lá theo cách này/);
 assert.match(SKILLS.KHOAN_GIAN.description,/làm tròn xuống/);
 assert.match(SKILLS.LUC_DICH.description,/tối đa 1\)/);
@@ -23,10 +23,10 @@ assert.match(SKILLS.MAT_HIEU.description,/khoảng cách 2/);
 assert.match(SKILLS.CHAN_GIAP.description,/rút ngay 3 lá/);
 assert.match(SKILLS.DA_TAP.description,/khoảng cách 3/);
 assert.doesNotMatch(SKILLS.VAY_THANH.description,/Đầu lượt của bạn, bỏ 1 dấu/);
-assert.equal(HEROES.HERO_97.maxHp,5,'Nguyen Chich 5 mau');
+assert.equal(HEROES.HERO_97.maxHp,4,'Nguyen Chich 4 mau final38');
 assert.match(SKILLS.LAN_TRAI.description,/còn sống khi hết hiệu ứng, rút 1 lá/);
 assert.doesNotMatch(SKILLS.DU_CHAN.description,/bỏ 1 lá rồi đoán/);
-assert.match(SKILLS.CHIEU_DU.description,/bỏ 3 lá trên tay/);
+assert.match(SKILLS.CHIEU_DU.description,/bỏ 2 lá trên tay/);
 assert.match(SKILLS.THUY_KE.description,/sau đó rút 2 lá bài/);
 assert.match(SKILLS.VAN_SACH.description,/thứ nhất và thứ ba/);
 assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
@@ -57,10 +57,10 @@ assert.match(SKILLS.HOA_DAN.description,/rút 3 lá bài/);
  assert.equal(r.success,true,r.error);
  assert.equal(p.hand.length,2,'Du Chan dung rut 2, khong phi');
 }
-// --- Nguyen Chich vao tran 4 mau ---
+// --- Nguyen Chich vao tran 4 mau final38 ---
 {
  const st=fresh([97,22,20,19]);
- assert.equal(st.players[0].maxHp,5);assert.equal(st.players[0].hp,5);
+ assert.equal(st.players[0].maxHp,4);assert.equal(st.players[0].hp,4);
 }
 // --- Mat Hieu dat duoc o khoang cach 2 ---
 {

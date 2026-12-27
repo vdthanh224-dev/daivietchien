@@ -6,7 +6,7 @@ import { SKILLS } from "./functions/game-engine/src/heroes.js";
 console.log("=== Cân bằng Thánh Thiên (Dũng Nữ) + Bà Triệu (Oai Nhược) ===");
 assert.match(SKILLS.DUNG_NU.description, /luôn khiến mục tiêu phải đánh ra 2 lá Đỡ/);
 assert.match(SKILLS.OAI_NHUOC.description, /Trảm đầu tiên bạn đánh ra trong mỗi lượt/);
-assert.match(SKILLS.THU_MUC.description, /bỏ 1 lá bài Đỏ hoặc bài Trắng/, "Thủ Mục giữ nguyên");
+assert.match(SKILLS.THU_MUC.description, /bỏ 1 lá bài Đỏ hoặc bài Cam/, "Thủ Mục theo bốn màu mới");
 
 const card = (id, subType, suit = "Spade") => ({ id, name: "Trảm", suit, rank: 7, category: CARD_CATEGORIES.BASIC, subType });
 function stateWith(hero1) {
@@ -33,15 +33,15 @@ for (const [casterHp, targetHp, want] of [[4, 4, 2], [4, 3, 2], [3, 4, 2], [2, 2
 }
 console.log("✅ Dũng Nữ: luôn cần 2 Đỡ bất kể máu");
 
-// Oai Nhược: Trảm THƯỜNG đầu tiên kích; đối phương hết bài chọn chịu sát thương không treo
+// Oai Nhược: Trảm THƯỜNG đầu tiên kích khi đối phương có >=2 lá; chọn chịu sát thương không treo
 {
   const st = stateWith("HERO_9");
   st.players[0].hand = [card("s1", CARD_SUBTYPES.ATTACK_NORMAL), card("s2", CARD_SUBTYPES.ATTACK_FIRE, "Heart")];
-  st.players[1].hand = []; st.players[1].hp = 4;
+  st.players[1].hand = [card("oai-a", CARD_SUBTYPES.ATTACK_NORMAL), card("oai-b", CARD_SUBTYPES.ATTACK_NORMAL)]; st.players[1].hp = 4;
   assert.equal(handlePlayCard(st, 1, "s1", 2).success, true);
   assert.equal(st.phase, "AWAIT_OAI_NHUOC", "Trảm thường đầu tiên phải kích Oai Nhược");
   assert.equal(handleRespondAction(st, 2, false, null).success, true);
-  assert.equal(st.players[1].hp, 2, "Hết bài: chịu 2 sát thương (Chiến Tượng luôn +1), không treo");
+  assert.equal(st.players[1].hp, 2, "Từ chối Oai Nhược: chịu 2 sát thương (Chiến Tượng luôn +1), không treo");
   // Trảm thứ hai trong lượt (dù Hỏa) không kích nữa
   st.phase = "PLAY"; st.turnSeat = 1; st.slashesUsedThisTurn = 0;
   assert.equal(handlePlayCard(st, 1, "s2", 2).success, true);
@@ -76,7 +76,7 @@ console.log("✅ Dũng Nữ: luôn cần 2 Đỡ bất kể máu");
   st.phase = "PLAY";
   assert.equal(st.players[0].oaiNhuocUsedThisTurn, false, "Cờ Oai Nhược reset đầu lượt mới");
   st.players[0].hand = [card("s3", CARD_SUBTYPES.ATTACK_NORMAL)];
-  st.players[1].hand = []; const hpBefore = st.players[1].hp;
+  st.players[1].hand = [card("oai-c", CARD_SUBTYPES.ATTACK_NORMAL), card("oai-d", CARD_SUBTYPES.ATTACK_NORMAL)]; const hpBefore = st.players[1].hp;
   assert.equal(handlePlayCard(st, 1, "s3", 2).success, true);
   assert.equal(st.phase, "AWAIT_OAI_NHUOC", "Lượt mới Trảm đầu tiên kích lại");
   assert.equal(handleRespondAction(st, 2, false, null).success, true);
@@ -115,18 +115,9 @@ console.log("Thánh Thiên + Bà Triệu cân bằng OK");
   console.log("✅ Khởi Binh: tối đa 1 lần/lượt mỗi người chơi, lượt sau kích lại");
 }
 
-// Tiên Phong Hạn Định Kỹ: rút 4, Trảm không giới hạn, 1 lần/trận
+// Nàng Nội chữa skill đợt 1: không còn Tiên Phong, dùng Cài Cổng/Đêm Mở
 {
   const st = stateWith("HERO_7");
-  st.players[0].hand = [card("tp1", CARD_SUBTYPES.ATTACK_NORMAL), card("tp2", CARD_SUBTYPES.ATTACK_NORMAL)];
-  st.players[1].hand = []; st.players[1].hp = 10;
-  const before = st.players[0].hand.length;
-  assert.equal(handleUseSkill(st, 1, "Tiên Phong", 0).success, true);
-  assert.equal(st.players[0].hand.length, before + 4, "Tiên Phong rút thêm 4");
-  assert.equal(handleUseSkill(st, 1, "Tiên Phong", 0).error !== undefined, true, "Kích lần 2 bị từ chối");
-  assert.equal(handlePlayCard(st, 1, "tp1", 2).success, true);
-  assert.equal(handleRespondAction(st, 2, false, null).success, true);
-  st.phase = "PLAY"; st.turnSeat = 1;
-  assert.equal(handlePlayCard(st, 1, "tp2", 2).success, true, "Trảm thứ hai cùng lượt không bị giới hạn");
-  console.log("✅ Tiên Phong Hạn Định: rút 4, Trảm không giới hạn, 1 lần/trận");
+  assert.equal(handleUseSkill(st, 1, "Tiên Phong", 0).error !== undefined, true, "Tiên Phong cũ phải bị từ chối");
+  console.log("✅ Nàng Nội: Tiên Phong cũ đã gỡ, skill chữa Cài Cổng/Đêm Mở");
 }

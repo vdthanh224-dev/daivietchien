@@ -3,7 +3,7 @@ import { initGame, handleAIStep } from "./functions/game-engine/src/gameEngine.j
 import { CARD_CATEGORIES, CARD_SUBTYPES } from "./functions/game-engine/src/deck.js";
 
 function slash(id = "ai-slash") {
-  return { id, name: "Trảm", suit: "Spade", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL };
+  return { id, name: "Trảm", suit: "Đen", rank: 7, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL };
 }
 
 function resetTurn(state, seat) {
@@ -25,10 +25,11 @@ function resetTurn(state, seat) {
   resetTurn(state, 1);
   state.players[0].hand = [slash()];
   state.players[1].hp = 4;
-  state.players[3].hp = 1;
+  state.players[2].hp = 1;
+  state.players[0].equipments = [{ id: "range-2", subType: CARD_SUBTYPES.WEAPON, range: 2, name: "Trường Đao" }];
 
   assert.equal(handleAIStep(state, 1).success, true);
-  assert.equal(state.activeCard?.targetSeat, 4, "AI should prioritize the enemy it can finish");
+  assert.equal(state.activeCard?.targetSeat, 3, "AI should prioritize the enemy it can finish");
 }
 
 // A rebel should pressure the king even when another enemy has less HP.
@@ -63,7 +64,7 @@ console.log("AI strategy target selection: PASS");
   resetTurn(state, 1);
   state.players[0].hand = [
     slash("priority-slash"),
-    { id: "priority-draw", name: "Dụng Binh", suit: "Heart", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.EX_NIHILO },
+    { id: "priority-draw", name: "Dụng Binh", suit: "Đỏ", rank: 1, category: CARD_CATEGORIES.INSTANT_SCROLL, subType: CARD_SUBTYPES.EX_NIHILO },
   ];
   state.players[1].hp = 1;
   assert.equal(handleAIStep(state, 1).success, true);

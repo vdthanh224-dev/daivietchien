@@ -79,7 +79,7 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
 }
 // Chiêu Dụ: địch người thật gây sát thương -> tự chọn bỏ trang bị
 {
-  const s = game(["HERO_70", "HERO_10", "HERO_11", "HERO_15"]);
+  const s = game(["HERO_70", "HERO_11", "HERO_12", "HERO_15"]);
   P(s, 1).hand = [dodge("c1")];
   let r = handleUseSkill(s, 1, "Chiêu Dụ", 2);
   assert.equal(r.success, true, r.error);
@@ -102,9 +102,9 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   assert.equal(s.phase, "PLAY");
   ok("Chiêu Dụ địch tự chọn bỏ trang bị");
 }
-// Chiêu Dụ: địch tự chọn từng lá tay (3 lần)
+// Chiêu Dụ: địch tự chọn từng lá tay (2 lần, final38)
 {
-  const s = game(["HERO_70", "HERO_10", "HERO_11", "HERO_15"]);
+  const s = game(["HERO_70", "HERO_11", "HERO_12", "HERO_15"]);
   P(s, 1).hand = [dodge("c1")];
   handleUseSkill(s, 1, "Chiêu Dụ", 2);
   s.turnSeat = 2; s.phase = "PLAY";
@@ -114,17 +114,17 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   if (s.phase === "AWAIT_SLASH_DEFENSE") handleRespondAction(s, 1, false, null);
   tickGameState(s);
   assert.equal(s.pendingSkill6170?.skill, "CHIEU_DU_PENALTY");
-  for (const id of ["h4", "h3", "h2"]) {
+  for (const id of ["h4", "h3"]) {
     const r = handleRespondAction(s, 2, true, `HAND:${id}`);
     assert.equal(r.success, true, r.error);
   }
-  assert.deepEqual(P(s, 2).hand.map((c) => c.id), ["h1"], "chỉ còn lá không chọn");
+  assert.deepEqual(P(s, 2).hand.map((c) => c.id), ["h1", "h2"], "chỉ còn lá không chọn");
   assert.equal(s.phase, "PLAY");
-  ok("Chiêu Dụ địch tự chọn 3 lá tay");
+  ok("Chiêu Dụ địch tự chọn 2 lá tay");
 }
-// Chiêu Dụ: hết giờ -> tự bỏ 3 lá ít giá trị nhất, không treo
+// Chiêu Dụ: hết giờ -> tự bỏ 2 lá ít giá trị nhất, không treo
 {
-  const s = game(["HERO_70", "HERO_10", "HERO_11", "HERO_15"]);
+  const s = game(["HERO_70", "HERO_11", "HERO_12", "HERO_15"]);
   P(s, 1).hand = [dodge("c1")];
   handleUseSkill(s, 1, "Chiêu Dụ", 2);
   s.turnSeat = 2; s.phase = "PLAY";
@@ -136,13 +136,13 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   assert.equal(s.pendingSkill6170?.skill, "CHIEU_DU_PENALTY");
   const r = executeFallbackReactionForSeat(s, 2, P(s, 2));
   assert.ok(!r?.error, r?.error);
-  assert.equal(P(s, 2).hand.length, 1);
+  assert.equal(P(s, 2).hand.length, 2);
   assert.equal(s.phase, "PLAY");
   ok("Chiêu Dụ hết giờ mặc định");
 }
 // Chiêu Dụ: địch AI gây sát thương -> tự trả giá ngay, không prompt
 {
-  const s = game(["HERO_70", "HERO_10", "HERO_11", "HERO_15"], [2]);
+  const s = game(["HERO_70", "HERO_11", "HERO_12", "HERO_15"], [2]);
   P(s, 1).hand = [dodge("c1")];
   handleUseSkill(s, 1, "Chiêu Dụ", 2);
   s.turnSeat = 2; s.phase = "PLAY";
@@ -152,7 +152,7 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   if (s.phase === "AWAIT_SLASH_DEFENSE") handleRespondAction(s, 1, false, null);
   tickGameState(s);
   assert.notEqual(s.pendingSkill6170?.skill, "CHIEU_DU_PENALTY");
-  assert.equal(P(s, 2).hand.length, 1, "AI đã tự bỏ 3 lá");
+  assert.equal(P(s, 2).hand.length, 2, "AI đã tự bỏ 2 lá");
   ok("Chiêu Dụ AI tự trả giá");
 }
 console.log(`PASS ${pass}`);

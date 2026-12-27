@@ -64,7 +64,7 @@ test("declining Ẩn Tích still enforces discard and does not prompt again", ()
   promptAnTich(state, 5);
   assert.equal(handleRespondAction(state, 1, false, null).success, true);
   assert.equal(state.phase, "DISCARD");
-  assert.equal(handleDiscardCards(state, 1, [state.players[0].hand[0].id]).success, true);
+  assert.equal(handleDiscardCards(state, 1, state.players[0].hand.slice(0, 2).map(c => c.id)).success, true); // maxHp 3 final38: thừa 2
   assert.equal(state.turnSeat, 2);
 });
 
@@ -74,7 +74,7 @@ test("accepting Ẩn Tích continues discarding excess cards", () => {
   assert.equal(handleRespondAction(state, 1, true, "hide-0").success, true);
   assert.equal(state.phase, "DISCARD");
   assert.deepEqual(state.players[0].anTichCards.map(c => c.id), ["hide-0"]);
-  assert.equal(handleDiscardCards(state, 1, ["hide-1"]).success, true);
+  assert.equal(handleDiscardCards(state, 1, ["hide-1", "hide-2"]).success, true); // maxHp 3 final38: thừa 2
   assert.equal(state.turnSeat, 2);
 });
 
@@ -134,7 +134,7 @@ test("AI uses its hidden Ẩn Tích card to dodge a slash", () => {
   assert.equal(handlePlayCard(state, 2, "slash", 1).success, true);
   assert.equal(state.phase, "AWAIT_SLASH_DEFENSE");
   assert.equal(handleAIReaction(state, 1).success, true);
-  assert.equal(player.hp, 4);
+  assert.equal(player.hp, 3); // maxHp 3 final38, không mất máu
   assert.equal(player.anTichCards.length, 0);
   assert.ok(state._discard.some(c => c.id === "hidden"));
 });
@@ -194,6 +194,7 @@ test("AI can finish Ẩn Tích if its hand became empty while waiting", () => {
 test("fallback declines Oai Nhược and resolves slash damage", () => {
   const state = fresh("HERO_9");
   state.players[0].hand = [card("water-slash", CARD_SUBTYPES.ATTACK_WATER)];
+  state.players[1].hand = [card("oai-cost"), card("oai-keep")]; // final38: Oai Nhược chỉ kích khi mục tiêu có >=2 lá
   assert.equal(handlePlayCard(state, 1, "water-slash", 2).success, true);
   assert.equal(state.phase, "AWAIT_OAI_NHUOC");
   const target = state.players[1];

@@ -3,7 +3,7 @@ import { initGame, handleAIStep, handleAIReaction, handlePlayCard, handleRespond
   applyDamageToPlayer, tickGameState } from './functions/game-engine/src/gameEngine.js';
 import { CARD_CATEGORIES as C, CARD_SUBTYPES as S } from './functions/game-engine/src/deck.js';
 
-const card = (id, subType, category = C.BASIC, suit = 'Heart') => ({ id, name: id, subType, category, suit, rank: 9 });
+const card = (id, subType, category = C.BASIC, suit = "Đỏ") => ({ id, name: id, subType, category, suit, rank: 9 });
 function board(hero = 2, mode = '2v2') {
   const size = mode === 'dynasty_8' ? 8 : 4;
   const state = initGame('ai-tactics', Array.from({ length: size }, (_, i) => ({
@@ -36,25 +36,23 @@ for (const hero of [17, 28]) {
   }
 }
 
-for (const [hero, expected] of [[4, 'TRIEU_DANG'], [6, 'BAT_NA'], [16, 'HUNG_SUC'], [21, 'DAN_CAU'], [22, 'THUY_CHIEN'], [24, 'THIEN_CAM'],
-  [25, 'BINH_SAN'], [33, 'DINH_QUOC'], [36, 'TRAO_BAO'], [38, 'MUU_DINH'], [39, 'DOI_DO'],
+for (const [hero, expected] of [[4, 'MO_DAT'], [6, 'BAT_NA'], [16, 'HUNG_SUC'], [21, 'DAN_CAU'], [22, 'THUY_CHIEN'], [24, 'THIEN_CAM'],
+  [29, 'CHAN_LUONG'], [33, 'DINH_QUOC'], [36, 'TRAO_BAO'], [38, 'MUU_DINH'], [39, 'DOI_DO'],
   [42, 'DINH_TRIEU'], [43, 'NHIEP_CHINH'], [49, 'CHUYEN_CHE']]) {
   const state = board(hero);
   const armor = card('enemy-armor', S.ARMOR, C.EQUIPMENT);
   state.players[1].equipments = [armor];
-  state.players[0].hand = [card('cost', S.WINE, C.BASIC, hero === 22 ? 'Club' : 'Spade')];
+  state.players[0].hand = [card('cost', S.WINE, C.BASIC, hero === 22 ? "Xanh Dương" : "Đen")];
   if (hero === 16) { state.players[0].hand = [card('cost-weapon', S.WEAPON, C.EQUIPMENT)]; state.players[1].hp = 1; }
   if (hero === 21) state.players[1].equipments = [{ ...card('long-weapon', S.WEAPON, C.EQUIPMENT), range: 3 }];
   if (hero === 24) state.players[0].hand = [card('delay', S.DAI_HONG_THUY, C.DELAYED_SCROLL)];
-  if (hero === 25) {
-    state.players[0].equipments = [card('old-armor', S.ARMOR, C.EQUIPMENT)];
-    state.players[0].hand = [card('spare-armor', S.ARMOR, C.EQUIPMENT)];
-  }
+  if (hero === 4) state.players[0].hand = Array.from({ length: 4 }, (_, i) => card(`bai-${i}`, S.WINE));
+  if (hero === 29) state.players[1].hand = [card('luong-a', S.DODGE), card('luong-b', S.DODGE)];
   if (hero === 33) { state.players[0].hand.push(card('slash', S.ATTACK_NORMAL)); state.slashesUsedThisTurn = 1; }
-  if (hero === 36) { state.players[0].hand = [card('gift', S.ARMOR, C.EQUIPMENT)]; state.players[2].hp = 1; }
+  if (hero === 36) { state.players[0].hand = [card('gift', S.ARMOR, C.EQUIPMENT)]; state.players[3].hp = 1; }
   if (hero === 39) state.players[0].hand = [];
   if (hero === 42) state.players[0].hand = [card('gift', S.ARROW_RAIN, C.INSTANT_SCROLL)];
-  if (hero === 43) { state.players[0].hand.push(card('gift-heal', S.PEACH)); state.players[2].hp = 1; }
+  if (hero === 43) { state.players[0].hand.push(card('gift-heal', S.PEACH)); state.players[3].hp = 1; }
   ok(handleAIStep(state, 1));
   const actions = state.actionHistory.filter((a) => a.type.includes(expected));
   assert(actions.length > 0 || state.targetCardSelection?.effectType === expected,
@@ -66,7 +64,7 @@ for (const [hero, expected] of [[4, 'TRIEU_DANG'], [6, 'BAT_NA'], [16, 'HUNG_SUC
   const state = board();
   state.players[0].hp = 1;
   state.players[0].hand = [card('risky-water', S.THUY_TRIEU_RUT, C.INSTANT_SCROLL)];
-  for (const p of [state.players[1], state.players[3]]) p.hand = Array.from({ length: 4 }, (_, i) => card(`trick-${p.seat}-${i}`, S.ACEDIA, C.DELAYED_SCROLL));
+  for (const p of [state.players[1], state.players[2]]) p.hand = Array.from({ length: 4 }, (_, i) => card(`trick-${p.seat}-${i}`, S.ACEDIA, C.DELAYED_SCROLL));
   ok(handleAIStep(state, 1));
   assert(state.players[0].hand.some((c) => c.id === 'risky-water'));
 }
@@ -80,20 +78,20 @@ for (let hero = 1; hero <= 50; hero++) {
   ok(handleAIStep(state, 1));
   assert.equal(state.players[0].hp, 2, `HERO_${hero} should heal before attacking`);
   const aoe = board(hero);
-  aoe.players[2].hp = 1;
+  aoe.players[3].hp = 1;
   aoe.players[0].hand = [card('aoe', S.ARROW_RAIN, C.INSTANT_SCROLL)];
   ok(handleAIStep(aoe, 1));
   assert(!aoe.aoeVictimsQueue?.length && aoe.phase !== 'AWAIT_AOE', `HERO_${hero} should spare a dying ally`);
-  assert.equal(aoe.players[2].hp, 1);
+  assert.equal(aoe.players[3].hp, 1);
 }
 
 // Multi-card costs keep the final dodge and healing card.
 {
-  const state = board(19);
-  state.players[0].hand = [card('heal', S.PEACH), card('dodge-a', S.DODGE), card('dodge-b', S.DODGE),
+  const state = board(74);
+  state.players[0].hand = [card('heal', S.PEACH), card('dodge-a', S.DODGE),
     card('cost-a', S.WINE), card('cost-b', S.WINE)];
   ok(handleAIStep(state, 1));
-  assert.equal(state.lastAction.type, 'CAI_CACH_TRIGGERED');
+  assert.equal(state.lastAction.type, 'GIAU_VANG_PLACE');
   assert(state.players[0].hand.some((c) => c.id === 'heal'));
   assert(state.players[0].hand.some((c) => c.id.startsWith('dodge-')));
 }
@@ -102,18 +100,18 @@ for (let hero = 1; hero <= 50; hero++) {
 {
   const state = board();
   state.phase = 'AWAIT_TARGET_CARD'; state.waitingTargetSeat = 1;
-  state.players[2].hand = [card('ally-heal', S.PEACH)];
+  state.players[3].hand = [card('ally-heal', S.PEACH)];
   const delay = card('ally-delay', S.ACEDIA, C.DELAYED_SCROLL);
-  state.players[2].judgements = [delay];
-  state.targetCardSelection = { chooserSeat: 1, targetSeat: 3, effectType: 'TARGET_CARD', operation: 'DESTROY',
+  state.players[3].judgements = [delay];
+  state.targetCardSelection = { chooserSeat: 1, targetSeat: 4, effectType: 'TARGET_CARD', operation: 'DESTROY',
     options: [{ token: 'HAND:0', zone: 'HAND', card: null }, { token: 'JUDGEMENT:ally-delay', zone: 'JUDGEMENT', card: delay }] };
   ok(handleAIReaction(state, 1));
-  assert.equal(state.players[2].judgements.length, 0);
-  assert.equal(state.players[2].hand[0].id, 'ally-heal');
+  assert.equal(state.players[3].judgements.length, 0);
+  assert.equal(state.players[3].hand[0].id, 'ally-heal');
 }
 
 // Nullification follows the affected team, including beneficial enemy cards.
-for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_NIHILO, true], [3, S.EX_NIHILO, false]]) {
+for (const [targetSeat, subType, expectedUse] of [[4, S.ACEDIA, true], [2, S.EX_NIHILO, true], [4, S.EX_NIHILO, false]]) {
   const state = board();
   state.players[0].hand = [card('nullify', S.FLAWLESS_DEFENSE, C.INSTANT_SCROLL)];
   state.phase = 'AWAIT_NULLIFY'; state.waitingTargetSeat = 1;
@@ -131,9 +129,9 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
   state.players[1].equipments = [weapon];
   state.players[1].hand = [card('forced-slash', S.ATTACK_NORMAL)];
   state.players[0].hand = [card('borrow', S.MUON_GUOM_DIET_DICH, C.INSTANT_SCROLL)];
-  ok(handlePlayCard(state, 1, 'borrow', 2, { targetSeat2: 4 }));
+  ok(handlePlayCard(state, 1, 'borrow', 2, { targetSeat2: 3 }));
   ok(handleAIReaction(state, 2));
-  assert.equal(state.players[3].hp, state.players[3].maxHp);
+  assert.equal(state.players[2].hp, state.players[2].maxHp);
   assert(state.players[1].hand.some((c) => c.id === 'forced-slash'));
   assert.equal(state.phase, 'PLAY');
 }
@@ -155,14 +153,14 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
 // Lê Hoàn's additional hit must preserve the pending Trung Kiên prompt.
 {
   const state = board(35);
-  state.players[3].heroId = 'HERO_11';
+  state.players[2].heroId = 'HERO_11';
   state.players[1].hp = 2;
   state.players[0].hand = [card('slash', S.ATTACK_NORMAL)];
   ok(handlePlayCard(state, 1, 'slash', 2));
   ok(handleRespondAction(state, 2, false, null));
   assert.equal(state.phase, 'AWAIT_TRUNG_KIEN');
   assert.equal(state.pendingNearDeath.targetSeat, 2);
-  ok(handleAIReaction(state, 4));
+  ok(handleAIReaction(state, 3));
   assert.equal(state.players[1].hp, 1);
 }
 
@@ -209,10 +207,11 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
   state.players[0].hp = 2; state.players[5].hp = 2;
   const before = state.players.map((p) => p.hand.length);
   ok(handleAIReaction(state, 2));
-  for (const seat of [1, 6]) {
-    assert.equal(state.players[seat - 1].hp, 3);
-    assert.equal(state.players[seat - 1].hand.length, before[seat - 1] + 2);
-  }
+  // Vương Triều: AI chỉ biết Vua công khai, không biết exact Trung Thần ghế 6.
+  assert.equal(state.players[0].hp, 3);
+  assert.equal(state.players[0].hand.length, before[0] + 2);
+  assert.equal(state.players[5].hp, 2);
+  assert.equal(state.players[5].hand.length, before[5]);
   assert.equal(state.players[2].hand.length, before[2]);
   assert.notEqual(state.phase, 'AWAIT_UAT_KHI_TARGET');
 }
@@ -234,7 +233,7 @@ for (const [targetSeat, subType, expectedUse] of [[3, S.ACEDIA, true], [2, S.EX_
   const state = board(16);
   state.players[1].maxHp = 5;
   state.players[1].hp = 5;
-  const wp = (id) => ({ id, name: 'Kiếm Thuận Thiên', category: C.EQUIPMENT, subType: S.WEAPON, range: 2, suit: 'Spade', rank: 6 });
+  const wp = (id) => ({ id, name: 'Kiếm Thuận Thiên', category: C.EQUIPMENT, subType: S.WEAPON, range: 2, suit: "Đen", rank: 6 });
   state.players[0].hand = [wp('w1'), wp('w2'), wp('w3')];
   state.players[0].equipments = [wp('w4')];
   state._deck.push(wp('w-drawn-1'), wp('w-drawn-2'));
