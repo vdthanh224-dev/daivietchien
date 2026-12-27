@@ -50,7 +50,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     if ((m.tickets || 0) < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
     m.tickets -= 1;
     const heroId = gachaDrawHero();
-    m.shards = m.shards || {}; m.shards[heroId] = (m.shards[heroId] || 0) + 5;
+    m.shards=(m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}; {const _n={}; for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _n[h]=(_n[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_n;} m.shards[heroId]=(m.shards[heroId]||0)+5; for(const k of Object.keys(m.receipts)) if(k.startsWith("gacha:")&&now-(m.receipts[k]?.at||0)>30*86400000) delete m.receipts[k];
     if (key) m.receipts[key] = { heroId, at: now };
     await tx.put("guild_members", user.$id, m);
     return { ok: true, heroId, poolSize: 100, odds: "1/100", pity: false, walletDelta: { tickets: -1, shards: { [heroId]: 5 } } };
