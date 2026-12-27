@@ -3093,10 +3093,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if (action === "JOIN_DRAFT") {
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
-          const wsDel = await deletionGate(guildDb, draftAccount, "join_draft").catch(() => null);
+          const wsDel = await deletionGate(guildDb, draftAccount, "join_draft").catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản."}));
           if (wsDel?.code) return socket.send(JSON.stringify({ type: "ERROR", code: wsDel.code, error: wsDel.error }));
           if (legalGateEnabled) {
-            const wsGate = await legalGateCheck(guildDb, draftAccount).catch(() => null);
+            const wsGate = await legalGateCheck(guildDb, draftAccount).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý."}));
             if (wsGate?.blocked) return socket.send(JSON.stringify({ type: "ERROR", code: wsGate.code, error: wsGate.error }));
           }
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
