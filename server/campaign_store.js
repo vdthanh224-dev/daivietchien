@@ -587,19 +587,28 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       for (const side of ["attackers","defenders"]) {
         const before = arena[side].length;
         arena[side] = arena[side].filter((e, i) => !e.uid || isHeroAvailableInMode(e.heroId, "campaign_1v1")
-          || (arena.state && i === 0));
+          || (arena.state && arena.state.status !== "FINISHED" && i === 0));
         if (arena[side].length !== before) arenaChanged = true;
       }
       if (player.queueProvince === province && !entries().some(e => e.uid === uid)) {
         player.queueProvince = null; player.selectedHeroId = null; playerChanged = true;
       }
       if (arena.state && arena.state.status !== "FINISHED") {
-        const headHidden = [arena.attackers[0], arena.defenders[0]]
-          .findIndex(e => e?.uid && !isHeroAvailableInMode(e.heroId, "campaign_1v1"));
+        const heads = [arena.attackers[0], arena.defenders[0]];
+        const hidden = heads.map(e => !!(e?.uid && !isHeroAvailableInMode(e.heroId, "campaign_1v1")));
+        if (hidden[0] && hidden[1]) {
+          // Hai đầu cùng tướng ẩn: gỡ cả hai, không bên nào thắng, không trận mới rollback.
+          arena.attackers.shift(); arena.defenders.shift(); arena.state = null; arenaChanged = true;
+          if (player.queueProvince === province && !entries().some(e => e.uid === uid)) {
+            player.queueProvince = null; player.selectedHeroId = null; playerChanged = true;
+          }
+        } else {
+        const headHidden = hidden.findIndex(Boolean);
         if (headHidden >= 0) {
           arena.state.campaignForfeit = true; arena.state.status = "FINISHED";
           arena.state.winningTeamId = headHidden === 0 ? "garrison" : "attacker";
           await settle(); arenaChanged = true;
+        }
         }
       }
     }
