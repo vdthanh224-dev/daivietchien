@@ -12,13 +12,13 @@ function freshAuth(account, now) {
 export async function deletionGate(db, account, action) {
   if (!account?.$id) return null;
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
-  let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
-  if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
+  let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
+  if (m?.deletion?.locked) return { blocked:true, error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
   if (m?.sessionEpochAt && (!account.authIssuedAt || (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) < m.sessionEpochAt))
-    return { error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
-  if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
-  let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
-  if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+    return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
+  if (m?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+  let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
+  if (retention?.[account.$id]?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   return null;
 }
 async function purgeExpired(tx, uid, now) {
@@ -111,9 +111,9 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (now >= deleteAt && await purgeExpired(tx, uid, now)) { delete index[uid]; indexDirty = true; }
     }
     const retention = await tx.get("guilds", RETENTION_ID).catch(() => null);
-    if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+    if (retention?.[account.$id]?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     const m = await tx.get("guild_members", account.$id) || {};
-    if (m.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+    if (m.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     if (action === "logout_all") {
       m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now;
       await tx.put("guild_members", account.$id, m);
@@ -125,9 +125,9 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
         if (indexDirty) await tx.put("guilds", INDEX_ID, index);
         return { ok: true, duplicate: true, deletion: m.deletion, sessionEpoch: m.sessionEpoch || 0 };
       }
-      if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) trước khi yêu cầu xóa.", code: "reauth_required" };
+      if (!freshAuth(account, now)) return { blocked:true, error: "Cần xác thực lại (đăng nhập mới) trước khi yêu cầu xóa.", code: "reauth_required" };
       if (String(input.confirmText || "").trim().toUpperCase() !== "XÓA TÀI KHOẢN")
-        return { error: "Gõ XÓA TÀI KHOẢN để xác nhận.", code: "confirm_text_required" };
+        return { blocked:true, error: "Gõ XÓA TÀI KHOẢN để xác nhận.", code: "confirm_text_required" };
       m.deletion = { requestedAt: now, deleteAt: now + DELETION_GRACE_MS, locked: true, hidden: true };
       m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; // đăng xuất mọi thiết bị
       index[account.$id] = m.deletion.deleteAt;
@@ -137,8 +137,8 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     }
     if (action === "account_delete_cancel") {
       if (!m.deletion) return { ok: true, cancelled: false };
-      if (now >= m.deletion.deleteAt) return { error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
-      if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
+      if (now >= m.deletion.deleteAt) return { blocked:true, error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
+      if (!freshAuth(account, now)) return { blocked:true, error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
       delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionEpochAt=(()=>{const v=Number(account.authIssuedAt)||now;return v<1e12?v*1000:v;})(); // JWT hủy còn sống, cũ hơn chết
       delete index[account.$id];
       await tx.put("guild_members", account.$id, m);
