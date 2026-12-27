@@ -80,7 +80,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: member.ownedHeroes, skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: (member.heroLevels&&typeof member.heroLevels==="object"&&!Array.isArray(member.heroLevels))?Object.fromEntries(Object.entries(member.heroLevels).filter(([k])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=100).map(([k,v])=>[Number(k),Math.max(1,Math.min(5,Math.floor(Number(v)||1)))])):{},
+    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100))], skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: (member.heroLevels&&typeof member.heroLevels==="object"&&!Array.isArray(member.heroLevels))?Object.fromEntries(Object.entries(member.heroLevels).filter(([k])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=100).map(([k,v])=>[Number(k),Math.max(1,Math.min(5,Math.floor(Number(v)||1)))])):{},
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
