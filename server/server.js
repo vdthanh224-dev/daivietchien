@@ -270,7 +270,14 @@ async function settleGuildMatch(room,seat) {
   const eligible = (result.isWinner && result.lootEligible) || result.bossPoints > 0;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    m.expReceipts=m.expReceipts||{}; const _ek=(room.state?.matchId||room.roomId)+":"+seat; if(!m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10); m.expDay=m.expDay||{}; const _add=Math.min(120-(m.expDay[_d]||0),result.isWinner?20:12); if(_add>0){m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}} recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
+    m.expReceipts=m.expReceipts||{}; const _ek=(room.state?.matchId||room.roomId)+":"+seat;
+    if(!m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+      m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
+      const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
+      const _base=result.isWinner?20:12;
+      const _add=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
+      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
+    recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
   if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
@@ -2035,13 +2042,13 @@ function sanitizeHeroLevelsMap(raw) {
   return clean;
 }
 
-function sanitizeEquippedSkinsMap(raw) {
+function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
   const clean = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
   for (const [rawKey, rawVal] of Object.entries(raw)) {
     const hid = Number(rawKey);
     const skinId = normalizeHeroSkinId(rawVal);
-    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && !skinId.endsWith("_dac_biet")) {
+    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
       clean[String(hid)] = skinId;
     }
   }
@@ -2108,7 +2115,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const heroId = Number(matched.heroId || matched.hero_id || 0);
     const slotLevels = sanitizeHeroLevelsMap(matched.heroLevels);
     const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
-    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins);
+    const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins, true);
     const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
     const baseMaxHp = HERO_MAX_HP[heroId] || 4;
     const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
@@ -3150,6 +3157,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // Skin Đặc Biệt thưởng cấp chỉ từ sổ server, client không tự khai.
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
+            if (Array.isArray(lvlMember?.ownedHeroes) && lvlMember.ownedHeroes.length)
+              slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...lvlMember.ownedHeroes.map(Number)]));
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
               if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
                 (slot.equippedSkins ||= {})[hid] = skinId;

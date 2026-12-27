@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { expCostForLevel, cumulativeExp, levelForExp, accountLevelAction, MILESTONES } from "./account_level_store.js";
 let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
-for(let lv=50;lv<80;lv++) assert.equal(expCostForLevel(lv),240);
-ok(true,"EXP phẳng 240 mọi cấp 50→80");
-ok(cumulativeExp(50)===4998 && Math.abs(cumulativeExp(50)/80-62)<2,"Lv50 ~2 tháng ở 80 EXP/ngày");
-ok(cumulativeExp(80)===12198 && Math.abs(cumulativeExp(80)/80-152)<3,"Lv80 ~5 tháng ở 80 EXP/ngày");
+for(let lv=50;lv<80;lv++) assert.equal(expCostForLevel(lv),270);
+ok(true,"EXP 270 mọi cấp 50→80 theo Hộ Bộ");
+ok(cumulativeExp(50)===5385 && Math.round(cumulativeExp(50)/90)===60,"Lv50 5385 EXP 60 ngày ở 90/ngày");
+ok(cumulativeExp(80)===13485 && Math.round(cumulativeExp(80)/90)===150,"Lv80 13485 EXP 150 ngày");
 ok(levelForExp(cumulativeExp(50)).level===50 && levelForExp(cumulativeExp(50)-1).level===49,"biên Lv49/50");
 ok(levelForExp(cumulativeExp(80)).level===80,"biên Lv80");
 ok(!JSON.stringify(MILESTONES).match(/frame|cardBack|title/),"mốc không khung/lưng/danh hiệu");
@@ -12,7 +12,7 @@ const rows=new Map();
 const db={async transaction(fn){const tx={async get(t,id){return structuredClone(rows.get(`${t}:${id}`)||null);},async put(t,id,v){rows.set(`${t}:${id}`,structuredClone(v));}};return fn(tx);}};
 const now=Date.now();
 // Hồi tố: EXP cũ theo sqrt cho Lv50 (50*49^2=120050) giữ Lv50, nhận mốc+skin
-rows.set("guild_members:old",{accountExp:120050,silver:0});
+rows.set("guild_members:old",{accountExp:cumulativeExp(50),silver:0});
 let r=await accountLevelAction(db,{$id:"old"},{action:"account_level_claim"},now);
 ok(r.level>=50 && r.skins.includes("trieu_thi_trinh_dac_biet"),"hồi tố giữ cấp + skin Lv50");
 ok(r.wallet.silver>0 && r.granted.silver===r.wallet.silver,"thưởng vào ví chuẩn silver");

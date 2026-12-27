@@ -3,9 +3,13 @@
 // phẳng đúng 240 EXP (30 cấp = 7.200), tổng Lv80 = 12.198 EXP.
 const int = v => Number.isSafeInteger(v) ? v : 0;
 export const LEVEL_CAP = 80;
-export function expCostForLevel(level) { // EXP để từ level lên level+1
+export function expCostForLevel(level) { // Hộ Bộ khóa: 40/60/120/175/270
   if (level < 1 || level >= LEVEL_CAP) return 0;
-  return level < 50 ? 30 + 3 * (level - 1) : 240;
+  if (level < 10) return 40;
+  if (level < 20) return 60;
+  if (level < 35) return 120;
+  if (level < 50) return 175;
+  return 270;
 }
 export function cumulativeExp(level) {
   let total = 0;
@@ -33,12 +37,7 @@ export const HERO_CHOICES = {
 export const SKIN_HERO = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 };
 function migrate(member) {
   member.accountExp = Math.max(0, int(member.accountExp));
-  if (!member.expCurveV2) {
-    // Hồi tố: giữ cấp theo công thức cũ, nâng EXP lên mốc tích lũy mới tương ứng.
-    const oldLevel = Math.min(LEVEL_CAP, 1 + Math.floor(Math.sqrt(member.accountExp / 50)));
-    member.accountExp = cumulativeExp(oldLevel);
-    member.expCurveV2 = Date.now();
-  }
+  if (!member.expCurveV2) member.expCurveV2 = Date.now(); // hồi tố giữ nguyên EXP đã có
   member.accountLevelClaimed = member.accountLevelClaimed && typeof member.accountLevelClaimed === "object" ? member.accountLevelClaimed : {};
   member.ownedHeroes = Array.isArray(member.ownedHeroes) ? [...new Set(member.ownedHeroes.map(Number).filter(x=>x>=1&&x<=100))] : [];
   member.skins = Array.isArray(member.skins) ? [...new Set(member.skins.map(String))] : [];
