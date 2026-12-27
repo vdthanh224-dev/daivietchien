@@ -1,4 +1,6 @@
 // Xóa tài khoản: ân hạn 30 ngày, đăng nhập lại + xác thực mạnh là hủy xóa.
+import { createHash } from "node:crypto";
+const hashId=(prefix,salt,uid)=>prefix+createHash("sha256").update(salt+"|"+uid).digest("hex").slice(0,24);
 const DAY = 86400000;
 export const DELETION_GRACE_MS = 30 * DAY;
 const INDEX_ID = "account_deletions_v1";
@@ -11,7 +13,9 @@ export async function deletionGate(db, account, action) {
   if (!account?.$id) return null;
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action)) return null;
   let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
-  if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion };
+  if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
+  if (m?.sessionEpochAt && account.authIssuedAt && account.authIssuedAt < m.sessionEpochAt)
+    return { error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
@@ -43,6 +47,30 @@ async function purgeExpired(tx, uid, now) {
       for (const [k,v] of Object.entries(o)) { if (k === uid || v === uid || v?.uid === uid) delete o[k]; else scrub(v); } };
     scrub(names); await tx.put("guilds", "display_names_v1", names);
   }
+  // Mọi kho suy ra từ uid: bạn bè, thông thạo, Chiến Dịch, Dinh Thự
+  const friendRow = await tx.get("guilds", hashId("fr_","friends",uid)).catch(() => null);
+  for (const fid of friendRow?.friends || []) {
+    const other = await tx.get("guilds", hashId("fr_","friends",fid)).catch(() => null);
+    if (other) { other.friends=(other.friends||[]).filter(x=>x!==uid);
+      other.incoming=(other.incoming||[]).filter(r=>r.fromUserId!==uid&&r.toUserId!==uid);
+      await tx.put("guilds", hashId("fr_","friends",fid), other); }
+  }
+  const campaignPid = "p" + createHash("sha256").update(uid).digest("hex").slice(0,15);
+  for (const id of [hashId("fr_","friends",uid), hashId("mh_","mastery",uid), campaignPid, "e"+campaignPid.slice(1)])
+    if (tx.remove) await tx.remove("guilds", id).catch(() => {});
+  // Quét uid/email khỏi các sổ dùng chung
+  const email = String(m.email || "").toLowerCase();
+  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1"]) {
+    const doc = await tx.get("guilds", docId).catch(() => null);
+    if (doc && typeof doc === "object") {
+      const scrub=(o)=>{ if(!o||typeof o!=="object")return;
+        for(const [k,v] of Object.entries(o)){
+          if(k===uid||v===uid||v?.uid===uid||(email&&String(v?.email||"").toLowerCase()===email)) delete o[k];
+          else if(Array.isArray(v)) o[k]=v.filter(x=>x!==uid&&x?.uid!==uid);
+          else scrub(v); } };
+      scrub(doc); await tx.put("guilds", docId, doc);
+    }
+  }
   // Lưu tối thiểu pháp lý tách kho 6 tháng + tombstone chống khôi phục backup
   const retention = await tx.get("guilds", RETENTION_ID).catch(() => null) || {};
   retention[uid] = { deletedAt: now, retainUntil: now + 180 * DAY,
@@ -63,7 +91,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     }
     const m = await tx.get("guild_members", account.$id) || {};
     if (action === "logout_all") {
-      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1;
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now;
       await tx.put("guild_members", account.$id, m);
       if (indexDirty) await tx.put("guilds", INDEX_ID, index);
       return { ok: true, sessionEpoch: m.sessionEpoch };
@@ -77,7 +105,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (String(input.confirmText || "").trim().toUpperCase() !== "XÓA TÀI KHOẢN")
         return { error: "Gõ XÓA TÀI KHOẢN để xác nhận.", code: "confirm_text_required" };
       m.deletion = { requestedAt: now, deleteAt: now + DELETION_GRACE_MS, locked: true, hidden: true };
-      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; // đăng xuất mọi thiết bị
+      m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; // đăng xuất mọi thiết bị
       index[account.$id] = m.deletion.deleteAt;
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
@@ -99,8 +127,19 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
   });
 }
 
+async function sweepRetention(tx, now) {
+  const retention = await tx.get("guilds", RETENTION_ID).catch(() => null);
+  if (!retention) return 0; let n=0;
+  for (const [uid, r] of Object.entries(retention)) {
+    if (r?.retainUntil && now >= r.retainUntil && (r.legal || r.email)) {
+      retention[uid] = { deletedAt: r.deletedAt, retainUntil: r.retainUntil, anonymizedAt: now }; n++; }
+  }
+  if (n) await tx.put("guilds", RETENTION_ID, retention);
+  return n;
+}
 export async function sweepDeletions(db, now = Date.now()) {
   return db.transaction(async tx => {
+    await sweepRetention(tx, now);
     const index = await tx.get("guilds", INDEX_ID).catch(() => null) || {};
     let purged = 0;
     for (const [uid, deleteAt] of Object.entries(index)) {

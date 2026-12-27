@@ -35,4 +35,25 @@ const ev=rows.get("guilds:ev_phong_vuong_v1");
 ok(!ev.mail.u1 && !ev.profiles.u1 && !ev.emperor.u1,"gỡ kho sự kiện");
 const ret=rows.get("guilds:deletion_retention_v1").u1;
 ok(ret.legal.fullName==="Nguyễn Văn A" && ret.retainUntil>ret.deletedAt,"lưu tối thiểu pháp lý tách kho");
+import { sweepDeletions } from "./account_deletion_store.js";
+import { createHash } from "node:crypto";
+const hid=(pre,salt,uid)=>pre+createHash("sha256").update(salt+"|"+uid).digest("hex").slice(0,24);
+// kho suy ra + bạn phía kia + sổ chung bị quét khi purge u2
+rows.set("guild_members:u2",{name:"B",email:"b@x.vn",deletion:{requestedAt:now,deleteAt:now,locked:true,hidden:true}});
+rows.set("guilds:account_deletions_v1",{u2:now});
+rows.set("guilds:"+hid("fr_","friends","u2"),{friends:["u3"],incoming:[]});
+rows.set("guilds:"+hid("fr_","friends","u3"),{friends:["u2"],incoming:[{fromUserId:"u2",toUserId:"u3"}]});
+rows.set("guilds:"+hid("mh_","mastery","u2"),{x:1});
+rows.set("guilds:giftcodes_v1",{codes:{A:{usedBy:"u2",email:"b@x.vn"}}});
+await sweepDeletions(db,now+1000);
+ok(!rows.has("guilds:"+hid("fr_","friends","u2"))&&!rows.has("guilds:"+hid("mh_","mastery","u2")),"purge kho suy ra fr/mh");
+ok(!rows.get("guilds:"+hid("fr_","friends","u3")).friends.includes("u2"),"gỡ bạn phía kia");
+ok(!rows.get("guilds:giftcodes_v1").codes.A,"quét uid/email sổ chung");
+// sweep180 ẩn danh giữ tombstone
+const ret2=rows.get("guilds:deletion_retention_v1");
+await sweepDeletions(db,now+300*DAY);
+const ret3=rows.get("guilds:deletion_retention_v1");
+ok(ret3.u1.deletedAt&&!ret3.u1.legal,"sweep180 ẩn danh giữ tombstone");
+const gate2=await deletionGate(db,{$id:"u1",authIssuedAt:now+200*DAY},"event_view");
+ok(gate2?.code==="account_deleted","tombstone chặn hồi sinh");
 console.log(`\n${pass} PASS`);
