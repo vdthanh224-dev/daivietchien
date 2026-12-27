@@ -137,7 +137,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     if (action === "hero_level_upgrade") {
       const heroId = Number(input.heroId);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
-      m.heroLevels = m.heroLevels && typeof m.heroLevels === "object" ? m.heroLevels : {};
+      m.heroLevels = m.heroLevels && typeof m.heroLevels === "object" && !Array.isArray(m.heroLevels) ? m.heroLevels : {}; if (!(Array.isArray(m.ownedHeroes) && m.ownedHeroes.map(Number).includes(heroId))) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
       if ((m.heroLevels[heroId] || 1) >= 2) return { ...accountLevelView(m), duplicate: true };
       m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
       if (int(m.shards[heroId]) < 10) return { error: "Không đủ mảnh tướng.", code: "insufficient_shards" };
