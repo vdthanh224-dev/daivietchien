@@ -42,7 +42,7 @@ import { profileNameAction, safeAccountDisplayName, displayNameCode } from "./pr
 import { marketAction } from "./market_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { accountLevelAction } from "./account_level_store.js";
-import { accountDeletionAction, deletionGate } from "./account_deletion_store.js";
+import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
@@ -3796,3 +3796,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
 
 
+
+// Job purge xóa tài khoản: quét lúc khởi động + mỗi giờ.
+setTimeout(() => sweepDeletions(db).catch(() => {}), 30000).unref?.();
+setInterval(() => sweepDeletions(db).catch(() => {}), 3600000).unref?.();

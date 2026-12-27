@@ -13,6 +13,8 @@ export async function deletionGate(db, account, action) {
   const m = await db.transaction(async tx => await tx.get("guild_members", account.$id)).catch(() => null);
   if (m?.deletion?.locked) return { error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion };
   if (m?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+  const retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)).catch(() => null);
+  if (retention?.[account.$id]?.deletedAt) return { error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   return null;
 }
 async function purgeExpired(tx, uid, now) {
@@ -94,5 +96,17 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     if (indexDirty) await tx.put("guilds", INDEX_ID, index);
     return { ok: true, deletion: m.deletion || null,
       daysLeft: m.deletion ? Math.max(0, Math.ceil((m.deletion.deleteAt - now) / DAY)) : null };
+  });
+}
+
+export async function sweepDeletions(db, now = Date.now()) {
+  return db.transaction(async tx => {
+    const index = await tx.get("guilds", INDEX_ID).catch(() => null) || {};
+    let purged = 0;
+    for (const [uid, deleteAt] of Object.entries(index)) {
+      if (now >= deleteAt && await purgeExpired(tx, uid, now)) { delete index[uid]; purged++; }
+    }
+    if (purged) await tx.put("guilds", INDEX_ID, index);
+    return purged;
   });
 }
