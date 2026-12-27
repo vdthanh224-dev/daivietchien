@@ -121,6 +121,10 @@ function publicState(state, now) {
 const onlineRam = new Map(); // uid -> {state, wallet, bossPoints, persistedAt, persistedSeconds}
 export function _clearOnlineRamForTest() { onlineRam.clear(); }
 async function persistOnline(db, stateId, ram, now) {
+  if (db.transaction) return db.transaction(async tx=>{ const cur=await tx.get("guilds",stateId);
+    if(cur&&cur.day===ram.state.day){ ram.state.claimed=[...new Set([...validClaimed(cur.claimed),...validClaimed(ram.state.claimed)])].sort((a,b)=>a-b);
+ }
+    await tx.put("guilds",stateId,ram.state); ram.persistedAt=now; ram.persistedSeconds=int(ram.state.seconds); });
   const snapshot = JSON.parse(JSON.stringify(ram.state));
   if (db.put) await db.put("guilds", stateId, snapshot);
   else await db.transaction(async tx => tx.put("guilds", stateId, snapshot));
