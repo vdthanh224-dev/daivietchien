@@ -31,7 +31,7 @@ export function matchHistoryOf(member){
 }
 export function recordMatchHistory(member,raw){
   const entry=sanitizeMatchHistoryEntry(raw);
-  if(!entry){ if(raw?.mode && !normalizeHistoryMode(clean(raw.mode,32))) console.warn("[match_history] invalid mode", clean(raw.mode,32)); return {ok:false,duplicate:false}; }
+  if(!entry){ console.warn("[match_history] invalid settle entry mode=", clean(raw?.mode,32) || "(null)"); return {ok:false,duplicate:false}; }
   member.matchHistory=matchHistoryOf(member);
   const rows=member.matchHistory[entry.mode];
   if(entry.id&&rows.some(r=>r.id===entry.id))return {ok:true,duplicate:true,count:rows.length};
@@ -48,9 +48,11 @@ export function matchHistoryView(member){
   }
   all.sort((a,b)=>b.at-a.at);
   let streak=0; for(const r of all){if(r.result!=="win")break;streak++;}
-  return {ok:true,modes:MATCH_HISTORY_MODES,summary,history:all.slice(0,350),recent10:all.slice(0,10),overallWinStreak:streak,serverTime:Date.now()};
+  const unknownBuckets=Object.fromEntries(Object.entries(byMode).filter(([mode])=>!MATCH_HISTORY_MODES.includes(mode)));
+  return {ok:true,modes:MATCH_HISTORY_MODES,summary,history:all.slice(0,350),recent10:all.slice(0,10),overallWinStreak:streak,unknownBuckets,serverTime:Date.now()};
 }
 export function buildMatchHistoryEntry({matchId,mode,seat,state,result,abandoned=false,at=Date.now()}){
+  if(!normalizeHistoryMode(clean(mode,32))) console.warn("[match_history] invalid settle mode", clean(mode,32), "matchId", clean(matchId,96));
   const rawStats=result?.statsBySeat||state?.matchStatsBySeat||{};
   const score=v=>(Number(v?.damageDealt)||0)+(Number(v?.healingDone)||0)+(Number(v?.kills)||0)*2+(Number(v?.cardsPlayed)||0)*0.25;
   const mvpSeat=Object.entries(rawStats).filter(([,v])=>score(v)>0).sort((a,b)=>score(b[1])-score(a[1])||Number(a[0])-Number(b[0]))[0]?.[0];

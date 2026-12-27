@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { recordMatchHistory, matchHistoryView, MATCH_HISTORY_MODES } from "./match_history_store.js";
+import { recordMatchHistory, matchHistoryView, MATCH_HISTORY_MODES, buildMatchHistoryEntry } from "./match_history_store.js";
 let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
 ok(MATCH_HISTORY_MODES.includes("quoc_chien"),"nguồn mode gồm quoc_chien");
 const m={matchHistory:{bucket_la:[{id:"x:1",mode:"bucket_la",result:"win",at:1}]}};
@@ -11,5 +11,15 @@ ok(v.summary.quoc_chien.wins===1&&v.modes.includes("quoc_chien"),"chiến tích 
 let warned=""; const orig=console.warn; console.warn=(...a)=>{warned=a.join(" ");};
 const bad=recordMatchHistory(m,{id:"bad:1",mode:"mode_khong_co",result:"win",at:2});
 console.warn=orig;
-ok(!bad.ok&&warned.includes("invalid mode"),"mode invalid log không ghi");
+ok(!bad.ok&&warned.includes("invalid settle"),"mode invalid log không ghi");
+ok(v.unknownBuckets.bucket_la.length===1,"view giữ bucket lạ");
+let warned2=""; console.warn=(...a)=>{warned2+=a.join(" ")+"|";};
+const entry=buildMatchHistoryEntry({matchId:"badsettle",mode:"mode_la",seat:1,state:{players:[{seat:1}]},result:{winningSeats:[1],isWinner:true}});
+recordMatchHistory(m,entry);
+console.warn=orig;
+ok(entry===null&&warned2.includes("invalid settle"),"invalid settle có log");
+ok(m.matchHistory.bucket_la.length===1,"bucket sống qua invalid settle");
+const m2={}; let allOk=true;
+for(const mode of MATCH_HISTORY_MODES){ const rr=recordMatchHistory(m2,{id:"m-"+mode+":1",mode,result:"win",at:1}); if(!rr.ok) allOk=false; }
+ok(allOk&&Object.keys(matchHistoryView(m2).summary).length===MATCH_HISTORY_MODES.length,"mọi mode ghi+summary");
 console.log(pass+" PASS");
