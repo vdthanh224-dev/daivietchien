@@ -163,7 +163,7 @@ export function pruneReceipts(m, now = Date.now()) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "craft_view","craft_recipe","chronicle_gold_claim","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
+  "craft_view","craft_recipe","chronicle_gold_claim","chronicle_progress_record","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
 function setContribTransfer(mem, from, kind, now) {
@@ -319,7 +319,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
-    } else if (action === "chronicle_gold_claim") {
+    } else if (action === "chronicle_gold_claim","chronicle_progress_record") {
       const chapter = Number(input.chapter);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
       if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
