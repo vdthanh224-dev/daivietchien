@@ -322,6 +322,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (action === "chronicle_gold_claim") {
       const chapter = Number(input.chapter);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
+      if (m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
       m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" ? m.chronicleGold : {};
       if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
       else {
