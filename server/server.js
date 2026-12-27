@@ -2156,11 +2156,7 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
     return;
   }
   // Level/skin client khai không tin: chưa có sổ sở hữu server thì người thật Lv1 skin mặc định.
-  const resolvedLv = slot.isAI || slot.isAdmin ? normalizeHeroLevel(
-    explicitLevel !== null && explicitLevel !== undefined
-      ? explicitLevel
-      : (slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? slot.heroLevel ?? 1)
-  ) : 1;
+  const resolvedLv = slot.isAI ? 1 : normalizeHeroLevel(slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? 1);
   const serverSkin = slot.equippedSkins?.[String(hid)];
   const resolvedSkin = slot.isAI || slot.isAdmin
     ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
@@ -3257,10 +3253,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const wasAdmin = slot.isAdmin === true;
           // Không tin payload.isAdmin: chỉ JWT Appwrite đã xác thực mới là admin.
           slot.isAdmin = verifiedAdmin;
-          if (payload.heroLevels && typeof payload.heroLevels === "object") {
-            slot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
-          }
-          if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
+                    if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
             slot.equippedSkins = sanitizeEquippedSkinsMap(payload.equippedSkins);
           }
           // Skin Đặc Biệt thưởng cấp chỉ từ sổ server, client không tự khai.
@@ -3347,10 +3340,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này không nằm trong bể tướng của bạn" }));
           }
           const pickedSlot = requestedSlot;
-          if (payload.heroLevels && typeof payload.heroLevels === "object") {
-            pickedSlot.heroLevels = sanitizeHeroLevelsMap(payload.heroLevels);
-          }
-          if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
+                    if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
             const serverSpecial = Object.fromEntries(Object.entries(pickedSlot.equippedSkins || {}).filter(([,v]) => String(v).endsWith("_dac_biet")));
             pickedSlot.equippedSkins = { ...sanitizeEquippedSkinsMap(payload.equippedSkins), ...serverSpecial };
           }

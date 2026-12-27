@@ -170,7 +170,7 @@ export function campaignHeroHealth(heroId, saved, attributes = campaignAttribute
   return { hp, maxHp, healthyHp, hichNghiaRevived, commandBonus };
 }
 function profileHeroLevel(user, heroId) {
-  const raw = user?.prefs?.heroLevels;
+  const raw = user?.heroLevels;
   let levels = raw;
   if (typeof raw === "string") { try { levels = JSON.parse(raw); } catch { levels = {}; } }
   return levels && typeof levels === "object" && Number(levels[String(heroId)]) >= 2 ? 2 : 1;
