@@ -163,7 +163,7 @@ export function pruneReceipts(m, now = Date.now()) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "craft_view","craft_recipe","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
+  "craft_view","craft_recipe","chronicle_gold_claim","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
 function setContribTransfer(mem, from, kind, now) {
@@ -302,7 +302,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       const week=guildWeek(now); if(m.craftWeek?.week!==week) m.craftWeek={week,counts:{}};
       if(action==="craft_recipe"){
         const id=clean(input.recipeId,40), r=RECIPES[id]; if(!r) fail("Công thức không tồn tại.");
-        if(r.unique && (m.cosmetics||[]).includes(id)) fail("Đã mở khóa.");
+        if(r.unique && ((m.craftUniqueMarks||[]).includes(id) || (m.cosmetics||[]).includes(id))) fail("Đã mở khóa.");
         if(r.limit && nonNeg(m.craftWeek.counts[id])>=r.limit) fail("Đã hết lượt tuần này.");
         if(availableSilver(m)<(r.silver||0)) fail("Chưa đủ Bạc.");
         for(const [mat,n] of Object.entries(r.cost)) if(nonNeg(m.materials[mat])<n) fail("Thiếu vật liệu "+mat+".");
@@ -314,13 +314,24 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng."); m.shards[h]=nonNeg(m.shards[h])+10; extra={granted:{shards:{[h]:10}}};}
         else if(id==="skin_ticket"){m.skinTickets=nonNeg(m.skinTickets)+1; extra={granted:{skinTickets:1}};}
         else if(id==="dynasty_summon"){const eras={"Trưng Vương / Văn Lang":[1,21],"Ngô – Đinh – Tiền Lê":[22,37],"Lý":[38,47],"Trần":[48,75]}; const p=eras[input.era]; if(!p) fail("Hãy chọn triều đại."); const h=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); m.shards[h]=nonNeg(m.shards[h])+15; extra={granted:{heroId:h,shards:{[h]:15}}};}
-        else if(id==="card_back_dong_son"){m.cosmetics=[...(m.cosmetics||[]),id]; m.tickets=nonNeg(m.tickets)+2; extra={granted:{tickets:2}};}
-        else if(id==="avatar_frame_bach_dang"){m.cosmetics=[...(m.cosmetics||[]),id]; m.skinTickets=nonNeg(m.skinTickets)+2; extra={granted:{skinTickets:2}};}
-        else if(id==="title_doc_chien"){m.cosmetics=[...(m.cosmetics||[]),id]; m.pendingShards=nonNeg(m.pendingShards)+20; extra={granted:{pendingShards:20}};}
+        else if(id==="card_back_dong_son"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.tickets=nonNeg(m.tickets)+2; extra={granted:{tickets:2}};}
+        else if(id==="avatar_frame_bach_dang"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.skinTickets=nonNeg(m.skinTickets)+2; extra={granted:{skinTickets:2}};}
+        else if(id==="title_doc_chien"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.pendingShards=nonNeg(m.pendingShards)+20; extra={granted:{pendingShards:20}};}
         else {m.cosmetics=[...(m.cosmetics||[]),id]; extra={granted:{cosmetic:id}};}
         (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
+    } else if (action === "chronicle_gold_claim") {
+      const chapter = Number(input.chapter);
+      if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
+      m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" ? m.chronicleGold : {};
+      if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
+      else {
+        m.chronicleGold[chapter] = now;
+        m.pendingShards = nonNeg(m.pendingShards) + 5;
+        extra = { granted: { pendingShards: 5 }, chronicleGold: m.chronicleGold };
+        markReceipt();
+      }
     } else if (action === "create" || action === "join") {
       if (m.guild) fail("Bạn đã có quân đoàn.");
       if (action === "create") {
