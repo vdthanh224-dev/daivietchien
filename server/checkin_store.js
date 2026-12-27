@@ -27,7 +27,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     const rk = "questprog:" + String(input.matchId || "");
     if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true };
     m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = (m.questProgress && typeof m.questProgress==="object" && !Array.isArray(m.questProgress)) ? m.questProgress : {}; for (const d of Object.keys(m.questProgress)) if (d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d];
-    const p = m.questProgress[day] = m.questProgress[day] || {};
+    const p = m.questProgress[day] = (m.questProgress[day] && typeof m.questProgress[day]==="object" && !Array.isArray(m.questProgress[day])) ? m.questProgress[day] : {};
     p.play1 = (p.play1 || 0) + 1; p.play3 = (p.play3 || 0) + 1;
     if (input.won && input.pvpReal) { p.win1 = (p.win1 || 0) + 1; p.win3 = (p.win3 || 0) + 1; }
     await tx.put("guild_members", user.$id, m); return { ok: true, questProgress: p }; });
