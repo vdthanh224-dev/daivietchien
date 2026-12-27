@@ -13,4 +13,6 @@ const view=heroAvailabilityView();
 for(const id of [80,88]) ok(view[id-1].statusText==="Chưa có trong: 1v1\nGồm Chiến Dịch, boss Quân Đoàn solo"&&view[id-1].statusSubText==="Gồm Chiến Dịch, boss Quân Đoàn solo",`nhãn 1v1 dòng phụ tướng ${id}`);
 ok(view[1].statusSubText===""&&!view[1].statusText.includes("Gồm"),"mười đợt1 không dòng phụ thừa");
 ok(view[0].statusText===""&&view[0].statusSubText==="","tướng thường nhãn rỗng");
+const camp=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
+ok(camp.includes("Quét hàng chờ cũ")&&camp.includes("campaignForfeit = true"),"hàng chờ campaign cũ tướng ẩn bị quét, đầu hàng đang trận forfeit");
 console.log(pass+" PASS");

@@ -582,6 +582,27 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
 
     }
     await settle();
+    // Quét hàng chờ cũ: tướng chưa xong (cờ ẩn) xếp hàng từ trước bị gỡ mọi đường.
+    if (arena) {
+      for (const side of ["attackers","defenders"]) {
+        const before = arena[side].length;
+        arena[side] = arena[side].filter((e, i) => !e.uid || isHeroAvailableInMode(e.heroId, "campaign_1v1")
+          || (arena.state && i === 0));
+        if (arena[side].length !== before) arenaChanged = true;
+      }
+      if (player.queueProvince === province && !entries().some(e => e.uid === uid)) {
+        player.queueProvince = null; player.selectedHeroId = null; playerChanged = true;
+      }
+      if (arena.state && arena.state.status !== "FINISHED") {
+        const headHidden = [arena.attackers[0], arena.defenders[0]]
+          .findIndex(e => e?.uid && !isHeroAvailableInMode(e.heroId, "campaign_1v1"));
+        if (headHidden >= 0) {
+          arena.state.campaignForfeit = true; arena.state.status = "FINISHED";
+          arena.state.winningTeamId = headHidden === 0 ? "garrison" : "attacker";
+          await settle(); arenaChanged = true;
+        }
+      }
+    }
     if(input.action==="campaign_join") {
       const side=input.side;
       if(!Object.hasOwn(SIDES,side)||player.side)fail("Đã chọn phe hoặc phe không hợp lệ.");
