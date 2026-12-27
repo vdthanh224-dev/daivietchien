@@ -17,6 +17,10 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
       for (const [k, v] of Object.entries(ITEMS)) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
     mk.history = mk.history || []; mk.volume = mk.volume || {};
+    // Pool co giãn theo DAU7: scale S,R cùng tỉ lệ giữ giá mid, không trần mua bán.
+    for (const [k, v] of Object.entries(ITEMS)) { const target = v.stock(dau7), p = mk[k];
+      if (p.S > 0 && Math.abs(p.S - target) / target > 0.5) { const f = target / p.S; p.S *= f; p.R *= f; } }
+    if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
       return { stock: Math.round(p.S), midPer100: Math.round(mid * 100),
         stockLevel: mid > ITEMS[k].base * 1.2 ? "thieu" : mid < ITEMS[k].base * 0.8 ? "thua" : "can_bang",
@@ -30,12 +34,12 @@ export async function marketAction(db, user, input, now = Date.now()) {
       let quote = null;
       if (input.action === "market_quote" && ITEMS[input.item]) {
         const q0 = Math.max(1, Math.floor(Number(input.quantity) || 100));
-        quote = { item: input.item, quantity: q0,
-          buySilver: marketQuote(mk[input.item], "buy", q0),
-          sellSilver: marketQuote(mk[input.item], "sell", q0), expiresAt: now + 30000 };
+        const poolQ = mk[input.item];
+        quote = { item: input.item, quantity: q0, available: q0 < poolQ.S,
+          buySilver: q0 < poolQ.S ? marketQuote(poolQ, "buy", q0) : null,
+          sellSilver: marketQuote(poolQ, "sell", q0), expiresAt: now + 30000 };
       }
-      await tx.put("guilds", "market_v1", mk);
-      return { ...view(), caps, quote };
+      return { ...view(), caps, quote }; // view/quote không ghi
     }
     if (input.action !== "market_trade") throw new Error("Thao tác không hợp lệ.");
     const item = ITEMS[input.item]; if (!item) throw new Error("Mặt hàng không hợp lệ.");
