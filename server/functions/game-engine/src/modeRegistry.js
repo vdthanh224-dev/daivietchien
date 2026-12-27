@@ -59,6 +59,7 @@ const MODE_RULES = Object.freeze({
   "dynasty_8": Object.freeze({ id: "dynasty_8", minPlayers: 8, maxPlayers: 8, deckSize: 208, victory: "DYNASTY_ROLES", roleDistribution: ["KING", "LOYALIST", "REBEL", "REBEL", "SPY", "LOYALIST", "REBEL", "REBEL"], teamForSeat: () => "dynasty", isAllyForSeat: (seat) => Number(seat) === 1, teamLabel: () => "Vương Triều" })
 });
 
+export const MODE_IDS = Object.freeze(Object.keys(MODE_RULES));
 export function getModeRules(modeId = "2v2") {
   return MODE_RULES[String(modeId)] || null;
 }

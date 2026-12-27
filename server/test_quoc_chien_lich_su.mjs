@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { recordMatchHistory, matchHistoryView, MATCH_HISTORY_MODES } from "./match_history_store.js";
+let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
+ok(MATCH_HISTORY_MODES.includes("quoc_chien"),"nguồn mode gồm quoc_chien");
+const m={matchHistory:{bucket_la:[{id:"x:1",mode:"bucket_la",result:"win",at:1}]}};
+const r=recordMatchHistory(m,{id:"qc1:3",mode:"quoc_chien",result:"win",at:100});
+ok(r.ok&&m.matchHistory.quoc_chien.length===1,"ghi lịch sử quoc_chien");
+ok(m.matchHistory.bucket_la.length===1,"giữ bucket lạ");
+const v=matchHistoryView(m);
+ok(v.summary.quoc_chien.wins===1&&v.modes.includes("quoc_chien"),"chiến tích quoc_chien summary");
+let warned=""; const orig=console.warn; console.warn=(...a)=>{warned=a.join(" ");};
+const bad=recordMatchHistory(m,{id:"bad:1",mode:"mode_khong_co",result:"win",at:2});
+console.warn=orig;
+ok(!bad.ok&&warned.includes("invalid mode"),"mode invalid log không ghi");
+console.log(pass+" PASS");

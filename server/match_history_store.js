@@ -1,4 +1,6 @@
-export const MATCH_HISTORY_MODES = ["2v2","dynasty_5","dynasty_8","brawl_weekly","boss_coop","guild_boss_solo","campaign_1v1","ffa_4","ffa_8","4v4","1v1"];
+import { MODE_IDS } from "./functions/game-engine/src/modeRegistry.js";
+// Một nguồn mode duy nhất từ modeRegistry (gồm quoc_chien), không chép tay lệch nhau.
+export const MATCH_HISTORY_MODES = [...MODE_IDS];
 const clean=(v,n=64)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,n);
 const num=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)/100):0;};
 export function normalizeHistoryMode(mode){return MATCH_HISTORY_MODES.includes(mode)?mode:"";}
@@ -19,6 +21,8 @@ export function sanitizeMatchHistoryEntry(raw){
 }
 export function matchHistoryOf(member){
   const out={}; const src=member?.matchHistory&&typeof member.matchHistory==="object"?member.matchHistory:{};
+  // Giữ bucket lạ nguyên trạng, không xóa dữ liệu cũ khi ghi mode mới.
+  for(const [mode,rows] of Object.entries(src)) if(!MATCH_HISTORY_MODES.includes(mode)) out[mode]=Array.isArray(rows)?rows:[];
   for(const mode of MATCH_HISTORY_MODES){
     const rows=Array.isArray(src[mode])?src[mode]:[];
     out[mode]=rows.map(sanitizeMatchHistoryEntry).filter(Boolean).sort((a,b)=>a.at-b.at).slice(-50);
@@ -26,7 +30,8 @@ export function matchHistoryOf(member){
   return out;
 }
 export function recordMatchHistory(member,raw){
-  const entry=sanitizeMatchHistoryEntry(raw); if(!entry)return {ok:false,duplicate:false};
+  const entry=sanitizeMatchHistoryEntry(raw);
+  if(!entry){ if(raw?.mode && !normalizeHistoryMode(clean(raw.mode,32))) console.warn("[match_history] invalid mode", clean(raw.mode,32)); return {ok:false,duplicate:false}; }
   member.matchHistory=matchHistoryOf(member);
   const rows=member.matchHistory[entry.mode];
   if(entry.id&&rows.some(r=>r.id===entry.id))return {ok:true,duplicate:true,count:rows.length};
