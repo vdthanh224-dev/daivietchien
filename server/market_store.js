@@ -11,15 +11,16 @@ export async function marketAction(db, user, input, now = Date.now()) {
   return db.transaction(async tx => {
     let mk = await tx.get("guilds", "market_v1");
     mk = mk || null;
-    if (mk) { mk.active7d = (Array.isArray(mk.active7d) ? mk.active7d : []).filter(a => a && Number.isFinite(a.at) && now - a.at < 7 * 86400000 && a.uid !== user.$id);
+    if (mk) { const seen=new Set(); mk.active7d = (Array.isArray(mk.active7d) ? mk.active7d : []).filter(a => a && a.uid && Number.isFinite(a.at) && a.at <= now && now - a.at < 7 * 86400000 && a.uid !== user.$id && !seen.has(a.uid) && seen.add(a.uid));
       mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
     const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
       for (const [k, v] of Object.entries(ITEMS)) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
-    mk.history = mk.history || []; mk.volume = mk.volume || {};
+    mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
-      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S <= 0 || p.R <= 0) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S <= 0 || p.R <= 0 || p.S > 1e12 || p.R > 1e12) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; }
+      else { const target = v.stock(dau7); if (Math.abs(p.S - target) / target > 0.5) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
       return { stock: Math.round(p.S), midPer100: Math.round(mid * 100),
@@ -54,7 +55,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     const used = Number(m.receipts[dayKey]) || 0;
     const pool = mk[input.item];
     if (side === "buy" && q >= pool.S) throw new Error("Kho chợ không đủ hàng.");
-    const silver = marketQuote(pool, side, q);
+    const silver = marketQuote(pool, side, q); if (!Number.isFinite(silver) || silver < 0) throw new Error("Giá chợ không hợp lệ.");
     if (side === "buy" && input.maxSilver !== undefined && silver > Number(input.maxSilver)) throw new Error("Giá đã trượt quá mức chấp nhận.");
     if (side === "sell" && input.minSilver !== undefined && silver < Number(input.minSilver)) throw new Error("Giá đã trượt quá mức chấp nhận.");
     const baseAmt = side === "buy" ? pool.R * q / (pool.S - q) : pool.R * q / (pool.S + q);
