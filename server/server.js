@@ -287,7 +287,7 @@ async function verifySocketAccount(socket, jwt, expectedUserId = "") {
   const account = await guildAccount(jwt);
   if (!account?.$id) return null;
   if (expectedUserId && !accountMatchesUserId(account, expectedUserId)) return null;
-  socket.verifiedAccountId = account.$id;
+  socket.verifiedAccountId = account.$id; socket.verifiedAuthIssuedAt = account.authIssuedAt || 0;
   socket.verifiedIsAdmin = accountIsAdmin(account);
   socket.verifiedJwt = jwt; socket.verifiedUntil = Date.now() + 60000;
   return account;
@@ -2717,7 +2717,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (gateId) {
             const cache = socket._gateCache;
             if (!cache || cache.id !== gateId || Date.now() - cache.at > 10000) {
-              const _g = await accountGate({$id:String(gateId)}, "ws_action");
+              const _g = await accountGate({$id:String(gateId), authIssuedAt: socket.verifiedAccountId===String(gateId) ? socket.verifiedAuthIssuedAt : undefined}, "ws_action");
               socket._gateCache = { id: gateId, at: Date.now(), blocked: _g };
               if (_g) {
                 socket.send(JSON.stringify({type:"LEGAL_BLOCKED", error:_g.error, code:_g.code, legal:_g.legal}));

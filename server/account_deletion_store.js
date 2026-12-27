@@ -35,7 +35,7 @@ async function purgeExpired(tx, uid, now) {
         g.leader = "";
         for (const cand of [...g.deputies, ...g.members]) {
           const cm = await tx.get("guild_members", cand).catch(() => null);
-          if (cm && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
+          if (cm && cm.guild === m.guild && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
         }
         g.members = g.members.filter(x => x === g.leader || true);
         if (!g.leader) g.members = [];
@@ -69,7 +69,8 @@ async function purgeExpired(tx, uid, now) {
     if (tx.remove) await tx.remove("guilds", id).catch(() => {});
   // Quét uid/email khỏi các sổ dùng chung
   const email = String(m.email || "").toLowerCase();
-  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1"]) {
+  const meritCycle = Math.floor((now + 7 * 3600000) / (4 * 86400000));
+  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1","merit_board_"+meritCycle,"merit_board_"+(meritCycle-1)]) {
     const doc = await tx.get("guilds", docId).catch(() => null);
     if (doc && typeof doc === "object") {
       const scrub=(o)=>{ if(!o||typeof o!=="object")return;
@@ -127,7 +128,7 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
       if (!m.deletion) return { ok: true, cancelled: false };
       if (now >= m.deletion.deleteAt) return { error: "Đã hết ân hạn 30 ngày, không hủy được nữa.", code: "grace_expired" };
       if (!freshAuth(account, now)) return { error: "Cần xác thực lại (đăng nhập mới) để hủy xóa.", code: "reauth_required" };
-      delete m.deletion; delete m.sessionEpochAt; delete m.hidden; // hủy là mở khóa WebSocket
+      delete m.deletion; delete m.hidden; m.sessionEpoch=(Number(m.sessionEpoch)||0)+1; m.sessionEpochAt=now; // hủy mở khóa, JWT cũ vẫn chết
       delete index[account.$id];
       await tx.put("guild_members", account.$id, m);
       await tx.put("guilds", INDEX_ID, index);
