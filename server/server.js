@@ -63,7 +63,7 @@ const socialFriendsLoaded = new Set();
 let nextSocialRequestId = 1;
 const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
-const CHAT_MAX_LENGTH = 280; // trần an toàn cho admin
+const ADMIN_FULL_HERO_EMAILS=new Set(["vdthanh221@gmail.com","vdthanh222@gmail.com","vdthanh223@gmail.com","vdthanh224@gmail.com"]); const CHAT_MAX_LENGTH = 280; // trần an toàn cho admin
 const CHAT_MAX_LENGTH_NON_ADMIN = 50; // Thành chốt: không phải admin chat tối đa 50 ký tự/tin
 // Biểu cảm riêng: mỗi icon là mã 2 ký tự (vd ":)", ":D", "<3") nên đếm độ dài
 // chuỗi tự tính đúng 2 ký tự/icon; 25 icon = 50 qua, 26 icon = 52 bị chặn.
@@ -3263,7 +3263,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
             if (Array.isArray(lvlMember?.ownedHeroes) && lvlMember.ownedHeroes.length) {
-              slot.serverOwnedHeroIds = lvlMember.ownedHeroes.map(Number);
+              slot.serverOwnedHeroIds = ADMIN_FULL_HERO_EMAILS.has(String(account?.email||"").toLowerCase()) ? Array.from({length:100},(_,i)=>i+1) : lvlMember.ownedHeroes.map(Number);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
