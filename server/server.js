@@ -3264,7 +3264,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
-            if (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object") slot.heroLevels = sanitizeHeroLevelsMap(lvlMember.heroLevels);
+            slot.heroLevels = (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object" && !Array.isArray(lvlMember.heroLevels)) ? sanitizeHeroLevelsMap(lvlMember.heroLevels) : {};
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
               if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
                 (slot.equippedSkins ||= {})[hid] = skinId;
