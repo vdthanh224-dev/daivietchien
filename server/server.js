@@ -326,16 +326,16 @@ async function settleGuildMatch(room,seat) {
     if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
       m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
-      const _base=result.isWinner?20:12;
+      const _base=(player.abandoned||slot.abandoned)?0:(result.isWinner?20:12);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
       const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
       m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add;}
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
-  if (bossAttemptId) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
+  if (bossAttemptId && !player.abandoned && !slot.abandoned) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
-  if (result.lootEligible && !player.abandoned && !slot.abandoned) {
+  if (!player.abandoned && !slot.abandoned) {
     if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
