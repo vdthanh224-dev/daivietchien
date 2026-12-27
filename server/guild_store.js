@@ -417,7 +417,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (!match || !match.matchId || !match.finishedAt) fail("Chưa xác nhận kết quả trận.");
       const id = await receiptId(uid, match.matchId);
       if (!await tx.get("guilds", id)) {
-        recordGuildTaskEvent(m, match.won ? "win_match" : "play_match", now);
+        if (match.lootEligible) recordGuildTaskEvent(m, match.won ? "win_match" : "play_match", now);
         { let bp = nonNeg(match.bossPoints);
           if (bp > 0) { const dayKey = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
             if (m.bossDay?.day !== dayKey) m.bossDay = { day: dayKey, count: 0, points: 0 };

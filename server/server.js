@@ -320,7 +320,7 @@ async function settleGuildMatch(room,seat) {
   const pvpRankEligible = !player.abandoned && !slot.abandoned && PVP_RANK_MODES.has(room.draft.modeId)
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:!!result.isWinner,
-    modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible});
+    modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && !player.abandoned && !slot.abandoned, lootDrops: (!player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     m.expReceipts=m.expReceipts||{}; const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
     if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
