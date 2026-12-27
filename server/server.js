@@ -2743,7 +2743,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
-              campaignAccount = account; campaignSockets.set(account.$id, socket);
+              campaignAccount = account; campaignSockets.set(account.$id, socket); socket.verifiedAccountId = account.$id; socket.verifiedAuthIssuedAt = account.authIssuedAt || 0;
               await campaignRuntime.subscribe(account, campaignListener, payload.province);
               if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
               // Same account binding as the 2v2 draft; refresh it periodically.

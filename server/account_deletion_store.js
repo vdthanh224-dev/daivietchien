@@ -47,7 +47,9 @@ async function purgeExpired(tx, uid, now) {
           if (!g.leader) { g.members = []; g.deputies = []; }
         } }
       if (g.members.length) await tx.put("guilds", m.guild, g);
-      else if (tx.remove) await tx.remove("guilds", m.guild).catch(() => {});
+      else { g.deleted = true; g.deletedAt = now; g.leader = ""; g.members = []; g.deputies = []; g.applications = [];
+        await tx.put("guilds", m.guild, g);
+        if (tx.remove) await tx.remove("guilds", m.guild).catch(() => {}); }
     }
   }
   // Gỡ khỏi sự kiện + sổ danh xưng
@@ -68,6 +70,7 @@ async function purgeExpired(tx, uid, now) {
     const other = await tx.get("guilds", hashId("fr_","friends",fid)).catch(() => null);
     if (other) { other.friends=(other.friends||[]).filter(x=>x!==uid);
       other.incoming=(other.incoming||[]).filter(r=>r.fromUserId!==uid&&r.toUserId!==uid);
+      other.blocked=(other.blocked||[]).filter(x=>x!==uid);
       await tx.put("guilds", hashId("fr_","friends",fid), other); }
   }
   const campaignPid = "p" + createHash("sha256").update(uid).digest("hex").slice(0,30); // khớp playerId campaign_store
