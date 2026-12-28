@@ -1411,7 +1411,7 @@ function tickSharedRoom(roomId, room) {
     for (const p of room.state.players || []) {
       if (!p.isAI && p.isDisconnected && !p.isAiTakeover && !p.abandoned
         && p.disconnectedAt && Date.now() - p.disconnectedAt > DISCONNECT_TAKEOVER_MS) {
-        p.isAiTakeover = true;
+        p.isAiTakeover = true; p.abandoned = true; // kill app quá ân hạn 120s tính bỏ trận
         markTakeover(p);
         takeoverChanged = true;
         recordAction(room.state, {
