@@ -58,7 +58,10 @@ export async function gachaAction(db, user, input, now = Date.now()) {
       return { ok: true, duplicate: true, refunded: m.gachaRefund, tickets: m.tickets, shards: m.shards };
     }
     const refunded = {};
+    // Đóng lỗ Lv2: không dấu vết trả giá cũ (gachaLegacyPaid) thì không hoàn.
+    const legacy = (m.gachaLegacyPaid && typeof m.gachaLegacyPaid === "object" && !Array.isArray(m.gachaLegacyPaid)) ? m.gachaLegacyPaid : {};
     for (const [hero, lv] of Object.entries(normalizeHeroLevels(m.heroLevels))) {
+      if (!legacy[hero]) continue;
       const oldCost = [0, 100, 200, 300, 400, 500][Math.min(5, lv | 0)] || 0;
       const newCost = [0, 10, 30, 70, 140, 250][Math.min(5, lv | 0)] || 0;
       const r = Math.min(100, Math.max(0, oldCost - newCost));
