@@ -11596,6 +11596,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   damageElement = damageElement === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(damageElement) ? damageElement : "NORMAL";
   const target = state.players.find(x => x.seat === targetSeat);
   if (!target || target.hp <= 0) return { finalDamage: 0, enteredNearDeath: false };
+  if (isDirectSlashDamage && state.c2ThatTramSlash?.targetSeat === targetSeat) state.c2ThatTramSlash = null; // trúng thì tắt cờ phá trang bị
   if (state.bigStats && !options.bigScaled && Number(damage) > 0) {
     const atkSeat0 = Number(options?.attackerSeat) || Number(options?.singleTargetScrollCasterSeat)
       || Number(state.activeCard?.casterSeat) || Number(state.turnSeat) || 0;
@@ -19210,23 +19211,23 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     "giẫm trận": "GIAM_TRAN", "giam tran": "GIAM_TRAN", "giam_tran": "GIAM_TRAN",
     "giữ sổ": "GIU_SO", "giu so": "GIU_SO", "giu_so": "GIU_SO",
     "đối chiếu": "DOI_CHIEU", "doi chieu": "DOI_CHIEU", "doi_chieu": "DOI_CHIEU",
-    "nhiếp chính": "NHIEP_CHINH_TRAN", "nhiep chinh": "NHIEP_CHINH_TRAN", "nhiep_chinh_tran": "NHIEP_CHINH_TRAN",
+    "nhiếp chính": "NHIEP_CHINH_TRAN", "nhiep chinh": "NHIEP_CHINH_TRAN", "nhiep_chinh_tran": "NHIEP_CHINH_TRAN", "trao quyền": "NHIEP_CHINH_TRAN", "trao quyen": "NHIEP_CHINH_TRAN",
     "thoái vị": "THOAI_VI", "thoai vi": "THOAI_VI", "thoai_vi": "THOAI_VI",
     "hộ giá": "HO_GIA", "ho gia": "HO_GIA", "ho_gia": "HO_GIA",
     "trung nghĩa": "TRUNG_NGHIA", "trung nghia": "TRUNG_NGHIA", "trung_nghia": "TRUNG_NGHIA",
     "cải cách": "CAI_CACH_HO", "cai cach": "CAI_CACH_HO", "cai_cach_ho": "CAI_CACH_HO",
-    "tiền giấy": "TIEN_GIAY_HO", "tien giay": "TIEN_GIAY_HO", "tien_giay_ho": "TIEN_GIAY_HO",
+    "tiền giấy": "TIEN_GIAY_HO", "tien giay": "TIEN_GIAY_HO", "tien_giay_ho": "TIEN_GIAY_HO", "tản tài": "TIEN_GIAY_HO", "tan tai": "TIEN_GIAY_HO",
     "phục quốc": "PHUC_QUOC", "phuc quoc": "PHUC_QUOC", "phuc_quoc": "PHUC_QUOC",
     "hịch văn": "HICH_VAN", "hich van": "HICH_VAN", "hich_van": "HICH_VAN",
     "thuận thiên": "THUAN_THIEN_LE", "thuan thien": "THUAN_THIEN_LE", "thuan_thien_le": "THUAN_THIEN_LE",
-    "bình ngô": "BINH_NGO_LE", "binh ngo": "BINH_NGO_LE", "binh_ngo_le": "BINH_NGO_LE",
+    "bình ngô": "BINH_NGO_LE", "binh ngo": "BINH_NGO_LE", "binh_ngo_le": "BINH_NGO_LE", "lam sơn": "BINH_NGO_LE", "lam son": "BINH_NGO_LE",
     "liều thân": "LIEU_THAN_LE", "lieu than": "LIEU_THAN_LE", "lieu_than_le": "LIEU_THAN_LE",
     "áo bào": "AO_BAO_LE", "ao bao": "AO_BAO_LE", "ao_bao_le": "AO_BAO_LE",
     "phục binh": "PHUC_BINH_LUU", "phuc binh": "PHUC_BINH_LUU", "phuc_binh_luu": "PHUC_BINH_LUU",
     "đêm tập": "DEM_TAP", "dem tap": "DEM_TAP", "dem_tap": "DEM_TAP",
     "tiên phong": "TIEN_PHONG_DINH", "tien phong": "TIEN_PHONG_DINH", "tien_phong_dinh": "TIEN_PHONG_DINH",
     "đoạt cờ": "DOAT_CO", "doat co": "DOAT_CO", "doat_co": "DOAT_CO",
-    "vây thành": "VAY_THANH_XAO", "vay thanh": "VAY_THANH_XAO", "vay_thanh_xao": "VAY_THANH_XAO",
+    "vây thành": "VAY_THANH_XAO", "vay thanh": "VAY_THANH_XAO", "vay_thanh_xao": "VAY_THANH_XAO", "siết vây": "VAY_THANH_XAO", "siet vay": "VAY_THANH_XAO",
     "tuyệt lương": "TUYET_LUONG", "tuyet luong": "TUYET_LUONG", "tuyet_luong": "TUYET_LUONG",
     "giữ ải": "GIU_AI", "giu ai": "GIU_AI", "giu_ai": "GIU_AI",
     "chặn đường": "CHAN_DUONG", "chan duong": "CHAN_DUONG", "chan_duong": "CHAN_DUONG",
@@ -19901,7 +19902,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   }
   // ===== Active skill 61-70 =====
   const SK6170 = {
-    "sát thát": "SAT_THAT", "sat that": "SAT_THAT", "sat_that": "SAT_THAT",
+    "sát thát": "SAT_THAT", "sat that": "SAT_THAT", "sat_that": "SAT_THAT", "mật dấu": "SAT_THAT", "mat dau": "SAT_THAT",
     "thiên binh": "THIEN_BINH", "thien binh": "THIEN_BINH", "thien_binh": "THIEN_BINH",
     "lẫn trại": "LAN_TRAI", "lan trai": "LAN_TRAI", "lan_trai": "LAN_TRAI",
     "hàm tử": "HAM_TU", "ham tu": "HAM_TU", "ham_tu": "HAM_TU",
@@ -19926,8 +19927,8 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       return c;
     };
     if (skill6170 === "SAT_THAT") {
-      if (s6170Used(player, "SatThat")) return { error: "Sát Thát chỉ dùng 1 lần mỗi vòng" };
-      if (!target || target.seat === seat || !isLivingPlayer(target) || areTeammatesInState(state, seat, target.seat)) return { error: "Sát Thát cần chọn 1 địch" };
+      if (s6170Used(player, "SatThat")) return { error: "Mật Dấu chỉ dùng 1 lần mỗi vòng" };
+      if (!target || target.seat === seat || !isLivingPlayer(target) || areTeammatesInState(state, seat, target.seat)) return { error: "Mật Dấu cần chọn 1 địch" };
       if (!(target.hand || []).length) return { error: "Địch không có bài trên tay" };
       if (!payCost()) return { error: "Sát Thát cần bỏ 1 lá" };
       s6170MarkUsed(player, "SatThat");
@@ -20064,6 +20065,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       const chosen = ids.map((id) => player.hand.find((c) => c.id === id)).filter(Boolean);
       if (chosen.length === 1 && Number(chosen[0].rank) === 7) cost = chosen;
       else if (chosen.length >= 2 && cardColor(chosen[0].suit) === cardColor(chosen[1].suit)) cost = chosen.slice(0, 2);
+      if (!cost && ids.length) return { error: "Thất Trảm cần bỏ lá số 7 hoặc 2 lá cùng màu đã chọn" };
       if (!cost) {
         const seven = player.hand.find((c) => Number(c.rank) === 7);
         if (seven) cost = [seven];
@@ -21416,9 +21418,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     return { success: true, state };
   }
 
-  // Mặc định trả về thành công nếu là kỹ năng xem hướng dẫn / bị động
-  refreshLastDelta(state);
-  return { success: true, state };
+  return { error: "Kỹ năng không hợp lệ" };
 }
 
 export function handleToggleSkill(state, seat, skillId) {
