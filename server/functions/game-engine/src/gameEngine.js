@@ -18054,6 +18054,13 @@ function c2OnDamage(state, attacker, target, finalDamage, isDirectSlashDamage, o
 function c2OnSlashDodged(state, caster, target) {
   if (!caster || !target) return;
   if (heroHasSkill(caster, "NAT_CAM")) c2GainChi(state, caster);
+  if (state.c2ThatTramSlash?.casterSeat === caster.seat
+      && state.c2ThatTramSlash?.targetSeat === target.seat) {
+    state.c2ThatTramSlash = null;
+    if ((target.equipments || []).length) discardCard(state, target.equipments.splice(0, 1)[0]);
+    c1Log(state, "THAT_TRAM_DODGED", caster.seat, target.seat, "Thất Trảm",
+      `⚔️ Trảm [Thất Trảm] bị Đỡ, <b>${target.generalName}</b> bị phá 1 trang bị.`);
+  }
   if (state.c2OanHanSlash?.casterSeat === caster.seat
       && state.c2OanHanSlash?.targetSeat === target.seat) {
     state.c2OanHanSlash = null;
@@ -20014,45 +20021,42 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       if (used >= 2) return { error: "Thất Trảm chỉ dùng 2 lần mỗi lượt" };
       if (!target || target.seat === seat || !isLivingPlayer(target)) return { error: "Thất Trảm cần chọn người khác" };
       const ids = parseSkillCardIds(cardId);
-      let pair = null;
-      if (ids.length >= 2) {
-        const a = player.hand.find((c) => c.id === ids[0]);
-        const b = player.hand.find((c) => c.id === ids[1]);
-        if (a && b && cardColor(a.suit) === cardColor(b.suit)) pair = [a, b];
+      let cost = null;
+      const chosen = ids.map((id) => player.hand.find((c) => c.id === id)).filter(Boolean);
+      if (chosen.length === 1 && Number(chosen[0].rank) === 7) cost = chosen;
+      else if (chosen.length >= 2 && cardColor(chosen[0].suit) === cardColor(chosen[1].suit)) cost = chosen.slice(0, 2);
+      if (!cost) {
+        const seven = player.hand.find((c) => Number(c.rank) === 7);
+        if (seven) cost = [seven];
       }
-      if (!pair) {
+      if (!cost) {
         outer: for (let i = 0; i < player.hand.length; i++) for (let j = i + 1; j < player.hand.length; j++) {
-          if (cardColor(player.hand[i].suit) === cardColor(player.hand[j].suit)) { pair = [player.hand[i], player.hand[j]]; break outer; }
+          if (cardColor(player.hand[i].suit) === cardColor(player.hand[j].suit)) { cost = [player.hand[i], player.hand[j]]; break outer; }
         }
       }
-      if (!pair) return { error: "Thất Trảm cần bỏ 2 lá cùng màu" };
-      const zones = ["equipments", "judgements", "hand"];
-      let destroyed = null;
-      const chosenZone = zones.includes(extraData?.destroyZone) ? extraData.destroyZone : null;
-      if (chosenZone && extraData?.destroyCardId) {
-        const idx = (target[chosenZone] || []).findIndex((c) => c.id === extraData.destroyCardId);
-        if (idx >= 0) destroyed = target[chosenZone].splice(idx, 1)[0];
+      if (!cost) return { error: "Thất Trảm cần bỏ lá số 7 hoặc 2 lá cùng màu" };
+      const slashCard = cost[0];
+      for (const c of cost.slice(1)) discardCard(state, player.hand.splice(player.hand.findIndex((x) => x.id === c.id), 1)[0]);
+      if (!isSlash(slashCard)) {
+        slashCard.orig_name = slashCard.name; slashCard.orig_subType = slashCard.subType;
+        slashCard.orig_category = slashCard.category; slashCard.orig_desc = slashCard.desc;
+        slashCard.name = "Trảm"; slashCard.subType = CARD_SUBTYPES.ATTACK_NORMAL;
+        slashCard.category = CARD_CATEGORIES.BASIC; slashCard.thatTramConvert = true;
       }
-      if (!destroyed && chosenZone === "hand" && (target.hand || []).length) {
-        // Bài tay địch là úp: chọn vị trí mù, không đọc exact lá để phá.
-        destroyed = target.hand.splice(Math.floor(Math.random() * target.hand.length), 1)[0];
-      }
-      if (!destroyed) {
-        for (const zone of zones) {
-          if ((target[zone] || []).length) { destroyed = target[zone].splice(0, 1)[0]; break; }
-        }
-      }
-      if (!destroyed) return { error: "Mục tiêu không có bài trong vùng chơi" };
-      for (const c of pair) discardCard(state, player.hand.splice(player.hand.findIndex((x) => x.id === c.id), 1)[0]);
-      discardCard(state, destroyed);
       player.usedSkills = player.usedSkills || {};
       player.usedSkills.ThatTramCount = used + 1;
-      drawCards(state, seat, 1);
+      player.c2SlashUnlimited = true;
+      state.c2ThatTramSlash = { casterSeat: seat, targetSeat: target.seat };
       recordAction(state, { type: "THAT_TRAM_TRIGGERED", casterSeat: seat, targetSeat: target.seat,
         skillActivations: [{ name: "Thất Trảm", seat }],
-        description: `📜 <b>${player.generalName}</b> dâng [Thất Trảm], bỏ 2 lá cùng màu phá hủy 1 lá của ${target.generalName}, rút 1 lá.` });
-      refreshLastDelta(state);
-      return { success: true, state };
+        description: `⚔️ <b>${player.generalName}</b> [Thất Trảm] bỏ ${cost.length === 1 ? "lá số 7" : "2 lá cùng màu"} dùng như Trảm không giới hạn khoảng cách vào ${target.generalName}.` });
+      const r = handlePlayCard(state, seat, slashCard.id, target.seat);
+      if (r?.error) {
+        player.usedSkills.ThatTramCount = used;
+        state.c2ThatTramSlash = null;
+        return r;
+      }
+      return r;
     }
     if (skill6170 === "SU_GIA") {
       if (s6170Used(player, "SuGia")) return { error: "Sứ Giả chỉ dùng 1 lần mỗi lượt" };
