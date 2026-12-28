@@ -1,3 +1,4 @@
+import { MAX_HERO_ID } from "./hero_catalog.js";
 // Quân Đoàn v2 — server là nguồn sự thật (contract: ~/workspace/quan-doan-thi-cong/contract.md).
 // Số kinh tế theo Hộ Bộ chốt 2026-12-26, không tự đổi ở đây.
 // Mọi mutation đoàn + ví + quỹ nằm trong một transaction Appwrite; gửi đôi
@@ -307,19 +308,19 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         if(r.unique && ((m.craftUniqueMarks||[]).includes(id) || (m.cosmetics||[]).includes(id))) fail("Đã mở khóa.");
         if(availableSilver(m)<(r.silver||0)) fail("Chưa đủ Bạc.");
         for(const [mat,n] of Object.entries(r.cost)) if(nonNeg(m.materials[mat])<n) fail("Thiếu vật liệu "+mat+".");
-        if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng.");}
+        if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>MAX_HERO_ID) fail("Hãy chọn tướng.");}
         if(id==="dynasty_summon" && !["Trưng Vương / Văn Lang","Ngô – Đinh – Tiền Lê","Lý","Trần"].includes(input.era)) fail("Hãy chọn triều đại.");
         for(const [mat,n] of Object.entries(r.cost)) m.materials[mat]=nonNeg(m.materials[mat])-n;
         m.silver=int(m.silver)-(r.silver||0);
         m.craftWeek.counts[id]=nonNeg(m.craftWeek.counts[id])+1;
-        if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>100) fail("Hãy chọn tướng."); m.shards[h]=nonNeg(m.shards[h])+10; extra={granted:{shards:{[h]:10}}};}
+        if(id==="shard_box"){const h=Number(input.heroId); if(!Number.isInteger(h)||h<1||h>MAX_HERO_ID) fail("Hãy chọn tướng."); m.shards[h]=nonNeg(m.shards[h])+10; extra={granted:{shards:{[h]:10}}};}
         else if(id==="skin_ticket"){m.skinTickets=nonNeg(m.skinTickets)+1; extra={granted:{skinTickets:1}};}
         else if(id==="dynasty_summon"){const eras={"Trưng Vương / Văn Lang":[1,21],"Ngô – Đinh – Tiền Lê":[22,37],"Lý":[38,47],"Trần":[48,75]}; const p=eras[input.era]; if(!p) fail("Hãy chọn triều đại."); const h=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); m.shards[h]=nonNeg(m.shards[h])+15; extra={granted:{heroId:h,shards:{[h]:15}}};}
         else if(id==="card_back_dong_son"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.tickets=nonNeg(m.tickets)+2; extra={granted:{tickets:2}};}
         else if(id==="avatar_frame_bach_dang"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.skinTickets=nonNeg(m.skinTickets)+2; extra={granted:{skinTickets:2}};}
         else if(id==="title_doc_chien"){m.craftUniqueMarks=[...(m.craftUniqueMarks||[]),id]; m.pendingShards=nonNeg(m.pendingShards)+20; extra={granted:{pendingShards:20}};}
         else {m.cosmetics=[...(m.cosmetics||[]),id]; extra={granted:{cosmetic:id}};}
-        (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>100)m.craftLog=m.craftLog.slice(-100);
+        (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>MAX_HERO_ID)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
     } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
