@@ -47,6 +47,7 @@ import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
+import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
 import { buildMatchHistoryEntry, matchHistoryView, recordMatchHistory } from "./match_history_store.js";
@@ -57,6 +58,11 @@ const customRoomStore = createCustomRoomStore();
 // Social data is kept in the Render process so online players can search and
 // exchange friend requests without coupling the lobby to a match room.
 const socialProfiles = new Map();
+// Bảng Vàng: cache 60 giây + single-flight, nguồn toàn bộ guild_members;
+// không ghi chỉ mục mỗi lượt xem, lỗi kho thì fail-closed không hiện số giả.
+let leaderboardCache = null;
+let leaderboardCacheAt = 0;
+let leaderboardFlight = null;
 const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm giờ Chiến Dịch
 const socialFriends = new Map();
 const socialRequests = new Map();
@@ -2281,11 +2287,24 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("campaign_")) { try { const _m=await guildDb.get("guild_members",account.$id); if(_m?.heroLevels) account.heroLevels=_m.heroLevels; } catch {} return reply(await campaignRuntime.action(account,input)); }
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
-        const page=Math.max(0,Math.floor(Number(input.page)||0)), size=Math.min(30,Math.max(1,Math.floor(Number(input.pageSize)||30)));
-        let all=[...socialProfiles.values()]; if(!all.some(p=>p.userId===account.$id)) all.push({userId:account.$id,userName:account.name||""}); try{const _idx=await guildDb.get("guilds","leaderboard_index_v1")||{}; for(const [uid,v] of Object.entries(_idx)) if(!all.some(p=>p.userId===uid)) all.push({userId:uid,userName:v?.name||""}); await guildDb.put("guilds","leaderboard_index_v1",Object.fromEntries(all.map(p=>[p.userId,{name:p.userName||""}])));}catch{}
-        const _cosIdx=await guildDb.get("guilds","cosmetic_index_v1").catch(()=>null)||{}; for (const prof of all) { try { const me=await guildDb.get("guild_members",prof.userId); const _cos=me?.cosmetic||_cosIdx[prof.userId]||{}; prof.profileBg=Number(_cos.profile_bg??prof.profileBg)||0; prof.avatarFrame=normalizeFrame(_cos.avatar_frame??prof.avatarFrame); prof.profileBgSkinId=normalizeHeroSkinId(_cos.profile_bg_skin??prof.profileBgSkinId); prof.cardBack=String(_cos.card_back||prof.cardBack||"default"); prof.militaryPoints=me?(Number(me.pvpRank)||Number(me.militaryPoints)||Number(me.masteryTotal)||0):0; prof.wins=me?(Number(me.wins)||0):0; prof.losses=me?(Number(me.losses)||0):0; prof.level=me?levelForExp(Math.max(0,Number(me.accountExp)||0)).level:1; } catch { prof.militaryPoints=0; } }
-        all.sort((a,b)=>(b.militaryPoints||0)-(a.militaryPoints||0));
-        return reply({ok:true,total:all.length,page,pageSize:size,selfRank:(all.findIndex(p=>p.userId===account.$id)+1)||null,entries:all.slice(page*size,page*size+size).map((p,i)=>({rank:page*size+i+1,name:p.userName,nameCode:displayNameCode(p.userId),previousName:Number(p.previousNameUntil||0)>Date.now()?(p.previousName||""):"",isAdmin:p.isAdmin===true,level:p.level,title:"",rankTier:Math.min(12,1+Math.floor(Math.max(0,p.militaryPoints||0)/100)),militaryPoints:Math.max(0,Math.floor(Number(p.militaryPoints)||0)),wins:p.wins||0,losses:p.losses||0,profileBg:p.profileBg||0,avatarFrame:p.avatarFrame||"default",profileBgSkinId:p.profileBgSkinId||"default",cardBack:p.cardBack||"default"}))});
+        if(!guildDb || typeof guildDb.listMembers !== "function") return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
+        try {
+          if(!leaderboardCache || Date.now()-leaderboardCacheAt>=60000) {
+            if(!leaderboardFlight) leaderboardFlight=(async()=>{
+              const [rows,cosIdx]=await Promise.all([
+                guildDb.listMembers(),
+                guildDb.get("guilds","cosmetic_index_v1").catch(()=>null),
+              ]);
+              leaderboardCache=buildLeaderboard(rows,[...socialProfiles.values()],null,cosIdx||{});
+              leaderboardCacheAt=Date.now();
+            })().finally(()=>{leaderboardFlight=null;});
+            await leaderboardFlight;
+          }
+          const entries=withViewer(leaderboardCache,{userId:account.$id,name:account.name||""});
+          return reply(leaderboardPage(entries,account.$id,input.page,input.pageSize));
+        } catch {
+          return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
+        }
       }
       if(input.action==="match") {
         const room=rooms.get(String(input.roomId)), slot=room?.draft?.slots.find(s=>s.accountId===account.$id);

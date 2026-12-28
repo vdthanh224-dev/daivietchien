@@ -1,0 +1,164 @@
+// Bảng Vàng (2026-12-28): nguồn là toàn bộ sổ guild_members phía server,
+// không còn leaderboard_index_v1 (chỉ mục thiếu người, giữ người đã xóa,
+// mỗi lượt xem ghi lại toàn bộ). Điểm xếp hạng = pvpRank PvP thật.
+// Bậc quân hàm tính từ binh điểm sưu tập như client: tướng +5, skin +5,
+// skin Đặc Biệt +15; mốc 12 bậc giữ thang client hiện hành.
+import { levelForExp } from "./account_level_store.js";
+import { matchHistoryOf } from "./match_history_store.js";
+import { displayNameCode } from "./profile_name_store.js";
+
+export const RANK_TIER_THRESHOLDS = [0, 100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5200, 6600, 8200];
+export const RANK_TIER_NAMES = [
+  "Tân Binh", "Binh Nhì", "Binh Nhất", "Thập Trưởng", "Bách Trưởng", "Thiên Trưởng",
+  "Phó Tướng", "Chánh Tướng", "Thiếu Tướng", "Trung Tướng", "Đại Tướng Quân", "Đại Nguyên Soái",
+];
+const PVP_MODES = ["2v2", "1v1", "dynasty_5", "dynasty_8", "quoc_chien", "4v4", "ffa_8", "ffa_4"];
+
+// Chỉ số nguyên an toàn không âm mới tính; chuỗi/bool/mảng/thập phân/
+// Infinity/âm đều về 0, không hiện số hỏng nguyên trạng.
+export const safeCount = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+const cleanName = (v) => (typeof v === "string" ? v.trim().slice(0, 40) : "");
+const cleanCosmeticId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,64}$/i.test(v) ? v : "default");
+
+export function collectionPoints(member) {
+  const heroes = new Set(
+    (Array.isArray(member?.ownedHeroes) ? member.ownedHeroes : [])
+      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 100),
+  );
+  const skins = new Set(
+    (Array.isArray(member?.skins) ? member.skins : [])
+      .filter((s) => typeof s === "string" && s && s !== "default" && s.length <= 64),
+  );
+  let points = heroes.size * 5;
+  for (const skin of [...skins].slice(0, 200)) points += skin.endsWith("_dac_biet") ? 15 : 5;
+  return points;
+}
+
+export function rankTierFor(points) {
+  const p = safeCount(points);
+  let tier = 1;
+  for (let i = 0; i < RANK_TIER_THRESHOLDS.length; i++) {
+    if (p >= RANK_TIER_THRESHOLDS[i]) tier = i + 1;
+  }
+  return {
+    rankTier: tier,
+    rankTierName: RANK_TIER_NAMES[tier - 1],
+    nextTierPoints: tier < RANK_TIER_THRESHOLDS.length ? RANK_TIER_THRESHOLDS[tier] : null,
+  };
+}
+
+// Thắng/thua PvP từ lịch sử trận đã ghi (dùng seed bộ đếm trọn đời và
+// hiển thị cho sổ cũ chưa có bộ đếm).
+export function pvpRecordFromHistory(member) {
+  const byMode = matchHistoryOf(member || {});
+  let wins = 0, losses = 0;
+  for (const mode of PVP_MODES) {
+    for (const row of byMode[mode] || []) {
+      if (row.result === "win") wins++;
+      else if (row.result === "loss") losses++;
+    }
+  }
+  return { wins, losses };
+}
+
+export function pvpRecord(member) {
+  if (member?.pvpRecordSeeded) {
+    return { wins: safeCount(member.pvpWins), losses: safeCount(member.pvpLosses) };
+  }
+  return pvpRecordFromHistory(member);
+}
+
+const isHiddenMember = (m) => !m || typeof m !== "object" || Array.isArray(m)
+  || !!m.deletedAt || m.hidden === true || m.deletion?.locked === true || m.deletion?.hidden === true;
+
+// rows: [{userId, member}] từ guildDb.listMembers(); profiles: hồ sơ RAM
+// (chỉ bổ sung tên/cosmetic/isAdmin, không ghi đè số trong sổ);
+// viewer: {userId, name} người xem, luôn có mặt kể cả chưa có sổ.
+export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticIndex = {}, now = Date.now()) {
+  const byUid = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const uid = typeof row?.userId === "string" ? row.userId.trim() : "";
+    if (!uid || uid.length > 64 || byUid.has(uid) || isHiddenMember(row.member)) continue;
+    byUid.set(uid, { userId: uid, member: row.member, profile: null });
+  }
+  for (const profile of Array.isArray(profiles) ? profiles : []) {
+    const uid = typeof profile?.userId === "string" ? profile.userId.trim() : "";
+    if (!uid || uid.length > 64) continue;
+    const existing = byUid.get(uid);
+    if (existing) existing.profile = profile;
+    // Hồ sơ RAM offline từ chỉ mục cũ không tự thành người trên bảng;
+    // chỉ người đang online thật mà chưa có sổ mới được bổ sung.
+    else if (profile.online === true || profile.socket?.readyState === 1) {
+      byUid.set(uid, { userId: uid, member: null, profile });
+    }
+  }
+  if (viewer?.userId && !byUid.has(viewer.userId)) {
+    byUid.set(viewer.userId, { userId: viewer.userId, member: null, profile: null, viewerName: viewer.name || "" });
+  }
+
+  const entries = [...byUid.values()].map(({ userId, member, profile, viewerName }) => {
+    const cosmetic = (member?.cosmetic && typeof member.cosmetic === "object" ? member.cosmetic : null)
+      || (cosmeticIndex?.[userId] && typeof cosmeticIndex[userId] === "object" ? cosmeticIndex[userId] : {});
+    const points = safeCount(member?.pvpRank);
+    const collPoints = collectionPoints(member);
+    const record = pvpRecord(member);
+    const previousUntil = Number(member?.previousDisplayNameUntil) || 0;
+    return {
+      userId,
+      nameCode: displayNameCode(userId),
+      name: cleanName(member?.displayName) || cleanName(profile?.userName)
+        || cleanName(member?.name) || cleanName(viewerName) || "Người chơi",
+      previousName: previousUntil > now ? cleanName(member?.previousDisplayName) : "",
+      isAdmin: profile?.isAdmin === true,
+      level: levelForExp(safeCount(member?.accountExp)).level,
+      title: "",
+      ...rankTierFor(collPoints),
+      collectionPoints: collPoints,
+      militaryPoints: points,
+      pvpRank: points,
+      wins: record.wins,
+      losses: record.losses,
+      profileBg: safeCount(cosmetic.profile_bg),
+      avatarFrame: cleanCosmeticId(cosmetic.avatar_frame),
+      profileBgSkinId: cleanCosmeticId(cosmetic.profile_bg_skin),
+      cardBack: cleanCosmeticId(cosmetic.card_back),
+    };
+  });
+
+  return rankEntries(entries);
+}
+
+// Hòa điểm đồng hạng; thứ tự phụ ổn định theo thắng, cấp, tên, uid.
+export function rankEntries(entries) {
+  const sorted = [...entries].sort((a, b) => b.militaryPoints - a.militaryPoints
+    || b.wins - a.wins || b.level - a.level
+    || a.name.localeCompare(b.name, "vi") || a.userId.localeCompare(b.userId));
+  let rank = 0, prevPoints = null;
+  sorted.forEach((entry, i) => {
+    if (entry.militaryPoints !== prevPoints) { rank = i + 1; prevPoints = entry.militaryPoints; }
+    entry.rank = rank;
+  });
+  return sorted;
+}
+
+// Người xem chưa có sổ vẫn thấy mình, không ghi vào cache chung.
+export function withViewer(entries, viewer) {
+  if (!viewer?.userId || entries.some((e) => e.userId === viewer.userId)) return entries;
+  const [self] = buildLeaderboard([], [], viewer);
+  return rankEntries([...entries, self]);
+}
+
+export function leaderboardPage(entries, viewerId, page = 0, pageSize = 30) {
+  const size = Math.min(30, Math.max(1, Math.floor(Number(pageSize) || 30)));
+  const p = Math.max(0, Math.floor(Number(page) || 0));
+  const self = entries.find((e) => e.userId === viewerId);
+  return {
+    ok: true,
+    total: entries.length,
+    page: p,
+    pageSize: size,
+    selfRank: self ? self.rank : null,
+    entries: entries.slice(p * size, p * size + size)
+      .map(({ userId, ...rest }) => rest),
+  };
+}

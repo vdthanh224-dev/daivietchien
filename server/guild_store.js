@@ -2,6 +2,7 @@
 // Số kinh tế theo Hộ Bộ chốt 2026-12-26, không tự đổi ở đây.
 // Mọi mutation đoàn + ví + quỹ nằm trong một transaction Appwrite; gửi đôi
 // chặn bằng requestId/khóa tự nhiên; vai trò đọc từ dữ liệu server.
+import { pvpRecordFromHistory } from "./leaderboard_store.js";
 const DAY = 86400000;
 const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
@@ -428,6 +429,16 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
           m.bossPoints = nonNeg(m.bossPoints) + bp; }
         const pvpRankDelta = match.pvpRankEligible === true ? (match.won ? 25 : -10) : 0;
         m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + pvpRankDelta); // rank PvP server, chỉ trận PvP thật
+        if (match.pvpRankEligible === true) {
+          // Bộ đếm thắng/thua PvP trọn đời cho Bảng Vàng; sổ cũ seed một lần
+          // từ lịch sử trận đã ghi, biên lai trận chặn cộng đôi.
+          if (!m.pvpRecordSeeded) {
+            const seed = pvpRecordFromHistory(m);
+            m.pvpWins = seed.wins; m.pvpLosses = seed.losses; m.pvpRecordSeeded = true;
+          }
+          if (match.won) m.pvpWins = nonNeg(m.pvpWins) + 1;
+          else m.pvpLosses = nonNeg(m.pvpLosses) + 1;
+        }
         if (match.lootEligible) for (const d of (match.lootDrops||[])) if (["dong_do","sat_lam_son","go_lim","tram_huong","ngoc_ty"].includes(d.itemId)) { m.materials[d.itemId]=nonNeg(m.materials[d.itemId])+Math.min(10,nonNeg(d.count)); }
         await tx.put("guilds", id, { receipt: true, modeId: String(match.modeId || ""),
           seat: Number(match.seat) || 0, opponentSeats: Array.isArray(match.opponentSeats) ? match.opponentSeats : [],
@@ -814,6 +825,31 @@ export function appwriteGuildDb(request, key) {
     const page = rows.slice(0, GUILD_PAGE_SIZE);
     const guilds = page.filter(row => GUILD_ID.test(row.$id)).map(row => guildSummary(row.$id, JSON.parse(row.data)));
     return { guilds, nextCursor: rows.length > GUILD_PAGE_SIZE ? page.at(-1).$id : "" };
+  }, listMembers: async () => {
+    // Toàn bộ sổ guild_members cho Bảng Vàng: phân trang 100 hàng/lượt theo
+    // $id, không đọc/ghi leaderboard_index_v1 nữa. Hàng hỏng JSON bị bỏ,
+    // không sinh người giả.
+    const rows = [];
+    let cursor = "";
+    for (;;) {
+      const queries = [
+        { method: "orderAsc", attribute: "$id" },
+        { method: "limit", values: [100] },
+      ];
+      if (cursor) queries.push({ method: "greaterThan", attribute: "$id", values: [cursor] });
+      const params = new URLSearchParams();
+      for (const q of queries) params.append("queries[]", JSON.stringify(q));
+      const data = await call("/tablesdb/game/tables/guild_members/rows?" + params);
+      const page = Array.isArray(data.rows) ? data.rows : [];
+      for (const row of page) {
+        try { rows.push({ userId: String(row.$id || ""), member: JSON.parse(row.data) }); }
+        catch { /* hàng hỏng: bỏ qua */ }
+      }
+      if (page.length < 100) break;
+      cursor = String(page.at(-1).$id || "");
+      if (!cursor) break;
+    }
+    return rows;
   }, ranking: async () => { const queries = [{ method: "greaterThan", attribute: "score", values: [0] }, { method: "orderDesc", attribute: "score" }, { method: "limit", values: [20] }];
     const params = new URLSearchParams(); for (const q of queries) params.append("queries[]", JSON.stringify(q));
     const data = await call("/tablesdb/game/tables/guild_members/rows?" + params);
