@@ -957,6 +957,9 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
   if (action === "CHAT_BLOCK" || action === "CHAT_UNBLOCK" || action === "CHAT_REPORT") {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs = globalThis.__chatState, me = String(sender.userId || socket.socialUserId || "");
+    cs.actionRate = cs.actionRate || new Map(); const _now=Date.now(); const _hits=(cs.actionRate.get(me)||[]).filter(t=>_now-t<60000);
+    if (_hits.length>=10) return sendChatError(socket, channel, "Thao tác quá nhanh, vui lòng thử lại sau");
+    _hits.push(_now); cs.actionRate.set(me,_hits);
     if (action === "CHAT_BLOCK") { if (!cs.blocks.has(me)) cs.blocks.set(me, new Set()); cs.blocks.get(me).add(String(payload.targetUserId || "")); }
     else if (action === "CHAT_REPORT") { const mid = String(payload.messageId || ""); const dup = cs.reports.some(r => r.by === me && r.messageId === mid && mid);
       const chatReportReason = ["Xúc phạm","Spam","Gian lận","Tên/avatar chưa phù hợp","Khác"].includes(String(payload.reason||"")) ? String(payload.reason) : "Khác";
