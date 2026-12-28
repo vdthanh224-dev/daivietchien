@@ -24,6 +24,7 @@ import {
 } from "./functions/game-engine/src/gameEngine.js";
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
+import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
 import { availableHeroIds, freeWeeklyHeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, KY_SU_VERSION } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
@@ -345,7 +346,7 @@ async function settleGuildMatch(room,seat) {
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
-  let actualExpGain = 0;
+  let actualExpGain = 0; let bountyDelta = { bountySilver:0, bountySilverBase:result.bountyResult?.rewardSilver||0, bountySilverCapped:result.bountyResult?.rewardSilver||0, bountyItem:null, bountyDayCap:600, bountyItemCap:2 }; // MATLENH
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     const cleanCount = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0);
     m.accountExp = cleanCount(m.accountExp);
@@ -368,11 +369,24 @@ async function settleGuildMatch(room,seat) {
       m.silver+=_farmSilver;
       // Mật Lệnh ghi sổ thật kèm biên lai, hệ số Quốc Chiến đã trong rewardSilver/item.
       if(!m.bountyReceipts||typeof m.bountyReceipts!=="object"||Array.isArray(m.bountyReceipts))m.bountyReceipts={};
+      // MATLENH phanh/tran ngay + delta that (Ho Bo)
+      if(!m.bountyDay||typeof m.bountyDay!=="object"||Array.isArray(m.bountyDay))m.bountyDay={};
+      for(const _k of Object.keys(m.bountyDay)) if(_k<_d && (Date.parse(_d)-Date.parse(_k))>7*86400000) delete m.bountyDay[_k];
+      const _bd=m.bountyDay[_d]&&typeof m.bountyDay[_d]==="object"?m.bountyDay[_d]:{count:0,silver:0,items:0,opp:{}};
+      if(!_bd.opp||typeof _bd.opp!=="object")_bd.opp={};
+      const _oppKey=room.draft.slots.filter(x=>opponentSeats.includes(x.seat)&&x.accountId).map(x=>x.accountId).sort().join(",");
+      const _oppCount=_oppKey?cleanCount(_bd.opp[_oppKey])+1:0;
+      if(_oppKey)_bd.opp[_oppKey]=_oppCount;
+      m.bountyDay[_d]=_bd;
       if(result.bountyResult?.rewardSilver>0&&!m.bountyReceipts[_ek]){m.bountyReceipts[_ek]=Date.now();
-        m.silver+=Math.min(1000,Math.floor(result.bountyResult.rewardSilver));
-        const _bi=result.bountyResult.rewardItem;
+        const _repeat=_oppCount>=7?0:_oppCount>=4?0.5:1;
+        const _cap=applyBountyDayCap({baseSilver:Math.floor(result.bountyResult.rewardSilver),baseItem:result.bountyResult.rewardItem,dayCount:cleanCount(_bd.count),daySilver:cleanCount(_bd.silver),dayItems:cleanCount(_bd.items),repeatFactor:_repeat});
+        _bd.count=_cap.bountyDayCount; _bd.silver=_cap.bountyDaySilver; _bd.items=_cap.bountyDayItems;
+        m.silver+=_cap.bountySilver; bountyDelta=_cap;
+        const _bi=_cap.bountyItem;
         if(_bi&&["tram_huong","go_lim"].includes(_bi.itemId)){if(!m.materials||typeof m.materials!=="object")m.materials={};
-          m.materials[_bi.itemId]=(Number.isSafeInteger(m.materials[_bi.itemId])&&m.materials[_bi.itemId]>0?m.materials[_bi.itemId]:0)+Math.min(4,Math.max(0,Math.floor(_bi.count)||0));}}}
+          m.materials[_bi.itemId]=(Number.isSafeInteger(m.materials[_bi.itemId])&&m.materials[_bi.itemId]>0?m.materials[_bi.itemId]:0)+_bi.count;}}
+      else if(result.bountyResult?.rewardSilver>0&&m.bountyReceipts[_ek]) bountyDelta={...bountyDelta,duplicate:true};}
     if(player.abandoned||slot.abandoned) applyAbandonPenalty(m,{receiptKey:slot.abandonPenaltyKey||player.abandonPenaltyKey||((room.state?.matchId||room.roomId)+":"+seat),modeId:room.draft.modeId});
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -385,7 +399,7 @@ async function settleGuildMatch(room,seat) {
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,bountySilver:result.bountyResult?.rewardSilver||0}; return {...(settled||{}),...slot._settleDelta};
+  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,...bountyDelta}; // MATLENH delta that return {...(settled||{}),...slot._settleDelta};
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
@@ -2314,7 +2328,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }));
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       if(String(input.action).startsWith("mm_")) {
-        if(["mm_enqueue","mm_join"].includes(input.action)){const g=await accountGate(account,"matchmaking",input.room?.modeId||input.modeId||"");if(g)return reply(g,403);}
+        if(["mm_enqueue","mm_join"].includes(input.action)){
+          // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
+          const serverRoom=matchmakingQueue._rooms.get(String(input.roomId||input.room?.roomId||""));
+          const gateMode=serverRoom?.modeId||matchmakingQueue.startedRoster(String(input.roomId||""))?.modeId||input.room?.modeId||input.modeId||"";
+          const g=await accountGate(account,"matchmaking",gateMode);if(g)return reply(g,403);}
         noteActivePlayer(account.$id);
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
         const rank=member?Math.max(0,Number(member.pvpRank)||0):0; noteVerifiedRank(account.$id,rank);
@@ -2926,7 +2944,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
           if(guildDb) await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
-          const wsGate = await accountGate(draftAccount, "join_draft", payload.modeId || "2v2");
+          const serverDraftMode = room?.draft?.modeId || matchmakingQueue.startedRoster(roomId)?.modeId || payload.modeId || "2v2";
+          const wsGate = await accountGate(draftAccount, "join_draft", serverDraftMode);
           if (wsGate) return socket.send(JSON.stringify({ type: "ERROR", ...wsGate }));
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
@@ -3342,7 +3361,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
                 const view = applyAbandonPenalty(m, { receiptKey, modeId: abandonMode });
                 await tx.put("guild_members", checkAccount.$id, m);
                 return view;
-              }).catch(() => null);
+              }).catch((e) => { console.error("[abandon penalty]", e?.message || e);
+                return { reason:"abandon", error:"penalty_write_failed", locked:true,
+                  until:Date.now()+5*60000, remainingMs:5*60000, serverNow:Date.now(), abandonCount:1, rankDelta:-10 }; });
             }
           }
           scheduleBattleSave(existingRoom, roomId);

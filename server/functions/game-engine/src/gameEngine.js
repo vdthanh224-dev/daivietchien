@@ -506,7 +506,7 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
 function buildPublicMatchStats(state) {
   const statsBySeat = ensureMatchStatsBySeat(state);
   const out = {};
-  const mvpScore = v => (Number(v?.damageDealt)||0) + (Number(v?.healingDone)||0) + (Number(v?.kills)||0)*2 + (Number(v?.cardsPlayed)||0)*0.25;
+  const mvpScore = v => (Number(v?.damageDealt)||0) + (Number(v?.healingDone)||0) + (Number(v?.kills)||0)*(state.bigStats?140:2) + (Number(v?.cardsPlayed)||0)*0.25; // MATLENH MVP ha guc 140 he lon
   const mvpSeat = Object.entries(statsBySeat).filter(([,v])=>mvpScore(v)>0).sort((a,b)=>mvpScore(b[1])-mvpScore(a[1]) || (b[1].kills||0)-(a[1].kills||0) || Number(a[0])-Number(b[0]))[0]?.[0];
   for (const [seatKey, val] of Object.entries(statsBySeat)) {
     out[seatKey] = {
@@ -11841,8 +11841,9 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     target.damageReceivedThisTurn = true;
     state.anyDamageReceivedThisTurn = true;
     if (attackerSeat > 0 && attackerSeat !== targetSeat) {
-      recordSeatMatchStat(state, attackerSeat, "damageDealt", finalDamage);
-      if (String(state.modeId).startsWith("dynasty_") && ["KING", "REBEL"].includes(target.role)) recordSeatMatchStat(state, attackerSeat, "roleDamage", finalDamage);
+      const statDamage = Math.max(0, finalDamage - Math.max(0, -target.hp)); // MATLENH overkill khong tinh
+      recordSeatMatchStat(state, attackerSeat, "damageDealt", statDamage);
+      if (String(state.modeId).startsWith("dynasty_") && ["KING", "REBEL"].includes(target.role)) recordSeatMatchStat(state, attackerSeat, "roleDamage", statDamage);
     }
   }
   triggerGarrisonSoldierSkills(state, attacker, target, finalDamage);
