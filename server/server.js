@@ -51,7 +51,7 @@ import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
-import { PVP_MODES, applyAbandonPenalty, penaltyView } from "./abandon_store.js";
+import { PVP_MODES, applyAbandonPenalty, penaltyView, reduceAbandonWarning } from "./abandon_store.js";
 import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -3222,6 +3222,19 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (player) {
               wasDisconnected = Boolean(player.isDisconnected || player.isAiTakeover);
               markReconnected(player);
+              // Về trong ân hạn 120 giây của đợt ngắt: giảm 1 bậc cảnh báo
+              // bỏ trận trong sổ member (biên lai từng đợt, bền restart).
+              if (player.pendingWarningReliefKey && guildDb && joinAccount?.$id
+                && PVP_MODES.has(String(room.state.modeId || room.draft?.modeId || modeId || "2v2"))) {
+                const reliefKey = (room.state.matchId || roomId) + ":" + currentSeat + ":" + player.pendingWarningReliefKey;
+                const relieved = await guildDb.transaction(async tx => {
+                  const m = await tx.get("guild_members", joinAccount.$id) || {};
+                  const view = reduceAbandonWarning(m, { receiptKey: reliefKey });
+                  await tx.put("guild_members", joinAccount.$id, m);
+                  return view;
+                }).catch((e) => { console.error("[warning relief]", e?.message || e); return null; });
+                if (relieved) player.pendingWarningReliefKey = "";
+              }
               player.isAI = false; // Người thật đã kết nối, tắt chế độ bot AI hoàn toàn
               // Luôn làm mới lại đồng hồ 40s cho người vừa kết nối lại nếu đang đến lượt/phản ứng của họ,
               // tránh việc AI tự động đánh hộ ngay lập tức do thời gian cũ đã trôi qua khi ngắt mạng

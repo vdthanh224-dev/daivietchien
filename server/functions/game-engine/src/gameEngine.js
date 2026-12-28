@@ -13425,9 +13425,14 @@ function advanceTurn(state) {
 function finishMatch(state, winningRole, winningTeamId, winnerLabel, winningSeats) {
   state.status = "FINISHED";
   state.winningRole = winningRole;
+  // Ân hạn từng lần ngắt: chỉ đợt vắng quá 120 giây (disconnectExcessMs,
+  // hoặc đợt đang dở quá hạn) mới mất thưởng; nhiều đợt ngắn không cộng
+  // dồn. Bản ghi cũ chưa có disconnectExcessMs giữ luật cộng dồn cũ.
   state.rewardDisconnectedSeats = state.players.filter(p => !p.isAI && (p.takeoverEver || p.afkTakeoverEver || p.afkTakeover
     || (p.isAiTakeover && !p.abandoned) || (Number(p.afkStreak) || 0) >= 2
-    || (Number(p.disconnectedMs) || 0) + (p.disconnectedAt ? Math.max(0, Date.now() - p.disconnectedAt - (p.restartDisconnected ? 120000 : 0)) : 0) > 120000)).map(p => p.seat);
+    || (p.disconnectExcessMs !== undefined ? (Number(p.disconnectExcessMs) || 0) > 0
+      : (Number(p.disconnectedMs) || 0) > 120000)
+    || (p.disconnectedAt ? (Number(p.disconnectEpisodeMs) || 0) + Math.max(0, Date.now() - p.disconnectedAt) > 120000 : false))).map(p => p.seat);
   for (const p of state.players) state.matchStatsBySeat[p.seat].wonByRole = winningRole && winningSeats.includes(p.seat) ? winningRole : "";
   state.winningTeamId = winningTeamId;
   state.result = {
@@ -18455,6 +18460,7 @@ function c2Public(state, p, viewerSeat) {
   // Vương Triều: bài úp chỉ chủ thấy, mở theo phe thật là lộ vai ẩn.
   const sameTeam = !dynasty && viewer && areTeammatesInState(state, viewer.seat, p.seat);
   const isOwner = Number(viewerSeat) === p.seat;
+  const canSeeFaceDown = isOwner || sameTeam; // chủ luôn thấy bài úp của mình, kể cả Vương Triều
   const cards = (list) => (list || []).map((c) => cardSummary(c));
   return {
     // Kẻ Tiếm/Chứng chỉ chủ Phạm Hạp thấy; địch không lộ.
@@ -18464,17 +18470,17 @@ function c2Public(state, p, viewerSeat) {
     truGianUsed: Boolean(s.truGianUsed),
     an2: s.an2 || 0,
     ruongCount: (s.ruong || []).length,
-    ruongCards: sameTeam ? cards(s.ruong) : [],
+    ruongCards: canSeeFaceDown ? cards(s.ruong) : [],
     mua: s.mua || 0,
     nguyenPhi: Boolean(s.nguyenPhi),
     baoCount: (s.bao || []).length,
     baoTargetSeat: s.bao?.[0]?.targetSeat || 0,
-    baoCards: sameTeam ? cards((s.bao || []).map((x) => x.card)) : [],
+    baoCards: canSeeFaceDown ? cards((s.bao || []).map((x) => x.card)) : [],
     stance2: s.stance2 || "",
     aoChamLost: Boolean(s.aoChamLost),
     bay: s.bay || 0,
     khoRungCount: (s.khoRung || []).length,
-    khoRungCards: sameTeam ? cards(s.khoRung) : [],
+    khoRungCards: canSeeFaceDown ? cards(s.khoRung) : [],
     quanVanSeat: s.quanVanSeat || 0,
     quanVoSeat: s.quanVoSeat || 0,
     quanVanHolder: Boolean(s.quanVanHolder),

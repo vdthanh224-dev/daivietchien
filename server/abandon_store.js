@@ -30,6 +30,28 @@ export function penaltyView(member, now = Date.now()) {
   };
 }
 
+// Về trong ân hạn 120 giây của một đợt ngắt: giảm 1 bậc cảnh báo bỏ trận
+// trong ngày (count khóa 5/15/30 tụt một bậc cho lần bỏ sau), không rút
+// ngắn khóa đang chạy và không xóa biên lai phạt. Biên lai từng đợt ngắt
+// (receiptKey) chống giảm trùng khi reconnect/restart lặp; sổ member bền
+// qua restart server. applied=false nếu đã giảm cho đợt này hoặc count=0.
+export function reduceAbandonWarning(member, { receiptKey, now = Date.now() } = {}) {
+  if (!member || !receiptKey) return { applied: false, ...penaltyView(member, now) };
+  if (!member.warningReliefReceipts || typeof member.warningReliefReceipts !== "object"
+    || Array.isArray(member.warningReliefReceipts)) member.warningReliefReceipts = {};
+  for (const [key, at] of Object.entries(member.warningReliefReceipts)) {
+    if (!(Number(at) > now - 7 * 86400000)) delete member.warningReliefReceipts[key];
+  }
+  const keys = Object.keys(member.warningReliefReceipts);
+  if (keys.length > 500) for (const key of keys.slice(0, keys.length - 500)) delete member.warningReliefReceipts[key];
+  if (member.warningReliefReceipts[receiptKey]) return { applied: false, ...penaltyView(member, now) };
+  member.warningReliefReceipts[receiptKey] = now;
+  const count = abandonCountToday(member, now);
+  if (count <= 0) return { applied: false, ...penaltyView(member, now) };
+  member.abandonDay = { day: vietnamDay(now), count: count - 1 };
+  return { applied: true, ...penaltyView(member, now) };
+}
+
 // Ghi phạt vào sổ member (mutate). Trả penalty view; applied=false nếu
 // biên lai đã ghi (settle/abandon trùng) hoặc mode không phải PvP.
 export function applyAbandonPenalty(member, { receiptKey, modeId, now = Date.now() } = {}) {

@@ -93,20 +93,32 @@ export function deserializeRoom(record, { now = Date.now(), leaderId = "", hydra
       if (state.waitingTargetSeat > 0) state.waitingTimer = 40;
       for (const player of state.players) {
         if (!player.isAI) {
-          // Lịch sử ngắt/AFK trước restart phải giữ nguyên; ngắt mới do
-          // restart chỉ tính phạt khi vắng quá ân hạn 120 giây.
+          // Lịch sử ngắt/AFK/bậc cảnh báo trước restart giữ nguyên. Đợt ngắt
+          // đang dở đóng băng phần vắng trước lúc lưu vào
+          // disconnectEpisodeMs; thời gian server chết không tính vào ân
+          // hạn từng đợt, restart lần hai không cộng vắng oan hay xóa ân
+          // hạn. Ngắt mới do restart bắt đầu một đợt ân hạn 120 giây.
           const wasDisconnected = !!player.isDisconnected || !!player.disconnectedAt;
+          // Bản ghi cũ chưa có disconnectExcessMs: gieo từ lịch sử đã khép
+          // trước đợt đang dở, tránh tổng lịch sử cộng dồn thành phạt oan.
+          if (player.disconnectExcessMs === undefined) {
+            player.disconnectExcessMs = (Number(player.disconnectedMs) || 0) > 120000
+              ? Number(player.disconnectedMs) : 0;
+          }
           if (wasDisconnected && player.disconnectedAt) {
-            player.disconnectedMs = (Number(player.disconnectedMs) || 0)
-              + Math.max(0, (Number(record.savedAt) || now) - player.disconnectedAt);
+            const beforeSaveMs = Math.max(0, (Number(record.savedAt) || now) - player.disconnectedAt);
+            player.disconnectEpisodeMs = (Number(player.disconnectEpisodeMs) || 0) + beforeSaveMs;
+            player.disconnectedMs = (Number(player.disconnectedMs) || 0) + beforeSaveMs;
             player.everDisconnected = true;
+          } else if (!wasDisconnected) {
+            player.disconnectEpisodeMs = 0;
           }
           if (player.afkTakeover) player.afkTakeoverEver = true;
           if (player.isAiTakeover || player.afkTakeover) player.takeoverEver = true;
           player.isDisconnected = true;
           player.isAiTakeover = !!player.abandoned || !!player.afkTakeover;
-          player.restartDisconnected = !wasDisconnected;
-          player.disconnectedAt = now; // fresh grace window after a restart
+          player.restartDisconnected = !wasDisconnected || !!player.restartDisconnected;
+          player.disconnectedAt = now; // downtime excluded; episode continues
         }
       }
     }
