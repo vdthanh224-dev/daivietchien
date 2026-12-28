@@ -9,7 +9,8 @@ export const CHECKIN_MILESTONES = {
 export const DAILY_QUEST_REWARDS = { checkin:25, play1:50, win1:75, play3:100, win3:150 };
 
 export const QUEST_TARGETS = { play1: 1, win1: 1, play3: 3, win3: 3, checkin: 1 };
-const cleanInt = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0);
+// Tài sản thập phân/chuỗi số giữ phần nguyên, không xóa trắng về 0.
+const cleanInt = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : 0; };
 const realDay = (d) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const parsed = new Date(d + "T00:00:00Z");
@@ -55,7 +56,7 @@ export function normalizeQuestMember(m, now = Date.now()) {
 export async function checkinAction(db, user, input, now = Date.now()) {
   const day = vnDay(now), month = day.slice(0, 7);
   if (input.action === "checkin_view") {
-    const m = normalizeQuestMember(await db.transaction(tx => tx.get("guild_members", user.$id)) || {}, now);
+    const m = await db.transaction(async tx => { const mm = normalizeQuestMember(await tx.get("guild_members", user.$id) || {}, now); await tx.put("guild_members", user.$id, mm); return mm; }); // view ghi sổ sạch
     const r = m.receipts || {};
     const claimedDays = Object.keys(r).filter(k => k.startsWith("checkin:" + month)).map(k => k.slice(8)).sort();
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],

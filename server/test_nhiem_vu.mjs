@@ -28,7 +28,7 @@ assert.deepEqual(normalizeQuestProgress({ [day]: { play1: true, win3: [3] } })[d
   const r = await checkinAction(fakeDb(m), { $id: "u" },
     { action: "daily_quest_claim", questId: "play1" }, now);
   assert.equal(r.duplicate, true);
-  assert.equal(m.silver, 0); assert.equal(m.expBonusDay[day], 0); assert.equal(m.accountExp, 0);
+  assert.equal(m.silver, 0); assert.equal(m.expBonusDay[day], 30); assert.equal(m.accountExp, 5); // tài sản chuỗi giữ phần nguyên, EXP phụ kẹp trần 30
 }
 // Ghi tiến độ thật tăng tới trần, claim cộng số sạch trần EXP phụ 30.
 {
