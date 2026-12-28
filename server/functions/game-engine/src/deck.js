@@ -381,7 +381,29 @@ export function createDeck168() {
 
 // Hàm hỗ trợ các quy mô bộ bài linh hoạt theo Mục V:
 // 1v1: 60 lá | 2v2: 80 lá | 3-4 người: 100 lá | 5-6 người: 125 lá | 7-8 người: 150 lá
+// Bộ 144 hệ máu lớn 2v2 đúng bảng: Trảm46 Đỡ34 Bánh Chưng6
+// Miếng Trầu6 Cẩm Nang29 Trang bị23 (kế hoạch tỉ lệ lá 2026-12-28).
+export function createDeck144() {
+  const base = createDeck80();
+  const suits = ["Đỏ", "Cam", "Đen", "Xanh Dương"];
+  const extras = [];
+  const add = (pred, count, tag) => {
+    const pool = base.filter(pred);
+    for (let i = 0; i < count; i++) {
+      const src = pool[i % pool.length];
+      extras.push({ ...src, id: `${src.id}:144${tag}${i}`,
+        suit: suits[(i + tag.length) % 4], rank: i % 5 === 0 ? 7 : i % 11 });
+    }
+  };
+  add(c => [0, 1, 2].includes(c.subType), 12, "tram");
+  add(c => c.subType === 3, 20, "do");
+  add(c => c.subType === 5, 2, "trau");
+  add(c => c.category === 2 || c.category === 3, 4, "cam");
+  add(c => c.category === 1, 2, "trang");
+  return [...base, ...extras];
+}
 export function createDeck(mode = 104) {
+  if (mode === 144) return createDeck144();
   const base = createDeck80();
   const clone = (card, suffix) => ({...card, id: card.id + suffix});
   if (mode >= 208) return [...base, ...base.map(c => clone(c, ":b2"))];

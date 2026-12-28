@@ -8,7 +8,7 @@ const MODE_RULES = Object.freeze({
     id: "2v2",
     minPlayers: 4,
     maxPlayers: 4,
-    deckSize: 104,
+    deckSize: 144,
     victory: "LAST_TEAM_STANDING",
     // A-B-B-A: seats 1 and 4 are one team, seats 2 and 3 the other.
     // initGame may flip which named team sits at 1/4; player.teamId wins.
