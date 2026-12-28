@@ -21468,7 +21468,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     if (state.phase === "AWAIT_NHIEP_CHINH" && state.waitingTargetSeat === seat && heroHasSkill(player, "NHIEP_CHINH")) {
       return handleRespondAction(state, seat, true, cardId, null, null, targetSeat);
     }
-    return { error: "Trao Quyền tự kích hoạt khi người chơi khác nhận sát thương" };
+    return { error: "Nhiếp Chính tự kích hoạt khi người chơi khác nhận sát thương" };
   }
 
   // 1. Chế Nỏ (Cao Lỗ) - Nếu client gọi action là USE_SKILL thay vì TOGGLE_SKILL
