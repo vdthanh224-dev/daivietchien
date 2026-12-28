@@ -48,6 +48,7 @@ import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_d
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
+import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
 import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -64,6 +65,9 @@ const socialProfiles = new Map();
 let leaderboardCache = null;
 let leaderboardCacheAt = 0;
 let leaderboardFlight = null;
+const expeditionIpLimiter = createRateLimiter({ windowMs: 60000, max: 300 });
+const expeditionAccountLimiter = createRateLimiter({ windowMs: 60000, max: 180 });
+const expeditionViewLimiter = createRateLimiter({ windowMs: 60000, max: 60 });
 const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm giờ Chiến Dịch
 const socialFriends = new Map();
 const socialRequests = new Map();
@@ -2180,11 +2184,25 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
     if(req.method!=="POST") return reply({error:"Dùng POST."},405);
     if(!guildDb) return reply({error:"Máy chủ chưa cấu hình kho Quân Đoàn."},503);
+    const ipKey=(req.headers.get("x-forwarded-for")||"").split(",")[0].trim()||"unknown";
+    const ipRate=expeditionIpLimiter.hit(ipKey);
+    if(!ipRate.ok) return new Response(JSON.stringify({error:"Thao tác quá nhanh, thử lại sau.",code:"rate_limited",retryAfterMs:ipRate.retryAfterMs}),
+      {status:429,headers:{...headers,"Retry-After":String(Math.ceil(ipRate.retryAfterMs/1000))}});
     try {
+      const _body=await readBodyLimited(req);
+      if(_body.error) return reply({error:"body_too_large",code:"body_too_large"},413);
+      const _parsed=parseJsonObject(_body.text);
+      if(_parsed.error) return reply({error:"Dữ liệu không hợp lệ.",code:"bad_json_body"},400);
+      const input=_parsed.value;
       const account=await guildAccount((req.headers.get("authorization")||"").replace(/^Bearer /,""));
       if(!account?.$id) return reply({error:"Vui lòng đăng nhập lại."},401);
+      const accountRate=expeditionAccountLimiter.hit(account.$id);
+      const viewRate=String(input.action||"").endsWith("_view")||input.action==="ranking"
+        ? expeditionViewLimiter.hit(account.$id) : {ok:true,retryAfterMs:0};
+      const rate=!accountRate.ok?accountRate:viewRate;
+      if(!rate.ok) return new Response(JSON.stringify({error:"Thao tác quá nhanh, thử lại sau.",code:"rate_limited",retryAfterMs:rate.retryAfterMs}),
+        {status:429,headers:{...headers,"Retry-After":String(Math.ceil(rate.retryAfterMs/1000))}});
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
-      const _raw=await req.text(); if(new TextEncoder().encode(_raw).length>65536) return reply({error:"body_too_large"},413); const input=JSON.parse(_raw||"{}");
       const delGate=await deletionGate(guildDb,account,String(input.action||""));
       if(delGate) return reply(delGate,403);
       account.name=(await resolveAccountDisplayName(account)).name;
