@@ -25,7 +25,7 @@ import {
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
-import { allHeroIds, availableHeroIds, candidateIdsForSlot, freeWeeklyHeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, lockedHeroIds, MAX_HERO_ID, KY_SU_VERSION } from "./hero_catalog.js";
+import { allHeroIds, availableHeroIds, candidateIdsForSlot, freeWeeklyHeroIds, isInHeroPool100, pool100HeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, lockedHeroIds, MAX_HERO_ID, KY_SU_VERSION } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -1494,7 +1494,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
       hp: revealHero ? hp : undefined,
       hoverHeroId: own ? hoverHeroId || 0 : 0,
       hoverHeroName: own ? hoverHeroName || "" : "",
-      candidateHeroIds: own ? candidateHeroIds || [] : [],
+      candidateHeroIds: own ? candidateIdsForSlot(slot, modeId) : [],
     };
   });
   const safe = { ...message, slots };
@@ -1756,8 +1756,8 @@ function generate2v2RoundPools(draft, _round) {
   for (const slot of draft.slots) {
     if (!slot || !activeSeats.includes(slot.seat) || slot.isLocked) continue;
     if (slot.isAdmin) {
-      // Admin full 110 kể cả tướng ẩn để test, trừ tướng đã khóa.
-      slot.candidateHeroIds = allHeroIds().filter((id) => !locked.has(id));
+      // Admin test tướng trong danh sách 100 mới kể cả chưa nghiệm thu; ngoài danh sách ẩn hẳn.
+      slot.candidateHeroIds = pool100HeroIds().filter((id) => !locked.has(id));
       continue;
     }
     // Luôn sinh lại bể ghế active: draft khôi phục không giữ bể cũ,
@@ -1785,7 +1785,7 @@ function draftMessage(roomId, draft, room = null) {
       seatNumber: slot.seat,
       hoverHeroId: slot.hoverHeroId || 0,
       hoverHeroName: slot.hoverHeroName || "",
-      candidateHeroIds: slot.candidateHeroIds || [],
+      candidateHeroIds: candidateIdsForSlot(slot, draft.modeId || "2v2"),
     }));
   const currentPickerIndex = slots.findIndex((slot) => slot.seat === currentSeat);
   return {
@@ -2100,7 +2100,7 @@ function tickDraftRoom(roomId, room) {
       const filteredPool = getCandidateIdsForSlot(currentSlot, draft.modeId);
       const pool = filteredPool.length > 0 ? filteredPool : availableHeroIds(draft.modeId);
       const candidates = pool.filter((id) => !used.has(id));
-      const heroId = candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : availableHeroIds(draft.modeId).find((id) => !used.has(id)) || 1;
+      const heroId = candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : availableHeroIds(draft.modeId).find((id) => !used.has(id)) || availableHeroIds(draft.modeId)[0];
       currentSlot.hoverHeroId = heroId;
       currentSlot.hoverHeroName = getHeroName(heroId);
       if (isDynastyDraft(draft)) {
@@ -2123,7 +2123,7 @@ function tickDraftRoom(roomId, room) {
         const candidates = pool.filter((id) => !used.has(id));
         heroId = candidates.length > 0
           ? candidates[Math.floor(Math.random() * candidates.length)]
-          : 1;
+          : availableHeroIds(draft.modeId).find((id) => !used.has(id)) || availableHeroIds(draft.modeId)[0];
       }
       currentSlot.heroId = heroId;
       currentSlot.heroName = getHeroName(heroId);
@@ -2300,7 +2300,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const {createHash}=await import("node:crypto");
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView(),freeWeeklyHeroIds()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
-        const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
+        const filt=o=>!hid?o:Array.isArray(o)?o.filter(x=>Number(x?.heroId)===hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
         return reply({ok:true,catalogVersion,cache:"versioned",campaignEnabled:CAMPAIGN_ENABLED,features:{campaign:CAMPAIGN_ENABLED},heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
       if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
@@ -3036,7 +3036,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
             if (true) {
-              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? allHeroIds() : (Array.isArray(lvlMember?.ownedHeroes)?[...new Set(lvlMember.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(id=>Number.isInteger(id)&&id>=1&&id<=MAX_HERO_ID))]:[]);
+              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? pool100HeroIds() : (Array.isArray(lvlMember?.ownedHeroes)?[...new Set(lvlMember.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(id=>Number.isInteger(id)&&id>=1&&id<=MAX_HERO_ID))]:[]);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
@@ -3108,7 +3108,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này đã được chọn" }));
           }
           const candidatePool = getCandidateIdsForSlot(requestedSlot, room.draft.modeId);
-          if (!adminMayPickExtendedHero && !isHeroAvailableInMode(heroId, room.draft.modeId)) {
+          if (!isInHeroPool100(heroId) || (!adminMayPickExtendedHero && !isHeroAvailableInMode(heroId, room.draft.modeId))) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này chưa có trong chế độ này" }));
           }
           if (!candidatePool.includes(heroId)) {

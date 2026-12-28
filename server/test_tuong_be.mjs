@@ -16,8 +16,8 @@ const campaign = readFileSync(new URL("./campaign_store.js", import.meta.url), "
 assert.match(campaign, /heroId>100/);
 assert.doesNotMatch(campaign, /heroId>50/);
 const server = readFileSync(new URL("./server.js", import.meta.url), "utf8");
-assert.match(server, /slot\.candidateHeroIds = allHeroIds\(\)\.filter/, "admin đủ 110");
+assert.match(server, /slot\.candidateHeroIds = pool100HeroIds\(\)\.filter/, "admin chỉ danh sách 100 mới");
 assert.match(server, /Payload availableHeroIds không ghi đè sổ server/);
 assert.doesNotMatch(server, /candidateHeroIds\.length > 0\) continue/, "không giữ bể cũ");
 assert.match(server, /generate2v2RoundPools\(room\.draft, room\.draft\.round \|\| 1\);\n          slot\.isAI = false;/, "JOIN_DRAFT luôn sinh bể");
-console.log("PASS tuong be: campaign 1-100, free tuan 10, admin full110, be sinh lai");
+console.log("PASS tuong be: campaign 1-100, free tuan 10, admin pool100, be sinh lai");

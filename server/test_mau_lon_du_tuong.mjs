@@ -13,8 +13,8 @@ for (const s of HERO_STATS_100) {
 }
 assert.equal(heroStatsById("HERO_9").hp, 406, "Triệu Thị Trinh");
 const view = heroAvailabilityView();
-assert.equal(view.length, 100);
-assert.ok(view.every(h => h.maxHp > 300 && h.stats?.vo > 0), "catalog trả stats đủ 100");
+assert.equal(view.length, 62);
+assert.ok(view.every(h => h.maxHp > 300 && h.stats?.vo > 0), "catalog trả stats tướng trong danh sách");
 const engine = readFileSync(new URL("./functions/game-engine/src/gameEngine.js", import.meta.url), "utf8");
 assert.match(engine, /players\.every\(\(player\) => heroStatsById\(player\.heroId\)\)/, "bigStats mọi trận thường");
 assert.match(engine, /voLuc: Number\(p\.voLuc\)/, "gói trận trả Võ/Trí/Chính/Thống");

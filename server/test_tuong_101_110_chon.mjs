@@ -20,7 +20,7 @@ assert.ok(NEW.every((id) => availableHeroIds("2v2").includes(id)));
 // Candidate: admin thấy đủ 101-110; người thường sở hữu 101-110 cũng thấy đủ;
 // id ngoài trần/rác bị loại. Lock + hover cùng dùng bể này ở server.
 const adminPool = candidateIdsForSlot({ isAdmin: true, candidateHeroIds: allHeroIds() }, "2v2");
-assert.deepEqual(adminPool, allHeroIds(), "admin candidate 1-110");
+assert.ok(adminPool.length===62 && NEW.every(id=>adminPool.includes(id)) && !adminPool.includes(2), "admin candidate chỉ danh sách 100 mới");
 const ownedPool = candidateIdsForSlot({ isAdmin: false, candidateHeroIds: [...NEW, 111, 0, "x"] }, "2v2");
 assert.deepEqual(ownedPool, NEW, "owned 101-110 qua candidate, 111 bị chặn");
 for (const id of NEW) assert.ok(adminPool.includes(id) && ownedPool.includes(id), `lock/hover ${id}`);
@@ -45,8 +45,8 @@ assert.ok(free.every((id) => id >= 1 && id <= 110));
 
 // Server: mọi đường candidate/lock/hover/admin dùng trần 110 một nguồn.
 const srv = readFileSync(new URL("./server.js", import.meta.url), "utf8");
-assert.match(srv, /slot\.candidateHeroIds = allHeroIds\(\)\.filter\(\(id\) => !locked\.has\(id\)\)/, "admin candidate full110");
-assert.match(srv, /slot\.serverOwnedHeroIds = accountIsAdmin\(draftAccount\) \? allHeroIds\(\)/, "admin owned full110");
+assert.match(srv, /slot\.candidateHeroIds = pool100HeroIds\(\)\.filter\(\(id\) => !locked\.has\(id\)\)/, "admin candidate pool100");
+assert.match(srv, /slot\.serverOwnedHeroIds = accountIsAdmin\(draftAccount\) \? pool100HeroIds\(\)/, "admin owned pool100");
 assert.match(srv, /function getCandidateIdsForSlot\(slot, modeId = "2v2"\) \{\s*return candidateIdsForSlot\(slot, modeId\);/, "candidate một nguồn");
 assert.match(srv, /const candidatePool = getCandidateIdsForSlot\(requestedSlot, room\.draft\.modeId\);/, "lock dùng candidate");
 assert.match(srv, /const hoverPool = slot \? getCandidateIdsForSlot\(slot, room\.draft\.modeId\) : \[\];/, "hover dùng candidate");
@@ -55,4 +55,4 @@ assert.match(srv, /const selectedHeroIds = lockedHeroIds\(room\.draft\.slots\);/
 assert.doesNotMatch(srv, /length: ?100\}, ?\(_, ?i\) ?=> ?i \+ 1/, "không còn admin pool 100");
 assert.doesNotMatch(srv, /id <= 100/, "không còn candidate trần 100");
 
-console.log("PASS tuong 101-110: candidate/lock/hover/admin full110, owned giu, boss 101 khong chan, free/gacha giu chot");
+console.log("PASS tuong 101-110: candidate/lock/hover/admin pool100, owned giu, boss 101 khong chan, free/gacha giu chot");

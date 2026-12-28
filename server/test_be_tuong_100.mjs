@@ -21,8 +21,8 @@ assert.equal(poolEntryForHero(52).name, "Trần Nhân Tông");
 // Catalog trả faction; tướng ngoài bể inPool=false.
 const avail = heroAvailabilityView();
 assert.equal(avail.find(a => a.heroId === 9).faction, "HONG_BANG");
-assert.equal(avail.filter(a => a.inPool).length, 52);
-assert.ok(avail.some(a => !a.inPool && a.faction === null), "tướng cũ ngoài bể");
+assert.equal(avail.length, 62); assert.equal(avail.filter(a => a.inPool).length, 62);
+assert.ok(avail.every(a => a.inPool), "tướng cũ ngoài danh sách ẩn khỏi catalog");
 const tabs = heroSkillTabsView();
 assert.equal(tabs.find(t => t.heroId === 51).factionName, "Đông A");
 // Tướng mới chưa nối: heroId=0, không playable.

@@ -2,7 +2,7 @@ import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
 import { heroStatsById } from "./hero_stats_100.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
 import { heroGatePassed } from "./hero_open_gate.js";
-import { poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
+import { HERO_POOL_100, poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
 export { heroPoolView, heroPoolCounts };
 export { KY_SU_VERSION };
 
@@ -14,6 +14,11 @@ const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
 // Trần tướng chọn được: 1..110 (101-110 Hồng Bàng đã nối skill/stats).
 export const MAX_HERO_ID = 110;
 export function allHeroIds() { return Array.from({length: MAX_HERO_ID}, (_, i) => i + 1); }
+// Danh sách 100 mới là nguồn duy nhất hiện trong catalog/chọn tướng.
+// 38 tướng chưa nối heroId chưa hiện; 48 heroId cũ ngoài danh sách ẩn mọi mode kể cả admin.
+const POOL100_HERO_IDS = new Set(HERO_POOL_100.map(e=>Number(e.heroId)).filter(id=>id>0));
+export function isInHeroPool100(heroId) { return POOL100_HERO_IDS.has(Number(heroId)); }
+export function pool100HeroIds() { return [...POOL100_HERO_IDS].sort((a,b)=>a-b); }
 // Ghế boss mượn heroId 101 làm placeholder (battle đổi thành BOSS_*),
 // không được coi Lạc Long Quân là đã khóa/chọn.
 export function isBossPlaceholderSlot(slot) {
@@ -23,13 +28,13 @@ export function lockedHeroIds(slots) {
   return (slots || []).filter((slot) => slot?.isLocked && !isBossPlaceholderSlot(slot))
     .map((slot) => Number(slot.heroId)).filter((id) => Number.isInteger(id) && id > 0);
 }
-// Bể ứng viên một ghế: admin thấy đủ 1..110 kể cả tướng ẩn để test;
-// người thường chỉ tướng khả dụng trong mode (owned/free đã lọc lúc sinh bể).
+// Bể ứng viên một ghế: admin test được tướng trong danh sách 100 mới chưa nghiệm thu,
+// nhưng tướng ngoài danh sách bị lọc kể cả admin; người thường chỉ tướng khả dụng.
 export function candidateIdsForSlot(slot, modeId = "2v2") {
   if (!Array.isArray(slot?.candidateHeroIds)) return [];
   const ids = slot.candidateHeroIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN)
     .filter((id) => Number.isInteger(id) && id >= 1 && id <= MAX_HERO_ID);
-  return slot.isAdmin ? ids : ids.filter((id) => isHeroAvailableInMode(id, modeId));
+  return slot.isAdmin ? ids.filter(isInHeroPool100) : ids.filter((id) => isHeroAvailableInMode(id, modeId));
 }
 // Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
 export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
@@ -53,6 +58,7 @@ export function unfinishedModesForHero(heroId) {
 export function isHeroAvailableInMode(heroId, modeId = "2v2") {
   const id = Number(heroId);
   if (!Number.isInteger(id) || id < 1 || id > MAX_HERO_ID) return false;
+  if (!isInHeroPool100(id)) return false;
   if (unfinishedModesForHero(id).includes(heroModeGroup(modeId))) return false;
   // Cổng mở tướng nối game: tướng 101-110 Hồng Bàng đã qua cổng skill/AI/asset/cân bằng;
   // tướng ngoài danh sách mở phải qua canOpenHero mới khả dụng.
@@ -63,7 +69,7 @@ export function availableHeroIds(modeId = "2v2") {
   return allHeroIds().filter(id=>isHeroAvailableInMode(id,modeId));
 }
 export function heroAvailabilityView() {
-  return allHeroIds().map(heroId=>{
+  return pool100HeroIds().map(heroId=>{
     const unfinishedModes = unfinishedModesForHero(heroId);
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm boss Quân Đoàn solo" : "";
@@ -381,7 +387,7 @@ const EXTRA_SKILL_TEXT = {
   DOAT_QUYEN:["Đoạt Quyền","Khi một người chơi khác bị hạ, bạn thu lấy 1 trang bị của người đó đặt vào vùng trang bị của mình."],
 };
 export function heroSkillTabsView() {
-  return allHeroIds().map(heroId=>{
+  return pool100HeroIds().map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
     const goc = (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
@@ -404,7 +410,7 @@ export function heroSkillTabsView() {
 // Xem lẻ 101-110 vẫn trả mục placeholder available:false.
 export function heroKySuView(heroId) {
   const ids = heroId === undefined || heroId === null || heroId === ""
-    ? Array.from({length:100},(_,i)=>i+1) : [Number(heroId)];
+    ? pool100HeroIds() : (isInHeroPool100(heroId) ? [Number(heroId)] : []);
   return ids.map(id=>{
     const text = heroKySuText(id);
     return { heroId:id, heroName:HEROES[`HERO_${id}`]?.name || `HERO_${id}`,
