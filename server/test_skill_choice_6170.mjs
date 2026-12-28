@@ -133,7 +133,7 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   tickGameState(s);
   assert.equal(s.pendingSkill6170?.skill, "CHIEU_DU_PENALTY");
   const r = executeFallbackReactionForSeat(s, 2, P(s, 2));
-  assert.ok(r?.error, "không pending thì fallback báo lỗi");
+  assert.ok(!r?.error, r?.error);
   assert.equal(P(s, 2).hand.length, 2);
   assert.equal(s.phase, "PLAY");
   ok("Chiêu Dụ hết giờ mặc định");
