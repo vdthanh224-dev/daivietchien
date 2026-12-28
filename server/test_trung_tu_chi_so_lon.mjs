@@ -1,7 +1,7 @@
 // Trùng tu chỉ số lớn 10 tướng đầu (2026-12-28): máu lớn + Võ/Trí/Chính/Thống
 // đúng bảng lịch sử, không cân bằng chỉ số. Chạy: node server/test_trung_tu_chi_so_lon.mjs
 import assert from "node:assert";
-import { initGame, applyDamageToPlayer, getHandLimit, handleEndTurn } from "./functions/game-engine/src/gameEngine.js";
+import { initGame, applyDamageToPlayer, getHandLimit, handleEndTurn, handleRespondAction, thongSoaiSoldierCount, sanitizeGameStateForClient } from "./functions/game-engine/src/gameEngine.js";
 import { HEROES } from "./functions/game-engine/src/heroes.js";
 import { HERO_UNFINISHED_MODES } from "./hero_catalog.js";
 
@@ -99,6 +99,33 @@ ok("Thống Soái cuối lượt: 10% binh lính tối thiểu 5, mỗi lính V�
 ok("10 tướng đầu ẩn cả 4 mode tới nghiệm thu", () => {
   for (let i = 1; i <= 10; i++)
     assert.deepEqual([...HERO_UNFINISHED_MODES[i]].sort(), ["1v1", "goc", "quoc_chien", "vuong_trieu"], `HERO_${i}`);
+});
+
+ok("binh hao ceil: ceil(Thống/10) tối thiểu 5", () => {
+  assert.equal(thongSoaiSoldierCount({ thongSoai: 42 }), 5);
+  assert.equal(thongSoaiSoldierCount({ thongSoai: 45 }), 5);
+  assert.equal(thongSoaiSoldierCount({ thongSoai: 58 }), 6);
+  assert.equal(thongSoaiSoldierCount({ thongSoai: 82 }), 9);
+  assert.equal(thongSoaiSoldierCount({ thongSoai: 80 }), 8);
+});
+
+ok("Vương Triều: pha chọn mục tiêu Thống Soái, chọn mọi người còn sống, không lọc vai", () => {
+  const ids = ["HERO_1","HERO_2","HERO_3","HERO_4","HERO_5"];
+  const s = initGame("tt-dynasty", ids.map((heroId, i) => ({ seat: i + 1, heroId, isAI: i > 0 })), "dynasty_5");
+  assert.equal(s.bigStats, true);
+  s.phase = "PLAY"; s.turnSeat = 1; s.players[0].hand = [];
+  const r = handleEndTurn(s, 1);
+  assert.equal(r.success, true);
+  assert.equal(s.phase, "AWAIT_THONG_SOAI_TARGET");
+  assert.deepEqual(s.pendingThongSoai.options, [2, 3, 4, 5]); // gồm cả đồng minh theo vai, không lộ vai
+  assert.equal(s.pendingThongSoai.soldiers, 5); // Cao Lỗ Thống45 -> ceil 5
+  assert.ok(sanitizeGameStateForClient(s, 1).pendingThongSoai);
+  assert.equal(sanitizeGameStateForClient(s, 2).pendingThongSoai, null);
+  const before = s.players[3].hp;
+  const r2 = handleRespondAction(s, 1, true, null, null, null, 4);
+  assert.equal(r2.success, true);
+  assert.ok(s.players[3].hp < before, "mục tiêu người chơi chọn chịu sát thương binh lính");
+  assert.ok(s.actionHistory.some((a) => a.type === "THONG_SOAI_SOLDIERS" && a.targetSeat === 4));
 });
 
 console.log(`\n${passed} tests PASS`);

@@ -1311,6 +1311,7 @@ function buildStateDelta(state) {
     turnTimer: state.turnTimer,
     waitingTargetSeat: state.waitingTargetSeat,
     waitingReactionType: state.waitingReactionType,
+    pendingThongSoai: null,
     waitingTimer: state.waitingTimer,
     nearDeathVictimSeat: state.nearDeathVictimSeat,
     nearDeathAskerQueue: state.nearDeathAskerQueue || [],
@@ -7768,6 +7769,20 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   const respondent = state.players.find(x => x.seat === respondentSeat);
   if (!respondent) return { error: "Người chơi không hợp lệ" };
+  if (state.phase === "AWAIT_THONG_SOAI_TARGET") {
+    const pending = state.pendingThongSoai;
+    if (!pending || pending.seat !== respondentSeat) return { error: "Không trong pha chọn mục tiêu Thống Soái" };
+    const wanted = Number(targetSeat || payload?.targetSeat || cardId) || 0;
+    const options = (pending.options || []).map((seat) => state.players.find((x) => x.seat === seat && isLivingPlayer(x))).filter(Boolean);
+    if (!options.length) { state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY"; return handleEndTurn(state, respondentSeat); }
+    // Hết giờ / không chọn hợp lệ: ngẫu nhiên trong mọi người còn sống, không theo vai.
+    const foe = options.find((x) => x.seat === wanted) || options[Math.floor(Math.random() * options.length)];
+    const soldiers = pending.soldiers;
+    state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY";
+    thongSoaiStrike(state, respondent, foe, soldiers);
+    if (state.status === "FINISHED" || state.phase !== "PLAY") return { success: true, state };
+    return handleEndTurn(state, respondentSeat);
+  }
   if (state.phase === "AWAIT_SKILL_6170") {
     const pending = state.pendingSkill6170;
     if (!pending || pending.ownerSeat !== respondentSeat) return { error: "Kỹ năng không còn hiệu lực" };
@@ -12069,7 +12084,7 @@ export function handleEndTurn(state, casterSeat) {
 function handleEndTurnWithSkills(state, casterSeat) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
   const _epC1 = state.players.find((p) => p.seat === Number(casterSeat));
-  if (_epC1 && state.turnSeat === _epC1.seat && state.phase === "PLAY") c1EndTurn(state, _epC1);
+  if (_epC1 && state.turnSeat === _epC1.seat && state.phase === "PLAY" && c1EndTurn(state, _epC1)) return { success: true, state };
   casterSeat = Number(casterSeat);
   const isPlayPhase = (state.phase === "PLAY" && state.turnSeat === casterSeat);
   const isDiscardPhase = (state.phase === "DISCARD" && (state.waitingTargetSeat === casterSeat || state.turnSeat === casterSeat));
@@ -14618,7 +14633,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     "AWAIT_DAN_CAU", "AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_THANG_MOC", "AWAIT_TRUNG_KIEN",
     "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU", "AWAIT_DOAN_MENH",
     "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_UAT_KHI_PRESELECT", "AWAIT_TRAN_TIEN",
-    "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_NGHICH_Y"].includes(state.phase)) {
+    "AWAIT_THONG_SOAI_TARGET", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_NGHICH_Y"].includes(state.phase)) {
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "DISCARD") {
     const discardCount = Math.max(0, (waitingPlayer?.hand?.length || 0) - getHandLimit(waitingPlayer));
@@ -15084,6 +15099,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       ? 0
       : state.waitingTargetSeat,
     waitingReactionType: state.waitingReactionType,
+    pendingThongSoai: state.phase === "AWAIT_THONG_SOAI_TARGET" && viewerSeat === state.waitingTargetSeat ? state.pendingThongSoai : null,
     waitingTimer: (state.waitingTargetSeat > 0) ? remaining : 0,
     nghiaTuTargetSeat: state.phase === "AWAIT_NGHIA_TU"
       ? Number(state.pendingNghiaTu?.targetSeat) || 0
@@ -16725,21 +16741,48 @@ function c1TurnStart(state, player) {
     }
   }
 }
+export function thongSoaiSoldierCount(player) {
+  // Binh hao làm tròn lên: ceil(Thống Soái/10), tối thiểu 5.
+  return Math.max(5, Math.ceil((Number(player?.thongSoai) || 0) / 10));
+}
+function thongSoaiStrike(state, player, foe, soldiers) {
+  c1Log(state, "THONG_SOAI_SOLDIERS", player.seat, foe.seat, "Thống Soái",
+    `⚔️ [Thống Soái] ${soldiers} binh lính của <b>${player.generalName}</b> tấn công <b>${foe.generalName}</b> (${soldiers * 3} sát thương gốc).`);
+  applyDamageToPlayer(state, foe.seat, soldiers * 3, "Binh lính", "NORMAL", false,
+    { attackerSeat: player.seat, bigScaled: true, c1NoHook: true, c35NoHook: true });
+}
 function c1EndTurn(state, player) {
-  // Thống Soái: cuối lượt 10% binh lính (tối thiểu 5, mỗi lính Võ 3)
-  // tấn công địch ngẫu nhiên còn sống (2v2). Chống lặp khi chờ bỏ bài.
+  // Thống Soái: cuối lượt ceil(Thống/10) binh lính (tối thiểu 5, mỗi lính Võ 3).
+  // 2v2: địch ngẫu nhiên. Vương Triều: người chơi tự chọn mục tiêu (pha
+  // AWAIT_THONG_SOAI_TARGET, chọn được mọi người còn sống khác, không lọc
+  // theo vai ẩn nên không lộ vai); AI chỉ dùng vai của mình + Vua công khai.
   if (state.bigStats && isLivingPlayer(player) && state.phase === "PLAY" && state.turnSeat === player.seat) {
-    const key = `${state.c35TurnSeq || 0}:${player.seat}:${state.actionSeq || 0}`;
     if (player._soldierTurnKey !== `${state.c35TurnSeq || 0}:${player.seat}`) {
       player._soldierTurnKey = `${state.c35TurnSeq || 0}:${player.seat}`;
-      const foes = c1Enemies(state, player.seat);
-      if (foes.length) {
-        const soldiers = Math.max(5, Math.floor((Number(player.thongSoai) || 0) * 0.1));
-        const foe = foes[Math.floor(Math.random() * foes.length)];
-        c1Log(state, "THONG_SOAI_SOLDIERS", player.seat, foe.seat, "Thống Soái",
-          `⚔️ [Thống Soái] ${soldiers} binh lính của <b>${player.generalName}</b> tấn công <b>${foe.generalName}</b> (${soldiers * 3} sát thương gốc).`);
-        applyDamageToPlayer(state, foe.seat, soldiers * 3, "Binh lính", "NORMAL", false,
-          { attackerSeat: player.seat, bigScaled: true, c1NoHook: true, c35NoHook: true });
+      const soldiers = thongSoaiSoldierCount(player);
+      if (String(state.modeId || "").startsWith("dynasty_")) {
+        const options = state.players.filter((x) => x.seat !== player.seat && isLivingPlayer(x));
+        if (options.length) {
+          if (player.isAI || player.isAiTakeover || player.isDisconnected) {
+            const king = options.find((x) => x.role === "KING");
+            const pool = player.role === "REBEL" && king ? [king]
+              : options.filter((x) => x.role !== "KING").length ? options.filter((x) => x.role !== "KING") : options;
+            const foe = [...pool].sort((a, b) => hpUnits(a) - hpUnits(b))[0];
+            thongSoaiStrike(state, player, foe, soldiers);
+          } else {
+            state.pendingThongSoai = { seat: player.seat, soldiers, options: options.map((x) => x.seat) };
+            state.phase = "AWAIT_THONG_SOAI_TARGET";
+            state.waitingTargetSeat = player.seat;
+            state.waitingReactionType = "THONG_SOAI_TARGET";
+            state.waitingTimer = 40; state.timerStartAt = Date.now();
+            c1Log(state, "THONG_SOAI_PROMPT", player.seat, player.seat, "Thống Soái",
+              `⚔️ [Thống Soái] ${soldiers} binh lính chờ lệnh: chọn một người để tấn công.`);
+            return true;
+          }
+        }
+      } else {
+        const foes = c1Enemies(state, player.seat);
+        if (foes.length) thongSoaiStrike(state, player, foes[Math.floor(Math.random() * foes.length)], soldiers);
       }
     }
   }
@@ -16774,6 +16817,7 @@ function c1EndTurn(state, player) {
   s.demMoActive = false; s.demMoKilled = false;
   player.c1NoSlash = false; player.c1AnBienTurn = false;
   s.noSlashVsNgo = false; s.noScrollThisTurn = false;
+  return false;
 }
 function c1BeforePlay(state, caster, card, targetSeat, payload) {
   if (!card || state.phase !== "PLAY" || state.turnSeat !== caster.seat) return { targetSeat };
