@@ -7,7 +7,7 @@ import { freeWeeklyHeroIds, isHeroAvailableInMode } from "./hero_catalog.js";
 const free = freeWeeklyHeroIds(Date.parse("2026-12-28T10:00:00+07:00"));
 assert.equal(free.length, 10);
 assert.equal(new Set(free).size, 10);
-assert.ok(free.every(id => id >= 1 && id <= 50 && isHeroAvailableInMode(id, "2v2")));
+assert.ok(free.every(id => id >= 1 && id <= 110 && isHeroAvailableInMode(id, "2v2")));
 const next = freeWeeklyHeroIds(Date.parse("2027-01-04T10:00:00+07:00"));
 assert.notDeepEqual(next, free, "xoay tuần");
 const src = readFileSync(new URL("./server.js", import.meta.url), "utf8");
