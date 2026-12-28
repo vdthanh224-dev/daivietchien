@@ -705,15 +705,15 @@ async function syncSocialProfilesFromAppwrite() {
 
 function socialProfile(userId) {
   const profile = socialProfiles.get(userId);
-  return profile ? {
-    userId: profile.userId,
-    userName: profile.userName,
-    nameCode: displayNameCode(profile.userId),
-    previousName: Number(profile.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
-    isAdmin: profile.isAdmin === true,
-    level: profile.level || 1,
-    online: profile.socket?.readyState === WebSocket.OPEN
-  } : null;
+  return {
+    userId,
+    userName: profile?.userName||userId,
+    nameCode: displayNameCode(userId),
+    previousName: Number(profile?.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
+    isAdmin: profile?.isAdmin === true,
+    level: profile?.level || 1,
+    online: profile?.socket?.readyState === WebSocket.OPEN
+  };
 }
 
 function socialFriendSet(userId) {
@@ -881,15 +881,15 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     const lobbyTitles = stripFakeAdminTitle(profile.title || "", profile.titles, lobbyIsAdmin);
     sender = {
       isAdmin: lobbyIsAdmin,
-      userId: profile.userId,
-      userName: profile.userName,
-      previousName: Number(profile.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
-      nameCode: displayNameCode(profile.userId),
+      userId,
+      userName: profile?.userName||userId,
+      previousName: Number(profile?.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
+      nameCode: displayNameCode(userId),
       title: lobbyTitles.title, titles: lobbyTitles.titles,
       profileBg: profile.profileBg || 0,
       avatarFrame: normalizeFrame(profile.avatarFrame),
       profileBgSkinId: profile.profileBgSkinId || "default",
-      level: profile.level || 1,
+      level: profile?.level || 1,
       exp: profile.exp || 0,
       rankIndex: profile.rankIndex || 0,
       rankStars: profile.rankStars || 0,
