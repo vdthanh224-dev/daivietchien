@@ -2333,7 +2333,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const candIds=[input.roomId,input.room?.roomId].map(x=>String(x||"")).filter(Boolean);
           const candModes=candIds.flatMap(id=>[matchmakingQueue._rooms.get(id)?.modeId,matchmakingQueue.startedRoster(id)?.modeId]);
           candModes.push(input.room?.modeId,input.modeId);
-          const gateMode=candModes.find(m=>PVP_MODES.has(String(m||""))) || candModes.find(Boolean) || ""; // lệch roomId boss/2v2 vẫn khóa PvP
+          const gateMode=candModes.find(m=>PVP_MODES.has(String(m||""))) || candModes.find(Boolean) || "2v2"; // lệch roomId boss/2v2 vẫn khóa PvP
           const g=await accountGate(account,"matchmaking",gateMode);if(g)return reply(g,403);}
         noteActivePlayer(account.$id);
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
