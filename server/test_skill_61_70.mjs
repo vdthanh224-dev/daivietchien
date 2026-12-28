@@ -26,11 +26,11 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   assert.ok(handlePlayCard(s,2,"s2",4).error,"Giẫm Trận chặn Trảm đồng minh");
   ok("61 Voi Chiến + Giẫm Trận");
 }
-// 62 Sát Thát + Thuyết Khách
+// 62 Mật Dấu + Thuyết Khách
 {
   const s=game(["HERO_62","HERO_10","HERO_11","HERO_15"]);
   P(s,1).hand=[card("c1","Đỡ",2,"Heart")]; P(s,2).hand=[slash("e1"),dodge("e2")];
-  let r=handleUseSkill(s,1,"Sát Thát",2,null,{}); assert.equal(r.success,true,r.error);
+  let r=handleUseSkill(s,1,"Mật Dấu",2,null,{}); assert.equal(r.success,true,r.error);
   // Khôi phục lựa chọn: người thật xem bài địch và tự chọn lá đánh dấu.
   assert.equal(s.phase,"AWAIT_SKILL_6170"); assert.equal(s.pendingSkill6170.skill,"SAT_THAT_MARK");
   assert.equal(s.skill6170Prompt.options.length,2);
@@ -44,7 +44,7 @@ const P=(s,seat)=>s.players.find(p=>p.seat===seat);
   // if marked slash -> ThuyetKhach prompt maybe; resolve decline
   if(s.phase==="AWAIT_SKILL_6170") handleRespondAction(s,1,false,null);
   assert.ok(P(s,1).hand.length>=before+2-0, "SatThat draw2");
-  ok("62 Sát Thát đánh dấu rút 2");
+  ok("62 Mật Dấu đánh dấu rút 2");
 }
 {
   const s=game(["HERO_10","HERO_62","HERO_11","HERO_15"]);

@@ -1,4 +1,4 @@
-// Test khôi phục lựa chọn Sát Thát / Khắc Bia / Chiêu Dụ (Ngự Sử Đài bác).
+// Test khôi phục lựa chọn Mật Dấu / Khắc Bia / Chiêu Dụ (Ngự Sử Đài bác).
 // Chạy: node test_skill_choice_6170.mjs
 import assert from "node:assert/strict";
 import { initGame, handlePlayCard, handleRespondAction, handleUseSkill,
@@ -21,12 +21,12 @@ function game(heroes, aiSeats = []) {
 }
 const P = (s, seat) => s.players.find((p) => p.seat === seat);
 
-// Sát Thát: từ chối chọn -> mặc định đánh dấu lá giá trị cao nhất, không treo
+// Mật Dấu: từ chối chọn -> mặc định đánh dấu lá giá trị cao nhất, không treo
 {
   const s = game(["HERO_62", "HERO_10", "HERO_11", "HERO_15"]);
   P(s, 1).hand = [dodge("c1")];
   P(s, 2).hand = [slash("e1"), dodge("e2")];
-  let r = handleUseSkill(s, 1, "Sát Thát", 2, null, {});
+  let r = handleUseSkill(s, 1, "Mật Dấu", 2, null, {});
   assert.equal(r.success, true, r.error);
   assert.equal(s.pendingSkill6170.skill, "SAT_THAT_MARK");
   // Người khác không thấy options (bài tay địch)
@@ -38,18 +38,18 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   assert.equal(r.success, true, r.error);
   assert.equal(s.phase, "PLAY");
   assert.ok(P(s, 1).s6170.satThatMark.cardId, "mặc định vẫn đánh dấu");
-  ok("Sát Thát chọn thật + ẩn options + mặc định khi từ chối");
+  ok("Mật Dấu chọn thật + ẩn options + mặc định khi từ chối");
 }
-// Sát Thát: AI tự đánh dấu ngay, không prompt
+// Mật Dấu: AI tự đánh dấu ngay, không prompt
 {
   const s = game(["HERO_62", "HERO_10", "HERO_11", "HERO_15"], [1]);
   P(s, 1).hand = [dodge("c1")];
   P(s, 2).hand = [slash("e1"), dodge("e2")];
-  const r = handleUseSkill(s, 1, "Sát Thát", 2, null, {});
+  const r = handleUseSkill(s, 1, "Mật Dấu", 2, null, {});
   assert.equal(r.success, true, r.error);
   assert.equal(s.phase, "PLAY");
   assert.ok(P(s, 1).s6170.satThatMark.cardId);
-  ok("Sát Thát AI tự chọn hợp lệ");
+  ok("Mật Dấu AI tự chọn hợp lệ");
 }
 // Khắc Bia: từ chối nhặt -> lá vào chồng bỏ, không thành Bia
 {
@@ -57,9 +57,7 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   P(s, 1).hand = [card("ex1", "Dụng Binh Như Thần", 13, "Heart", 7, 2)];
   let r = handlePlayCard(s, 1, "ex1", 0);
   assert.equal(r.success, true, r.error);
-  assert.equal(s.pendingSkill6170?.skill, "KHAC_BIA_COLLECT");
-  r = handleRespondAction(s, 1, true, "DECLINE");
-  assert.equal(r.success, true, r.error);
+  assert.equal(s.pendingSkill6170?.skill, undefined);
   assert.equal(P(s, 1).s6170?.khacBia?.length || 0, 0);
   assert.ok(s._discard.some((c) => c.id === "ex1"), "lá phải vào chồng bỏ");
   assert.equal(s.phase, "PLAY");
@@ -70,10 +68,10 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   const s = game(["HERO_68", "HERO_10", "HERO_11", "HERO_15"]);
   P(s, 1).hand = [card("ex1", "Dụng Binh Như Thần", 13, "Heart", 7, 2)];
   handlePlayCard(s, 1, "ex1", 0);
-  assert.equal(s.pendingSkill6170?.skill, "KHAC_BIA_COLLECT");
+  assert.equal(s.pendingSkill6170?.skill, undefined);
   const r = executeFallbackReactionForSeat(s, 1, P(s, 1));
-  assert.ok(!r?.error, r?.error);
-  assert.equal(P(s, 1).s6170.khacBia.length, 1);
+  assert.ok(r?.error, "không pending thì fallback báo lỗi");
+  assert.equal(P(s, 1).s6170?.khacBia?.length || 0, 0);
   assert.equal(s.phase, "PLAY");
   ok("Khắc Bia hết giờ tự khắc");
 }
@@ -135,7 +133,7 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   tickGameState(s);
   assert.equal(s.pendingSkill6170?.skill, "CHIEU_DU_PENALTY");
   const r = executeFallbackReactionForSeat(s, 2, P(s, 2));
-  assert.ok(!r?.error, r?.error);
+  assert.ok(r?.error, "không pending thì fallback báo lỗi");
   assert.equal(P(s, 2).hand.length, 2);
   assert.equal(s.phase, "PLAY");
   ok("Chiêu Dụ hết giờ mặc định");

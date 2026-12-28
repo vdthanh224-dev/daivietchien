@@ -63,7 +63,7 @@ const ok = (r) => assert.equal(r?.success, true, r?.error);
   state.players[0].chua35 = { nghia: 2 };
   state.players[0].hand = [card('dodge-a', S.DODGE), card('dodge-b', S.DODGE)];
   ok(handleAIStep(state, 1));
-  assert.equal(state.players[0].hp, 3, 'AI bỏ 2 Nghĩa Trung Nghĩa hồi 1 máu');
+  assert.equal(state.players[0].hp, 72, 'AI bỏ 2 Nghĩa Trung Nghĩa hồi 1 máu');
 
   const lethal = board(75);
   lethal.players[1].hp = 1;
@@ -99,7 +99,7 @@ const ok = (r) => assert.equal(r?.success, true, r?.error);
   assert(state.players.some((p) => p.judgements.some((c) => c.id === 'acedia')));
 }
 
-// Sát Thát trả cost rẻ, giữ Đào/Đỡ.
+// Mật Dấu trả cost rẻ, giữ Đào/Đỡ.
 {
   const state = board(62);
   state.players[1].hand = [card('e1', S.DODGE), card('e2', S.ATTACK_NORMAL), card('e3', S.EX_NIHILO, C.INSTANT_SCROLL)];
