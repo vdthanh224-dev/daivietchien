@@ -180,6 +180,7 @@ const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : unde
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
 const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
+const pendingPenaltyLocks=new Map(); // ghi phạt lỗi vẫn khóa thật trong RAM tới hạn
 function lockExemptAdmin(account) {
   if (accountIsAdmin(account)) return true;
   return ADMIN_FULL_HERO_EMAILS.has(String(account?.email || "").toLowerCase())
@@ -197,6 +198,9 @@ async function accountGate(account, action = "ws", modeId = "") {
     try {
       const _m = await guildDb.get("guild_members", account.$id);
       const penalty = penaltyView(_m || {});
+      const pending = pendingPenaltyLocks.get(account.$id);
+      if (pending && pending.until > Date.now()) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",...pending,remainingMs:pending.until-Date.now(),serverNow:Date.now()};
+      if (pending) pendingPenaltyLocks.delete(account.$id);
       if (penalty.locked) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",...penalty};
     } catch { return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"}; }
   }
@@ -3372,6 +3376,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!guildDb) {
               penalty = { reason: "abandon", rankDelta: -10, abandonCount: 1,
                 until: Date.now() + 5 * 60000, remainingMs: 5 * 60000, serverNow: Date.now(), locked: true };
+              pendingPenaltyLocks.set(checkAccount.$id, penalty);
             } else {
               penalty = await guildDb.transaction(async tx => {
                 const m = await tx.get("guild_members", checkAccount.$id) || {};
@@ -3379,8 +3384,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
                 await tx.put("guild_members", checkAccount.$id, m);
                 return view;
               }).catch((e) => { console.error("[abandon penalty]", e?.message || e);
-                return { reason:"abandon", error:"penalty_write_failed", locked:true,
-                  until:Date.now()+5*60000, remainingMs:5*60000, serverNow:Date.now(), abandonCount:1, rankDelta:-10 }; });
+                const view={ reason:"abandon", error:"penalty_write_failed", locked:true,
+                  until:Date.now()+5*60000, remainingMs:5*60000, serverNow:Date.now(), abandonCount:1, rankDelta:-10 };
+                pendingPenaltyLocks.set(checkAccount.$id, view); return view; });
             }
           }
           scheduleBattleSave(existingRoom, roomId);
