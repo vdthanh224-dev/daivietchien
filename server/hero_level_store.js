@@ -35,7 +35,7 @@ export function normalizeEquippedSkins(raw, ownedSkins, ownedHeroes) {
     const heroId = Number(key);
     const skinId = String(value || "");
     if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) continue;
-    if (!skinId || skinId === "default" || !owned.has(skinId) || !KNOWN_SKINS.has(skinId)) continue;
+    if (!skinId || skinId === "default" || !owned.has(skinId) || !(KNOWN_SKINS.has(skinId)||/^skin_[a-z0-9_]+$/.test(skinId))) continue;
     if (heroes && !heroes.has(heroId)) continue;
     if (skinId.endsWith("_dac_biet") && SPECIAL_SKIN_HERO[skinId] !== heroId) continue;
     out[heroId] = skinId;
