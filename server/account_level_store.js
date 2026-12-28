@@ -108,7 +108,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       return { ...accountLevelView(m), granted };
     }
     if (action === "account_level_hero_claim") {
-      const tier = Number(input.tier), heroId = Number(input.heroId);
+      const tier = Number(input.tier), heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN);
       const choices = HERO_CHOICES[tier];
       if (!choices || !choices.some(c => c.heroId === heroId)) return { error: "Lựa chọn tướng không hợp lệ." };
       if (level < tier) return { error: `Chưa đạt cấp ${tier}.`, code: "level_required" };
@@ -139,7 +139,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       return { ...accountLevelView(m), equipped: { heroId, skinId } };
     }
     if (action === "hero_level_upgrade") {
-      const heroId = Number(input.heroId);
+      const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
       m.heroLevels = normalizeHeroLevels(m.heroLevels);
       if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
@@ -151,7 +151,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       return { ...accountLevelView(m), upgraded: { heroId, level: 2 } };
     }
     if (action === "account_level_shard_spend") {
-      const heroId = Number(input.heroId), amount = Number(input.amount);
+      const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN), amount = Number(input.amount);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
       if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
       const rid = String(input.requestId || "").slice(0, 80);

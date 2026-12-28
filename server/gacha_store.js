@@ -88,7 +88,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
       if (total < 20) throw new Error("Cần 20 mảnh để đổi 1 Vé.");
       take(20); m.tickets += 1; m.shardExchange.tickets++;
     } else {
-      const hero = Math.floor(Number(input.heroId));
+      const hero = Math.floor((typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN));
       if (!(hero >= 1 && hero <= MAX_HERO_ID)) throw new Error("Tướng không hợp lệ.");
       if (total - freeOf(hero) < 3) throw new Error("Cần 3 mảnh tướng khác.");
       let left = 3;
@@ -101,7 +101,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
   });
   if (input.action === "gacha_unlock") return db.transaction(async tx => {
     const m = normalizeGachaMember(await tx.get("guild_members", user.$id) || {}, now);
-    const hero = Math.floor(Number(input.heroId));
+    const hero = Math.floor((typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN));
     if (!(hero >= 1 && hero <= MAX_HERO_ID)) throw new Error("Tướng không hợp lệ.");
     if (m.ownedHeroes.includes(hero)) {
       await tx.put("guild_members", user.$id, m);

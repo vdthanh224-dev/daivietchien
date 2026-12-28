@@ -137,7 +137,7 @@ export async function legalAction(db, account, input, opts = {}) {
         return { ok: true, compensated: true, granted: { silver: 500, pendingShards: 5 }, emailReward: { claimed: true } };
       }
       if (m.emailReward) return { ok: true, duplicate: true, granted: {}, emailReward: { claimed: true } };
-      const heroId = Number(input.heroId);
+      const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng nhận 5 mảnh." };
       m.emailReward = now;
       m.silver = int(m.silver) + 500;
