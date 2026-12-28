@@ -668,7 +668,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       const overflow = Math.max(0, enemy.hand.length - enemy.hp);
       const soon = turnStepsTo(enemy) <= 2 ? 16 : 0;
       const score = 54 + Math.min(5, enemy.hand.length) * 5 + overflow * 10 + soon - keep(spare[0]) / 3;
-      skill('Sát Thát', enemy, spare[0], score);
+      skill('Mật Dấu', enemy, spare[0], score);
     }
   }
   if (heroHasSkill(ai, 'DU_CHAN') && !used.DuChan) {
