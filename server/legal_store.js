@@ -3,6 +3,7 @@
 // theo rà Lại Bộ). OTP chỉ lưu hash, hạn 5 phút, tối đa 5 lần thử, gửi lại sau 60s,
 // trần 5 lần gửi/ngày VN. Gửi SMS thật qua webhook nhà cung cấp cấu hình bằng env
 // (OTP_WEBHOOK_URL); chưa cấu hình thì trả lỗi rõ, tuyệt đối không giả đã gửi.
+import { randomInt } from "node:crypto";
 const ICT_MS = 7 * 3600000;
 const int = v => Number.isSafeInteger(v) ? v : 0;
 export function vnDayKey(now) {
@@ -79,7 +80,7 @@ export async function legalAction(db, account, input, opts = {}) {
     const v = validateLegalPayload(input, now);
     if (v.error) return v;
     if (typeof opts.deliverOtp !== "function") return { error: "Máy chủ chưa cấu hình nhà cung cấp OTP SMS; chưa gửi mã, thông tin chưa được xác thực.", code: "otp_provider_unconfigured" };
-    const code = String(opts.generateCode ? opts.generateCode() : Math.floor(100000 + Math.random() * 900000)).padStart(6, "0");
+    const code = String(opts.generateCode ? opts.generateCode() : randomInt(100000, 1000000)).padStart(6, "0"); // mã OTP bằng crypto
     const prepared = await db.transaction(async tx => {
       const m = await tx.get("guild_members", account.$id) || {};
       if (m.legal?.complete && m.legal.birthDate !== v.birthDate)
@@ -88,8 +89,7 @@ export async function legalAction(db, account, input, opts = {}) {
       const pKey = await sha256(v.phone + "|" + (opts.secret || ""));
       const pRec = phoneIdx[pKey]?.day === vnDayKey(now) ? phoneIdx[pKey] : { day: vnDayKey(now), count: 0 };
       if (pRec.count >= 5) return { error: "Số điện thoại này đã đạt trần gửi OTP hôm nay.", code: "otp_phone_daily_limit" };
-      pRec.count += 1; phoneIdx[pKey] = pRec;
-      await tx.put("guilds", "otp_phone_index_v1", phoneIdx);
+      // Trần chỉ tính sau khi gửi thành công; cooldown/thất bại không đốt trần.
       const prev = m.legalOtp || {};
       const day = vnDayKey(now);
       const sentToday = prev.day === day ? int(prev.sentToday) : 0;
@@ -99,7 +99,7 @@ export async function legalAction(db, account, input, opts = {}) {
         hash: await sha256(`${account.$id}|${v.phone}|${code}|${opts.secret || ""}`),
         phone: v.phone, pending: { fullName: v.fullName, birthDate: v.birthDate, guardian: v.guardian, consentMarketing: v.consentMarketing },
         requestId: String(input.requestId || "").slice(0, 80), expiresAt: now + 5 * 60000,
-        attempts: 0, lastSentAt: now, day, sentToday: sentToday + 1,
+        attempts: 0, lastSentAt: now, day, sentToday,
       };
       await tx.put("guild_members", account.$id, m);
       return { ok: true };
@@ -110,6 +110,17 @@ export async function legalAction(db, account, input, opts = {}) {
     } catch {
       return { error: "Chưa gửi được OTP qua nhà cung cấp SMS; hãy thử lại sau.", code: "otp_delivery_failed" };
     }
+    await db.transaction(async tx => {
+      const m = await tx.get("guild_members", account.$id) || {};
+      if (m.legalOtp) { m.legalOtp.sentToday = int(m.legalOtp.sentToday) + 1; await tx.put("guild_members", account.$id, m); }
+      const phoneIdx = await tx.get("guilds", "otp_phone_index_v1") || {};
+      const today = vnDayKey(now);
+      for (const k of Object.keys(phoneIdx)) if (phoneIdx[k]?.day !== today) delete phoneIdx[k]; // tỉa khóa ngày cũ
+      const pKey = await sha256(v.phone + "|" + (opts.secret || ""));
+      const pRec = phoneIdx[pKey]?.day === today ? phoneIdx[pKey] : { day: today, count: 0 };
+      pRec.count += 1; phoneIdx[pKey] = pRec;
+      await tx.put("guilds", "otp_phone_index_v1", phoneIdx);
+    });
     return { ok: true, phoneMasked: maskPhone(v.phone), expiresInSec: 300, resendAfterSec: 60 };
   }
   return db.transaction(async tx => {
