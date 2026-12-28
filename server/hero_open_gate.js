@@ -3,13 +3,15 @@
 // chặn mở nửa vời. Tướng chưa đạt giữ ẩn chọn, không chờ trọn bộ.
 import evidenceData from "./hero_balance_evidence.json" with { type: "json" };
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
+import { AI_SKILL_IDS } from "./ai_skill_ids.js";
+import { poolEntryForHero } from "./hero_pool_100.js";
 export function canOpenHero(check = {}, heroId = check.heroId) {
   const missing = [];
   const hero=HEROES[`HERO_${heroId}`];
   const skillOk=!!hero&&Array.isArray(hero.skills)&&hero.skills.length>=2&&hero.skills.every(id=>SKILLS[id]?.name&&SKILLS[id]?.description);
   if (!skillOk) missing.push("skill");
-  if (!skillOk||!hero.stats) missing.push("ai");
-  if (!hero?.name||!hero.stats?.hp) missing.push("asset");
+  if (!skillOk||!hero.skills.some(id=>AI_SKILL_IDS.has(id))) missing.push("ai");
+  if (!poolEntryForHero(heroId)?.heroId) missing.push("asset");
   const wr = Number(check.winRate);
   if (!Number.isFinite(wr) || wr < 45 || wr > 55) missing.push("balance45-55"); const ev=evidenceData; if(!check.evidence||check.evidence.matches!==ev.matches||JSON.stringify(check.evidence.seeds)!==JSON.stringify(ev.seeds)||check.evidence.commit!==ev.commit||ev.rates[String(heroId)]!==wr)missing.push("evidence");
   return { ok: missing.length === 0, missing };
