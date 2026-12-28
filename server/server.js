@@ -50,6 +50,7 @@ import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
+import { PVP_MODES, applyAbandonPenalty, penaltyView } from "./abandon_store.js";
 import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -178,10 +179,26 @@ const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : unde
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
 const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
-async function accountGate(account, action = "ws") {
-  if (!account?.$id || !guildDb) return null;
+function lockExemptAdmin(account) {
+  if (accountIsAdmin(account)) return true;
+  return ADMIN_FULL_HERO_EMAILS.has(String(account?.email || "").toLowerCase())
+    && account?.emailVerification === true;
+}
+async function accountGate(account, action = "ws", modeId = "") {
+  if (!account?.$id) return null;
+  const pvpGate = (action === "matchmaking" || action === "join_draft")
+    && (!modeId || PVP_MODES.has(String(modeId)));
+  if (!guildDb) return pvpGate && !lockExemptAdmin(account)
+    ? {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"} : null;
   const del = await deletionGate(guildDb, account, action).catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}));
-  if (del) return del; if((action==="matchmaking"||action==="join_draft")&&!ADMIN_FULL_HERO_EMAILS.has(String(account?.email||"").toLowerCase())){try{const _m=await guildDb.get("guild_members",account.$id); if(Number(_m?.pvpLockUntil)>Date.now()) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",reason:"abandon",until:Number(_m.pvpLockUntil),remainingMs:Math.max(0,Number(_m.pvpLockUntil)-Date.now()),serverNow:Date.now(),abandonCount:Number(_m.abandonDay?.count)||1,rankDelta:-10};}catch{return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"};}}
+  if (del) return del;
+  if (pvpGate && !lockExemptAdmin(account)) {
+    try {
+      const _m = await guildDb.get("guild_members", account.$id);
+      const penalty = penaltyView(_m || {});
+      if (penalty.locked) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",...penalty};
+    } catch { return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"}; }
+  }
   if (legalGateEnabled) {
     const gate = await legalGateCheck(guildDb, account).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý.",code:"legal_gate_unavailable"}));
     if (gate?.blocked) return gate;
@@ -333,8 +350,8 @@ async function settleGuildMatch(room,seat) {
       const _base=(player.abandoned||slot.abandoned||!presenceOk||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
       const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
-      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)&&result.lootEligible&&presenceOk&&!player.abandoned) m.silver=(Number(m.silver)||0)+(result.isWinner?300:150);}
-    if((player.abandoned||slot.abandoned)&&["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"].includes(room.draft.modeId)){const _d2=new Date(Date.now()+7*3600000).toISOString().slice(0,10); m.abandonDay=m.abandonDay?.day===_d2?m.abandonDay:{day:_d2,count:0}; m.abandonReceipts=m.abandonReceipts||{}; const _ak=(room.state?.matchId||room.roomId)+":"+seat; if(!m.abandonReceipts[_ak]){m.abandonReceipts[_ak]=1; m.abandonDay.count=Math.max(0,Math.floor(Number(m.abandonDay.count)||0))+1; m.pvpLockUntil=Date.now()+[5,15,30][Math.min(2,m.abandonDay.count-1)]*60000;}}
+      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)&&result.lootEligible&&presenceOk&&!player.abandoned&&!slot.abandoned) m.silver=(Number(m.silver)||0)+(result.isWinner?300:150);}
+    if(player.abandoned||slot.abandoned) applyAbandonPenalty(m,{receiptKey:slot.abandonPenaltyKey||player.abandonPenaltyKey||((room.state?.matchId||room.roomId)+":"+seat),modeId:room.draft.modeId});
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
@@ -2270,7 +2287,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }));
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       if(String(input.action).startsWith("mm_")) {
-        if(["mm_enqueue","mm_join"].includes(input.action)){const g=await accountGate(account,"matchmaking");if(g)return reply(g,403);}
+        if(["mm_enqueue","mm_join"].includes(input.action)){const g=await accountGate(account,"matchmaking",input.room?.modeId||input.modeId||"");if(g)return reply(g,403);}
         noteActivePlayer(account.$id);
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
         const rank=member?Math.max(0,Number(member.pvpRank)||0):0; noteVerifiedRank(account.$id,rank);
@@ -2463,11 +2480,18 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           registerMatchmakingSocket(socket);
           // Rank/active chỉ từ server: JWT xác thực + pvpRank PvP trong guild_members.
           // rankPoints client gửi trong payload bị bỏ qua hoàn toàn.
+          const mmMode = String(payload.modeId || payload.mode || "2v2");
+          if (PVP_MODES.has(mmMode) && !payload.accountJwt) {
+            return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để xếp trận PvP", code: "auth_required" }));
+          }
           if (payload.accountJwt) {
             const account = await guildAccount(payload.accountJwt).catch(() => null);
+            if (PVP_MODES.has(mmMode) && !account?.$id) {
+              return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để xếp trận PvP", code: "auth_required" }));
+            }
               if(account?.$id&&guildDb) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
             if (account?.$id) {
-              const _g = await accountGate(account, "matchmaking");
+              const _g = await accountGate(account, "matchmaking", payload.modeId || payload.mode || "");
               if (_g) return socket.send(JSON.stringify({ type: "ERROR", ..._g }));
               noteActivePlayer(account.$id);
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
@@ -2874,7 +2898,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const draftAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
           if (!draftAccount?.$id) return socket.send(JSON.stringify({ type: "ERROR", error: "Cần đăng nhập xác thực để chọn tướng" }));
           if(guildDb) await backfillDisplayName(guildDb, draftAccount, accountIsAdmin(draftAccount));
-          const wsGate = await accountGate(draftAccount, "join_draft");
+          const wsGate = await accountGate(draftAccount, "join_draft", payload.modeId || "2v2");
           if (wsGate) return socket.send(JSON.stringify({ type: "ERROR", ...wsGate }));
           const customMatch = /^rc_(\d{6})_/.exec(roomId);
           if (customMatch) customRoomStore.finishRoomToLobbyCleanup(customMatch[1]);
@@ -3239,7 +3263,13 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (!existingRoom || existingRoom.state?.status === "FINISHED") {
             if (existingRoom) { scheduleBattleSave(existingRoom, roomId); }
             else await battleStore.remove(roomId);
-            return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true }));
+            let penalty = null;
+            if (guildDb && !lockExemptAdmin(checkAccount)) {
+              const _m = await guildDb.get("guild_members", checkAccount.$id).catch(() => null);
+              if (_m) penalty = penaltyView(_m);
+            }
+            return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true,
+              penalty, ...(penalty || {}) }));
           }
           if (!ownerMatches || (!draftSlot && !player)) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Trận dang dở không thuộc tài khoản này" }));
@@ -3269,9 +3299,30 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             broadcastRoom(existingRoom, draftMessage(roomId, existingRoom.draft, existingRoom));
             clusterBroadcast({ type: "DRAFT_SYNC", roomId, draft: existingRoom.draft });
           }
+          // Khóa ghi NGAY khi bỏ draft/trận PvP, không chờ settle; biên lai
+          // chung với settle qua abandonPenaltyKey để không đếm đôi.
+          let penalty = null;
+          const abandonMode = String(existingRoom.draft?.modeId || existingRoom.state?.modeId || modeId || "2v2");
+          if (PVP_MODES.has(abandonMode) && !lockExemptAdmin(checkAccount)) {
+            const receiptKey = (existingRoom.state?.matchId || roomId) + ":" + seat;
+            if (draftSlot) draftSlot.abandonPenaltyKey = receiptKey;
+            if (player) player.abandonPenaltyKey = receiptKey;
+            if (!guildDb) {
+              penalty = { reason: "abandon", rankDelta: -10, abandonCount: 1,
+                until: Date.now() + 5 * 60000, remainingMs: 5 * 60000, serverNow: Date.now(), locked: true };
+            } else {
+              penalty = await guildDb.transaction(async tx => {
+                const m = await tx.get("guild_members", checkAccount.$id) || {};
+                const view = applyAbandonPenalty(m, { receiptKey, modeId: abandonMode });
+                await tx.put("guild_members", checkAccount.$id, m);
+                return view;
+              }).catch(() => null);
+            }
+          }
           scheduleBattleSave(existingRoom, roomId);
           await battleStore.flush(roomId);
-          return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: false }));
+          return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: false,
+            penalty, ...(penalty || {}) }));
         }
 
         if (!room) room = await ensureLocalRoom(roomId);
