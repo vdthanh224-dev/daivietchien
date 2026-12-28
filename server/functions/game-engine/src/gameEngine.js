@@ -23,7 +23,7 @@ export function masteryDisplay(player = {}) {
 export function normalizeHeroSkinId(value) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed || trimmed.toLowerCase() === "default") return "default";
-  return /^[a-zA-Z0-9_-]{1,64}$/.test(trimmed) ? trimmed : "default";
+  return ["trieu_thi_trinh_dac_biet","thi_sach_dac_biet","skin_ltk_nhu_nguyet"].includes(trimmed) ? trimmed : "default";
 }
 
 // Cache bộ bài chuẩn để tra cứu subType theo ID
