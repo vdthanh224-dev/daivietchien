@@ -8,6 +8,9 @@ export const PREVIOUS_NAME_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
 export const RENAME_FEE_SILVER = 20000;
 export const RENAME_FEE_GOLD = 100;
 const INDEX_ID = "display_names_v1";
+function shardId(key){return INDEX_ID+"_"+(String(key||"")[0]||"0");}
+async function loadIndex(tx,keys){const idx={names:{},previous:{}};for(const id of [...new Set([INDEX_ID,...keys.map(shardId)])]){const part=cleanIndex(await tx.get("guilds",id));Object.assign(idx.names,part.names);Object.assign(idx.previous,part.previous);}return idx;}
+async function saveIndex(tx,index,keys){for(const id of [...new Set(keys.map(shardId))]){const part={names:{},previous:{}};for(const [k,v] of Object.entries(index.names))if(shardId(k)===id)part.names[k]=v;for(const [k,v] of Object.entries(index.previous))if(shardId(k)===id)part.previous[k]=v;await tx.put("guilds",id,part);}}
 
 export function foldDisplayName(value) {
   return String(value || "")
@@ -314,10 +317,10 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   if (action === "profile_name_view") {
     return db.transaction(async (tx) => {
       const member = await tx.get("guild_members", uid) || {};
-      const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+      const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||"")]);
       const prepared = prepareCurrentName(index, account, member, isAdmin, now);
       if (prepared.memberChanged) await tx.put("guild_members", uid, member);
-      if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
+      if (prepared.indexChanged) await saveIndex(tx,index,[displayNameKey(member.displayName||account.name||"")]);
       return viewOf(account, member, index, isAdmin, now, prepared);
     });
   }
@@ -329,7 +332,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   const requestId = String(input.requestId || "").slice(0, 80);
   return db.transaction(async (tx) => {
     const member = await tx.get("guild_members", uid) || {};
-    const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||""),checked.key]);
     const prepared = prepareCurrentName(index, account, member, isAdmin, now);
     const current = viewOf(account, member, index, isAdmin, now, prepared);
     // Biên lai chống trừ đôi: thử lại cùng requestId (mất mạng/bấm đúp)
@@ -427,7 +430,7 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
       member.displayNameReceipts = receipts;
     }
     await tx.put("guild_members", uid, member);
-    await tx.put("guilds", INDEX_ID, index);
+    await saveIndex(tx,index,[displayNameKey(current.name),checked.key]);
     const view = viewOf({ ...account, name: checked.name }, member, index, isAdmin, now);
     return {
       ...view,
@@ -452,11 +455,11 @@ export async function backfillDisplayName(db, account, isAdmin = false) {
   if (!account?.$id) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
-    const index = cleanIndex(await tx.get("guilds", INDEX_ID));
+    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||""),checked.key]);
     const prepared = prepareCurrentName(index, account, member, isAdmin);
     if (!prepared.memberChanged && !prepared.indexChanged) return false;
     if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);
-    if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
+    if (prepared.indexChanged) await saveIndex(tx,index,[displayNameKey(member.displayName||account.name||"")]);
     return true;
   }).catch(() => false);
 }
