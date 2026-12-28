@@ -1,5 +1,7 @@
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
+import { poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
+export { heroPoolView, heroPoolCounts };
 export { KY_SU_VERSION };
 
 // Một nguồn duy nhất cho trạng thái tướng theo chế độ và mô tả skill 4 tab.
@@ -39,7 +41,9 @@ export function heroAvailabilityView() {
     const unfinishedModes = unfinishedModesForHero(heroId);
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
-    return { heroId, unfinishedModes, statusSubText,
+    const pool = poolEntryForHero(heroId);
+    return { heroId, faction: pool?.faction || null, factionName: pool?.factionName || null,
+      inPool: !!pool, poolIndex: pool?.poolIndex || 0, unfinishedModes, statusSubText,
       statusText: unfinishedModes.length
         ? `Chưa có trong: ${unfinishedModes.map(m=>HERO_MODE_GROUPS[m]).join(", ")}${statusSubText ? "\n" + statusSubText : ""}` : "" };
   });
@@ -346,7 +350,9 @@ export function heroSkillTabsView() {
     const tab = (id,label,text)=>({id,label,text:normalizeColors(text),
       changed:text !== "Không đổi", tone:text === "Không đổi" ? "cold" : "hot",
       color:text === "Không đổi" ? "#1F6984" : "#BE3720"});
+    const pool = poolEntryForHero(heroId);
     return { heroId, heroName:hero.name || `HERO_${heroId}`,
+      faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
       unfinishedModes:unfinishedModesForHero(heroId),
       statusText:heroAvailabilityView()[heroId-1].statusText,
       tabs:[tab("goc","Gốc (2v2)",goc),tab("1v1","1v1",diff[0]),
