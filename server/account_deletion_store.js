@@ -47,7 +47,7 @@ async function purgeExpired(tx, uid, now) {
             const cm = await tx.get("guild_members", cand).catch(() => null);
             if (cm && cm.guild === m.guild && !cm.deletion?.locked && !cm.deletedAt) { g.leader = cand; break; }
           }
-          if (!g.leader && g.members.length) { g.leader = g.deputies[0] || g.members[0]; g.pendingLeader = true; }
+          if (!g.leader && g.members.length) { g.leader = g.deputies[0] || g.members[0]; g.pendingLeader = true; } else delete g.pendingLeader;
         } }
       if (g.members.length) await tx.put("guilds", m.guild, g);
       else { g.deleted = true; g.deletedAt = now; g.leader = ""; g.members = []; g.deputies = []; g.applications = [];
@@ -82,7 +82,7 @@ async function purgeExpired(tx, uid, now) {
   // Quét uid/email khỏi các sổ dùng chung
   const email = String(m.email || "").toLowerCase();
   const meritCycle = Math.floor((now + 7 * 3600000) / (4 * 86400000));
-  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1","ev_phong_vuong_v1","display_names_v1","merit_board_"+meritCycle,"merit_board_"+(meritCycle-1)]) {
+  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1","ev_phong_vuong_v1","display_names_v1","merit_board_"+meritCycle,"merit_board_"+(meritCycle-1),"merit_board_"+(meritCycle-2),"lobby_chat_history_v1"]) {
     const doc = await tx.get("guilds", docId).catch(() => null);
     if (doc && typeof doc === "object") {
       const scrub=(o)=>{ if(!o||typeof o!=="object")return;
@@ -97,7 +97,14 @@ async function purgeExpired(tx, uid, now) {
   for (const docId of ["market_v1"]) { const doc = await tx.get("guilds", docId).catch(() => null);
     if (doc && Array.isArray(doc.active7d)) { doc.active7d = doc.active7d.filter(a => a && a.uid !== uid); await tx.put("guilds", docId, doc); } }
   const retention = await tx.get("guilds", RETENTION_ID).catch(() => null) || {};
-  retention[uid] = { deletedAt: now, retainUntil: now + 180 * DAY,
+  // Chat/lịch sử: ẩn danh tin sảnh của uid (lịch sử trận nằm trong sổ thành viên đã xóa).
+  const chatDoc = await tx.get("guilds", "lobby_chat_history_v1").catch(() => null);
+  if (chatDoc && Array.isArray(chatDoc.messages)) {
+    chatDoc.messages = chatDoc.messages.map(msg => (msg && (msg.uid === uid || msg.userId === uid || msg.accountId === uid))
+      ? { ...msg, uid: "deleted", userId: "deleted", accountId: "deleted", name: "Người chơi đã xóa", userName: "Người chơi đã xóa" } : msg);
+    await tx.put("guilds", "lobby_chat_history_v1", chatDoc);
+  }
+  retention[uid] = { deletedAt: now, retainUntil: (m.deletion.requestedAt || now) + 180 * DAY, // từ ngừng sử dụng, không từ purge
     legal: m.legal ? { fullName: m.legal.fullName||"", birthDate: m.legal.birthDate||"", phone: m.legal.phone||"" } : null };
   await tx.put("guilds", RETENTION_ID, retention);
   if (tx.remove) await tx.remove("guild_members", uid).catch(() => {});
