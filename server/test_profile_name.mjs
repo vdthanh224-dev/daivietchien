@@ -119,14 +119,14 @@ ok(validateDisplayName("  Trần   Hưng Đạo  ").name === "Trần Hưng Đạ
 ok(!validateDisplayName("...").ok && !validateDisplayName("A..B").ok, "dấu câu rỗng/liên tiếp không tạo khóa giả");
 // Người cũ homoglyph: thư/thẻ, đổi miễn phí không tính changeCount, không giữ khóa cũ
 rows.set("guild_members:user_homo_1212", { displayName: "Trần Hưng Đạо", name: "Trần Hưng Đạо", displayNameChangeCount: 3, silver: 0, gold: 0 });
-rows.set("guilds:display_names_v1", { ...rows.get("guilds:display_names_v1"),
-  names: { ...(rows.get("guilds:display_names_v1")?.names || {}), tranhungda: ["user_homo_1212"] },
-  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), tranhungdao: { uid: "user_homo_1212", name: "Trần Hưng Đạо", until: now + 86400000 } } });
+rows.set("guilds:display_names_v1", { ...(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")),
+  names: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.names || {}), tranhungda: ["user_homo_1212"] },
+  previous: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.previous || {}), tranhungdao: { uid: "user_homo_1212", name: "Trần Hưng Đạо", until: now + 86400000 } } });
 const homo = { $id: "user_homo_1212", name: "Trần Hưng Đạо" };
 const homoView = await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
 ok(homoView.renameRequired.required === true && homoView.renameRequired.free === true && homoView.renameRequired.mail.kind === "danh-xung-homoglyph", "homoglyph cũ có thư/thẻ đổi lại");
 ok(homoView.fee.homoglyphFreeRemaining === true && homoView.fee.changeCount === 3, "homoglyph cũ miễn phí riêng, changeCount giữ 3");
-ok(!rows.get("guilds:display_names_v1").names.tranhungda && !rows.get("guilds:display_names_v1").previous.tranhungdao, "re-key bỏ khóa homoglyph và tên cũ homoglyph");
+ok(!(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).names.tranhungda && !(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).previous.tranhungdao, "re-key bỏ khóa homoglyph và tên cũ homoglyph");
 const homoChanged = await profileNameAction(db, homo, { action: "profile_name_change", name: "Đạo Hưng Trần", requestId: "homo-1" }, { now });
 ok(homoChanged.ok && homoChanged.homoglyphFree === true && homoChanged.charged.silver === 0 && homoChanged.charged.gold === 0, "đổi sửa homoglyph không trừ Bạc/Kim Cương");
 ok(rows.get("guild_members:user_homo_1212").displayNameChangeCount === 3, "đổi sửa homoglyph không tăng changeCount");
@@ -135,10 +135,10 @@ ok(homoAfter.renameRequired.required === false && homoAfter.name === "Đạo Hư
 const homoRetry = await profileNameAction(db, homo, { action: "profile_name_change", name: "Đạo Hưng Trần", requestId: "homo-1" }, { now });
 ok(homoRetry.duplicate === true && rows.get("guild_members:user_homo_1212").displayNameChangeCount === 3, "retry homoglyph không tính lượt/trừ đôi");
 // Quét sổ toàn cục: khóa rỗng/khóa script lạ/tên cũ homoglyph của người khác bị gỡ
-rows.set("guilds:display_names_v1", { names: { ...(rows.get("guilds:display_names_v1")?.names || {}), "": ["x"], "аdmin": ["y"], validkey: ["z","z"] },
-  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), tranhungdao: { uid: "other", name: "Trần Hưng Đạо", until: now + 86400000 } } });
+rows.set("guilds:display_names_v1", { names: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.names || {}), "": ["x"], "аdmin": ["y"], validkey: ["z","z"] },
+  previous: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.previous || {}), tranhungdao: { uid: "other", name: "Trần Hưng Đạо", until: now + 86400000 } } });
 await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
-const scanned = rows.get("guilds:display_names_v1");
+const scanned = (rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"));
 ok(!scanned.names[""] && !scanned.names["аdmin"] && scanned.names.validkey.length === 1 && !scanned.previous.tranhungdao, "quét re-key sổ: khóa rỗng/script lạ/tên cũ homoglyph bị gỡ");
 ok(validateDisplayName("Tên🔥Hay").invalidChars[0].utf16Index === 3, "ký tự sai có vị trí UTF-16 cho client tô đỏ");
 
@@ -153,12 +153,12 @@ ok(displayNameKey("Ðạo Vương Gia") === displayNameKey("Đạo Vương Gia")
 const ethSteal = await profileNameAction(db, { $id: "user_eth_3434", name: "Kẻ Giả" }, { action: "profile_name_change", name: "Ðạo Vương Gia", requestId: "eth-1" }, { now });
 ok(!ethSteal.ok && ethSteal.code === "bad_chars", "Ð giả tên hiện tại bị chặn, không lách trùng");
 rows.set("guild_members:user_eth_old_5656", { displayName: "Ðại Tướng Quân", displayNameChangeCount: 2, silver: 0, gold: 0 });
-rows.set("guilds:display_names_v1", { ...rows.get("guilds:display_names_v1"),
-  previous: { ...(rows.get("guilds:display_names_v1")?.previous || {}), daituongquan: { uid: "user_eth_old_5656", name: "Ðại Tướng Quân", until: now + 7*86400000 } } });
+rows.set("guilds:display_names_v1", { ...(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")),
+  previous: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.previous || {}), daituongquan: { uid: "user_eth_old_5656", name: "Ðại Tướng Quân", until: now + 7*86400000 } } });
 const ethOld = { $id: "user_eth_old_5656", name: "Ðại Tướng Quân" };
 const ethView = await profileNameAction(db, ethOld, { action: "profile_name_view" }, { now });
 ok(ethView.renameRequired.required === true && ethView.renameRequired.free === true, "người giữ tên Ð cũ được thẻ đổi miễn phí");
-ok(!rows.get("guilds:display_names_v1").previous.daituongquan, "tên cũ Ð bị quét gỡ, không giữ 7 ngày");
+ok(!(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).previous.daituongquan, "tên cũ Ð bị quét gỡ, không giữ 7 ngày");
 const ethChanged = await profileNameAction(db, ethOld, { action: "profile_name_change", name: "Đại Tướng Quân", requestId: "eth-2" }, { now });
 ok(ethChanged.ok && ethChanged.charged.silver === 0 && rows.get("guild_members:user_eth_old_5656").displayNameChangeCount === 2, "đổi Ð sang Đ miễn phí không tính lượt");
 ok(ethChanged.previousName === "" && ethChanged.previousNameUntil === 0, "response đổi tên không hiện tên cũ Ð bảy ngày");
