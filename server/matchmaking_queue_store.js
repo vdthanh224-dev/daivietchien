@@ -71,7 +71,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     if(existing&&slots){for(const old of realSlots(existing))if(old.verified&&!slots.some(x=>x.userId===old.userId))
       return{error:"Không đá thành viên đã xác thực khi enqueue lại",code:"room_busy"};
       for(const slot of slots){const old=existing.slots.find(x=>x.userId===slot.userId);
-        if(old&&!old.verified&&!mmMatchesAccount(account,slot.userId)){slot.verified=false;slot.lastSeen=old.lastSeen;}}}
+        if(old&&!mmMatchesAccount(account,slot.userId)){slot.verified=old.verified;slot.accountId=old.accountId||"";slot.lastSeen=old.lastSeen;}}} // enqueue lại không làm mới ghế ma, không hạ verified
     if(!slots||!slots.some(s=>mmMatchesAccount(account,s.userId)))return{error:"Danh sách ghế không hợp lệ",code:"bad_slots"};
     // Một tài khoản một phòng chờ: dọn phòng cũ của chính mình.
     for(const [id,r] of rooms)if(id!==roomId&&r.status==="WAITING"&&r.hostAccountId===account.$id)rooms.delete(id);
