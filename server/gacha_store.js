@@ -1,3 +1,4 @@
+import { MAX_HERO_ID } from "./hero_catalog.js";
 // Thần Điện: quay đều đủ 100 tướng, không bảo hiểm (Bệ hạ chốt 2026-12-26).
 // Bể quay giữ 100; sổ sở hữu/mảnh giữ tới 110 để tướng 101-110 đã có không bị xóa.
 // Đổi mảnh không trần tuần (Bệ hạ chốt không giới hạn mua bán 2026-12-27).
@@ -15,7 +16,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
   if (m.shards && typeof m.shards === "object" && !Array.isArray(m.shards)) {
     for (const [k, v] of Object.entries(m.shards)) {
       const h = Number(k);
-      if (Number.isInteger(h) && h >= 1 && h <= 110 && cleanInt(v)) shards[h] = (shards[h] || 0) + cleanInt(v);
+      if (Number.isInteger(h) && h >= 1 && h <= MAX_HERO_ID && cleanInt(v)) shards[h] = (shards[h] || 0) + cleanInt(v);
     }
   }
   m.shards = shards;
@@ -88,7 +89,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
       take(20); m.tickets += 1; m.shardExchange.tickets++;
     } else {
       const hero = Math.floor(Number(input.heroId));
-      if (!(hero >= 1 && hero <= 110)) throw new Error("Tướng không hợp lệ.");
+      if (!(hero >= 1 && hero <= MAX_HERO_ID)) throw new Error("Tướng không hợp lệ.");
       if (total - freeOf(hero) < 3) throw new Error("Cần 3 mảnh tướng khác.");
       let left = 3;
       for (const k of Object.keys(m.shards)) { if (+k === hero) continue; const u = Math.min(left, freeOf(k)); m.shards[k] -= u; left -= u; if (!left) break; }
@@ -101,7 +102,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_unlock") return db.transaction(async tx => {
     const m = normalizeGachaMember(await tx.get("guild_members", user.$id) || {}, now);
     const hero = Math.floor(Number(input.heroId));
-    if (!(hero >= 1 && hero <= 110)) throw new Error("Tướng không hợp lệ.");
+    if (!(hero >= 1 && hero <= MAX_HERO_ID)) throw new Error("Tướng không hợp lệ.");
     if (m.ownedHeroes.includes(hero)) {
       await tx.put("guild_members", user.$id, m);
       return { ok: true, duplicate: true, ownedHeroes: m.ownedHeroes, tickets: m.tickets, shards: m.shards };

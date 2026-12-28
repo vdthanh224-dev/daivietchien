@@ -1,3 +1,4 @@
+import { MAX_HERO_ID } from "./hero_catalog.js";
 import { meritAction } from "./war_merit_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { heroLevelOf } from "./hero_level_store.js";
@@ -842,7 +843,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
-        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>100||!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng xuất chinh không hợp lệ hoặc chưa có trong Chiến Dịch."); const _owned=new Set([...(Array.isArray(member?.ownedHeroes)?member.ownedHeroes.map(Number):[]),...freeWeeklyHeroIds()]);
+        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>MAX_HERO_ID||!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng xuất chinh không hợp lệ hoặc chưa có trong Chiến Dịch."); const _owned=new Set([...(Array.isArray(member?.ownedHeroes)?member.ownedHeroes.map(Number):[]),...freeWeeklyHeroIds()]);
         const _admin=(user?.labels||[]).some(l=>String(l).toLowerCase()==="admin")||(["vdthanh221@gmail.com","vdthanh222@gmail.com","vdthanh223@gmail.com","vdthanh224@gmail.com"].includes(String(user?.email||"").toLowerCase())&&user?.emailVerification===true);
         if(!_admin&&!_owned.has(heroId))fail("Chưa sở hữu tướng này và không thuộc tướng free tuần."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
