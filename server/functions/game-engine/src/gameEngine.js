@@ -13449,7 +13449,7 @@ function advanceTurn(state) {
         recordAction(state, { type: "VAN_CHONG_CAU_TRAN", targetSeat: p.seat,
           description: `⏳ [Van chống câu trận] cuối vòng ${completedRound}: <b>${p.generalName}</b> mất ${vanDamage} máu (không qua Trí/giáp).` });
         applyDamageToPlayer(state, p.seat, vanDamage, "Van chống câu trận", "NORMAL", false,
-          { attackerSeat: 0, bigScaled: true, skipTriReduction: true, ignoreArmor: true, vanDamage: true, skipDoanMenh: true, skipNghiaTu: true, skipDamageTriggers: true, c1NoHook: true, c35NoHook: true });
+          { attackerSeat: 0, bigScaled: true, skipTriReduction: true, ignoreArmor: true, vanDamage: true, skipDoanMenh: true, skipNghiaTu: true, skipDamageTriggers: true, c1NoHook: true, c35NoHook: true, noDyingRescue: true });
         if (state.status === "FINISHED") break;
       }
     }
