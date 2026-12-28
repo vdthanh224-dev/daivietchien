@@ -426,7 +426,7 @@ export function freeWeeklyView(now = Date.now()) {
   factions.forEach((f,fi)=>{ const pool=availableHeroIds("2v2").filter(id=>poolEntryForHero(id)?.faction===f);
     let n=0; while(n<Math.min(counts[fi],pool.length)){ seed=(seed*1103515245+12345)%2147483648; const id=pool[seed%pool.length]; if(!picked.includes(id)){picked.push(id);n++;} }
     factionCounts[f]=n; });
-  const startsAtMs = monday.getTime()-7*3600000;
+  while(picked.length<10){seed=(seed*1103515245+12345)%2147483648;const pool=availableHeroIds("2v2");const id=pool[seed%pool.length];if(!picked.includes(id))picked.push(id);} const startsAtMs = monday.getTime()-7*3600000;
   return { serverNowMs: now, startsAtMs, endsAtMs: startsAtMs+604800000, heroIds: picked, factionCounts };
 }
 export function freeWeeklyHeroIds(now = Date.now()) { return freeWeeklyView(now).heroIds; }
