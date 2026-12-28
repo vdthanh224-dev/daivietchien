@@ -47,7 +47,7 @@ export function heartbeatCreditSeconds(lastSeenAt, now) {
   return Math.floor(Math.min(now - from, HEARTBEAT_GAP_CAP_MS) / 1000);
 }
 const fail = (message) => { throw new Error(message); };
-const int = (value) => { if(typeof value==='number'&&Number.isFinite(value)) return Math.trunc(value); if(typeof value==='string'&&value.trim()!==''){const n=Number(value); if(Number.isFinite(n)) return Math.trunc(n);} return 0; };
+const int = (value) => { if(typeof value==='number'&&Number.isFinite(value)) return Math.max(0,Math.trunc(value)); if(typeof value==='string'&&value.trim()!==''){const n=Number(value); if(Number.isFinite(n)) return Math.max(0,Math.trunc(n));} return 0; };
 
 export function onlineDayKey(now) {
   const d = new Date(now + ICT_MS);
