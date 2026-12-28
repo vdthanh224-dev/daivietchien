@@ -36,11 +36,11 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     // Ghế party chưa xác thực quá 15 giây tự trống, không khóa phòng vô hạn.
     for(const r of rooms.values())if(r.status==="WAITING"){let changed=false;
       for(const s of r.slots)if(!s.isEmpty&&!s.isAI&&!s.verified&&s.lastSeen&&now-s.lastSeen>15000){
-        ghosts.set(r.roomId+"|"+s.userId,now);
+        ghosts.set(String(s.userId).replace(/_\d+$/,""),now);
         Object.assign(s,{userId:"empty",userName:"",rankPoints:0,isAI:false,isEmpty:true,verified:false,accountId:"",lastSeen:0});changed=true;}
       if(changed){r.version++;r.updatedAt=now;}}
     // Alias hết hạn theo phòng đích/roster, không sống dai qua roomId tái dùng.
-    for(const [from,a] of aliases)if(now-a.at>1800000||(!rooms.has(a.to)&&!rosters.has(a.to)))aliases.delete(from);}
+    for(const [k,t] of ghosts)if(now-t>60000)ghosts.delete(k); for(const [from,a] of aliases)if(now-a.at>1800000||(!rooms.has(a.to)&&!rosters.has(a.to)))aliases.delete(from);}
   function confirm(room,account,ctx){let changed=false;for(const s of room.slots)if(!s.isEmpty&&!s.isAI&&mmMatchesAccount(account,s.userId)){
     if(!s.verified){s.verified=true;changed=true;}s.accountId=account.$id;if(ctx.name)s.userName=clean(ctx.name,24);
     if(ctx.rank!=null)s.rankPoints=String(room.modeId).startsWith("dynasty_")?0:Math.max(0,Number(ctx.rank)||0);s.lastSeen=nowFn();}
@@ -68,7 +68,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     if(existing&&existing.status!=="WAITING")return{error:"Phòng đã bắt đầu, không ghi đè",code:"room_started"};
     if(existing&&existing.status==="WAITING"&&realSlots(existing).some(x=>!mmMatchesAccount(account,x.userId))){
       if(existing.modeId!==modeId)return{error:"Phòng đang có thành viên, không đổi chế độ",code:"room_busy"};}
-    let slots=sanitizeSlots(raw.slots,modeId,account,ctx,input.party===true); if(slots)for(const slot of slots)if(!slot.isEmpty&&!slot.verified&&ghosts.has(roomId+'|'+slot.userId)&&nowFn()-ghosts.get(roomId+'|'+slot.userId)<60000){slot.userId='empty';slot.userName='';slot.isEmpty=true;slot.verified=false;slot.accountId='';slot.lastSeen=0;}
+    let slots=sanitizeSlots(raw.slots,modeId,account,ctx,input.party===true); if(slots)for(const slot of slots)if(!slot.isEmpty&&!slot.verified&&ghosts.has(String(slot.userId).replace(/_\d+$/,''))&&nowFn()-ghosts.get(String(slot.userId).replace(/_\d+$/,''))<60000){slot.userId='empty';slot.userName='';slot.isEmpty=true;slot.verified=false;slot.accountId='';slot.lastSeen=0;}
     if(existing&&slots){for(const old of realSlots(existing))if(old.verified&&!slots.some(x=>x.userId===old.userId))
       return{error:"Không đá thành viên đã xác thực khi enqueue lại",code:"room_busy"};
       for(const slot of slots){const old=existing.slots.find(x=>x.userId===slot.userId);
@@ -79,7 +79,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     const now=nowFn(),room={roomId,modeId,hostUserId:clean(raw.hostUserId,60),hostAccountId:account.$id,status:"WAITING",
       version:(existing?.version||0)+1,createdAt:existing?.createdAt||now,updatedAt:now,
       hostRankPoints:modeId.startsWith("dynasty_")?0:Math.max(0,Number(ctx.rank)||0),slots};
-    if(!existing){aliases.delete(roomId);for(const [from,a] of aliases)if(a.to===roomId)aliases.delete(from);}
+    if(!existing){aliases.delete(roomId);for(const [k,t] of ghosts)if(now-t>60000)ghosts.delete(k); for(const [from,a] of aliases)if(a.to===roomId)aliases.delete(from);}
     rooms.set(roomId,room);return{ok:true,room:view(room)};}
   function find(account,input,ctx){
     const modeId=String(input.modeId||""),include=String(input.includeRoomId||""),need=Math.max(1,Number(input.requiredSlots)||1);
@@ -109,7 +109,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
       .map(m=>({userId:clean(m?.userId,60),userName:clean(m?.userName,24)})).filter(m=>m.userId);
     if(!members.length||!mmMatchesAccount(account,members[0].userId))return{error:"Party không khớp tài khoản",code:"party_mismatch"};
     if(new Set(members.map(m=>baseAccountId(m.userId))).size!==members.length)return{error:"Party trùng người",code:"party_dup"};
-    const missing=members.filter(m=>!room.slots.some(s=>s.userId===m.userId)&&!(ghosts.has(room.roomId+'|'+m.userId)&&nowFn()-ghosts.get(room.roomId+'|'+m.userId)<60000&&!mmMatchesAccount(account,m.userId)));
+    const missing=members.filter(m=>!room.slots.some(s=>s.userId===m.userId)&&!(ghosts.has(String(m.userId).replace(/_\d+$/,''))&&nowFn()-ghosts.get(String(m.userId).replace(/_\d+$/,''))<60000&&!mmMatchesAccount(account,m.userId)));
     if(!missing.length){confirm(room,account,ctx);return{ok:true,room:view(room)};}
     let idx=[];
     if(["2v2","brawl_weekly"].includes(room.modeId)&&input.preservePair!==false&&members.length>=2&&missing.length===2&&room.slots.length>=4){
