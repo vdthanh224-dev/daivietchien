@@ -109,7 +109,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
       .map(m=>({userId:clean(m?.userId,60),userName:clean(m?.userName,24)})).filter(m=>m.userId);
     if(!members.length||!mmMatchesAccount(account,members[0].userId))return{error:"Party không khớp tài khoản",code:"party_mismatch"};
     if(new Set(members.map(m=>baseAccountId(m.userId))).size!==members.length)return{error:"Party trùng người",code:"party_dup"};
-    const missing=members.filter(m=>!room.slots.some(s=>s.userId===m.userId));
+    const missing=members.filter(m=>!room.slots.some(s=>s.userId===m.userId)&&!(ghosts.has(room.roomId+'|'+m.userId)&&nowFn()-ghosts.get(room.roomId+'|'+m.userId)<60000&&!mmMatchesAccount(account,m.userId)));
     if(!missing.length){confirm(room,account,ctx);return{ok:true,room:view(room)};}
     let idx=[];
     if(["2v2","brawl_weekly"].includes(room.modeId)&&input.preservePair!==false&&members.length>=2&&missing.length===2&&room.slots.length>=4){
