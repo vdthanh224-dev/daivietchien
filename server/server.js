@@ -3324,7 +3324,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const ownerMatches = !ownerKnown || (claimedId && (claimedId === ownerId || ownerId.startsWith(claimedId + "_")));
           const inDraft = !!existingRoom?.draft && !existingRoom.draft.isCompleted && !!draftSlot && !draftSlot.isAI;
           const inBattle = existingRoom?.state?.status === "PLAYING" && !!player && player.abandoned !== true;
-          const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle);
+          const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle) && !(isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId));
           if (action === "CHECK_ACTIVE_MATCH") {
             return socket.send(JSON.stringify({
               type: "ACTIVE_MATCH_STATUS",
