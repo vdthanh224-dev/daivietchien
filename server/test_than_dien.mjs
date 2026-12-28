@@ -19,16 +19,16 @@ const now = Date.UTC(2026, 11, 28, 3, 0, 0);
     ownedHeroes: [9, "9", 999] };
   const r = await gachaAction(fakeDb(m), { $id: "u" }, { action: "gacha_unlock", heroId: 9 }, now);
   assert.equal(r.duplicate, true);
-  assert.equal(m.tickets, 0); assert.equal(m.skinTickets, 0);
-  assert.deepEqual(m.shards, { 9: 12 });
+  assert.equal(m.tickets, 0); assert.equal(m.skinTickets, 7);
+  assert.deepEqual(m.shards, { 3: 5, 9: 12 });
   assert.deepEqual(m.shardLocks, { 9: [{ count: 2, until: now + 60000 }] });
   assert.deepEqual(m.ownedHeroes, [9]);
 }
 {
   const m = { tickets: 7.9, shards: { 1: 10, 2: 10 } };
   const r = await gachaAction(fakeDb(m), { $id: "u" }, { action: "gacha_exchange", heroId: 5 }, now);
-  assert.equal(r.tickets, 0, "đổi tự chọn không giữ vé hỏng");
-  assert.equal(m.tickets, 0);
+  assert.equal(r.tickets, 7, "vé thập phân giữ phần nguyên");
+  assert.equal(m.tickets, 7);
 }
 {
   const m = { tickets: "x", shards: {}, heroLevels: {} };
