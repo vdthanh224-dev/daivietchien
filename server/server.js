@@ -176,6 +176,7 @@ async function appwriteMatchmakingRequest(path, options = {}) {
 const guildKey = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_GUILD_KEY") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_GUILD_KEY : undefined);
 const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
+import("./hero_open_gate.js").then(m=>m.loadHeroOpenRegistry(guildDb)).catch(()=>{});
 const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
