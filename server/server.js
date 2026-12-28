@@ -2331,8 +2331,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if(["mm_enqueue","mm_join","mm_find"].includes(input.action)){
           // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
           const candIds=[input.roomId,input.room?.roomId].map(x=>String(x||"")).filter(Boolean);
-          const candModes=candIds.flatMap(id=>[matchmakingQueue._rooms.get(id)?.modeId,matchmakingQueue.startedRoster(id)?.modeId]);
-          candModes.push(input.room?.modeId,input.modeId); if(input.action==="mm_enqueue"&&!input.room?.modeId&&!matchmakingQueue._rooms.has(String(input.room?.roomId||"")))candModes.push("2v2");
+          const candModes=candIds.flatMap(id=>{const r=matchmakingQueue._rooms.get(id);return [r&&Date.now()-r.updatedAt<=180000?r.modeId:undefined,matchmakingQueue.startedRoster(id)?.modeId];});
+          candModes.push(input.room?.modeId,input.modeId); if(input.action==="mm_enqueue"&&!input.room?.modeId&&!(matchmakingQueue._rooms.get(String(input.room?.roomId||""))&&Date.now()-matchmakingQueue._rooms.get(String(input.room?.roomId||"")).updatedAt<=180000))candModes.push("2v2");
           const gateMode=candModes.find(m=>PVP_MODES.has(String(m||""))) || candModes.find(Boolean) || "2v2"; // lệch roomId boss/2v2 vẫn khóa PvP
           const g=await accountGate(account,"matchmaking",gateMode);if(g)return reply(g,403);}
         noteActivePlayer(account.$id);
