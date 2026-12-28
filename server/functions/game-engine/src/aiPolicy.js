@@ -896,6 +896,14 @@ export function buildAiTurnPlans(state, ai, rules) {
     if (heroHasSkill(ai, 'DUA_HAU')) skill('Dưa Hấu', allyLow||ai, null, 65);
     if (heroHasSkill(ai, 'CHAN_TINH') && foe) skill('Chằn Tinh', foe, null, 61);
     if (heroHasSkill(ai, 'CO_LOA')) skill('Cổ Loa', null, null, 64);
+    if (heroHasSkill(ai, 'DIET_YEU') && foe) skill('Diệt Yêu', foe, null, 70);
+    if (heroHasSkill(ai, 'LEN_NUI')) skill('Lên Núi', allyLow||ai, null, 58);
+    if (heroHasSkill(ai, 'TRONG_DONG')) skill('Trống Đồng', null, null, 63);
+    if (heroHasSkill(ai, 'TAN_VIEN') && foe) skill('Tản Viên', foe, null, 66);
+    if (heroHasSkill(ai, 'TRANH_HON') && foe) skill('Tranh Hôn', foe, null, 64);
+    if (heroHasSkill(ai, 'GAY_NON')) skill('Gậy Non', allyLow||ai, null, 57);
+    if (heroHasSkill(ai, 'DAO_HOANG')) skill('Đảo Hoang', allyLow||ai, null, 59);
+    if (heroHasSkill(ai, 'DAN_THAN')) skill('Đàn Thần', allyLow||ai, null, 62);
     if (heroHasSkill(ai, 'TRE_NGA') && !hand.some((c) => isSlash(c))
         && (hb.treNgaCountTurn || 0) < 2 && spare.length) {
       for (const enemy of enemies.filter((e) => inRange(ai, e) || hb.nguaSat)) {
