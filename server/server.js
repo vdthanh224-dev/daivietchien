@@ -3043,7 +3043,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
-            slot.equippedSkins = Object.fromEntries(Object.entries(slot.equippedSkins||{}).filter(([hid])=>slot.serverOwnedHeroIds.includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid))));
+            slot.serverOwnedSkins=Array.isArray(lvlMember?.skins)?lvlMember.skins:[];slot.equippedSkins = Object.fromEntries(Object.entries(slot.equippedSkins||{}).filter(([hid,skinId])=>(slot.serverOwnedHeroIds.includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid)))&&(slot.isAdmin||slot.serverOwnedSkins.includes(skinId))));
             slot.heroLevels = (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object" && !Array.isArray(lvlMember.heroLevels)) ? sanitizeHeroLevelsMap(lvlMember.heroLevels) : {};
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
               if (String(skinId).endsWith("_dac_biet") && { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[skinId] === Number(hid) && (lvlMember.skins || []).includes(skinId) && slot.serverOwnedHeroIds.includes(Number(hid)))
@@ -3120,7 +3120,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const pickedSlot = requestedSlot;
                     if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
             const serverSpecial = Object.fromEntries(Object.entries(pickedSlot.equippedSkins || {}).filter(([hid,v]) => String(v).endsWith("_dac_biet") && (pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid))));
-            pickedSlot.equippedSkins = { ...Object.fromEntries(Object.entries(sanitizeEquippedSkinsMap(payload.equippedSkins)).filter(([hid])=>(pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid)))), ...serverSpecial };
+            pickedSlot.equippedSkins = { ...Object.fromEntries(Object.entries(sanitizeEquippedSkinsMap(payload.equippedSkins)).filter(([hid,skinId])=>((pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid)))&&(pickedSlot.isAdmin||(pickedSlot.serverOwnedSkins||[]).includes(skinId)))), ...serverSpecial };
           }
           const explicitHeroLevel = payload.heroLevel !== undefined ? normalizeHeroLevel(payload.heroLevel) : null;
           const explicitSkinId = (payload.skinId !== undefined || payload.skin_id !== undefined)
