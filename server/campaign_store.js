@@ -748,9 +748,10 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const daily=dailyOf(player,now);
       if(daily.claimed.includes(quest.id))fail("Đã nhận thưởng nhiệm vụ này hôm nay.");
       {const _p=daily.progress[quest.id]; if(!(typeof _p==="number"&&Number.isSafeInteger(_p)&&_p>=quest.target&&_p<=quest.target+100))fail("Chưa hoàn thành nhiệm vụ.");}
-      daily.claimed.push(quest.id); player.campaignStats=player.campaignStats||{}; player.campaignStats.quests=(player.campaignStats.quests||0)+1;
-      player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
-      player.timber=(player.timber||0)+(quest.reward.timber||0);
+      daily.claimed.push(quest.id); const _n=v=>{const x=Number(v);return Number.isFinite(x)&&x>0?Math.floor(x):0;}; // tiến độ/thưởng Chiến Dịch không nối chuỗi
+      player.campaignStats=(player.campaignStats&&typeof player.campaignStats==="object"&&!Array.isArray(player.campaignStats))?player.campaignStats:{}; player.campaignStats.quests=_n(player.campaignStats.quests)+1;
+      player.foodKg=_n(player.foodKg)+(quest.reward.foodKg||0);
+      player.timber=_n(player.timber)+(quest.reward.timber||0);
       {const wallet=member||{name:String(user.name||"").slice(0,40),silver:0,shards:{},bossPoints:0};
         const _clean=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?Math.floor(n):0;};
         wallet.silver=_clean(wallet.silver)+(quest.reward.silver||0);
