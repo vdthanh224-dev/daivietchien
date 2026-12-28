@@ -372,7 +372,9 @@ export const DAILY_QUESTS = [
 export function dailyOf(player,now){
   const day=vietnamDay(now);
   if(player.daily?.day!==day)player.daily={day,progress:{},claimed:[]};
-  player.daily.progress||={};player.daily.claimed||=[];
+  if(!player.daily.progress||typeof player.daily.progress!=="object"||Array.isArray(player.daily.progress))player.daily.progress={};
+  for(const q of DAILY_QUESTS){const v=player.daily.progress[q.id];player.daily.progress[q.id]=typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?Math.min(q.target+100,v):0;}
+  if(!Array.isArray(player.daily.claimed))player.daily.claimed=[];
   return player.daily;
 }
 export function marketPrices(now){
