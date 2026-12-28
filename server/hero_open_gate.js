@@ -20,7 +20,7 @@ export function canOpenHero(check = {}, heroId = check.heroId) {
 export function openHero(hero, check = {}) {
   const _hid=hero?.heroId ?? hero?.id; if(typeof _hid!=='number'||!Number.isInteger(_hid)||_hid<1) throw new Error('Chưa mở được tướng: thiếu heroId'); if(check.heroId!==undefined&&check.heroId!==_hid) throw new Error('Chưa mở được tướng: heroId lệch'); const _real=HEROES[`HERO_${_hid}`]; if(!_real||hero.name!==_real.name) throw new Error('Chưa mở được tướng: tên không khớp'); const gate = canOpenHero(check, _hid);
   if (!gate.ok) throw new Error(`Chưa mở được ${hero?.name || "tướng"}: thiếu ${gate.missing.join(", ")}`);
-  return { ...hero, opened: true, openedAt: Date.now() };
+  HERO_OPEN_REGISTRY[_hid]={skill:true,ai:true,asset:true,winRate:Number(check.winRate),evidence:check.evidence}; return { ...hero, opened: true, openedAt: Date.now() };
 }
 
 // Sổ đạt thật phía server, client tự khai không mở được.
