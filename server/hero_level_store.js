@@ -39,6 +39,7 @@ export function normalizeEquippedSkins(raw, ownedSkins, ownedHeroes) {
     if (heroes && !heroes.has(heroId)) continue;
     if (skinId.endsWith("_dac_biet") && SPECIAL_SKIN_HERO[skinId] !== heroId) continue;
     const _m=/^skin_hero_(\d+)$/.exec(skinId); if(_m && Number(_m[1])!==heroId) continue;
+    const NAMED={skin_cao_lo:1,skin_dao_han:2,skin_ly_thuong_kiet:47,skin_ltk_nhu_nguyet:47}; if(NAMED[skinId]&&NAMED[skinId]!==heroId) continue;
     out[heroId] = skinId;
   }
   return out;
