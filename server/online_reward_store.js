@@ -212,7 +212,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     let success = true;
     let message = "";
     if (input.action === "online_claim") {
-      const minutes = Number(input.minutes);
+      const minutes = typeof input.minutes==="number"?input.minutes:NaN;
       const entry = onlineRewardsForDay(today).find((reward) => reward.minutes === minutes);
       if (!entry) fail("Mốc thưởng online không hợp lệ.");
       if (state.claimed.includes(minutes)) {
