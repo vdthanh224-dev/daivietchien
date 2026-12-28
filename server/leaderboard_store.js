@@ -7,7 +7,7 @@ import { levelForExp } from "./account_level_store.js";
 import { matchHistoryOf } from "./match_history_store.js";
 import { displayNameCode } from "./profile_name_store.js";
 
-export const RANK_TIER_THRESHOLDS = [0, 100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5200, 6600, 8200];
+export const RANK_TIER_THRESHOLDS = [0, 50, 120, 220, 350, 520, 750, 1050, 1400, 1800, 2300, 2750];
 export const RANK_TIER_NAMES = [
   "Tân Binh", "Binh Nhì", "Binh Nhất", "Thập Trưởng", "Bách Trưởng", "Thiên Trưởng",
   "Phó Tướng", "Chánh Tướng", "Thiếu Tướng", "Trung Tướng", "Đại Tướng Quân", "Đại Nguyên Soái",
@@ -29,8 +29,8 @@ export function collectionPoints(member) {
     (Array.isArray(member?.skins) ? member.skins : [])
       .filter((s) => typeof s === "string" && s && s !== "default" && s.length <= 64),
   );
-  let points = heroes.size * 5;
-  for (const skin of [...skins].slice(0, 200)) points += skin.endsWith("_dac_biet") ? 15 : 5;
+  let points = heroes.size * 4;
+  for (const skin of [...skins].slice(0, 200)) points += skin.endsWith("_dac_biet") ? 25 : 3;
   return points;
 }
 
@@ -100,7 +100,7 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
     const cosmetic = (member?.cosmetic && typeof member.cosmetic === "object" ? member.cosmetic : null)
       || (cosmeticIndex?.[userId] && typeof cosmeticIndex[userId] === "object" ? cosmeticIndex[userId] : {});
     const points = safeCount(member?.pvpRank);
-    const collPoints = collectionPoints(member);
+    const collPoints = collectionPoints(member) + Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5 + Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)) + Math.min(200,Math.floor(safeCount(member?.pvpRank)/10));
     const record = pvpRecord(member);
     const previousUntil = Number(member?.previousDisplayNameUntil) || 0;
     return {
