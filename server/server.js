@@ -362,7 +362,17 @@ async function settleGuildMatch(room,seat) {
       const _used=Math.min(68,cleanCount(m.expDay[_d]));
       const _add=Math.max(0,Math.min(_farm,68-_used)); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, Lv50 5385/90~59,8 ngày, Lv80 13485/90~149,8 ngày
       actualExpGain = _add;
-      m.expDay[_d]=_used+_add; m.accountExp+=_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)) m.silver+=(result.isWinner?300:150);}
+      m.expDay[_d]=_used+_add; m.accountExp+=_add;
+      const _silverBase=["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?(result.isWinner?300:150):0;
+      const _farmSilver=_n<=20?_silverBase:_n<=40?Math.floor(_silverBase/2):Math.floor(_silverBase/4);
+      m.silver+=_farmSilver;
+      // Mật Lệnh ghi sổ thật kèm biên lai, hệ số Quốc Chiến đã trong rewardSilver/item.
+      if(!m.bountyReceipts||typeof m.bountyReceipts!=="object"||Array.isArray(m.bountyReceipts))m.bountyReceipts={};
+      if(result.bountyResult?.rewardSilver>0&&!m.bountyReceipts[_ek]){m.bountyReceipts[_ek]=Date.now();
+        m.silver+=Math.min(1000,Math.floor(result.bountyResult.rewardSilver));
+        const _bi=result.bountyResult.rewardItem;
+        if(_bi&&["tram_huong","go_lim"].includes(_bi.itemId)){if(!m.materials||typeof m.materials!=="object")m.materials={};
+          m.materials[_bi.itemId]=(Number.isSafeInteger(m.materials[_bi.itemId])&&m.materials[_bi.itemId]>0?m.materials[_bi.itemId]:0)+Math.min(4,Math.max(0,Math.floor(_bi.count)||0));}}}
     if(player.abandoned||slot.abandoned) applyAbandonPenalty(m,{receiptKey:slot.abandonPenaltyKey||player.abandonPenaltyKey||((room.state?.matchId||room.roomId)+":"+seat),modeId:room.draft.modeId});
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -375,7 +385,7 @@ async function settleGuildMatch(room,seat) {
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:actualExpGain}; return {...(settled||{}),...slot._settleDelta};
+  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,bountySilver:result.bountyResult?.rewardSilver||0}; return {...(settled||{}),...slot._settleDelta};
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;

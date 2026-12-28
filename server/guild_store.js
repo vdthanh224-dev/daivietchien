@@ -429,8 +429,11 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
             bp = Math.min(bp, Math.max(0, 220 - m.bossDay.points));
             m.bossDay.count++; m.bossDay.points += bp; }
           m.bossPoints = nonNeg(m.bossPoints) + bp; }
-        const pvpRankDelta = match.pvpRankEligible === true ? (match.won ? 25 : -10) : 0;
-        m.pvpRank = Math.max(0, nonNeg(m.pvpRank) + pvpRankDelta); // rank PvP server, chỉ trận PvP thật
+        const nominalDelta = match.pvpRankEligible === true ? (match.won ? 25 : -10) : 0;
+        const rankBefore = nonNeg(m.pvpRank);
+        m.pvpRank = Math.max(0, rankBefore + nominalDelta); // rank PvP server, chỉ trận PvP thật
+        const pvpRankDelta = m.pvpRank - rankBefore; // delta thật khớp sổ (sàn 0)
+        extra = { pvpRankDelta };
         if (match.pvpRankEligible === true) {
           // Bộ đếm thắng/thua PvP trọn đời cho Bảng Vàng; sổ cũ seed một lần
           // từ lịch sử trận đã ghi, biên lai trận chặn cộng đôi.
@@ -445,7 +448,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         await tx.put("guilds", id, { receipt: true, modeId: String(match.modeId || ""),
           seat: Number(match.seat) || 0, opponentSeats: Array.isArray(match.opponentSeats) ? match.opponentSeats : [],
           won: !!match.won, pvpRankDelta, at: now });
-      }
+      } else extra = { pvpRankDelta: 0, duplicate: true };
       await tx.put("guild_members", uid, m);
       return true;
     } else if (action === "guild_donate_silver") {

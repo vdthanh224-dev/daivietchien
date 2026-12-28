@@ -55,8 +55,8 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
   }
   const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp });
   const rewarded = eligible && evaluated?.completed;
-  const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? ({BOUNTY_DMG_4:120,BOUNTY_CARDS_8:80,BOUNTY_KILL_1:150,BOUNTY_HEAL_2:100,BOUNTY_DODGE_2:80,BOUNTY_SCROLL_2:80,BOUNTY_SURVIVE_WIN:150,BOUNTY_EQUIP_2:60,BOUNTY_MVP:200,BOUNTY_REBEL_KING:150}[evaluated.id]||100) : 0,
-    rewardItem: rewarded ? { itemId: random() < 0.5 ? "tram_huong" : "go_lim", count: 1 } : null } : null;
+  const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? Math.ceil(({BOUNTY_DMG_4:120,BOUNTY_CARDS_8:80,BOUNTY_KILL_1:150,BOUNTY_HEAL_2:100,BOUNTY_DODGE_2:80,BOUNTY_SCROLL_2:80,BOUNTY_SURVIVE_WIN:150,BOUNTY_EQUIP_2:60,BOUNTY_MVP:200,BOUNTY_REBEL_KING:150}[evaluated.id]||100) * rewardFactor) : 0,
+    rewardItem: rewarded ? { itemId: random() < 0.5 ? "tram_huong" : "go_lim", count: Math.max(1, Math.ceil(rewardFactor)) } : null } : null;
   const masteryXP = eligible ? Math.ceil((15 + (isWinner ? 20 : 0)
     + (stats.damageDealt >= 4 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0)) * rewardFactor) : 0;
   const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";
