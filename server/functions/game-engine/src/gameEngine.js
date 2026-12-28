@@ -5527,7 +5527,7 @@ function healPlayerHp(state, player, amount = 1, healerSeat = player?.seat) {
   const delta = Math.min(healCapRemaining(state, player), Math.max(0, Math.floor(Number(amount) || 0)) * (state?.bigStats && maxHp > 50 ? BIG_HP_UNIT : 1));
   const nextHp = Math.min(maxHp, beforeHp + delta);
   const healedAmount = Math.max(0, nextHp - beforeHp);
-  player.hp = nextHp;
+  player.hp = nextHp; if(player.hp>0) player.isAlive=true;
   if (healedAmount > 0) {
     recordSeatMatchStat(state, healerSeat, "healingDone", healedAmount);
     triggerBaoLam(state, player.seat, healedAmount);
