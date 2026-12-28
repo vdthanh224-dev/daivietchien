@@ -69,7 +69,7 @@ export function heroAvailabilityView() {
       ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
     const pool = poolEntryForHero(heroId);
     const stats = heroStatsById(heroId);
-    return { heroId, maxHp: stats?.hp || 0,
+    return { heroId, maxHp: stats?.hp || 0, voLuc: stats?.vo||0, triLuc: stats?.tri||0, chinhTri: stats?.chinh||0, thongSoai: stats?.thong||0,
       stats: stats ? { hp: stats.hp, vo: stats.vo, tri: stats.tri, chinh: stats.chinh, thong: stats.thong } : null,
       faction: pool?.faction || null, factionName: pool?.factionName || null,
       inPool: !!pool, poolIndex: pool?.poolIndex || 0, unfinishedModes, statusSubText,
@@ -391,7 +391,7 @@ export function heroSkillTabsView() {
       changed:text !== "Không đổi", tone:text === "Không đổi" ? "cold" : "hot",
       color:text === "Không đổi" ? "#1F6984" : "#BE3720"});
     const pool = poolEntryForHero(heroId);
-    const _st=heroStatsById(heroId); return { heroId, heroName:hero.name || `HERO_${heroId}`, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
+    const _st=heroStatsById(heroId); return { heroId, heroName:hero.name || `HERO_${heroId}`, voLuc:_st?.vo||0, triLuc:_st?.tri||0, chinhTri:_st?.chinh||0, thongSoai:_st?.thong||0, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
       faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
       unfinishedModes:unfinishedModesForHero(heroId),
       statusText:heroAvailabilityView().find(v=>v.heroId===heroId)?.statusText || "",
