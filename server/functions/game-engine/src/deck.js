@@ -173,7 +173,7 @@ export function createDeck80() {
   list.push(createCard("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
   list.push(createCard("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
   list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 máu sát thương (140 ở hệ máu lớn), rồi bị hủy"));
-  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Cam"));
+  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Xanh Dương"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 4 LÁ
@@ -221,7 +221,9 @@ export function createDeck80() {
   return list;
 }
 
-export function createDeck150() {
+// Bộ catalog mở rộng 168 lá (tên cũ createDeck150 giữ tương thích test/client cũ;
+// bộ theo chế độ thật là createDeck(104/130/208)).
+export function createDeck168() {
   const list = [];
 
   // ==========================================
@@ -397,6 +399,7 @@ export function createDeck(mode = 104) {
   return base;
 }
 
+export function createDeck150() { return createDeck168(); }
 export function createFullDeck104() { return createDeck80(); }
 export function createDeck52() { return createDeck80(); }
 

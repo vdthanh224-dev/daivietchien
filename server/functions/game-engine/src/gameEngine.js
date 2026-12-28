@@ -1,4 +1,4 @@
-import { createDeck, createDeck150, createFullDeck104, isSlash, isDodge, isPeach, isWine, CARD_CATEGORIES, CARD_SUBTYPES } from './deck.js';
+import { createDeck, createDeck168, createFullDeck104, isSlash, isDodge, isPeach, isWine, CARD_CATEGORIES, CARD_SUBTYPES } from './deck.js';
 import { getHeroById, heroHasSkill, normalizeHeroId, isTwelveWarlords } from './heroes.js';
 import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
@@ -31,7 +31,7 @@ function getDeckCache() {
   if (!_deckCache) {
     _deckCache = {};
     // Include the 150-card catalog so persisted 8-player snapshots hydrate fully.
-    for (const c of [...createFullDeck104(), ...createDeck150()]) {
+    for (const c of [...createFullDeck104(), ...createDeck168()]) {
       _deckCache[c.id] = c;
     }
   }
@@ -3402,7 +3402,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
       cardId: slashCard.id,
       cardName: slashCard.name,
       skillActivations: [{ name: "Giáp Tây Sơn", seat: targetSeat }],
-      description: `🛡️ [Giáp Tây Sơn] vô hiệu hóa Trảm bài Đen/Cam của ${caster.generalName}!`
+      description: `🛡️ [Giáp Tây Sơn] vô hiệu hóa Trảm bài Đen/Xanh Dương của ${caster.generalName}!`
     });
     return { success: true, state };
   }
@@ -3579,7 +3579,7 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     const skillName = isPhaTong ? "Phá Tống" : (isThuongTuong ? "Thượng Tướng" : "Trấn Nam");
     const desc = isPhaTong
       ? `⚔️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)} không thể Đỡ nhờ [Phá Tống] nhắm vào <b>${target.generalName}</b>!`
-      : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Cam kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`;
+      : `⚔️ <b>${caster.generalName}</b> dùng Trảm thường Đen/Xanh Dương kích hoạt [Trấn Nam], đòn ${formatCardText(slashCard)} không thể Đỡ nhắm vào <b>${target.generalName}</b>!`;
     recordAction(state, {
       type: "SLASH_ATTACK_UNAVOIDABLE",
       casterSeat,
