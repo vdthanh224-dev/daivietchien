@@ -113,6 +113,8 @@ async function purgeExpired(tx, uid, now) {
 }
 export async function accountDeletionAction(db, account, input, now = Date.now()) {
   const action = String(input.action || "");
+  if (!["account_delete_view","account_delete_cancel","account_delete_request","logout_all"].includes(action))
+    return { blocked:true, error: "Thao tác xóa tài khoản không hợp lệ.", code: "invalid_action" };
   return db.transaction(async tx => {
     const index = await tx.get("guilds", INDEX_ID).catch(() => null) || {};
     // Job quét hết hạn mỗi lần chạm đường xóa
@@ -124,6 +126,10 @@ export async function accountDeletionAction(db, account, input, now = Date.now()
     if (retention?.[account.$id]?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
     const m = await tx.get("guild_members", account.$id) || {};
     if (m.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
+    const iatMs = account.authIssuedAt ? (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) : 0;
+    const revoked = m.sessionEpochAt && (!iatMs || (iatMs < Math.floor(m.sessionEpochAt/1000)*1000 && iatMs !== m.sessionAllowedIat));
+    if (revoked && action !== "account_delete_cancel" && !(action === "account_delete_request" && m.deletion?.locked))
+      return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked" };
     if (action === "logout_all") {
       if (!freshAuth(account, now)) return { blocked:true, error: "Cần xác thực lại (đăng nhập mới) để đăng xuất mọi thiết bị.", code: "reauth_required" };
       m.sessionEpoch = (Number(m.sessionEpoch) || 0) + 1; m.sessionEpochAt = now; delete m.sessionAllowedIat;
