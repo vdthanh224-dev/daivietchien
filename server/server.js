@@ -280,7 +280,7 @@ const jwtCache = new Map(); // hash -> {account, until} cache verify 60s, fail-c
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
   const _parts=jwt.split("."); if(_parts.length!==3||_parts.some(x=>!/^[A-Za-z0-9_-]+$/.test(x))) return null;
-  try{const _p=JSON.parse(Buffer.from(_parts[1],"base64url").toString()); if(typeof _p.exp!=="number"||_p.exp*1000<Date.now()) return null;}catch{return null;}
+  try{const _h=JSON.parse(Buffer.from(_parts[0],"base64url").toString()); const _p=JSON.parse(Buffer.from(_parts[1],"base64url").toString()); if(!_h||typeof _h!=="object"||Array.isArray(_h)||!_p||typeof _p!=="object"||Array.isArray(_p)||typeof _h.alg!=="string"||!_h.alg||_h.alg==="none"||typeof _p.exp!=="number"||!Number.isFinite(_p.exp)||_p.exp*1000<Date.now()||_p.exp*1000>Date.now()+7*86400000) return null;}catch{return null;}
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jwt));
   const key = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   const hit = jwtCache.get(key);
