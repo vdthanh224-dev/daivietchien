@@ -188,8 +188,8 @@ async function accountGate(account, action = "ws", modeId = "") {
   if (!account?.$id) return null;
   const pvpGate = (action === "matchmaking" || action === "join_draft")
     && (!modeId || PVP_MODES.has(String(modeId)));
-  if (!guildDb) return pvpGate && !lockExemptAdmin(account)
-    ? {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"} : null;
+  if (!guildDb) return lockExemptAdmin(account) ? null
+    : {blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}; // fail-closed
   const del = await deletionGate(guildDb, account, action).catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}));
   if (del) return del;
   if (pvpGate && !lockExemptAdmin(account)) {
