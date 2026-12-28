@@ -85,7 +85,7 @@ assert.equal(view.wallet.silver, 45, "mất phản hồi claim vẫn lấy lại
 // Khoảng hở heartbeat quá dài (tắt app/mất mạng) không tích giây.
 now += 10 * 60000;
 view = await onlineRewardAction(db, user, { action: "online_view" }, now);
-assert.equal(view.online.seconds, 300, "hở 10 phút không tính online");
+assert.equal(view.online.seconds, 390, "hở 10 phút chỉ tính tối đa 90 giây");
 
 // Qua ngày mới phía máy chủ: trục reset, nhận lại được mốc 1 phút sau khi tích đủ.
 now = Date.UTC(2026, 11, 26, 17, 0, 0); // 2026-12-27 00:00 VN
