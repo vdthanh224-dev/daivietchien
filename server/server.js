@@ -2241,7 +2241,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
     if(req.method!=="POST") return reply({error:"Dùng POST."},405);
     if(!guildDb) return reply({error:"Máy chủ chưa cấu hình kho Quân Đoàn."},503);
-    const ipKey=(req.headers.get("x-forwarded-for")||"").split(",")[0].trim()||"unknown";
+    const _xff=(req.headers.get("x-forwarded-for")||"").split(",").map(x=>x.trim()).filter(Boolean); const ipKey=_xff[_xff.length-1]||"unknown"; // Render appends real IP last; client-spoofed entries come first
     const ipRate=expeditionIpLimiter.hit(ipKey);
     if(!ipRate.ok) return new Response(JSON.stringify({error:"Thao tác quá nhanh, thử lại sau.",code:"rate_limited",retryAfterMs:ipRate.retryAfterMs}),
       {status:429,headers:{...headers,"Retry-After":String(Math.ceil(ipRate.retryAfterMs/1000))}});
