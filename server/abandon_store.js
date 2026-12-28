@@ -46,9 +46,10 @@ export function reduceAbandonWarning(member, { receiptKey, now = Date.now() } = 
   if (keys.length > 500) for (const key of keys.slice(0, keys.length - 500)) delete member.warningReliefReceipts[key];
   if (member.warningReliefReceipts[receiptKey]) return { applied: false, ...penaltyView(member, now) };
   member.warningReliefReceipts[receiptKey] = now;
+  if(member.warningReliefDay?.day===vietnamDay(now)) return { applied: false, ...penaltyView(member, now) };
   const count = abandonCountToday(member, now);
   if (count <= 0) return { applied: false, ...penaltyView(member, now) };
-  member.abandonDay = { day: vietnamDay(now), count: count - 1 };
+  member.warningReliefDay={day:vietnamDay(now)}; member.abandonDay = { day: vietnamDay(now), count: count - 1 };
   return { applied: true, ...penaltyView(member, now) };
 }
 
