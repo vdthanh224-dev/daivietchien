@@ -23,7 +23,7 @@ export function sanitizeCosmetic(input={},member={}){
 }
 
 export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,activePlayers7d=()=>0,skillBand=()=>Infinity,roomsCompatible=()=>true,requiredHumans=()=>4}={}){
-  const rooms=new Map(),aliases=new Map(),rosters=new Map();
+  const rooms=new Map(),aliases=new Map(),rosters=new Map(),ghosts=new Map();
   const dragonFor=(modeId,i,old)=>modeId==="boss_coop"?i!==3:(["2v2","brawl_weekly"].includes(modeId)?(i===0||i===2):false);
   const setAlias=(from,to,owner)=>{if(from&&to&&from!==to&&resolveAliasId(to)!==from)aliases.set(from,{to,at:nowFn(),owner});};
   const resolveAliasId=id=>{let cur=String(id||""),seen=new Set();
@@ -36,6 +36,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     // Ghế party chưa xác thực quá 15 giây tự trống, không khóa phòng vô hạn.
     for(const r of rooms.values())if(r.status==="WAITING"){let changed=false;
       for(const s of r.slots)if(!s.isEmpty&&!s.isAI&&!s.verified&&s.lastSeen&&now-s.lastSeen>15000){
+        ghosts.set(r.roomId+"|"+s.userId,now);
         Object.assign(s,{userId:"empty",userName:"",rankPoints:0,isAI:false,isEmpty:true,verified:false,accountId:"",lastSeen:0});changed=true;}
       if(changed){r.version++;r.updatedAt=now;}}
     // Alias hết hạn theo phòng đích/roster, không sống dai qua roomId tái dùng.
@@ -67,7 +68,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     if(existing&&existing.status!=="WAITING")return{error:"Phòng đã bắt đầu, không ghi đè",code:"room_started"};
     if(existing&&existing.status==="WAITING"&&realSlots(existing).some(x=>!mmMatchesAccount(account,x.userId))){
       if(existing.modeId!==modeId)return{error:"Phòng đang có thành viên, không đổi chế độ",code:"room_busy"};}
-    const slots=sanitizeSlots(raw.slots,modeId,account,ctx,input.party===true);
+    let slots=sanitizeSlots(raw.slots,modeId,account,ctx,input.party===true); if(slots)for(const slot of slots)if(!slot.isEmpty&&!slot.verified&&ghosts.has(roomId+'|'+slot.userId)&&nowFn()-ghosts.get(roomId+'|'+slot.userId)<60000){slot.userId='empty';slot.userName='';slot.isEmpty=true;slot.verified=false;slot.accountId='';slot.lastSeen=0;}
     if(existing&&slots){for(const old of realSlots(existing))if(old.verified&&!slots.some(x=>x.userId===old.userId))
       return{error:"Không đá thành viên đã xác thực khi enqueue lại",code:"room_busy"};
       for(const slot of slots){const old=existing.slots.find(x=>x.userId===slot.userId);
