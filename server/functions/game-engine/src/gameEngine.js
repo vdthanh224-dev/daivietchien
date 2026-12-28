@@ -9194,6 +9194,25 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     return continueTurnStart(state);
   }
 
+  if (state.phase === "AWAIT_LEO_THANH_CHOICE") {
+    const pending = state.pendingLeoThanhChoice;
+    if (!pending || pending.targetSeat !== respondentSeat) return { error: "Leo Thành không còn hiệu lực" };
+    const choice = String(payload?.choice || "").toUpperCase();
+    const loseChoice = choice === "EQUIP" || choice === "HAND" ? choice : (accepted ? "EQUIP" : "HAND");
+    state.pendingLeoThanhChoice = null;
+    state.phase = "PLAY"; state.waitingTargetSeat = 0; state.waitingReactionType = "NONE";
+    for (let i = 0; i < pending.others; i++) c2LoseEquipOrHand(state, respondent, 1, loseChoice);
+    const caster = state.players.find((x) => x.seat === pending.casterSeat);
+    if (caster && isLivingPlayer(respondent) && respondent.hp > 0) {
+      caster.hp -= state.bigStats ? 70 : 1;
+      c2(caster).noDapUntilSeq = pending.seq + state.players.length;
+      c1Log(state, "LEO_THANH_COST", caster.seat, caster.seat, "Leo Thành",
+        `🧱 Thành còn sống, <b>${caster.generalName}</b> mất ${state.bigStats ? 70 : 1} máu, lượt kế không Đắp Đất.`);
+      if (caster.hp <= 0) startNearDeathRescue(state, caster, caster.seat, 1);
+    }
+    return { success: true, state };
+  }
+
   if (state.phase === "AWAIT_THAN_CHINH_LE_HOAN") {
     const pending = state.pendingThanChinhLeHoan;
     if (!pending || pending.targetSeat !== respondentSeat) {
@@ -17374,7 +17393,18 @@ function c2LeoThanhNext(state) {
     return true;
   }
   state.c2LeoThanhQueue = null;
-  for (let i = 0; i < q.others; i++) c2LoseEquipOrHand(state, target, 1, q.choice);
+  if (q.others > 0 && !target.isAI && target.hand.length && (target.equipments || []).length) {
+    // Thành tự chọn bỏ bài tay hay trang bị, người Leo không chọn thay.
+    state.pendingLeoThanhChoice = { casterSeat: q.casterSeat, targetSeat: q.targetSeat, others: q.others, seq: q.seq };
+    state.phase = "AWAIT_LEO_THANH_CHOICE";
+    state.waitingTargetSeat = target.seat;
+    state.waitingReactionType = "LEO_THANH_CHOICE";
+    state.waitingTimer = 40; state.timerStartAt = Date.now();
+    c1Log(state, "LEO_THANH_CHOICE_PROMPT", q.casterSeat, target.seat, "Leo Thành",
+      `🧱 <b>${target.generalName}</b> chọn bỏ ${q.others} lá tay (accepted=false) hay ${q.others} trang bị (accepted=true) vì [Leo Thành].`);
+    return true;
+  }
+  for (let i = 0; i < q.others; i++) c2LoseEquipOrHand(state, target, 1, "HAND");
   if (isLivingPlayer(target) && target.hp > 0) {
     const s = c2(caster);
     caster.hp -= state.bigStats ? 70 : 1;
@@ -18280,7 +18310,7 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     c1Log(state, "LEO_THANH_ATTACK", player.seat, t.seat, "Leo Thành",
       `🧱 <b>${player.generalName}</b> [Leo Thành] lật toàn bộ Bao Đất: ${slashCards.length} Trảm riêng vào <b>${t.generalName}</b>, lá khác ép bỏ bài/trang bị.`);
     state.c2LeoThanhQueue = { casterSeat: player.seat, targetSeat: t.seat,
-      cards: slashCards, others: others.length, choice: extraData?.choice || "", seq };
+      cards: slashCards, others: others.length, seq };
     c2LeoThanhNext(state);
   } else if (skill === "AO_CHAM") {
     if (s.aoChamLost) return { error: "Đã mất Áo Chàm cả trận" };

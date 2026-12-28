@@ -40,6 +40,8 @@ const P = (s, seat) => s.players.find((p) => p.seat === seat);
   P(s, 2).hand = [slash("h1"), slash("h2"), slash("h3")];
   P(s, 2).equipments = [weapon("w1")];
   assert.equal(handleUseSkill(s, 1, "Leo Thành", 0).success, true);
+  assert.equal(s.phase, "AWAIT_LEO_THANH_CHOICE", "Thành tự chọn, người Leo không chọn thay");
+  assert.equal(handleRespondAction(s, 2, false, null, null, null, null, { choice: "HAND" }).success, true);
   assert.equal(P(s, 2).hand.length, 0);
   assert.equal(P(s, 2).equipments.length, 1, "không tự ép bỏ trang bị đầu tiên");
 }
