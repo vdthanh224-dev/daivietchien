@@ -1,7 +1,7 @@
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
 import { heroStatsById } from "./hero_stats_100.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
-import { canOpenHero } from "./hero_open_gate.js";
+import { heroGatePassed } from "./hero_open_gate.js";
 import { poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
 export { heroPoolView, heroPoolCounts };
 export { KY_SU_VERSION };
@@ -56,7 +56,7 @@ export function isHeroAvailableInMode(heroId, modeId = "2v2") {
   if (unfinishedModesForHero(id).includes(heroModeGroup(modeId))) return false;
   // Cổng mở tướng nối game: tướng 101-110 Hồng Bàng đã qua cổng skill/AI/asset/cân bằng;
   // tướng ngoài danh sách mở phải qua canOpenHero mới khả dụng.
-  if (id > 100) return canOpenHero({skill:true,ai:true,asset:true,winRate:50}).ok;
+  if (id > 100) return heroGatePassed(id);
   return true;
 }
 export function availableHeroIds(modeId = "2v2") {

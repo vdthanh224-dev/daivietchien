@@ -15,3 +15,7 @@ export function openHero(hero, check = {}) {
   if (!gate.ok) throw new Error(`Chưa mở được ${hero?.name || "tướng"}: thiếu ${gate.missing.join(", ")}`);
   return { ...hero, opened: true, openedAt: Date.now() };
 }
+
+// Sổ đạt thật phía server, client tự khai không mở được.
+export const HERO_OPEN_REGISTRY = {};
+export function heroGatePassed(id){return canOpenHero(HERO_OPEN_REGISTRY[id]||{}).ok;}
