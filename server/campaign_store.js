@@ -823,7 +823,11 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       {const d=dailyOf(player,now);d.progress.move=(d.progress.move||0)+1;}guildWorkDone=true;world.players[player.province]=Math.max(0,(world.players[player.province]||0)-1);world.moves[uid]=trip;player.travel=trip;changed=playerChanged=true;
     } else if(input.action==="campaign_heal") {
       if(player.queueProvince)fail("Không thể mua hồi máu khi đang giao chiến hoặc xếp hàng.");
-      const heroId=input.heroId,amount=input.amount; if(!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng này chưa có trong Chiến Dịch."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
+      const heroId=Number(input.heroId),amount=input.amount; if(!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng này chưa có trong Chiến Dịch.");
+      const _ownedHeal=new Set([...(Array.isArray(member?.ownedHeroes)?member.ownedHeroes.map(Number):[]),...freeWeeklyHeroIds()]);
+      const _adminHeal=(user?.labels||[]).some(l=>String(l).toLowerCase()==="admin")||(["vdthanh221@gmail.com","vdthanh222@gmail.com","vdthanh223@gmail.com","vdthanh224@gmail.com"].includes(String(user?.email||"").toLowerCase())&&user?.emailVerification===true);
+      if(!_adminHeal&&!_ownedHeal.has(heroId))fail("Chưa sở hữu tướng này và không thuộc tướng free tuần."); // heal kiểm owned+free
+      const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
       if(!Number.isSafeInteger(amount)||amount<1||amount>health.healthyHp-health.hp)fail("Số máu hồi không hợp lệ.");
       if(!Number.isSafeInteger(player.foodKg)||player.foodKg<amount*100)fail("Không đủ lương thảo: cần 100 kg cho mỗi máu.");
       if(typeof input.requestId!=="string"||!/^[a-zA-Z0-9_-]{8,64}$/.test(input.requestId))fail("Thiếu mã giao dịch hồi phục.");
