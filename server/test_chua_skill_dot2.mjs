@@ -1,7 +1,7 @@
 // Test chữa skill đợt 2 (10 tướng) — phủ từng skill + bảo toàn bài + sanitize.
 // Chạy: node test_chua_skill_dot2.mjs
 import assert from "node:assert/strict";
-import { initGame, handlePlayCard, handleUseSkill, handleDiscardCards,
+import { initGame, handlePlayCard, handleUseSkill, handleDiscardCards, handleRespondAction,
   applyDamageToPlayer, sanitizeGameStateForClient, hydrateGameState, handleAIStep,
   getDistance, getHandLimit } from "./functions/game-engine/src/gameEngine.js";
 import { getHeroById, SKILLS } from "./functions/game-engine/src/heroes.js";
@@ -157,6 +157,10 @@ const totalCards = (s) => s._deck.length + s._discard.length + s.players.reduce(
   const hp2 = P(s, 2).hp;
   const r = handleUseSkill(s, 1, "Leo Thành", 0);
   assert.equal(r.success, true, r.error);
+  // Mỗi Trảm là đòn riêng: Thành Đỡ lá đầu, hai đòn sau không Đỡ thì trúng.
+  assert.equal(handleRespondAction(s, 2, true, "e1").success, true);
+  assert.equal(handleRespondAction(s, 2, false, null).success, true);
+  assert.equal(handleRespondAction(s, 2, false, null).success, true);
   assert.ok(P(s, 2).hp < hp2, "Leo Thành gây sát thương");
   assert.equal(P(s, 1).chua2.bao.length, 0);
   assert.equal(totalCards(s), before);
@@ -233,10 +237,11 @@ const totalCards = (s) => s._deck.length + s._discard.length + s.players.reduce(
 {
   const s = game(["HERO_58", "HERO_11", "HERO_12", "HERO_15"]);
   P(s, 1).hand = [slash("x1"), dodge("d1"), peach("p1"), slash("x2")];
+  P(s, 1).chua2.than = [s._deck.pop()];
   const before = totalCards(s);
   const r = handleUseSkill(s, 1, "Bán Than", 0);
-  assert.equal(r.success, true, r.error);
-  assert.equal(P(s, 1).chua2.than.length, 1, "đặt thêm 1 Than");
+  assert.ok(r.error, "chủ không bấm tay đặt thêm Than");
+  assert.equal(P(s, 1).chua2.than.length, 1, "Than giữ nguyên");
   const pub = sanitizeGameStateForClient(s, 2).players.find((p) => p.seat === 1).chua2Public;
   assert.equal(pub.than, undefined, "địch không thấy Than");
   assert.equal(pub.thanCount, 1);

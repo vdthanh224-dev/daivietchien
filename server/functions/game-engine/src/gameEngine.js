@@ -2124,6 +2124,12 @@ function resetWaitingState(state, clearActiveCard = true) {
       if (res && !res.error) return;
     }
   }
+  if (state.c2LeoThanhQueue) {
+    state.phase = "PLAY";
+    state.waitingTargetSeat = 0;
+    state.waitingReactionType = "NONE";
+    if (c2LeoThanhNext(state)) return;
+  }
   state.phase = "PLAY";
   state.waitingTargetSeat = 0;
   state.waitingReactionType = "NONE";
@@ -13619,8 +13625,6 @@ export function handleAIStep(state, aiSeat) {
     if (!aiRes && heroHasSkill(ai, "NAT_CAM") && (ai.chua2?.chi||0) >= 2
         && state.slashesUsedThisTurn >= 1 && ai.hand.some((c) => isSlash(c)))
       aiRes = trySkill("Nát Cam", 0, null, { mode: "EXTRA" });
-    if (!aiRes && heroHasSkill(ai, "BAN_THAN") && !(ai.chua2?.than||[]).length && ai.hand.length >= 4)
-      aiRes = trySkill("Bán Than", 0);
     if (!aiRes && heroHasSkill(ai, "MO_DAT") && (ai.chua1?.bai?.length || 0) < 3 && ai.hand.length >= 4) aiRes = trySkill("Mở Đất", 0);
     // Chữa skill 35: AI dùng đúng lúc, mục tiêu theo aiKnownTeammates+suy nghi ngờ
     const foe35 = c35PickEnemy(state, ai);
@@ -17333,13 +17337,46 @@ function c2IsSingleScroll(card, targetSeat) {
   return ![CARD_SUBTYPES.ARROW_RAIN, CARD_SUBTYPES.BARBARIAN_INVASION, CARD_SUBTYPES.HARVEST,
     CARD_SUBTYPES.MO_YEN_TIEC, CARD_SUBTYPES.GIAC_TOI, CARD_SUBTYPES.FLAWLESS_DEFENSE].includes(card.subType);
 }
-function c2LoseEquipOrHand(state, target, handCount = 2) {
-  if ((target.equipments || []).length) {
+function c2LoseEquipOrHand(state, target, handCount = 2, choice = "") {
+  const wantEquip = String(choice || "").toUpperCase() === "EQUIP";
+  if ((wantEquip || !(target.hand || []).length) && (target.equipments || []).length) {
     discardCard(state, target.equipments.splice(0, 1)[0]);
     return "trang bị";
   }
-  c2DiscardSpare(state, target, handCount);
-  return "lá tay";
+  if ((target.hand || []).length) {
+    c2DiscardSpare(state, target, handCount);
+    return "lá tay";
+  }
+  return "";
+}
+// Leo Thành: mỗi Trảm trong Bao là một đòn riêng, Thành Đỡ từng lá.
+function c2LeoThanhNext(state) {
+  const q = state.c2LeoThanhQueue;
+  if (!q) return false;
+  const caster = state.players.find((x) => x.seat === q.casterSeat);
+  const target = state.players.find((x) => x.seat === q.targetSeat);
+  if (!caster || !target || !isLivingPlayer(target) || target.hp <= 0) {
+    for (const card of q.cards.splice(0)) discardCard(state, card);
+    state.c2LeoThanhQueue = null;
+    return false;
+  }
+  const card = q.cards.shift();
+  if (card) {
+    startSlashResolution(state, card, q.casterSeat, q.targetSeat,
+      { countsTowardTurnSlashLimit: false, leoThanh: true });
+    return true;
+  }
+  state.c2LeoThanhQueue = null;
+  for (let i = 0; i < q.others; i++) c2LoseEquipOrHand(state, target, 1, q.choice);
+  if (isLivingPlayer(target) && target.hp > 0) {
+    const s = c2(caster);
+    caster.hp -= state.bigStats ? 70 : 1;
+    s.noDapUntilSeq = q.seq + state.players.length;
+    c1Log(state, "LEO_THANH_COST", caster.seat, caster.seat, "Leo Thành",
+      `🧱 Thành còn sống, <b>${caster.generalName}</b> mất 1 máu, lượt kế không Đắp Đất.`);
+    if (caster.hp <= 0) startNearDeathRescue(state, caster, caster.seat, 1);
+  }
+  return false;
 }
 function c2GainChung(state, pham, why) {
   const s = c2(pham);
@@ -18223,23 +18260,14 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     if (!t || s.bao.filter((x) => x.targetSeat === t.seat).length < 3)
       return { error: "Leo Thành cần đủ 3 Bao Đất trên cùng một Thành" };
     const bao = s.bao.splice(0);
-    let dmg = 0;
-    for (const it of bao) {
-      discardCard(state, it.card);
-      if (isSlash(it.card)) dmg++;
-      else c2LoseEquipOrHand(state, t, 1);
-    }
+    const slashCards = bao.filter((it) => isSlash(it.card)).map((it) => it.card);
+    const others = bao.filter((it) => !isSlash(it.card));
+    for (const it of others) discardCard(state, it.card);
     c1Log(state, "LEO_THANH_ATTACK", player.seat, t.seat, "Leo Thành",
-      `🧱 <b>${player.generalName}</b> [Leo Thành] lật toàn bộ Bao Đất: ${dmg} Trảm riêng vào <b>${t.generalName}</b>, lá khác ép bỏ bài/trang bị.`);
-    if (dmg > 0) applyDamageToPlayer(state, t.seat, dmg, "Leo Thành", "NORMAL", true,
-      { attackerSeat: player.seat, c2NoHook: true });
-    if (isLivingPlayer(t) && t.hp > 0) {
-      player.hp -= 1;
-      s.noDapUntilSeq = seq + state.players.length;
-      c1Log(state, "LEO_THANH_COST", player.seat, player.seat, "Leo Thành",
-        `🧱 Thành còn sống, <b>${player.generalName}</b> mất 1 máu, lượt kế không Đắp Đất.`);
-      if (player.hp <= 0) startNearDeathRescue(state, player, player.seat, 1);
-    }
+      `🧱 <b>${player.generalName}</b> [Leo Thành] lật toàn bộ Bao Đất: ${slashCards.length} Trảm riêng vào <b>${t.generalName}</b>, lá khác ép bỏ bài/trang bị.`);
+    state.c2LeoThanhQueue = { casterSeat: player.seat, targetSeat: t.seat,
+      cards: slashCards, others: others.length, choice: extraData?.choice || "", seq };
+    c2LeoThanhNext(state);
   } else if (skill === "AO_CHAM") {
     if (s.aoChamLost) return { error: "Đã mất Áo Chàm cả trận" };
     if (s.aoChamSeq === c2Seq(state)) return { error: "Áo Chàm chỉ chọn thế 1 lần mỗi lượt" };
@@ -18253,6 +18281,8 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     if ((s.oan || 0) < 2) return { error: "Oán Hận cần 2 Oán" };
     const t = state.players.find((p) => p.seat === s.oanFrom && isLivingPlayer(p));
     if (!t || !player.hand.length) return { error: "Oán Hận cần kẻ gây Oán còn sống và lá tay" };
+    if (cardId && !player.hand.some((c) => c.id === cardId))
+      return { error: "Lá đã chọn không hợp lệ" };
     const card = (cardId ? player.hand.find((c) => c.id === cardId) : null)
       || player.hand.find((c) => isSlash(c)) || player.hand[c2SpareIdx(state, player)];
     if (!card) return { error: "Lá đã chọn không hợp lệ" };
@@ -18318,13 +18348,10 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
         `🍊 <b>${player.generalName}</b> bỏ 1 Chí [Nát Cam], Trảm lượt này không giới hạn khoảng cách.`);
     }
   } else if (skill === "BAN_THAN") {
-    if (s.than.length >= 3 || !player.hand.length) return { error: "Than đủ 3 hoặc không có lá" };
-    const card = c2TakeSpare(state, player, () => true, cardId);
-    if (!card) return { error: "Lá đã chọn không hợp lệ" };
-    s.than.push(card);
-    c1Log(state, "BAN_THAN_PLACE", player.seat, player.seat, "Bán Than",
-      `⚫ <b>${player.generalName}</b> đặt thêm Than (${s.than.length}/3).`);
+    return { error: "Bán Than tự đặt lại đầu lượt khi hết Than, không bấm tay đặt thêm" };
   } else if (skill === "KHAI_TRIEU") {
+    if (s.nhuong) return { error: "Đã Nhường Ngôi, không chuyển Quan nữa" };
+    if (s.khaiTrieuSeq === seq) return { error: "Khai Triều chuyển Quan 1 lần/lượt" };
     if (!target || target.seat === player.seat
         || !areTeammatesInState(state, player.seat, target.seat))
       return { error: "Khai Triều cần ban Quan cho người bạn" };
@@ -18332,6 +18359,7 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     for (const x of state.players) {
       if (which === "VAN") c2(x).quanVanHolder = false; else c2(x).quanVoHolder = false;
     }
+    s.khaiTrieuSeq = seq;
     if (which === "VAN") { s.quanVanSeat = target.seat; c2(target).quanVanHolder = true; }
     else { s.quanVoSeat = target.seat; c2(target).quanVoHolder = true; }
     c1Log(state, "KHAI_TRIEU_MOVE", player.seat, target.seat, "Khai Triều",
