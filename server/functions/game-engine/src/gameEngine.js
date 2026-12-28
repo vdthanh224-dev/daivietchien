@@ -1451,7 +1451,7 @@ export function getNextAliveSeat(state, currentSeat) {
 /**
  * Rút N lá bài từ cọc rút cho 1 người chơi
  */
-export function noteReshuffle(state){ state.reshuffleCount=(Number(state.reshuffleCount)||0)+1; if(state.reshuffleCount>=2 && !state.vanStartRound) state.vanStartRound=Math.max(1,Number(state.roundNumber)||1); }
+export function noteReshuffle(state){ state.reshuffleCount=(Number(state.reshuffleCount)||0)+1; if(state.reshuffleCount>=2 && !state.vanStartRound) state.vanStartRound=Math.max(1,(Number(state.roundNumber)||1)+1); }
 export function drawCards(state, seat, count = 2, allowDying = false) {
   const p = state.players.find(x => x.seat === seat);
   if (!p || (p.hp <= 0 && !allowDying)) return [];
@@ -13450,7 +13450,7 @@ function advanceTurn(state) {
           description: `⏳ [Van chống câu trận] cuối vòng ${completedRound}: <b>${p.generalName}</b> mất ${vanDamage} máu (không qua Trí/giáp).` });
         applyDamageToPlayer(state, p.seat, vanDamage, "Van chống câu trận", "NORMAL", false,
           { attackerSeat: 0, bigScaled: true, skipTriReduction: true, ignoreArmor: true, vanDamage: true, skipDoanMenh: true, skipNghiaTu: true, skipDamageTriggers: true, c1NoHook: true, c35NoHook: true, noDyingRescue: true });
-        if (state.status === "FINISHED") break;
+        if(p.hp<=0){p.isAlive=false;} if (state.status === "FINISHED") break;
       }
     }
   }
