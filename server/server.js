@@ -291,7 +291,7 @@ async function guildAccount(jwt) {
   if (account?.$id) {
     if (jwtCache.size > 5000) jwtCache.clear();
     jwtCache.set(key, { account, until: Date.now() + 60000 });
-  } else jwtCache.delete(key);
+  } else { if (jwtCache.size > 5000) jwtCache.clear(); jwtCache.set(key, { account: null, until: Date.now() + 30000 }); }
   return account;
 }
 // Admin một nguồn: nhãn "admin" Appwrite, hoặc email 221-224 đã xác thực
@@ -319,7 +319,7 @@ async function verifySocketAccount(socket, jwt, expectedUserId = "") {
   if (expectedUserId && !accountMatchesUserId(account, expectedUserId)) return null;
   socket.verifiedAccountId = account.$id; socket.verifiedAuthIssuedAt = account.authIssuedAt || 0;
   socket.verifiedIsAdmin = accountIsAdmin(account);
-  socket.verifiedJwt = jwt; socket.verifiedUntil = Date.now() + 60000;
+  socket.verifiedJwt = jwt; socket.verifiedUntil = Date.now() + 60000; try{const _p=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url').toString()); if(typeof _p.exp==='number') socket.verifiedUntil=Math.min(socket.verifiedUntil,_p.exp*1000);}catch{}
   return account;
 }
 function stripFakeAdminTitle(title, titles, isAdmin) {
