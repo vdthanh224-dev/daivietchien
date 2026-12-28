@@ -1451,6 +1451,7 @@ export function getNextAliveSeat(state, currentSeat) {
 /**
  * Rút N lá bài từ cọc rút cho 1 người chơi
  */
+export function noteReshuffle(state){ state.reshuffleCount=(Number(state.reshuffleCount)||0)+1; if(state.reshuffleCount>=2 && !state.vanStartRound) state.vanStartRound=Math.max(1,Number(state.roundNumber)||1); }
 export function drawCards(state, seat, count = 2, allowDying = false) {
   const p = state.players.find(x => x.seat === seat);
   if (!p || (p.hp <= 0 && !allowDying)) return [];
@@ -1460,7 +1461,7 @@ export function drawCards(state, seat, count = 2, allowDying = false) {
   for (let i = 0; i < count; i++) {
     if (state._deck.length === 0) {
       if (state._discard.length > 0) {
-        state._deck = shuffle(state._discard);
+        state._deck = shuffle(state._discard); noteReshuffle(state);
         state._discard = [];
       } else {
         break;
@@ -1553,7 +1554,7 @@ function discardCard(state, card, reveal = true) {
 
 function ensureDrawPile(state) {
   if (state._deck.length === 0 && state._discard.length > 0) {
-    state._deck = shuffle(state._discard);
+    state._deck = shuffle(state._discard); noteReshuffle(state);
     state._discard = [];
     state.discardCount = 0;
   }
@@ -4912,7 +4913,7 @@ function resolveCanceledNullifyChain(state, chain) {
 
 function drawJudgementCard(state) {
   if (state._deck.length === 0 && state._discard.length > 0) {
-    state._deck = shuffle(state._discard);
+    state._deck = shuffle(state._discard); noteReshuffle(state);
     state._discard = [];
   }
   const card = state._deck.pop() || null;
@@ -5511,13 +5512,19 @@ function triggerBaoLam(state, healedSeat, healedAmount = 1) {
 /**
  * Hồi máu an toàn không vượt quá maxHp và tự động kích hoạt Bao Lăm theo số máu thực tế được hồi.
  */
+export function healCapRemaining(state, player){
+  if(!state?.bigStats || !player || player.hp<=0) return Infinity;
+  const round=Math.max(1,Number(state.roundNumber)||1);
+  if(player._healCapRound!==round){player._healCapRound=round;player.healedThisRound=0;}
+  return Math.max(0,70-(Number(player.healedThisRound)||0));
+}
 function healPlayerHp(state, player, amount = 1, healerSeat = player?.seat) {
   if (!player) return 0;
   if (player.chua2?.thuyenLock && player.hp > 0) return 0;
   const hpBeforeC2 = Number(player.hp ?? 0);
   const maxHp = Number(player.maxHp || 4);
   const beforeHp = Number(player.hp ?? 0);
-  const delta = Math.max(0, Math.floor(Number(amount) || 0)) * (state?.bigStats && maxHp > 50 ? BIG_HP_UNIT : 1);
+  const delta = Math.min(healCapRemaining(state, player), Math.max(0, Math.floor(Number(amount) || 0)) * (state?.bigStats && maxHp > 50 ? BIG_HP_UNIT : 1));
   const nextHp = Math.min(maxHp, beforeHp + delta);
   const healedAmount = Math.max(0, nextHp - beforeHp);
   player.hp = nextHp;
@@ -5526,6 +5533,7 @@ function healPlayerHp(state, player, amount = 1, healerSeat = player?.seat) {
     triggerBaoLam(state, player.seat, healedAmount);
     if (typeof c2OnHeal === "function") c2OnHeal(state, player, healedAmount, healerSeat, hpBeforeC2);
     if (typeof c35OnHeal === "function") c35OnHeal(state, player, healedAmount, healerSeat, hpBeforeC2);
+    if(state?.bigStats && hpBeforeC2>0) player.healedThisRound=(Number(player.healedThisRound)||0)+healedAmount;
     hbOnHeal(state, player, healedAmount, healerSeat);
   }
   return healedAmount;
@@ -11776,7 +11784,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     options = { ...options, skipTriReduction: true };
   }
   if (state.bigStats && finalDamage > 0) {
-    finalDamage = hbDamageReduce(state, target, attacker, finalDamage, isDirectSlashDamage, options);
+    if (!options.vanDamage) finalDamage = hbDamageReduce(state, target, attacker, finalDamage, isDirectSlashDamage, options);
   }
   if (armorIndex >= 0 && finalDamage > 0 && !attackerHasThuanThien && !options.ignoreArmor) {
     target.aoBaoCharges = Number.isFinite(Number(target.aoBaoCharges))
@@ -12905,7 +12913,7 @@ function startHarvestEffect(state, casterSeat, card, { isVirtual = false } = {})
   for (let i = 0; i < living.length; i++) {
     if (state._deck.length === 0) {
       if (state._discard.length > 0) {
-        state._deck = shuffle(state._discard);
+        state._deck = shuffle(state._discard); noteReshuffle(state);
         state._discard = [];
       }
     }
@@ -13103,6 +13111,7 @@ export function continueTurnStart(state) {
     return advanceTurn(state);
   }
 
+  if (!turnStart.preparationResolved) { turnStart.preparationResolved = true; hbTurnStart(state, player); }
   if (!turnStart.skill8190Resolved) {
     turnStart.skill8190Resolved = true;
     const s8190PromptResult = s8190TurnStart(state, player);
@@ -13429,6 +13438,22 @@ function advanceTurn(state) {
   const previousSeat = state.turnSeat;
   if (isLivingPlayer(state.players.find(p => p.seat === previousSeat))) recordSeatMatchStat(state, previousSeat, "turnsSurvived");
   const nextSeat = getNextAliveSeat(state, state.turnSeat);
+  state.roundNumber = Math.max(1, Number(state.roundNumber) || 1);
+  if (nextSeat <= previousSeat) {
+    const completedRound = state.roundNumber;
+    state.roundNumber = completedRound + 1;
+    const vanStart = Math.min(13, Number(state.vanStartRound) || 13);
+    if (state.bigStats && completedRound >= vanStart && state.status !== "FINISHED") {
+      const vanDamage = 20 + 10 * (completedRound - vanStart);
+      for (const p of state.players.filter((x) => isLivingPlayer(x) && x.hp > 0)) {
+        recordAction(state, { type: "VAN_CHONG_CAU_TRAN", targetSeat: p.seat,
+          description: `⏳ [Van chống câu trận] cuối vòng ${completedRound}: <b>${p.generalName}</b> mất ${vanDamage} máu (không qua Trí/giáp).` });
+        applyDamageToPlayer(state, p.seat, vanDamage, "Van chống câu trận", "NORMAL", false,
+          { attackerSeat: 0, bigScaled: true, skipTriReduction: true, ignoreArmor: true, vanDamage: true, skipDoanMenh: true, skipNghiaTu: true, skipDamageTriggers: true, c1NoHook: true, c35NoHook: true });
+        if (state.status === "FINISHED") break;
+      }
+    }
+  }
   state.turnSeat = nextSeat;
   state.hoPhuTransfers = (state.hoPhuTransfers || []).filter((transfer) => transfer.ownerSeat !== nextSeat);
   state.turnTimer = 40;
@@ -16768,7 +16793,7 @@ function c1DeclareDemMo(state, player) {
 }
 function c1TurnStart(state, player) {
   if (!isLivingPlayer(player)) return;
-  hbTurnStart(state, player);
+  if (!state.turnStart?.preparationResolved) hbTurnStart(state, player);
   c2TurnStart(state, player);
   c35TurnStart(state, player);
   const s = c1(player);
@@ -21693,10 +21718,11 @@ function hbDiscardCheapest(state, player) {
 function hbHealRaw(state, player, amount, healerSeat, skillName) {
   if (!player || amount <= 0) return 0;
   const before = player.hp;
-  player.hp = Math.min(player.maxHp, player.hp + amount);
+  player.hp = Math.min(player.maxHp, player.hp + Math.min(amount, healCapRemaining(state, player)));
   const healed = Math.max(0, player.hp - before);
   if (healed > 0) {
     recordSeatMatchStat(state, healerSeat, "healingDone", healed);
+    if(state?.bigStats && before>0) player.healedThisRound=(Number(player.healedThisRound)||0)+healed;
     hbOnHeal(state, player, healed, healerSeat, skillName);
   }
   return healed;
