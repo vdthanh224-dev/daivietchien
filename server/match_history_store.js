@@ -1,6 +1,7 @@
-import { MODE_IDS } from "./functions/game-engine/src/modeRegistry.js";
-// Một nguồn mode duy nhất từ modeRegistry (gồm quoc_chien), không chép tay lệch nhau.
-export const MATCH_HISTORY_MODES = [...MODE_IDS];
+import { ENABLED_MODE_IDS } from "./functions/game-engine/src/modeRegistry.js";
+// Danh mục lịch sử chỉ hiện chế độ đang mở; Chiến Dịch đã tách khỏi game
+// nên campaign_1v1 ẩn khỏi catalog (dữ liệu cũ vẫn giữ ở unknownBuckets).
+export const MATCH_HISTORY_MODES = [...ENABLED_MODE_IDS];
 const clean=(v,n=64)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,n);
 const num=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)/100):0;};
 export function normalizeHistoryMode(mode){return MATCH_HISTORY_MODES.includes(mode)?mode:"";}

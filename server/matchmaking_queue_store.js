@@ -2,7 +2,8 @@
 // Mọi thao tác qua JWT: danh tính/rank lấy từ server, client chỉ đề xuất phòng/ghế.
 // Party vào phòng nguyên tử trong một action; thành viên party được đánh dấu
 // verified khi chính họ poll/heartbeat bằng JWT của mình, trước khi STARTED.
-export const MM_MODES = new Set(["2v2","1v1","brawl_weekly","boss_coop","guild_boss_solo","campaign_1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"]);
+// campaign_1v1 đã tách khỏi game (campaign_gate.js): không xếp trận được nữa.
+export const MM_MODES = new Set(["2v2","1v1","brawl_weekly","boss_coop","guild_boss_solo","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"]);
 export function mmSeatCount(modeId){return ["guild_boss_solo","1v1","campaign_1v1"].includes(modeId)?2:modeId==="dynasty_5"?5:(["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId)?8:4);}
 const clean=(v,max=60)=>String(v??"").replace(/[|:,]/g,"_").trim().slice(0,max);
 export const mmMatchesAccount=(account,userId)=>{const uid=String(userId||"");return !!account?.$id&&(uid===account.$id||(uid.startsWith(account.$id+"_")&&/^\d+$/.test(uid.slice(account.$id.length+1))));};

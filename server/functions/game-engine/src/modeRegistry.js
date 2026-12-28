@@ -60,6 +60,11 @@ const MODE_RULES = Object.freeze({
 });
 
 export const MODE_IDS = Object.freeze(Object.keys(MODE_RULES));
+// Chiến Dịch tách khỏi game: luật campaign_1v1 giữ để khôi phục sau,
+// nhưng không nằm trong danh mục chế độ đang mở cho client/catalog.
+export const DISABLED_MODE_IDS = Object.freeze(["campaign_1v1"]);
+export const ENABLED_MODE_IDS = Object.freeze(MODE_IDS.filter(id => !DISABLED_MODE_IDS.includes(id)));
+export function isModeEnabled(modeId) { return ENABLED_MODE_IDS.includes(String(modeId || "")); }
 export function getModeRules(modeId = "2v2") {
   return MODE_RULES[String(modeId)] || null;
 }

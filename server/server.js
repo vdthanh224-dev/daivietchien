@@ -33,7 +33,7 @@ import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { createCustomRoomStore } from "./custom_room_store.js";
 import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./matchmaking_queue_store.js";
-import { createCampaignRuntime } from "./campaign_runtime.js";
+import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction } from "./campaign_gate.js";
 import { estateAction } from "./estate_store.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
@@ -243,7 +243,10 @@ const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
   const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
   if (!res.ok) throw new Error("otp webhook failed");
 } : null;
-const campaignRuntime = guildDb && createCampaignRuntime(guildDb);
+// Chiến Dịch tách khỏi game: không khởi tạo runtime, không tick, không
+// nhận subscribe/action. Code campaign_runtime/campaign_store và dữ liệu
+// cũ giữ nguyên; mở lại bằng CAMPAIGN_ENABLED + createCampaignRuntime.
+const campaignRuntime = null;
 // Durable battle rooms: full authoritative state mirrored (debounced) into the
 // same private Appwrite table campaign/estate use, restored on JOIN/RECONNECT
 // after a Render restart. Without the key, an optional local file fallback
@@ -2298,7 +2301,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView(),freeWeeklyHeroIds()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
-        return reply({ok:true,catalogVersion,cache:"versioned",heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
+        return reply({ok:true,catalogVersion,cache:"versioned",campaignEnabled:CAMPAIGN_ENABLED,features:{campaign:CAMPAIGN_ENABLED},heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
       if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
@@ -2336,6 +2339,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return { ok:true, part, granted:g, walletDelta:g };
       }));
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
+      if(String(input.action).startsWith("mm_") && (isCampaignMode(input.modeId) || isCampaignMode(input.room?.modeId))) return reply(campaignDisabledReply(),403);
       if(String(input.action).startsWith("mm_")) {
         if(["mm_enqueue","mm_join","mm_find"].includes(input.action)){
           // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
@@ -2370,10 +2374,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
-      if(String(input.action).startsWith("campaign_")) {
-        try { const _m=await guildDb.get("guild_members",account.$id); account.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
-        catch { return reply({error:"Chưa đọc được cấp tướng, thử lại sau.",code:"hero_levels_unavailable"},503); }
-        return reply(await campaignRuntime.action(account,input)); }
+      if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
         if(!guildDb || typeof guildDb.listMembers !== "function") return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
@@ -2493,8 +2494,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           }
         }
         if (action.startsWith("CAMPAIGN_")) {
+          if (isCampaignWsAction(action)) {
+            socket.send(JSON.stringify({ type: "CAMPAIGN_ERROR", error: CAMPAIGN_DISABLED_ERROR, code: CAMPAIGN_DISABLED_CODE, campaignEnabled: false }));
+            return;
+          }
           try {
-            if (!campaignRuntime) throw Error("Máy chủ chưa cấu hình xuất chinh.");
+            if (!campaignRuntime && action !== "CAMPAIGN_UNSUBSCRIBE") throw Error(CAMPAIGN_DISABLED_ERROR);
             if (action === "CAMPAIGN_UNSUBSCRIBE") {
               await leaveCampaign();
             } else if (action === "CAMPAIGN_SUBSCRIBE") {
@@ -2527,6 +2532,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           return;
         }
 
+        if (isCampaignMode(modeId) || isCampaignMode(payload.mode) ||
+            isCampaignMode(rooms.get(roomId)?.draft?.modeId) || isCampaignMode(rooms.get(roomId)?.state?.modeId)) {
+          return socket.send(JSON.stringify({ type: "ERROR", error: CAMPAIGN_DISABLED_ERROR, code: CAMPAIGN_DISABLED_CODE, campaignEnabled: false }));
+        }
         if (action === "CLIENT_CAPS") {
           socket.capsTimer = payload.timer === true;
           socket.capsGzip = payload.gzipState === true;
@@ -3593,6 +3602,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
       let room = rooms.get(roomId);
       if (!room) room = await restoreBattleRoom(roomId);
+      if (isCampaignMode(modeId) || isCampaignMode(payload.mode) || isCampaignMode(room?.draft?.modeId) || isCampaignMode(room?.state?.modeId)) {
+        return new Response(JSON.stringify({ success: false, ...campaignDisabledReply() }), { status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+      }
       const httpAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
               if(httpAccount?.$id) if(guildDb) await backfillDisplayName(guildDb,httpAccount,accountIsAdmin(httpAccount));
       if (!httpAccount?.$id) return new Response(JSON.stringify({ success: false, error: "Cần đăng nhập xác thực" }), { status: 401, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
@@ -3684,10 +3696,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     uptime: `${uptimeSec}s`,
     activeRooms: rooms.size,
     activeConnections: totalConnections,
-    campaignTransport: "websocket-ram-v1",
+    campaignEnabled: CAMPAIGN_ENABLED,
+    features: { campaign: CAMPAIGN_ENABLED },
     battlePersistence: guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key"),
     battleStore: battleStore.stats(),
-    campaignRules: "province-queues-v7-renown",
     estateRules: "villa-fields-v5-attributes",
     cardPresentationRules: "table-row-v1",
     damageRules: "water-weapon-events-v1",

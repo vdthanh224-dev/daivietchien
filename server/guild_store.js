@@ -48,7 +48,7 @@ export const GUILD_TASKS = [
   { id: "play_match", label: "Chơi 1 trận bất kỳ" },
   { id: "win_match", label: "Thắng 1 trận bất kỳ" },
   { id: "military_quest", label: "Hoàn thành 1 Quân Lệnh" },
-  { id: "estate_campaign", label: "Thu hoạch Dinh Thự hoặc làm 1 việc Chiến Dịch" },
+  { id: "estate_campaign", label: "Thu hoạch Dinh Thự" },
   { id: "shard", label: "Xin mảnh hoặc tặng mảnh 1 lần" },
   { id: "checkin_open", label: "Điểm danh và mở trang Quân Đoàn" },
 ];

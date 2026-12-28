@@ -66,7 +66,7 @@ export function heroAvailabilityView() {
   return allHeroIds().map(heroId=>{
     const unfinishedModes = unfinishedModesForHero(heroId);
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
-      ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
+      ? "Gồm boss Quân Đoàn solo" : "";
     const pool = poolEntryForHero(heroId);
     const stats = heroStatsById(heroId);
     return { heroId, maxHp: stats?.hp || 0, voLuc: stats?.vo||0, triLuc: stats?.tri||0, chinhTri: stats?.chinh||0, thongSoai: stats?.thong||0,
