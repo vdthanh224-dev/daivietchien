@@ -833,7 +833,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       const prior=entries().find(e=>e.uid===uid);
       if(!prior) {
         if(entries().length>=100)fail("Hàng chờ đã đầy, thử lại sau.");
-        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>50||!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng xuất chinh không hợp lệ hoặc chưa có trong Chiến Dịch."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
+        const heroId=Number(input.heroId); if(!Number.isInteger(heroId)||heroId<1||heroId>100||!isHeroAvailableInMode(heroId,"campaign_1v1"))fail("Tướng xuất chinh không hợp lệ hoặc chưa có trong Chiến Dịch."); const health=campaignHeroHealth(heroId,player.heroes?.[heroId],campaignAttributes(player));
         if(health.hp<=0)fail("Tướng đã gục. Hãy hồi phục hoặc chọn tướng khác.");
         const entry={uid,pid:id,name:String(user.name||"Người chơi").slice(0,40),heroId,heroLevel:profileHeroLevel(user,heroId),health,kills:0,side:player.side,attributes:campaignAttributes(player)};
         if(defending) {

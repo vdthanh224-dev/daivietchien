@@ -372,3 +372,19 @@ export function heroKySuView(heroId) {
       available:Object.hasOwn(HERO_KY_SU, id) };
   });
 }
+
+// Tướng free tuần: 10 tướng 1-50 khả dụng Gốc, xoay theo tuần thứ Hai VN.
+export function freeWeeklyHeroIds(now = Date.now()) {
+  const vn = new Date(now + 7 * 3600000);
+  const monday = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()));
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  let seed = Math.floor(monday.getTime() / 86400000);
+  const pool = availableHeroIds("2v2").filter((id) => id <= 50);
+  const picked = [];
+  while (picked.length < Math.min(10, pool.length)) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    const id = pool[seed % pool.length];
+    if (!picked.includes(id)) picked.push(id);
+  }
+  return picked;
+}
