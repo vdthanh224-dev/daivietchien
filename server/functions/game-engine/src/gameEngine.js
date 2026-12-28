@@ -22119,6 +22119,7 @@ function hbUseSkill(state, player, norm, targetSeat, cardId, extraData) {
     hbDirect(state, player.seat, target.seat, amount, "Nỏ Thần");
     return { success: true, state };
   }
+  if (skill === "TRE_NGA") {
   // Tre Ngà: không còn Trảm trên tay, dùng 1 lá bất kỳ như Trảm, tối đa 2/lượt.
   if (player.hand.some((c) => isSlash(c))) return { error: "Tre Ngà chỉ dùng khi không còn lá Trảm trên tay" };
   if (s.treNgaCountTurn >= 2) return { error: "Tre Ngà tối đa 2 lần mỗi lượt" };
@@ -22138,6 +22139,8 @@ function hbUseSkill(state, player, norm, targetSeat, cardId, extraData) {
     `🎋 <b>${player.generalName}</b> dùng [${cost.name}] như Trảm [Tre Ngà] vào <b>${target.generalName}</b> (lần ${s.treNgaCountTurn}/2).`);
   return startSlashResolution(state, slashCard, player.seat, target.seat,
     { countsTowardTurnSlashLimit: false, treNga: true });
+  }
+  return { error: "Kỹ năng không hợp lệ" };
 }
 export { hbProcessQueues, hbSlashBonus };
 function hbPublic(p) {
