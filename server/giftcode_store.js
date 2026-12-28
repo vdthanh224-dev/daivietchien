@@ -46,7 +46,7 @@ export async function giftcodeAction(db, user, input, now = Date.now()) {
     const state = await tx.get("guilds", "giftcodes_v1") || { codes: {} };
     state.codes = state.codes || {};
     state.attempts = state.attempts || {};
-    state.receipts = state.receipts || {};
+    state.receipts = state.receipts || {}; for(const k of Object.keys(state.receipts)) if(now-(state.receipts[k]?.at||0)>7*86400000) delete state.receipts[k]; for(const k of Object.keys(state.attempts)){const a=state.attempts[k]; a.fails=(a.fails||[]).filter(t=>now-t<10*60000); if(!a.fails.length&&!(a.lockedUntil>now)) delete state.attempts[k];}
     if (action === "giftcode_admin_view") {
       const codes = Object.entries(state.codes).map(e => metaOf(e, now))
         .sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
