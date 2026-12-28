@@ -3,7 +3,7 @@
 // client tự ghi; chỉ khóa claimed cũ từ prefs để không nhận lại.
 export const SEASON_MAX_TIER = 140, SEASON_XP_PER_TIER = 100;
 const SEASON_START = 1796576400, SEASON_SECONDS = 35 * 86400;
-const int = v => Number.isSafeInteger(v) ? v : 0;
+const int = v => { if(typeof v==='number'&&Number.isFinite(v)) return Math.max(0,Math.trunc(v)); if(typeof v==='string'&&v.trim()!==''){const n=Number(v); if(Number.isFinite(n)) return Math.max(0,Math.trunc(n));} return 0; };
 export function seasonId(now = Date.now()) {
   return Math.max(1, Math.floor((Math.floor(now / 1000) - SEASON_START) / SEASON_SECONDS) + 1);
 }
@@ -41,7 +41,7 @@ function seedClaimed(user, season) {
 function view(state, member, now = Date.now()) {
   return { ok: true, season: { seasonId: state.seasonId, xp: Math.min(14000,Math.max(0,Number(state.xp)||0)),
     level: Math.min(SEASON_MAX_TIER, Math.max(0,Math.floor(Math.min(14000,Math.max(0,Number(state.xp)||0)) / SEASON_XP_PER_TIER))),
-    claimedTiers: state.claimed, pendingShards: state.pendingShards, cosmetics: state.cosmetics, prevSeason: (state.prevSeason&&typeof state.prevSeason==="object"&&!Array.isArray(state.prevSeason))?state.prevSeason:null, prevWeekly: state.prevWeekly||null, prevBrawlItems: state.prevWeekly?.week?{item1:!!state.receipts?.["brawl-item1:"+state.prevWeekly.week],item3:!!state.receipts?.["brawl-item3:"+state.prevWeekly.week],item5:!!state.receipts?.["brawl-item5:"+state.prevWeekly.week]}:null, brawlClaimUntil: (()=>{const w=state.prevWeekly?.week||"";const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(w);if(!m)return null;const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3])return null;return new Date(Date.parse(w+"T00:00:00+07:00")+14*86400000).toISOString();})(),
+    claimedTiers: state.claimed, pendingShards: int(member.pendingShards), cosmetics: state.cosmetics, prevSeason: (state.prevSeason&&typeof state.prevSeason==="object"&&!Array.isArray(state.prevSeason))?state.prevSeason:null, prevWeekly: state.prevWeekly||null, prevBrawlItems: state.prevWeekly?.week?{item1:!!state.receipts?.["brawl-item1:"+state.prevWeekly.week],item3:!!state.receipts?.["brawl-item3:"+state.prevWeekly.week],item5:!!state.receipts?.["brawl-item5:"+state.prevWeekly.week]}:null, brawlClaimUntil: (()=>{const w=state.prevWeekly?.week||"";const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(w);if(!m)return null;const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3])return null;return new Date(Date.parse(w+"T00:00:00+07:00")+14*86400000).toISOString();})(),
     progress: (() => { const _vn=new Date(now+7*3600000), _day=_vn.toISOString().slice(0,10), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10);
       const d=state.daily?.day===_day?state.daily:{day:_day,plays:0,wins:0}, w=state.weekly?.week===_week?state.weekly:{week:_week,plays:0,wins:0,brawlWins:0}, r=(state.receipts&&typeof state.receipts==="object"&&!Array.isArray(state.receipts))?state.receipts:{};
       const has=k=>!!r[k+":"+(k.startsWith("daily")?d.day:w.week)];
