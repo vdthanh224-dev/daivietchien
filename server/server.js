@@ -1858,9 +1858,8 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
   const resolvedLv = slot.isAI ? 1 : normalizeHeroLevel(slot.heroLevels?.[String(hid)] ?? slot.heroLevels?.[hid] ?? 1);
   const serverSkin = slot.equippedSkins?.[String(hid)];
   const resolvedSkin = slot.isAI || slot.isAdmin
-    ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
-    : (typeof serverSkin === "string" && serverSkin.endsWith("_dac_biet")
-      && { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[serverSkin] === hid ? serverSkin : "default");
+    ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default", hid)
+    : normalizeHeroSkinId(serverSkin ?? "default", hid);
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = HERO_MAX_HP[hid] || 4;
   const rawStartingHp = Number(heroInfo?.startingHp);
@@ -1997,7 +1996,7 @@ function finishDraftAndStartBattle(roomId, room) {
     heroLevel: normalizeHeroLevel(slot.heroLevel),
     ...masteryDisplay(slot),
     pveRelics:slot.pveRelics,
-    skinId: normalizeHeroSkinId(slot.skinId),
+    skinId: normalizeHeroSkinId(slot.skinId, slot.heroId),
     generalName: slot.heroName || getHeroName(slot.heroId),
     maxHp: slot.maxHp,
     startingHp: slot.startingHp || slot.maxHp,
