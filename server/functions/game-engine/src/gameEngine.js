@@ -1,4 +1,5 @@
 import { createDeck, createDeck168, createFullDeck104, isSlash, isDodge, isPeach, isWine, CARD_CATEGORIES, CARD_SUBTYPES } from './deck.js';
+import { heroStatsById } from "../../../hero_stats_100.js";
 import { getHeroById, heroHasSkill, normalizeHeroId, isTwelveWarlords } from './heroes.js';
 import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
@@ -1032,10 +1033,10 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
 
   const bigStats = !bossId && modeRules.id !== "campaign_1v1"
     && players.length >= 2
-    && players.every((player) => /^HERO_([1-9]|10)$/.test(player.heroId || ""));
+    && players.every((player) => heroStatsById(player.heroId));
   if (bigStats) {
     for (const player of players) {
-      const st = getHeroById(player.heroId)?.stats;
+      const st = heroStatsById(player.heroId) || getHeroById(player.heroId)?.stats;
       if (!st) continue;
       const ratio = player.maxHp > 0 ? Math.min(1, player.hp / player.maxHp) : 1;
       player.maxHp = st.hp;
@@ -15257,6 +15258,9 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         : p.generalName,
       maxHp: p.maxHp,
       hp: p.hp,
+      voLuc: Number(p.voLuc) || 0, triLuc: Number(p.triLuc) || 0,
+      chinhTri: Number(p.chinhTri) || 0, thongSoai: Number(p.thongSoai) || 0,
+      soldiers: Number(p.soldiers) || 0, bigStats: state.bigStats === true,
       turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
       ...(state.modeId === "campaign_1v1" ? { hichNghiaLost: p.hichNghiaLost === true, permanentHandLimit: p.permanentHandLimit ?? null } : {}),
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),

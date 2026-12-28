@@ -1,4 +1,5 @@
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
+import { heroStatsById } from "./hero_stats_100.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
 import { poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
 export { heroPoolView, heroPoolCounts };
@@ -42,7 +43,10 @@ export function heroAvailabilityView() {
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
     const pool = poolEntryForHero(heroId);
-    return { heroId, faction: pool?.faction || null, factionName: pool?.factionName || null,
+    const stats = heroStatsById(heroId);
+    return { heroId, maxHp: stats?.hp || 0,
+      stats: stats ? { hp: stats.hp, vo: stats.vo, tri: stats.tri, chinh: stats.chinh, thong: stats.thong } : null,
+      faction: pool?.faction || null, factionName: pool?.factionName || null,
       inPool: !!pool, poolIndex: pool?.poolIndex || 0, unfinishedModes, statusSubText,
       statusText: unfinishedModes.length
         ? `Chưa có trong: ${unfinishedModes.map(m=>HERO_MODE_GROUPS[m]).join(", ")}${statusSubText ? "\n" + statusSubText : ""}` : "" };

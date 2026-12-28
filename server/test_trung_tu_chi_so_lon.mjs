@@ -67,10 +67,11 @@ ok("Chính cao hơn có tỉ lệ chênh lệch rút 1 lá", () => {
   assert.equal(s.players[0].hand.length, handBefore + 1);
 });
 
-ok("trận có tướng ngoài 1-10 giữ hệ cũ", () => {
+ok("trận trộn ngoài bộ 1 vẫn máu lớn đủ tướng", () => {
   const s = mk(["HERO_1", "HERO_11", "HERO_12", "HERO_13"]);
-  assert.ok(!s.bigStats);
-  assert.equal(s.players[0].maxHp, 4);
+  assert.ok(s.bigStats);
+  assert.ok(s.players[0].maxHp > 300);
+  assert.ok(s.players.every((p) => p.voLuc > 0 && p.thongSoai > 0));
 });
 
 
