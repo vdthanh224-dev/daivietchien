@@ -11628,20 +11628,20 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     options.ignoreArmor = true;
   }
   if (finalDamage > 0 && isDirectSlashDamage && damageElement === "NORMAL" && heroHasSkill(target, "TRAN_TAY") && !(target.equipments || []).length && !attackerHasQuyNam) {
-    finalDamage = Math.max(0, finalDamage - 1);
+    finalDamage = Math.max(0, finalDamage - (state.bigStats ? 35 : 1));
     recordAction(state, { type: "TRAN_TAY_REDUCED", casterSeat: attackerSeat, targetSeat,
       skillActivations: [{ name: "Trấn Tây", seat: target.seat }],
-      description: `🏯 <b>${target.generalName}</b> kích hoạt [Trấn Tây], vùng trang bị trống nên giảm 1 sát thương Trảm thường.` });
+      description: `🏯 <b>${target.generalName}</b> kích hoạt [Trấn Tây], vùng trang bị trống nên giảm ${state.bigStats ? 35 : 1} sát thương Trảm thường.` });
   }
   if (finalDamage > 0 && heroHasSkill(target, "HOI_HO") && !attackerHasQuyNam && target.hoiHoShieldActive) {
-    finalDamage = Math.max(0, finalDamage - 1);
+    finalDamage = Math.max(0, finalDamage - (state.bigStats ? 35 : 1));
     target.hoiHoShieldActive = false;
     recordAction(state, {
       type: "HOI_HO_REDUCED",
       casterSeat: attackerSeat,
       targetSeat,
       skillActivations: [{ name: "Hồi Hồ", seat: target.seat }],
-      description: `🛡️ ${target.generalName} kích hoạt [Hồi Hồ], giảm 1 sát thương nhận.`
+      description: `🛡️ ${target.generalName} kích hoạt [Hồi Hồ], giảm ${state.bigStats ? 35 : 1} sát thương nhận.`
     });
   }
 
@@ -16945,13 +16945,13 @@ function c1AwakenNamDe(state, ly) {
   if (s.namDe) {
     healPlayerHp(state, ly, state.bigStats ? 2 : 1, ly.seat); // trùng tu buff
     c1Log(state, "NAM_DE_HEAL", ly.seat, ly.seat, "Nam Đế",
-      `👑 Hai chức cùng kích hoạt vòng này, <b>${ly.generalName}</b> [Nam Đế] chỉ hồi 1 máu, không tăng máu tối đa nữa.`);
+      `👑 Hai chức cùng kích hoạt vòng này, <b>${ly.generalName}</b> [Nam Đế] chỉ hồi ${state.bigStats ? 140 : 1} máu, không tăng máu tối đa nữa.`);
     return;
   }
   s.namDe = true; ly.maxHp += bigUnit(state);
   healPlayerHp(state, ly, state.bigStats ? 2 : 1, ly.seat); if (state.bigStats) drawCards(state, ly.seat, 2);
   c1Log(state, "NAM_DE_AWAKEN", ly.seat, ly.seat, "Nam Đế",
-    `👑 <b>${ly.generalName}</b> giác tỉnh [Nam Đế], tăng 1 máu tối đa (một lần duy nhất), hồi 1 máu; mỗi chức ngửa địch tới ông +1 khoảng cách, trữ bài +1.`);
+    `👑 <b>${ly.generalName}</b> giác tỉnh [Nam Đế], tăng ${state.bigStats ? 70 : 1} máu tối đa (một lần duy nhất), hồi ${state.bigStats ? 140 : 1} máu; mỗi chức ngửa địch tới ông +1 khoảng cách, trữ bài +1.`);
 }
 function c1ExtraDodges(state, caster, target) {
   let extra = 0;
@@ -17033,7 +17033,7 @@ function c1BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, op
     } else {
       discardCard(state, item.card); damage = Math.max(0, damage - bigUnit(state) * (state.bigStats ? 3 : 1)); // trùng tu buff
       c1Log(state, "GIU_LANG_BLOCK", dao.seat, target.seat, "Giữ Làng",
-        `🧱 Lũy [Giữ Làng] giảm 1 sát thương cho <b>${target.generalName}</b>.`);
+        `🧱 Lũy [Giữ Làng] giảm ${bigUnit(state) * (state.bigStats ? 3 : 1)} sát thương cho <b>${target.generalName}</b>.`);
     }
     if (!c1(dao).luy.length) c1DeclareTuChien(state, dao);
     if (damage <= 0) return 0;
@@ -17047,30 +17047,30 @@ function c1BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, op
     if (attacker && attacker.hand.length >= 2) {
       c1DiscardCheapest(state, attacker, 1);
       c1Log(state, "MO_DAT_BLOCK", target.seat, attacker.seat, "Mở Đất",
-        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm 1 sát thương, <b>${attacker.generalName}</b> bỏ 1 lá.`);
+        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm ${bigUnit(state) * (state.bigStats ? 2 : 1)} sát thương, <b>${attacker.generalName}</b> bỏ 1 lá.`);
     } else if (attacker && (attacker.equipments || []).length && attacker.hand.length >= 1) {
       c1DiscardCheapest(state, attacker, 1);
       c1Log(state, "MO_DAT_BLOCK", target.seat, attacker.seat, "Mở Đất",
-        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm 1 sát thương, <b>${attacker.generalName}</b> bỏ 1 lá.`);
+        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm ${bigUnit(state) * (state.bigStats ? 2 : 1)} sát thương, <b>${attacker.generalName}</b> bỏ 1 lá.`);
     } else if (attacker) {
       attacker.c1MoDatPenaltySeat = target.seat;
       c1Log(state, "MO_DAT_PENALTY", target.seat, attacker.seat, "Mở Đất",
-        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm 1 sát thương; <b>${attacker.generalName}</b> không bỏ trang bị/lá nên tới đầu lượt sau của ${target.generalName}, khoảng cách tới ${target.generalName} +1 và không dùng Trảm nhắm ${target.generalName}.`);
+        `🌊 <b>${target.generalName}</b> bỏ 1 Bãi [Mở Đất] chắc chắn giảm ${bigUnit(state) * (state.bigStats ? 2 : 1)} sát thương; <b>${attacker.generalName}</b> không bỏ trang bị/lá nên tới đầu lượt sau của ${target.generalName}, khoảng cách tới ${target.generalName} +1 và không dùng Trảm nhắm ${target.generalName}.`);
     }
   }
   // Tam Tích Cốc / Đỗ Động Thành / Cờ Lau Thủ / Nam Đế Ấn
   const pham = c1Owner(state, "TAM_TICH");
   if (damage > 0 && pham && areTeammatesInState(state, pham.seat, target.seat) && c1(pham).kho.coc) {
     discardCard(state, c1(pham).kho.coc); c1(pham).kho.coc = null;
-    damage = Math.max(0, damage - 1);
+    damage = Math.max(0, damage - bigUnit(state));
     c1Log(state, "TAM_TICH_COC", pham.seat, target.seat, "Tam Tích",
-      `🏯 <b>${pham.generalName}</b> bỏ Cốc [Tam Tích] giảm 1 sát thương cho <b>${target.generalName}</b>.`);
+      `🏯 <b>${pham.generalName}</b> bỏ Cốc [Tam Tích] giảm ${bigUnit(state)} sát thương cho <b>${target.generalName}</b>.`);
   }
   if (damage > 0 && heroHasSkill(target, "DO_DONG") && (c1(target).thanh || 0) >= 2 && !c1(target).thanhUsedRound) {
     c1(target).thanh -= 2; c1(target).thanhUsedRound = true;
-    damage = Math.max(0, damage - 1);
+    damage = Math.max(0, damage - bigUnit(state));
     c1Log(state, "DO_DONG_BLOCK", target.seat, target.seat, "Đỗ Động",
-      `🏰 <b>${target.generalName}</b> bỏ 2 Thành [Đỗ Động] giảm 1 sát thương.`);
+      `🏰 <b>${target.generalName}</b> bỏ 2 Thành [Đỗ Động] giảm ${bigUnit(state)} sát thương.`);
   }
   const bac = c1Owner(state, "CO_LAU");
   if (damage > 0 && isDirectSlashDamage && bac && c1(bac).stance === "THU"
@@ -17078,9 +17078,9 @@ function c1BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, op
     c1(bac).stanceShieldUsed = c1(bac).stanceShieldUsed || {};
     c1(bac).stanceShieldUsed[target.seat] = true;
     if (target.hand.length) c1DiscardCheapest(state, target, 1);
-    damage = Math.max(0, damage - 1);
+    damage = Math.max(0, damage - bigUnit(state));
     c1Log(state, "CO_LAU_THU", bac.seat, target.seat, "Cờ Lau",
-      `🚩 Thế Thủ [Cờ Lau] giảm 1 sát thương Trảm cho <b>${target.generalName}</b> (bỏ 1 lá nếu có).`);
+      `🚩 Thế Thủ [Cờ Lau] giảm ${bigUnit(state)} sát thương Trảm cho <b>${target.generalName}</b> (bỏ 1 lá nếu có).`);
   }
   const ly = c1Owner(state, "LAP_TRIEU");
   if (damage > 0 && ly && target.seat === ly.seat && c1(ly).namDe
@@ -17094,7 +17094,7 @@ function c1BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, op
     else if (holder && holder.hand.length) c1DiscardCheapest(state, holder, 1);
     damage = Math.max(0, damage - bigUnit(state));
     c1Log(state, "NAM_DE_SHIELD", ly.seat, ly.seat, "Nam Đế",
-      `👑 [Nam Đế] <b>${ly.generalName}</b> lật úp 1 chức giảm 1 sát thương; người giữ chức <b>${holder?.generalName || ""}</b> bỏ 1 lá nếu có, chức ngửa lại đầu lượt sau của ${ly.generalName}.`);
+      `👑 [Nam Đế] <b>${ly.generalName}</b> lật úp 1 chức giảm ${bigUnit(state)} sát thương; người giữ chức <b>${holder?.generalName || ""}</b> bỏ 1 lá nếu có, chức ngửa lại đầu lượt sau của ${ly.generalName}.`);
     }
   }
   return Math.max(0, damage);
@@ -17960,9 +17960,9 @@ function c2BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, op
   if (canh && c2(canh).nhuong && c2(canh).tanVuongSeat === target.seat
       && (c2(canh).trieu || 0) > 0 && !c2(canh).shieldUsed) {
     c2(canh).trieu -= 1; c2(canh).shieldUsed = true;
-    damage = Math.max(0, damage - 1);
+    damage = Math.max(0, damage - bigUnit(state));
     c1Log(state, "NHUONG_NGOI_SHIELD", canh.seat, target.seat, "Nhường Ngôi",
-      `👑 <b>${canh.generalName}</b> bỏ 1 Triều [Nhường Ngôi] giảm 1 sát thương cho Tân Vương.`);
+      `👑 <b>${canh.generalName}</b> bỏ 1 Triều [Nhường Ngôi] giảm ${bigUnit(state)} sát thương cho Tân Vương.`);
     return damage;
   }
   // Cờ Nghĩa đồng minh bỏ lá tăng sát thương Trảm.
@@ -18941,9 +18941,9 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
     const card = c35(target).matThuCard; c35(target).matThuCard = null;
     if (["RED", "ORANGE"].includes(cardColor(card.suit))) {
       discardCard(state, card);
-      damage = Math.max(0, damage - 1); changed = true;
+      damage = Math.max(0, damage - bigUnit(state)); changed = true;
       c1Log(state, "MAT_THU_RED", target.seat, target.seat, "Mật Thư",
-        `✉️ <b>${target.generalName}</b> lật [Mật Thư] là lá Đỏ/Cam, giảm 1 sát thương.`);
+        `✉️ <b>${target.generalName}</b> lật [Mật Thư] là lá Đỏ/Cam, giảm ${bigUnit(state)} sát thương.`);
       if (damage <= 0) return 0;
     } else {
       const ally = c35Allies(state, target)[0];
@@ -18956,7 +18956,7 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
     c35(target).tuBlockUsed = true;
     damage = Math.max(0, damage - bigUnit(state)); changed = true;
     c1Log(state, "XUAT_GIA_TU_BLOCK", target.seat, target.seat, "Xuất Gia",
-      `🧘 <b>${target.generalName}</b> thế Tu [Xuất Gia] giảm 1 sát thương.`);
+      `🧘 <b>${target.generalName}</b> thế Tu [Xuất Gia] giảm ${bigUnit(state)} sát thương.`);
     if (damage <= 0) return 0;
   }
   if (heroHasSkill(target, "RUT_LUI") && (lethal() || hpUnits(target) <= 2)
@@ -18976,7 +18976,7 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
         if (state.bigStats) drawCards(state, thanh.seat, 1); // trùng tu buff Thánh Thiên
         damage = Math.max(0, damage - bigUnit(state) * (state.bigStats ? 2 : 1)); changed = true; // trùng tu buff
         c1Log(state, "HO_QUOC_BLOCK", thanh.seat, target.seat, "Hộ Quốc",
-          `🛡️ <b>${thanh.generalName}</b> bỏ 1 lá Đỏ [Hộ Quốc] giảm 1 sát thương cho <b>${target.generalName}</b>.`);
+          `🛡️ <b>${thanh.generalName}</b> bỏ 1 lá Đỏ [Hộ Quốc] giảm ${bigUnit(state) * (state.bigStats ? 2 : 1)} sát thương cho <b>${target.generalName}</b>.`);
         if (damage <= 0) return 0;
       }
     }
