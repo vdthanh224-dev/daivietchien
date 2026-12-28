@@ -1793,7 +1793,8 @@ function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
   for (const [rawKey, rawVal] of Object.entries(raw)) {
     const hid = Number(rawKey);
     const skinId = normalizeHeroSkinId(rawVal);
-    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
+    const specialHero = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[skinId];
+    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && (!specialHero || specialHero === hid) && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
       clean[String(hid)] = skinId;
     }
   }
@@ -1830,7 +1831,8 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
   const serverSkin = slot.equippedSkins?.[String(hid)];
   const resolvedSkin = slot.isAI || slot.isAdmin
     ? normalizeHeroSkinId(explicitSkinId ?? slot.skinId ?? "default")
-    : (typeof serverSkin === "string" && serverSkin.endsWith("_dac_biet") ? serverSkin : "default");
+    : (typeof serverSkin === "string" && serverSkin.endsWith("_dac_biet")
+      && { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[serverSkin] === hid ? serverSkin : "default");
   const heroInfo = HEROES[`HERO_${hid}`];
   const baseMaxHp = HERO_MAX_HP[hid] || 4;
   const rawStartingHp = Number(heroInfo?.startingHp);
@@ -3000,7 +3002,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             slot.heroLevels = (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object" && !Array.isArray(lvlMember.heroLevels)) ? sanitizeHeroLevelsMap(lvlMember.heroLevels) : {};
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
-              if (String(skinId).endsWith("_dac_biet") && (lvlMember.skins || []).includes(skinId))
+              if (String(skinId).endsWith("_dac_biet") && { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[skinId] === Number(hid) && (lvlMember.skins || []).includes(skinId))
                 (slot.equippedSkins ||= {})[hid] = skinId;
             }
           }
