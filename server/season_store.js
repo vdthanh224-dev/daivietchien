@@ -72,7 +72,17 @@ export async function seasonAction(db, user, input, now = Date.now()) {
     if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
     state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))] : [];
     state.cosmetics = Array.isArray(state.cosmetics) ? state.cosmetics : [];
-    if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=int(state.prevSeason.xp); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
+    if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=Math.min(14000,Math.max(0,int(state.prevSeason.xp))); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
+    { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
+      const cleanWeek=w=>w&&typeof w==="object"&&!Array.isArray(w)&&/^\d{4}-\d{2}-\d{2}$/.test(w.week||"")?{week:w.week,plays:Math.max(0,int(w.plays)),wins:Math.max(0,int(w.wins)),brawlWins:Math.max(0,int(w.brawlWins))}:null;
+      state.weekly=cleanWeek(state.weekly); state.prevWeekly=cleanWeek(state.prevWeekly);
+      if (state.weekly && state.weekly.week!==_week) {
+        if (state.weekly.week===_prev) state.prevWeekly=state.weekly;
+        state.weekly={week:_week,plays:0,wins:0,brawlWins:0};
+      }
+      if (state.prevWeekly && state.prevWeekly.week!==_prev) state.prevWeekly=null;
+      if (!state.weekly) state.weekly={week:_week,plays:0,wins:0,brawlWins:0};
+    }
     if (input.action === "season_match_xp") { // nội bộ server gọi khi chốt trận
       const key = String(input.matchId || "");
       if (key && !state.receipts[key]) {
@@ -116,9 +126,11 @@ export async function seasonAction(db, user, input, now = Date.now()) {
     if (input.action === "season_brawl_claim") {
       const wins = int(input.wins);
       if (![1,3,5].includes(wins)) throw new Error("Mốc Loạn Đấu không hợp lệ.");
-      { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
-      if (![_week,_prev].includes(state.weekly?.week) && state.prevWeekly?.week !== _prev) throw new Error("Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); state._brawlWeekly = (state.prevWeekly?.week === _prev && int(state.prevWeekly?.brawlWins) >= wins && int(state.weekly?.brawlWins) < wins) ? state.prevWeekly : state.weekly; }
-      if (int(state._brawlWeekly?.brawlWins) < wins) throw new Error("Chưa đạt mốc Loạn Đấu này.");
+      { const candidates=[state.prevWeekly,state.weekly].filter(Boolean);
+        state._brawlWeekly=candidates.find(w=>int(w.brawlWins)>=wins && !state.receipts["brawl-item"+wins+":"+w.week])
+          || candidates.find(w=>int(w.brawlWins)>=wins) || null;
+        if (!state._brawlWeekly) throw new Error(state.prevWeekly||state.weekly?.brawlWins
+          ? "Chưa đạt mốc Loạn Đấu này." : "Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); }
       const key = "brawl-item" + wins + ":" + state._brawlWeekly.week; delete state._brawlWeekly;
       if (state.receipts[key]) return { ...view(state, member, now), duplicate: true, granted: {} };
       state.receipts[key] = 1; const granted = {};
