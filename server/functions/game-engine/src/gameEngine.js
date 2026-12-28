@@ -3024,8 +3024,8 @@ function startNextNhiepChinhPrompt(state) {
     type: "NHIEP_CHINH_PROMPT",
     casterSeat: next.seat,
     damagedSeat: next.damagedSeat,
-    skillActivations: [{ name: "Trao Quyền", seat: next.seat }],
-    description: `👑 ${owner?.generalName || "Dương Vân Nga"} có thể kích hoạt [Trao Quyền], chọn 1 người khác để đấu điểm.`
+    skillActivations: [{ name: "Nhiếp Chính", seat: next.seat }],
+    description: `👑 ${owner?.generalName || "Dương Vân Nga"} có thể kích hoạt [Nhiếp Chính], chọn 1 người khác để đấu điểm.`
   });
   return true;
 }
@@ -9496,15 +9496,15 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
   if (state.phase === "AWAIT_NHIEP_CHINH") {
     const queue = state.nhiepChinhQueue || [];
     if (!queue.length || queue[0].seat !== respondentSeat || !heroHasSkill(respondent, "NHIEP_CHINH")) {
-      return { error: "Trao Quyền không còn hiệu lực" };
+      return { error: "Nhiếp Chính không còn hiệu lực" };
     }
     const currentPrompt = queue.shift();
     if (!accepted) {
       recordAction(state, {
         type: "NHIEP_CHINH_DECLINED",
         casterSeat: respondentSeat,
-        skillActivations: [{ name: "Trao Quyền", seat: respondentSeat }],
-        description: `👑 ${respondent.generalName} không kích hoạt [Trao Quyền].`
+        skillActivations: [{ name: "Nhiếp Chính", seat: respondentSeat }],
+        description: `👑 ${respondent.generalName} không kích hoạt [Nhiếp Chính].`
       });
       resetWaitingState(state, false);
       const resume = resumeAfterUatKhi(state);
@@ -9538,8 +9538,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       type: "NHIEP_CHINH_TRIGGERED",
       casterSeat: respondentSeat,
       targetSeat: opponent.seat,
-      skillActivations: [{ name: "Trao Quyền", seat: respondentSeat }],
-      description: `👑 <b>${respondent.generalName}</b> kích hoạt [Trao Quyền], chọn đấu điểm với <b>${opponent.generalName}</b>! Chờ đối phương chọn 1 lá bài.`
+      skillActivations: [{ name: "Nhiếp Chính", seat: respondentSeat }],
+      description: `👑 <b>${respondent.generalName}</b> kích hoạt [Nhiếp Chính], chọn đấu điểm với <b>${opponent.generalName}</b>! Chờ đối phương chọn 1 lá bài.`
     });
     refreshLastDelta(state);
     return { success: true, state };
@@ -9596,8 +9596,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       dvnRank,
       oppRank,
       dvnWon,
-      skillActivations: [{ name: "Trao Quyền", seat: pending.dvnSeat }],
-      description: `👑 <b>ĐẤU ĐIỂM [Trao Quyền]</b>: <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> ra ${formatCardText(pending.dvnCard)} (Điểm ${dvnRank}), <b>${opponent.generalName}</b> ra ${formatCardText(oppCard)} (Điểm ${oppRank}) → ${dvnWon ? "👑 DƯƠNG VÂN NGA THẮNG (điểm không thấp hơn)!" : "❌ THẤT BẠI (Điểm thấp hơn)!"}`
+      skillActivations: [{ name: "Nhiếp Chính", seat: pending.dvnSeat }],
+      description: `👑 <b>ĐẤU ĐIỂM [Nhiếp Chính]</b>: <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> ra ${formatCardText(pending.dvnCard)} (Điểm ${dvnRank}), <b>${opponent.generalName}</b> ra ${formatCardText(oppCard)} (Điểm ${oppRank}) → ${dvnWon ? "👑 DƯƠNG VÂN NGA THẮNG (điểm không thấp hơn)!" : "❌ THẤT BẠI (Điểm thấp hơn)!"}`
     });
 
     if (!dvnWon) {
@@ -9631,8 +9631,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         type: "NHIEP_CHINH_HEALED",
         casterSeat: pending.dvnSeat,
         targetSeat: healTarget.seat,
-        skillActivations: [{ name: "Trao Quyền", seat: pending.dvnSeat }],
-        description: `👑 [Trao Quyền]: <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> giúp <b>${healTarget.generalName}</b> hồi 1 Máu (${healTarget.hp}/${healTarget.maxHp})!`
+        skillActivations: [{ name: "Nhiếp Chính", seat: pending.dvnSeat }],
+        description: `👑 [Nhiếp Chính]: <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> giúp <b>${healTarget.generalName}</b> hồi 1 Máu (${healTarget.hp}/${healTarget.maxHp})!`
       });
       delete state.pendingNhiepChinhDuel;
       resetWaitingState(state, false);
@@ -9650,8 +9650,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     recordAction(state, {
       type: "NHIEP_CHINH_AWAIT_HEAL_TARGET",
       casterSeat: pending.dvnSeat,
-      skillActivations: [{ name: "Trao Quyền", seat: pending.dvnSeat }],
-      description: `👑 [Trao Quyền] Thắng đấu điểm! Chờ <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> chọn 1 người mất máu để hồi 1 Máu.`
+      skillActivations: [{ name: "Nhiếp Chính", seat: pending.dvnSeat }],
+      description: `👑 [Nhiếp Chính] Thắng đấu điểm! Chờ <b>${dvnPlayer ? dvnPlayer.generalName : "Dương Vân Nga"}</b> chọn 1 người mất máu để hồi 1 Máu.`
     });
     refreshLastDelta(state);
     return { success: true, state };
@@ -9674,8 +9674,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         type: "NHIEP_CHINH_HEALED",
         casterSeat: respondentSeat,
         targetSeat: healTarget.seat,
-        skillActivations: [{ name: "Trao Quyền", seat: respondentSeat }],
-        description: `👑 [Trao Quyền]: <b>${respondent.generalName}</b> chọn giúp <b>${healTarget.generalName}</b> hồi 1 Máu (${healTarget.hp}/${healTarget.maxHp})!`
+        skillActivations: [{ name: "Nhiếp Chính", seat: respondentSeat }],
+        description: `👑 [Nhiếp Chính]: <b>${respondent.generalName}</b> chọn giúp <b>${healTarget.generalName}</b> hồi 1 Máu (${healTarget.hp}/${healTarget.maxHp})!`
       });
     }
     delete state.pendingNhiepChinhDuel;
@@ -11990,13 +11990,13 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       const ally = state.players.find((x) => x.seat === Number(options.hongHocAllySeat));
       if (isLivingPlayer(ally)) drawCards(state, ally.seat, 1);
     }
-  // Siết Vây phá vây: địch gây sát thương cho Đặng Tất thì gỡ hết dấu Vây của mình.
+  // Vây Thành phá vây: địch gây sát thương cho Đặng Tất thì gỡ hết dấu Vây của mình.
   if (finalDamage > 0 && attacker && attacker.seat !== target.seat && heroHasSkill(target, "VAY_THANH")
       && s8190(attacker).vayMarks.includes(target.seat)) {
     s8190(attacker).vayMarks = s8190(attacker).vayMarks.filter((seat) => seat !== target.seat);
     recordAction(state, {
       type: "VAY_THANH_BROKEN", casterSeat: target.seat, targetSeat: attacker.seat,
-      skillActivations: [{ name: "Siết Vây", seat: target.seat }],
+      skillActivations: [{ name: "Vây Thành", seat: target.seat }],
       description: `🏯 ${attacker.generalName} gây sát thương cho ${target.generalName}, phá vây gỡ hết dấu [Vây] của mình.`
     });
   }
@@ -16386,7 +16386,7 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
   if (skill === "BINH_NGO" || skill === "TAM_CONG") {
     const err = enemyTarget(); if (err) return err;
     if (s8190Used(player, "BinhNgo8190") || s8190Used(player, "TamCong8190")) {
-      return { error: "Lượt dùng Lam Sơn thì không dùng Tâm Công và ngược lại" };
+      return { error: "Lượt dùng Bình Ngô thì không dùng Tâm Công và ngược lại" };
     }
     if (skill === "TAM_CONG") {
       if (s8190(target).duHangMarks.length >= 3) return { error: "Địch đã có tối đa 3 dấu Dụ Hàng" };
@@ -16411,7 +16411,7 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
         if (scrollIndexes.length < 2 && s8190IsScroll(c) && !scrollIndexes.includes(i)) scrollIndexes.push(i);
       });
     }
-    if (scrollIndexes.length < 2) return { error: "Lam Sơn cần bỏ 2 lá Cẩm Nang trên tay" };
+    if (scrollIndexes.length < 2) return { error: "Bình Ngô cần bỏ 2 lá Cẩm Nang trên tay" };
     s8190MarkUsed(player, "BinhNgo8190");
     const costs = scrollIndexes.sort((a, b) => b - a).map((i) => player.hand.splice(i, 1)[0]);
     for (const card of costs) discardCard(state, card);
@@ -16420,7 +16420,7 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     recordAction(state, {
       type: "BINH_NGO_TRIGGERED", casterSeat: seat, targetSeat: target.seat,
       skillActivations: [{ name, seat }],
-      description: `📜 ${player.generalName} bỏ 2 Cẩm Nang kích hoạt [Lam Sơn], ${target.generalName} phải bỏ toàn bộ ${dropped.length} lá bài trên tay!`
+      description: `📜 ${player.generalName} bỏ 2 Cẩm Nang kích hoạt [Bình Ngô], ${target.generalName} phải bỏ toàn bộ ${dropped.length} lá bài trên tay!`
     });
     refreshLastDelta(state);
     return { success: true, state };
@@ -19931,7 +19931,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     } else if (skill7180 === "ANH_LINH") {
       return { error: "Anh Linh tự hỏi đồng minh đầu lượt lấy Di Chiếu" };
     } else if (skill7180 === "TIEN_GIAY") {
-      return { error: "Tản Tài tự kích hoạt ở giai đoạn bỏ bài: lá phải bỏ được trao cho người khác" };
+      return { error: "Tiền Giấy tự kích hoạt ở giai đoạn bỏ bài: lá phải bỏ được trao cho người khác" };
     }
     refreshLastDelta(state);
     return { success: true, state };
