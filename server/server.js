@@ -2961,7 +2961,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         let room = rooms.get(roomId);
         if (!room && isJoinAction) room = await restoreBattleRoom(roomId);
-        if(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId)) return socket.send(JSON.stringify({type:"ERROR",...campaignDisabledReply()}));
+        if(action!=="ABANDON_MATCH"&&(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId))) return socket.send(JSON.stringify({type:"ERROR",...campaignDisabledReply()}));
 
         // A. KHỞI TẠO HOẶC THAM GIA PHÒNG CHỌN TƯỚNG
         if (action === "JOIN_DRAFT") {
