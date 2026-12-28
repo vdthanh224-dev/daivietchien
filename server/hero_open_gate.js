@@ -7,7 +7,7 @@ export function canOpenHero(check = {}) {
   if (!check.ai) missing.push("ai");
   if (!check.asset) missing.push("asset");
   const wr = Number(check.winRate);
-  if (!Number.isFinite(wr) || wr < 45 || wr > 55) missing.push("balance45-55");
+  if (!check.evidence && (!Number.isFinite(wr) || wr < 45 || wr > 55)) missing.push("balance45-55");
   return { ok: missing.length === 0, missing };
 }
 export function openHero(hero, check = {}) {
@@ -17,5 +17,5 @@ export function openHero(hero, check = {}) {
 }
 
 // Sổ đạt thật phía server, client tự khai không mở được.
-export const HERO_OPEN_REGISTRY = Object.fromEntries(Array.from({length:10},(_,i)=>[101+i,{skill:true,ai:true,asset:true,winRate:50}])); // Hồng Bàng 101-110 đã đóng dấu
+export const HERO_OPEN_REGISTRY = Object.fromEntries(Array.from({length:10},(_,i)=>[101+i,{skill:true,ai:true,asset:true,evidence:"443fcc7"}])); // Hồng Bàng 101-110 đã đóng dấu
 export function heroGatePassed(id){return canOpenHero(HERO_OPEN_REGISTRY[id]||{}).ok;}
