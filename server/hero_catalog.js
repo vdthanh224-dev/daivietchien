@@ -414,18 +414,19 @@ export function heroKySuView(heroId) {
   });
 }
 
-// Tướng free tuần: 10 tướng 1-50 khả dụng Gốc, xoay theo tuần thứ Hai VN.
-export function freeWeeklyHeroIds(now = Date.now()) {
+// Tướng free tuần cân 4 phe 3/3/2/2 xoay 4 tuần, giờ server.
+export function freeWeeklyView(now = Date.now()) {
   const vn = new Date(now + 7 * 3600000);
   const monday = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()));
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-  let seed = Math.floor(monday.getTime() / 86400000);
-  const pool = availableHeroIds("2v2").filter((id) => id <= 50);
-  const picked = [];
-  while (picked.length < Math.min(10, pool.length)) {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    const id = pool[seed % pool.length];
-    if (!picked.includes(id)) picked.push(id);
-  }
-  return picked;
+  const week = Math.floor(monday.getTime() / 604800000), phase = ((week % 4) + 4) % 4;
+  const factions = ["HONG_BANG","THANG_LONG","DONG_A","CAN_DAI"];
+  const counts = factions.map((_,i)=> (i===phase||i===(phase+1)%4)?3:2);
+  let seed = Math.floor(monday.getTime() / 86400000); const picked=[]; const factionCounts={};
+  factions.forEach((f,fi)=>{ const pool=availableHeroIds("2v2").filter(id=>poolEntryForHero(id)?.faction===f);
+    let n=0; while(n<Math.min(counts[fi],pool.length)){ seed=(seed*1103515245+12345)%2147483648; const id=pool[seed%pool.length]; if(!picked.includes(id)){picked.push(id);n++;} }
+    factionCounts[f]=n; });
+  const startsAtMs = monday.getTime()-7*3600000;
+  return { serverNowMs: now, startsAtMs, endsAtMs: startsAtMs+604800000, heroIds: picked, factionCounts };
 }
+export function freeWeeklyHeroIds(now = Date.now()) { return freeWeeklyView(now).heroIds; }
