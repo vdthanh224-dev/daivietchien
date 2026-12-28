@@ -886,6 +886,16 @@ export function buildAiTurnPlans(state, ai, rules) {
           62 + amount / 2 + (enemy.hp <= amount ? 320 : 0) + targetScore(enemy) / 40 - keep(spare[0]) / 3);
       }
     }
+    if (heroHasSkill(ai, 'BACH_VIET')) skill('Bách Việt', allyLow||ai, null, 66);
+    if (heroHasSkill(ai, 'BOC_TRUNG')) skill('Trăm Trứng', allyLow||ai, null, 60);
+    if (heroHasSkill(ai, 'VAN_LANG')) skill('Văn Lang', allyLow||ai, null, 64);
+    if (heroHasSkill(ai, 'DANG_NUI') && spare.length) skill('Dâng Núi', allyLow||ai, spare[0], 62);
+    if (heroHasSkill(ai, 'DANG_LU') && foe) skill('Dâng Lũ', foe, null, 68);
+    if (heroHasSkill(ai, 'NGUA_SAT')) skill('Ngựa Sắt', null, null, 72);
+    if (heroHasSkill(ai, 'TIEN_DUNG')) skill('Tiên Dung', allyLow||ai, null, 63);
+    if (heroHasSkill(ai, 'DUA_HAU')) skill('Dưa Hấu', allyLow||ai, null, 65);
+    if (heroHasSkill(ai, 'CHAN_TINH') && foe) skill('Chằn Tinh', foe, null, 61);
+    if (heroHasSkill(ai, 'CO_LOA')) skill('Cổ Loa', null, null, 64);
     if (heroHasSkill(ai, 'TRE_NGA') && !hand.some((c) => isSlash(c))
         && (hb.treNgaCountTurn || 0) < 2 && spare.length) {
       for (const enemy of enemies.filter((e) => inRange(ai, e) || hb.nguaSat)) {
