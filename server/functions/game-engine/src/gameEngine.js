@@ -20093,7 +20093,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       if (!extraData?.markCardId && s6170IsHuman(player)) {
         return s6170Prompt(state, "SAT_THAT_MARK", seat, target.seat,
           `🗡️ [Mật Dấu] Bạn đã xem bài tay của ${target.generalName}. Chọn bí mật 1 lá để đánh dấu: nếu địch dùng/bỏ lá đó trước đầu lượt sau của bạn, bạn rút 2 lá. Hết giờ hệ thống tự đánh dấu lá giá trị cao nhất.`,
-          { skillName: "Mật Dấu", title: `🗡️ SÁT THÁT: ĐÁNH DẤU BÀI ${target.generalName.toUpperCase()}`,
+          { skillName: "Mật Dấu", title: `🗡️ MẬT DẤU: ĐÁNH DẤU BÀI ${target.generalName.toUpperCase()}`,
             confirmText: "🗡️ ĐÁNH DẤU LÁ NÀY", passText: "ĐỂ HỆ THỐNG TỰ ĐÁNH DẤU",
             options: s6170CardOptions(target.hand) });
       }

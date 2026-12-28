@@ -8,7 +8,7 @@ export function gachaDrawHero(rand = Math.random) { return 1 + Math.floor(rand()
 
 // Một chuẩn sổ duy nhất cho mọi action: vé/mảnh chỉ số nguyên thật >=0,
 // alias khóa mảnh/lock gộp, biên lai tỉa 30 ngày + trần 500.
-const cleanInt = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0);
+const cleanInt = (v) => { if(typeof v!=="number"&&typeof v!=="string")return 0; const n=Number(v); return Number.isFinite(n)&&n>0?Math.floor(n):0; };
 export function normalizeGachaMember(m, now = Date.now()) {
   m.tickets = cleanInt(m.tickets);
   m.skinTickets = cleanInt(m.skinTickets);

@@ -841,13 +841,13 @@ export function buildAiTurnPlans(state, ai, rules) {
   if (heroHasSkill(ai, 'PHA_VAY') && (c35s.nghia || 0) >= 2 && allyLow && allyLow.hand.length >= 2)
     skill('Phá Vây', allyLow, null, 82);
   if (heroHasSkill(ai, 'BAC_PHAT') && foe) skill('Bắc Phạt', foe, null, 74);
-  if (heroHasSkill(ai, 'VAY_THANH_XAO') && foe) skill('Vây Thành', foe, null, 70);
+  if (heroHasSkill(ai, 'VAY_THANH_XAO') && foe) skill('Siết Vây', foe, null, 70);
   if (heroHasSkill(ai, 'QUYET_CHIEN') && foe && hand.some((c) => isSlash(c)))
     skill('Quyết Chiến', foe, null, 72);
   if (heroHasSkill(ai, 'HO_TONG') && allyLow) skill('Hộ Tống', allyLow, null, 68);
   if (heroHasSkill(ai, 'DAN_SOT') && allyLow) skill('Đan Sọt', allyLow, null, 60);
   if (heroHasSkill(ai, 'NHIEP_CHINH_TRAN') && allyLow && allyLow.hand.length >= 2)
-    skill('Nhiếp Chính', allyLow, null, 76);
+    skill('Trao Quyền', allyLow, null, 76);
   if (heroHasSkill(ai, 'HICH_VAN') && allyLow && allyLow.hand.length >= 2 && spare.length)
     skill('Hịch Văn', allyLow, spare[0], 72 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'GIAM_TRAN') && allyLow) skill('Giẫm Trận', null, null, 66);
@@ -866,7 +866,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     skill('Đánh Úp', null, null, 77);
   if (heroHasSkill(ai, 'CAI_CACH_HO') && hand.length >= 5) skill('Cải Cách', null, null, 56);
   if (heroHasSkill(ai, 'TIEN_GIAY_HO') && hand.length >= 4 && foe)
-    skill('Tiền Giấy', foe, null, 71);
+    skill('Tản Tài', foe, null, 71);
   if (heroHasSkill(ai, 'PHUC_BINH_LUU') && !c35s.ambushCard && hand.length >= 4 && spare.length)
     skill('Phục Binh', null, spare[0], 67 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'MAT_THU') && !c35s.matThuCard && hand.length >= 4 && spare.length)
