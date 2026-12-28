@@ -10,6 +10,8 @@ const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
 // Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
 export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
   ...[2,4,7,10,13,19,25,26,29,33,34,40,43,44,45,48,50,54,56,58].map(id => [id, ALL_MODES]),
+  // Trùng tu chỉ số lớn đợt 10 tướng đầu (2026-12-28): ẩn cả 4 mode tới nghiệm thu.
+  ...[1,3,6,8,9].map(id => [id, ALL_MODES]),
   // Chữa skill 35 tướng đợt 3-6 chưa nghiệm thu: ẩn cả 4 mode.
   ...[59,72,98,5,16,18,27,42,52,60,61,66,71,75,76,79,86,88,90,91,92,63,68,69,74,83,84,89,93,94,95,96,97,99,100].map(id => [id, ALL_MODES]),
   [80, ["1v1"]],

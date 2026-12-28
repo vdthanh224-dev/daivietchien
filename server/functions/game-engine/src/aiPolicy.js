@@ -1,4 +1,5 @@
 import { CARD_CATEGORIES as C, CARD_SUBTYPES as S, isSlash, isDodge, isPeach } from './deck.js';
+const hpUnits = (p) => (!p ? 0 : p.maxHp > 50 ? p.hp / 70 : p.hp);
 import { heroHasSkill } from './heroes.js';
 
 // Policy uses only the AI's cards and public board information. Legality and
@@ -52,8 +53,8 @@ export function aiEquipmentValue(player, card, viewerSeat = null, state = null) 
     }
     if (card.name?.includes('Thuận Thiên')) value += 12;
   }
-  if (card.subType === S.ARMOR) value += (player.hp <= 2 ? 36 : 20) + (heroHasSkill(player, 'CHAN_GIAP') ? 24 : 0);
-  if (card.subType === S.DEFENSIVE_HORSE) value += player.hp <= 2 ? 18 : 8;
+  if (card.subType === S.ARMOR) value += (hpUnits(player) <= 2 ? 36 : 20) + (heroHasSkill(player, 'CHAN_GIAP') ? 24 : 0);
+  if (card.subType === S.DEFENSIVE_HORSE) value += hpUnits(player) <= 2 ? 18 : 8;
   if (heroHasSkill(player, 'DONG_PHUC') || heroHasSkill(player, 'PHO_VUONG')) value += 12;
   if (heroHasSkill(player, 'CUONG_KY') && [S.WEAPON, S.ARMOR].includes(card.subType)) value += 18;
   return value;
@@ -63,11 +64,11 @@ export function aiCardKeepValue(player, card, state = null) {
   if (!card) return 0;
   const hand = player.hand || [];
   const allies = state ? (state.players || []).filter((p) => p.hp > 0 && sameTeam(state, player, p)) : [];
-  const allyDying = allies.some((p) => p.hp <= 1);
+  const allyDying = allies.some((p) => hpUnits(p) <= 1);
   const allyHurt = allies.some((p) => p.hp < p.maxHp);
   if (isPeach(card)) {
-    if (player.hp <= 1 || allyDying) return 125;
-    if (player.hp <= 2 || allies.some((p) => p.hp <= 2)) return 105;
+    if (hpUnits(player) <= 1 || allyDying) return 125;
+    if (hpUnits(player) <= 2 || allies.some((p) => hpUnits(p) <= 2)) return 105;
     return allyHurt || player.hp < player.maxHp ? 78 : 68;
   }
   const dodgeLike = isDodge(card)
@@ -77,7 +78,7 @@ export function aiCardKeepValue(player, card, state = null) {
     const count = hand.filter((c) => isDodge(c)
       || (heroHasSkill(player, 'TIEN_THOAI') && isSlash(c))
       || (heroHasSkill(player, 'THUY_BINH') && aiCardColor(c) === 'BLUE')).length;
-    const danger = player.hp <= 1 || allyDying ? 28 : player.hp <= 2 ? 16 : 0;
+    const danger = hpUnits(player) <= 1 || allyDying ? 28 : hpUnits(player) <= 2 ? 16 : 0;
     return 62 + danger - Math.max(0, count - 1) * 13;
   }
   if ([C.INSTANT_SCROLL, C.DELAYED_SCROLL].includes(card.category)) {
@@ -106,13 +107,13 @@ export function aiCardKeepValue(player, card, state = null) {
     return value;
   }
   if (card.subType === S.WINE) {
-    if (player.hp <= 1) return 82;
+    if (hpUnits(player) <= 1) return 82;
     return heroHasSkill(player, 'MAI_KIEM') ? 58 : 28;
   }
   if (heroHasSkill(player, 'THUY_KE') && aiCardColor(card) === 'ORANGE' && !isSlash(card) && !isDodge(card)) return 42;
   if (heroHasSkill(player, 'DUNG_TUONG_LE') && aiCardColor(card) === 'BLACK') return 44;
   if (heroHasSkill(player, 'DUC_THUYEN') && aiCardColor(card) === 'BLACK') return 38;
-  if (heroHasSkill(player, 'HO_QUOC') && card?.suit === 'Đỏ' && allies.some((x) => x.hp <= 2)) return 58;
+  if (heroHasSkill(player, 'HO_QUOC') && card?.suit === 'Đỏ' && allies.some((x) => hpUnits(x) <= 2)) return 58;
   if (heroHasSkill(player, 'THAN_CO') && aiCardColor(card) === 'BLACK') return 40;
   return 28;
 }
@@ -131,7 +132,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   const reserveDodge = [...hand].reverse().find((c) => isDodge(c)
     || (heroHasSkill(ai, 'TIEN_THOAI') && isSlash(c))
     || (heroHasSkill(ai, 'THUY_BINH') && aiCardColor(c) === 'BLUE'));
-  const reservePeach = (ai.hp <= 2 || allies.some((p) => p.hp <= 1))
+  const reservePeach = (hpUnits(ai) <= 2 || allies.some((p) => hpUnits(p) <= 1))
     ? [...hand].reverse().find(isPeach) : null;
   const spare = cheap.filter((c) => c !== reserveDodge && c !== reservePeach && keep(c) < 55);
   const spareExcluding = (...excluded) => spare.filter((c) => !excluded.some((x) => x && c.id === x.id));
@@ -158,12 +159,12 @@ export function buildAiTurnPlans(state, ai, rules) {
   };
   const attackScore = (target, damage = 1, options = {}) => {
     let score = 58 + targetScore(target) / 15 + dynastyRolePriority(target)
-      + (target.hp <= damage ? 800 : 0)
+      + (hpUnits(target) <= damage ? 800 : 0)
       - Math.min(target.hand?.length || 0, 5) * 3;
     // Focus fire: an enemy already wounded by the teammate is worth finishing
     // before opening a second healthy target.
-    if (target.hp <= 2) score += 28;
-    if (allies.some((ally) => ally.hp <= 1) && turnStepsTo(target) <= 2) score += 24;
+    if (hpUnits(target) <= 2) score += 28;
+    if (allies.some((ally) => hpUnits(ally) <= 1) && turnStepsTo(target) <= 2) score += 24;
     if (lanTraiTargetSeat && target.seat !== lanTraiTargetSeat) score -= 5000;
     // Breaking Chiêu Dụ costs 3 hand cards or an equipment. Only pay it for
     // a kill (or an overwhelming dynasty objective), not a routine hit.
@@ -174,7 +175,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     const victimValue = (p, friendly) => {
       const responseCards = kind === 'dodge' ? 0.28 : 0.42;
       const likelyHit = Math.max(0.12, 1 - Math.min(0.82, (p.hand?.length || 0) * responseCards));
-      const base = p.hp <= 1 ? 620 : p.hp <= 2 ? 150 : 52;
+      const base = hpUnits(p) <= 1 ? 620 : hpUnits(p) <= 2 ? 150 : 52;
       return base * likelyHit * (friendly ? 1.25 : 1);
     };
     return enemies.reduce((v, p) => v + victimValue(p, false), 0)
@@ -186,9 +187,9 @@ export function buildAiTurnPlans(state, ai, rules) {
     const enemySlashEstimate = Math.ceil((target.hand?.length || 0) * 0.42);
     const reserve = ownSlash - enemySlashEstimate;
     let score = attackScore(target) + extraSlashValue + reserve * 36 - (reserve < 0 ? 72 : 0);
-    if (target.hp <= 1) score += 120;
-    if (ai.hp <= 1 && reserve < 1) score -= 500;
-    if (allies.some((ally) => ally.hp <= 1) && target.hp > 1) score -= 80;
+    if (hpUnits(target) <= 1) score += 120;
+    if (hpUnits(ai) <= 1 && reserve < 1) score -= 500;
+    if (allies.some((ally) => hpUnits(ally) <= 1) && hpUnits(target) > 1) score -= 80;
     return score;
   };
   const add = (kind, score, cardId, targetSeat = 0, extra = {}) => {
@@ -201,7 +202,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   const slashTargets = (card) => enemies.filter((p) => validTarget(card, p));
   const offensiveSlash = slashAllowed && slashes.some((c) => slashTargets(c).length);
   for (const card of hand) {
-    if (isPeach(card) && ai.hp < ai.maxHp) play(card, ai, ai.hp <= 1 ? 1500 : ai.hp <= 2 ? 220 : 100);
+    if (isPeach(card) && ai.hp < ai.maxHp) play(card, ai, hpUnits(ai) <= 1 ? 1500 : hpUnits(ai) <= 2 ? 220 : 100);
     if (card.subType === S.EX_NIHILO) play(card, ai, 90);
     if (card.subType === S.KHO_NHUC_KE && ai.hp >= 3) play(card, ai, 50 + (heroHasSkill(ai, 'HICH_NGHIA') ? 20 : 0));
     if (card.category === C.EQUIPMENT) {
@@ -266,8 +267,8 @@ export function buildAiTurnPlans(state, ai, rules) {
       }
     }
     if (card.subType === S.WINE && offensiveSlash && !ai.isWineBuffActive && (!ai.wineUsedThisTurn || heroHasSkill(ai, 'BAO_NO'))) {
-      const lethalSetup = enemies.some((p) => p.hp === 2 && slashes.some((c) => validTarget(c, p)));
-      if (ai.hp > 1 || lethalSetup) play(card, ai, lethalSetup ? 175 : 66);
+      const lethalSetup = enemies.some((p) => hpUnits(p) === 2 && slashes.some((c) => validTarget(c, p)));
+      if (hpUnits(ai) > 1 || lethalSetup) play(card, ai, lethalSetup ? 175 : 66);
     }
     if (card.subType === S.IRON_CHAIN) {
       const chainedFriend = friends.find((p) => p.isChained);
@@ -286,7 +287,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
     if (card.subType === S.MO_YEN_TIEC) {
       const balance = state.players.filter((p) => p.hp > 0 && p.hp < p.maxHp)
-        .reduce((total, p) => total + (friends.includes(p) ? (p.hp <= 1 ? 8 : 3) : -2), 0);
+        .reduce((total, p) => total + (friends.includes(p) ? (hpUnits(p) <= 1 ? 8 : 3) : -2), 0);
       if (balance > 0) play(card, null, 65 + balance * 10);
     }
     if ([S.ARROW_RAIN, S.BARBARIAN_INVASION].includes(card.subType)) {
@@ -294,8 +295,8 @@ export function buildAiTurnPlans(state, ai, rules) {
       if (benefit > 18) play(card, null, benefit);
     }
     if (card.subType === S.HARVEST) {
-      const need = friends.reduce((v, p) => v + (p.hp <= 1 ? 3 : p.hand.length <= 1 ? 2 : 1), 0)
-        - enemies.reduce((v, p) => v + (p.hp <= 1 ? 2 : 1), 0);
+      const need = friends.reduce((v, p) => v + (hpUnits(p) <= 1 ? 3 : p.hand.length <= 1 ? 2 : 1), 0)
+        - enemies.reduce((v, p) => v + (hpUnits(p) <= 1 ? 2 : 1), 0);
       if (need >= 0) play(card, null, 34 + need * 12);
     }
     if (card.subType === S.TAU_VI_THUONG_SACH && ai.equipments?.length) {
@@ -413,7 +414,7 @@ export function buildAiTurnPlans(state, ai, rules) {
         if (score > 62) skill('Tây Phu', enemy, costs.map((c) => c.id).join('|'), score);
       }
     }
-    if (heroHasSkill(ai, 'DINH_QUOC') && (slashes.length > 0 || enemy.hand.length <= 2 || enemy.hp <= 2)) { // final38: Tận Trung hoàn bài sau Huyết Chiến
+    if (heroHasSkill(ai, 'DINH_QUOC') && (slashes.length > 0 || enemy.hand.length <= 2 || hpUnits(enemy) <= 2)) { // final38: Tận Trung hoàn bài sau Huyết Chiến
       const cost = spare.find((c) => c.suit === "Đen");
       if (cost) skill('Định Quốc', enemy, cost, attack - keep(cost) / 2);
     }
@@ -442,16 +443,16 @@ export function buildAiTurnPlans(state, ai, rules) {
     const cost = costs[0];
     if (cost) {
       const delayedValue = aiScrollValue(ai, cost, state);
-      const need = hand.length <= 2 || ai.hp <= 2 || !reserveDodge ? 28 : 0;
+      const need = hand.length <= 2 || hpUnits(ai) <= 2 || !reserveDodge ? 28 : 0;
       const score = 64 + need - delayedValue / 2;
       const playableDelayed = cost.subType === S.ACEDIA && enemies.length > 0;
-      if (score > 42 && (!playableDelayed || ai.hp <= 1)) {
+      if (score > 42 && (!playableDelayed || hpUnits(ai) <= 1)) {
         skill('Thiên Cảm', null, cost, score);
       }
     }
   }
   if (heroHasSkill(ai, 'CAI_CACH') && !used.CaiCach && spare.length >= 3) skill('Cải Cách', null, spare.slice(0, 3).map((c) => c.id).join('|'), 38); // final37 doi 3 lay 2
-  if (heroHasSkill(ai, 'TRAC_LAC') && ai.hp <= 2 && !ai.isWineBuffActive && !ai.wineUsedThisTurn && offensiveSlash) {
+  if (heroHasSkill(ai, 'TRAC_LAC') && hpUnits(ai) <= 2 && !ai.isWineBuffActive && !ai.wineUsedThisTurn && offensiveSlash) {
     const cost = spare.find((c) => c.suit === "Đen" && !canSlashWith(c));
     if (cost) skill('Trác Lạc', null, cost, 72);
   }
@@ -463,7 +464,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   for (const ally of allies) {
     if (heroHasSkill(ai, 'TRAO_BAO') && ally.hp < ally.maxHp) {
       const cost = hand.find((c) => c.category === C.EQUIPMENT) || (ai.equipments || []).find((c) => aiEquipmentValue(ai, c) < 50);
-      if (cost) skill('Trao Bào', ally, cost, ally.hp <= 1 ? 300 : 115);
+      if (cost) skill('Trao Bào', ally, cost, hpUnits(ally) <= 1 ? 300 : 115);
     }
     if (heroHasSkill(ai, 'DINH_TRIEU') && !used.DinhTrieu) {
       const cost = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
@@ -471,7 +472,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
     if (heroHasSkill(ai, 'NHIEP_CHINH_Y_LAN') && !used.NhiepChinhGift && hand.length > 1) {
       const cost = hand.find((c) => isPeach(c) && ally.hp < ally.maxHp && ai.hp >= ai.maxHp) || spare[0];
-      if (cost) skill('Thùy Liêm', ally, cost, isPeach(cost) && ally.hp <= 1 ? 200 : 34);
+      if (cost) skill('Thùy Liêm', ally, cost, isPeach(cost) && hpUnits(ally) <= 1 ? 200 : 34);
     }
     if (heroHasSkill(ai, 'DIEN_HONG') && !ally.dienHongBuff) {
       const cost = spare.find((c) => c.category === C.INSTANT_SCROLL || c.category === C.DELAYED_SCROLL);
@@ -495,8 +496,8 @@ export function buildAiTurnPlans(state, ai, rules) {
     for (const enemy of enemies.filter((p) => distance(ai, p) <= 2)) {
       const cost = blackCosts[0];
       if (!cost) continue;
-      const lethal = enemy.hp <= 1;
-      const valuable = enemy.hp <= 2 || enemy.equipments?.length >= 2 || enemies.length === 1;
+      const lethal = hpUnits(enemy) <= 1;
+      const valuable = hpUnits(enemy) <= 2 || enemy.equipments?.length >= 2 || enemies.length === 1;
       if (lethal || valuable) {
         skill('Mật Hiệu', enemy, cost, (lethal ? 760 : 150) + targetScore(enemy) / 30 - keep(cost) / 3);
       }
@@ -513,14 +514,14 @@ export function buildAiTurnPlans(state, ai, rules) {
     skill('Giấu Vàng', null, chosen.map((c) => c.id).join('|'), 52 + equipment.length * 18);
   }
   if (heroHasSkill(ai, 'TRUYEN_NGHE') && !s7180ai.roundUsed?.TruyenNghe && allies.length) {
-    const ownLethal = enemies.some((enemy) => enemy.hp <= 1 && slashes.some((c) => validTarget(c, enemy)));
-    if (!ownLethal && (!offensiveSlash || allies.some((ally) => ally.hp <= 1))) {
+    const ownLethal = enemies.some((enemy) => hpUnits(enemy) <= 1 && slashes.some((c) => validTarget(c, enemy)));
+    if (!ownLethal && (!offensiveSlash || allies.some((ally) => hpUnits(ally) <= 1))) {
       for (const ally of allies) {
         const allyTurnSoon = turnStepsTo(ally) <= 2;
-        const needsDefense = ally.hp <= 1 || (ally.hp <= 2 && enemyActsBefore(ally));
+        const needsDefense = hpUnits(ally) <= 1 || (hpUnits(ally) <= 2 && enemyActsBefore(ally));
         const canAttackSoon = allyTurnSoon && (ally.hand?.length || 0) >= 2;
         const mode = needsDefense ? 'THU' : 'CONG';
-        const score = ally.hp <= 1 ? 150 : needsDefense ? 64 : canAttackSoon ? 40 : 0;
+        const score = hpUnits(ally) <= 1 ? 150 : needsDefense ? 64 : canAttackSoon ? 40 : 0;
         skill('Truyền Nghệ', ally, mode, score, { mode });
       }
     }
@@ -563,7 +564,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     const attack = attackScore(enemy);
     if (heroHasSkill(ai, 'MAI_KIEM') && slashAllowed && inRange(ai, enemy)) {
       const wine = hand.find((c) => c.subType === S.WINE);
-      const reserveWine = ai.hp <= 1 && enemy.hp > 1;
+      const reserveWine = hpUnits(ai) <= 1 && hpUnits(enemy) > 1;
       if (wine && !reserveWine) {
         const bypassValue = enemy.hand.length >= 2 || enemy.equipments?.some((e) => e.subType === S.ARMOR) ? 46 : 16;
         skill('MAI_KIEM', enemy, wine, attack + bypassValue);
@@ -603,7 +604,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       && state.players.filter((p) => p.skillState8190?.ham?.ownerSeat === ai.seat).length < 2) {
       const canExploit = slashes.length > 0 || allies.some((ally) => turnStepsTo(ally) <= 2);
       const score = 42 + (enemy.equipments?.some((e) => e.subType === S.ARMOR) ? 28 : 0)
-        + (canExploit ? 24 : -18) + (enemy.hp <= 2 ? 18 : 0) - keep(spare[0]) / 3;
+        + (canExploit ? 24 : -18) + (hpUnits(enemy) <= 2 ? 18 : 0) - keep(spare[0]) / 3;
       if (score > 44) skill('DIA_DAO', enemy, spare[0], score);
     }
   }
@@ -616,7 +617,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     const ally = [...friends].sort((a, b) => a.hp - b.hp)[0] || ai;
     const duplicateDodge = hand.filter(isDodge).length >= 2 ? hand.find(isDodge) : null;
     const matLenh = duplicateDodge || spare[0];
-    if (matLenh) skill('KHU_MAT', ally, matLenh, ally.hp <= 1 ? 95 : 55);
+    if (matLenh) skill('KHU_MAT', ally, matLenh, hpUnits(ally) <= 1 ? 95 : 55);
   }
   if (heroHasSkill(ai, 'MA_YEN') && !s8190.maYen && !used.MaYen8190) {
     const slash = cheap.find((c) => isSlash(c));
@@ -643,7 +644,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     }
   }
   if (heroHasSkill(ai, 'THIEN_BINH') && (s6170ai.thienBinh?.length || 0) < 2) {
-    skill('Thiên Binh', null, null, ai.hp <= 2 ? 82 : 58);
+    skill('Thiên Binh', null, null, hpUnits(ai) <= 2 ? 82 : 58);
   }
   if (heroHasSkill(ai, 'HAM_TU') && !s6170ai.hamTu) {
     const slashCost = cheap.find((c) => isSlash(c) && c !== reserveDodge
@@ -678,19 +679,19 @@ export function buildAiTurnPlans(state, ai, rules) {
     const ally = [...allies].sort((a, b) => a.hp - b.hp || a.hand.length - b.hand.length)[0];
     const duplicateDodge = hand.filter(isDodge).length >= 2 ? hand.find(isDodge) : null;
     const book = duplicateDodge || spare[0];
-    if (book) skill('Truyền Đạo', ally, book, (ally.hp <= 1 ? 128 : ally.hp <= 2 ? 88 : 56) - keep(book) / 5);
+    if (book) skill('Truyền Đạo', ally, book, (hpUnits(ally) <= 1 ? 128 : hpUnits(ally) <= 2 ? 88 : 56) - keep(book) / 5);
   }
   if (heroHasSkill(ai, 'CHIEU_DU') && !s6170ai.chieuDu && spare.length) {
     for (const enemy of enemies) {
       const threat = (enemy.hand.length >= 2 ? 22 : 0) + (enemy.equipments?.length ? 10 : 0)
-        + (turnStepsTo(enemy) <= 2 ? 24 : 0) + (allies.some((ally) => ally.hp <= 1) ? 34 : 0);
-      const score = 42 + threat - keep(spare[0]) / 3 - (enemy.hp <= 1 ? 28 : 0);
+        + (turnStepsTo(enemy) <= 2 ? 24 : 0) + (allies.some((ally) => hpUnits(ally) <= 1) ? 34 : 0);
+      const score = 42 + threat - keep(spare[0]) / 3 - (hpUnits(enemy) <= 1 ? 28 : 0);
       if (score > 44) skill('Chiêu Dụ', enemy, spare[0], score);
     }
   }
   if (heroHasSkill(ai, 'LAN_TRAI') && !s6170ai.lanTrai && spare.length && slashes.length) {
     for (const enemy of enemies) {
-      const otherDying = enemies.some((p) => p.seat !== enemy.seat && p.hp <= 1);
+      const otherDying = enemies.some((p) => p.seat !== enemy.seat && hpUnits(p) <= 1);
       if (otherDying) continue;
       const score = attackScore(enemy) - 18 - keep(spare[0]) / 3;
       if (score > 48) skill('Lẫn Trại', enemy, spare[0], score);
@@ -742,7 +743,7 @@ export function buildAiTurnPlans(state, ai, rules) {
       const taken = [...target.equipments].sort((a, b) => aiEquipmentValue(ai, b) - aiEquipmentValue(ai, a))[0];
       const takenValue = aiEquipmentValue(ai, taken, ai.seat, state);
       const score = takenValue + (isAlly ? -18 : 44) - keep(gift) / 2
-        + (target.hp <= 1 && !isAlly ? -12 : 0);
+        + (hpUnits(target) <= 1 && !isAlly ? -12 : 0);
       if (score > 42) skill('Sứ Giả', target, gift, score, { takeEquipmentId: taken.id });
     }
   }
@@ -778,14 +779,14 @@ export function buildAiTurnPlans(state, ai, rules) {
   }
   if (heroHasSkill(ai, 'THUAN_HOA') && (s91100ai.danMarks || 0) >= 3) {
     const ally = allies.filter((p) => p.hp < p.maxHp).sort((a, b) => a.hp - b.hp)[0];
-    if (ally) skill('Thuận Hóa', ally, null, ally.hp <= 1 ? 520 : 150);
+    if (ally) skill('Thuận Hóa', ally, null, hpUnits(ally) <= 1 ? 520 : 150);
     else skill('Thuận Hóa', null, null, hand.length <= 2 ? 88 : 64);
   }
   if (heroHasSkill(ai, 'TIEP_LUONG') && !s91100ai.boat && allies.length && hand.length >= 2) {
     const ally = [...allies].sort((a, b) => a.hp - b.hp || a.hand.length - b.hand.length)[0];
     const gift = spare.find((c) => isDodge(c) || isSlash(c) || c.category === C.EQUIPMENT) || spare[0];
     if (gift) {
-      skill('Tiếp Lương', ally, gift, (ally.hp <= 1 ? 150 : ally.hand.length <= 1 ? 92 : 56) - keep(gift) / 5);
+      skill('Tiếp Lương', ally, gift, (hpUnits(ally) <= 1 ? 150 : ally.hand.length <= 1 ? 92 : 56) - keep(gift) / 5);
     }
   }
 
@@ -794,7 +795,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   const c2 = ai.chua2 || {};
   if (heroHasSkill(ai, 'TRU_GIAN')) {
     const tiem = (state.players || []).find((x) => x.seat === c2.tiemSeat);
-    if ((c2.chung || 0) >= 3 || ((c2.chung || 0) >= 2 && tiem && tiem.hp <= 1 && !tiem.dead))
+    if ((c2.chung || 0) >= 3 || ((c2.chung || 0) >= 2 && tiem && hpUnits(tiem) <= 1 && !tiem.dead))
       skill('Trừ Gian', null, null, 130);
   }
   if (heroHasSkill(ai, 'LEO_THANH') && (c2.bao || []).length >= 3) skill('Leo Thành', null, null, 125);
@@ -803,7 +804,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   if (heroHasSkill(ai, 'CAY_TICH') && (c2.ruong || []).length < 3 && spare.length && hand.length >= 4)
     skill('Cày Tịch', null, spare[0], 62 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'PHAT_CHAN') && spare.length && hand.length >= 4
-      && allies.some((x) => x.hp <= 2 || x.hand.length === 0))
+      && allies.some((x) => hpUnits(x) <= 2 || x.hand.length === 0))
     skill('Phát Chẩn', null, spare[0], 58 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'OAN_HAN') && (c2.oan || 0) >= 2) skill('Oán Hận', null, null, 68);
   if (heroHasSkill(ai, 'TUNG_BINH') && (c2.sao || 0) > 0) skill('Tụng Bình', null, null, 72);
@@ -819,9 +820,9 @@ export function buildAiTurnPlans(state, ai, rules) {
   // aiKnownTeammates; chỉ đọc chua35 của chính AI, giữ Đỡ/Bánh Chưng cứu.
   const c35s = ai.chua35 || {};
   const allyLow = allies[0] || null;
-  if (heroHasSkill(ai, 'TRAN_QUAN') && allyLow && allyLow.hp <= 2 && spare.length)
+  if (heroHasSkill(ai, 'TRAN_QUAN') && allyLow && hpUnits(allyLow) <= 2 && spare.length)
     skill('Trấn Quân', allyLow, spare[0], 120 - keep(spare[0]) / 4);
-  if (heroHasSkill(ai, 'TRUNG_NGHIA') && (c35s.nghia || 0) >= 2 && ai.hp <= 2)
+  if (heroHasSkill(ai, 'TRUNG_NGHIA') && (c35s.nghia || 0) >= 2 && hpUnits(ai) <= 2)
     skill('Trung Nghĩa', null, null, 115);
   if (heroHasSkill(ai, 'NGHIA_QUAN') && (c35s.nghia || 0) >= 2 && foe && slashAllowed)
     skill('Nghĩa Quân', foe, null, 78);
@@ -860,7 +861,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     skill('Mật Thư', null, spare[0], 65 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'MAT_VU_LE') && !c35s.matVuCard && hand.length >= 4 && spare.length)
     skill('Mật Vũ', null, spare[0], 69 - keep(spare[0]) / 4);
-  if (heroHasSkill(ai, 'XUAT_GIA') && ai.hp <= 2 && c35s.stance35 !== 'TU')
+  if (heroHasSkill(ai, 'XUAT_GIA') && hpUnits(ai) <= 2 && c35s.stance35 !== 'TU')
     skill('Xuất Gia', null, null, 59, { stance: 'TU' });
   return plans.sort((a, b) => b.score - a.score);
 }
