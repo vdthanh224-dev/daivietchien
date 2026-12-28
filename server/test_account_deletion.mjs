@@ -98,6 +98,6 @@ ok(!("u10" in rows.get("guilds:merit_board_"+mc).entries),"quét merit_board");
 ok(!rows.get("guilds:g10").members.includes("u11")&&!rows.get("guilds:g10").deputies.includes("u11"),"members/deputies dọn người ngoài đoàn");
 console.log(`\n${pass} PASS`);
 // Gate chính cùng giây không oan
-const sec=Math.floor(now/1000)*1000; rows.set("guild_members:u7",{sessionEpoch:1,sessionEpochAt:sec+500});
-ok(await deletionGate(db,{$id:"u7",authIssuedAt:sec},"event_view")===null,"gate cung giay khong oan");
+const sec=Math.floor(now/1000)*1000; rows.set("guild_members:u9",{sessionEpoch:1,sessionEpochAt:sec+500});
+ok(await deletionGate(db,{$id:"u9",authIssuedAt:sec},"event_view")===null,"gate cung giay khong oan");
 console.log("PASS gate cung giay");
