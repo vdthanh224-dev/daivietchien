@@ -634,8 +634,9 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       extra = { applicationCancelled: true }; markReceipt();
     }
 
+    normalizeChronicle(m); // view cũng ghi sổ sạch, alias/rác không sống lại
+    await tx.put("guild_members", uid, m);
     if (action !== "view") {
-      await tx.put("guild_members", uid, m);
       if (g) {
         if (g.members.length) await tx.put("guilds", guildId, g);
         else await tx.remove("guilds", guildId);

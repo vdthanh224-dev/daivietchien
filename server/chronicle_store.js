@@ -16,12 +16,12 @@ export function normalizeChronicleProgress(value) {
   }
   return result;
 }
-export function normalizeChronicleGold(value) {
+export function normalizeChronicleGold(value, now = Date.now()) {
   const result = {};
   for (const [key, v] of entriesOf(value)) {
     const chapter = Number(key);
     if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) continue;
-    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) continue;
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > now + 300000) continue; // mốc tương lai xa là rác, không khóa claim
     if (!result[chapter] || v < result[chapter]) result[chapter] = v;
   }
   return result;
