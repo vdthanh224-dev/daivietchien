@@ -4,6 +4,7 @@
 // chặn bằng requestId/khóa tự nhiên; vai trò đọc từ dữ liệu server.
 import { pvpRecordFromHistory } from "./leaderboard_store.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
+import { normalizeChronicle, normalizeChronicleProgress, normalizeChronicleGold } from "./chronicle_store.js";
 const DAY = 86400000;
 const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
@@ -322,11 +323,11 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
     } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
-      const chapter = Number(input.chapter); { const _norm=o=>{const r={}; if(Array.isArray(o)) o.forEach((v,i)=>{if(v&&i>=1&&i<=8)r[i]=v;}); else if(o&&typeof o==="object") for(const [k,v] of Object.entries(o)){const n=Number(k); if(Number.isInteger(n)&&n>=1&&n<=8&&v&&(r[n]!=="gold"||v==="gold")) r[n]=v;} return r;}; m.chronicleGold=_norm(m.chronicleGold); m.chronicleProgress=_norm(m.chronicleProgress); }
+      const chapter = Number(input.chapter); normalizeChronicle(m);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
-      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? new Set(m.ownedHeroes.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100)).size : 0; m.chronicleProgress = m.chronicleProgress && typeof m.chronicleProgress==="object" && !Array.isArray(m.chronicleProgress) ? m.chronicleProgress : {}; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
-      else if (!(m.chronicleGold && typeof m.chronicleGold==="object" && !Array.isArray(m.chronicleGold) && m.chronicleGold[chapter]) && m.chronicleProgress?.[chapter] !== "gold" && m.chronicleProgress?.[String(chapter)] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
-      if (action === "chronicle_gold_claim") { m.chronicleGold = m.chronicleGold && typeof m.chronicleGold === "object" && !Array.isArray(m.chronicleGold) ? m.chronicleGold : {};
+      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? new Set(m.ownedHeroes.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100)).size : 0; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
+      else if (!m.chronicleGold[chapter] && m.chronicleProgress[chapter] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
+      if (action === "chronicle_gold_claim") {
       if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
       else {
         m.chronicleGold[chapter] = now;
@@ -706,7 +707,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       buyPrices: GUILD_ECONOMY.bossBuyPrices,
       canBuy: bossState === "alive" && d.bossFreeUsed >= GUILD_ECONOMY.bossFreeTurns && d.bossBought < 3 },
     log: guild?.log || [], asked: m.asked, received: m.received,
-    bossPoints: nonNeg(m.bossPoints), chronicleProgress: Object.fromEntries(Object.entries(Array.isArray(m.chronicleProgress)?Object.fromEntries(m.chronicleProgress.map((v,i)=>[i,v]).filter(([i,v])=>i>=1&&i<=8&&v)):(m.chronicleProgress&&typeof m.chronicleProgress==="object"?m.chronicleProgress:{})).filter(([k,v])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=8&&v).map(([k,v])=>[Number(k),v])), chronicleGold: Object.fromEntries(Object.entries(Array.isArray(m.chronicleGold)?Object.fromEntries(m.chronicleGold.map((v,i)=>[i,v]).filter(([i,v])=>i>=1&&i<=8&&v)):(m.chronicleGold&&typeof m.chronicleGold==="object"?m.chronicleGold:{})).filter(([k,v])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=8&&v).map(([k,v])=>[Number(k),v])), relicCatalog: {armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}, relicsUnlocked: Object.entries({armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}).filter(([,v])=>v<=nonNeg(m.bossPoints)).map(([k])=>k), relicNotice: "Thánh Vật chưa đủ ngưỡng sẽ không được mang vào boss tuần; xem relicCatalog/relicsUnlocked.", wallet: walletView(m) };
+    bossPoints: nonNeg(m.bossPoints), chronicleProgress: normalizeChronicleProgress(m.chronicleProgress), chronicleGold: normalizeChronicleGold(m.chronicleGold), relicCatalog: {armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}, relicsUnlocked: Object.entries({armor:0,herb:0,arrow:100,book:200,seal:300,drum:400}).filter(([,v])=>v<=nonNeg(m.bossPoints)).map(([k])=>k), relicNotice: "Thánh Vật chưa đủ ngưỡng sẽ không được mang vào boss tuần; xem relicCatalog/relicsUnlocked.", wallet: walletView(m) };
 }
 
 export async function guildBossAttemptInfo(db,{uid,attemptId}, now = Date.now()){
