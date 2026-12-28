@@ -384,23 +384,74 @@ export function createDeck168() {
 // Bộ 144 hệ máu lớn 2v2 đúng bảng: Trảm46 Đỡ34 Bánh Chưng6
 // Miếng Trầu6 Cẩm Nang29 Trang bị23 (kế hoạch tỉ lệ lá 2026-12-28).
 export function createDeck144() {
-  const base = createDeck80();
-  const suits = ["Đỏ", "Cam", "Đen", "Xanh Dương"];
-  const extras = [];
-  const add = (pred, count, tag) => {
-    const pool = base.filter(pred);
-    for (let i = 0; i < count; i++) {
-      const src = pool[i % pool.length];
-      extras.push({ ...src, id: `${src.id}:144${tag}${i}`,
-        suit: suits[(i + tag.length) % 4], rank: i % 5 === 0 ? 7 : i % 11 });
-    }
+  // Làm lại lá bài 2026-12-28: bảng tường minh, không nhân bản cơ học bộ 104.
+  // Trảm46 (thường34/Hỏa6/Thủy6) Đỡ34 Bánh6 Trầu6 Cẩm29 Trang23;
+  // bốn màu mỗi màu đúng 36 lá; số 7 đúng 10 lá cho Thất Trảm;
+  // mô tả ghi số thật hệ máu lớn. Giáp cũ giữ nguyên hiệu ứng,
+  // Áo Bào Hoàng Tộc chặn 140 máu sau giảm Trí rồi vỡ.
+  const specs = [];
+  const add = (count, name, category, subType, desc, suits, range = 1, distMod = 0) => {
+    for (let i = 0; i < count; i++)
+      specs.push({ name, category, subType, desc, suit: suits[i % suits.length], range, distMod });
   };
-  add(c => [0, 1, 2].includes(c.subType), 12, "tram");
-  add(c => c.subType === 3, 20, "do");
-  add(c => c.subType === 5, 2, "trau");
-  add(c => c.category === 2 || c.category === 3, 4, "cam");
-  add(c => c.category === 1, 2, "trang");
-  return [...base, ...extras];
+  const S4 = ["Đỏ", "Cam", "Đen", "Xanh Dương"];
+  add(34, "Trảm", 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", S4);
+  add(6, "Trảm - Hỏa", 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", ["Đỏ", "Cam"]);
+  add(6, "Trảm - Thủy", 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", ["Đen", "Xanh Dương"]);
+  add(34, "Đỡ", 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", S4);
+  add(6, "Bánh Chưng", 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", ["Đỏ", "Cam"]);
+  add(6, "Miếng Trầu", 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", ["Cam", "Xanh Dương", "Đỏ", "Đen"]);
+  // Cẩm Nang 29
+  add(2, "Xích Tâm Tỏa", 2, 15, "Chọn tối đa 2 mục tiêu đưa vào hoặc thoát trạng thái xích (cùng nhận sát thương Hỏa/Thủy lan truyền), hoặc đổi lá này lấy 1 lá mới", ["Đen", "Xanh Dương"]);
+  add(2, "Diệu Kế Phá Mưu", 2, 10, "Vô hiệu hóa 1 Cẩm Nang đang chờ xử lý", ["Đỏ", "Đen"]);
+  add(2, "Vườn Không Nhà Trống", 2, 11, "Hủy 1 lá trên tay úp hoặc 1 trang bị của 1 mục tiêu", ["Xanh Dương", "Đen"]);
+  add(2, "Đột Kích Trộm Lương", 2, 12, "Lấy 1 lá trên tay úp hoặc 1 trang bị của mục tiêu trong khoảng cách 1 về tay mình", ["Đen", "Cam"]);
+  add(3, "Dụng Binh Như Thần", 2, 13, "Rút 2 lá bài", ["Đỏ", "Cam", "Xanh Dương"]);
+  add(2, "Huyết Chiến", 2, 14, "Chọn 1 mục tiêu: hai bên luân phiên đánh Trảm, đối phương đánh trước; người dừng trước chịu 70 sát thương qua giảm Trí", ["Cam", "Đỏ"]);
+  add(1, "Mở Kho Cứu Tế", 2, 16, "Lật số lá bằng số người còn sống, lần lượt mỗi người chọn 1 lá nhận vào tay", ["Cam"]);
+  add(1, "Giặc Tới", 2, 17, "Mọi người khác phải đánh 1 Trảm, không đánh chịu 70 sát thương qua giảm Trí", ["Đen"]);
+  add(2, "Mưa Tên Liên Châu", 2, 18, "Mọi người khác phải đánh 1 Đỡ, không đánh chịu 70 sát thương qua giảm Trí", ["Đỏ", "Cam"]);
+  add(2, "Thủy Triều Rút", 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí", ["Đỏ", "Xanh Dương"]);
+  add(1, "Mượn Gươm Diệt Địch", 2, 24, "Buộc người có Vũ khí đánh Trảm vào 1 mục tiêu; không đánh thì đưa Vũ khí cho người dùng lá này", ["Xanh Dương"]);
+  add(1, "Mở Yến Tiệc", 2, 25, "Lần lượt từng người bị mất máu được hồi 70 máu", ["Đỏ"]);
+  add(1, "Hịch Tướng Sĩ", 2, 26, "Bạn và 1 người khác bạn chọn bỏ 1 lá để nhận Sục Sôi: 1 vòng không giới hạn Trảm, tầm đánh +1; hoặc đổi lá này lấy 1 lá mới", ["Cam"]);
+  add(1, "Khổ Nhục Kế", 2, 28, "Nhận 70 sát thương qua giảm Trí, sau đó rút 3 lá bài", ["Đen"]);
+  add(1, "Đại Hồng Thủy", 3, 19, "Phán xét đầu lượt: bài Đen số 1-6 chịu 210 sát thương Thủy qua giảm Trí; trượt chuyển cho người kế tiếp", ["Xanh Dương"]);
+  add(2, "Cắt Đường Lương", 3, 20, "Phán xét đầu lượt mục tiêu: không phải Xanh Dương thì bỏ qua pha rút bài", ["Cam", "Xanh Dương"]);
+  add(1, "Trầm Ảo Sa Bẫy", 3, 21, "Phán xét đầu lượt mục tiêu: không phải Đỏ thì bỏ qua pha hành động", ["Đỏ"]);
+  add(2, "Bãi Cọc Bạch Đằng", 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 70 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", ["Đen", "Xanh Dương"]);
+  // Trang bị 23: vũ khí 9, giáp 6, ngựa công 4, ngựa thủ 4
+  add(1, "Kiếm Thuận Thiên", 1, 6, "Tầm 2. Trảm của bạn bỏ qua Trang bị Giáp của mục tiêu", ["Cam"], 2);
+  add(2, "Song Cung Mường Nhạ", 1, 6, "Tầm 2. Khi Trảm bị Đỡ, bỏ 2 lá để bỏ qua Đỡ; Trảm vẫn gây sát thương", ["Đỏ", "Đen"], 2);
+  add(1, "Nỏ Thần Kim Quy", 1, 6, "Tầm 1. Không giới hạn số lá Trảm trong lượt", ["Xanh Dương"], 1);
+  add(1, "Trường Đao Nam Sơn", 1, 6, "Tầm 3. Khi Trảm bị Đỡ, xem như chưa sử dụng lượt Trảm trong lượt này", ["Xanh Dương"], 3);
+  add(1, "Thương Ngâu Lãng Bạc", 1, 6, "Tầm 4. Khi Trảm trúng, hủy 1 lá trên tay hoặc trang bị của mục tiêu", ["Cam"], 4);
+  add(1, "Súng Thần Công Hồ Triều", 1, 6, "Tầm 5. Mục tiêu không được dùng Đỡ số nhỏ hơn 5", ["Đen"], 5);
+  add(1, "Thủy Kích Bạch Đằng", 1, 6, "Tầm 4. Khi dùng Trảm thường, được đổi đòn này thành Trảm Thủy", ["Xanh Dương"], 4);
+  add(1, "Đoản Đao Lam Sơn", 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", ["Đen"], 2);
+  add(2, "Giáp Đồng Sơn Vi", 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường", ["Xanh Dương", "Đen"]);
+  add(2, "Khiên Mây Bện", 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại", ["Cam", "Xanh Dương"]);
+  add(1, "Áo Bào Hoàng Tộc", 1, 7, "Chặn tối đa 140 máu sau giảm Trí, hao dần rồi bị hủy", ["Đỏ"]);
+  add(1, "Giáp Tây Sơn", 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Xanh Dương", ["Xanh Dương"]);
+  add(3, "Ngựa Trắng Thuần Nông", 1, 8, "Ngựa công: khoảng cách từ bạn tới mọi người giảm 1", ["Đen", "Cam", "Xanh Dương"], 1, -1);
+  add(1, "Thuyền Bạch Đằng", 1, 8, "Ngựa công: khoảng cách từ bạn tới mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách", ["Đen"], 1, -1);
+  add(4, "Voi Chiến Đại Việt", 1, 9, "Ngựa thủ: khoảng cách từ mọi người tới bạn tăng 1", S4, 1, 1);
+  // Cân bốn màu đúng 36 lá/màu: giữ Hỏa Đỏ/Cam, Thủy Đen/Xanh Dương,
+  // Bánh Chưng Đỏ/Cam; các lá còn lại rải đều phần màu còn thiếu.
+  const fixed = new Set(["Trảm - Hỏa", "Trảm - Thủy", "Bánh Chưng"]);
+  const quota = Object.fromEntries(S4.map((suit) => [suit, 36]));
+  for (const c of specs) if (fixed.has(c.name)) quota[c.suit]--;
+  const flexSuits = S4.flatMap((suit) => Array(quota[suit]).fill(suit));
+  let flexIndex = 0;
+  for (const c of specs) if (!fixed.has(c.name)) c.suit = flexSuits[(flexIndex++ * 37) % flexSuits.length];
+  // Số 0-10 gần đều, số 7 đúng 10 lá; rải số theo bước 7 để không dồn một loại.
+  const rankPool = [];
+  for (let r = 0; r <= 10; r++) for (let i = 0; i < (r === 7 ? 10 : [0, 5, 8, 10].includes(r) ? 14 : 13); i++) rankPool.push(r);
+  return specs.map((c, i) => ({
+    id: `D144_${String(i + 1).padStart(3, "0")}_${c.subType}`,
+    name: c.name, suit: c.suit, rank: rankPool[(i * 7) % rankPool.length],
+    category: c.category, subType: c.subType, desc: c.desc, range: c.range, distMod: c.distMod
+  }));
 }
 export function createDeck(mode = 104) {
   if (mode === 144) return createDeck144();
