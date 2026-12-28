@@ -99,12 +99,12 @@ function freshMember(user) {
 export function onlineWallet(member) {
   return {
     silver: int(member?.silver),
-    shards: member?.shards && typeof member.shards === "object" ? member.shards : {},
+    shards: Object.fromEntries(Object.entries(member?.shards&&typeof member.shards==='object'&&!Array.isArray(member.shards)?member.shards:{}).map(([k,v])=>[k,int(v)])),
     gold: int(member?.gold),
     tickets: int(member?.tickets),
     skinTickets: int(member?.skinTickets),
     tokens: int(member?.tokens),
-    materials: member?.materials && typeof member.materials === "object" ? member.materials : {},
+    materials: Object.fromEntries(Object.entries(member?.materials&&typeof member.materials==='object'&&!Array.isArray(member.materials)?member.materials:{}).map(([k,v])=>[k,int(v)])),
   };
 }
 
