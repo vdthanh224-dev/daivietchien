@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const src = readFileSync(new URL("./server.js", import.meta.url), "utf8");
-assert.match(src, /serverRoom\?\.modeId/, "mm_join gate mode từ phòng server");
+assert.match(src, /candModes/, "mm_join gate mode từ phòng server");
 assert.match(src, /serverDraftMode = room\?\.draft\?\.modeId/, "JOIN_DRAFT gate mode từ draft server");
 assert.match(src, /startedRoster\(roomId\)\?\.modeId/, "JOIN_DRAFT xét roster server");
 assert.match(src, /penalty_write_failed/, "ghi phạt lỗi không nuốt im lặng");

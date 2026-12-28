@@ -2329,8 +2329,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("mm_")) {
         if(["mm_enqueue","mm_join"].includes(input.action)){
           // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
-          const serverRoom=matchmakingQueue._rooms.get(String(input.roomId||input.room?.roomId||""));
-          const gateMode=serverRoom?.modeId||matchmakingQueue.startedRoster(String(input.roomId||""))?.modeId||input.room?.modeId||input.modeId||"";
+          const candIds=[input.roomId,input.room?.roomId].map(x=>String(x||"")).filter(Boolean);
+          const candModes=candIds.flatMap(id=>[matchmakingQueue._rooms.get(id)?.modeId,matchmakingQueue.startedRoster(id)?.modeId]);
+          candModes.push(input.room?.modeId,input.modeId);
+          const gateMode=candModes.find(m=>PVP_MODES.has(String(m||""))) || candModes.find(Boolean) || ""; // lệch roomId boss/2v2 vẫn khóa PvP
           const g=await accountGate(account,"matchmaking",gateMode);if(g)return reply(g,403);}
         noteActivePlayer(account.$id);
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
