@@ -342,15 +342,24 @@ async function settleGuildMatch(room,seat) {
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
+  let actualExpGain = 0;
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    m.expReceipts=m.expReceipts||{}; const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
-    if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
-      m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
-      const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
-      const _base=(player.abandoned||slot.abandoned||!presenceOk||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
+    const cleanCount = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0);
+    m.accountExp = cleanCount(m.accountExp);
+    m.silver = cleanCount(m.silver);
+    if (!m.expReceipts || typeof m.expReceipts !== "object" || Array.isArray(m.expReceipts)) m.expReceipts = {};
+    if (!m.expDay || typeof m.expDay !== "object" || Array.isArray(m.expDay)) m.expDay = {};
+    if (!m.expMatchDay || typeof m.expMatchDay !== "object" || Array.isArray(m.expMatchDay)) m.expMatchDay = {};
+    const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
+    const expEligible = !player.abandoned && !slot.abandoned && presenceOk && result.lootEligible;
+    if(_ek && expEligible && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+      const _n=cleanCount(m.expMatchDay[_d])+1; m.expMatchDay[_d]=_n;
+      const _base=(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
-      const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
-      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)&&result.lootEligible&&presenceOk&&!player.abandoned&&!slot.abandoned) m.silver=(Number(m.silver)||0)+(result.isWinner?300:150);}
+      const _used=Math.min(68,cleanCount(m.expDay[_d]));
+      const _add=Math.max(0,Math.min(_farm,68-_used)); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, Lv50 5385/90~59,8 ngày, Lv80 13485/90~149,8 ngày
+      actualExpGain = _add;
+      m.expDay[_d]=_used+_add; m.accountExp+=_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)) m.silver+=(result.isWinner?300:150);}
     if(player.abandoned||slot.abandoned) applyAbandonPenalty(m,{receiptKey:slot.abandonPenaltyKey||player.abandonPenaltyKey||((room.state?.matchId||room.roomId)+":"+seat),modeId:room.draft.modeId});
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -363,7 +372,7 @@ async function settleGuildMatch(room,seat) {
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:(player.abandoned||slot.abandoned||!presenceOk||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1)}; return {...(settled||{}),...slot._settleDelta};
+  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:actualExpGain}; return {...(settled||{}),...slot._settleDelta};
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
