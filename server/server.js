@@ -2195,7 +2195,7 @@ setInterval(() => {
   if (rooms.size === 0) return;
   const now = Date.now();
   for (const [roomId, room] of rooms.entries()) {
-    if (!room) continue;
+    if (!room) continue; if(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId)){rooms.delete(roomId);continue;}
     try {
       const isFinished = room.state && room.state.status === "FINISHED";
       const noSockets = !room.sockets || room.sockets.size === 0;
@@ -2960,7 +2960,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         let room = rooms.get(roomId);
         if (!room && isJoinAction) room = await restoreBattleRoom(roomId);
-        if(action!=="ABANDON_MATCH"&&(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId))) return socket.send(JSON.stringify({type:"ERROR",...campaignDisabledReply()}));
+        if(action!=="ABANDON_MATCH"&&action!=="CHECK_ACTIVE_MATCH"&&(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId))) return socket.send(JSON.stringify({type:"ERROR",...campaignDisabledReply()}));
 
         // A. KHỞI TẠO HOẶC THAM GIA PHÒNG CHỌN TƯỚNG
         if (action === "JOIN_DRAFT") {
