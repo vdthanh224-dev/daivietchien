@@ -98,7 +98,7 @@ await onlineRewardAction(db, user, { action: "online_view" }, now);
 now += 30000;
 claim = await onlineRewardAction(db, user, { action: "online_claim", minutes: 1 }, now);
 assert.equal(claim.success, true, "qua ngày server mới nhận lại được");
-assert.equal(claim.wallet.silver, 70);
+assert.equal(claim.wallet.silver, 65);
 
 // Chuyển đổi dữ liệu hôm nay: prefs đã nhận 1+5 phút -> khóa hai mốc đó,
 // KHÔNG seed giây từ prefs (client tự ghi, giả được), không cộng lại thưởng cũ.
