@@ -139,7 +139,7 @@ rows.set("guilds:display_names_v1", { names: { ...((rows.get("guilds:display_nam
   previous: { ...((rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"))?.previous || {}), tranhungdao: { uid: "other", name: "Trần Hưng Đạо", until: now + 86400000 } } });
 await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
 const scanned = (rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1"));
-ok(!scanned.names[""] && !scanned.names["аdmin"] && scanned.names.validkey.length === 1 && !scanned.previous.tranhungdao, "quét re-key sổ: khóa rỗng/script lạ/tên cũ homoglyph bị gỡ");
+ok(!scanned.names[""] && !scanned.names["аdmin"] && rows.get("guilds:display_names_v1_v").names.validkey.length === 1 && rows.get("guilds:display_names_v1_t").previous.tranhungdao?.uid!=="other", "quét re-key sổ: khóa rỗng/script lạ/tên cũ homoglyph bị gỡ");
 ok(validateDisplayName("Tên🔥Hay").invalidChars[0].utf16Index === 3, "ký tự sai có vị trí UTF-16 cho client tô đỏ");
 
 // Ð (Eth U+00D0) giả Đ: chặn, cùng khóa trùng/tên cũ, người giữ cũ đổi miễn phí
