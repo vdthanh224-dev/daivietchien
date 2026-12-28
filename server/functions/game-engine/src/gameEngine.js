@@ -11646,22 +11646,28 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
 
   if (isDirectSlashDamage && !options.skipDamageBonuses && (options?.phaCuongDichBonus || state.activeCard?.phaCuongDichBonus)) {
-    finalDamage += 1;
+    finalDamage += state.bigStats ? 35 : 1;
   }
   if (isDirectSlashDamage && !options.skipDamageBonuses && attacker && heroHasSkill(attacker, "DAN_PHU") && attacker.usedDismantleThisTurn) {
-    finalDamage += 1;
+    finalDamage += state.bigStats ? 35 : 1;
   }
-  if (armorIndex >= 0 && rawDamage > 0 && !attackerHasThuanThien && !options.ignoreArmor) {
+  // Giảm Trí trước giáp: Áo Bào chặn 140 máu SAU giảm Trí (Thành chốt 2026-12-28).
+  if (state.bigStats && finalDamage > 0 && !options.skipTriReduction) {
+    const tri = Number(target.triLuc) || 0;
+    finalDamage = Math.max(isDirectSlashDamage ? 10 : 1, Math.floor(finalDamage * 100 / (tri + 100))); // sàn 10 đúng luật chốt, không sàn 30
+    options = { ...options, skipTriReduction: true };
+  }
+  if (armorIndex >= 0 && finalDamage > 0 && !attackerHasThuanThien && !options.ignoreArmor) {
     target.aoBaoCharges = Number.isFinite(Number(target.aoBaoCharges))
       ? Math.max(0, Math.min(2, Number(target.aoBaoCharges)))
       : 2;
     if (target.aoBaoCharges > 0) {
       // Áo Bào chặn tối đa 2 máu: hệ cũ 2 điểm, hệ máu lớn 2 x BIG_HP_UNIT
-      // = 140 sát thương gốc (trước giảm Trí). aoBaoCharges giữ thang 0-2
+      // = 140 máu sau giảm Trí. aoBaoCharges giữ thang 0-2
       // để tương thích bản lưu/client; hao theo tỉ lệ sát thương đã chặn.
       const aoBaoUnit = state.bigStats ? BIG_HP_UNIT : 1;
-      const absorbedDamage = Math.min(finalDamage, target.aoBaoCharges * aoBaoUnit);
-      target.aoBaoCharges = Math.max(0, Math.round((target.aoBaoCharges - absorbedDamage / aoBaoUnit) * 1e6) / 1e6);
+      const absorbedDamage = Math.round(Math.min(finalDamage, target.aoBaoCharges * aoBaoUnit) * 1e6) / 1e6;
+      target.aoBaoCharges = Math.max(0, Math.round((target.aoBaoCharges - absorbedDamage / aoBaoUnit) * 1e9) / 1e9);
       finalDamage -= absorbedDamage;
       armorEffect = "AO_BAO_HOANG_TOC";
       armorChargesRemaining = target.aoBaoCharges;
@@ -11797,10 +11803,6 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     && !(armorIndex >= 0 && armorExpired);
   if (exposedToThanChinh) {
     (state.thanChinhQueue ||= []).push({ casterSeat: attackerSeat, targetSeat });
-  }
-  if (state.bigStats && finalDamage > 0 && !options.skipTriReduction) {
-    const tri = Number(target.triLuc) || 0;
-    finalDamage = Math.max(isDirectSlashDamage ? 10 : 1, Math.floor(finalDamage * 100 / (tri + 100))); // sàn 10 đúng luật chốt, không sàn 30
   }
   target.hp -= finalDamage;
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
@@ -16066,7 +16068,7 @@ function s8190Respond(state, respondentSeat, accepted, cardId, targetCardId, car
         skillActivations: [{ name: "Liều Thân", seat: respondent.seat }],
         description: `🧥 ${respondent.generalName} kích hoạt [Liều Thân], tự giảm 1 Máu gánh toàn bộ ${damage.damage} sát thương thay ${ally?.generalName || "đồng minh"}!`
       });
-      const result = applyDamageToPlayer(state, respondent.seat, damage.damage + 1, "Liều Thân",
+      const result = applyDamageToPlayer(state, respondent.seat, damage.damage + (state.bigStats ? BIG_HP_UNIT : 1), "Liều Thân",
         damage.damageElement, damage.isDirectSlashDamage,
         { ...damage.options, skipLieuThan8190: true, skipDamageBonuses: true, ignoreArmor: true });
       return s8190FinishDamagePrompt(state, result);

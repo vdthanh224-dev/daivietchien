@@ -1,5 +1,5 @@
-// Áo Bào Hoàng Tộc quy đổi máu lớn (2026-12-28): chặn 2 máu cũ
-// = 2 x BIG_HP_UNIT (140) sát thương gốc ở hệ máu lớn, hệ cũ giữ 2 điểm.
+// Áo Bào Hoàng Tộc (Thành chốt 2026-12-28): chặn 140 máu SAU giảm Trí
+// ở hệ máu lớn, hệ cũ giữ 2 điểm.
 // Chạy: node server/test_ao_bao_mau_lon.mjs
 import assert from "node:assert/strict";
 import { initGame, applyDamageToPlayer, BIG_HP_UNIT } from "./functions/game-engine/src/gameEngine.js";
@@ -26,33 +26,33 @@ Math.random = () => 0.99; // Chính Trị không rút bài, giữ test xác đ�
 try {
   assert.equal(BIG_HP_UNIT, 70);
 
-  // Đòn gốc 90: giáp chặn trọn, còn 50/140 sức chặn.
+  // Đòn gốc 90 vào Trí 88: sau Trí còn 47, giáp chặn trọn 47/140.
   {
     const [s, target] = bigGame();
     const hp = target.hp;
     applyDamageToPlayer(s, 2, 90, "Trảm", "NORMAL", true,
       { attackerSeat: 1, bigScaled: true });
-    assert.equal(target.hp, hp, "90 sát thương gốc phải bị Áo Bào chặn trọn");
-    assert.ok(Math.abs(target.aoBaoCharges - 50 / 70) < 1e-6,
-      `charges còn ${target.aoBaoCharges}, chờ ${50 / 70}`);
+    assert.equal(target.hp, hp, "47 sau Trí phải bị Áo Bào chặn trọn");
+    assert.ok(Math.abs(target.aoBaoCharges - 93 / 70) < 1e-6,
+      `charges còn ${target.aoBaoCharges}, chờ ${93 / 70}`);
     assert.ok(target.equipments.some((c) => c.id === "robe-big"), "chưa hết sức chặn thì chưa hủy");
 
-    // Đòn gốc 90 nữa: chặn nốt 50, còn 40 qua giảm Trí 88 -> sàn Trảm 30.
-    applyDamageToPlayer(s, 2, 90, "Trảm", "NORMAL", true,
+    // Đòn gốc 200: sau Trí floor(200*100/188)=106, giáp chặn nốt 93, còn 13 vào máu, áo vỡ.
+    applyDamageToPlayer(s, 2, 200, "Trảm", "NORMAL", true,
       { attackerSeat: 1, bigScaled: true });
-    assert.equal(hp - target.hp, 30);
+    assert.equal(hp - target.hp, 13);
     assert.equal(target.aoBaoCharges, 0);
     assert.ok(!target.equipments.some((c) => c.id === "robe-big"), "hết 140 sức chặn phải hủy Áo Bào");
     assert.ok(s._discard.some((c) => c.id === "robe-big"));
   }
 
-  // Đòn gốc 141: chặn 140, còn 1 rồi sàn Trảm hiện hành nâng thành 30.
+  // Đòn gốc 300: sau Trí 159, chặn 140, còn 19 vào máu.
   {
     const [s, target] = bigGame();
     const hp = target.hp;
-    applyDamageToPlayer(s, 2, 141, "Trảm", "NORMAL", true,
+    applyDamageToPlayer(s, 2, 300, "Trảm", "NORMAL", true,
       { attackerSeat: 1, bigScaled: true });
-    assert.equal(hp - target.hp, 30);
+    assert.equal(hp - target.hp, 19);
     assert.equal(target.aoBaoCharges, 0);
   }
 
@@ -85,9 +85,9 @@ try {
   for (const deck of [createDeck80(), createDeck150()]) {
     const cards = deck.filter((c) => c.name === "Áo Bào Hoàng Tộc");
     assert.ok(cards.length >= 1);
-    for (const c of cards) assert.match(c.desc, /140 ở hệ máu lớn/);
+    for (const c of cards) assert.match(c.desc, /140 máu sau giảm Trí ở hệ máu lớn/);
   }
 } finally {
   Math.random = origRandom;
 }
-console.log("PASS ao bao mau lon: 140 chan truoc Tri, hao dan, het huy, he cu 2 diem, ignoreArmor");
+console.log("PASS ao bao mau lon: 140 chan sau Tri, hao dan, het huy, he cu 2 diem, ignoreArmor");
