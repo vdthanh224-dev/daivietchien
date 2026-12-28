@@ -141,7 +141,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         member.materials.go_lim = int(member.materials.go_lim) + 3; member.materials.tram_huong = int(member.materials.tram_huong) + 3;
         granted.materials = { go_lim: 3, tram_huong: 3 }; }
       if (wins === 5) { member.materials = member.materials || {}; member.materials.ngoc_ty = int(member.materials.ngoc_ty) + 1;
-        state.pendingShards = int(state.pendingShards) + 5; granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
+        member.pendingShards = int(member.pendingShards) + 5; state.pendingShards = int(member.pendingShards); granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
       await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state);
       return { ...view(state, member, now), duplicate: false, granted };
     }
@@ -161,8 +161,8 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       member.skinTickets = int(member.skinTickets) + int(r.skinTickets);
       if (r.materials) { member.materials = member.materials || {};
         for (const [k, v] of Object.entries(r.materials)) member.materials[k] = int(member.materials[k]) + v; }
-      state.pendingShards = int(state.pendingShards) + int(r.shards);
-      if (r.skin && !state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet");
+      member.pendingShards = int(member.pendingShards) + int(r.shards); state.pendingShards = int(member.pendingShards);
+      if (r.skin) { if (!state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet"); member.skins=Array.isArray(member.skins)?member.skins:[]; if(!member.skins.includes("skin_ltk_nhu_nguyet")) member.skins.push("skin_ltk_nhu_nguyet"); }
       await tx.put("guild_members", uid, member);
       await tx.put("guilds", stateId, state);
       return { ...view(state, member, now), duplicate: false, granted: r };
