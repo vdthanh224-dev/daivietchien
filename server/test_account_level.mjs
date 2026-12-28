@@ -12,7 +12,7 @@ const rows=new Map();
 const db={async transaction(fn){const tx={async get(t,id){return structuredClone(rows.get(`${t}:${id}`)||null);},async put(t,id,v){rows.set(`${t}:${id}`,structuredClone(v));}};return fn(tx);}};
 const now=Date.now();
 // Hồi tố: EXP cũ theo sqrt cho Lv50 (50*49^2=120050) giữ Lv50, nhận mốc+skin
-rows.set("guild_members:old",{accountExp:cumulativeExp(50),silver:0});
+rows.set("guild_members:old",{accountExp:cumulativeExp(50),silver:0,ownedHeroes:[9]});
 let r=await accountLevelAction(db,{$id:"old"},{action:"account_level_claim"},now);
 ok(r.level>=50 && r.skins.includes("trieu_thi_trinh_dac_biet"),"hồi tố giữ cấp + skin Lv50");
 ok(r.wallet.silver>0 && r.granted.silver===r.wallet.silver,"thưởng vào ví chuẩn silver");
@@ -34,7 +34,7 @@ ok(r.granted.converted && r.granted.shards[59]===30 && r.granted.tickets===2,"đ
 r=await accountLevelAction(db,{$id:"new"},{action:"account_level_hero_claim",tier:35,heroId:99},now);
 ok(!!r.error,"chọn tướng ngoài danh sách bị chặn");
 // Lv80 skin Thi Sách
-rows.set("guild_members:max",{accountExp:cumulativeExp(80),expCurveV2:1});
+rows.set("guild_members:max",{accountExp:cumulativeExp(80),expCurveV2:1,ownedHeroes:[3,9]});
 r=await accountLevelAction(db,{$id:"max"},{action:"account_level_claim"},now);
 ok(r.level===80 && r.skins.includes("thi_sach_dac_biet") && r.skins.includes("trieu_thi_trinh_dac_biet"),"Lv80 nhận skin Thi Sách + hồi tố Lv50");
 r=await accountLevelAction(db,{$id:"max"},{action:"account_level_skin_equip",skinId:"thi_sach_dac_biet"},now);

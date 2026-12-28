@@ -1,4 +1,5 @@
 // Thần Điện: quay đều đủ 100 tướng, không bảo hiểm (Bệ hạ chốt 2026-12-26).
+import { normalizeHeroLevels } from "./hero_level_store.js";
 export const GACHA_POOL_SIZE = 100;
 export function gachaDrawHero(rand = Math.random) { return 1 + Math.floor(rand() * GACHA_POOL_SIZE); }
 export async function gachaAction(db, user, input, now = Date.now()) {
@@ -7,8 +8,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const m = await tx.get("guild_members", user.$id) || {}; {const _s={}; if(m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards)) for(const [k,v] of Object.entries(m.shards)){const h=Number(k); if(Number.isInteger(h)&&h>=1&&h<=100) _s[h]=(_s[h]||0)+Math.max(0,Math.floor(Number(v)||0));} m.shards=_s; m.tickets=Math.max(0,Math.floor(Number(m.tickets)||0));}
     if (m.gachaRefund && Object.keys(m.gachaRefund).length) return { ok: true, duplicate: true, refunded: m.gachaRefund };
     const refunded = {};
-    const levels = {};
-    for (const [k, lv] of Object.entries(m.heroLevels || {})) { const h = Number(k); if (Number.isInteger(h) && h >= 1 && h <= 100) levels[h] = Math.max(levels[h] || 0, lv | 0); }
+    const levels = normalizeHeroLevels(m.heroLevels);
     for (const [hero, lv] of Object.entries(levels)) {
       const oldCost = [0, 100, 200, 300, 400, 500][Math.min(5, lv | 0)] || 0;
       const newCost = [0, 10, 30, 70, 140, 250][Math.min(5, lv | 0)] || 0;

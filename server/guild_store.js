@@ -3,6 +3,7 @@
 // Mọi mutation đoàn + ví + quỹ nằm trong một transaction Appwrite; gửi đôi
 // chặn bằng requestId/khóa tự nhiên; vai trò đọc từ dữ liệu server.
 import { pvpRecordFromHistory } from "./leaderboard_store.js";
+import { normalizeHeroLevels } from "./hero_level_store.js";
 const DAY = 86400000;
 const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
@@ -96,7 +97,7 @@ export const availableGold = m => int(m.gold);
 function walletView(m) {
   return { silver: int(m.silver), gold: int(m.gold), tickets: int(m.tickets),
     skinTickets: int(m.skinTickets), tokens: int(m.tokens),
-    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:(m.heroLevels&&typeof m.heroLevels==="object"&&!Array.isArray(m.heroLevels))?Object.fromEntries(Object.entries(m.heroLevels).filter(([k,v])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=100).map(([k,v])=>[Number(k),Math.max(1,Math.min(5,Math.floor(Number(v)||1)))])):{}, ownedHeroes:Array.isArray(m.ownedHeroes)?m.ownedHeroes:[], materials: m.materials || {},
+    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:normalizeHeroLevels(m.heroLevels), ownedHeroes:Array.isArray(m.ownedHeroes)?m.ownedHeroes:[], materials: m.materials || {},
     availableSilver: availableSilver(m), availableGold: availableGold(m) };
 }
 function addFund(g, amount) {

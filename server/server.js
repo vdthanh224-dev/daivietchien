@@ -49,6 +49,7 @@ import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
+import { normalizeHeroLevels } from "./hero_level_store.js";
 import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
@@ -1741,16 +1742,7 @@ function normalizeHeroLevel(value) {
 }
 
 function sanitizeHeroLevelsMap(raw) {
-  const clean = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
-  for (const [rawKey, rawVal] of Object.entries(raw)) {
-    const hid = Number(rawKey);
-    const lv = normalizeHeroLevel(rawVal);
-    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && lv >= 2) {
-      clean[String(hid)] = 2;
-    }
-  }
-  return clean;
+  return Object.fromEntries(Object.entries(normalizeHeroLevels(raw)).filter(([, lv]) => lv >= 2));
 }
 
 function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
@@ -2305,7 +2297,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
-      if(String(input.action).startsWith("campaign_")) { try { const _m=await guildDb.get("guild_members",account.$id); if(_m?.heroLevels) account.heroLevels=_m.heroLevels; } catch {} return reply(await campaignRuntime.action(account,input)); }
+      if(String(input.action).startsWith("campaign_")) {
+        try { const _m=await guildDb.get("guild_members",account.$id); account.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
+        catch { return reply({error:"Chưa đọc được cấp tướng, thử lại sau.",code:"hero_levels_unavailable"},503); }
+        return reply(await campaignRuntime.action(account,input)); }
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
         if(!guildDb || typeof guildDb.listMembers !== "function") return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
@@ -2436,6 +2431,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
               if (socket.readyState !== WebSocket.OPEN) return;
               if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
+              { const _m=await guildDb.get("guild_members",account.$id); account.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
               campaignAccount = account; campaignSockets.set(account.$id, socket); socket.verifiedAccountId = account.$id; socket.verifiedAuthIssuedAt = account.authIssuedAt || 0;
               await campaignRuntime.subscribe(account, campaignListener, payload.province);
               if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
@@ -2444,6 +2440,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               campaignLease = setTimeout(() => { void leaveCampaign().catch(console.error); }, 12 * 60 * 1000);
             } else {
               if (!campaignAccount) throw Error("Cần kết nối lại trận xuất chinh.");
+              { const _m=await guildDb.get("guild_members",campaignAccount.$id); campaignAccount.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
               const reply = await campaignRuntime.action(campaignAccount, { ...payload, action: "campaign_act" });
               socket.send(JSON.stringify({ type: "CAMPAIGN_STATE", reply, actionComplete: true }));
             }

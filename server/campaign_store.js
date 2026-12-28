@@ -1,4 +1,5 @@
 import { meritAction } from "./war_merit_store.js";
+import { heroLevelOf } from "./hero_level_store.js";
 import geography from "./map_geography.json" with { type: "json" };
 import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState, drawCards, recordAction, applyCampaignFatigue } from "./functions/game-engine/src/gameEngine.js";
 import { recordGuildTaskEvent } from "./guild_store.js";
@@ -170,10 +171,7 @@ export function campaignHeroHealth(heroId, saved, attributes = campaignAttribute
   return { hp, maxHp, healthyHp, hichNghiaRevived, commandBonus };
 }
 function profileHeroLevel(user, heroId) {
-  const raw = user?.heroLevels;
-  let levels = raw;
-  if (typeof raw === "string") { try { levels = JSON.parse(raw); } catch { levels = {}; } }
-  return levels && typeof levels === "object" && Number(levels[String(heroId)]) >= 2 ? 2 : 1;
+  return heroLevelOf(user?.heroLevels, heroId);
 }
 
 export function applyBattleAction(state, input, seat = 1) {

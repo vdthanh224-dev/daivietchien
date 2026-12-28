@@ -1,3 +1,4 @@
+import { normalizeHeroLevels, normalizeEquippedSkins } from "./hero_level_store.js";
 // Cấp tài khoản: Lv50 ~2 tháng, Lv80 ~5 tháng chơi đều (~80 EXP/ngày).
 // Chi phí cấp 1→49 tăng dần, tổng tới Lv50 = 4.998 EXP; từ Lv50 mỗi cấp
 // phẳng đúng 240 EXP (30 cấp = 7.200), tổng Lv80 = 12.198 EXP.
@@ -80,7 +81,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100))], skins: member.skins, equippedSkins: member.equippedSkins, heroLevels: (member.heroLevels&&typeof member.heroLevels==="object"&&!Array.isArray(member.heroLevels))?Object.fromEntries(Object.entries(member.heroLevels).filter(([k])=>Number.isInteger(Number(k))&&Number(k)>=1&&Number(k)<=100).map(([k,v])=>[Number(k),Math.max(1,Math.min(5,Math.floor(Number(v)||1)))])):{},
+    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100))], skins: member.skins, equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins), heroLevels: normalizeHeroLevels(member.heroLevels),
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
@@ -130,6 +131,8 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       const heroId = SKIN_HERO[skinId];
       if (!heroId) return { error: "Skin không thuộc thưởng cấp." };
       if (!m.skins.includes(skinId)) return { error: "Chưa sở hữu skin này.", code: "skin_not_owned" };
+      if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
+      m.equippedSkins = normalizeEquippedSkins(m.equippedSkins, m.skins);
       m.equippedSkins[heroId] = skinId;
       await tx.put("guild_members", account.$id, m);
       return { ...accountLevelView(m), equipped: { heroId, skinId } };
@@ -137,8 +140,9 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     if (action === "hero_level_upgrade") {
       const heroId = Number(input.heroId);
       if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
-      m.heroLevels = m.heroLevels && typeof m.heroLevels === "object" && !Array.isArray(m.heroLevels) ? m.heroLevels : {}; if (!(Array.isArray(m.ownedHeroes) && m.ownedHeroes.map(Number).includes(heroId))) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
-      if ((m.heroLevels[heroId] || 1) >= 2) return { ...accountLevelView(m), duplicate: true };
+      m.heroLevels = normalizeHeroLevels(m.heroLevels);
+      if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
+      if ((m.heroLevels[heroId] || 1) >= 2) { await tx.put("guild_members", account.$id, m); return { ...accountLevelView(m), duplicate: true }; }
       m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
       if (int(m.shards[heroId]) < 10) return { error: "Không đủ mảnh tướng.", code: "insufficient_shards" };
       m.shards[heroId] = int(m.shards[heroId]) - 10; m.heroLevels[heroId] = 2;
