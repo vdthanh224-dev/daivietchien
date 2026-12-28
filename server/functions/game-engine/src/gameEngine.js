@@ -23,7 +23,7 @@ export function masteryDisplay(player = {}) {
 export function normalizeHeroSkinId(value) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed || trimmed.toLowerCase() === "default") return "default";
-  return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|1[01][0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
+  return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
 }
 
 // Cache bộ bài chuẩn để tra cứu subType theo ID
