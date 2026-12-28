@@ -35,21 +35,21 @@ export function recordMatchHistory(member,raw){
   member.matchHistory=matchHistoryOf(member);
   const rows=member.matchHistory[entry.mode];
   if(entry.id&&rows.some(r=>r.id===entry.id))return {ok:true,duplicate:true,count:rows.length};
-  rows.push(entry); rows.sort((a,b)=>a.at-b.at); member.matchHistory[entry.mode]=rows.slice(-50);
+  rows.push(entry); rows.sort((a,b)=>a.at-b.at); member.matchHistory[entry.mode]=rows.slice(-50); const lt=member.matchHistoryLifetime&&typeof member.matchHistoryLifetime==="object"?member.matchHistoryLifetime:{}; const c=lt[entry.mode]&&typeof lt[entry.mode]==="object"?lt[entry.mode]:{matches:0,wins:0,losses:0,draws:0,abandoned:0}; c.matches++; if(entry.abandoned)c.abandoned++; else if(entry.result==="win")c.wins++; else if(entry.result==="loss")c.losses++; else c.draws++; lt[entry.mode]=c; member.matchHistoryLifetime=lt;
   return {ok:true,duplicate:false,count:member.matchHistory[entry.mode].length};
 }
 export function matchHistoryView(member){
   const byMode=matchHistoryOf(member), summary={}, all=[];
   for(const mode of MATCH_HISTORY_MODES){
     const rows=byMode[mode], wins=rows.filter(r=>r.result==="win").length, losses=rows.filter(r=>r.result==="loss").length, draws=rows.filter(r=>r.result==="draw").length;
-    let streak=0; for(let i=rows.length-1;i>=0&&rows[i].result==="win";i--)streak++;
+    let streak=0; for(let i=rows.length-1;i>=0&&rows[i].result==="win"&&!rows[i].abandoned;i--)streak++;
     summary[mode]={mode,matches:rows.length,wins,losses,draws,abandoned:rows.filter(r=>r.abandoned).length,winRate:rows.length?Math.round(wins/rows.length*1000)/10:null,winStreak:streak};
     all.push(...rows);
   }
   all.sort((a,b)=>b.at-a.at);
-  let streak=0; for(const r of all){if(r.result!=="win")break;streak++;}
+  let streak=0; for(const r of all){if(r.result!=="win"||r.abandoned)break;streak++;}
   const unknownBuckets=Object.fromEntries(Object.entries(byMode).filter(([mode])=>!MATCH_HISTORY_MODES.includes(mode)));
-  return {ok:true,modes:MATCH_HISTORY_MODES,summary,history:all.slice(0,350),recent10:all.slice(0,10),overallWinStreak:streak,unknownBuckets,serverTime:Date.now()};
+  return {ok:true,modes:MATCH_HISTORY_MODES,summary,lifetime:member?.matchHistoryLifetime||{},history:all.slice(0,350),recent10:all.slice(0,10),overallWinStreak:streak,unknownBuckets,serverTime:Date.now()};
 }
 export function buildMatchHistoryEntry({matchId,mode,seat,state,result,abandoned=false,at=Date.now()}){
   if(!normalizeHistoryMode(clean(mode,32))) console.warn("[match_history] invalid settle mode", clean(mode,32), "matchId", clean(matchId,96));
