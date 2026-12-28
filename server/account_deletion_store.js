@@ -17,7 +17,7 @@ export async function deletionGate(db, account, action) {
   const iatMs = account.authIssuedAt ? (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) : 0;
   // Chỉ JWT hủy đúng iat và đăng nhập từ epoch trở đi mới sống;
   // phiên lạ cấp trong lúc khóa/trước yêu cầu không hồi sinh.
-  if (m?.sessionEpochAt && (!iatMs || (iatMs < m.sessionEpochAt && iatMs !== m.sessionAllowedIat)))
+  if (m?.sessionEpochAt && (!iatMs || (iatMs < Math.floor(m.sessionEpochAt/1000)*1000 && iatMs !== m.sessionAllowedIat)))
     return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }

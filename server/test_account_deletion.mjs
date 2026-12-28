@@ -97,3 +97,7 @@ ok(rows.get("guilds:g10").leader==="u12","trưởng không trao người ngoài 
 ok(!("u10" in rows.get("guilds:merit_board_"+mc).entries),"quét merit_board");
 ok(!rows.get("guilds:g10").members.includes("u11")&&!rows.get("guilds:g10").deputies.includes("u11"),"members/deputies dọn người ngoài đoàn");
 console.log(`\n${pass} PASS`);
+// Gate chính cùng giây không oan
+rows.set("guild_members:u7",{sessionEpoch:1,sessionEpochAt:now+500});
+ok(await deletionGate(db,{$id:"u7",authIssuedAt:now},"event_view")===null,"gate cung giay khong oan");
+console.log("PASS gate cung giay");
