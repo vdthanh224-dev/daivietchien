@@ -368,7 +368,7 @@ async function settleGuildMatch(room,seat) {
       const _farmSilver=_n<=20?_silverBase:_n<=40?Math.floor(_silverBase/2):Math.floor(_silverBase/4);
       m.silver+=_farmSilver;
       // Mật Lệnh ghi sổ thật kèm biên lai, hệ số Quốc Chiến đã trong rewardSilver/item.
-      if(!m.bountyReceipts||typeof m.bountyReceipts!=="object"||Array.isArray(m.bountyReceipts))m.bountyReceipts={};
+      if(!m.bountyReceipts||typeof m.bountyReceipts!=="object"||Array.isArray(m.bountyReceipts))m.bountyReceipts={}; for(const _rk of Object.keys(m.bountyReceipts)) if(Date.now()-Number(m.bountyReceipts[_rk]||0)>30*86400000) delete m.bountyReceipts[_rk]; // tỉa biên lai Mật Lệnh 30 ngày
       // MATLENH phanh/tran ngay + delta that (Ho Bo)
       if(!m.bountyDay||typeof m.bountyDay!=="object"||Array.isArray(m.bountyDay))m.bountyDay={};
       for(const _k of Object.keys(m.bountyDay)) if(_k<_d && (Date.parse(_d)-Date.parse(_k))>7*86400000) delete m.bountyDay[_k];
