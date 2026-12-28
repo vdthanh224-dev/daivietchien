@@ -287,10 +287,13 @@ async function guildAccount(jwt) {
   } else jwtCache.delete(key);
   return account;
 }
-// Admin thật chỉ từ nhãn (label) "admin" trên tài khoản Appwrite phía máy chủ.
+// Admin một nguồn: nhãn "admin" Appwrite, hoặc email 221-224 đã xác thực
+// (Bệ hạ chốt full tướng cho bốn tài khoản này). Mọi nơi dùng hàm này.
 function accountIsAdmin(account) {
   const labels = Array.isArray(account?.labels) ? account.labels : [];
-  return labels.some((label) => String(label).trim().toLowerCase() === "admin");
+  if (labels.some((label) => String(label).trim().toLowerCase() === "admin")) return true;
+  return ADMIN_FULL_HERO_EMAILS.has(String(account?.email || "").toLowerCase())
+    && account?.emailVerification === true;
 }
 function accountMatchesUserId(account, userId) {
   const uid = String(userId || "");
@@ -2981,7 +2984,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
             if (true) {
-              slot.serverOwnedHeroIds = ADMIN_FULL_HERO_EMAILS.has(String(draftAccount?.email||"").toLowerCase()) ? Array.from({length:100},(_,i)=>i+1) : (Array.isArray(lvlMember?.ownedHeroes)?lvlMember.ownedHeroes.map(Number):[]);
+              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? Array.from({length:100},(_,i)=>i+1) : (Array.isArray(lvlMember?.ownedHeroes)?lvlMember.ownedHeroes.map(Number):[]);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
