@@ -3021,7 +3021,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
             if (true) {
-              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? allHeroIds() : (Array.isArray(lvlMember?.ownedHeroes)?[...new Set(lvlMember.ownedHeroes.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=MAX_HERO_ID))]:[]);
+              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? allHeroIds() : (Array.isArray(lvlMember?.ownedHeroes)?[...new Set(lvlMember.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(id=>Number.isInteger(id)&&id>=1&&id<=MAX_HERO_ID))]:[]);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }

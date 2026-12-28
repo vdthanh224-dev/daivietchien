@@ -99,7 +99,7 @@ export const availableGold = m => int(m.gold);
 function walletView(m) {
   return { silver: int(m.silver), gold: int(m.gold), tickets: int(m.tickets),
     skinTickets: int(m.skinTickets), tokens: int(m.tokens),
-    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:normalizeHeroLevels(m.heroLevels), ownedHeroes:Array.isArray(m.ownedHeroes)?m.ownedHeroes:[], materials: m.materials || {},
+    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:normalizeHeroLevels(m.heroLevels), ownedHeroes:Array.isArray(m.ownedHeroes)?[...new Set(m.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=110))]:[], materials: m.materials || {},
     availableSilver: availableSilver(m), availableGold: availableGold(m) };
 }
 function addFund(g, amount) {
@@ -326,7 +326,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
       const chapter = Number(input.chapter); normalizeChronicle(m);
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
-      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? new Set(m.ownedHeroes.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=100)).size : 0; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
+      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? new Set(m.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=100)).size : 0; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
       else if (!m.chronicleGold[chapter] && m.chronicleProgress[chapter] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
       if (action === "chronicle_gold_claim") {
       if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
