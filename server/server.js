@@ -1820,7 +1820,7 @@ function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
   for (const [rawKey, rawVal] of Object.entries(raw)) {
     const hid = Number(rawKey);
-    const skinId = normalizeHeroSkinId(rawVal);
+    const skinId = normalizeHeroSkinId(rawVal, hid);
     const specialHero = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[skinId];
     if (Number.isInteger(hid) && hid >= 1 && hid <= MAX_HERO_ID && skinId !== "default" && (!specialHero || specialHero === hid) && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
       clean[String(hid)] = skinId;
