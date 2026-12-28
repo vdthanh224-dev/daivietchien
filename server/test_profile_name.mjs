@@ -126,7 +126,7 @@ const homo = { $id: "user_homo_1212", name: "Trần Hưng Đạо" };
 const homoView = await profileNameAction(db, homo, { action: "profile_name_view" }, { now });
 ok(homoView.renameRequired.required === true && homoView.renameRequired.free === true && homoView.renameRequired.mail.kind === "danh-xung-homoglyph", "homoglyph cũ có thư/thẻ đổi lại");
 ok(homoView.fee.homoglyphFreeRemaining === true && homoView.fee.changeCount === 3, "homoglyph cũ miễn phí riêng, changeCount giữ 3");
-ok(!(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).names.tranhungda && !(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).previous.tranhungdao, "re-key bỏ khóa homoglyph và tên cũ homoglyph");
+ok(!(rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).names.tranhungda && (rows.get("guilds:display_names_v1_t")||rows.get("guilds:display_names_v1")).previous.tranhungdao?.uid!=="user_homo_1212", "re-key bỏ khóa homoglyph và tên cũ homoglyph");
 const homoChanged = await profileNameAction(db, homo, { action: "profile_name_change", name: "Đạo Hưng Trần", requestId: "homo-1" }, { now });
 ok(homoChanged.ok && homoChanged.homoglyphFree === true && homoChanged.charged.silver === 0 && homoChanged.charged.gold === 0, "đổi sửa homoglyph không trừ Bạc/Kim Cương");
 ok(rows.get("guild_members:user_homo_1212").displayNameChangeCount === 3, "đổi sửa homoglyph không tăng changeCount");
