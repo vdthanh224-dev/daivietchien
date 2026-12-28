@@ -2815,10 +2815,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
                     userId: s.userId,
                     userName: s.userName,
                     rankPoints: 0,
-                    isDragon: s.isDragon,
+                    isDragon: String(res.matchRoom.modeId || "").startsWith("dynasty_") ? null : s.isDragon,
                     isAI: s.isAI,
                     isEmpty: false,
-                    role: s.role,
+                    // Chỉ Vua công khai; vai ẩn của từng người đến qua draft riêng ghế.
+                    role: s.role === "KING" ? "KING" : undefined,
                   })),
                 },
               };

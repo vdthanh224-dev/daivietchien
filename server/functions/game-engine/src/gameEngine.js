@@ -17207,7 +17207,7 @@ function c1UseSkill(state, player, norm, targetSeat, cardId, extraData) {
   } else if (skill === "DEM_MO") {
     if (!c1DeclareDemMo(state, player)) return { error: "Đêm Mở đã dùng hoặc chưa có Cổng trên người khác" };
   } else if (skill === "LAP_TRIEU") {
-    if (!target || target.seat === player.seat || !areTeammatesInState(state, player.seat, target.seat)) return { error: "Lập Triều cần phong chức cho đồng đội khác, không phong chính mình" };
+    if (!target || target.seat === player.seat || (!String(state.modeId || "").startsWith("dynasty_") && !areTeammatesInState(state, player.seat, target.seat))) return { error: "Lập Triều cần phong chức cho đồng đội khác, không phong chính mình" };
     if (!c1DiscardCheapest(state, player, 1)) return { error: "Lập Triều cần bỏ 1 lá đổi người giữ chức" };
     if (String(extraData?.seal || "VO").toUpperCase() === "VAN") s.anVanSeat = target.seat; else s.anVoSeat = target.seat;
     c1Log(state, "LAP_TRIEU_MOVE", player.seat, target.seat, "Lập Triều",
@@ -18413,14 +18413,16 @@ function c2PlaceBao(state, tong, contributor, target, cardId, isAllyHelp) {
 function c2Public(state, p, viewerSeat) {
   const s = p.chua2 || {};
   const viewer = state.players.find((x) => x.seat === Number(viewerSeat));
-  const sameTeam = viewer && areTeammatesInState(state, viewer.seat, p.seat);
+  const dynasty = String(state.modeId || "").startsWith("dynasty_");
+  // Vương Triều: bài úp chỉ chủ thấy, mở theo phe thật là lộ vai ẩn.
+  const sameTeam = !dynasty && viewer && areTeammatesInState(state, viewer.seat, p.seat);
   const isOwner = Number(viewerSeat) === p.seat;
   const cards = (list) => (list || []).map((c) => cardSummary(c));
   return {
     // Kẻ Tiếm/Chứng chỉ chủ Phạm Hạp thấy; địch không lộ.
     tiemSeat: isOwner ? (s.tiemSeat || 0) : 0,
     protectedSeats: isOwner ? (s.protectedSeats || []) : [],
-    chung: isOwner || sameTeam ? (s.chung || 0) : 0,
+    chung: isOwner ? (s.chung || 0) : 0,
     truGianUsed: Boolean(s.truGianUsed),
     an2: s.an2 || 0,
     ruongCount: (s.ruong || []).length,
@@ -19971,7 +19973,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     }
     if (skill6170 === "TRUYEN_DAO") {
       if (s6170(player).truyenDaoBook) return { error: "Đã đặt Sách rồi" };
-      if (!target || target.seat === seat || !isLivingPlayer(target) || !areTeammatesInState(state, seat, target.seat)) return { error: "Truyền Đạo cần chọn đồng minh" };
+      if (!target || target.seat === seat || !isLivingPlayer(target) || (!String(state.modeId || "").startsWith("dynasty_") && !areTeammatesInState(state, seat, target.seat))) return { error: "Truyền Đạo cần chọn đồng minh" };
       let idx = costIdx >= 0 ? costIdx : (player.hand.length ? 0 : -1);
       if (idx < 0) return { error: "Truyền Đạo cần đặt 1 lá trên tay" };
       const book = player.hand.splice(idx, 1)[0];
