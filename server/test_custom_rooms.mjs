@@ -189,6 +189,7 @@ const sandbox = {
   TextEncoder,
   structuredClone,
   crypto,
+  Buffer,
   Date,
   console: { log() {}, warn() {}, error() {} },
   WebSocket: { OPEN: 1, CLOSED: 3 },
@@ -196,7 +197,12 @@ const sandbox = {
   setTimeout() {},
   clearInterval() {},
   clearTimeout() {},
-  fetch: () => {
+  fetch: (url, options) => {
+    if (String(url).includes("/account")) {
+      const jwt = options?.headers?.["X-Appwrite-JWT"] || "";
+      const payload = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString());
+      return Promise.resolve({ ok: true, json: async () => ({ $id: payload.sub, name: payload.name, email: payload.sub + "@test.local", labels: ["admin"], emailVerification: true }) });
+    }
     fetchCount += 1;
     return Promise.resolve({ ok: true, json: async () => ({ documents: [] }) });
   },
@@ -218,8 +224,9 @@ async function connectSocket(userId, userName) {
   };
   await handler({ headers: new Headers({ upgrade: "websocket" }), socket });
   socket.act = async (payload) => {
-    socket.onmessage({ data: JSON.stringify({ userId, userName, ...payload }) });
-    await new Promise((r) => setImmediate(r));
+    const accountJwt = "x." + Buffer.from(JSON.stringify({ sub: userId, name: userName, iat: 1893456000 })).toString("base64url") + ".y";
+    socket.onmessage({ data: JSON.stringify({ userId, userName, accountJwt, ...payload }) });
+    await new Promise((r) => setTimeout(r, 300));
   };
   return socket;
 }
@@ -237,6 +244,7 @@ await s2.act({ action: "CUSTOM_ROOM_JOIN", code: wsRoom2v2.code, rankPoints: 6 }
 assert.equal(lastMsg(s1, "CUSTOM_ROOM_STATE").room.memberCount, 2);
 assert.equal(lastMsg(s2, "CUSTOM_ROOM_STATE").room.memberCount, 2);
 
+await s2.act({ action: "CUSTOM_ROOM_SET_READY", code: wsRoom2v2.code, ready: true });
 await s1.act({ action: "CUSTOM_ROOM_START", code: wsRoom2v2.code });
 assert.equal(lastMsg(s1, "CUSTOM_ROOM_MATCHMAKING").modeId, "2v2");
 assert.equal(lastMsg(s2, "CUSTOM_ROOM_MATCHMAKING").modeId, "2v2");
@@ -261,10 +269,14 @@ for (const sock of [s3, s4, s5]) {
   await sock.act({ action: "CUSTOM_ROOM_JOIN", code: wsRoom2v2.code });
 }
 assert.equal(lastMsg(s1, "CUSTOM_ROOM_STATE").room.memberCount, 5);
+for (const sock of [s2, s3, s4, s5]) await sock.act({ action: "CUSTOM_ROOM_SET_READY", code: wsRoom2v2.code, ready: true });
 await s1.act({ action: "CUSTOM_ROOM_START", code: wsRoom2v2.code });
 const started5 = lastMsg(s5, "CUSTOM_ROOM_STARTED");
 assert.ok(started5 && started5.roomId, "Full 5/5 Dynasty room must emit CUSTOM_ROOM_STARTED directly");
 assert.equal(started5.room.slots.length, 5);
+assert.ok(started5.room.slots.every((sl) => sl.role === undefined || sl.role === "KING"), "CUSTOM_ROOM_STARTED chỉ lộ KING");
+assert.equal(started5.room.slots.filter((sl) => sl.role === "KING").length, 1);
+assert.ok(started5.room.slots.every((sl) => sl.isDragon === null), "isDragon trung tính Vương Triều");
 const mySeat5 = started5.room.slots.find((sl) => sl.userId === "ws_u5").seatNumber;
 await s5.act({ action: "JOIN_DRAFT", roomId: started5.roomId, seat: mySeat5, modeId: "dynasty_5", slots: started5.room.slots });
 assert.equal(lastMsg(s5, "DRAFT_JOINED").assignedSeat, mySeat5, "JOIN_DRAFT must bind into the directly started draft room");
@@ -286,6 +298,7 @@ for(let i=1;i<=3;i++)bs.push(await connectSocket("boss_friend_"+i,"Đồng độ
 await bs[0].act({action:"CUSTOM_ROOM_CREATE",modeId:"boss_coop"});
 const bossCode=lastMsg(bs[0],"CUSTOM_ROOM_STATE").room.code;
 for(const sock of bs.slice(1))await sock.act({action:"CUSTOM_ROOM_JOIN",code:bossCode});
+for(const sock of bs.slice(1))await sock.act({action:"CUSTOM_ROOM_SET_READY",code:bossCode,ready:true});
 await bs[0].act({action:"CUSTOM_ROOM_START",code:bossCode});
 const bossStart=lastMsg(bs[0],"CUSTOM_ROOM_STARTED");
 assert.equal(bossStart.room.modeId,"boss_coop");
