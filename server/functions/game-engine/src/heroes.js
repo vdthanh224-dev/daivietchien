@@ -235,7 +235,7 @@ export const SKILLS = {
   GIU_SO: { id: 'GIU_SO', name: 'Giữ Sổ', type: 'TRIGGERED', description: 'Đầu trận xem bài tay một địch, ghi nhớ một lá trong đó. Lá đã ghi chỉ mình bạn thấy, địch không biết lá nào bị ghi.' },
   DOI_CHIEU: { id: 'DOI_CHIEU', name: 'Đối Chiếu', type: 'TRIGGERED', description: 'Địch đó dùng đúng lá đã ghi, bạn hủy lá đó và họ bỏ 1 lá khác. Sau đó bạn ghi nhớ một lá mới của địch đó.' },
   NHIEP_CHINH_TRAN: { id: 'NHIEP_CHINH_TRAN', name: 'Trao Quyền', type: 'ACTIVE', description: 'Đầu lượt chọn một người bạn, lượt này họ dùng thêm 1 Trảm. Không chọn thì hệ thống chọn đồng minh nhiều bài nhất.' },
-  THOAI_VI: { id: 'THOAI_VI', name: 'Thoái Vị', type: 'TRIGGERED', description: 'Bạn sắp chịu sát thương chí tử, chuyển sát thương đó sang người bạn đã chọn gần nhất nếu họ còn trên 1 máu. Người bạn đó là người gần nhất được Nhiếp Chính chọn.' },
+  THOAI_VI: { id: 'THOAI_VI', name: 'Thoái Vị', type: 'TRIGGERED', description: 'Bạn sắp chịu sát thương chí tử, chuyển sát thương đó sang người bạn đã chọn gần nhất nếu họ còn trên 1 máu. Người bạn đó là người gần nhất được Trao Quyền chọn.' },
   HO_GIA: { id: 'HO_GIA', name: 'Hộ Giá', type: 'TRIGGERED', description: 'Người bạn sắp chịu sát thương Trảm, bạn bỏ 1 lá để nhận sát thương đó thay họ. Hệ thống tự hộ giá khi đòn chí tử hoặc bạn còn nhiều máu hơn.' },
   TRUNG_NGHIA: { id: 'TRUNG_NGHIA', name: 'Trung Nghĩa', type: 'ACTIVE', description: 'Bạn nhận sát thương thay người khác, bạn nhận 1 Nghĩa tối đa 3. Pha hành động bỏ 2 Nghĩa để hồi 1 máu.' },
   CAI_CACH_HO: { id: 'CAI_CACH_HO', name: 'Cải Cách', type: 'ACTIVE', description: 'Đầu lượt, mọi người bỏ 1 lá rồi nhận 1 lá từ tay người bên trái. Hệ thống chuyển lá rẻ nhất của mỗi người sang người kế tiếp.' },

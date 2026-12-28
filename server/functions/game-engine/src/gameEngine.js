@@ -16332,17 +16332,17 @@ function s8190UseSkill(state, player, norm, targetSeat, cardId, extraData) {
 
   if (skill === "VAY_THANH") {
     const err = enemyTarget(); if (err) return err;
-    if (s8190Used(player, "VayThanh8190")) return { error: "Siết Vây chỉ dùng 1 lần mỗi lượt" };
+    if (s8190Used(player, "VayThanh8190")) return { error: "Vây Thành chỉ dùng 1 lần mỗi lượt" };
     if (s8190(target).vayMarks.length >= 3) return { error: "Địch đã có tối đa 3 dấu Vây" };
     const idx = findHand(() => true);
-    if (idx < 0) return { error: "Siết Vây cần bỏ 1 lá bài" };
+    if (idx < 0) return { error: "Vây Thành cần bỏ 1 lá bài" };
     s8190MarkUsed(player, "VayThanh8190");
     discardCard(state, player.hand.splice(idx, 1)[0]);
     s8190(target).vayMarks.push(seat); drawCards(state, seat, 1);
     recordAction(state, {
       type: "VAY_THANH_MARK", casterSeat: seat, targetSeat: target.seat,
       skillActivations: [{ name, seat }],
-      description: `🏯 ${player.generalName} bỏ 1 lá kích hoạt [Siết Vây], đặt dấu [Vây] lên ${target.generalName} (${s8190(target).vayMarks.length}/3): giới hạn trữ bài -1/dấu, đồng minh của ${player.generalName} tới gần hơn 1/dấu.`
+      description: `🏯 ${player.generalName} bỏ 1 lá kích hoạt [Vây Thành], đặt dấu [Vây] lên ${target.generalName} (${s8190(target).vayMarks.length}/3): giới hạn trữ bài -1/dấu, đồng minh của ${player.generalName} tới gần hơn 1/dấu.`
     });
     refreshLastDelta(state);
     return { success: true, state };
@@ -19257,8 +19257,8 @@ function c35OnDamage(state, attacker, target, finalDamage, isDirectSlashDamage, 
       const ally = c35Allies(state, attacker, true).filter((p) => p.hp < p.maxHp)
         .sort((a, b) => a.hp - b.hp)[0];
       if (ally && healPlayerHp(state, ally, 1, attacker.seat) > 0)
-        c1Log(state, "BINH_NGO_HEAL", attacker.seat, ally.seat, "Bình Ngô",
-          `📜 <b>${attacker.generalName}</b> [Bình Ngô] gây sát thương địch máu cao nhất, <b>${ally.generalName}</b> hồi 1 máu.`);
+        c1Log(state, "BINH_NGO_HEAL", attacker.seat, ally.seat, "Lam Sơn",
+          `📜 <b>${attacker.generalName}</b> [Lam Sơn] gây sát thương địch máu cao nhất, <b>${ally.generalName}</b> hồi 1 máu.`);
     }
   }
   if (heroHasSkill(attacker, "DU_KICH")) {
@@ -19501,12 +19501,12 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     c1Log(state, "GIAM_TRAN", player.seat, player.seat, "Giẫm Trận",
       `🐘 <b>${player.generalName}</b> [Giẫm Trận]: địch khoảng cách 1 không Trảm người bạn trong vòng này trừ khi bỏ trang bị.`);
   } else if (skill === "NHIEP_CHINH_TRAN") {
-    if ((err = once("nhiepSeq", "Nhiếp Chính"))) return err;
+    if ((err = once("nhiepSeq", "Trao Quyền"))) return err;
     const ally = allyTarget();
     ally.extraSlashLimit = (Number(ally.extraSlashLimit) || 0) + 1;
     s.thoaiSeat = ally.seat;
-    c1Log(state, "NHIEP_CHINH_EXTRA", player.seat, ally.seat, "Nhiếp Chính",
-      `👑 <b>${player.generalName}</b> [Nhiếp Chính] chọn <b>${ally.generalName}</b> dùng thêm 1 Trảm.`);
+    c1Log(state, "NHIEP_CHINH_EXTRA", player.seat, ally.seat, "Trao Quyền",
+      `👑 <b>${player.generalName}</b> [Trao Quyền] chọn <b>${ally.generalName}</b> dùng thêm 1 Trảm.`);
   } else if (skill === "TRUNG_NGHIA") {
     if ((s.nghia || 0) < 2) return { error: "Trung Nghĩa cần 2 Nghĩa" };
     if (player.hp >= player.maxHp) return { error: "Trung Nghĩa: bạn đang đầy máu" };
@@ -19526,7 +19526,7 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     c1Log(state, "CAI_CACH_ROTATE", player.seat, player.seat, "Cải Cách",
       `🪙 <b>${player.generalName}</b> [Cải Cách]: mọi người bỏ 1 lá, nhận 1 lá từ tay người bên trái.`);
   } else if (skill === "TIEN_GIAY_HO") {
-    if ((err = once("tienGiaySeq", "Tiền Giấy"))) return err;
+    if ((err = once("tienGiaySeq", "Tản Tài"))) return err;
     const seen = Array.isArray(state.c35ScrollSeen) ? state.c35ScrollSeen : [];
     const priority = [CARD_SUBTYPES.DISMANTLE, CARD_SUBTYPES.SNATCH, CARD_SUBTYPES.DUEL,
       CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_SUBTYPES.ACEDIA, CARD_SUBTYPES.BAI_COC_BACH_DANG,
@@ -19535,7 +19535,7 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
       || priority.find((x) => seen.includes(x)) || seen[0];
     if (!subType || !seen.includes(subType)) {
       s.tienGiaySeq = -1;
-      return { error: "Tiền Giấy cần một Cẩm Nang đơn mục tiêu đã xuất hiện trong trận" };
+      return { error: "Tản Tài cần một Cẩm Nang đơn mục tiêu đã xuất hiện trong trận" };
     }
     const colors = ["RED", "ORANGE", "BLACK", "BLUE"];
     let costs = null;
@@ -19544,9 +19544,9 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
         && c2SpareIdx(state, player, (x) => x.id === c.id) >= 0);
       if (list.length >= 2) { costs = list.slice(0, 2); break; }
     }
-    if (!costs) { s.tienGiaySeq = -1; return { error: "Tiền Giấy cần bỏ 2 lá cùng màu" }; }
+    if (!costs) { s.tienGiaySeq = -1; return { error: "Tản Tài cần bỏ 2 lá cùng màu" }; }
     const foe = subType === CARD_SUBTYPES.EX_NIHILO ? player : enemyTarget();
-    if (!foe) { s.tienGiaySeq = -1; return { error: "Tiền Giấy cần mục tiêu" }; }
+    if (!foe) { s.tienGiaySeq = -1; return { error: "Tản Tài cần mục tiêu" }; }
     for (const c of costs) player.hand.splice(player.hand.findIndex((x) => x.id === c.id), 1);
     const sample = [...(state._discard || []), ...(state._deck || [])]
       .find((c) => c.subType === subType);
@@ -19561,8 +19561,8 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
           ? CARD_CATEGORIES.DELAYED_SCROLL : CARD_CATEGORIES.INSTANT_SCROLL,
         suit: "Đen", rank: 7, virtual: true, isVirtual: true };
     player.hand.push(virtual);
-    c1Log(state, "TIEN_GIAY_CAST", player.seat, foe.seat, "Tiền Giấy",
-      `🪙 <b>${player.generalName}</b> bỏ 2 lá cùng màu [Tiền Giấy] dùng như [${virtual.name}] vào <b>${foe.generalName}</b>.`);
+    c1Log(state, "TIEN_GIAY_CAST", player.seat, foe.seat, "Tản Tài",
+      `🪙 <b>${player.generalName}</b> bỏ 2 lá cùng màu [Tản Tài] dùng như [${virtual.name}] vào <b>${foe.generalName}</b>.`);
     const r = handlePlayCard(state, player.seat, virtual.id, foe.seat,
       extraData?.targetCardId ? { targetCardId: extraData.targetCardId } : {});
     player.hand = player.hand.filter((c) => c.id !== virtual.id);

@@ -289,23 +289,23 @@ const SKILL_TAB_DIFFS = {
     "Không đổi"
   ],
   "71": [
-    "Nhiếp Chính: chọn chính bạn dùng thêm 1 Trảm. Thoái Vị: không kích hoạt, vì không có người bạn khác.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Nhiếp Chính, Thoái Vị.",
+    "Trao Quyền: chọn chính bạn dùng thêm 1 Trảm. Thoái Vị: không kích hoạt, vì không có người bạn khác.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Trao Quyền, Thoái Vị.",
     "Không đổi"
   ],
   "76": [
-    "Cải Cách: hai người đổi 1 lá cho nhau. Tiền Giấy: Không đổi.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Cải Cách, Tiền Giấy.",
+    "Cải Cách: hai người đổi 1 lá cho nhau. Tản Tài: Không đổi.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Cải Cách, Tản Tài.",
     "Không đổi"
   ],
   "86": [
-    "Thuận Thiên: Không đổi. Bình Ngô: bạn tự hồi 1 máu.",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Thuận Thiên, Bình Ngô.",
+    "Thuận Thiên: Không đổi. Lam Sơn: bạn tự hồi 1 máu.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Thuận Thiên, Lam Sơn.",
     "Không đổi"
   ],
   "92": [
     "Không đổi",
-    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Vây Thành, Tuyệt Lương.",
+    "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Siết Vây, Tuyệt Lương.",
     "Không đổi"
   ],
   "63": [
