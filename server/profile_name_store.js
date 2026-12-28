@@ -214,6 +214,11 @@ function prepareCurrentName(index, account, member, isAdmin, now = Date.now()) {
       if (key !== safeKey && holders.includes(uid)) {
         const next = holders.filter((holder) => holder !== uid);
         if (next.length) index.names[key] = next; else delete index.names[key];
+        // Chuyển tên qua backfill vẫn giữ tên cũ 7 ngày, kẻ khác không chiếm được.
+        const oldName = displayNameKey(member.previousDisplayName || "") === key
+          ? member.previousDisplayName : key;
+        if (!displayNameInvalidChars(oldName).length)
+          index.previous[key] = { uid, name: oldName, until: now + PREVIOUS_NAME_HOLD_MS };
         indexChanged = true;
       }
     }
@@ -440,13 +445,16 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   });
 }
 
-const _backfillCache=new Map(); export async function backfillDisplayName(db, account, isAdmin = false) {
-  if (!account?.$id) return false; const _ck=JSON.stringify([account.name||"",isAdmin?1:0,Math.floor(Date.now()/60000)]); if(_backfillCache.get(account.$id)===_ck) return false;
+// Không cache backfill: cache theo account.name từng che chu trình
+// A→B→A và cấp/gỡ admin trong cùng phút, để tên đang hiển thị rời
+// chỉ mục cho kẻ khác chiếm. Luôn đối chiếu sổ thật mỗi lần.
+export async function backfillDisplayName(db, account, isAdmin = false) {
+  if (!account?.$id) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
     const index = cleanIndex(await tx.get("guilds", INDEX_ID));
     const prepared = prepareCurrentName(index, account, member, isAdmin);
-    if (!prepared.memberChanged && !prepared.indexChanged) { _backfillCache.set(account.$id,_ck); if(_backfillCache.size>10000)_backfillCache.clear(); return false; }
+    if (!prepared.memberChanged && !prepared.indexChanged) return false;
     if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);
     if (prepared.indexChanged) await tx.put("guilds", INDEX_ID, index);
     return true;
