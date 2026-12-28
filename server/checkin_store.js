@@ -7,10 +7,55 @@ export const CHECKIN_MILESTONES = {
   21:{silver:1500,tickets:1}, 28:{silver:2500,gold:10,skinTickets:1},
 };
 export const DAILY_QUEST_REWARDS = { checkin:25, play1:50, win1:75, play3:100, win3:150 };
+
+export const QUEST_TARGETS = { play1: 1, win1: 1, play3: 3, win3: 3, checkin: 1 };
+const cleanInt = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0);
+const realDay = (d) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const parsed = new Date(d + "T00:00:00Z");
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d;
+};
+// Một chuẩn duy nhất view/claim/ghi: tiến độ nguyên trong trần mốc,
+// ngoài trần hoặc rác = 0 (ghi thật chỉ tăng tới mốc).
+export function normalizeQuestProgress(value) {
+  const result = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return result;
+  for (const [day, entry] of Object.entries(value)) {
+    if (!realDay(day) || !entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const clean = {};
+    for (const [quest, target] of Object.entries(QUEST_TARGETS)) {
+      const v = entry[quest];
+      clean[quest] = typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= target ? v : 0;
+    }
+    result[day] = clean;
+  }
+  return result;
+}
+export function normalizeQuestMember(m, now = Date.now()) {
+  const day = vnDay(now);
+  const oldest = vnDay(now - 14 * 86400000);
+  m.questProgress = normalizeQuestProgress(m.questProgress);
+  for (const d of Object.keys(m.questProgress)) if (d > day || d < oldest) delete m.questProgress[d];
+  if (!m.receipts || typeof m.receipts !== "object" || Array.isArray(m.receipts)) m.receipts = {};
+  for (const [key, at] of Object.entries(m.receipts)) {
+    if (key.startsWith("questprog:") &&
+        (typeof at !== "number" || !Number.isFinite(at) || at > now || now - at > 14 * 86400000))
+      delete m.receipts[key];
+  }
+  for (const field of ["silver", "gold", "tickets", "skinTickets", "accountExp"]) m[field] = cleanInt(m[field]);
+  const bonus = {};
+  if (m.expBonusDay && typeof m.expBonusDay === "object" && !Array.isArray(m.expBonusDay)) {
+    for (const [d, v] of Object.entries(m.expBonusDay)) {
+      if (realDay(d) && d <= day && d >= oldest) bonus[d] = Math.min(30, cleanInt(v));
+    }
+  }
+  m.expBonusDay = bonus;
+  return m;
+}
 export async function checkinAction(db, user, input, now = Date.now()) {
   const day = vnDay(now), month = day.slice(0, 7);
   if (input.action === "checkin_view") {
-    const m = await db.transaction(tx => tx.get("guild_members", user.$id)) || {};
+    const m = normalizeQuestMember(await db.transaction(tx => tx.get("guild_members", user.$id)) || {}, now);
     const r = m.receipts || {};
     const claimedDays = Object.keys(r).filter(k => k.startsWith("checkin:" + month)).map(k => k.slice(8)).sort();
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],
@@ -19,30 +64,42 @@ export async function checkinAction(db, user, input, now = Date.now()) {
         reward: CHECKIN_MILESTONES[d], claimed: !!r[`checkin_milestone:${month}:${d}`],
         claimable: claimedDays.length >= d && !r[`checkin_milestone:${month}:${d}`] })),
       dailyQuestRewards: DAILY_QUEST_REWARDS,
-      questProgress: (()=>{const q=(m.questProgress&&typeof m.questProgress==="object"&&!Array.isArray(m.questProgress))?m.questProgress[day]:null; return (q&&typeof q==="object"&&!Array.isArray(q))?Object.fromEntries(["play1","play3","win1","win3"].map(k=>[k,Math.min(99,Math.max(0,Math.floor(Number(q[k])||0)))])):{};})(),
+      questProgress: m.questProgress[day] || {},
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
   }
   if (input.action === "quest_progress") return db.transaction(async tx => {
-    const m = await tx.get("guild_members", user.$id) || {}; m.receipts = (m.receipts && typeof m.receipts==="object" && !Array.isArray(m.receipts)) ? m.receipts : {};
+    const m = normalizeQuestMember(await tx.get("guild_members", user.$id) || {}, now);
     const rk = "questprog:" + String(input.matchId || "");
-    if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true };
-    m.receipts[rk] = now; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && now-m.receipts[k]>14*86400000) delete m.receipts[k]; m.questProgress = (m.questProgress && typeof m.questProgress==="object" && !Array.isArray(m.questProgress)) ? m.questProgress : {}; for (const d of Object.keys(m.questProgress)) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d>day || d<new Date(now-14*86400000+7*3600000).toISOString().slice(0,10)) delete m.questProgress[d]; for (const k of Object.keys(m.receipts)) if (k.startsWith("questprog:") && (!Number.isFinite(m.receipts[k]) || m.receipts[k]>now)) delete m.receipts[k];
-    const p = m.questProgress[day] = (m.questProgress[day] && typeof m.questProgress[day]==="object" && !Array.isArray(m.questProgress[day])) ? m.questProgress[day] : {};
-    for (const q of ["play1","play3","win1","win3"]) p[q]=Math.max(0,Math.floor(Number(p[q])||0)); p.play1++; p.play3++;
-    if (input.won && input.pvpReal) { p.win1++; p.win3++; }
-    await tx.put("guild_members", user.$id, m); return { ok: true, questProgress: p }; });
+    if (!input.matchId || m.receipts[rk]) {
+      await tx.put("guild_members", user.$id, m);
+      return { ok: true, duplicate: true, questProgress: m.questProgress[day] || {} };
+    }
+    m.receipts[rk] = now;
+    const p = m.questProgress[day] = m.questProgress[day] ||
+      { play1: 0, win1: 0, play3: 0, win3: 0, checkin: 0 };
+    p.play1 = Math.min(QUEST_TARGETS.play1, p.play1 + 1);
+    p.play3 = Math.min(QUEST_TARGETS.play3, p.play3 + 1);
+    if (input.won && input.pvpReal) {
+      p.win1 = Math.min(QUEST_TARGETS.win1, p.win1 + 1);
+      p.win3 = Math.min(QUEST_TARGETS.win3, p.win3 + 1);
+    }
+    await tx.put("guild_members", user.$id, m);
+    return { ok: true, questProgress: p };
+  });
   if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
-    const m = await tx.get("guild_members", user.$id) || {};
-    m.receipts = (m.receipts && typeof m.receipts==="object" && !Array.isArray(m.receipts)) ? m.receipts : {};
+    const m = normalizeQuestMember(await tx.get("guild_members", user.$id) || {}, now);
     const key = input.action === "checkin_claim" ? "checkin:" + day
       : "dailyquest:" + day + ":" + String(input.questId || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40);
     if (input.action === "daily_quest_claim") {
-      const QUESTS = { play1: 1, win1: 1, play3: 3, win3: 3, checkin: 1 };
       const qid = String(input.questId || "");
-      if (!(qid in QUESTS)) throw new Error("Nhiệm vụ không hợp lệ.");
-      const _q=(m.questProgress&&typeof m.questProgress==="object"&&!Array.isArray(m.questProgress)&&m.questProgress[day]&&typeof m.questProgress[day]==="object"&&!Array.isArray(m.questProgress[day]))?m.questProgress[day]:{}; const prog=(typeof _q[qid]==="number"&&Number.isFinite(_q[qid]))?Math.min(99,Math.max(0,Math.floor(_q[qid]))):0;
-      const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUESTS[qid];
+      if (!(qid in QUEST_TARGETS)) throw new Error("Nhiệm vụ không hợp lệ.");
+      if (m.receipts[key]) {
+        await tx.put("guild_members", user.$id, m);
+        return { ok: true, duplicate: true, serverDay: day, granted: {} };
+      }
+      const prog = m.questProgress[day]?.[qid] || 0;
+      const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUEST_TARGETS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
     if (input.action === "checkin_milestone_claim") {
@@ -56,10 +113,10 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const daysInMonth = Object.keys(m.receipts).filter(k => k.startsWith("checkin:" + claimMonth)).length;
       if (daysInMonth < milestone) throw new Error("Chưa đạt mốc điểm danh này.");
       m.receipts[mk] = now;
-      m.silver = (m.silver || 0) + (reward.silver || 0);
-      m.gold = (m.gold || 0) + (reward.gold || 0);
-      m.tickets = (m.tickets || 0) + (reward.tickets || 0);
-      m.skinTickets = (m.skinTickets || 0) + (reward.skinTickets || 0);
+      m.silver += reward.silver || 0;
+      m.gold += reward.gold || 0;
+      m.tickets += reward.tickets || 0;
+      m.skinTickets += reward.skinTickets || 0;
       await tx.put("guild_members", user.$id, m);
       return { ok: true, serverDay: day, serverMonth: claimMonth, milestone, granted: reward,
         walletDelta: { silver: reward.silver||0, gold: reward.gold||0, tickets: reward.tickets||0, skinTickets: reward.skinTickets||0 } };
@@ -67,13 +124,12 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
     const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10
       : DAILY_QUEST_REWARDS[String(input.questId || "")] || 0;
-    m.silver = (m.silver || 0) + silver;
+    m.silver += silver;
     let expBonus = 0;
     if (input.action === "daily_quest_claim" || input.action === "checkin_claim") {
-      m.expBonusDay = m.expBonusDay || {};
       expBonus = Math.max(0, Math.min(input.action === "checkin_claim" ? 2 : 4, 30 - (m.expBonusDay[day] || 0)));
       m.expBonusDay[day] = (m.expBonusDay[day] || 0) + expBonus;
-      m.accountExp = (Number(m.accountExp) || 0) + expBonus;
+      m.accountExp += expBonus;
     }
     m.receipts[key] = now;
     // Nhiệm vụ Quân Đoàn đúng nhãn: điểm danh thật -> checkin_open (cần mở trang đoàn),

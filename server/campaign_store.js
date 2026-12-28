@@ -1,4 +1,5 @@
 import { meritAction } from "./war_merit_store.js";
+import { checkinAction } from "./checkin_store.js";
 import { heroLevelOf } from "./hero_level_store.js";
 import geography from "./map_geography.json" with { type: "json" };
 import { initGame, hydrateGameState, sanitizeGameStateForClient, checkVersion, ensureMutationVersion, handlePlayCard, handleRespondAction, handleUseSkill, handleToggleSkill, handleEndTurn, handleDiscardCards, tickGameState, drawCards, recordAction, applyCampaignFatigue } from "./functions/game-engine/src/gameEngine.js";
@@ -551,6 +552,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
           if(!entry?.uid) continue;
           const person=await getPerson(entry);
           try{ await meritAction(db,{ $id: entry.uid },{action:"merit_match",matchId:"campaign:"+province+":"+seat+":"+(state.matchId||state.id||province),won,kind:(winner.uid&&loser.uid)?"pvp":"npc"}); }catch{}
+          try{ await checkinAction(db,{ $id: entry.uid },{action:"quest_progress",matchId:state.matchId?"campaign:"+state.matchId+":"+seat:"",won,pvpReal:!!(winner.uid&&loser.uid)},now); }catch{}
           const granted=grantAttrShards(person,attrShardDrops({won,defending:seat===2,stats:state.matchStatsBySeat?.[seat],focus:person.attrFocus?.key||""}),now);
           if(Object.keys(granted).length) person.lastAttrShards={id:state.roomId,shards:granted,at:now};
         }
@@ -745,7 +747,7 @@ export async function campaignAction(db, user, input, now = Date.now(), random =
       if(!quest)fail("Nhiệm vụ không hợp lệ.");
       const daily=dailyOf(player,now);
       if(daily.claimed.includes(quest.id))fail("Đã nhận thưởng nhiệm vụ này hôm nay.");
-      if((daily.progress[quest.id]||0)<quest.target)fail("Chưa hoàn thành nhiệm vụ.");
+      {const _p=daily.progress[quest.id]; if(!(typeof _p==="number"&&Number.isSafeInteger(_p)&&_p>=quest.target&&_p<=quest.target+100))fail("Chưa hoàn thành nhiệm vụ.");}
       daily.claimed.push(quest.id); player.campaignStats=player.campaignStats||{}; player.campaignStats.quests=(player.campaignStats.quests||0)+1;
       player.foodKg=(player.foodKg||0)+(quest.reward.foodKg||0);
       player.timber=(player.timber||0)+(quest.reward.timber||0);
