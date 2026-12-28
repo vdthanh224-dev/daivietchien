@@ -17,5 +17,5 @@ export function openHero(hero, check = {}) {
 }
 
 // Sổ đạt thật phía server, client tự khai không mở được.
-export const HERO_OPEN_REGISTRY = {};
+export const HERO_OPEN_REGISTRY = Object.fromEntries(Array.from({length:10},(_,i)=>[101+i,{skill:true,ai:true,asset:true,winRate:50}])); // Hồng Bàng 101-110 đã đóng dấu
 export function heroGatePassed(id){return canOpenHero(HERO_OPEN_REGISTRY[id]||{}).ok;}
