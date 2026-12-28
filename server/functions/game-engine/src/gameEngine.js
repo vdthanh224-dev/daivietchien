@@ -5687,7 +5687,7 @@ function startAnDanSelection(state, player) {
     targetSeat: player.seat,
     operation: "MOVE",
     cardId: "AN_DAN",
-    cardName: "An Dân",
+    cardName: "Thu Dân",
     effectType: "AN_DAN",
     options
   };
@@ -5699,8 +5699,8 @@ function startAnDanSelection(state, player) {
   recordAction(state, {
     type: "AN_DAN_SELECT",
     casterSeat: player.seat,
-    skillActivations: [{ name: "An Dân", seat: player.seat }],
-    description: `🏘️ ${player.generalName} kích hoạt [An Dân], chọn 1 Cẩm Nang Trì Hoãn và người nhận mới.`
+    skillActivations: [{ name: "Thu Dân", seat: player.seat }],
+    description: `🏘️ ${player.generalName} kích hoạt [Thu Dân], chọn 1 Cẩm Nang Trì Hoãn và người nhận mới.`
   });
   return { success: true, state };
 }
@@ -5898,7 +5898,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
   }
 
   if (selection.effectType === "AN_DAN") {
-    if (state.turnStart?.seat !== chooserSeat) return { error: "An Dân không còn hiệu lực" };
+    if (state.turnStart?.seat !== chooserSeat) return { error: "Thu Dân không còn hiệu lực" };
     const option = selection.options?.find((candidate) => candidate.token === token);
     const [, rawSourceSeat, cardId, rawDestinationSeat] = String(token || "").split("|");
     const source = state.players.find((player) => player.seat === Number(rawSourceSeat));
@@ -5908,7 +5908,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
         || destination.judgements?.some((card) => card.subType === source.judgements[cardIndex].subType)
         || (source.judgements[cardIndex].subType === CARD_SUBTYPES.BAI_COC_BACH_DANG && heroHasSkill(destination, "THUY_CHIEN"))
         || (heroHasSkill(destination, "THIEN_CAM") && destination.hp <= 2)) {
-      return { error: "Lựa chọn An Dân không còn hợp lệ" };
+      return { error: "Lựa chọn Thu Dân không còn hợp lệ" };
     }
     state.turnStart.skipDraw = true;
     const movedCard = source.judgements.splice(cardIndex, 1)[0];
@@ -5930,8 +5930,8 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
       targetSeat: destination.seat,
       cardId: movedCard.id,
       cardName: movedCard.name,
-      skillActivations: [{ name: "An Dân", seat: chooserSeat }],
-      description: `🏘️ ${caster?.generalName || "Phùng Hưng"} dùng [An Dân], chuyển [${movedCard.name}] từ ${source.generalName} sang ${destination.generalName} và bỏ qua rút bài.`
+      skillActivations: [{ name: "Thu Dân", seat: chooserSeat }],
+      description: `🏘️ ${caster?.generalName || "Phùng Hưng"} dùng [Thu Dân], chuyển [${movedCard.name}] từ ${source.generalName} sang ${destination.generalName} và bỏ qua rút bài.`
     });
     state.targetCardSelection = null;
     state.anDanDuelPending = { casterSeat: chooserSeat };
@@ -5940,7 +5940,7 @@ function completeTargetCardSelection(state, chooserSeat, targetCardId) {
     state.waitingReactionType = "AN_DAN_DUEL";
     state.waitingTimer = 40;
     state.timerStartAt = Date.now();
-    recordAction(state, { type: "AN_DAN_DUEL_PROMPT", casterSeat: chooserSeat, skillActivations: [{ name: "An Dân", seat: chooserSeat }], description: `🏘️ ${caster?.generalName || "Phùng Hưng"} có thể chọn 1 mục tiêu để xem như sử dụng [Huyết Chiến].` });
+    recordAction(state, { type: "AN_DAN_DUEL_PROMPT", casterSeat: chooserSeat, skillActivations: [{ name: "Thu Dân", seat: chooserSeat }], description: `🏘️ ${caster?.generalName || "Phùng Hưng"} có thể chọn 1 mục tiêu để xem như sử dụng [Huyết Chiến].` });
     return { success: true, state };
   }
 
@@ -8941,11 +8941,11 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   if (state.phase === "AWAIT_AN_DAN") {
     if (!state.turnStart || state.turnStart.seat !== respondentSeat || !heroHasSkill(respondent, "AN_DAN")) {
-      return { error: "An Dân không còn hiệu lực" };
+      return { error: "Thu Dân không còn hiệu lực" };
     }
     state.turnStart.anDanResolved = true;
     if (accepted) return startAnDanSelection(state, respondent);
-    recordAction(state, { type: "AN_DAN_DECLINED", casterSeat: respondentSeat, skillActivations: [{ name: "An Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} không kích hoạt [An Dân].` });
+    recordAction(state, { type: "AN_DAN_DECLINED", casterSeat: respondentSeat, skillActivations: [{ name: "Thu Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} không kích hoạt [Thu Dân].` });
     return continueTurnStart(state);
   }
 
@@ -8975,12 +8975,12 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
   if (state.phase === "AWAIT_AN_DAN_DUEL") {
     const pending = state.anDanDuelPending;
-    if (!pending || pending.casterSeat !== respondentSeat || !heroHasSkill(respondent, "AN_DAN")) return { error: "An Dân không còn hiệu lực" };
+    if (!pending || pending.casterSeat !== respondentSeat || !heroHasSkill(respondent, "AN_DAN")) return { error: "Thu Dân không còn hiệu lực" };
     state.anDanDuelPending = null;
     const selectedTargetSeat = Number(cardId) || 0;
     if (accepted && selectedTargetSeat) {
       const target = state.players.find((player) => player.seat === selectedTargetSeat);
-      if (!target || !isLivingPlayer(target) || target.seat === respondentSeat) return { error: "An Dân cần chọn 1 mục tiêu khác còn sống" };
+      if (!target || !isLivingPlayer(target) || target.seat === respondentSeat) return { error: "Thu Dân cần chọn 1 mục tiêu khác còn sống" };
       state.duelCasterSeat = respondentSeat;
       state.duelTargetSeat = target.seat;
       state.phase = "AWAIT_DUEL";
@@ -8996,7 +8996,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         duelRequiredSlashes: getDuelRequiredSlashCount(state, target.seat),
         duelSlashesUsed: 0
       };
-      recordAction(state, { type: "AN_DAN_DUEL", casterSeat: respondentSeat, targetSeat: target.seat, skillActivations: [{ name: "An Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} tiếp tục [An Dân], xem như sử dụng [Huyết Chiến] lên ${target.generalName}.` });
+      recordAction(state, { type: "AN_DAN_DUEL", casterSeat: respondentSeat, targetSeat: target.seat, skillActivations: [{ name: "Thu Dân", seat: respondentSeat }], description: `🏘️ ${respondent.generalName} tiếp tục [Thu Dân], xem như sử dụng [Huyết Chiến] lên ${target.generalName}.` });
       triggerCatCuForInstantSingleScroll(state, { id: "AN_DAN_DUEL", name: "Huyết Chiến", subType: CARD_SUBTYPES.DUEL, category: CARD_CATEGORIES.INSTANT_SCROLL }, respondentSeat, target.seat);
       return { success: true, state };
     }
@@ -10490,7 +10490,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (!accepted) {
       if (state.targetCardSelection?.effectType === "AN_DAN") {
         if (state.targetCardSelection.chooserSeat !== respondentSeat || state.turnStart?.seat !== respondentSeat) {
-          return { error: "An Dân không còn hiệu lực" };
+          return { error: "Thu Dân không còn hiệu lực" };
         }
         // Older pending selections already set skipDraw when opening the picker.
         state.turnStart.skipDraw = false;
@@ -13124,7 +13124,7 @@ export function continueTurnStart(state) {
     recordAction(state, {
       type: "AN_DAN_PROMPT",
       casterSeat: player.seat,
-      skillActivations: [{ name: "An Dân", seat: player.seat }],
+      skillActivations: [{ name: "Thu Dân", seat: player.seat }],
       description: `🏘️ ${player.generalName} có thể bỏ qua rút bài để chuyển 1 Cẩm Nang Trì Hoãn sang người khác.`
     });
     return { success: true, state };
