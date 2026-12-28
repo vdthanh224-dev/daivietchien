@@ -348,7 +348,7 @@ async function settleGuildMatch(room,seat) {
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   let actualExpGain = 0; let bountyDelta = { bountySilver:0, bountySilverBase:result.bountyResult?.rewardSilver||0, bountySilverCapped:result.bountyResult?.rewardSilver||0, bountyItem:null, bountyDayCap:600, bountyItemCap:2 }; // MATLENH
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
-    const cleanCount = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0);
+    const cleanCount = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }; // settle giữ EXP/Bạc thập phân/chuỗi, không xóa trắng
     m.accountExp = cleanCount(m.accountExp);
     m.silver = cleanCount(m.silver);
     if (!m.expReceipts || typeof m.expReceipts !== "object" || Array.isArray(m.expReceipts)) m.expReceipts = {};
