@@ -10,7 +10,7 @@ export const RENAME_FEE_GOLD = 100;
 const INDEX_ID = "display_names_v1";
 function shardId(key){return INDEX_ID+"_"+(String(key||"")[0]||"0");}
 async function loadIndex(tx,keys){const idx={names:{},previous:{}};for(const id of [...new Set([INDEX_ID,...[...keys,"abcdefghijklmnopqrstuvwxyz0123456789"].map(shardId)])]){const part=cleanIndex(await tx.get("guilds",id));Object.assign(idx.names,part.names);Object.assign(idx.previous,part.previous);}return idx;}
-async function saveIndex(tx,index,keys){for(const id of [...new Set([...keys,"abcdefghijklmnopqrstuvwxyz0123456789"].map(shardId))]){const part={names:{},previous:{}};for(const [k,v] of Object.entries(index.names))if(shardId(k)===id)part.names[k]=v;for(const [k,v] of Object.entries(index.previous))if(shardId(k)===id)part.previous[k]=v;await tx.put("guilds",id,part);}}
+async function saveIndex(tx,index,keys){for(const id of [...new Set([...keys,"abcdefghijklmnopqrstuvwxyz0123456789"].map(shardId))]){const part={names:{},previous:{}};for(const [k,v] of Object.entries(index.names))if(shardId(k)===id)part.names[k]=v;for(const [k,v] of Object.entries(index.previous))if(shardId(k)===id)part.previous[k]=v;await tx.put("guilds",id,part);}await tx.put("guilds",INDEX_ID,{names:{},previous:{}});}
 
 export function foldDisplayName(value) {
   return String(value || "")
