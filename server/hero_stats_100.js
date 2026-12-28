@@ -100,6 +100,17 @@ export const HERO_STATS_100 = Object.freeze([
  {"heroId": 97, "name": "Nguyễn Chích", "hp": 500, "vo": 98, "tri": 49, "chinh": 56, "thong": 62},
  {"heroId": 98, "name": "Bùi Bị", "hp": 480, "vo": 76, "tri": 52, "chinh": 60, "thong": 68},
  {"heroId": 99, "name": "Lê Khôi", "hp": 470, "vo": 81, "tri": 55, "chinh": 64, "thong": 74},
+ // Hồng Bàng #1-#10 Iter6C: máu = 360 + tuổi thọ x 2, chỉ số đúng lịch sử.
+ {"heroId": 101, "name": "Lạc Long Quân", "hp": 560, "vo": 88, "tri": 85, "chinh": 95, "thong": 98},
+ {"heroId": 102, "name": "Âu Cơ", "hp": 560, "vo": 45, "tri": 90, "chinh": 95, "thong": 80},
+ {"heroId": 103, "name": "Hùng Vương", "hp": 560, "vo": 70, "tri": 75, "chinh": 92, "thong": 90},
+ {"heroId": 104, "name": "Sơn Tinh", "hp": 560, "vo": 95, "tri": 70, "chinh": 60, "thong": 85},
+ {"heroId": 105, "name": "Thủy Tinh", "hp": 560, "vo": 95, "tri": 65, "chinh": 45, "thong": 90},
+ {"heroId": 106, "name": "Thánh Gióng", "hp": 384, "vo": 99, "tri": 45, "chinh": 40, "thong": 60},
+ {"heroId": 107, "name": "Chử Đồng Tử", "hp": 560, "vo": 40, "tri": 88, "chinh": 75, "thong": 35},
+ {"heroId": 108, "name": "Mai An Tiêm", "hp": 480, "vo": 55, "tri": 80, "chinh": 65, "thong": 40},
+ {"heroId": 109, "name": "Thạch Sanh", "hp": 460, "vo": 92, "tri": 55, "chinh": 60, "thong": 45},
+ {"heroId": 110, "name": "An Dương Vương", "hp": 520, "vo": 75, "tri": 78, "chinh": 82, "thong": 88},
  {"heroId": 100, "name": "Nguyễn Nhữ Lãm", "hp": 480, "vo": 86, "tri": 58, "chinh": 68, "thong": 80},
 ]);
 export const heroStatsById = (heroId) => HERO_STATS_100.find((s) => s.heroId === Number(String(heroId).replace('HERO_',''))) || null;

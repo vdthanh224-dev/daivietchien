@@ -15,7 +15,7 @@ export function aiScrollValue(player, card, state = null) {
     [S.BARBARIAN_INVASION]: 52, [S.DUEL]: 48, [S.SNATCH]: 50,
     [S.DISMANTLE]: 50, [S.MUON_GUOM_DIET_DICH]: 46, [S.THUY_TRIEU_RUT]: 44,
     [S.MO_YEN_TIEC]: 42, [S.HICH_TUONG_SI]: 40, [S.IRON_CHAIN]: 34,
-    [S.HARVEST]: 36, [S.KHO_NHUC_KE]: player?.hp >= 3 ? 42 : 12,
+    [S.HARVEST]: 36, [S.KHO_NHUC_KE]: hpUnits(player) >= 3 ? 42 : 12,
     [S.TAU_VI_THUONG_SACH]: 34, [S.PHU_DE_TRUU_TAN]: 40,
     [S.ACEDIA]: 48, [S.SUPPLY_SHORTAGE]: 46, [S.BAI_COC_BACH_DANG]: 44,
     [S.DAI_HONG_THUY]: 8,
@@ -204,7 +204,7 @@ export function buildAiTurnPlans(state, ai, rules) {
   for (const card of hand) {
     if (isPeach(card) && ai.hp < ai.maxHp) play(card, ai, hpUnits(ai) <= 1 ? 1500 : hpUnits(ai) <= 2 ? 220 : 100);
     if (card.subType === S.EX_NIHILO) play(card, ai, 90);
-    if (card.subType === S.KHO_NHUC_KE && ai.hp >= 3) play(card, ai, 50 + (heroHasSkill(ai, 'HICH_NGHIA') ? 20 : 0));
+    if (card.subType === S.KHO_NHUC_KE && hpUnits(ai) >= 3) play(card, ai, 50 + (heroHasSkill(ai, 'HICH_NGHIA') ? 20 : 0));
     if (card.category === C.EQUIPMENT) {
       const equipped = (ai.equipments || []).filter((e) => e.subType === card.subType);
       const secondWeapon = card.subType === S.WEAPON && heroHasSkill(ai, 'LUC_DICH') && equipped.length < 2;
@@ -252,6 +252,18 @@ export function buildAiTurnPlans(state, ai, rules) {
         if (heroHasSkill(ai, 'DUNG_NU')) score += 18;
         if (heroHasSkill(ai, 'OAI_NHUOC') && !ai.oaiNhuocUsedThisTurn && (target.hand || []).length >= 2) score += 15; // final37 Oai Nhuoc >=2
         if (heroHasSkill(ai, 'CHIEN_TUONG')) score += 15;
+        { // Hồng Bàng Iter6C: bonus cộng vào Võ, ưu tiên đòn đầu lượt/mục tiêu hạ được
+          const hb = ai.hb || {};
+          let hbBonus = (hb.lenNuiFrom ? 40 : 0) + (hb.vanLangFrom ? 35 : 0) + (hb.duaBonus ? 60 : 0);
+          if ((hb.slashCountTurn || 0) === 0 && hb.tanVien) hbBonus += 85;
+          if ((hb.slashCountTurn || 0) === 0 && hb.nguaSat) hbBonus += 140;
+          if (heroHasSkill(ai, 'CHAN_TINH') && target.hp >= ai.hp) hbBonus += 80;
+          if (hbBonus) score += hbBonus / 3 + (target.hp <= (Number(ai.voLuc) || 70) + hbBonus ? 160 : 0);
+          if (card.subType === S.ATTACK_NORMAL
+              && (target.equipments || []).some((e) => e.name?.includes('Giáp Đồng'))
+              && !(ai.equipments || []).some((e) => e.name?.includes('Thuận Thiên'))) score -= 220;
+          if (target.hb?.coLoaFrom && !target.hb?.coLoaUsed) score -= 6;
+        }
         play(card, target, score, slashExtra);
         if (isSlash(card) && heroHasSkill(ai, 'VAN_KIEP') && ai.equipments?.some(e => e.subType === S.WEAPON)) {
           const second = slashTargets(card).filter(p => p.seat !== target.seat && inRange(ai, p))
@@ -323,7 +335,7 @@ export function buildAiTurnPlans(state, ai, rules) {
     for (const enemy of enemies) {
       if ([S.SNATCH, S.DISMANTLE, S.PHU_DE_TRUU_TAN, S.THUY_TRIEU_RUT].includes(card.subType) && validTarget(card, enemy)) {
         const couldHitSelf = card.subType === S.THUY_TRIEU_RUT && hand.length < enemy.hand.length - 1;
-        if (!couldHitSelf || ai.hp >= 3) play(card, enemy, 55 + targetScore(enemy, 'disrupt') / 40 - (couldHitSelf ? 30 : 0));
+        if (!couldHitSelf || hpUnits(ai) >= 3) play(card, enemy, 55 + targetScore(enemy, 'disrupt') / 40 - (couldHitSelf ? 30 : 0));
       }
       if ([S.SUPPLY_SHORTAGE, S.ACEDIA, S.BAI_COC_BACH_DANG].includes(card.subType)
         && !enemy.judgements?.some((j) => j.subType === card.subType) && validTarget(card, enemy)) {
@@ -863,6 +875,27 @@ export function buildAiTurnPlans(state, ai, rules) {
     skill('Mật Vũ', null, spare[0], 69 - keep(spare[0]) / 4);
   if (heroHasSkill(ai, 'XUAT_GIA') && hpUnits(ai) <= 2 && c35s.stance35 !== 'TU')
     skill('Xuất Gia', null, null, 59, { stance: 'TU' });
+  { // Hồng Bàng Iter6C: Nỏ Thần bắn địch ít máu trong khoảng cách 3; Tre Ngà khi hết Trảm
+    const hb = ai.hb || {};
+    if (heroHasSkill(ai, 'NO_THAN') && !hb.noThanUsedTurn && spare.length) {
+      for (const enemy of enemies.filter((e) => distance(ai, e) <= 3)) {
+        const shed = (enemy.equipments || []).length && (enemy.hp <= 85
+          || Math.min(...enemy.equipments.map((e) => aiEquipmentValue(enemy, e))) < 35);
+        const amount = shed ? 50 : 85;
+        skill('Nỏ Thần', enemy, spare[0],
+          62 + amount / 2 + (enemy.hp <= amount ? 320 : 0) + targetScore(enemy) / 40 - keep(spare[0]) / 3);
+      }
+    }
+    if (heroHasSkill(ai, 'TRE_NGA') && !hand.some((c) => isSlash(c))
+        && (hb.treNgaCountTurn || 0) < 2 && spare.length) {
+      for (const enemy of enemies.filter((e) => inRange(ai, e) || hb.nguaSat)) {
+        const firstBonus = (hb.slashCountTurn || 0) === 0 && hb.nguaSat ? 140 : 0;
+        const total = (Number(ai.voLuc) || 99) + 80 + firstBonus;
+        skill('Tre Ngà', enemy, spare[0],
+          70 + total / 3 + (enemy.hp <= total ? 300 : 0) + targetScore(enemy) / 40 - keep(spare[0]) / 3);
+      }
+    }
+  }
   return plans.sort((a, b) => b.score - a.score);
 }
 

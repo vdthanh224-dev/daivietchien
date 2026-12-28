@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { HERO_STATS_100 } from "./hero_stats_100.js";
 import { createDeck144 } from "./functions/game-engine/src/deck.js";
 
-assert.equal(HERO_STATS_100.length, 100, "stats đủ 100");
+assert.equal(HERO_STATS_100.length, 110, "stats 100 cũ + 10 Hồng Bàng");
 for (const st of HERO_STATS_100) {
   assert.ok(st.hp >= 360 && st.vo > 0 && st.tri > 0 && st.chinh > 0 && st.thong > 0, st.name);
 }

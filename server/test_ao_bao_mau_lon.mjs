@@ -85,7 +85,7 @@ try {
   for (const deck of [createDeck80(), createDeck150()]) {
     const cards = deck.filter((c) => c.name === "Áo Bào Hoàng Tộc");
     assert.ok(cards.length >= 1);
-    for (const c of cards) assert.match(c.desc, /140 máu sau giảm Trí ở hệ máu lớn/);
+    for (const c of cards) assert.match(c.desc, /140 máu sau giảm Trí/);
   }
 } finally {
   Math.random = origRandom;

@@ -37,5 +37,5 @@ assert.ok(deck.find(c => c.name === "Áo Bào Hoàng Tộc").desc.includes("140 
 assert.ok(deck.find(c => c.name === "Bánh Chưng").desc.includes("70 máu"));
 assert.ok(deck.find(c => c.name === "Miếng Trầu").desc.includes("35 sát thương"));
 assert.equal(createDeck(144).length, 144);
-assert.equal(getModeRules("2v2").deckSize, 144);
+assert.equal(getModeRules("2v2").deckSize, 104); // Bệ hạ chốt bộ 104 cho 2v2 (2026-12-28)
 console.log("PASS bo 144 lam lai: Tram46 Do34 Banh6 Trau6 Cam29 Trang23, 4 mau x36, so7=10");

@@ -139,7 +139,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     }
     if (action === "hero_level_upgrade") {
       const heroId = Number(input.heroId);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
       m.heroLevels = normalizeHeroLevels(m.heroLevels);
       if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
       if ((m.heroLevels[heroId] || 1) >= 2) { await tx.put("guild_members", account.$id, m); return { ...accountLevelView(m), duplicate: true }; }
@@ -151,7 +151,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     }
     if (action === "account_level_shard_spend") {
       const heroId = Number(input.heroId), amount = Number(input.amount);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
       if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
       const rid = String(input.requestId || "").slice(0, 80);
       m.shardSpendReceipts = m.shardSpendReceipts && typeof m.shardSpendReceipts === "object" ? m.shardSpendReceipts : {};

@@ -31,14 +31,14 @@ export function unfinishedModesForHero(heroId) {
 }
 export function isHeroAvailableInMode(heroId, modeId = "2v2") {
   const id = Number(heroId);
-  return Number.isInteger(id) && id >= 1 && id <= 100 &&
+  return Number.isInteger(id) && id >= 1 && id <= 110 &&
     !unfinishedModesForHero(id).includes(heroModeGroup(modeId));
 }
 export function availableHeroIds(modeId = "2v2") {
-  return Array.from({length:100},(_,i)=>i+1).filter(id=>isHeroAvailableInMode(id,modeId));
+  return Array.from({length:110},(_,i)=>i+1).filter(id=>isHeroAvailableInMode(id,modeId));
 }
 export function heroAvailabilityView() {
-  return Array.from({length:100},(_,i)=>i+1).map(heroId=>{
+  return Array.from({length:110},(_,i)=>i+1).map(heroId=>{
     const unfinishedModes = unfinishedModesForHero(heroId);
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
@@ -322,7 +322,18 @@ const SKILL_TAB_DIFFS = {
     "Lão Tướng: Không đổi. Trấn Quân: bạn tự hồi 1 máu.",
     "Đồng minh tính theo vai: Vua + Trung thần; Phản tặc với nhau; Nội gián không có đồng minh. AI chỉ dùng vai đã biết và suy nghi ngờ từ hành động công khai, không nhìn vai ẩn. Áp cho: Lão Tướng, Trấn Quân.",
     "Không đổi"
-  ]
+  ],
+  // Hồng Bàng #1-#10 Iter6C: mục tiêu luôn do người chơi chọn, không lọc theo vai ẩn.
+  "101": ["Bách Việt: chọn tối đa 2 người gồm chính mình; Diệt Yêu: Không đổi.", "Người bạn chọn không làm lộ vai ẩn; binh lính Bách Việt vẫn ưu tiên kẻ vừa gây sát thương cho Lạc Long Quân.", "Không đổi"],
+  "102": ["Bọc Trứng: đặt dấu lên chính mình và địch; Lên Núi: chọn chính mình hoặc địch.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "103": ["Văn Lang: chọn tối đa 2 người gồm chính mình; Trống Đồng: Không đổi.", "Người bạn chọn không làm lộ vai ẩn; thêm mục tiêu Văn Lang cũng do người chơi chọn.", "Không đổi"],
+  "104": ["Dâng Núi: người được chọn gồm chính mình; Tản Viên: Không đổi.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "105": ["Tranh Hôn chỉ kích khi người hồi máu thuộc phe địch (1v1 là đối thủ).", "Tranh Hôn chỉ kích khi người hồi máu thuộc phe địch theo vai; không làm lộ vai ẩn.", "Không đổi"],
+  "106": ["Không đổi", "Ngựa Sắt: khoảng cách tới mọi người khác là 1, không lọc theo vai ẩn.", "Không đổi"],
+  "107": ["Tiên Dung: chọn đối thủ kết duyên, hồi máu vẫn lan sang người còn lại.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "108": ["Dưa Hấu: trồng dấu trước chính mình hoặc đối thủ.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "109": ["Đàn Thần: người được chọn gồm chính mình.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "110": ["Cổ Loa: chọn tối đa 2 người gồm chính mình; giảm 10 sát thương đầu tiên nhận vào mỗi vòng.", "Người bạn chọn không làm lộ vai ẩn; giảm 10 áp dụng cho mọi loại sát thương đầu tiên nhận trong vòng.", "Không đổi"],
 };
 const normalizeColors = text => String(text || "")
   .replace(/bài (?:Vàng|Trắng)/g, "bài Cam")
@@ -345,7 +356,7 @@ const EXTRA_SKILL_TEXT = {
   DOAT_QUYEN:["Đoạt Quyền","Khi một người chơi khác bị hạ, bạn thu lấy 1 trang bị của người đó đặt vào vùng trang bị của mình."],
 };
 export function heroSkillTabsView() {
-  return Array.from({length:100},(_,i)=>i+1).map(heroId=>{
+  return Array.from({length:110},(_,i)=>i+1).map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
     const goc = (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
@@ -358,7 +369,7 @@ export function heroSkillTabsView() {
     const _st=heroStatsById(heroId); return { heroId, heroName:hero.name || `HERO_${heroId}`, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
       faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
       unfinishedModes:unfinishedModesForHero(heroId),
-      statusText:heroAvailabilityView()[heroId-1].statusText,
+      statusText:heroAvailabilityView().find(v=>v.heroId===heroId)?.statusText || "",
       tabs:[tab("goc","Gốc (2v2)",goc),tab("1v1","1v1",diff[0]),
         tab("vuong_trieu","Vương Triều",diff[1]),tab("quoc_chien","Quốc Chiến",diff[2])] };
   });

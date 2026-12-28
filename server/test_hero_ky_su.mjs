@@ -14,5 +14,5 @@ ok(v[99].heroName==="Nguyễn Nhữ Lãm","ID100 Nguyễn Nhữ Lãm");
 ok(heroKySuView(9).length===1&&heroKySuView(9)[0].heroName==="Triệu Thị Trinh","lọc một tướng heroId=9");
 ok(heroKySuText(101).includes("đang được biên soạn"),"thiếu dữ liệu ghi Đang biên soạn, không bịa");
 ok(Object.keys(HERO_KY_SU).length===100&&KY_SU_VERSION==="2026-12-27","một nguồn 100 mục + version");
-ok(heroSkillTabsView().length===100&&heroAvailabilityView().length===100,"skillTabs/availability không vỡ");
+ok(heroSkillTabsView().length===110&&heroAvailabilityView().length===110,"skillTabs/availability 110 gồm 10 Hồng Bàng");
 console.log(pass+" PASS");

@@ -163,7 +163,7 @@ const fail = message => { throw new Error(message); };
 const BATTLE_ACTIONS = new Set(["PLAY_CARD", "RESPOND_ACTION", "USE_SKILL", "TOGGLE_SKILL", "END_TURN", "DISCARD_CARDS"]);
 export function campaignHeroHealth(heroId, saved, attributes = campaignAttributes(), milestone = null) {
   const hero = getHeroById("HERO_" + heroId);
-  if (!hero || !Number.isInteger(heroId) || heroId < 1 || heroId > 100) fail("Tướng không hợp lệ.");
+  if (!hero || !Number.isInteger(heroId) || heroId < 1 || heroId > 110) fail("Tướng không hợp lệ.");
   const commandBonus = milestone ? milestone.command.bonusHp : commandHp(attributes), delta = commandBonus - (saved?.commandBonus || 0);
   const maxHp = Math.max(1, (Number(saved?.maxHp) || hero.maxHp) + delta);
   const hichNghiaRevived = saved?.hichNghiaRevived === true;

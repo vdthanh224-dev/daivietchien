@@ -127,7 +127,7 @@ export async function legalAction(db, account, input, opts = {}) {
       }
       if (m.emailReward) return { ok: true, duplicate: true, granted: {}, emailReward: { claimed: true } };
       const heroId = Number(input.heroId);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) return { error: "Hãy chọn tướng nhận 5 mảnh." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng nhận 5 mảnh." };
       m.emailReward = now;
       m.silver = int(m.silver) + 500;
       m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};

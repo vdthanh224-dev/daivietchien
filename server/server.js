@@ -3079,7 +3079,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
           const heroId = Number(payload.heroId || payload.hero_id || 0);
           const adminMayPickExtendedHero = requestedSlot.isAdmin === true;
-          if (!Number.isInteger(heroId) || heroId < 1 || heroId > 100) {
+          if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng không hợp lệ" }));
           }
           const selectedHeroIds = room.draft.slots.filter((entry) => entry.isLocked).map((entry) => entry.heroId);
