@@ -3,7 +3,7 @@ import {getCardRule} from './cardRegistry.js';
 const responses = new Set(['NULLIFY_PLAYED','DODGE_PARTIAL','DODGE_SUCCESS','AOE_DEFENDED',
   'DUEL_RESPOND','DUEL_RESPOND_PARTIAL','RESCUE_SUCCESS','RESCUE_ATTEMPT']);
 const summary = card => Object.fromEntries(['id','name','suit','rank','category','subType','desc'].map(key=>[key,card[key]]));
-const seats = (state,values) => [...new Set(values.map(Number))].filter(seat=>state.players.some(p=>p.seat===seat));
+const seats = (state,values) => [...new Set(values.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN))].filter(seat=>state.players.some(p=>p.seat===seat));
 
 export function cardTableTargets(state,card,casterSeat,targetSeat=0) {
   if(card.recast)return [];

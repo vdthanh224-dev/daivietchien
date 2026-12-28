@@ -34,7 +34,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
   }
   m.shardLocks = locks;
   m.ownedHeroes = [...new Set((Array.isArray(m.ownedHeroes) ? m.ownedHeroes : [])
-    .map(Number).filter((x) => Number.isInteger(x) && x >= 1 && x <= 110))];
+    .map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((x) => Number.isInteger(x) && x >= 1 && x <= 110))];
   if (!m.receipts || typeof m.receipts !== "object" || Array.isArray(m.receipts)) m.receipts = {};
   for (const [key, receipt] of Object.entries(m.receipts)) {
     if (key.startsWith("gacha:") && now - (Number(receipt?.at) || 0) > 30 * 86400000) delete m.receipts[key];

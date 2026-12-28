@@ -22,7 +22,7 @@ export function ageOn(birthDate, now) {
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const probe = new Date(Date.UTC(y, mo - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return -1;
-  const today = vnDayKey(now).split("-").map(Number);
+  const today = vnDayKey(now).split("-").map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN);
   let age = today[0] - y;
   if (today[1] < mo || (today[1] === mo && today[2] < d)) age -= 1;
   return age;

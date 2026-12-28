@@ -27,7 +27,7 @@ export function lockedHeroIds(slots) {
 // người thường chỉ tướng khả dụng trong mode (owned/free đã lọc lúc sinh bể).
 export function candidateIdsForSlot(slot, modeId = "2v2") {
   if (!Array.isArray(slot?.candidateHeroIds)) return [];
-  const ids = slot.candidateHeroIds.map(Number)
+  const ids = slot.candidateHeroIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN)
     .filter((id) => Number.isInteger(id) && id >= 1 && id <= MAX_HERO_ID);
   return slot.isAdmin ? ids : ids.filter((id) => isHeroAvailableInMode(id, modeId));
 }

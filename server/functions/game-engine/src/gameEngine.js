@@ -662,7 +662,7 @@ export function hydrateGameState(rawState, roomId = "") {
   state.waitingReactionType = state.waitingReactionType || "NONE";
   state.waitingTimer = Math.max(0, Number(state.waitingTimer) || 0);
   state.aoeVictimsQueue = Array.isArray(state.aoeVictimsQueue)
-    ? state.aoeVictimsQueue.map(Number).filter((seat) => isSeatInState(state, seat))
+    ? state.aoeVictimsQueue.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat))
     : [];
   state.harvestPool = hydrateCardList(state.harvestPool);
   state.harvestDisplayPool = hydrateCardList(state.harvestDisplayPool);
@@ -670,10 +670,10 @@ export function hydrateGameState(rawState, roomId = "") {
     ? state.harvestPickedCardIds.map((cardId) => String(cardId)).filter(Boolean)
     : [];
   state.harvestPickers = Array.isArray(state.harvestPickers)
-    ? state.harvestPickers.map(Number).filter((seat) => isSeatInState(state, seat))
+    ? state.harvestPickers.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat))
     : [];
   state.nearDeathAskerQueue = Array.isArray(state.nearDeathAskerQueue)
-    ? state.nearDeathAskerQueue.map(Number).filter((seat) => isSeatInState(state, seat))
+    ? state.nearDeathAskerQueue.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat))
     : [];
   state.duelCasterSeat = Math.max(0, Number(state.duelCasterSeat) || 0);
   state.duelTargetSeat = Math.max(0, Number(state.duelTargetSeat) || 0);
@@ -729,7 +729,7 @@ export function hydrateGameState(rawState, roomId = "") {
     : [];
   state.uatKhiPending = state.uatKhiPending && typeof state.uatKhiPending === "object" ? state.uatKhiPending : null;
   state.uatKhiPreselectQueue = Array.isArray(state.uatKhiPreselectQueue)
-    ? state.uatKhiPreselectQueue.map(Number).filter((seat) => isSeatInState(state, seat)) : [];
+    ? state.uatKhiPreselectQueue.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat)) : [];
   state.uatKhiPreselectedTargets = state.uatKhiPreselectedTargets && typeof state.uatKhiPreselectedTargets === "object"
     ? Object.fromEntries(Object.entries(state.uatKhiPreselectedTargets).map(([k,v]) => [String(Number(k)||0), Number(v)||0]).filter(([k,v]) => Number(k)>0 && v>0)) : {};
   state.tranTienPending = state.tranTienPending && typeof state.tranTienPending === "object" ? state.tranTienPending : null;
@@ -740,7 +740,7 @@ export function hydrateGameState(rawState, roomId = "") {
       attackerSeat: Number(state.pendingChainSpread.attackerSeat) || Number(state.pendingChainSpread.sourceSeat) || 0,
       damage: Math.max(0, Number(state.pendingChainSpread.damage) || 0),
       targetSeats: Array.isArray(state.pendingChainSpread.targetSeats)
-        ? state.pendingChainSpread.targetSeats.map(Number).filter((seat) => isSeatInState(state, seat))
+        ? state.pendingChainSpread.targetSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat))
         : [],
     }
     : null;
@@ -772,7 +772,7 @@ export function hydrateGameState(rawState, roomId = "") {
       ...state.nullifyChain,
       rootCard: hydrateCard(state.nullifyChain.rootCard),
       querySeats: Array.isArray(state.nullifyChain.querySeats)
-        ? state.nullifyChain.querySeats.map(Number).filter((seat) => isSeatInState(state, seat))
+        ? state.nullifyChain.querySeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => isSeatInState(state, seat))
         : [],
       currentIdx: Math.max(0, Number(state.nullifyChain.currentIdx) || 0),
       whoUsedLast: Number(state.nullifyChain.whoUsedLast) || 0
@@ -1287,7 +1287,7 @@ function buildStateDelta(state) {
     type: action.type,
     casterSeat: action.casterSeat !== undefined ? action.casterSeat : 0,
     targetSeat: action.targetSeat !== undefined ? action.targetSeat : 0,
-    targetSeats: Array.isArray(action.targetSeats) ? action.targetSeats.map(Number) : [],
+    targetSeats: Array.isArray(action.targetSeats) ? action.targetSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN) : [],
     cardId: action.cardId || "",
     cardName: getCardName(playedCard) || action.cardName || "",
     card: cardSummary(playedCard),
@@ -1354,7 +1354,7 @@ function buildStateDelta(state) {
       type: item.type,
       casterSeat: item.casterSeat || 0,
       targetSeat: item.targetSeat || 0,
-      targetSeats: Array.isArray(item.targetSeats) ? item.targetSeats.map(Number) : [],
+      targetSeats: Array.isArray(item.targetSeats) ? item.targetSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN) : [],
       cardId: item.cardId || "",
       cardName: item.cardName || "",
       card: item.card ? cardSummary(item.card) : null,
@@ -4182,7 +4182,7 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
   }
 
   if (isSlash(selectedCard) && payload?.lienChauCardId) {
-    const targets = [...new Set([targetSeat, ...(Array.isArray(payload.targetSeats) ? payload.targetSeats : [])].map(Number))];
+    const targets = [...new Set([targetSeat, ...(Array.isArray(payload.targetSeats) ? payload.targetSeats : [])].map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN))];
     const weapon = getEquippedWeapon(caster, "Nỏ Thần");
     const costIndex = caster.hand.findIndex((candidate) => candidate.id === payload.lienChauCardId);
     if (!heroHasSkill(caster, "LIEN_CHAU") || !weapon || targets.length !== 2 || targets.includes(casterSeat)
@@ -10093,7 +10093,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (accepted) {
       let targetSeatsList = [];
       if (Array.isArray(cardIds) && cardIds.length > 0) {
-        targetSeatsList = cardIds.map(Number).filter(n => isSeatInState(state, n));
+        targetSeatsList = cardIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(n => isSeatInState(state, n));
       } else if (typeof cardId === "string" && cardId.includes(",")) {
         targetSeatsList = cardId.split(",").map(s => Number(s.trim())).filter(n => isSeatInState(state, n));
       } else if (Number(targetCardId || cardId) > 0) {
@@ -10582,7 +10582,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     if (typeof rawTarget === "string" && rawTarget.includes(",")) {
       chosenSeats = rawTarget.split(",").map((s) => Number(s.trim())).filter((s) => Number.isInteger(s) && s > 0);
     } else if (Array.isArray(rawTarget)) {
-      chosenSeats = rawTarget.map(Number);
+      chosenSeats = rawTarget.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN);
     } else {
       const singleSeat = Number(rawTarget);
       if (Number.isInteger(singleSeat) && singleSeat > 0) chosenSeats = [singleSeat];
@@ -14994,7 +14994,7 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     const isDisconnectedOrAway = waitingPlayer && (
       waitingPlayer.isDisconnected === true ||
       waitingPlayer.isAiTakeover === true ||
-      (Array.isArray(connectedSeats) && !connectedSeats.map(Number).includes(Number(waitingSeat)))
+      (Array.isArray(connectedSeats) && !connectedSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).includes(Number(waitingSeat)))
     );
     const isAISlot = waitingPlayer && (waitingPlayer.isAI === true || isDisconnectedOrAway);
     const canAIReact = isAISlot
@@ -15046,7 +15046,7 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     const isDisconnectedTurn = turnPlayer && (
       turnPlayer.isDisconnected === true ||
       turnPlayer.isAiTakeover === true ||
-      (Array.isArray(connectedSeats) && !connectedSeats.map(Number).includes(Number(state.turnSeat)))
+      (Array.isArray(connectedSeats) && !connectedSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).includes(Number(state.turnSeat)))
     );
     const isAITurn = turnPlayer && (turnPlayer.isAI || isDisconnectedTurn);
     if ((!turnPlayer || !isLivingPlayer(turnPlayer)) && elapsedMs >= AI_THINK_DELAY_MS) {
@@ -15586,8 +15586,8 @@ function s8190Hydrate(raw) {
   }
   if (s.fireMark) s.fireMark = { ownerSeat: Number(s.fireMark.ownerSeat) || 0, equipId: String(s.fireMark.equipId) };
   if (s.ham) s.ham = { ownerSeat: Number(s.ham.ownerSeat) || 0 };
-  s.vayMarks = s.vayMarks.map(Number).filter((seat) => seat > 0).slice(0, 2);
-  s.duHangMarks = s.duHangMarks.map(Number).filter((seat) => seat > 0).slice(0, 3);
+  s.vayMarks = s.vayMarks.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => seat > 0).slice(0, 2);
+  s.duHangMarks = s.duHangMarks.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((seat) => seat > 0).slice(0, 3);
   return s;
 }
 function s8190IsScroll(card) {
@@ -18367,7 +18367,7 @@ function c2UseSkill(state, player, norm, targetSeat, cardId, extraData) {
     if (s.tiemSeat && !c2DiscardSpare(state, player, 1)) return { error: "Chuyển Kẻ Tiếm cần bỏ 1 lá" };
     s.dinhMuuSeq = seq; s.tiemSeat = target.seat; s.chung = 0; s.tiemNeedPick = false;
     if (Array.isArray(extraData?.protectedSeats) && extraData.protectedSeats.length)
-      s.protectedSeats = extraData.protectedSeats.map(Number).filter((x) => x > 0).slice(0, 3);
+      s.protectedSeats = extraData.protectedSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((x) => x > 0).slice(0, 3);
     c1Log(state, "DINH_MUU_MOVE", player.seat, 0, "Định Mưu",
       `🕵️ <b>${player.generalName}</b> bỏ 1 lá chuyển Kẻ Tiếm [Định Mưu], mất Chứng.`);
   } else if (skill === "TRU_GIAN") {
@@ -21395,13 +21395,13 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     let chosenSeats = [];
     let isDeclined = false;
     if (Array.isArray(extraData?.targetSeats)) {
-      chosenSeats = extraData.targetSeats.map(Number).filter(s => s > 0 && s <= 8);
+      chosenSeats = extraData.targetSeats.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(s => s > 0 && s <= 8);
     } else if (typeof cardId === "string") {
       const trimmed = cardId.trim().toUpperCase();
       if (trimmed === "DECLINE" || trimmed === "NONE" || trimmed === "TU_CHOI" || trimmed === "0") {
         isDeclined = true;
       } else if (trimmed.length > 0) {
-        chosenSeats = trimmed.split(/[,|;]/).map(Number).filter(s => Number.isInteger(s) && s > 0 && s <= 8);
+        chosenSeats = trimmed.split(/[,|;]/).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(s => Number.isInteger(s) && s > 0 && s <= 8);
       }
     } else if (Number(targetSeat) > 0) {
       chosenSeats = [Number(targetSeat)];

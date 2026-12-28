@@ -36,7 +36,7 @@ function seedClaimed(user, season) {
   let data = user?.prefs?.seasonPassData ?? user?.prefs?.season_pass_data;
   if (typeof data === "string") { try { data = JSON.parse(data); } catch { data = null; } }
   if (!data || Number(data.seasonId) !== season || !Array.isArray(data.claimedTiers)) return [];
-  return [...new Set(data.claimedTiers.map(Number).filter(t => t >= 1 && t <= SEASON_MAX_TIER))].sort((a, b) => a - b);
+  return [...new Set(data.claimedTiers.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(t => t >= 1 && t <= SEASON_MAX_TIER))].sort((a, b) => a - b);
 }
 function view(state, member, now = Date.now()) {
   return { ok: true, season: { seasonId: state.seasonId, xp: Math.min(14000,Math.max(0,Number(state.xp)||0)),
@@ -70,9 +70,9 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
     if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
-    state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))] : [];
+    state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))] : [];
     state.cosmetics = Array.isArray(state.cosmetics) ? state.cosmetics : [];
-    if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=Math.min(14000,Math.max(0,int(state.prevSeason.xp))); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(Number).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
+    if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=Math.min(14000,Math.max(0,int(state.prevSeason.xp))); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
     { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
       const cleanWeek=w=>w&&typeof w==="object"&&!Array.isArray(w)&&/^\d{4}-\d{2}-\d{2}$/.test(w.week||"")?{week:w.week,plays:Math.max(0,int(w.plays)),wins:Math.max(0,int(w.wins)),brawlWins:Math.max(0,int(w.brawlWins))}:null;
       state.weekly=cleanWeek(state.weekly); state.prevWeekly=cleanWeek(state.prevWeekly);

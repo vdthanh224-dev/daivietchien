@@ -65,7 +65,7 @@ function validClaimed(value) {
   if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = []; } }
   if (!Array.isArray(list)) return [];
   const allowed = new Set(ONLINE_REWARDS_10.map((entry) => entry.minutes));
-  return [...new Set(list.map(Number).filter((minutes) => allowed.has(minutes)))].sort((a, b) => a - b);
+  return [...new Set(list.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((minutes) => allowed.has(minutes)))].sort((a, b) => a - b);
 }
 
 // Chuyển đổi một lần từ dữ liệu cũ trong prefs Appwrite: chỉ khi bản ghi máy

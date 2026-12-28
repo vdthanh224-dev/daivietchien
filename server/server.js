@@ -1757,7 +1757,7 @@ function generate2v2RoundPools(draft, _round) {
     }
     // Luôn sinh lại bể ghế active: draft khôi phục không giữ bể cũ,
     // Vương Triều ghế vừa active không còn bể 0.
-    const owned = (slot.serverOwnedHeroIds || []).map(Number).filter(id => isHeroAvailableInMode(id, draft.modeId) && !locked.has(id));
+    const owned = (slot.serverOwnedHeroIds || []).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(id => isHeroAvailableInMode(id, draft.modeId) && !locked.has(id));
     const free = freeWeeklyHeroIds().filter(id => isHeroAvailableInMode(id, draft.modeId) && !locked.has(id));
     slot.candidateHeroIds = Array.from(new Set([...owned, ...free]));
   }
@@ -1895,7 +1895,7 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       isDragon: (seatCount === 4 && !modeId.startsWith("dynasty_") && modeId !== "boss_coop" && !modeId.startsWith("ffa_"))
         ? dragonSeats.has(seat)
         : (matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat)),
-      availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number) : [],
+      availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN) : [],
       masteryByHero: cleanDraftMastery(matched.masteryByHero),
       ...masteryDisplay(matched.masteryByHero?.[heroId]),
       heroLevels: slotLevels,
@@ -1943,7 +1943,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
     leader: instanceId,
     availableHeroIds: [],
   };
-  const requestedHeroIds = Array.isArray(payload.availableHeroIds) ? payload.availableHeroIds.map(Number).filter((id) => Number.isInteger(id) && id > 0) : [];
+  const requestedHeroIds = Array.isArray(payload.availableHeroIds) ? payload.availableHeroIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((id) => Number.isInteger(id) && id > 0) : [];
   draft.availableHeroIds = Array.from(new Set(requestedHeroIds));
   const initialSlot = slots.find((slot) => slot.seat === boundSeat);
   if (initialSlot) initialSlot.availableHeroIds = draft.availableHeroIds;
