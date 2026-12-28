@@ -586,6 +586,8 @@ export function hydrateGameState(rawState, roomId = "") {
         ? rawPlayer.anTichCards.map(hydrateCard).filter(Boolean)
         : (hydrateCard(rawPlayer.anTichCard) ? [hydrateCard(rawPlayer.anTichCard)] : []),
       turnsTaken: Math.max(0, Number(rawPlayer.turnsTaken) || 0),
+      soldiersRemaining: Number.isFinite(Number(rawPlayer.soldiersRemaining)) && rawPlayer.soldiersRemaining !== null && rawPlayer.soldiersRemaining !== undefined
+        ? Math.max(0, Math.floor(Number(rawPlayer.soldiersRemaining))) : undefined,
       level2HandLimitBonus: Math.max(0, Number(rawPlayer.level2HandLimitBonus) || 0),
       usedSlashInOwnTurn: Boolean(rawPlayer.usedSlashInOwnTurn),
       oaiNhuocUsedThisTurn: Boolean(rawPlayer.oaiNhuocUsedThisTurn),
@@ -1045,6 +1047,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       player.startingHp = player.hp;
       player.voLuc = st.vo; player.triLuc = st.tri;
       player.chinhTri = st.chinh; player.thongSoai = st.thong;
+      player.soldiersRemaining = st.thong; // Thống là tổng lính, hao dần mỗi lượt ra trận
     }
   }
 
@@ -1587,7 +1590,9 @@ export function getHandLimit(player) {
   if (player?.permanentHandLimit !== undefined && player?.permanentHandLimit !== null && Number.isFinite(Number(player.permanentHandLimit))) {
     return Number(player.permanentHandLimit);
   }
-  let limit = (player?.maxHp > 50 ? Math.max(2, Math.round((Number(player?.hp) || 0) / 100)) : Math.max(0, Number(player?.hp) || 0)) + (player?.pveRelics?.includes("book") ? 1 : 0);
+  // Trữ bài hệ máu lớn: mặc định 1 + 1 lá mỗi 100 máu còn lại
+  // (180 máu giữ 2, 80 máu giữ 1, 100 máu giữ 2).
+  let limit = (player?.maxHp > 50 ? 1 + Math.floor(Math.max(0, Number(player?.hp) || 0) / 100) : Math.max(0, Number(player?.hp) || 0)) + (player?.pveRelics?.includes("book") ? 1 : 0);
   limit += Math.max(0, Number(player?.level2HandLimitBonus) || 0);
   if (heroHasSkill(player, "TUNG_NGHIA") && hasHorseOrArmor(player)) limit += 1;
   if (heroHasSkill(player, "KHOAN_GIAN")) limit += getKhoanGianValue(player);
@@ -15390,7 +15395,9 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       hp: p.hp,
       voLuc: Number(p.voLuc) || 0, triLuc: Number(p.triLuc) || 0,
       chinhTri: Number(p.chinhTri) || 0, thongSoai: Number(p.thongSoai) || 0,
-      soldiers: state.bigStats === true ? Math.max(5, Math.ceil((Number(p.thongSoai)||0)/10)) : (Number(p.soldiers)||0), bigStats: state.bigStats === true, // soldiers thật theo Thống Soái
+      soldiers: state.bigStats === true ? soldiersRemainingOf(p) : (Number(p.soldiers)||0), // lính còn lại trong kho Thống, hao dần
+      soldiersRemaining: state.bigStats === true ? soldiersRemainingOf(p) : 0,
+      bigStats: state.bigStats === true,
       turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
       ...(state.modeId === "campaign_1v1" ? { hichNghiaLost: p.hichNghiaLost === true, permanentHandLimit: p.permanentHandLimit ?? null } : {}),
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),
@@ -16888,11 +16895,25 @@ function c1TurnStart(state, player) {
     }
   }
 }
+export function soldiersRemainingOf(player) {
+  // Thống Soái là TỔNG lính mang theo; kho hao dần, không hồi mỗi lượt.
+  if (player?.soldiersRemaining !== undefined && player?.soldiersRemaining !== null
+      && Number.isFinite(Number(player.soldiersRemaining)))
+    return Math.max(0, Math.floor(Number(player.soldiersRemaining)));
+  // Trận cũ chưa có kho: khởi tạo từ Thống (+5 Bách Việt nếu đang có).
+  return Math.max(0, Math.floor(Number(player?.thongSoai) || 0)) + (player?.hb?.bachVietFrom ? 5 : 0);
+}
 export function thongSoaiSoldierCount(player) {
-  // Binh hao làm tròn lên: ceil(Thống Soái/10), tối thiểu 5.
-  // Bách Việt: +10 Thống tạm thời.
-  const thong = (Number(player?.thongSoai) || 0) + (player?.hb?.bachVietFrom ? 5 : 0);
-  return Math.max(5, Math.ceil(thong / 10));
+  // Mỗi lượt ra 10% lính CÒN LẠI (làm tròn lên), tối thiểu 5;
+  // còn dưới 5 ra hết, hết lính thì 0 (ngừng tấn công).
+  const remaining = soldiersRemainingOf(player);
+  if (remaining <= 0) return 0;
+  return Math.min(remaining, Math.max(5, Math.ceil(remaining / 10)));
+}
+export function deployThongSoaiSoldiers(player) {
+  const soldiers = thongSoaiSoldierCount(player);
+  if (player) player.soldiersRemaining = soldiersRemainingOf(player) - soldiers;
+  return soldiers;
 }
 function thongSoaiStrike(state, player, foe, soldiers) {
   c1Log(state, "THONG_SOAI_SOLDIERS", player.seat, foe.seat, "Thống Soái",
@@ -16901,17 +16922,18 @@ function thongSoaiStrike(state, player, foe, soldiers) {
     { attackerSeat: player.seat, bigScaled: true, c1NoHook: true, c35NoHook: true, hbSoldier: true });
 }
 function c1EndTurn(state, player) {
-  // Thống Soái: cuối lượt ceil(Thống/10) binh lính (tối thiểu 5, mỗi lính Võ 3).
+  // Thống Soái: Thống là tổng lính; cuối lượt ra 10% lính còn lại
+  // (tối thiểu 5, còn dưới 5 ra hết, hết lính ngừng), trừ dần khỏi kho.
   // 2v2: địch ngẫu nhiên. Vương Triều: người chơi tự chọn mục tiêu (pha
   // AWAIT_THONG_SOAI_TARGET, chọn được mọi người còn sống khác, không lọc
   // theo vai ẩn nên không lộ vai); AI chỉ dùng vai của mình + Vua công khai.
   if (state.bigStats && isLivingPlayer(player) && state.phase === "PLAY" && state.turnSeat === player.seat) {
     if (player._soldierTurnKey !== `${state.c35TurnSeq || 0}:${player.seat}`) {
       player._soldierTurnKey = `${state.c35TurnSeq || 0}:${player.seat}`;
-      const soldiers = thongSoaiSoldierCount(player);
       if (String(state.modeId || "").startsWith("dynasty_")) {
         const options = state.players.filter((x) => x.seat !== player.seat && isLivingPlayer(x));
-        if (options.length) {
+        if (options.length && thongSoaiSoldierCount(player) > 0) {
+          const soldiers = deployThongSoaiSoldiers(player);
           if (player.isAI || player.isAiTakeover || player.isDisconnected) {
             const king = options.find((x) => x.role === "KING");
             const pool = player.role === "REBEL" && king ? [king]
@@ -16936,7 +16958,8 @@ function c1EndTurn(state, player) {
         const priority = llqSeat
           ? foes.find((f) => f.seat === (state.players.find((x) => x.seat === llqSeat)?.hb?.lastAttackerSeat || 0))
           : null;
-        if (foes.length) thongSoaiStrike(state, player, priority || foes[Math.floor(Math.random() * foes.length)], soldiers);
+        if (foes.length && thongSoaiSoldierCount(player) > 0)
+          thongSoaiStrike(state, player, priority || foes[Math.floor(Math.random() * foes.length)], deployThongSoaiSoldiers(player));
       }
     }
   }
@@ -21688,7 +21711,10 @@ function hbApplyPick(state, owner, skillKey, targets) {
   const names = targets.map((p) => p.generalName).join(", ");
   for (const p of targets) {
     const s = hb(p);
-    if (skillKey === "BACH_VIET") s.bachVietFrom = owner.seat;
+    if (skillKey === "BACH_VIET") {
+      if (!s.bachVietSoldiersGranted) { s.bachVietSoldiersGranted = true;
+        p.soldiersRemaining = soldiersRemainingOf(p) + 5; } // +5 Thống = +5 lính vào kho, một lần
+      s.bachVietFrom = owner.seat; }
     if (skillKey === "VAN_LANG") s.vanLangFrom = owner.seat;
     if (skillKey === "CO_LOA") { s.coLoaFrom = owner.seat; s.coLoaCount = 0; }
     if (skillKey === "LEN_NUI") s.lenNuiFrom = owner.seat;
