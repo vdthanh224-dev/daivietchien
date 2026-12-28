@@ -18,7 +18,7 @@ export function canOpenHero(check = {}, heroId = check.heroId) {
   return { ok: missing.length === 0, missing };
 }
 export function openHero(hero, check = {}) {
-  const _hid=hero?.heroId ?? hero?.id ?? check.heroId; if(!Number.isInteger(Number(_hid))||Number(_hid)<1) throw new Error('Chưa mở được tướng: thiếu heroId'); const gate = canOpenHero(check, Number(_hid));
+  const _hid=hero?.heroId ?? hero?.id; if(typeof _hid!=='number'||!Number.isInteger(_hid)||_hid<1) throw new Error('Chưa mở được tướng: thiếu heroId'); if(check.heroId!==undefined&&check.heroId!==_hid) throw new Error('Chưa mở được tướng: heroId lệch'); const _real=HEROES[`HERO_${_hid}`]; if(!_real||hero.name!==_real.name) throw new Error('Chưa mở được tướng: tên không khớp'); const gate = canOpenHero(check, _hid);
   if (!gate.ok) throw new Error(`Chưa mở được ${hero?.name || "tướng"}: thiếu ${gate.missing.join(", ")}`);
   return { ...hero, opened: true, openedAt: Date.now() };
 }
