@@ -121,10 +121,10 @@ const DECK_104_TABLE = [
   ["D80_BC_H8", "Bánh Chưng", "Đỏ", 8, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L052
   ["D80_BC_H10", "Bánh Chưng", "Đỏ", 8, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L053
   ["D80_BC_HK", "Bánh Chưng", "Đỏ", 10, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L054
-  ["D80_HR_C7", "Miếng Trầu", "Đen", 7, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L055
-  ["D80_HR_D7", "Miếng Trầu", "Xanh Dương", 7, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L056
-  ["D80_HR_SQ", "Miếng Trầu", "Cam", 6, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L057
-  ["D80_HR_HJ", "Miếng Trầu", "Đỏ", 6, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L058
+  ["D80_HR_C7", "Miếng Trầu", "Đen", 7, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L055
+  ["D80_HR_D7", "Miếng Trầu", "Xanh Dương", 7, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L056
+  ["D80_HR_SQ", "Miếng Trầu", "Cam", 6, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L057
+  ["D80_HR_HJ", "Miếng Trầu", "Đỏ", 6, 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", 1, 0], // L058
   ["D80_VK_DA_ThuanThien", "Kiếm Thuận Thiên", "Xanh Dương", 10, 1, 6, "Tầm 2. Trảm của bạn bỏ qua Trang bị Giáp của mục tiêu", 2, 0], // L059
   ["D80_VK_HK_SongCung", "Song Cung Mường Nhạ", "Đen", 8, 1, 6, "Tầm 2. Khi Trảm bị Đỡ, bỏ 2 lá để bỏ qua Đỡ; Trảm vẫn gây sát thương", 2, 0], // L060
   ["D80_VK_SK_SongCung", "Song Cung Mường Nhạ", "Cam", 7, 1, 6, "Tầm 2. Khi Trảm bị Đỡ, bỏ 2 lá để bỏ qua Đỡ; Trảm vẫn gây sát thương", 2, 0], // L061
@@ -152,13 +152,13 @@ const DECK_104_TABLE = [
   ["D80_CN_CQ_VuonKhong", "Vườn Không Nhà Trống", "Xanh Dương", 9, 2, 11, "Hủy 1 lá trên tay úp hoặc 1 trang bị của 1 mục tiêu", 1, 0], // L083
   ["D80_CN_SK_DotKich", "Đột Kích Trộm Lương", "Đen", 7, 2, 12, "Lấy 1 lá trên tay úp hoặc 1 trang bị của mục tiêu trong khoảng cách 1 về tay mình", 1, 0], // L084
   ["D80_CN_H3_DungBinh", "Dụng Binh Như Thần", "Đỏ", 10, 2, 13, "Rút 2 lá bài", 1, 0], // L085
-  ["D80_CN_HuyetChien", "Huyết Chiến", "Cam", 10, 2, 14, "Chọn 1 mục tiêu: hai bên luân phiên đánh Trảm, đối phương đánh trước; người dừng trước chịu 70 sát thương qua giảm Trí", 1, 0], // L086
+  ["D80_CN_HuyetChien", "Huyết Chiến", "Cam", 10, 2, 14, "Chọn 1 mục tiêu: hai bên luân phiên đánh Trảm, đối phương đánh trước; người dừng trước chịu 120 sát thương qua giảm Trí", 1, 0], // L086
   ["D80_CN_D4_MoKho", "Mở Kho Cứu Tế", "Xanh Dương", 5, 2, 16, "Lật số lá bằng số người còn sống, lần lượt mỗi người chọn 1 lá nhận vào tay", 1, 0], // L087
-  ["D80_CN_GiacToi", "Giặc Tới", "Đen", 9, 2, 17, "Mọi người khác phải đánh 1 Trảm, không đánh chịu 70 sát thương qua giảm Trí", 1, 0], // L088
-  ["D80_CN_MuaTen", "Mưa Tên Liên Châu", "Xanh Dương", 10, 2, 18, "Mọi người khác phải đánh 1 Đỡ, không đánh chịu 70 sát thương qua giảm Trí", 1, 0], // L089
-  ["D80_CN_H2_ThuyTrieuRut", "Thủy Triều Rút", "Đen", 5, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí", 1, 0], // L090
-  ["D80_CN_H3_ThuyTrieuRut", "Thủy Triều Rút", "Xanh Dương", 4, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí", 1, 0], // L091
-  ["D80_CN_DQ_ThuyTrieuRut", "Thủy Triều Rút", "Xanh Dương", 6, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí", 1, 0], // L092
+  ["D80_CN_GiacToi", "Giặc Tới", "Đen", 9, 2, 17, "Mọi người khác phải đánh 1 Trảm, không đánh chịu 120 sát thương qua giảm Trí", 1, 0], // L088
+  ["D80_CN_MuaTen", "Mưa Tên Liên Châu", "Xanh Dương", 10, 2, 18, "Mọi người khác phải đánh 1 Đỡ, không đánh chịu 120 sát thương qua giảm Trí", 1, 0], // L089
+  ["D80_CN_H2_ThuyTrieuRut", "Thủy Triều Rút", "Đen", 5, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 120 sát thương Thủy qua giảm Trí", 1, 0], // L090
+  ["D80_CN_H3_ThuyTrieuRut", "Thủy Triều Rút", "Xanh Dương", 4, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 120 sát thương Thủy qua giảm Trí", 1, 0], // L091
+  ["D80_CN_DQ_ThuyTrieuRut", "Thủy Triều Rút", "Xanh Dương", 6, 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 120 sát thương Thủy qua giảm Trí", 1, 0], // L092
   ["D80_CN_CQ_MuonGuom", "Mượn Gươm Diệt Địch", "Đen", 5, 2, 24, "Buộc người có Vũ khí đánh Trảm vào 1 mục tiêu; không đánh thì đưa Vũ khí cho người dùng lá này", 1, 0], // L093
   ["D80_CN_CK_MuonGuom", "Mượn Gươm Diệt Địch", "Xanh Dương", 4, 2, 24, "Buộc người có Vũ khí đánh Trảm vào 1 mục tiêu; không đánh thì đưa Vũ khí cho người dùng lá này", 1, 0], // L094
   ["D80_CN_HA_MoYenTiec", "Mở Yến Tiệc", "Đỏ", 10, 2, 25, "Lần lượt từng người bị mất máu được hồi 70 máu", 1, 0], // L095
@@ -166,11 +166,11 @@ const DECK_104_TABLE = [
   ["D80_CN_S3_KhoNhuc", "Khổ Nhục Kế", "Đen", 4, 2, 28, "Nhận 70 sát thương qua giảm Trí, sau đó rút 3 lá bài", 1, 0], // L097
   ["D80_CN_C8_TauVi", "Tẩu Vi Thượng Sách", "Xanh Dương", 5, 2, 29, "Bỏ 1 Trang bị của chính mình, rút 2 lá bài", 1, 0], // L098
   ["D80_CN_D5_PhuDe", "Phủ Để Trừu Tân", "Xanh Dương", 3, 2, 30, "Đưa 1 Trang bị của mục tiêu về tay họ, sau đó rút 1 lá bài", 1, 0], // L099
-  ["D80_TH_CA_SamSet", "Đại Hồng Thủy", "Xanh Dương", 9, 3, 19, "Phán xét đầu lượt: bài Đen số 1-6 chịu 210 sát thương Thủy qua giảm Trí; trượt chuyển cho người kế tiếp", 1, 0], // L100
+  ["D80_TH_CA_SamSet", "Đại Hồng Thủy", "Xanh Dương", 9, 3, 19, "Phán xét đầu lượt: bài Đen số 1-6 chịu 360 sát thương Thủy qua giảm Trí; trượt chuyển cho người kế tiếp", 1, 0], // L100
   ["D80_TH_DQ_CatLuong", "Cắt Đường Lương", "Cam", 7, 3, 20, "Phán xét đầu lượt mục tiêu: không phải Xanh Dương thì bỏ qua pha rút bài", 1, 0], // L101
   ["D80_TH_HK_TramAo", "Trầm Ảo Sa Bẫy", "Đỏ", 7, 3, 21, "Phán xét đầu lượt mục tiêu: không phải Đỏ thì bỏ qua pha hành động", 1, 0], // L102
-  ["D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Đen", 7, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 70 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", 1, 0], // L103
-  ["D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Xanh Dương", 7, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 70 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", 1, 0], // L104
+  ["D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Đen", 7, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 120 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", 1, 0], // L103
+  ["D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Xanh Dương", 7, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 120 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", 1, 0], // L104
 ];
 export function createDeck104() {
   return DECK_104_TABLE.map(([id, name, suit, rank, category, subType, desc, range, distMod]) =>
@@ -356,26 +356,26 @@ export function createDeck144() {
   add(6, "Trảm - Thủy", 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", ["Đen", "Xanh Dương"]);
   add(34, "Đỡ", 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", S4);
   add(6, "Bánh Chưng", 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", ["Đỏ", "Cam"]);
-  add(6, "Miếng Trầu", 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 35 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", ["Cam", "Xanh Dương", "Đỏ", "Đen"]);
+  add(6, "Miếng Trầu", 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", ["Cam", "Xanh Dương", "Đỏ", "Đen"]);
   // Cẩm Nang 29
   add(2, "Xích Tâm Tỏa", 2, 15, "Chọn tối đa 2 mục tiêu đưa vào hoặc thoát trạng thái xích (cùng nhận sát thương Hỏa/Thủy lan truyền), hoặc đổi lá này lấy 1 lá mới", ["Đen", "Xanh Dương"]);
   add(2, "Diệu Kế Phá Mưu", 2, 10, "Vô hiệu hóa 1 Cẩm Nang đang chờ xử lý", ["Đỏ", "Đen"]);
   add(2, "Vườn Không Nhà Trống", 2, 11, "Hủy 1 lá trên tay úp hoặc 1 trang bị của 1 mục tiêu", ["Xanh Dương", "Đen"]);
   add(2, "Đột Kích Trộm Lương", 2, 12, "Lấy 1 lá trên tay úp hoặc 1 trang bị của mục tiêu trong khoảng cách 1 về tay mình", ["Đen", "Cam"]);
   add(3, "Dụng Binh Như Thần", 2, 13, "Rút 2 lá bài", ["Đỏ", "Cam", "Xanh Dương"]);
-  add(2, "Huyết Chiến", 2, 14, "Chọn 1 mục tiêu: hai bên luân phiên đánh Trảm, đối phương đánh trước; người dừng trước chịu 70 sát thương qua giảm Trí", ["Cam", "Đỏ"]);
+  add(2, "Huyết Chiến", 2, 14, "Chọn 1 mục tiêu: hai bên luân phiên đánh Trảm, đối phương đánh trước; người dừng trước chịu 120 sát thương qua giảm Trí", ["Cam", "Đỏ"]);
   add(1, "Mở Kho Cứu Tế", 2, 16, "Lật số lá bằng số người còn sống, lần lượt mỗi người chọn 1 lá nhận vào tay", ["Cam"]);
-  add(1, "Giặc Tới", 2, 17, "Mọi người khác phải đánh 1 Trảm, không đánh chịu 70 sát thương qua giảm Trí", ["Đen"]);
-  add(2, "Mưa Tên Liên Châu", 2, 18, "Mọi người khác phải đánh 1 Đỡ, không đánh chịu 70 sát thương qua giảm Trí", ["Đỏ", "Cam"]);
-  add(2, "Thủy Triều Rút", 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí", ["Đỏ", "Xanh Dương"]);
+  add(1, "Giặc Tới", 2, 17, "Mọi người khác phải đánh 1 Trảm, không đánh chịu 120 sát thương qua giảm Trí", ["Đen"]);
+  add(2, "Mưa Tên Liên Châu", 2, 18, "Mọi người khác phải đánh 1 Đỡ, không đánh chịu 120 sát thương qua giảm Trí", ["Đỏ", "Cam"]);
+  add(2, "Thủy Triều Rút", 2, 23, "Chọn 1 người có bài: người đó đưa bạn 1 lá; nếu lá không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 120 sát thương Thủy qua giảm Trí", ["Đỏ", "Xanh Dương"]);
   add(1, "Mượn Gươm Diệt Địch", 2, 24, "Buộc người có Vũ khí đánh Trảm vào 1 mục tiêu; không đánh thì đưa Vũ khí cho người dùng lá này", ["Xanh Dương"]);
   add(1, "Mở Yến Tiệc", 2, 25, "Lần lượt từng người bị mất máu được hồi 70 máu", ["Đỏ"]);
   add(1, "Hịch Tướng Sĩ", 2, 26, "Bạn và 1 người khác bạn chọn bỏ 1 lá để nhận Sục Sôi: 1 vòng không giới hạn Trảm, tầm đánh +1; hoặc đổi lá này lấy 1 lá mới", ["Cam"]);
   add(1, "Khổ Nhục Kế", 2, 28, "Nhận 70 sát thương qua giảm Trí, sau đó rút 3 lá bài", ["Đen"]);
-  add(1, "Đại Hồng Thủy", 3, 19, "Phán xét đầu lượt: bài Đen số 1-6 chịu 210 sát thương Thủy qua giảm Trí; trượt chuyển cho người kế tiếp", ["Xanh Dương"]);
+  add(1, "Đại Hồng Thủy", 3, 19, "Phán xét đầu lượt: bài Đen số 1-6 chịu 360 sát thương Thủy qua giảm Trí; trượt chuyển cho người kế tiếp", ["Xanh Dương"]);
   add(2, "Cắt Đường Lương", 3, 20, "Phán xét đầu lượt mục tiêu: không phải Xanh Dương thì bỏ qua pha rút bài", ["Cam", "Xanh Dương"]);
   add(1, "Trầm Ảo Sa Bẫy", 3, 21, "Phán xét đầu lượt mục tiêu: không phải Đỏ thì bỏ qua pha hành động", ["Đỏ"]);
-  add(2, "Bãi Cọc Bạch Đằng", 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 70 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", ["Đen", "Xanh Dương"]);
+  add(2, "Bãi Cọc Bạch Đằng", 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét: Đen/Xanh Dương hủy hành động và chịu 120 sát thương qua giảm Trí; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi", ["Đen", "Xanh Dương"]);
   // Trang bị 23: vũ khí 9, giáp 6, ngựa công 4, ngựa thủ 4
   add(1, "Kiếm Thuận Thiên", 1, 6, "Tầm 2. Trảm của bạn bỏ qua Trang bị Giáp của mục tiêu", ["Cam"], 2);
   add(2, "Song Cung Mường Nhạ", 1, 6, "Tầm 2. Khi Trảm bị Đỡ, bỏ 2 lá để bỏ qua Đỡ; Trảm vẫn gây sát thương", ["Đỏ", "Đen"], 2);

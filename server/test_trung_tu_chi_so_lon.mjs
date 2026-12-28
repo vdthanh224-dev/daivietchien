@@ -37,7 +37,7 @@ ok("Thi Sách vào trận nửa máu theo startingHp cũ", () => {
   assert.equal(s.players[0].maxHp, 430);
 });
 
-ok("Trảm thường = Võ Lực, Trí giảm theo Trí/(Trí+100)", () => {
+ok("V2 Trảm = 2,5xVõ Lực, Trí giảm theo Trí/(Trí+100)", () => {
   const s = mk(["HERO_9", "HERO_1", "HERO_2", "HERO_10"]); // Trinh Võ90 đánh Cao Lỗ Trí88
   s.phase = "PLAY"; s.turnSeat = 1;
   const before = s.players[1].hp;
@@ -45,15 +45,15 @@ ok("Trảm thường = Võ Lực, Trí giảm theo Trí/(Trí+100)", () => {
   try {
     applyDamageToPlayer(s, 2, 1, "Trảm", "NORMAL", true, { attackerSeat: 1 });
   } finally { Math.random = orig; }
-  const expected = Math.max(30, Math.floor(90 * 100 / (88 + 100))); // 47
+  const expected = Math.floor(2.5*90 * 100 / (88 + 100)); // 119
   assert.equal(before - s.players[1].hp, expected);
 });
 
-ok("sát thương skill 1 điểm quy đổi 70 rồi qua giảm Trí", () => {
+ok("V2 sát thương Cẩm Nang 1 điểm quy đổi 120 rồi qua giảm Trí", () => {
   const s = mk(["HERO_9", "HERO_2", "HERO_1", "HERO_10"]); // Đào Hãn Trí42
   const before = s.players[1].hp;
   applyDamageToPlayer(s, 2, 1, "Skill", "NORMAL", false, { attackerSeat: 1, c1NoHook: true, c35NoHook: true });
-  assert.equal(before - s.players[1].hp, Math.floor(70 * 100 / 142));
+  assert.equal(before - s.players[1].hp, Math.floor(120 * 100 / 142));
 });
 
 ok("Chính cao hơn có tỉ lệ chênh lệch rút 1 lá", () => {
@@ -75,25 +75,25 @@ ok("trận trộn ngoài bộ 1 vẫn máu lớn đủ tướng", () => {
 });
 
 
-ok("Miếng Trầu cộng 35 sát thương Trảm (damage 2 = Võ + 35)", () => {
-  const s = mk(["HERO_9", "HERO_1", "HERO_2", "HERO_10"]); // Võ90+35=125, Trí88 -> floor(125*100/188)=66
+ok("V2 Miếng Trầu cộng 87,5 sát thương Trảm", () => {
+  const s = mk(["HERO_9", "HERO_1", "HERO_2", "HERO_10"]); // 2,5*90+87,5=312,5, Trí88
   s.phase = "PLAY"; s.turnSeat = 1;
   const before = s.players[1].hp;
   const orig = Math.random; Math.random = () => 0.99;
   try { applyDamageToPlayer(s, 2, 2, "Trảm", "NORMAL", true, { attackerSeat: 1 }); }
   finally { Math.random = orig; }
-  assert.equal(before - s.players[1].hp, Math.floor(125 * 100 / 188));
+  assert.equal(before - s.players[1].hp, Math.floor(312.5 * 100 / 188));
 });
 
-ok("Thống Soái cuối lượt: 10% binh lính tối thiểu 5, mỗi lính Võ 3", () => {
-  const s = mk(["HERO_10", "HERO_2", "HERO_9", "HERO_1"]); // Lý Bí Thống80 -> 8 lính = 24 gốc
+ok("Thống Soái cuối lượt: 10% binh lính tối thiểu 5, mỗi lính Võ 8", () => {
+  const s = mk(["HERO_10", "HERO_2", "HERO_9", "HERO_1"]); // Lý Bí Thống80 -> 8 lính = 64 gốc
   s.phase = "PLAY"; s.turnSeat = 1;
   s.players[0].hand = [];
   const foeHp = s.players[1].hp + s.players[2].hp;
   const orig = Math.random; Math.random = () => 0; // chọn địch đầu tiên, Chính không rút
   try { handleEndTurn(s, 1); } finally { Math.random = orig; }
   const dealt = foeHp - (s.players[1].hp + s.players[2].hp);
-  assert.ok(dealt > 0 && dealt <= 24, `sát thương binh lính sau giảm Trí: ${dealt}`);
+  assert.ok(dealt > 0 && dealt <= 64, `sát thương binh lính sau giảm Trí: ${dealt}`);
   assert.ok(s.actionHistory.some((a) => a.type === "THONG_SOAI_SOLDIERS"));
 });
 
