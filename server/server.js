@@ -353,8 +353,11 @@ async function settleGuildMatch(room,seat) {
   const presenceOk = !presencePenalty(player);
   const pvpRankEligible = ((player.abandoned||slot.abandoned) || presenceOk || !result.isWinner) && PVP_RANK_MODES.has(room.draft.modeId) // AFK thua vẫn -10, AFK thắng không ăn +25
     && opponents.length > 0 && opponentSeats.length === opponents.length;
+  const opponentAccountIds = [...new Set(room.draft.slots.filter(x => opponentSeats.includes(x.seat) && x.accountId && x.accountId !== slot.accountId).map(x => x.accountId))];
+  const earlyAbandonedOpponentCount = opponents.filter(p => (p.abandoned || room.draft.slots.find(x => x.seat === p.seat)?.abandoned)
+    && Math.max(1, Number(state.roundNumber) || 1) <= 2).length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
-    modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
+    modeId:room.draft.modeId, seat, opponentSeats, opponentAccountIds, opponentCount: opponents.length, earlyAbandonedOpponentCount, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   let actualExpGain = 0; let bountyDelta = { bountySilver:0, bountySilverBase:result.bountyResult?.rewardSilver||0, bountySilverCapped:result.bountyResult?.rewardSilver||0, bountyItem:null, bountyDayCap:600, bountyItemCap:2 }; // MATLENH
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     const cleanCount = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }; // settle giữ EXP/Bạc thập phân/chuỗi, không xóa trắng

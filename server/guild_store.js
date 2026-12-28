@@ -430,11 +430,40 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
             bp = Math.min(bp, Math.max(0, 220 - m.bossDay.points));
             m.bossDay.count++; m.bossDay.points += bp; }
           m.bossPoints = nonNeg(m.bossPoints) + bp; }
-        const nominalDelta = match.pvpRankEligible === true ? (match.won ? 25 : -10) : 0;
+        // Chống cày rank: thắng nhờ đối thủ bỏ sớm hoặc thắng lặp cùng một
+        // bộ tài khoản đối thủ trong ngày Việt Nam bị giảm điểm. Thua vẫn
+        // -10 để tài khoản phụ hiến điểm cũng tự tụt hạng. opponentAccountIds
+        // do server suy từ ghế thật, không nhận từ client.
+        let pvpRankFactor = 1, pvpRepeatWins = 0;
+        if (match.pvpRankEligible === true && match.won) {
+          const oppIds = [...new Set((Array.isArray(match.opponentAccountIds) ? match.opponentAccountIds : [])
+            .map((x) => String(x || "")).filter((x) => x && x !== uid))].sort();
+          const oppCount = Math.max(oppIds.length, Math.floor(Number(match.opponentCount) || 0));
+          const earlyAbandoned = Math.min(oppCount, Math.max(0, Math.floor(Number(match.earlyAbandonedOpponentCount) || 0)));
+          if (oppCount > 0 && earlyAbandoned >= oppCount) pvpRankFactor = Math.min(pvpRankFactor, 0.2); // tất cả bỏ sớm: +5
+          else if (earlyAbandoned > 0) pvpRankFactor = Math.min(pvpRankFactor, 0.5); // một phần bỏ sớm: +12
+          if (oppIds.length) {
+            const dayKey = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+            if (!m.pvpRankDay || m.pvpRankDay.day !== dayKey
+              || !m.pvpRankDay.winsByOpponent || typeof m.pvpRankDay.winsByOpponent !== "object") {
+              m.pvpRankDay = { day: dayKey, winsByOpponent: {} };
+            }
+            const key = oppIds.join(",");
+            pvpRepeatWins = nonNeg(m.pvpRankDay.winsByOpponent[key]);
+            // Thắng 1-2 trận/ngày cùng bộ đối thủ: trọn; trận 3-4: nửa; từ trận 5: 0.
+            if (pvpRepeatWins >= 4) pvpRankFactor = 0;
+            else if (pvpRepeatWins >= 2) pvpRankFactor = Math.min(pvpRankFactor, 0.5);
+            m.pvpRankDay.winsByOpponent[key] = pvpRepeatWins + 1;
+            const keys = Object.keys(m.pvpRankDay.winsByOpponent);
+            if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete m.pvpRankDay.winsByOpponent[k];
+          }
+        }
+        const nominalDelta = match.pvpRankEligible === true
+          ? (match.won ? Math.floor(25 * pvpRankFactor) : -10) : 0;
         const rankBefore = nonNeg(m.pvpRank);
         m.pvpRank = Math.max(0, rankBefore + nominalDelta); // rank PvP server, chỉ trận PvP thật
         const pvpRankDelta = m.pvpRank - rankBefore; // delta thật khớp sổ (sàn 0)
-        extra = { pvpRankDelta };
+        extra = { pvpRankDelta, pvpRankFactor, pvpRepeatWins };
         if (match.pvpRankEligible === true) {
           // Bộ đếm thắng/thua PvP trọn đời cho Bảng Vàng; sổ cũ seed một lần
           // từ lịch sử trận đã ghi, biên lai trận chặn cộng đôi.
