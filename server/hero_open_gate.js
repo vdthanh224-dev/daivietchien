@@ -18,7 +18,7 @@ export function canOpenHero(check = {}, heroId = check.heroId) {
   return { ok: missing.length === 0, missing };
 }
 export function openHero(hero, check = {}) {
-  const gate = canOpenHero(check, hero?.heroId ?? hero?.id ?? check.heroId);
+  const _hid=hero?.heroId ?? hero?.id ?? check.heroId; if(!Number.isInteger(Number(_hid))||Number(_hid)<1) throw new Error('Chưa mở được tướng: thiếu heroId'); const gate = canOpenHero(check, Number(_hid));
   if (!gate.ok) throw new Error(`Chưa mở được ${hero?.name || "tướng"}: thiếu ${gate.missing.join(", ")}`);
   return { ...hero, opened: true, openedAt: Date.now() };
 }
