@@ -48,6 +48,7 @@ import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_d
 import { meritAction } from "./war_merit_store.js";
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
+import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
 import { buildMatchHistoryEntry, matchHistoryView, recordMatchHistory } from "./match_history_store.js";
@@ -314,32 +315,33 @@ async function settleGuildMatch(room,seat) {
   const opponentSeats = opponents.filter(p => !p.isAI && !String(p.heroId || "").startsWith("BOSS_")
     && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
   // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
-  const pvpRankEligible = ((player.abandoned||slot.abandoned) || (!player.afkTakeover && !player.disconnectedAt && !player.everDisconnected && !player.aiTakeover && !player.isAiTakeover && !player.isDisconnected)) && (Number(player.afkStreak)||0) < 2 && PVP_RANK_MODES.has(room.draft.modeId)
+  const presenceOk = !presencePenalty(player);
+  const pvpRankEligible = ((player.abandoned||slot.abandoned) || presenceOk) && PVP_RANK_MODES.has(room.draft.modeId)
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
-    modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && !player.abandoned && !slot.abandoned, lootDrops: (!player.abandoned && !slot.abandoned) ? result.lootDrops : []});
+    modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     m.expReceipts=m.expReceipts||{}; const _ek=room.state?.matchId ? room.state.matchId+":"+seat : "";
     if(_ek && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
       m.expDay=m.expDay||{}; m.expMatchDay=m.expMatchDay||{};
       const _n=(m.expMatchDay[_d]||0)+1; m.expMatchDay[_d]=_n;
-      const _base=(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
+      const _base=(player.abandoned||slot.abandoned||!presenceOk||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
       const _add=Math.max(0,Math.min(_farm,68-(m.expDay[_d]||0))); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, nhịp Lv50~60 ngày Lv80~150 ngày
-      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)&&result.lootEligible&&!player.abandoned) m.silver=(Number(m.silver)||0)+(result.isWinner?300:150);}
+      m.expDay[_d]=(m.expDay[_d]||0)+_add; m.accountExp=(Number(m.accountExp)||0)+_add; if(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)&&result.lootEligible&&presenceOk&&!player.abandoned) m.silver=(Number(m.silver)||0)+(result.isWinner?300:150);}
     if((player.abandoned||slot.abandoned)&&["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"].includes(room.draft.modeId)){const _d2=new Date(Date.now()+7*3600000).toISOString().slice(0,10); m.abandonDay=m.abandonDay?.day===_d2?m.abandonDay:{day:_d2,count:0}; m.abandonReceipts=m.abandonReceipts||{}; const _ak=(room.state?.matchId||room.roomId)+":"+seat; if(!m.abandonReceipts[_ak]){m.abandonReceipts[_ak]=1; m.abandonDay.count=Math.max(0,Math.floor(Number(m.abandonDay.count)||0))+1; m.pvpLockUntil=Date.now()+[5,15,30][Math.min(2,m.abandonDay.count-1)]*60000;}}
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
   const bossAttemptId = room.draft.guildBossAttemptId || room.guildBossAttemptId;
-  if (bossAttemptId && !player.abandoned && !slot.abandoned && result.lootEligible) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
+  if (bossAttemptId && presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
-  if (!player.abandoned && !slot.abandoned && result.lootEligible) {
+  if (presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) {
     if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,pvpReal:opponentSeats.length>0}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:(player.abandoned||slot.abandoned||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1)}; return {...(settled||{}),...slot._settleDelta};
+  slot._settleDelta={pvpRankDelta:pvpRankEligible?(((player.abandoned||slot.abandoned)||!result.isWinner)?-10:25):0,expGain:(player.abandoned||slot.abandoned||!presenceOk||!result.lootEligible)?0:(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1)}; return {...(settled||{}),...slot._settleDelta};
 }
 function settleGuildRoom(room) {
   if (!guildDb || room.state?.status !== "FINISHED" || !room.draft || room.guildSettled || room.guildSettling || Date.now() < (room.guildRetryAt || 0)) return;
@@ -1238,7 +1240,7 @@ function applyActionToState(state, seat, payload) {
 
   if (payload.action === "IM_BACK") {
     const p = state.players?.find(x => x.seat === seat);
-    if (p) { p.afkStreak = 0; if (p.afkTakeover) { p.isAiTakeover = false; p.afkTakeover = false; } }
+    if (p) { if (p.afkTakeover) { p.afkTakeoverEver = true; p.takeoverEver = true; } p.afkStreak = 0; if (p.afkTakeover) { p.isAiTakeover = false; p.afkTakeover = false; } }
     return { success: true, changed: true };
   }
   if (!["AI_STEP","AI_REACTION","SERVER_TICK"].includes(payload.action)) {
@@ -1351,6 +1353,7 @@ function tickSharedRoom(roomId, room) {
       if (!p.isAI && p.isDisconnected && !p.isAiTakeover && !p.abandoned
         && p.disconnectedAt && Date.now() - p.disconnectedAt > DISCONNECT_TAKEOVER_MS) {
         p.isAiTakeover = true;
+        markTakeover(p);
         takeoverChanged = true;
         recordAction(room.state, {
           type: "PLAYER_AI_TAKEOVER",
@@ -3134,9 +3137,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const player = room.state.players.find((p) => p.seat === currentSeat);
             if (player) {
               wasDisconnected = Boolean(player.isDisconnected || player.isAiTakeover);
-              player.isDisconnected = false;
-              player.isAiTakeover = false;
-              player.disconnectedAt = 0;
+              markReconnected(player);
               player.isAI = false; // Người thật đã kết nối, tắt chế độ bot AI hoàn toàn
               // Luôn làm mới lại đồng hồ 40s cho người vừa kết nối lại nếu đang đến lượt/phản ứng của họ,
               // tránh việc AI tự động đánh hộ ngay lập tức do thời gian cũ đã trôi qua khi ngắt mạng
@@ -3279,9 +3280,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const player = room.state.players.find((p) => p.seat === boundSeat);
           if (player) {
             const hadTakeover = Boolean(player.isDisconnected || player.isAiTakeover);
-            player.isDisconnected = false;
-            player.isAiTakeover = false;
-            player.disconnectedAt = 0;
+            markReconnected(player);
             player.isAI = false;
             if (hadTakeover && (room.state.turnSeat === boundSeat || room.state.waitingTargetSeat === boundSeat)) {
               room.state.timerStartAt = Date.now();
@@ -3395,9 +3394,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (room.state && room.state.status === "PLAYING") {
               const player = room.state.players.find((p) => p.seat === closedSeat);
               if (player && !player.isAI) {
-                player.isDisconnected = true;
                 player.isAiTakeover = false;
-                player.disconnectedAt = Date.now(); player.everDisconnected = true;
+                markDisconnected(player);
                 recordAction(room.state, {
                   type: "PLAYER_DISCONNECTED",
                   casterSeat: closedSeat,

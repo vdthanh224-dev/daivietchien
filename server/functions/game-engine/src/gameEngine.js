@@ -13395,7 +13395,9 @@ function advanceTurn(state) {
 function finishMatch(state, winningRole, winningTeamId, winnerLabel, winningSeats) {
   state.status = "FINISHED";
   state.winningRole = winningRole;
-  state.rewardDisconnectedSeats = state.players.filter(p => p.isDisconnected).map(p => p.seat);
+  state.rewardDisconnectedSeats = state.players.filter(p => !p.isAI && (p.takeoverEver || p.afkTakeoverEver || p.afkTakeover
+    || (p.isAiTakeover && !p.abandoned) || (Number(p.afkStreak) || 0) >= 2
+    || (Number(p.disconnectedMs) || 0) + (p.disconnectedAt ? Math.max(0, Date.now() - p.disconnectedAt - (p.restartDisconnected ? 120000 : 0)) : 0) > 120000)).map(p => p.seat);
   for (const p of state.players) state.matchStatsBySeat[p.seat].wonByRole = winningRole && winningSeats.includes(p.seat) ? winningRole : "";
   state.winningTeamId = winningTeamId;
   state.result = {
@@ -13418,7 +13420,7 @@ export function getMatchResult(state, requestingSeat) {
   const player = state.players.find((p) => p.seat === Number(requestingSeat));
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
-  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: isWinner?20:12, lootEligible: !player.abandoned, masteryXP: isWinner?35:15, lootDrops: [] };
+  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: isWinner?20:12, lootEligible: !player.abandoned && !state.rewardDisconnectedSeats?.includes(player.seat), masteryXP: isWinner?35:15, lootDrops: [] };
   const modeRewardFactor = state.modeId === "dynasty_5" ? 1.5 : state.modeId === "dynasty_8" ? 2 : 1;
   const allStats = Object.values(ensureMatchStatsBySeat(state));
   const own = ensureMatchStatsBySeat(state)[player.seat] || {};
@@ -14828,7 +14830,7 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
 
     if (elapsed >= ((waitingPlayer?.afkStreak || 0) >= 1 ? 15 : 40)) {
       if (waitingPlayer && !waitingPlayer.isAI) { waitingPlayer.afkStreak = (waitingPlayer.afkStreak || 0) + 1;
-        if (waitingPlayer.afkStreak >= 2) { waitingPlayer.isAiTakeover = true; waitingPlayer.afkTakeover = true; } }
+        if (waitingPlayer.afkStreak >= 2) { waitingPlayer.isAiTakeover = true; waitingPlayer.afkTakeover = true; waitingPlayer.afkTakeoverEver = true; waitingPlayer.takeoverEver = true; } }
       // Hết giờ phản ứng: Cho AI phản ứng giúp người chơi (chống mất máu / tránh chết oan)
       recordAction(state, {
         type: "TIMEOUT_AI_REACTION",
@@ -14880,7 +14882,7 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     const afkLimit = (turnPlayer?.afkStreak || 0) >= 1 ? 15 : 40;
     if (elapsed >= afkLimit) {
       if (turnPlayer && !turnPlayer.isAI) { turnPlayer.afkStreak = (turnPlayer.afkStreak || 0) + 1;
-        if (turnPlayer.afkStreak >= 2) { turnPlayer.isAiTakeover = true; turnPlayer.afkTakeover = true; } }
+        if (turnPlayer.afkStreak >= 2) { turnPlayer.isAiTakeover = true; turnPlayer.afkTakeover = true; turnPlayer.afkTakeoverEver = true; turnPlayer.takeoverEver = true; } }
       if (!turnPlayer || turnPlayer.hp <= 0) {
         advanceTurn(state);
       } else {

@@ -93,8 +93,19 @@ export function deserializeRoom(record, { now = Date.now(), leaderId = "", hydra
       if (state.waitingTargetSeat > 0) state.waitingTimer = 40;
       for (const player of state.players) {
         if (!player.isAI) {
+          // Lịch sử ngắt/AFK trước restart phải giữ nguyên; ngắt mới do
+          // restart chỉ tính phạt khi vắng quá ân hạn 120 giây.
+          const wasDisconnected = !!player.isDisconnected || !!player.disconnectedAt;
+          if (wasDisconnected && player.disconnectedAt) {
+            player.disconnectedMs = (Number(player.disconnectedMs) || 0)
+              + Math.max(0, (Number(record.savedAt) || now) - player.disconnectedAt);
+            player.everDisconnected = true;
+          }
+          if (player.afkTakeover) player.afkTakeoverEver = true;
+          if (player.isAiTakeover || player.afkTakeover) player.takeoverEver = true;
           player.isDisconnected = true;
-          player.isAiTakeover = !!player.abandoned; // ghế bỏ trận giữ AI takeover qua restart
+          player.isAiTakeover = !!player.abandoned || !!player.afkTakeover;
+          player.restartDisconnected = !wasDisconnected;
           player.disconnectedAt = now; // fresh grace window after a restart
         }
       }
