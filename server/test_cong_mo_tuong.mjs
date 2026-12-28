@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { canOpenHero, openHero } from "./hero_open_gate.js";
 import { HERO_POOL_100 } from "./hero_pool_100.js";
-assert.equal(canOpenHero({ skill: true, ai: true, asset: true, winRate: 50 }).ok, true);
-assert.equal(canOpenHero({ skill: true, ai: false, asset: true, winRate: 50 }).ok, false, "thiếu AI chặn");
+assert.equal(canOpenHero({ skill: true, ai: true, asset: true, winRate: 50.22, evidence:{matches:12600,seeds:[42,2026],commit:"443fcc7"} },101).ok, true);
+assert.equal(canOpenHero({ skill: true, ai: false, asset: true, winRate: 50 },999).ok, false, "tướng bịa chặn");
 assert.equal(canOpenHero({ skill: true, ai: true, asset: true, winRate: 60 }).ok, false, "lệch cân bằng chặn");
 assert.throws(() => openHero({ name: "X" }, { skill: true }), /thiếu/);
 const mapped = HERO_POOL_100.filter(h => h.heroId > 0).length;
