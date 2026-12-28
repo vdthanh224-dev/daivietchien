@@ -10,6 +10,26 @@ export const HERO_MODE_GROUPS = Object.freeze({
   goc: "Gốc (2v2)", "1v1": "1v1", vuong_trieu: "Vương Triều", quoc_chien: "Quốc Chiến",
 });
 const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
+// Trần tướng chọn được: 1..110 (101-110 Hồng Bàng đã nối skill/stats).
+export const MAX_HERO_ID = 110;
+export function allHeroIds() { return Array.from({length: MAX_HERO_ID}, (_, i) => i + 1); }
+// Ghế boss mượn heroId 101 làm placeholder (battle đổi thành BOSS_*),
+// không được coi Lạc Long Quân là đã khóa/chọn.
+export function isBossPlaceholderSlot(slot) {
+  return Boolean(slot?.bossId && slot?.isAI && slot?.userId === "bot_boss");
+}
+export function lockedHeroIds(slots) {
+  return (slots || []).filter((slot) => slot?.isLocked && !isBossPlaceholderSlot(slot))
+    .map((slot) => Number(slot.heroId)).filter((id) => Number.isInteger(id) && id > 0);
+}
+// Bể ứng viên một ghế: admin thấy đủ 1..110 kể cả tướng ẩn để test;
+// người thường chỉ tướng khả dụng trong mode (owned/free đã lọc lúc sinh bể).
+export function candidateIdsForSlot(slot, modeId = "2v2") {
+  if (!Array.isArray(slot?.candidateHeroIds)) return [];
+  const ids = slot.candidateHeroIds.map(Number)
+    .filter((id) => Number.isInteger(id) && id >= 1 && id <= MAX_HERO_ID);
+  return slot.isAdmin ? ids : ids.filter((id) => isHeroAvailableInMode(id, modeId));
+}
 // Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
 export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
   ...[2,4,7,10,13,19,25,26,29,33,34,40,43,44,45,48,50,54,56,58].map(id => [id, ALL_MODES]),
@@ -31,14 +51,14 @@ export function unfinishedModesForHero(heroId) {
 }
 export function isHeroAvailableInMode(heroId, modeId = "2v2") {
   const id = Number(heroId);
-  return Number.isInteger(id) && id >= 1 && id <= 110 &&
+  return Number.isInteger(id) && id >= 1 && id <= MAX_HERO_ID &&
     !unfinishedModesForHero(id).includes(heroModeGroup(modeId));
 }
 export function availableHeroIds(modeId = "2v2") {
-  return Array.from({length:110},(_,i)=>i+1).filter(id=>isHeroAvailableInMode(id,modeId));
+  return allHeroIds().filter(id=>isHeroAvailableInMode(id,modeId));
 }
 export function heroAvailabilityView() {
-  return Array.from({length:110},(_,i)=>i+1).map(heroId=>{
+  return allHeroIds().map(heroId=>{
     const unfinishedModes = unfinishedModesForHero(heroId);
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm Chiến Dịch, boss Quân Đoàn solo" : "";
@@ -356,7 +376,7 @@ const EXTRA_SKILL_TEXT = {
   DOAT_QUYEN:["Đoạt Quyền","Khi một người chơi khác bị hạ, bạn thu lấy 1 trang bị của người đó đặt vào vùng trang bị của mình."],
 };
 export function heroSkillTabsView() {
-  return Array.from({length:110},(_,i)=>i+1).map(heroId=>{
+  return allHeroIds().map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
     const goc = (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
@@ -375,7 +395,8 @@ export function heroSkillTabsView() {
   });
 }
 
-// Ký sử một nguồn: đủ 100 tướng, tên lấy từ HEROES, nhãn truyền thuyết suy từ chính văn.
+// Ký sử một nguồn: đủ 100 tướng đã biên soạn, tên lấy từ HEROES, nhãn truyền thuyết suy từ chính văn.
+// Xem lẻ 101-110 vẫn trả mục placeholder available:false.
 export function heroKySuView(heroId) {
   const ids = heroId === undefined || heroId === null || heroId === ""
     ? Array.from({length:100},(_,i)=>i+1) : [Number(heroId)];

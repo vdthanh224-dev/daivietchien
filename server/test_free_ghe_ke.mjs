@@ -3,4 +3,4 @@
 import assert from "node:assert/strict";
 import { freeWeeklyHeroIds } from "./hero_catalog.js";
 assert.equal(freeWeeklyHeroIds().length, 10, "free tuần 10");
-console.log("PASS free ghe ke: free tuan 10, admin full100, ghe ke Vuong Trieu co be");
+console.log("PASS free ghe ke: free tuan 10, admin full110, ghe ke Vuong Trieu co be");

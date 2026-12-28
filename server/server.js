@@ -25,7 +25,7 @@ import {
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
-import { availableHeroIds, freeWeeklyHeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, KY_SU_VERSION } from "./hero_catalog.js";
+import { allHeroIds, availableHeroIds, candidateIdsForSlot, freeWeeklyHeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, lockedHeroIds, MAX_HERO_ID, KY_SU_VERSION } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -1734,7 +1734,7 @@ function slotIsActuallyAI(room, slot) {
 
 function generate2v2RoundPools(draft, _round) {
   const activeSeats = draft.activeSeats || [draft.slots.find((slot) => !slot.isLocked)?.seat || draft.slots[0]?.seat || 1];
-  const locked = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => Number(slot.heroId)));
+  const locked = new Set(lockedHeroIds(draft.slots)); // trừ placeholder boss 101
   const allIds = availableHeroIds(draft.modeId || "2v2"); // một nguồn cờ ẩn, bỏ requestedIds client
   for (let i = allIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1743,8 +1743,8 @@ function generate2v2RoundPools(draft, _round) {
   for (const slot of draft.slots) {
     if (!slot || !activeSeats.includes(slot.seat) || slot.isLocked) continue;
     if (slot.isAdmin) {
-      // Admin full 100 kể cả tướng ẩn để test, trừ tướng đã khóa.
-      slot.candidateHeroIds = Array.from({ length: 100 }, (_, i) => i + 1).filter((id) => !locked.has(id));
+      // Admin full 110 kể cả tướng ẩn để test, trừ tướng đã khóa.
+      slot.candidateHeroIds = allHeroIds().filter((id) => !locked.has(id));
       continue;
     }
     // Luôn sinh lại bể ghế active: draft khôi phục không giữ bể cũ,
@@ -1756,9 +1756,7 @@ function generate2v2RoundPools(draft, _round) {
 }
 
 function getCandidateIdsForSlot(slot, modeId = "2v2") {
-  if (!Array.isArray(slot?.candidateHeroIds)) return [];
-  const ids = slot.candidateHeroIds.map(Number).filter((id) => Number.isInteger(id) && id >= 1 && id <= 100);
-  return slot.isAdmin ? ids : ids.filter((id) => isHeroAvailableInMode(id, modeId));
+  return candidateIdsForSlot(slot, modeId);
 }
 
 function draftMessage(roomId, draft, room = null) {
@@ -1788,7 +1786,7 @@ function draftMessage(roomId, draft, room = null) {
     round: draft.round || 1,
     timer: draft.timer,
     slots,
-    selectedHeroIds: slots.filter((slot) => slot.isLocked && slot.heroId > 0).map((slot) => slot.heroId),
+    selectedHeroIds: lockedHeroIds(slots),
     heroAvailability: heroAvailabilityView().filter((h) => h.statusText), freeWeeklyHeroIds: freeWeeklyHeroIds(),
   };
 }
@@ -1808,7 +1806,7 @@ function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
     const hid = Number(rawKey);
     const skinId = normalizeHeroSkinId(rawVal);
     const specialHero = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 }[skinId];
-    if (Number.isInteger(hid) && hid >= 1 && hid <= 100 && skinId !== "default" && (!specialHero || specialHero === hid) && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
+    if (Number.isInteger(hid) && hid >= 1 && hid <= MAX_HERO_ID && skinId !== "default" && (!specialHero || specialHero === hid) && (allowSpecial || !skinId.endsWith("_dac_biet"))) {
       clean[String(hid)] = skinId;
     }
   }
@@ -1817,7 +1815,7 @@ function sanitizeEquippedSkinsMap(raw, allowSpecial = false) {
 
 function cleanDraftMastery(source) {
   const result = {};
-  for (let id = 1; id <= 100; id++) {
+  for (let id = 1; id <= MAX_HERO_ID; id++) {
     const entry = source?.[id];
     if (entry && typeof entry === "object") result[id] = masteryDisplay(entry);
   }
@@ -2080,7 +2078,7 @@ function tickDraftRoom(roomId, room) {
     const isBot = slotIsActuallyAI(room, currentSlot);
 
     if (isBot && elapsedMs >= AI_THINK_DELAY_MS && !currentSlot.hoverHeroId) {
-      const used = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => slot.heroId));
+      const used = new Set(lockedHeroIds(draft.slots));
       for (const idx of indexes) {
         if (idx !== index && draft.slots[idx]?.hoverHeroId) {
           used.add(draft.slots[idx].hoverHeroId);
@@ -2102,7 +2100,7 @@ function tickDraftRoom(roomId, room) {
 
     const botThresholdSec = isBot ? AI_THINK_DELAY_MS / 1000 : 40.0;
     if (elapsedMs >= botThresholdSec * 1000 || elapsed >= 40) {
-      const used = new Set(draft.slots.filter((slot) => slot.isLocked).map((slot) => slot.heroId));
+      const used = new Set(lockedHeroIds(draft.slots));
       const hoverPool = getCandidateIdsForSlot(currentSlot, draft.modeId);
       const hoverOk = hoverPool.includes(currentSlot.hoverHeroId);
       let heroId = hoverOk && !used.has(currentSlot.hoverHeroId) ? currentSlot.hoverHeroId : 0;
@@ -2284,7 +2282,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return {ok:true,audio:m.audio};
       }));
       if(input.action==="hero_catalog_view"){
-        if(input.heroId!==undefined&&(!Number.isInteger(input.heroId)||input.heroId<1||input.heroId>100)) return reply({ok:false,error:"heroId không hợp lệ",code:"bad_hero_id"});
+        if(input.heroId!==undefined&&(!Number.isInteger(input.heroId)||input.heroId<1||input.heroId>MAX_HERO_ID)) return reply({ok:false,error:"heroId không hợp lệ",code:"bad_hero_id"});
         const hid=input.heroId||0, avail=heroAvailabilityView(), tabs=heroSkillTabsView(), ky=heroKySuView(input.heroId);
         const {createHash}=await import("node:crypto");
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView()])).digest("hex").slice(0,16);
@@ -2988,7 +2986,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if(account) {
               slot.accountId=account.$id;
               slot.accountUserId=payload.userId;
-              verifiedAdmin = accountIsAdmin(account); // admin email 221-224 đã xác thực cũng full 100
+              verifiedAdmin = accountIsAdmin(account); // admin email 221-224 đã xác thực cũng full 110
               if(guildDb && room.draft.modeId==="boss_coop") {
                 try { slot.bossPoints=(await guildAction(guildDb,account,{action:"view"})).bossPoints; } catch { slot.bossPoints=0; }
               }
@@ -3016,7 +3014,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (guildDb && draftAccount?.$id) {
             const lvlMember = await guildDb.transaction(async tx => await tx.get("guild_members", draftAccount.$id)).catch(() => null);
             if (true) {
-              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? Array.from({length:100},(_,i)=>i+1) : (Array.isArray(lvlMember?.ownedHeroes)?lvlMember.ownedHeroes.map(Number):[]);
+              slot.serverOwnedHeroIds = accountIsAdmin(draftAccount) ? allHeroIds() : (Array.isArray(lvlMember?.ownedHeroes)?[...new Set(lvlMember.ownedHeroes.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=MAX_HERO_ID))]:[]);
               slot.availableHeroIds = Array.from(new Set([...(slot.availableHeroIds||[]), ...slot.serverOwnedHeroIds]));
               slot.candidateHeroIds = [];
             }
@@ -3079,10 +3077,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
           const heroId = Number(payload.heroId || payload.hero_id || 0);
           const adminMayPickExtendedHero = requestedSlot.isAdmin === true;
-          if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) {
+          if (!Number.isInteger(heroId) || heroId < 1 || heroId > MAX_HERO_ID) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng không hợp lệ" }));
           }
-          const selectedHeroIds = room.draft.slots.filter((entry) => entry.isLocked).map((entry) => entry.heroId);
+          const selectedHeroIds = lockedHeroIds(room.draft.slots);
           if (selectedHeroIds.includes(heroId)) {
             return socket.send(JSON.stringify({ type: "ERROR", error: "Tướng này đã được chọn" }));
           }

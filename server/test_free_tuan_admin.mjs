@@ -13,4 +13,4 @@ assert.notDeepEqual(next, free, "xoay tuần");
 const src = readFileSync(new URL("./server.js", import.meta.url), "utf8");
 assert.match(src, /slot\.serverOwnedHeroIds = accountIsAdmin\(draftAccount\)/);
 assert.match(src, /emailVerification === true/);
-console.log("PASS free tuan 10, admin mot nguon full100");
+console.log("PASS free tuan 10, admin mot nguon full110");
