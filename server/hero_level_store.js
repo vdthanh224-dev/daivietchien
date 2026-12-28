@@ -25,6 +25,7 @@ export function heroLevelOf(raw, heroId) {
 // Trang bị skin: khóa tướng chuẩn, chỉ skin đang sở hữu, alias gộp.
 // Skin đặc biệt gắn đúng tướng: Triệu Thị Trinh=9, Thi Sách=3, sai tướng bỏ.
 export const SPECIAL_SKIN_HERO = { trieu_thi_trinh_dac_biet: 9, thi_sach_dac_biet: 3 };
+export const KNOWN_SKINS = new Set(["trieu_thi_trinh_dac_biet","thi_sach_dac_biet","skin_ltk_nhu_nguyet"]);
 export function normalizeEquippedSkins(raw, ownedSkins, ownedHeroes) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const owned = new Set((Array.isArray(ownedSkins) ? ownedSkins : []).map(String));
@@ -34,7 +35,7 @@ export function normalizeEquippedSkins(raw, ownedSkins, ownedHeroes) {
     const heroId = Number(key);
     const skinId = String(value || "");
     if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) continue;
-    if (!skinId || skinId === "default" || !owned.has(skinId)) continue;
+    if (!skinId || skinId === "default" || !owned.has(skinId) || !KNOWN_SKINS.has(skinId)) continue;
     if (heroes && !heroes.has(heroId)) continue;
     if (skinId.endsWith("_dac_biet") && SPECIAL_SKIN_HERO[skinId] !== heroId) continue;
     out[heroId] = skinId;

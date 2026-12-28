@@ -82,7 +82,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=MAX_HERO_ID))], skins: [...new Set((member.skins||[]).filter(x=>typeof x==="string"&&/^[a-z0-9_]+$/.test(x)&&(!x.endsWith("_dac_biet")||["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(x))))], equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins, member.ownedHeroes), heroLevels: normalizeHeroLevels(member.heroLevels),
+    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=MAX_HERO_ID))], skins: [...new Set((member.skins||[]).filter(x=>typeof x==="string"&&/^[a-z0-9_]+$/.test(x)&&["trieu_thi_trinh_dac_biet","thi_sach_dac_biet","skin_ltk_nhu_nguyet"].includes(x)))], equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins, member.ownedHeroes), heroLevels: normalizeHeroLevels(member.heroLevels),
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
