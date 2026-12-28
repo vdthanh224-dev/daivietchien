@@ -2328,7 +2328,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }));
       if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       if(String(input.action).startsWith("mm_")) {
-        if(["mm_enqueue","mm_join"].includes(input.action)){
+        if(["mm_enqueue","mm_join","mm_find"].includes(input.action)){
           // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
           const candIds=[input.roomId,input.room?.roomId].map(x=>String(x||"")).filter(Boolean);
           const candModes=candIds.flatMap(id=>[matchmakingQueue._rooms.get(id)?.modeId,matchmakingQueue.startedRoster(id)?.modeId]);
