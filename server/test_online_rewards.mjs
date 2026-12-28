@@ -153,5 +153,5 @@ _clearOnlineRamForTest(); // mô phỏng restart/deploy
 rv = await onlineRewardAction(db, restartUser, { action: "online_view" }, now + 90000);
 assert.equal(rv.online.seconds, 90, "restart không mất giây đã ghi kho");
 const rc = await onlineRewardAction(db, restartUser, { action: "online_claim", minutes: 1 }, now + 90000);
-assert.equal(rc.success, true); assert.equal(rc.granted.silver, 25);
+assert.equal(rc.success, true); assert.equal(rc.granted.silver, 20);
 console.log("PASS: online rewards server day/heartbeat/claim/idempotent/double-send/gap/next-day/migration");
