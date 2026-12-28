@@ -172,7 +172,7 @@ export function createDeck80() {
   // ==========================================
   list.push(createCard("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
   list.push(createCard("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
-  list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
+  list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 máu sát thương (140 ở hệ máu lớn), rồi bị hủy"));
   list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Cam"));
 
   // ==========================================
@@ -323,8 +323,8 @@ export function createDeck150() {
   list.push(createCard("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Vi", "Spade", 1, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
   list.push(createCard("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
   list.push(createCard("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
-  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
-  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
+  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 máu sát thương (140 ở hệ máu lớn), rồi bị hủy"));
+  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 máu sát thương (140 ở hệ máu lớn), rồi bị hủy"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 7 LÁ (3 Voi Chiến, 4 Ngựa Trắng)

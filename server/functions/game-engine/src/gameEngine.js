@@ -11649,8 +11649,12 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       ? Math.max(0, Math.min(2, Number(target.aoBaoCharges)))
       : 2;
     if (target.aoBaoCharges > 0) {
-      const absorbedDamage = Math.min(finalDamage, target.aoBaoCharges);
-      target.aoBaoCharges -= absorbedDamage;
+      // Áo Bào chặn tối đa 2 máu: hệ cũ 2 điểm, hệ máu lớn 2 x BIG_HP_UNIT
+      // = 140 sát thương gốc (trước giảm Trí). aoBaoCharges giữ thang 0-2
+      // để tương thích bản lưu/client; hao theo tỉ lệ sát thương đã chặn.
+      const aoBaoUnit = state.bigStats ? BIG_HP_UNIT : 1;
+      const absorbedDamage = Math.min(finalDamage, target.aoBaoCharges * aoBaoUnit);
+      target.aoBaoCharges = Math.max(0, Math.round((target.aoBaoCharges - absorbedDamage / aoBaoUnit) * 1e6) / 1e6);
       finalDamage -= absorbedDamage;
       armorEffect = "AO_BAO_HOANG_TOC";
       armorChargesRemaining = target.aoBaoCharges;
