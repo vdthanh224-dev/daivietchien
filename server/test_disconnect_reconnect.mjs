@@ -55,7 +55,9 @@ console.log("✅ Sanitize state contains isDisconnected & isAiTakeover");
 console.log("--> Test: Bot AI takes over reaction when targeted by Slash");
 p1.hand = [{ id: "S1", name: "Trảm", suit: "Spade", rank: 8, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.ATTACK_NORMAL }];
 p2.hand = [{ id: "D1", name: "Đỡ", suit: "Heart", rank: 2, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.DODGE }];
-p2.hp = 4;
+// Hệ máu lớn: đặt máu theo maxHp thật (hàng trăm), không dùng thang cũ 2–4.
+const hpBeforeSlash = p2.maxHp - 70;
+p2.hp = hpBeforeSlash;
 state.phase = "PLAY";
 state.turnSeat = 1;
 
@@ -70,7 +72,7 @@ state.timerStartAt = Date.now() - 2600;
 const tickRes = tickGameState(state, [1, 3, 4]);
 assert.equal(tickRes.changed, true);
 // Bot AI của P2 phải tự động phản ứng (dùng Đỡ để tránh mất máu)
-assert.equal(p2.hp, 4); // Không mất máu vì AI đã Đỡ
+assert.equal(p2.hp, hpBeforeSlash); // Không mất máu vì AI đã Đỡ
 assert.equal(p2.hand.length, 0); // Đã dùng lá Đỡ
 console.log("✅ Bot AI successfully reacted for disconnected player (Dodge used)");
 
@@ -79,14 +81,14 @@ console.log("--> Test: Bot AI takes over PLAY phase when disconnected player tur
 state.phase = "PLAY";
 state.turnSeat = 2;
 p2.hand = [{ id: "PEACH_1", name: "Bánh Chưng", suit: "Heart", rank: 5, category: CARD_CATEGORIES.BASIC, subType: CARD_SUBTYPES.PEACH }];
-p2.hp = 2; // Đang bị thương
+p2.hp = p2.maxHp - 140; // Đang bị thương ở thang máu lớn
 state.timerStartAt = Date.now() - 2600;
 
 // Tick chạy với connectedSeats = [1, 3, 4] (Seat 2 vắng mặt)
 const turnTickRes = tickGameState(state, [1, 3, 4]);
 assert.equal(turnTickRes.changed, true);
-// AI tự động ăn Bánh Chưng để hồi máu
-assert.equal(p2.hp, 3);
+// AI tự động ăn Bánh Chưng để hồi 70 máu ở hệ máu lớn
+assert.equal(p2.hp, p2.maxHp - 70);
 console.log("✅ Bot AI successfully took action in PLAY phase (Healed with Peach)");
 
 // 5. Test Người chơi kết nối lại (Reconnect)
