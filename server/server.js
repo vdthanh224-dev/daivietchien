@@ -1789,7 +1789,7 @@ function draftMessage(roomId, draft, room = null) {
     timer: draft.timer,
     slots,
     selectedHeroIds: slots.filter((slot) => slot.isLocked && slot.heroId > 0).map((slot) => slot.heroId),
-    heroAvailability: heroAvailabilityView().filter((h) => h.statusText),
+    heroAvailability: heroAvailabilityView().filter((h) => h.statusText), freeWeeklyHeroIds: freeWeeklyHeroIds(),
   };
 }
 
@@ -2143,6 +2143,7 @@ function tickDraftRoom(roomId, room) {
       const seatsChanged = draft.activeSeats.length !== prevActiveSeats.length ||
         draft.activeSeats.some((s) => !prevActiveSeats.includes(s));
       if (seatsChanged) {
+        generate2v2RoundPools(draft, draft.round); // ghế kế Vương Triều có bể ngay, không bể 0
         draft.round = 2;
         draft.timerStartAt = Date.now();
         draft.timer = 40;
@@ -2289,7 +2290,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.slice(hid-1,hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
-        return reply({ok:true,catalogVersion,cache:"versioned",heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION}); }
+        return reply({ok:true,catalogVersion,cache:"versioned",heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
       if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
@@ -2987,7 +2988,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if(account) {
               slot.accountId=account.$id;
               slot.accountUserId=payload.userId;
-              verifiedAdmin = socket.verifiedIsAdmin === true;
+              verifiedAdmin = accountIsAdmin(account); // admin email 221-224 đã xác thực cũng full 100
               if(guildDb && room.draft.modeId==="boss_coop") {
                 try { slot.bossPoints=(await guildAction(guildDb,account,{action:"view"})).bossPoints; } catch { slot.bossPoints=0; }
               }
@@ -3130,6 +3131,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const seatsChanged = room.draft.activeSeats.length !== prevActiveSeats.length ||
               room.draft.activeSeats.some((s) => !prevActiveSeats.includes(s));
             if (seatsChanged) {
+              generate2v2RoundPools(room.draft, room.draft.round);
               room.draft.round = 2;
               room.draft.timer = 40;
               room.draft.timerStartAt = Date.now();
