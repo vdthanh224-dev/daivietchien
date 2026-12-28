@@ -341,7 +341,7 @@ async function settleGuildMatch(room,seat) {
     && room.draft.slots.some(x => x.seat === p.seat && x.accountId && x.accountId !== slot.accountId)).map(p => p.seat);
   // Mọi ghế đối địch phải là người thật khác tài khoản; ghế máy/boss/dynasty máy hoặc tự đấu hai ghế không tính rank.
   const presenceOk = !presencePenalty(player);
-  const pvpRankEligible = ((player.abandoned||slot.abandoned) || presenceOk) && PVP_RANK_MODES.has(room.draft.modeId)
+  const pvpRankEligible = ((player.abandoned||slot.abandoned) || presenceOk || !result.isWinner) && PVP_RANK_MODES.has(room.draft.modeId) // AFK thua vẫn -10, AFK thắng không ăn +25
     && opponents.length > 0 && opponentSeats.length === opponents.length;
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
@@ -1274,7 +1274,7 @@ function applyActionToState(state, seat, payload) {
 
   if (payload.action === "IM_BACK") {
     const p = state.players?.find(x => x.seat === seat);
-    if (p) { if (p.afkTakeover) { p.afkTakeoverEver = true; p.takeoverEver = true; } p.afkStreak = 0; if (p.afkTakeover) { p.isAiTakeover = false; p.afkTakeover = false; } }
+    if (p) { if (p.afkTakeover || (Number(p.afkStreak)||0) >= 2) { p.afkTakeoverEver = true; p.takeoverEver = true; } p.afkStreak = 0; if (p.afkTakeover) { p.isAiTakeover = false; p.afkTakeover = false; } }
     return { success: true, changed: true };
   }
   if (!["AI_STEP","AI_REACTION","SERVER_TICK"].includes(payload.action)) {
