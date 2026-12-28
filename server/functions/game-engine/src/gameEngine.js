@@ -20,10 +20,10 @@ export function masteryDisplay(player = {}) {
   return { masteryTier, frameId };
 }
 
-export function normalizeHeroSkinId(value) {
+export function normalizeHeroSkinId(value, heroId) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed || trimmed.toLowerCase() === "default") return "default";
-  return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
+  const NAMED={skin_cao_lo:1,skin_dao_han:2,skin_ly_thuong_kiet:47,skin_ltk_nhu_nguyet:47,trieu_thi_trinh_dac_biet:9,thi_sach_dac_biet:3}; const m=/^skin_hero_(\d+)$/.exec(trimmed); if(m&&Number(m[1])!==Number(heroId))return "default"; if(NAMED[trimmed]&&NAMED[trimmed]!==Number(heroId))return "default"; return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
 }
 
 // Cache bộ bài chuẩn để tra cứu subType theo ID
@@ -569,7 +569,7 @@ export function hydrateGameState(rawState, roomId = "") {
       heroLevel,
       elite: modeRules.id === "campaign_1v1" && seat === 2 && rawPlayer.elite === true,
       ...masteryDisplay(rawPlayer),
-      skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id),
+      skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id, heroId),
       maxHp: Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 4,
       // Keep negative HP during the rescue window so repeated rescues have the right cost.
       hp: Number.isFinite(hp) ? Math.min(hp, maxHp) : 0,
@@ -971,7 +971,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       heroId,
       heroLevel,
       ...masteryDisplay(p),
-      skinId: normalizeHeroSkinId(p.skinId ?? p.skin_id),
+      skinId: normalizeHeroSkinId(p.skinId ?? p.skin_id, heroId),
       generalName: hero?.name || p.generalName || `Tướng Ghế ${index + 1}`,
       maxHp,
       startingHp: (Number.isFinite(Number(p.startingHp)) && Number(p.startingHp) > 0)
@@ -15412,7 +15412,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       heroLevel: Math.max(1, Math.min(2, Number(p.heroLevel) || 1)),
       ...(state.bossId ? {pveRelics:p.pveRelics||[]} : {}),
       ...masteryDisplay(p),
-      skinId: normalizeHeroSkinId(p.skinId),
+      skinId: normalizeHeroSkinId(p.skinId, p.heroId),
       bounty: viewerSeat === p.seat ? evaluateBounty(p.bounty, buildPublicMatchStats(state)[p.seat], { isAlive: isLivingPlayer(p), isMvp: buildPublicMatchStats(state)[p.seat]?.isMvp }) : null,
       generalName: isDynastyMode && p.isAlive === false && dynastyRoleLabel(p.role)
         ? `${p.generalName} · ${dynastyRoleLabel(p.role)}`
