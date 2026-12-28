@@ -60,7 +60,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
         isDragon:dragon,isAI:false,isEmpty:false,verified:mine,accountId:mine?account.$id:"",lastSeen:nowFn()});}
     return slots;}
   function enqueue(account,input,ctx){
-    const raw=input.room||{},roomId=clean(raw.roomId,32),modeId=String(raw.modeId||"2v2");
+    const raw=input.room||{},roomId=clean(raw.roomId,32),modeId=String(raw.modeId||rooms.get(roomId)?.modeId||"2v2");
     if(!/^[A-Za-z0-9_-]{3,32}$/.test(roomId)||!MM_MODES.has(modeId))return{error:"Phòng/chế độ không hợp lệ",code:"bad_room"};
     if(!mmMatchesAccount(account,raw.hostUserId))return{error:"Chủ phòng không khớp tài khoản",code:"host_mismatch"};
     const existing=rooms.get(roomId);
