@@ -4,13 +4,14 @@
 import evidenceData from "./hero_balance_evidence.json" with { type: "json" };
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
 import { AI_SKILL_IDS } from "./ai_skill_ids.js";
+import { ENGINE_SKILL_IDS } from "./engine_skill_ids.js";
 import { poolEntryForHero } from "./hero_pool_100.js";
 export function canOpenHero(check = {}, heroId = check.heroId) {
   const missing = [];
   const hero=HEROES[`HERO_${heroId}`];
   const skillOk=!!hero&&Array.isArray(hero.skills)&&hero.skills.length>=2&&hero.skills.every(id=>SKILLS[id]?.name&&SKILLS[id]?.description);
   if (!skillOk) missing.push("skill");
-  if (!skillOk||!hero.skills.every(id=>AI_SKILL_IDS.has(id))) missing.push("ai");
+  if (!skillOk||!hero.skills.every(id=>AI_SKILL_IDS.has(id)&&ENGINE_SKILL_IDS.has(id))) missing.push("ai");
   const _pool=poolEntryForHero(heroId); if (!_pool?.heroId||_pool.name!==hero?.name) missing.push("asset");
   const wr = Number(check.winRate);
   if (!Number.isFinite(wr) || wr < 45 || wr > 55) missing.push("balance45-55"); const ev=evidenceData; if(!check.evidence||check.evidence.matches!==ev.matches||JSON.stringify(check.evidence.seeds)!==JSON.stringify(ev.seeds)||check.evidence.commit!==ev.commit||ev.rates[String(heroId)]!==wr)missing.push("evidence");
