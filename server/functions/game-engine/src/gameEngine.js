@@ -11800,7 +11800,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
   if (state.bigStats && finalDamage > 0 && !options.skipTriReduction) {
     const tri = Number(target.triLuc) || 0;
-    finalDamage = Math.max(isDirectSlashDamage ? 30 : 1, Math.floor(finalDamage * 100 / (tri + 100)));
+    finalDamage = Math.max(isDirectSlashDamage ? 10 : 1, Math.floor(finalDamage * 100 / (tri + 100))); // sàn 10 đúng luật chốt, không sàn 30
   }
   target.hp -= finalDamage;
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
