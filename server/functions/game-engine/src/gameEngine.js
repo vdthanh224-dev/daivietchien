@@ -15288,7 +15288,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       hp: p.hp,
       voLuc: Number(p.voLuc) || 0, triLuc: Number(p.triLuc) || 0,
       chinhTri: Number(p.chinhTri) || 0, thongSoai: Number(p.thongSoai) || 0,
-      soldiers: Number(p.soldiers) || 0, bigStats: state.bigStats === true,
+      soldiers: state.bigStats === true ? Math.max(5, Math.ceil((Number(p.thongSoai)||0)/10)) : (Number(p.soldiers)||0), bigStats: state.bigStats === true, // soldiers thật theo Thống Soái
       turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
       ...(state.modeId === "campaign_1v1" ? { hichNghiaLost: p.hichNghiaLost === true, permanentHandLimit: p.permanentHandLimit ?? null } : {}),
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),

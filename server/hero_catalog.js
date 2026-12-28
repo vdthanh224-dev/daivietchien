@@ -355,7 +355,7 @@ export function heroSkillTabsView() {
       changed:text !== "Không đổi", tone:text === "Không đổi" ? "cold" : "hot",
       color:text === "Không đổi" ? "#1F6984" : "#BE3720"});
     const pool = poolEntryForHero(heroId);
-    return { heroId, heroName:hero.name || `HERO_${heroId}`,
+    const _st=heroStatsById(heroId); return { heroId, heroName:hero.name || `HERO_${heroId}`, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
       faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
       unfinishedModes:unfinishedModesForHero(heroId),
       statusText:heroAvailabilityView()[heroId-1].statusText,
