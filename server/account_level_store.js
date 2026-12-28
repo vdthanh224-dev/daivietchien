@@ -81,7 +81,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=110))], skins: member.skins, equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins), heroLevels: normalizeHeroLevels(member.heroLevels),
+    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=110))], skins: member.skins, equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins, member.ownedHeroes), heroLevels: normalizeHeroLevels(member.heroLevels),
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
@@ -132,7 +132,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
       if (!heroId) return { error: "Skin không thuộc thưởng cấp." };
       if (!m.skins.includes(skinId)) return { error: "Chưa sở hữu skin này.", code: "skin_not_owned" };
       if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
-      m.equippedSkins = normalizeEquippedSkins(m.equippedSkins, m.skins);
+      m.equippedSkins = normalizeEquippedSkins(m.equippedSkins, m.skins, m.ownedHeroes);
       m.equippedSkins[heroId] = skinId;
       await tx.put("guild_members", account.$id, m);
       return { ...accountLevelView(m), equipped: { heroId, skinId } };
