@@ -23,7 +23,7 @@ const cleanCosmeticId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,64}$/i.te
 export function collectionPoints(member) {
   const heroes = new Set(
     (Array.isArray(member?.ownedHeroes) ? member.ownedHeroes : [])
-      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 100),
+      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 110),
   );
   const skins = new Set(
     (Array.isArray(member?.skins) ? member.skins : [])
