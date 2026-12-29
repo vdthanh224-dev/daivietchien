@@ -101,13 +101,13 @@ export async function checkinAction(db, user, input, now = Date.now()) {
         return { ok: true, duplicate: true, serverDay: day, granted: {} };
       }
       const prog = m.questProgress[day]?.[qid] || 0;
-      const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUEST_TARGETS[qid];
+      const _cr=m.receipts["checkin:" + day]; const done = qid === "checkin" ? (Number.isSafeInteger(_cr)&&_cr>0&&_cr<=now&&vnDay(_cr)===day) : prog >= QUEST_TARGETS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
     if (input.action === "checkin_milestone_claim_all") {
       const by={};for(const k of Object.keys(m.receipts)){const d=k.slice(8);if(k.startsWith("checkin:")&&realDay(d)&&d<=day&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8))(by[d.slice(0,7)]??=new Set()).add(d);}
       const granted={silver:0,gold:0,tickets:0,skinTickets:0};let count=0;
-      for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28]){const mk=`checkin_milestone:${mo}:${d}`;if(set.size>=d&&!m.receipts[mk]){m.receipts[mk]=now;const rw=CHECKIN_MILESTONES[d];for(const f of Object.keys(granted))granted[f]+=rw[f]||0;count++;}}
+      for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28]){const mk=`checkin_milestone:${mo}:${d}`;if(set.size>=d&&!(Number.isSafeInteger(m.receipts[mk])&&m.receipts[mk]>0&&m.receipts[mk]<=now)){m.receipts[mk]=now;const rw=CHECKIN_MILESTONES[d];for(const f of Object.keys(granted))granted[f]+=rw[f]||0;count++;}}
       m.silver+=granted.silver;m.gold+=granted.gold;m.tickets+=granted.tickets;m.skinTickets+=granted.skinTickets;
       await tx.put("guild_members", user.$id, m);
       return { ok:true, duplicate:count===0, granted:count?granted:{}, walletDelta:granted, claimedCount:count };
@@ -119,7 +119,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const claimMonth = String(input.month || month);
       if (!/^\d{4}-\d{2}$/.test(claimMonth) || claimMonth > month) throw new Error("Tháng điểm danh không hợp lệ.");
       const mk = `checkin_milestone:${claimMonth}:${milestone}`;
-      if (m.receipts[mk]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
+      if (Number.isSafeInteger(m.receipts[mk])&&m.receipts[mk]>0&&m.receipts[mk]<=now) return { ok: true, duplicate: true, serverDay: day, granted: {} };
       const daysInMonth = new Set(Object.keys(m.receipts).filter(k => k.startsWith("checkin:" + claimMonth)&&realDay(k.slice(8))&&k.slice(8)<=day&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8)).map(k=>k.slice(8))).size;
       if (daysInMonth < milestone) throw new Error("Chưa đạt mốc điểm danh này.");
       m.receipts[mk] = now;
@@ -131,7 +131,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       return { ok: true, serverDay: day, serverMonth: claimMonth, milestone, granted: reward,
         walletDelta: { silver: reward.silver||0, gold: reward.gold||0, tickets: reward.tickets||0, skinTickets: reward.skinTickets||0 } };
     }
-    if (m.receipts[key]) return { ok: true, duplicate: true, serverDay: day, granted: {} };
+    const _rv=m.receipts[key]; if (Number.isSafeInteger(_rv)&&_rv>0&&_rv<=now&&(input.action!=="checkin_claim"||vnDay(_rv)===day)) return { ok: true, duplicate: true, serverDay: day, granted: {} };
     const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10
       : DAILY_QUEST_REWARDS[String(input.questId || "")] || 0;
     m.silver += silver;
