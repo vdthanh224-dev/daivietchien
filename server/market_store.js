@@ -52,7 +52,9 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (key && m.receipts[key]) return { ...view(), duplicate: true };
     const dayKey = `marketday:${vnDay(now)}:${input.item}:${side}`;
     const used = Number(m.receipts[dayKey]) || 0;
-    const pool = mk[input.item]; if(pool.closed) throw new Error("Mặt hàng đang đóng.");
+    const pool = mk[input.item];
+    if(pool.closed){ await tx.put("guilds", "market_v1", mk); // nhật ký đóng ghi bền trước khi trả
+      return { ...view(), ok:false, closed:true, error:"Mặt hàng đang đóng." }; }
     if (side === "buy" && q >= pool.S) throw new Error("Kho chợ không đủ hàng.");
     const silver = marketQuote(pool, side, q); if (!Number.isFinite(silver) || silver < 0) throw new Error("Giá chợ không hợp lệ.");
     if (side === "buy" && input.maxSilver !== undefined && silver > Number(input.maxSilver)) throw new Error("Giá đã trượt quá mức chấp nhận.");
