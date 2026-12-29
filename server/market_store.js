@@ -14,8 +14,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (mk) { const seen=new Set(); mk.active7d = (Array.isArray(mk.active7d) ? mk.active7d : []).filter(a => a && a.uid && Number.isFinite(a.at) && a.at <= now && now - a.at < 7 * 86400000 && a.uid !== user.$id && !seen.has(a.uid) && seen.add(a.uid));
       mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
     const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
-    if (!mk) { mk = { dau7, rice: {}, wood: {} };
-      for (const [k, v] of Object.entries(ITEMS)) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else mk[k]={S:0,R:0,closed:true}; } }
+    if (!mk) { mk = { dau7, rice: {}, wood: {} }; for (const [k, v] of Object.entries(ITEMS)) { const S=v.stock(dau7); mk[k]={S,R:S*v.base}; } }
     mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
@@ -53,7 +52,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     if (key && m.receipts[key]) return { ...view(), duplicate: true };
     const dayKey = `marketday:${vnDay(now)}:${input.item}:${side}`;
     const used = Number(m.receipts[dayKey]) || 0;
-    const pool = mk[input.item];
+    const pool = mk[input.item]; if(pool.closed) throw new Error("Mặt hàng đang đóng.");
     if (side === "buy" && q >= pool.S) throw new Error("Kho chợ không đủ hàng.");
     const silver = marketQuote(pool, side, q); if (!Number.isFinite(silver) || silver < 0) throw new Error("Giá chợ không hợp lệ.");
     if (side === "buy" && input.maxSilver !== undefined && silver > Number(input.maxSilver)) throw new Error("Giá đã trượt quá mức chấp nhận.");
