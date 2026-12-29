@@ -1497,6 +1497,19 @@ export function drawCards(state, seat, count = 2, allowDying = false) {
   state.deckCount = state._deck.length;
   if (drawn.length && typeof c2OnGainCards === "function")
     c2OnGainCards(state, p, drawn.length, (state._c2NormalDraw || 0) > 0);
+  if (drawn.length && !state._trangLuongGuard && typeof heroHasSkill === "function" && heroHasSkill(p, "TRANG_LUONG_TINH")) {
+    state._trangLuongGuard = true;
+    const extra = drawCards(state, seat, 1, allowDying);
+    state._trangLuongGuard = false;
+    if (extra.length && p.hand.length) {
+      const sameColor = cardColor(drawn[0].suit) && cardColor(drawn[0].suit) === cardColor(extra[0].suit);
+      const sorted = [...p.hand].sort((a,b)=>aiCardKeepValue(p,a,state)-aiCardKeepValue(p,b,state));
+      discardCard(state, p.hand.splice(p.hand.findIndex((c)=>c.id===sorted[0].id),1)[0]);
+      if (sameColor && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 40);
+      recordAction(state, { type:"HB_TRANG_LUONG_TINH", casterSeat:seat, targetSeat:seat,
+        skillActivations:[{name:"Trạng Lường Tính",seat}], description:`🧮 [Trạng Lường Tính] <b>${p.generalName}</b> rút thêm 1 rồi bỏ 1 lá${sameColor?", hai lá cùng màu hồi 40 máu":""}.` });
+    }
+  }
   return drawn;
 }
 
@@ -11786,7 +11799,9 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
   // Giảm Trí trước giáp: Áo Bào chặn 140 máu SAU giảm Trí (Thành chốt 2026-12-28).
   if (state.bigStats && finalDamage > 0 && !options.skipTriReduction) {
-    const tri = Number(target.triLuc) || 0;
+    let tri = Number(target.triLuc) || 0;
+    if (heroHasSkill(target, "CANH_THONG_TRI") && target.hp <= target.maxHp / 2) tri += 15;
+    if (heroHasSkill(target, "SAM_SON_THE") && attacker && getDistance(state, target.seat, attacker.seat) > 1) tri += 10;
     finalDamage = Math.max(isDirectSlashDamage ? 10 : 1, Math.floor(finalDamage * 100 / (tri + 100))); // sàn 10 đúng luật chốt, không sàn 30
     options = { ...options, skipTriReduction: true };
   }
@@ -21807,6 +21822,12 @@ function hbInit(state) {
   const myChau = hbOwner(state, "MAT_NO");
   if (myChau && !hb(myChau).matNoHandPenalty) { hb(myChau).matNoToken = true;
     hbLog(state,"HB_MAT_NO_INIT",myChau.seat,myChau.seat,"Mất Nỏ",`🏹 <b>${myChau.generalName}</b> giữ 1 hiệu ứng [Nỏ] đầu trận.`); }
+  const nguyenKim = hbOwner(state, "THANH_HOA_CAN");
+  if (nguyenKim && !hb(nguyenKim).thanhHoaInit) { hb(nguyenKim).thanhHoaInit = true;
+    for (const q of state.players) if (isLivingPlayer(q) && q.seat !== nguyenKim.seat && getDistance(state, nguyenKim.seat, q.seat) <= 2) {
+      hb(q).thanhHoaFrom = nguyenKim.seat; q.maxHp += 60; q.hp += 60; }
+    hbLog(state,"HB_THANH_HOA_CAN",nguyenKim.seat,nguyenKim.seat,"Thanh Hóa Căn",`🏯 <b>${nguyenKim.generalName}</b> lập [Thanh Hóa Căn]: người trong khoảng cách 2 máu tối đa +60.`); }
+  for (const q of state.players) hb(q).equipCountSeen = (q.equipments || []).length;
   const auCo = hbOwner(state, "BOC_TRUNG");
   if (auCo) { hb(auCo).trung = 100;
     hbLog(state,"HB_BOC_TRUNG_INIT",auCo.seat,auCo.seat,"Trăm Trứng",`🥚 <b>${auCo.generalName}</b> nhận 100 [Trứng] đầu trận.`); }
@@ -21822,6 +21843,10 @@ function hbExpireFrom(state, ownerSeat) {
     if (s.pushedFarFrom === ownerSeat) s.pushedFarFrom = 0;
     if (s.longNgongFrom === ownerSeat) s.longNgongFrom = 0;
     if (s.khoiNghiaFrom === ownerSeat) s.khoiNghiaFrom = 0;
+    if (s.hongDucFrom === ownerSeat) { s.hongDucFrom = 0; s.hongDucCount = 0; }
+    if (s.leNhacFrom === ownerSeat) s.leNhacFrom = 0;
+    if (s.chuaTrinhFrom === ownerSeat) s.chuaTrinhFrom = 0;
+    if (s.binhAnFrom === ownerSeat) s.binhAnFrom = 0;
   }
 }
 function hbTurnStart(state, player) {
@@ -21842,6 +21867,19 @@ function hbTurnStart(state, player) {
   if (heroHasSkill(player, "CO_LOA")) for (const p of state.players) hb(p).coLoaCount = 0;
   if (heroHasSkill(player, "HAT_MON")) s.hatMonUsed = false;
   if (heroHasSkill(player, "SONG_TRUNG")) { s.songTrungUsed = false; s.camKhe = false; }
+  if (heroHasSkill(player, "DO_SON_CHAI")) s.doSonUsed = false;
+  if (heroHasSkill(player, "DUONG_KINH_GIU")) s.duongKinhUsed = false;
+  if (heroHasSkill(player, "GIU_NGHIEP_HONG")) { const foe = hbEnemies(state, player.seat)
+      .sort((a,b)=>getDistance(state,player.seat,b.seat)-getDistance(state,player.seat,a.seat)||a.hp-b.hp)[0];
+    if (foe && foe.hp < foe.maxHp) { hbHealRaw(state, foe, 40, player.seat, "Giữ Nghiệp Hồng");
+      hbLog(state,"HB_GIU_NGHIEP_HONG",player.seat,foe.seat,"Giữ Nghiệp Hồng",`🕊️ Đầu lượt [Giữ Nghiệp Hồng], địch xa nhất <b>${foe.generalName}</b> hồi 40 máu.`); } }
+  if (heroHasSkill(player, "CANH_THONG_TRI") && player.hp > player.maxHp / 2)
+    player.soldiersTemp = soldiersTempOf(player) + 5;
+  { const nbk = hbOwner(state, "TRANG_TRINH_SAM");
+    if (nbk && nbk.seat !== player.seat && hbIsEnemy(state, nbk.seat, player.seat)) {
+      s.trangTrinhGuess = ["Trảm","Cẩm Nang","Trang bị"][(player.seat + (state.roundNumber||state.turnNumber||1)) % 3];
+      s.trangTrinhFrom = nbk.seat;
+      hbLog(state,"HB_TRANG_TRINH_SAM",nbk.seat,player.seat,"Trạng Trình Sấm",`🔮 <b>${nbk.generalName}</b> [Trạng Trình Sấm] đoán <b>${player.generalName}</b> dùng ${s.trangTrinhGuess} trước.`); } }
   // V2: skill chủ động kích hoạt ở Giai đoạn ra bài qua hbUseSkill (AI tự dùng đầu pha PLAY).
 }
 function hbEndTurn(state, player) {
@@ -21871,6 +21909,10 @@ function hbEndTurn(state, player) {
     const round = state.roundNumber||state.turnNumber||1;
     if (round >= 5 && !(player.equipments||[]).length) drawCards(state, player.seat, 1);
   }
+  if (heroHasSkill(player, "BACH_VAN_AM") && !s.slashCountTurn) {
+    hbHealRaw(state, player, 60, player.seat, "Bạch Vân Am");
+    hbLog(state,"HB_BACH_VAN_AM",player.seat,player.seat,"Bạch Vân Am",`☁️ Không dùng Trảm trong lượt, [Bạch Vân Am] <b>${player.generalName}</b> hồi 60 máu.`);
+  }
   if (!isLivingPlayer(player)) return;
 }
 // Cộng sát thương vào Trảm (trước giảm Trí). firstSlash: Trảm đầu tiên trong lượt của người đánh.
@@ -21882,6 +21924,8 @@ function hbSlashBonus(state, caster, target, options = {}, slashCard = null) {
   if (firstSlash && s.nguaSat) bonus += 40;
   if (heroHasSkill(caster, "CHAN_TINH") && target.hp >= caster.hp) bonus += 40;
   if (hb(target).longNgongFrom && hb(target).longNgongFrom !== caster.seat) bonus += 30; // Lông Ngỗng
+  if (s.leNhacFrom) bonus += 30; // Lễ Nhạc Triều
+  if (heroHasSkill(caster, "SAM_SON_THE") && getDistance(state, caster.seat, target.seat) <= 1) bonus += 30; // Sầm Sơn Thế
   return bonus;
 }
 // Giảm sát thương Hồng Bàng: chạy sau giảm Trí, trước Áo Bào (Áo Bào chặn
@@ -21889,6 +21933,32 @@ function hbSlashBonus(state, caster, target, options = {}, slashCard = null) {
 function hbDamageReduce(state, target, attacker, damage, isDirectSlashDamage, options = {}) {
   if (damage <= 0 || !target) return damage;
   const s = hb(target);
+  // Trạng Trình Sấm: đoán Trảm đúng, lá đầu mất tác dụng, chủ skill rút 1.
+  if (isDirectSlashDamage && attacker && hb(attacker).trangTrinhGuess === "Trảm" && hb(attacker).trangTrinhFrom) {
+    const nbk = state.players.find((q) => q.seat === hb(attacker).trangTrinhFrom);
+    hb(attacker).trangTrinhGuess = ""; hb(attacker).trangTrinhFrom = 0;
+    if (nbk && isLivingPlayer(nbk)) { drawCards(state, nbk.seat, 1, true);
+      hbLog(state,"HB_TRANG_TRINH_DUNG",nbk.seat,attacker.seat,"Trạng Trình Sấm",`🔮 [Trạng Trình Sấm] đoán đúng Trảm, đòn mất tác dụng, <b>${nbk.generalName}</b> rút 1 lá.`); }
+    return 0;
+  }
+  // Đồ Sơn Chài: bỏ 1 lá Xanh Dương tránh toàn bộ sát thương Trảm, 1 lần/vòng.
+  if (isDirectSlashDamage && heroHasSkill(target, "DO_SON_CHAI") && !s.doSonUsed) {
+    const idx = target.hand.findIndex((c) => cardColor(c.suit) === "BLUE");
+    if (idx >= 0) { s.doSonUsed = true; discardCard(state, target.hand.splice(idx, 1)[0]);
+      hbLog(state,"HB_DO_SON_CHAI",target.seat,attacker?.seat||0,"Đồ Sơn Chài",`🎣 <b>${target.generalName}</b> bỏ 1 lá Xanh Dương [Đồ Sơn Chài] tránh toàn bộ sát thương Trảm.`);
+      return 0; }
+  }
+  // Khôi Phục Lê: địch gần nhất sắp chết, bỏ 2 lá còn 80 máu, 1 lần/trận.
+  const nguyenKim2 = hbOwner(state, "KHOI_PHUC_LE");
+  if (nguyenKim2 && !hb(nguyenKim2).khoiPhucUsed && nguyenKim2.hand.length >= 2
+      && target.hp - damage <= 0 && hbIsEnemy(state, nguyenKim2.seat, target.seat)
+      && getDistance(state, nguyenKim2.seat, target.seat) === Math.min(...hbEnemies(state, nguyenKim2.seat).map((e)=>getDistance(state,nguyenKim2.seat,e.seat)))) {
+    hb(nguyenKim2).khoiPhucUsed = true;
+    hbDiscardCheapest(state, nguyenKim2); hbDiscardCheapest(state, nguyenKim2);
+    target.hp = Math.min(target.maxHp, 80);
+    hbLog(state,"HB_KHOI_PHUC_LE",nguyenKim2.seat,target.seat,"Khôi Phục Lê",`👑 <b>${nguyenKim2.generalName}</b> bỏ 2 lá [Khôi Phục Lê], <b>${target.generalName}</b> còn 80 máu.`);
+    return 0;
+  }
   // Cẩm Khê: địch Trảm Trưng Nhị đang giữ đất phải bỏ thêm 1 lá.
   if (isDirectSlashDamage && s.camKhe && attacker && attacker.seat !== target.seat) {
     if (attacker.hand.length) { hbDiscardCheapest(state, attacker);
@@ -22018,6 +22088,37 @@ function hbOnDamage(state, attackerSeat, targetSeat, finalDamage, options = {}, 
       hbDirect(state, trungNhi.seat, target.seat, 40, "Song Trưng", "NORMAL", true);
     }
   }
+  // Thăng Long bị động sau sát thương.
+  if (attacker && isLivingPlayer(attacker) && !options.hbReflect) {
+    if (hb(attacker).hongDucFrom) { hb(attacker).hongDucCount = (hb(attacker).hongDucCount||0) + 1;
+      if (hb(attacker).hongDucCount >= 3) { const ltt = state.players.find((q)=>q.seat===hb(attacker).hongDucFrom);
+        hb(attacker).hongDucFrom = 0; hb(attacker).hongDucCount = 0;
+        hbLog(state,"HB_HONG_DUC_LUAT",ltt?.seat||0,attacker.seat,"Hồng Đức Luật",`📜 [Hồng Đức Luật] <b>${attacker.generalName}</b> dùng quá 2 lá, mất 30 máu.`);
+        hbDirect(state, ltt?.seat||attacker.seat, attacker.seat, 30, "Hồng Đức Luật", "NORMAL", true); } }
+    if (hb(attacker).chuaTrinhFrom && hb(attacker).chuaTrinhFrom !== attacker.seat) {
+      const tk = state.players.find((q)=>q.seat===hb(attacker).chuaTrinhFrom);
+      if (tk && isLivingPlayer(tk)) drawCards(state, tk.seat, 1, true); }
+    if (isDirectSlashDamage && hb(target).thanhHoaFrom && hb(target).thanhHoaFrom !== attacker.seat) {
+      const nk = state.players.find((q)=>q.seat===hb(target).thanhHoaFrom);
+      if (nk && isLivingPlayer(nk)) { hbLog(state,"HB_THANH_HOA_CAN_HIT",nk.seat,attacker.seat,"Thanh Hóa Căn",`🏯 Căn cứ bị Trảm trúng, [Thanh Hóa Căn] <b>${nk.generalName}</b> gây 40 sát thương lên <b>${attacker.generalName}</b>.`);
+        hbDirect(state, nk.seat, attacker.seat, 40, "Thanh Hóa Căn", "NORMAL", true); } }
+    if (isDirectSlashDamage && heroHasSkill(target, "DUONG_KINH_GIU") && !hb(target).duongKinhUsed && attacker.seat !== target.seat) {
+      hb(target).duongKinhUsed = true;
+      hbLog(state,"HB_DUONG_KINH_GIU",target.seat,attacker.seat,"Dương Kinh Giữ",`🏯 [Dương Kinh Giữ] binh lính của <b>${target.generalName}</b> phản kích <b>${attacker.generalName}</b> 30 sát thương.`);
+      hbDirect(state, target.seat, attacker.seat, 30, "Dương Kinh Giữ", "NORMAL", true); }
+    if (target.hp <= 0 && heroHasSkill(attacker, "DONG_KINH_PHUC") && !hb(attacker).dongKinhKillSeat) {
+      hb(attacker).dongKinhKillSeat = target.seat;
+      hbHealRaw(state, attacker, 80, attacker.seat, "Đông Kinh Phục");
+      drawCards(state, attacker.seat, 2, true);
+      attacker.soldiersTemp = soldiersTempOf(attacker) + 5;
+      hbLog(state,"HB_DONG_KINH_PHUC",attacker.seat,target.seat,"Đông Kinh Phục",`👑 [Đông Kinh Phục] <b>${attacker.generalName}</b> gây sát thương chí tử: hồi 80 máu, rút 2 lá, binh lính +5.`); }
+    if (target.hp <= 0) { const nsl = hbOwner(state, "CHEP_SU_THANG");
+      if (nsl && hbIsEnemy(state, nsl.seat, attacker.seat) && !hb(target).chepSuDone) {
+        hb(target).chepSuDone = true;
+        attacker.chinhTri = Math.max(0, (Number(attacker.chinhTri)||0) - 20);
+        for (const q of state.players) if (isLivingPlayer(q) && q.seat !== target.seat && areTeammatesInState(state, target.seat, q.seat)) drawCards(state, q.seat, 2, true);
+        hbLog(state,"HB_CHEP_SU_THANG",nsl.seat,attacker.seat,"Chép Sử Thẳng",`📖 [Chép Sử Thẳng] ghi tên <b>${attacker.generalName}</b>: Chính -20 tới hết trận, đồng đội người chết rút 2 lá.`); } }
+  }
   // Diệt Yêu: địch gây sát thương cho người Bách Việt -> Lạc Long Quân bỏ
   // 1 lá Trảm kẻ đó không tính khoảng cách, +55. Xếp hàng tới khi về PLAY.
   if (!options.hbReflect && attacker && isLivingPlayer(attacker)) {
@@ -22031,9 +22132,13 @@ function hbOnDamage(state, attackerSeat, targetSeat, finalDamage, options = {}, 
 }
 function hbProcessQueues(state) {
   if (!state || state.phase !== "PLAY" || state.status === "FINISHED") return false;
+  { const lht = hbOwner(state, "GIU_NGHIEP_HONG");
+    for (const q of state.players) { const now = (q.equipments || []).length;
+      if (lht && hb(q).equipCountSeen !== undefined && now < hb(q).equipCountSeen) drawCards(state, lht.seat, 1, true);
+      hb(q).equipCountSeen = now; } }
   const cur = state.players.find((x)=>x.seat===state.turnSeat);
   if (cur && isLivingPlayer(cur) && (cur.isAI||cur.isAiTakeover||cur.isDisconnected)) {
-    for (const sk of ["BACH_VIET","LEN_NUI","VAN_LANG","TAN_VIEN","NGUA_SAT","TIEN_DUNG","DUA_HAU","CO_LOA","TRUNG_VUONG","CAM_KHE"])
+    for (const sk of ["BACH_VIET","LEN_NUI","VAN_LANG","TAN_VIEN","NGUA_SAT","TIEN_DUNG","DUA_HAU","CO_LOA","TRUNG_VUONG","CAM_KHE","HONG_DUC_LUAT","TAO_DAN_THI","TOAN_THU_SU","LE_NHAC_TRIEU","CHUA_TRINH_DAU","BINH_AN_VUONG","THAI_TONG_THINH"])
       if (heroHasSkill(cur,sk) && !hb(cur).hbUsedTurn[sk]) hbUseSkill(state,cur,sk.toLowerCase(),0,null,null);
   }
   const q = state.hbDietYeuQueue || [];
@@ -22163,7 +22268,11 @@ function hbUseSkill(state, player, norm, targetSeat, cardId, extraData) {
     "dưa hấu":"DUA_HAU","dua_hau":"DUA_HAU","cổ loa":"CO_LOA","co_loa":"CO_LOA",
     "mất nỏ":"MAT_NO","mat no":"MAT_NO","mat_no":"MAT_NO",
     "trưng vương":"TRUNG_VUONG","trung vuong":"TRUNG_VUONG","trung_vuong":"TRUNG_VUONG",
-    "cẩm khê":"CAM_KHE","cam khe":"CAM_KHE","cam_khe":"CAM_KHE" };
+    "cẩm khê":"CAM_KHE","cam khe":"CAM_KHE","cam_khe":"CAM_KHE",
+    "hồng đức luật":"HONG_DUC_LUAT","hong_duc_luat":"HONG_DUC_LUAT","tao đàn thi":"TAO_DAN_THI","tao_dan_thi":"TAO_DAN_THI",
+    "toàn thư sử":"TOAN_THU_SU","toan_thu_su":"TOAN_THU_SU","lễ nhạc triều":"LE_NHAC_TRIEU","le_nhac_trieu":"LE_NHAC_TRIEU",
+    "thoái vị truyền":"THOAI_VI_TRUYEN","thoai_vi_truyen":"THOAI_VI_TRUYEN","chúa trịnh đầu":"CHUA_TRINH_DAU","chua_trinh_dau":"CHUA_TRINH_DAU",
+    "bình an vương":"BINH_AN_VUONG","binh_an_vuong":"BINH_AN_VUONG","thái tông thịnh":"THAI_TONG_THINH","thai_tong_thinh":"THAI_TONG_THINH" };
   const skill = map[norm];
   if (!skill) return null;
   if (!heroHasSkill(player, skill)) return { error: "Tướng không có kỹ năng này" };
@@ -22189,6 +22298,68 @@ function hbUseSkill(state, player, norm, targetSeat, cardId, extraData) {
       else { drawCards(state,t.seat,1,true);
         hbLog(state,"HB_DUA_HAU",player.seat,t.seat,"Dưa Hấu",`🍉 <b>${t.generalName}</b> đầy máu, [Dưa Hấu] rút 1 lá.`); } }
     else if (skill==="CO_LOA") hbApplyPick(state,player,skill,state.players.filter((x)=>isLivingPlayer(x)&&(x.equipments||[]).some((e)=>e.subType===CARD_SUBTYPES.WEAPON)));
+    return { success:true, state };
+  }
+  if (["HONG_DUC_LUAT","TAO_DAN_THI","TOAN_THU_SU","LE_NHAC_TRIEU","THOAI_VI_TRUYEN","CHUA_TRINH_DAU","BINH_AN_VUONG","THAI_TONG_THINH"].includes(skill)) {
+    if (skill === "THOAI_VI_TRUYEN") {
+      if (s.thoaiViUsed) return { error: "Thoái Vị Truyền chỉ dùng 1 lần mỗi trận" };
+      const ally = (target && isLivingPlayer(target) && target.seat !== player.seat) ? target
+        : state.players.filter((q)=>isLivingPlayer(q)&&q.seat!==player.seat&&(q.seat===player.seat||areTeammatesInState(state,player.seat,q.seat)))
+            .sort((a,b)=>soldiersTotalOf(b)-soldiersTotalOf(a))[0];
+      if (!ally) return { error: "Thoái Vị Truyền cần đồng đội" };
+      s.thoaiViUsed = true;
+      ally.hand.push(...player.hand.splice(0));
+      ally.soldiersTemp = soldiersTempOf(ally) + 20;
+      hbHealRaw(state, player, 100, player.seat, "Thoái Vị Truyền");
+      hbLog(state,"HB_THOAI_VI_TRUYEN",player.seat,ally.seat,"Thoái Vị Truyền",`👑 <b>${player.generalName}</b> [Thoái Vị Truyền] đưa toàn bộ bài cho <b>${ally.generalName}</b>, hồi 100 máu, Thống đồng đội +20.`);
+      return { success:true, state };
+    }
+    if (s.hbUsedTurn[skill]) return { error: "Kỹ năng này chỉ dùng 1 lần mỗi lượt" };
+    const living = state.players.filter(isLivingPlayer);
+    if (skill === "HONG_DUC_LUAT") {
+      const foe = (target && isLivingPlayer(target) && target.seat !== player.seat) ? target : hbEnemies(state, player.seat)[0];
+      if (!foe) return { error: "Hồng Đức Luật cần 1 địch" };
+      s.hbUsedTurn[skill] = true; hb(foe).hongDucFrom = player.seat; hb(foe).hongDucCount = 0;
+      hbLog(state,"HB_HONG_DUC_ON",player.seat,foe.seat,"Hồng Đức Luật",`📜 [Hồng Đức Luật] <b>${foe.generalName}</b> lượt này không dùng quá 2 lá.`);
+    } else if (skill === "TAO_DAN_THI" || skill === "TOAN_THU_SU") {
+      if (!player.hand.length) return { error: "Kỹ năng cần bỏ 1 lá" };
+      s.hbUsedTurn[skill] = true; hbDiscardCheapest(state, player);
+      if (skill === "TAO_DAN_THI") { const top = state._deck.splice(-2).reverse();
+        if (top[0]) { player.hand.push(top[0]);
+          if (String(top[0].category) === "1" || top[0].category === CARD_CATEGORIES?.TRICK) hbHealRaw(state, player, 30, player.seat, "Tao Đàn Thi"); }
+        if (top[1]) state._deck.unshift(top[1]);
+        hbLog(state,"HB_TAO_DAN_THI",player.seat,player.seat,"Tao Đàn Thi",`🎋 <b>${player.generalName}</b> bỏ 1 lá [Tao Đàn Thi] xem 2 lá đầu, lấy 1, lá còn lại xuống đáy.`);
+      } else { const top = state._deck.splice(-3).reverse();
+        if (top[0]) player.hand.push(top[0]);
+        state._deck.push(...top.slice(1).reverse());
+        hbLog(state,"HB_TOAN_THU_SU",player.seat,player.seat,"Toàn Thư Sử",`📖 <b>${player.generalName}</b> bỏ 1 lá [Toàn Thư Sử] xem 3 lá đầu, rút 1, sắp lại phần còn lại.`);
+      }
+      state.deckCount = state._deck.length;
+    } else if (skill === "LE_NHAC_TRIEU") {
+      s.hbUsedTurn[skill] = true;
+      const pick = (target && isLivingPlayer(target)) ? target : [...living].sort((a,b)=>soldiersTotalOf(a)-soldiersTotalOf(b))[0];
+      hb(pick).leNhacFrom = player.seat;
+      hbLog(state,"HB_LE_NHAC_TRIEU",player.seat,pick.seat,"Lễ Nhạc Triều",`🎵 [Lễ Nhạc Triều] <b>${pick.generalName}</b> lượt này Trảm +30 sát thương, không dùng Cẩm Nang.`);
+    } else if (skill === "CHUA_TRINH_DAU") {
+      s.hbUsedTurn[skill] = true;
+      const pick = (target && isLivingPlayer(target)) ? target : [...living].sort((a,b)=>a.hp-b.hp)[0];
+      pick.soldiersTemp = soldiersTempOf(pick) + 5; hb(pick).chuaTrinhFrom = player.seat;
+      hbLog(state,"HB_CHUA_TRINH_DAU",player.seat,pick.seat,"Chúa Trịnh Đầu",`👑 [Chúa Trịnh Đầu] <b>${pick.generalName}</b> binh lính +5 lính lượt này.`);
+    } else if (skill === "BINH_AN_VUONG") {
+      if (!player.hand.length) return { error: "Bình An Vương cần bỏ 1 lá" };
+      s.hbUsedTurn[skill] = true; hbDiscardCheapest(state, player);
+      const pick = (target && isLivingPlayer(target)) ? target : [...living].sort((a,b)=>b.hand.length-a.hand.length)[0];
+      hbHealRaw(state, pick, 60, player.seat, "Bình An Vương"); hb(pick).binhAnFrom = player.seat;
+      hbLog(state,"HB_BINH_AN_VUONG",player.seat,pick.seat,"Bình An Vương",`🕊️ <b>${player.generalName}</b> bỏ 1 lá [Bình An Vương], <b>${pick.generalName}</b> hồi 60 máu, lượt này không bị Cẩm Nang đơn mục tiêu chọn.`);
+    } else if (skill === "THAI_TONG_THINH") {
+      s.hbUsedTurn[skill] = true;
+      const pick = (target && isLivingPlayer(target) && target.seat !== player.seat) ? target
+        : living.filter((q)=>q.seat!==player.seat&&(q.equipments||[]).some((e)=>e.subType===CARD_SUBTYPES.WEAPON)).sort((a,b)=>a.hand.length-b.hand.length)[0]
+          || living.find((q)=>q.seat!==player.seat) || player;
+      drawCards(state, player.seat, 1, true); if (pick.seat !== player.seat) drawCards(state, pick.seat, 1, true);
+      if (player.hp > player.maxHp/2 && pick.hp > pick.maxHp/2) hbHealRaw(state, player, 30, player.seat, "Thái Tông Thịnh");
+      hbLog(state,"HB_THAI_TONG_THINH",player.seat,pick.seat,"Thái Tông Thịnh",`🌅 [Thái Tông Thịnh] <b>${player.generalName}</b> và <b>${pick.generalName}</b> mỗi người rút 1 lá.`);
+    }
     return { success:true, state };
   }
   if (skill === "MAT_NO") {
