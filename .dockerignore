@@ -13,3 +13,7 @@ scratch/
 *.bat
 *.log
 *.py
+
+# Test không vào image production (thẻ #1 tách Chiến Dịch)
+server/test_*.mjs
+server/test_*.gd

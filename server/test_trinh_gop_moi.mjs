@@ -2,7 +2,6 @@ import assert from 'node:assert';
 import { availableHeroIds, heroAvailabilityView, heroSkillTabsView, isHeroAvailableInMode } from './hero_catalog.js';
 import { createDeck80, createDeck150 } from './functions/game-engine/src/deck.js';
 import { getModeRules } from './functions/game-engine/src/modeRegistry.js';
-import { marketAction } from './market_store.js';
 import { gachaAction } from './gacha_store.js';
 import { deletionGate } from './account_deletion_store.js';
 let pass=0; const ok=(c,m)=>{assert(c,m);pass++;console.log('PASS',m)};
@@ -24,8 +23,6 @@ for (const [name,deck] of [['104',createDeck80()],['130',createDeck150()]]) {
 const fakeDb=(store)=>({transaction:async fn=>fn({get:async(c,id)=>store[c+':'+id]||null,put:async(c,id,v)=>{store[c+':'+id]=v}})});
 let store={'guild_members:u1':{silver:100000000,receipts:{}}};
 let db=fakeDb(store);
-let r=await marketAction(db,{$id:'u1'},{action:'market_trade',item:'rice',side:'buy',quantity:6000,requestId:'m1'});
-ok(r.quantity===6000,'chợ mua 6000 không trần');
 store={'guild_members:u1':{shards:{1:100},tickets:0,shardExchange:{week:Math.floor((Date.now()+7*3600000)/(7*86400000)),chosen:99,tickets:99}}};
 db=fakeDb(store);
 r=await gachaAction(db,{$id:'u1'},{action:'gacha_exchange',to:'ticket'});

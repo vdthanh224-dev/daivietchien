@@ -302,8 +302,8 @@ const deliverOtp = isHttpsOrLocal(otpWebhookUrl) && otpHashSecret ? async ({phon
     message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`}, idempotencyKey || requestId || "");
 } : null;
 // Chiến Dịch tách khỏi game: không khởi tạo runtime, không tick, không
-// nhận subscribe/action. Code campaign_runtime/campaign_store và dữ liệu
-// cũ giữ nguyên; mở lại bằng CAMPAIGN_ENABLED + createCampaignRuntime.
+// nhận subscribe/action. Code Chiến Dịch/Dinh/chợ/Thống-Trí đã tách vào
+// kho riêng ngoài bản game (kho-chien-dich), dữ liệu cũ giữ nguyên.
 const campaignRuntime = null;
 // Durable battle rooms: full authoritative state mirrored (debounced) into the
 // same private Appwrite table campaign/estate use, restored on JOIN/RECONNECT
@@ -328,6 +328,13 @@ async function restoreBattleRoom(roomId) {
     battleRestores.set(roomId, battleStore.load(roomId).then((room) => {
       battleRestores.delete(roomId);
       if (!room) return null;
+      // Phòng Chiến Dịch cũ: chặn trước RAM, không hydrate state vào rooms.
+      // Chỉ trả dấu vết tối thiểu để CHECK báo không active / ABANDON dọn bền.
+      if (isCampaignMode(room?.draft?.modeId) || isCampaignMode(room?.state?.modeId) || isCampaignMode(room?.modeId)) {
+        return { detachedCampaign: true, roomId, modeId: "campaign_1v1",
+          draft: { modeId: "campaign_1v1", isCompleted: true,
+            slots: (room?.draft?.slots || []).map(x => ({ seat: x.seat, userId: x.userId, accountId: x.accountId })) } };
+      }
       const raced = rooms.get(roomId);
       if (raced) return raced;
       rooms.set(roomId, room);
@@ -3427,10 +3434,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // abandoned; a live seat becomes AI-controlled (same rule as a
           // disconnect) and is marked abandoned + disconnected so it earns
           // no stay-in-match reward, while teammates/opponents keep playing.
-          if ((!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) && ownerMatches) { if(existingRoom)rooms.delete(roomId); else await battleStore.remove(roomId); battleStore.cancel?.(roomId); return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true })); }
-          if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(!ownerMatches) return socket.send(JSON.stringify({type:"ERROR",error:"Trận dang dở không thuộc tài khoản này"})); if(existingRoom)rooms.delete(roomId);
-            
-            else await battleStore.remove(roomId); battleStore.cancel?.(roomId);
+          if ((!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) && ownerMatches) { rooms.delete(roomId); if(existingRoom?.detachedCampaign || !existingRoom) await battleStore.remove(roomId); battleStore.cancel?.(roomId); return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true })); }
+          if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(!ownerMatches) return socket.send(JSON.stringify({type:"ERROR",error:"Trận dang dở không thuộc tài khoản này"})); rooms.delete(roomId); if(existingRoom?.detachedCampaign || !existingRoom) await battleStore.remove(roomId); battleStore.cancel?.(roomId);
             let penalty = null;
             if (guildDb && !lockExemptAdmin(checkAccount)) {
               const _m = await guildDb.get("guild_members", checkAccount.$id).catch(() => null);

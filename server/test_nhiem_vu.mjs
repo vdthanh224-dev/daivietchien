@@ -1,7 +1,7 @@
 // Nhiệm vụ claim/arena/số (2026-12-28).
 // Chạy: node server/test_nhiem_vu.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { checkinAction, normalizeQuestProgress, vnDay } from "./checkin_store.js";
 
 const now = Date.UTC(2026, 11, 28, 3, 0, 0);
@@ -44,8 +44,7 @@ assert.deepEqual(normalizeQuestProgress({ [day]: { play1: true, win3: [3] } })[d
   assert.equal(m.silver, 160);
 }
 // Arena ghi nhiệm vụ ngày; PvP thật mọi địch người thật, matchId thật.
-const campaign = readFileSync(new URL("./campaign_store.js", import.meta.url), "utf8");
-assert.match(campaign, /checkinAction\(db,\{ \$id: entry\.uid \},\{action:"quest_progress"/);
+assert.ok(!existsSync(new URL("./campaign_store.js", import.meta.url)), "Chiến Dịch đã tách");
 const server = readFileSync(new URL("./server.js", import.meta.url), "utf8");
 assert.match(server, /pvpReal:opponents\.length>0&&opponentSeats\.length===opponents\.length/);
 console.log("PASS nhiem vu: so sach mot chuan, duplicate truoc, arena ghi tien do, PvP that");

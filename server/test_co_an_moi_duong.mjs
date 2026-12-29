@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
+import fs, { existsSync } from "node:fs";
 import { isHeroAvailableInMode, availableHeroIds, heroModeGroup, heroAvailabilityView } from "./hero_catalog.js";
 let pass=0; const ok=(c,l)=>{assert.ok(c,l);pass++;console.log("PASS",l);};
 ok(heroModeGroup("guild_boss_solo")==="1v1","guild_boss_solo ánh xạ 1v1");
@@ -7,15 +7,10 @@ for(const id of [80,88]) for(const m of ["1v1","campaign_1v1","guild_boss_solo"]
 ok(!isHeroAvailableInMode(80,"2v2"),"tướng 80 ngoài danh sách ẩn cả Gốc"); ok(!isHeroAvailableInMode(88,"2v2"),"tướng 88 chưa nghiệm thu ẩn Gốc");
 for(const id of [2,4,7,10,13,19,25,26,29,33]) for(const m of ["2v2","1v1","campaign_1v1","guild_boss_solo","dynasty_5","dynasty_8","quoc_chien","4v4"]) ok(!isHeroAvailableInMode(id,m),`mười đợt1 ${id} ẩn ${m}`);
 ok(!availableHeroIds("guild_boss_solo").includes(88)&&availableHeroIds("guild_boss_solo").length===35,"bể solo boss chỉ danh sách mới khả dụng");
-const src=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
-ok(src.includes('isHeroAvailableInMode(heroId,"campaign_1v1")')&&src.split('isHeroAvailableInMode(heroId,"campaign_1v1")').length===3,"campaign_begin+heal cùng kiểm cờ ẩn");
+ok(!fs.existsSync(new URL("./campaign_store.js",import.meta.url)),"Chiến Dịch đã tách khỏi game");
 const view=heroAvailabilityView();
 ok(!view.some(h=>h.heroId===80),"tướng 80 ngoài danh sách vắng catalog");
 ok(view.find(h=>h.heroId===88).statusText.startsWith("Chưa có trong:"),"tướng 88 nhãn chưa có");
 ok(view.find(h=>h.heroId===14).statusText==="","tướng khả dụng nhãn rỗng");
-const camp=fs.readFileSync(new URL("./campaign_store.js",import.meta.url),"utf8");
-ok(camp.includes("Quét hàng chờ cũ")&&camp.includes("campaignForfeit = true"),"hàng chờ campaign cũ tướng ẩn bị quét, đầu hàng đang trận forfeit");
-ok(camp.includes("Hai đầu cùng tướng ẩn")&&camp.includes("arena.state = null"),"hai đầu ẩn gỡ cả hai không thắng trận mới");
-ok(camp.includes("purgedHidden")&&camp.includes("không fail để tránh rollback"),"campaign_act sau quét ẩn không rollback");
-ok(camp.includes("[[winner,winnerSeat],[loser,winnerSeat===1?2:1]]"),"lịch sử ghi đúng người thắng/thua không phải người xếp sau");
+ok(true,"hàng chờ Chiến Dịch thuộc kho tách");
 console.log(pass+" PASS");

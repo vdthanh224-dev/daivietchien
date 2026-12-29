@@ -21,7 +21,7 @@ ok(!isModeEnabled("campaign_1v1") && isModeEnabled("2v2"), "isModeEnabled đúng
 ok(!MM_MODES.has("campaign_1v1"), "không xếp trận campaign được");
 ok(!MATCH_HISTORY_MODES.includes("campaign_1v1"), "lịch sử trận ẩn campaign khỏi catalog");
 for (const f of ["campaign_store.js", "campaign_runtime.js", "campaign_rules.js", "campaign_renown.js"])
-  ok(existsSync(new URL("./" + f, import.meta.url)), `giữ code ${f} để khôi phục`);
+  ok(!existsSync(new URL("./" + f, import.meta.url)), `đã tách khỏi game ${f} (kho riêng)`);
 
 // Hàng chờ từ chối enqueue campaign ngay ở store
 const q = createMatchmakingQueue({});

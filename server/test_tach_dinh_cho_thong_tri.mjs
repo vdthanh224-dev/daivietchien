@@ -14,5 +14,5 @@ ok(!srv.includes("estateRules"),"health không quảng bá Dinh");
 ok(srv.includes("features: DETACHED_FEATURES")&&srv.includes("features:DETACHED_FEATURES"),"health/catalog báo features tách");
 ok(!GUILD_TASKS.some(t=>t.id==="estate_campaign"),"nhiệm vụ Quân Đoàn bỏ Dinh");
 const m={}; recordGuildTaskEvent(m,"estate_campaign"); ok(!m.daily.tasksDone.estate_campaign,"sự kiện Dinh không ghi nhiệm vụ");
-for(const f of ["estate_store.js","market_store.js","campaign_store.js","campaign_rules.js"]) ok(existsSync(new URL("./"+f,import.meta.url)),`giữ kho ${f}`);
+for(const f of ["estate_store.js","market_store.js","campaign_store.js","campaign_rules.js"]) ok(!existsSync(new URL("./"+f,import.meta.url)),`đã tách khỏi game ${f} (kho riêng)`);
 console.log(`\n${n}/${n} PASS test_tach_dinh_cho_thong_tri`);
