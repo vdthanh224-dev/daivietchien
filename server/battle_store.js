@@ -293,6 +293,7 @@ export function createBattleStore({ adapter = null, debounceMs = 1000, leaderId 
         return null; // durable-store outage must not block a fresh room
       }
     },
+    cancel(roomId){const e=pending.get(roomId);if(e?.timer)clearTimeout(e.timer);pending.delete(roomId);},
     async remove(roomId) {
       if (!adapter || !roomId) return;
       const entry = pending.get(roomId);
