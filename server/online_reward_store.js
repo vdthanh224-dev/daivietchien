@@ -202,7 +202,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       state.lastSeenAt = now;
     }
     const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
-    Object.assign(member, onlineWallet(member)); member.bossPoints=int(member.bossPoints);
+    Object.assign(member, onlineWallet(member)); member.bossPoints=int(member.bossPoints); member.pendingShards=int(member.pendingShards);
 
     let granted = { silver: 0, gold: 0, tickets: 0 };
     let alreadyClaimed = false;
