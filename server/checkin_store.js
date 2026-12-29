@@ -95,7 +95,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       : "dailyquest:" + day + ":" + String(input.questId || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40);
     if (input.action === "daily_quest_claim") {
       const qid = String(input.questId || "");
-      if (!(qid in QUEST_TARGETS)) throw new Error("Nhiệm vụ không hợp lệ.");
+      if (!Object.hasOwn(QUEST_TARGETS,qid)) throw new Error("Nhiệm vụ không hợp lệ.");
       if (m.receipts[key]) {
         await tx.put("guild_members", user.$id, m);
         return { ok: true, duplicate: true, serverDay: day, granted: {} };

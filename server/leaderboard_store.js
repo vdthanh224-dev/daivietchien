@@ -6,6 +6,9 @@
 import { levelForExp } from "./account_level_store.js";
 import { matchHistoryOf } from "./match_history_store.js";
 import { displayNameCode } from "./profile_name_store.js";
+import { HERO_POOL_100 } from "./hero_pool_100.js";
+const POOL_IDS=new Set(HERO_POOL_100.map(e=>Number(e.heroId)).filter(id=>id>0));
+const POOL_FACTION=new Map(HERO_POOL_100.filter(e=>Number(e.heroId)>0).map(e=>[Number(e.heroId),e.faction]));
 
 export const RANK_TIER_THRESHOLDS = [0, 50, 120, 220, 350, 520, 750, 1050, 1400, 1800, 2300, 2750];
 export const RANK_TIER_NAMES = [
@@ -23,7 +26,7 @@ const cleanCosmeticId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,64}$/i.te
 export function collectionPoints(member) {
   const heroes = new Set(
     (Array.isArray(member?.ownedHeroes) ? member.ownedHeroes : [])
-      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 110),
+      .filter((h) => POOL_IDS.has(h)),
   );
   const skins = new Set(
     (Array.isArray(member?.skins) ? member.skins : [])
@@ -132,10 +135,13 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
     const rankBreakdown = {
       collection: collectionPoints(member),
       congHuan: congHuanPoints,
-      heroLevels: Math.min(330,Object.entries(member?.heroLevels||{}).filter(([k,v])=>/^(?:[1-9][0-9]?|10[0-9]|110)$/.test(k)&&Number(v)>=2).length*3),
+      heroLevels: Math.min(300,Object.entries(member?.heroLevels||{}).filter(([k,v])=>POOL_IDS.has(Number(k))&&Number(v)>=2).length*3),
+      fullFaction: (()=>{const owned=new Set((Array.isArray(member?.ownedHeroes)?member.ownedHeroes:[]).filter(h=>POOL_IDS.has(h)));
+        const by={}; for(const id of POOL_IDS){const f=POOL_FACTION.get(id); by[f]=by[f]||{total:0,have:0}; by[f].total++; if(owned.has(id))by[f].have++;}
+        return Math.min(200,Object.values(by).filter(x=>x.total>0&&x.have>=x.total).length*50);})(),
       accountLevel: Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5,
       pvpWins: Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)),
-      pvpRank: Math.min(200,Math.floor(safeCount(member?.pvpRank)/10)),
+      pvpRank: Math.min(200,Math.floor(Math.max(safeCount(member?.pvpRank),safeCount(member?.pvpRankCaoNhat))/10)),
     };
     const collPoints = Object.values(rankBreakdown).reduce((s,v)=>s+v,0);
     const record = pvpRecord(member);

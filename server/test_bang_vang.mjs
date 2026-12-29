@@ -44,8 +44,8 @@ assert.ok(!byName["Đã Xóa"] && !byName["Chờ Xóa"], "xóa/chờ xóa không
 assert.ok(!byName["Ma Chỉ Mục"] && !byName["Ma"] && !byName["Trùng"], "ma/trùng không sinh người");
 assert.ok(byName["Đang Online"]?.isAdmin, "online chưa có sổ vẫn có mặt");
 assert.equal(byName["Người Cũ"].level, 50, "5385 EXP = Lv50");
-assert.equal(byName["Người Cũ"].collectionPoints, 354); // 20 tướng*4 + Lv50*5-5 + 2 thắng*2 + pvpRank250/10
-assert.equal(byName["Người Cũ"].rankTierName, "Bách Trưởng");
+assert.equal(byName["Người Cũ"].collectionPoints, 314); // 10 tướng pool*4 + Lv50*5-5 + 2 thắng*2 + pvpRank250/10
+assert.equal(byName["Người Cũ"].rankTierName, "Thập Trưởng");
 assert.deepEqual([byName["Người Cũ"].wins, byName["Người Cũ"].losses], [2, 1],
   "wins/losses PvP từ lịch sử, không tính Chiến Dịch");
 assert.equal(byName["Số Hỏng"].militaryPoints, 0, "pvpRank chuỗi + fallback chết không tính");
@@ -125,4 +125,13 @@ console.log("PASS bang vang: nguon toan bo so, loc xoa/an, bac+ten, wins/losses 
   assert.equal(Object.values(e.rankBreakdown).reduce((a, b) => a + b, 0), e.collectionPoints);
   assert.equal(e.rankBreakdown.heroLevels, 3);
   console.log("PASS bang vang breakdown + bo truong chet suKyPoints");
+}
+
+{
+  const [e]=buildLeaderboard([{userId:"pool",member:{name:"P",ownedHeroes:[101,999,2],
+    heroLevels:{"101":2,"999":5,"2":5},pvpRank:100,pvpRankCaoNhat:2000,skins:[]}}],[],null,{},Date.now(),[]);
+  assert.equal(e.rankBreakdown.collection,4,"ngoài pool không điểm sưu tập");
+  assert.equal(e.rankBreakdown.heroLevels,3,"heroLevels chỉ pool");
+  assert.equal(e.rankBreakdown.pvpRank,200,"không tụt hàm theo pvpRankCaoNhat");
+  console.log("PASS bang vang pool100/cao nhat");
 }

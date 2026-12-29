@@ -34,3 +34,21 @@ assert.equal(v.duplicate, true);
 await assert.rejects(() => checkinAction(db, user,
   { action: "checkin_milestone_claim", month: "2026-12", milestone: 28 }, now), /Chưa đạt/);
 console.log("PASS diem danh: claim trung, bien lai ban, moc hoi to mot lan");
+
+// Qua nửa đêm VN: 16:59Z=23:59 VN claim ngày cũ, 17:01Z=00:01 VN claim ngày mới.
+{
+  const rows=new Map([["guild_members/u9",{silver:0,receipts:{}}]]); const db=mkDb(rows);
+  const before=Date.parse("2026-12-30T16:59:00Z"), after=Date.parse("2026-12-30T17:01:00Z");
+  assert.equal(vnDay(before),"2026-12-30"); assert.equal(vnDay(after),"2026-12-31");
+  await checkinAction(db,{$id:"u9"},{action:"checkin_claim"},before);
+  const v=await checkinAction(db,{$id:"u9"},{action:"checkin_claim"},after);
+  assert.equal(v.duplicate,undefined);
+  // EXP phụ: điểm danh 2 + 5 nhiệm vụ*4 = 22/ngày trần.
+  const m=rows.get("guild_members/u9"); m.questProgress={"2026-12-31":{play1:1,win1:1,play3:3,win3:3,checkin:1}};
+  rows.set("guild_members/u9",m);
+  for(const q of ["play1","win1","play3","win3","checkin"])
+    await checkinAction(db,{$id:"u9"},{action:"daily_quest_claim",questId:q},after);
+  assert.equal(rows.get("guild_members/u9").expBonusDay["2026-12-31"],22);
+  await assert.rejects(()=>checkinAction(db,{$id:"u9"},{action:"daily_quest_claim",questId:"__proto__"},after),/không hợp lệ/);
+  console.log("PASS diem danh nua dem + EXP phu 22 + quest rac");
+}
