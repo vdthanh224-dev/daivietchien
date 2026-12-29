@@ -3794,8 +3794,8 @@ function startSlashResolution(state, slashCard, casterSeat, targetSeat, options 
     description: isTienThoaiSlash
       ? `⚔️ <b>${caster.generalName}</b> kích hoạt [Tiến Thoái], dùng lá Đỡ như Trảm tấn công <b>${target.generalName}</b>!`
       : (slashCard.cocNgamConvert
-        ? `🌊 <b>${caster.generalName}</b> kích hoạt [Cọc Ngầm], dùng lá Đen như Trảm Thủy tấn công <b>${target.generalName}</b>!${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
-        : (options.description || `🗡️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)}${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${target.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`))
+        ? `🌊 <b>${caster.generalName}</b> kích hoạt [Cọc Ngầm], dùng lá Đen như Trảm Thủy tấn công <b>${target.generalName}</b>!${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +87,5 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
+        : (options.description || `🗡️ <b>${caster.generalName}</b> tung chiêu ${formatCardText(slashCard)}${cocNgamBonus ? " <color=#00BFFF><b>(Cọc Ngầm: +1 Sát thương lên Bãi Cọc)</b></color>" : ""}${isWine ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +87,5 Sát thương)</b></color>" : ""}${chienTuongBonus ? " <color=#FFD700><b>(Chiến Tượng: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${target.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`))
   });
   return { success: true, state };
 }
@@ -7136,6 +7136,35 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
 /**
 * KhÃ´i phá»¥c láº¡i luá»“ng game sau khi pha Háº¥p Há»“i (Near Death) káº¿t thÃºc (cá»©u sá»‘ng hoáº·c cháº¿t)
 */
+// Chính Trị V2: bên Chính cao hơn rút 1 lá với xác suất chênh/100, chỉ khi cả hai còn sống.
+function resolveChinhTriDraw(state, attackerSeat, targetSeat) {
+  const attacker = state.players.find(p => p.seat === attackerSeat);
+  const target = state.players.find(p => p.seat === targetSeat);
+  if (!attacker || !target || attackerSeat === targetSeat) return;
+  if (!isLivingPlayer(attacker) || !isLivingPlayer(target) || attacker.hp <= 0 || target.hp <= 0) return;
+  const diff = (Number(attacker.chinhTri) || 0) - (Number(target.chinhTri) || 0);
+  if (diff === 0 || Math.random() * 100 >= Math.abs(diff)) return;
+  const winner = diff > 0 ? attacker : target;
+  drawCards(state, winner.seat, 1);
+  recordAction(state, { type: "CHINH_TRI_DRAW", casterSeat: winner.seat, targetSeat: winner.seat,
+    description: `📜 [Chính Trị] ${winner.generalName} Chính cao hơn ${Math.abs(diff)} điểm, rút 1 lá.` });
+}
+// Xét các đòn Trảm đã đưa mục tiêu hấp hối: cứu sống mới xét, chết hẳn bỏ qua.
+function flushPendingChinhTriChecks(state) {
+  const queue = state.pendingChinhTriChecks;
+  if (!Array.isArray(queue) || queue.length === 0) return;
+  state.pendingChinhTriChecks = [];
+  for (const check of queue) {
+    const target = state.players.find(p => p.seat === check.targetSeat);
+    if (target && target.hp <= 0 && target.isAlive !== false && state.phase === "AWAIT_NEAR_DEATH"
+        && state.nearDeathVictimSeat === check.targetSeat) {
+      state.pendingChinhTriChecks.push(check); // vẫn đang hấp hối, chờ tiếp
+    } else {
+      resolveChinhTriDraw(state, check.attackerSeat, check.targetSeat);
+    }
+  }
+}
+
 function resolveNearDeathResume(state) {
     state.phase = "PLAY";
     state.waitingReactionType = "NONE";
@@ -7144,6 +7173,7 @@ function resolveNearDeathResume(state) {
     state.nearDeathAskerQueue = [];
   state.nearDeathVictimSeat = 0;
   state.nearDeathAttackerSeat = 0;
+  flushPendingChinhTriChecks(state);
 
     if (startPendingDamageSkillPrompt(state)) {
       if (!state.pendingAfterUatKhi) state.pendingAfterUatKhi = {
@@ -9943,7 +9973,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       element: active.damageElement,
       isWineBuff: active.isWineBuff,
       skillActivations,
-      description: `🗡️ <b>${caster ? caster.generalName : 'Người chơi'}</b> tung chiêu ${formatCardText(slashCard)}${active.isWineBuff ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +1 Sát thương)</b></color>" : ""} nhắm vào <b>${effectiveTarget.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
+      description: `🗡️ <b>${caster ? caster.generalName : 'Người chơi'}</b> tung chiêu ${formatCardText(slashCard)}${active.isWineBuff ? " <color=#FFD700><b>(kèm hiệu ứng Miếng Trầu: +87,5 Sát thương)</b></color>" : ""} nhắm vào <b>${effectiveTarget.generalName}</b>! (${oaiNhuocRequired ? "[Oai Nhược] mục tiêu chọn bỏ đúng 2 lá, gồm 1 lá Đỡ, hoặc chịu sát thương" : `Mục tiêu có 40s để Đỡ${requiredDodgeText}`})`
     });
     return { success: true, state };
   }
@@ -11981,24 +12011,12 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
   target.hp -= finalDamage;
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
-  if (state.bigStats && finalDamage > 0 && sourceDescription !== "Van chống câu trận") {
-    target._soldierDmgRemainder = (Number(target._soldierDmgRemainder) || 0) + finalDamage;
-    let lose = Math.floor(target._soldierDmgRemainder / 30);
-    if (lose > 0) { target._soldierDmgRemainder -= lose * 30;
-      const real = soldiersRemainingOf(target), fromReal = Math.min(real, lose);
-      target.soldiersRemaining = real - fromReal;
-      target.soldiersTemp = Math.max(0, soldiersTempOf(target) - (lose - fromReal)); }
-  }
-  if (state.bigStats && rawDamage > 0 && isDirectSlashDamage && attacker && attacker.seat !== target.seat && target.hp > 0 && isLivingPlayer(attacker)) { // V2: kể cả chặn trọn, cả hai còn sống
-    const diff = (Number(attacker.chinhTri) || 0) - (Number(target.chinhTri) || 0);
-    if (diff !== 0 && Math.random() * 100 < Math.abs(diff)) {
-      const winner = diff > 0 ? attacker : target;
-      if (isLivingPlayer(winner)) {
-        drawCards(state, winner.seat, 1);
-        recordAction(state, { type: "CHINH_TRI_DRAW", casterSeat: winner.seat, targetSeat: winner.seat,
-          description: `📜 [Chính Trị] ${winner.generalName} Chính cao hơn ${Math.abs(diff)} điểm, rút 1 lá.` });
-      }
-    }
+  // Thẻ #18 (chốt tạm Tể Tướng theo V2): không hao lính theo sát thương; lính chỉ trừ khi ra trận cuối lượt.
+  if (state.bigStats && rawDamage > 0 && isDirectSlashDamage && attacker && attacker.seat !== target.seat && isLivingPlayer(attacker)) {
+    // V2 + chốt tạm Tể Tướng thẻ #18: kể cả chặn trọn; chỉ xét khi cả hai còn
+    // sống SAU hấp hối/cứu — đòn đưa mục tiêu hấp hối thì xếp hàng chờ giải quyết.
+    if (target.hp > 0 && isLivingPlayer(target)) resolveChinhTriDraw(state, attackerSeat, targetSeat);
+    else (state.pendingChinhTriChecks ||= []).push({ attackerSeat, targetSeat });
   }
   if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
     const living = state.players.filter(p => p.seat !== bossSeatOf(state) && isLivingPlayer(p));
@@ -21419,7 +21437,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       cardId: sourceCard.id,
       cardName: sourceCard.name,
       skillActivations: [{ name: "Trác Lạc", seat }],
-      description: `🍶 <b>${player.generalName}</b> kích hoạt [Trác Lạc] (<=2 Máu), dùng lá Đen ${formatCardText(sourceCard)} xem như Miếng Trầu: Đòn Trảm kế tiếp được +1 sát thương!`
+      description: `🍶 <b>${player.generalName}</b> kích hoạt [Trác Lạc] (máu còn tối đa 140), dùng lá Đen ${formatCardText(sourceCard)} xem như Miếng Trầu: Đòn Trảm kế tiếp được +87,5 sát thương!`
     });
     refreshLastDelta(state);
     return { success: true, state };

@@ -376,7 +376,7 @@ const normalizeColors = text => String(text || "")
   .replace(/lá Xanh(?! Dương)/g, "lá Xanh Dương");
 
 const EXTRA_SKILL_TEXT = {
-  TRAC_LAC:["Trác Lạc","Khi còn tối đa 2 Máu, trong giai đoạn ra bài bạn có thể bỏ 1 lá Đen xem như Miếng Trầu: đòn Trảm kế tiếp +1 sát thương."],
+  TRAC_LAC:["Trác Lạc","Khi máu còn tối đa 140, trong giai đoạn ra bài bạn có thể bỏ 1 lá Đen xem như Miếng Trầu: đòn Trảm kế tiếp cộng 87,5 sát thương."],
   DAI_VIET:["Đại Việt","Đầu lượt, bạn chọn 1 màu bài; trong lượt đó, mỗi khi bạn đánh ra 1 lá có màu đã chọn, bạn rút 1 lá."],
   THU_PHAP:["Thủ Pháp","Cuối lượt, nếu trong lượt bạn đã đánh bài thuộc ít nhất 3 màu khác nhau, bạn rút 3 lá rồi bỏ 1 lá."],
   CAN_GIAN:["Can Gián","Khi một người chơi bị đặt Cẩm Nang Trì Hoãn, bạn có thể bỏ 1 lá Đỏ để hủy bỏ hoàn toàn lá cẩm nang đó."],

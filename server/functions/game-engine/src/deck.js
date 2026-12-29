@@ -101,20 +101,20 @@ const DECK_104_TABLE = [
   ["D80_TH_DJ", "Trảm - Hỏa", "Đỏ", 5, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L032
   ["D80_TH_HQ", "Trảm - Hỏa", "Đỏ", 6, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L033
   ["D80_TH_HA", "Trảm - Hỏa", "Đỏ", 8, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L034
-  ["D80_DO_D2", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L035
-  ["D80_DO_H3", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L036
-  ["D80_DO_D4", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L037
-  ["D80_DO_H5", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L038
-  ["D80_DO_D6", "Đỡ", "Cam", 5, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L039
-  ["D80_DO_H7", "Đỡ", "Cam", 6, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L040
-  ["D80_DO_D8", "Đỡ", "Cam", 7, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L041
-  ["D80_DO_H9", "Đỡ", "Cam", 8, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L042
-  ["D80_DO_D10", "Đỡ", "Cam", 9, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L043
-  ["D80_DO_HJ", "Đỡ", "Cam", 10, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L044
-  ["D80_DO_DQ", "Đỡ", "Đỏ", 1, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L045
-  ["D80_DO_HQ", "Đỡ", "Đỏ", 5, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L046
-  ["D80_DO_DK", "Đỡ", "Đỏ", 7, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L047
-  ["D80_DO_HK", "Đỡ", "Đỏ", 9, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L048
+  ["D80_DO_D2", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L035
+  ["D80_DO_H3", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L036
+  ["D80_DO_D4", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L037
+  ["D80_DO_H5", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L038
+  ["D80_DO_D6", "Đỡ", "Cam", 5, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L039
+  ["D80_DO_H7", "Đỡ", "Cam", 6, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L040
+  ["D80_DO_D8", "Đỡ", "Cam", 7, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L041
+  ["D80_DO_H9", "Đỡ", "Cam", 8, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L042
+  ["D80_DO_D10", "Đỡ", "Cam", 9, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L043
+  ["D80_DO_HJ", "Đỡ", "Cam", 10, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L044
+  ["D80_DO_DQ", "Đỡ", "Đỏ", 1, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L045
+  ["D80_DO_HQ", "Đỡ", "Đỏ", 5, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L046
+  ["D80_DO_DK", "Đỡ", "Đỏ", 7, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L047
+  ["D80_DO_HK", "Đỡ", "Đỏ", 9, 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", 1, 0], // L048
   ["D80_BC_H2", "Bánh Chưng", "Cam", 8, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L049
   ["D80_BC_H4", "Bánh Chưng", "Đỏ", 5, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L050
   ["D80_BC_H6", "Bánh Chưng", "Đỏ", 7, 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", 1, 0], // L051
@@ -230,8 +230,8 @@ export function createDeck168() {
   // 4. ĐỠ — 26 LÁ (Toàn bộ Bài Đỏ)
   // ==========================================
   for (let r = 1; r <= 13; r++) {
-    list.push(createCard(`D150_DO_D${r}`, "Đỡ", "Diamond", mapLegacyRank(r), 0, 3, "Hóa giải 1 đòn Trảm"));
-    list.push(createCard(`D150_DO_H${r}`, "Đỡ", "Heart", mapLegacyRank(r), 0, 3, "Hóa giải 1 đòn Trảm"));
+    list.push(createCard(`D150_DO_D${r}`, "Đỡ", "Diamond", mapLegacyRank(r), 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương"));
+    list.push(createCard(`D150_DO_H${r}`, "Đỡ", "Heart", mapLegacyRank(r), 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương"));
   }
 
   // ==========================================
@@ -244,13 +244,13 @@ export function createDeck168() {
   // ==========================================
   // 6. HỦ RƯỢU — 7 LÁ (7 lá)
   // ==========================================
-  list.push(createCard("D150_HR_CJ", "Miếng Trầu", "Club", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_DJ", "Miếng Trầu", "Diamond", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_SQ", "Miếng Trầu", "Spade", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_CQ", "Miếng Trầu", "Club", 8, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_DK", "Miếng Trầu", "Diamond", 9, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_SK", "Miếng Trầu", "Spade", 9, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
-  list.push(createCard("D150_HR_HA", "Miếng Trầu", "Heart", 0, 0, 5, "Ăn trước Trảm (+1 Sát Thương) hoặc tự cứu khi Cận Tử"));
+  list.push(createCard("D150_HR_CJ", "Miếng Trầu", "Club", 8, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_DJ", "Miếng Trầu", "Diamond", 8, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_SQ", "Miếng Trầu", "Spade", 8, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_CQ", "Miếng Trầu", "Club", 8, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_DK", "Miếng Trầu", "Diamond", 9, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_SK", "Miếng Trầu", "Spade", 9, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
+  list.push(createCard("D150_HR_HA", "Miếng Trầu", "Heart", 0, 0, 5, "Dùng trước Trảm: Trảm kế tiếp cộng 87,5 sát thương; hoặc tự cứu khi hấp hối về 70 máu"));
 
   // ==========================================
   // 7. XÍCH TÂM TỎA — 4 LÁ (Toàn bộ Bài Đen: 4 lá)
@@ -354,7 +354,7 @@ export function createDeck144() {
   add(34, "Trảm", 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", S4);
   add(6, "Trảm - Hỏa", 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", ["Đỏ", "Cam"]);
   add(6, "Trảm - Thủy", 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", ["Đen", "Xanh Dương"]);
-  add(34, "Đỡ", 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", S4);
+  add(34, "Đỡ", 0, 3, "Chặn trọn 1 đòn Trảm hoặc Mưa Tên Liên Châu, không nhận sát thương", S4);
   add(6, "Bánh Chưng", 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", ["Đỏ", "Cam"]);
   add(6, "Miếng Trầu", 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", ["Cam", "Xanh Dương", "Đỏ", "Đen"]);
   // Cẩm Nang 29
@@ -414,18 +414,29 @@ export function createDeck144() {
 // 130 = 104 + 26 lá bổ sung cân tỉ lệ (Vương Triều 5 người);
 // 208 = 2 bộ gốc (Quốc Chiến/4v4/FFA 8/Vương Triều 8 người).
 export function createDeck(mode = 104) {
-  if (mode === 144) return createDeck144();
+  // Thẻ #18: bộ legacy 144 (14 lá số 0) khóa khỏi bề mặt chế độ/catalog;
+  // createDeck144 chỉ còn import trực tiếp cho test/tương thích cũ, không mode nào gọi.
   const base = createDeck104();
   const clone = (card, suffix) => ({...card, id: card.id + suffix});
   if (mode >= 208) return [...base, ...base.map(c => clone(c, ":b2"))];
   if (mode >= 130) {
-    const take = (pred, n) => base.filter(pred).slice(0, n);
+    // Thẻ #18 (Binh Bộ đề xuất): cân màu 33/33/32/32 giữ tỉ lệ loại —
+    // 26 lá bổ sung gồm Đỏ7/Cam7/Đen6/Xanh Dương6, chọn rải số trong từng màu.
+    const takeColor = (pred, suit, n) => {
+      const pool = base.filter(c => pred(c) && c.suit === suit);
+      return Array.from({ length: n }, (_, i) => pool[Math.floor(i * pool.length / n)]);
+    };
+    const byName = (name) => base.filter(c => c.name === name);
     const extra = [
-      ...take(c => c.subType === 0, 5), ...take(c => c.subType === 1, 2), ...take(c => c.subType === 2, 2),
-      ...take(c => c.subType === 3, 4), ...take(c => c.subType === 4, 1), ...take(c => c.subType === 5, 1),
-      ...take(c => ["Nỏ Thần Kim Quy","Trường Đao Nam Sơn","Thủy Kích Bạch Đằng","Giáp Đồng Sơn Vi","Thuyền Bạch Đằng"].includes(c.name), 5),
-      ...take(c => ["Diệu Kế Phá Mưu","Vườn Không Nhà Trống","Đột Kích Trộm Lương","Dụng Binh Như Thần","Huyết Chiến"].includes(c.name), 5),
-      ...take(c => c.name === "Cắt Đường Lương", 1)
+      ...takeColor(c => c.subType === 0, "Đỏ", 2), ...takeColor(c => c.subType === 0, "Cam", 1),
+      ...takeColor(c => c.subType === 0, "Đen", 1), ...takeColor(c => c.subType === 0, "Xanh Dương", 1),
+      ...takeColor(c => c.subType === 1, "Đỏ", 2), ...takeColor(c => c.subType === 2, "Xanh Dương", 2),
+      ...takeColor(c => c.subType === 3, "Đỏ", 1), ...takeColor(c => c.subType === 3, "Cam", 3),
+      ...takeColor(c => c.subType === 4, "Đỏ", 1), ...takeColor(c => c.subType === 5, "Xanh Dương", 1),
+      ...byName("Song Cung Mường Nhạ").filter(c => c.suit === "Đen"), ...byName("Trường Đao Nam Sơn"),
+      ...byName("Súng Thần Công Hồ Triều"), ...byName("Thương Ngâu Lãng Bạc"), ...byName("Nỏ Thần Kim Quy"),
+      ...byName("Diệu Kế Phá Mưu"), ...byName("Vườn Không Nhà Trống"), ...byName("Đột Kích Trộm Lương"),
+      ...byName("Dụng Binh Như Thần"), ...byName("Huyết Chiến"), ...byName("Cắt Đường Lương")
     ].map(c => clone(c, ":b5"));
     return [...base, ...extra];
   }
