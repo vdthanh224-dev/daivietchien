@@ -18,7 +18,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
-      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else mk[k]={S:0,R:0,closed:true}; }
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S <= 0 || p.R <= 0 || p.S > 1e12 || p.R > 1e12) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>0&&g.R>0) mk[k]={S:g.S,R:g.R}; else mk[k]={S:0,R:0,closed:true}; }
       else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.base)/v.base < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.closed ? ITEMS[k].base : p.R / p.S;
