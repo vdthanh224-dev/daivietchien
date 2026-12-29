@@ -13,12 +13,12 @@ const realSlots=room=>room.slots.filter(s=>!s.isEmpty&&!s.isAI&&s.userId&&s.user
 
 export function sanitizeCosmetic(input={},member={}){
   const id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)?v:"default";
-  const owned=(list,v)=>!Array.isArray(list)||list.length===0||v==="default"||list.includes(v);
+  const owned=(list,v)=>v==="default"||(Array.isArray(list)&&list.includes(v));
   let frame=id(input.avatar_frame??input.avatarFrame),back=id(input.card_back??input.cardBack),skin=String(input.profile_bg_skin??input.profileBgSkinId??"");
   if(!/^[A-Za-z0-9_-]{0,64}$/.test(skin))skin="";
   if(!owned(member.ownedFrames||member.frames,frame))frame="default";
   if(!owned(member.ownedCardBacks||member.cardBacks,back))back="default";
-  if(skin&&Array.isArray(member.skins)&&member.skins.length&&!member.skins.includes(skin))skin="";
+  if(skin&&skin!=="default"&&(!Array.isArray(member.skins)||!member.skins.includes(skin)))skin="";
   const bg=Math.min(999,Math.max(0,Math.floor(Number(input.profile_bg??input.profileBg)||0)));
   return {profile_bg:bg,avatar_frame:frame,card_back:back,profile_bg_skin:skin,updated_at:Math.floor(Date.now()/1000)};
 }
