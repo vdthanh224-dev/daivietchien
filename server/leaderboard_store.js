@@ -71,19 +71,44 @@ export function pvpRecord(member) {
 const isHiddenMember = (m) => !m || typeof m !== "object" || Array.isArray(m)
   || !!m.deletedAt || m.hidden === true || m.deletion?.locked === true || m.deletion?.hidden === true;
 
+// hiddenIds: uid đã xóa/chờ xóa từ tombstone (deletion_retention_v1) và
+// chỉ mục chờ xóa (account_deletions_v1). Người đã purge không còn hàng
+// guild_members nên chỉ tombstone mới chặn được hồ sơ cũ hồi sinh họ.
+export function hiddenIdSet(hiddenIds) {
+  const out = new Set();
+  const add = (uid) => { if (typeof uid === "string" && uid.trim() && uid.trim().length <= 64) out.add(uid.trim()); };
+  if (hiddenIds instanceof Set || Array.isArray(hiddenIds)) for (const uid of hiddenIds) add(uid);
+  else if (hiddenIds && typeof hiddenIds === "object") {
+    for (const [uid, v] of Object.entries(hiddenIds)) if (v) add(uid);
+  }
+  return out;
+}
+
 // rows: [{userId, member}] từ guildDb.listMembers(); profiles: hồ sơ RAM
 // (chỉ bổ sung tên/cosmetic/isAdmin, không ghi đè số trong sổ);
-// viewer: {userId, name} người xem, luôn có mặt kể cả chưa có sổ.
-export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticIndex = {}, now = Date.now()) {
-  const byUid = new Map();
-  for (const row of Array.isArray(rows) ? rows : []) {
+// viewer: {userId, name} người xem, có mặt kể cả chưa có sổ — trừ khi
+// chính viewer đã xóa/chờ xóa. Dấu xóa thắng mọi hồ sơ cũ: hàng trùng
+// một sống một xóa, hồ sơ RAM online, socket cũ hay viewer đều không
+// hồi sinh được người đã xóa/chờ xóa.
+export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticIndex = {}, now = Date.now(), hiddenIds = []) {
+  const hiddenUids = hiddenIdSet(hiddenIds);
+  const rowList = Array.isArray(rows) ? rows : [];
+  // Lượt 1: gom mọi uid có dấu xóa/ẩn trong sổ, kể cả hàng trùng phía sau.
+  for (const row of rowList) {
     const uid = typeof row?.userId === "string" ? row.userId.trim() : "";
-    if (!uid || uid.length > 64 || byUid.has(uid) || isHiddenMember(row.member)) continue;
+    if (uid && uid.length <= 64 && isHiddenMember(row.member)) hiddenUids.add(uid);
+  }
+  const byUid = new Map();
+  for (const row of rowList) {
+    const uid = typeof row?.userId === "string" ? row.userId.trim() : "";
+    if (!uid || uid.length > 64 || byUid.has(uid) || hiddenUids.has(uid)) continue;
     byUid.set(uid, { userId: uid, member: row.member, profile: null });
   }
   for (const profile of Array.isArray(profiles) ? profiles : []) {
     const uid = typeof profile?.userId === "string" ? profile.userId.trim() : "";
     if (!uid || uid.length > 64) continue;
+    if (hiddenUids.has(uid)) continue;
+    if (isHiddenMember(profile)) { hiddenUids.add(uid); byUid.delete(uid); continue; }
     const existing = byUid.get(uid);
     if (existing) existing.profile = profile;
     // Hồ sơ RAM offline từ chỉ mục cũ không tự thành người trên bảng;
@@ -92,8 +117,10 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
       byUid.set(uid, { userId: uid, member: null, profile });
     }
   }
-  if (viewer?.userId && !byUid.has(viewer.userId)) {
-    byUid.set(viewer.userId, { userId: viewer.userId, member: null, profile: null, viewerName: viewer.name || "" });
+  const viewerUid = typeof viewer?.userId === "string" ? viewer.userId.trim() : "";
+  if (viewerUid && viewerUid.length <= 64 && !byUid.has(viewerUid)
+      && !hiddenUids.has(viewerUid) && !isHiddenMember(viewer)) {
+    byUid.set(viewerUid, { userId: viewerUid, member: null, profile: null, viewerName: viewer.name || "" });
   }
 
   const entries = [...byUid.values()].map(({ userId, member, profile, viewerName }) => {
@@ -142,10 +169,13 @@ export function rankEntries(entries) {
 }
 
 // Người xem chưa có sổ vẫn thấy mình, không ghi vào cache chung.
-export function withViewer(entries, viewer) {
-  if (!viewer?.userId || entries.some((e) => e.userId === viewer.userId)) return entries;
-  const [self] = buildLeaderboard([], [], viewer);
-  return rankEntries([...entries, self]);
+// Người xem đã xóa/chờ xóa thì không tự thêm mình vào bảng.
+export function withViewer(entries, viewer, hiddenIds = []) {
+  const uid = typeof viewer?.userId === "string" ? viewer.userId.trim() : "";
+  if (!uid || hiddenIdSet(hiddenIds).has(uid) || isHiddenMember(viewer)
+      || entries.some((e) => e.userId === uid)) return entries;
+  const [self] = buildLeaderboard([], [], viewer, {}, Date.now(), hiddenIds);
+  return self ? rankEntries([...entries, self]) : entries;
 }
 
 export function leaderboardPage(entries, viewerId, page = 0, pageSize = 30) {

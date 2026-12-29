@@ -82,7 +82,7 @@ async function purgeExpired(tx, uid, now) {
   // Quét uid/email khỏi các sổ dùng chung
   const email = String(m.email || "").toLowerCase();
   const meritCycle = Math.floor((now + 7 * 3600000) / (4 * 86400000));
-  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1","ev_phong_vuong_v1","display_names_v1","merit_board_"+meritCycle,"merit_board_"+(meritCycle-1),"merit_board_"+(meritCycle-2),"lobby_chat_history_v1"]) {
+  for (const docId of ["giftcodes_v1","market_v1","otp_phone_index_v1","ev_phong_vuong_v1","display_names_v1","leaderboard_index_v1","cosmetic_index_v1","merit_board_"+meritCycle,"merit_board_"+(meritCycle-1),"merit_board_"+(meritCycle-2),"lobby_chat_history_v1"]) {
     const doc = await tx.get("guilds", docId).catch(() => null);
     if (doc && typeof doc === "object") {
       const scrub=(o)=>{ if(!o||typeof o!=="object")return;

@@ -68,6 +68,7 @@ const socialProfiles = new Map();
 let leaderboardCache = null;
 let leaderboardCacheAt = 0;
 let leaderboardFlight = null;
+let leaderboardHiddenIds = new Set(); // tombstone/chờ xóa của lần dựng cache gần nhất
 const expeditionIpLimiter = createRateLimiter({ windowMs: 60000, max: 300 });
 const expeditionAccountLimiter = createRateLimiter({ windowMs: 60000, max: 180 });
 const expeditionViewLimiter = createRateLimiter({ windowMs: 60000, max: 60 });
@@ -687,12 +688,18 @@ async function syncSocialProfilesFromAppwrite() {
   if (socialSyncRunning || !guildDb || Date.now() - lastSocialSync < 300000) return;
   socialSyncRunning = true; lastSocialSync = Date.now();
   try {
-    const [index, cosmetics] = await Promise.all([
+    const [index, cosmetics, retention, deletions] = await Promise.all([
       guildDb.get("guilds", "leaderboard_index_v1").catch(() => null),
       guildDb.get("guilds", "cosmetic_index_v1").catch(() => null),
+      guildDb.get("guilds", "deletion_retention_v1"),
+      guildDb.get("guilds", "account_deletions_v1"),
     ]);
+    // Chỉ mục cũ còn tên người đã xóa/chờ xóa: không hồi sinh hồ sơ RAM
+    // của họ, và gỡ hồ sơ RAM cũ nếu còn sót.
+    const hiddenIds = new Set([...Object.keys(retention || {}), ...Object.keys(deletions || {})]);
+    for (const uid of hiddenIds) socialProfiles.delete(uid);
     for (const [uidRaw, v] of Object.entries(index || {})) {
-      const uid = socialUserId(uidRaw); if (!uid) continue;
+      const uid = socialUserId(uidRaw); if (!uid || hiddenIds.has(uid)) continue;
       const cos = cosmetics?.[uid] || {};
       const existing = socialProfiles.get(uid);
       const patch = { profileBg: Number(cos.profile_bg) || 0, avatarFrame: normalizeFrame(cos.avatar_frame),
@@ -2316,6 +2323,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="email_verification_send") return reply({error:"Gửi lại thư xác thực qua Appwrite từ client; máy chủ không giả đã gửi.",code:"use_appwrite_email_verification"},400);
       if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") {
         const result=await accountDeletionAction(guildDb,account,input);
+        if(result?.ok){leaderboardCache=null;leaderboardCacheAt=0;
+          if(input.action==="account_delete_request")socialProfiles.delete(account.$id);}
         return reply(result, result?.error?400:200);
       }
       if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
@@ -2385,16 +2394,20 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         try {
           if(!leaderboardCache || Date.now()-leaderboardCacheAt>=60000) {
             if(!leaderboardFlight) leaderboardFlight=(async()=>{
-              const [rows,cosIdx]=await Promise.all([
+              const [rows,cosIdx,retention,deletions]=await Promise.all([
                 guildDb.listMembers(),
                 guildDb.get("guilds","cosmetic_index_v1").catch(()=>null),
+                guildDb.get("guilds","deletion_retention_v1"),
+                guildDb.get("guilds","account_deletions_v1"),
               ]);
-              leaderboardCache=buildLeaderboard(rows,[...socialProfiles.values()],null,cosIdx||{});
+              leaderboardHiddenIds=new Set([...Object.keys(retention||{}),...Object.keys(deletions||{})]);
+              for(const uid of leaderboardHiddenIds)socialProfiles.delete(uid);
+              leaderboardCache=buildLeaderboard(rows,[...socialProfiles.values()],null,cosIdx||{},Date.now(),leaderboardHiddenIds);
               leaderboardCacheAt=Date.now();
             })().finally(()=>{leaderboardFlight=null;});
             await leaderboardFlight;
           }
-          const entries=withViewer(leaderboardCache,{userId:account.$id,name:account.name||""});
+          const entries=withViewer(leaderboardCache,{userId:account.$id,name:account.name||""},leaderboardHiddenIds);
           return reply(leaderboardPage(entries,account.$id,input.page,input.pageSize));
         } catch {
           return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
@@ -3720,5 +3733,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
 
 // Job purge xóa tài khoản: quét lúc khởi động + mỗi giờ.
-setTimeout(() => sweepDeletions(guildDb).catch(() => {}), 30000)?.unref?.();
-setInterval(() => sweepDeletions(guildDb).catch(() => {}), 3600000)?.unref?.();
+const sweepDeletionsAndClearCache=()=>sweepDeletions(guildDb).then(purged=>{
+  if(purged>0){leaderboardCache=null;leaderboardCacheAt=0;}}).catch(() => {});
+setTimeout(sweepDeletionsAndClearCache, 30000)?.unref?.();
+setInterval(sweepDeletionsAndClearCache, 3600000)?.unref?.();
