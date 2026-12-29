@@ -230,7 +230,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
         await tx.put("guild_members", uid, member);
       }
     }
-    await tx.put("guilds", stateId, state);
+    await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state);
     onlineRam.set(uid, { state, wallet: onlineWallet(member), bossPoints: int(member.bossPoints), persistedAt: now, persistedSeconds: int(state.seconds) });
     return {
       success,
