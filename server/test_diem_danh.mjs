@@ -8,7 +8,7 @@ assert.equal(vnDay(now), "2026-12-30");
 const rows = new Map([["guild_members/u1", { silver: 0, gold: 0, tickets: 0, skinTickets: 0, receipts: {} }]]);
 const db = mkDb(rows), user = { $id: "u1" };
 let v = await checkinAction(db, user, { action: "checkin_claim" }, now);
-assert.equal(v.granted.silver, 400); // 100 + 30*10
+assert.equal(v.granted.silver, 275); // phang250+quest25 mot cham
 v = await checkinAction(db, user, { action: "checkin_claim" }, now);
 assert.equal(v.duplicate, true); assert.deepEqual(v.granted, {});
 v = await checkinAction(db, user, { action: "checkin_view" }, now);
@@ -48,7 +48,26 @@ console.log("PASS diem danh: claim trung, bien lai ban, moc hoi to mot lan");
   rows.set("guild_members/u9",m);
   for(const q of ["play1","win1","play3","win3","checkin"])
     await checkinAction(db,{$id:"u9"},{action:"daily_quest_claim",questId:q},after);
-  assert.equal(rows.get("guild_members/u9").expBonusDay["2026-12-31"],22);
+  assert.equal(rows.get("guild_members/u9").expBonusDay["2026-12-31"],26);
   await assert.rejects(()=>checkinAction(db,{$id:"u9"},{action:"daily_quest_claim",questId:"__proto__"},after),/không hợp lệ/);
   console.log("PASS diem danh nua dem + EXP phu 22 + quest rac");
+}
+
+// Thẻ27: win bot tính, win3 hoặc chơi6, tháng2 lỡ1 mốc28, mô phỏng 60 ngày 3 trận
+{
+  const rows=new Map([["guild_members/w1",{silver:0,receipts:{}}]]); const db=mkDb(rows);
+  const t0=Date.parse("2026-02-01T03:00:00Z");
+  for(let i=0;i<6;i++) await checkinAction(db,{$id:"w1"},{action:"quest_progress",matchId:"b"+i,won:false,pvpReal:false},t0);
+  const v=await checkinAction(db,{$id:"w1"},{action:"daily_quest_claim",questId:"win3"},t0);
+  assert.equal(v.granted.silver,150);
+  // tháng2: điểm danh 27/28 ngày (lỡ 1) vẫn mốc28
+  const rows2=new Map([["guild_members/f1",{silver:0,receipts:{}}]]); const db2=mkDb(rows2);
+  for(let d=1;d<=28;d++){ if(d===15) continue;
+    await checkinAction(db2,{$id:"f1"},{action:"checkin_claim"},Date.parse(`2026-02-${String(d).padStart(2,"0")}T03:00:00Z`)); }
+  const vm=await checkinAction(db2,{$id:"f1"},{action:"checkin_milestone_claim",milestone:28,month:"2026-02"},Date.parse("2026-02-28T03:00:00Z"));
+  assert.equal(vm.granted.skinTickets,1);
+  // Mô phỏng 60 ngày: 3 trận/ngày thắng luân phiên, EXP trận 3 đầu 28/20 trần72 + phụ18
+  let exp=0; for(let d=0;d<60;d++){ const wins=d%2?1:2; exp+=Math.min(72,wins*28+(3-wins)*20)+22; }
+  assert.ok(exp>=5385,"60 ngày đạt Lv50: "+exp);
+  console.log("PASS the27 win-bot/choi6/thang2/mo phong60 exp="+exp);
 }

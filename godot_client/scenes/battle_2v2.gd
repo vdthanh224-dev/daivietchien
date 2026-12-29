@@ -2836,7 +2836,8 @@ func _init_generals_from_draft() -> void:
 				break
 
 		var is_p = (s_num == my_seat) and not (NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)))
-		var is_drag = (s_num != 4) if mode_id == "boss_coop" else bool(slot_data.get("isDragon", s_num == 1 or s_num == 3))
+		# Thẻ #22: Vương Triều isDragon=null, client không suy phe từ ghế/payload.
+		var is_drag = false if mode_id.begins_with("dynasty_") else ((s_num != 4) if mode_id == "boss_coop" else bool(slot_data.get("isDragon", s_num == 1 or s_num == 3)))
 		var slot_uid = slot_data.get("userId", "")
 		var is_ai = false
 		if is_p:
@@ -8491,7 +8492,7 @@ func _build_initial_server_players() -> Array:
 			"generalName": g.get("name", "Tướng %d" % seat),
 			"maxHp": g.get("max_hp", 4),
 			"hp": g.get("hp", 4),
-			"isAlly": bool(g.get("isDragon", false)),
+			"isAlly": null if battle_mode_id.begins_with("dynasty_") else bool(g.get("isDragon", false)),
 			"isAI": is_ai,
 			"role": str(g.get("role", ""))
 		})
@@ -8878,7 +8879,7 @@ func _choose_ai_uat_khi_targets(ai_seat: int) -> Array[int]:
 			var g = generals_data[s_num]
 			if g.get("is_alive", false) and int(g.get("hp", 0)) > 0:
 				var s_team = g.get("isDragon", (s_num == 1 or s_num == 3))
-				if s_team == ai_team:
+				if battle_mode_id.begins_with("dynasty_") or s_team == ai_team:
 					other_allies.append(s_num)
 	if other_allies.is_empty():
 		return []
@@ -9337,13 +9338,13 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if not p_user_name.is_empty() and g.get("player_name", "") != p_user_name:
 			g["player_name"] = p_user_name
 			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
-				var is_ally = g.get("isDragon", false) == my_team_is_dragon
+				var is_ally = (not battle_mode_id.begins_with("dynasty_")) and g.get("isDragon", false) == my_team_is_dragon
 				g["avatar_node"].set_player_name(p_user_name, seat == my_seat, is_ally)
 		if seat == my_seat and not p_is_takeover:
 			_show_reconnect_banner(false)
 		g["che_no_active"] = _is_server_skill_active(p, "Chế Nỏ")
 		var old_hand_count = int(g.get("hand_count", 0))
-		if p.has("isAlly"):
+		if p.has("isAlly") and not battle_mode_id.begins_with("dynasty_"):
 			g["isDragon"] = bool(p.get("isAlly", g.get("isDragon", false)))
 			if seat == my_seat:
 				my_team_is_dragon = g["isDragon"]
@@ -16753,7 +16754,7 @@ func _ai_is_enemy_seat(ai_seat: int, target_seat: int) -> bool:
 	var ai_role := str(ai_gen.get("role", ""))
 	var target_role := str(target.get("role", ""))
 	if ai_role == "" or target_role == "":
-		return bool(target.get("isDragon", false)) != bool(ai_gen.get("isDragon", false))
+		return false # thẻ #22: không đoán phe từ isDragon/ghế trong Vương Triều
 	if ai_role == "REBEL":
 		return target_role != "REBEL"
 	if ai_role in ["KING", "LOYALIST"]:
@@ -20132,7 +20133,7 @@ func _maybe_local_nullify_delayed(actor: Dictionary, root_name: String, intent: 
 			var seat := ((last_seat-1+offset)%battle_seat_count)+1
 			var candidate: Dictionary = generals_data.get(seat, {})
 			if candidate.is_empty() or not bool(candidate.get("is_alive", false)): continue
-			if not bool(candidate.get("isPlayer", false)) and bool(candidate.get("isDragon", false)) == bool(generals_data.get(last_seat, {}).get("isDragon", false)): continue
+			if not _is_dynasty_battle() and not bool(candidate.get("isPlayer", false)) and bool(candidate.get("isDragon", false)) == bool(generals_data.get(last_seat, {}).get("isDragon", false)): continue
 			if await _try_local_nullify(candidate, "Diệu Kế Phá Mưu", "phá Diệu Kế vừa dùng"):
 				_play_smart_card_rays("Diệu Kế Phá Mưu", seat, [last_seat])
 				chain_records.append(_begin_local_table_effect("Diệu Kế Phá Mưu"))
@@ -20432,7 +20433,7 @@ func _show_iron_chain_modal() -> void:
 		margin.add_child(vbox)
 
 		# Role label
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if g["isDragon"] == my_team_is_dragon else "(Đối Thủ)")
+		var role_tag = "(Bạn)" if s == my_seat else ("(Người chơi)" if battle_mode_id.begins_with("dynasty_") else ("(Đồng Đội)" if g["isDragon"] == my_team_is_dragon else "(Đối Thủ)"))
 		var name_lbl = Label.new()
 		name_lbl.text = "[%d] %s" % [s, g["name"]]
 		name_lbl.clip_text = true
@@ -20445,7 +20446,7 @@ func _show_iron_chain_modal() -> void:
 		var role_lbl = Label.new()
 		role_lbl.text = role_tag
 		role_lbl.add_theme_font_size_override("font_size", 9)
-		role_lbl.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0, 1.0) if g["isDragon"] == my_team_is_dragon else Color(1.0, 0.5, 0.5, 1.0))
+		role_lbl.add_theme_color_override("font_color", Color(0.9, 0.85, 0.6, 1.0) if battle_mode_id.begins_with("dynasty_") else (Color(0.4, 0.8, 1.0, 1.0) if g["isDragon"] == my_team_is_dragon else Color(1.0, 0.5, 0.5, 1.0)))
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(role_lbl)
 
@@ -22783,8 +22784,8 @@ func _show_doi_do_modal() -> void:
 		vbox.add_theme_constant_override("separation", 3)
 		margin.add_child(vbox)
 
-		var is_ally = g.get("isDragon", false) == my_team_is_dragon
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if is_ally else "(Đối Thủ)")
+		var is_ally = (not battle_mode_id.begins_with("dynasty_")) and g.get("isDragon", false) == my_team_is_dragon
+		var role_tag = "(Bạn)" if s == my_seat else ("(Người chơi)" if battle_mode_id.begins_with("dynasty_") else ("(Đồng Đội)" if is_ally else "(Đối Thủ)"))
 		var name_lbl = Label.new()
 		name_lbl.text = "[%d] %s" % [s, g.get("name", "Ghế %d" % s)]
 		name_lbl.add_theme_font_size_override("font_size", 12)
@@ -23341,8 +23342,8 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		vbox.add_theme_constant_override("separation", 2)
 		margin.add_child(vbox)
 
-		var is_ally = g.get("isDragon", false) == my_team_is_dragon
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if is_ally else "(Đối Thủ)")
+		var is_ally = (not battle_mode_id.begins_with("dynasty_")) and g.get("isDragon", false) == my_team_is_dragon
+		var role_tag = "(Bạn)" if s == my_seat else ("(Người chơi)" if battle_mode_id.begins_with("dynasty_") else ("(Đồng Đội)" if is_ally else "(Đối Thủ)"))
 		var name_lbl = Label.new()
 		name_lbl.text = "[%d] %s" % [s, g.get("name", "Ghế %d" % s)]
 		name_lbl.add_theme_font_size_override("font_size", 12)

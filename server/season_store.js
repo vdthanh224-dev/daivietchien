@@ -3,6 +3,44 @@
 // client tự ghi; chỉ khóa claimed cũ từ prefs để không nhận lại.
 export const SEASON_MAX_TIER = 140, SEASON_XP_PER_TIER = 100;
 const SEASON_START = 1796576400, SEASON_SECONDS = 35 * 86400;
+// Thẻ #22: mảnh giữ phần lẻ (25.9), không qua int() khi lưu/cộng.
+const rawAmount = v => { const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN); return Number.isFinite(n) && n > 0 ? n : 0; };
+// Ledger mảnh idempotent: entry theo nguồn cấp, di trú legacy đúng 1 lần
+// (mig:v1) ghi cả hai sổ; có entry thì không bao giờ suy luận/cộng lại.
+function ensureShardLedger(state, member, claimedEvidence, now) {
+  if (!state.shardLedger || typeof state.shardLedger !== 'object' || Array.isArray(state.shardLedger)) state.shardLedger = { v: 1, entries: {} };
+  if (!state.shardLedger.entries || typeof state.shardLedger.entries !== 'object') state.shardLedger.entries = {};
+  const entries = state.shardLedger.entries;
+  const memberMark = member.seasonShardMig && typeof member.seasonShardMig === 'object' ? member.seasonShardMig : null;
+  const memberBefore = rawAmount(member.pendingShards), stateBefore = rawAmount(state.pendingShards);
+  if (entries['mig:v1'] || memberMark?.id === 'mig:v1') {
+    const amount = rawAmount(entries['mig:v1']?.amount ?? memberMark?.amount);
+    if (!entries['mig:v1']) entries['mig:v1'] = { kind: 'legacy-migration', amount, at: memberMark.at || now, evidence: { rule: 'member-mark' } };
+    if (!memberMark) member.seasonShardMig = { id: 'mig:v1', amount, at: entries['mig:v1'].at || now };
+    if (memberMark && rawAmount(memberMark.amount) !== amount) entries['mig:v1'].evidence = { ...(entries['mig:v1'].evidence || {}), rule: 'conflict' };
+    state.shardLedger.migratedShards = 'mig:v1'; state.migratedShards = 'mig:v1';
+    state.pendingShards = memberBefore;
+    return true;
+  }
+  let amount = 0, rule;
+  if (claimedEvidence > 0 && memberBefore < stateBefore) { amount = stateBefore; rule = 'claimed-legacy-credit'; }
+  else if (claimedEvidence === 0) rule = 'mirror-no-claimed';
+  else rule = 'already-covered';
+  member.pendingShards = memberBefore + amount;
+  state.pendingShards = member.pendingShards;
+  entries['mig:v1'] = { kind: 'legacy-migration', amount, at: now, memberBefore, memberAfter: member.pendingShards, stateBefore, evidence: { claimed: claimedEvidence, rule } };
+  member.seasonShardMig = { id: 'mig:v1', amount, at: now };
+  state.shardLedger.migratedShards = 'mig:v1'; state.migratedShards = 'mig:v1';
+  return true;
+}
+function grantShards(state, member, id, amount, now) {
+  if (!state.shardLedger?.entries) ensureShardLedger(state, member, 0, now);
+  if (state.shardLedger.entries[id]) return false;
+  const before = rawAmount(member.pendingShards);
+  member.pendingShards = before + amount; state.pendingShards = member.pendingShards;
+  state.shardLedger.entries[id] = { kind: 'grant', amount, at: now, memberBefore: before, memberAfter: member.pendingShards };
+  return true;
+}
 const int = v => { if(typeof v==='number'&&Number.isFinite(v)) return Math.max(0,Math.trunc(v)); if(typeof v==='string'&&v.trim()!==''){const n=Number(v); if(Number.isFinite(n)) return Math.max(0,Math.trunc(n));} return 0; };
 export function seasonId(now = Date.now()) {
   return Math.max(1, Math.floor((Math.floor(now / 1000) - SEASON_START) / SEASON_SECONDS) + 1);
@@ -60,19 +98,23 @@ export async function seasonAction(db, user, input, now = Date.now()) {
   const uid = user?.$id;
   if (typeof uid !== "string" || !uid) throw new Error("Vui lòng đăng nhập lại.");
   const season = seasonId(now), stateId = await seasonStateId(uid);
-  return db.transaction(async tx => {
+  const _result = await db.transaction(async tx => {
     let state = await tx.get("guilds", stateId);
+    const _claimedEvidence = (state && typeof state === 'object' && Array.isArray(state.claimed)) ? state.claimed.length : 0; // bằng chứng server, không seed prefs
     let member = await tx.get("guild_members", uid) || { name: user.name || "", silver: 0, gold: 0, tickets: 0 };
     if (!state || typeof state !== "object" || state.seasonId !== season) {
       const old = state && typeof state === "object" ? state : null;
       state = { seasonId: season, xp: 0, claimed: seedClaimed(user, season),
-        pendingShards: int(old?.pendingShards), cosmetics: Array.isArray(old?.cosmetics) ? old.cosmetics : [], receipts: {},
+        pendingShards: rawAmount(old?.pendingShards), cosmetics: Array.isArray(old?.cosmetics) ? old.cosmetics : [], receipts: (old?.receipts && typeof old.receipts === 'object' && !Array.isArray(old.receipts)) ? old.receipts : {}, shardLedger: old?.shardLedger, migratedShards: old?.migratedShards,
         prevSeason: old && old.seasonId === season - 1 ? { seasonId: old.seasonId, xp: int(old.xp), claimed: old.claimed || [], until: (SEASON_START + (season - 1) * SEASON_SECONDS) * 1000 + 7 * 86400000 } : (old?.prevSeason || null) };
     }
     if (!state.receipts || typeof state.receipts !== "object" || Array.isArray(state.receipts)) state.receipts = {};
     state.xp = int(state.xp); state.claimed = Array.isArray(state.claimed) ? [...new Set(state.claimed.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))] : [];
     state.cosmetics = Array.isArray(state.cosmetics) ? state.cosmetics : [];
-    if(!state.migratedShards){const _add=int(member.pendingShards)===int(state.pendingShards)?0:int(state.pendingShards);member.pendingShards=(state.claimed?.length&&int(member.pendingShards)<int(state.pendingShards))?int(member.pendingShards):int(member.pendingShards)+_add;state.pendingShards=member.pendingShards;state.migratedShards=1;if(state.cosmetics.includes('skin_ltk_nhu_nguyet')){member.skins=Array.isArray(member.skins)?member.skins:[];if(!member.skins.includes('skin_ltk_nhu_nguyet'))member.skins.push('skin_ltk_nhu_nguyet');}await tx.put('guild_members',uid,member);}
+    let _ledgerDirty = ensureShardLedger(state, member, _claimedEvidence, now);
+    if (state.cosmetics.includes('skin_ltk_nhu_nguyet')) { member.skins = Array.isArray(member.skins) ? member.skins : []; if (!member.skins.includes('skin_ltk_nhu_nguyet')) { member.skins.push('skin_ltk_nhu_nguyet'); _ledgerDirty = true; } }
+    const _putBoth = async () => { if (_ledgerDirty) { await tx.put('guild_members', uid, member); await tx.put('guilds', stateId, state); _ledgerDirty = false; } };
+    try {
     if (state.prevSeason && (typeof state.prevSeason!=="object" || Array.isArray(state.prevSeason))) state.prevSeason=null; if (state.prevSeason && typeof state.prevSeason==="object") { state.prevSeason.xp=Math.min(14000,Math.max(0,int(state.prevSeason.xp))); state.prevSeason.claimed=Array.isArray(state.prevSeason.claimed)?[...new Set(state.prevSeason.claimed.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(t=>Number.isInteger(t)&&t>=1&&t<=SEASON_MAX_TIER))]:[]; }
     { const _vn=new Date(now+7*3600000), _mon=new Date(Date.UTC(_vn.getUTCFullYear(),_vn.getUTCMonth(),_vn.getUTCDate()-((_vn.getUTCDay()+6)%7))), _week=_mon.toISOString().slice(0,10), _prev=new Date(_mon-7*86400000).toISOString().slice(0,10);
       const cleanWeek=w=>w&&typeof w==="object"&&!Array.isArray(w)&&/^\d{4}-\d{2}-\d{2}$/.test(w.week||"")?{week:w.week,plays:Math.max(0,int(w.plays)),wins:Math.max(0,int(w.wins)),brawlWins:Math.max(0,int(w.brawlWins))}:null;
@@ -122,7 +164,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         state.xp = Math.min(SEASON_MAX_TIER * SEASON_XP_PER_TIER, int(state.xp) + grant);
         await tx.put("guilds", stateId, state);
       }
-      return view(state, member, now);
+      await _putBoth(); return view(state, member, now);
     }
     if (input.action === "season_brawl_claim") {
       const wins = int(input.wins);
@@ -133,7 +175,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         if (!state._brawlWeekly) throw new Error(state.prevWeekly||state.weekly?.brawlWins
           ? "Chưa đạt mốc Loạn Đấu này." : "Mốc Loạn Đấu tuần cũ đã hết ân hạn nhận bù."); }
       const key = "brawl-item" + wins + ":" + state._brawlWeekly.week; delete state._brawlWeekly;
-      if (state.receipts[key]) return { ...view(state, member, now), duplicate: true, granted: {} };
+      if (state.receipts[key]) { await _putBoth(); return { ...view(state, member, now), duplicate: true, granted: {} }; }
       state.receipts[key] = 1; const granted = {};
       if (wins === 1) { member.silver = int(member.silver) + 500; granted.silver = 500;
         member.materials = member.materials || {}; member.materials.dong_do = int(member.materials.dong_do) + 5; granted.materials = { dong_do: 5 }; }
@@ -142,8 +184,8 @@ export async function seasonAction(db, user, input, now = Date.now()) {
         member.materials.go_lim = int(member.materials.go_lim) + 3; member.materials.tram_huong = int(member.materials.tram_huong) + 3;
         granted.materials = { go_lim: 3, tram_huong: 3 }; }
       if (wins === 5) { member.materials = member.materials || {}; member.materials.ngoc_ty = int(member.materials.ngoc_ty) + 1;
-        member.pendingShards = int(member.pendingShards) + 5; state.pendingShards = int(member.pendingShards); granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
-      await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state);
+        grantShards(state, member, 'brawl:' + key, 5, now); granted.materials = { ngoc_ty: 1 }; granted.shards = 5; }
+      await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state); _ledgerDirty = false;
       return { ...view(state, member, now), duplicate: false, granted };
     }
     if (input.action === "season_claim") {
@@ -153,7 +195,7 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       const prevLevel = prev && prev.until > now ? Math.min(SEASON_MAX_TIER, Math.floor(int(prev.xp) / SEASON_XP_PER_TIER)) : 0;
       const fromPrev = !!input.prevSeason && tier <= prevLevel;
       if (!Number.isInteger(tier) || tier < 1 || (tier > level && !fromPrev)) throw new Error("Chưa đạt mốc Chiếu Chỉ này.");
-      if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) return { ...view(state, member, now), duplicate: true, granted: {} };
+      if (fromPrev ? prev.claimed.includes(tier) : state.claimed.includes(tier)) { await _putBoth(); return { ...view(state, member, now), duplicate: true, granted: {} }; }
       const r = tierReward(tier);
       if (fromPrev) { prev.claimed.push(tier); prev.claimed.sort((a, b) => a - b); }
       else { state.claimed.push(tier); state.claimed.sort((a, b) => a - b); }
@@ -162,13 +204,16 @@ export async function seasonAction(db, user, input, now = Date.now()) {
       member.skinTickets = int(member.skinTickets) + int(r.skinTickets);
       if (r.materials) { member.materials = member.materials || {};
         for (const [k, v] of Object.entries(r.materials)) member.materials[k] = int(member.materials[k]) + v; }
-      member.pendingShards = int(member.pendingShards) + int(r.shards); state.pendingShards = int(member.pendingShards);
+      if (int(r.shards) > 0) grantShards(state, member, 'season:' + (fromPrev ? prev.seasonId : season) + ':tier:' + tier, int(r.shards), now); else { member.pendingShards = rawAmount(member.pendingShards); state.pendingShards = member.pendingShards; }
       if (r.skin) { if (!state.cosmetics.includes("skin_ltk_nhu_nguyet")) state.cosmetics.push("skin_ltk_nhu_nguyet"); member.skins=Array.isArray(member.skins)?member.skins:[]; if(!member.skins.includes("skin_ltk_nhu_nguyet")) member.skins.push("skin_ltk_nhu_nguyet"); }
       await tx.put("guild_members", uid, member);
-      await tx.put("guilds", stateId, state);
+      await tx.put("guilds", stateId, state); _ledgerDirty = false;
       return { ...view(state, member, now), duplicate: false, granted: r };
     }
-    if (input.action === "season_view") { await tx.put("guilds", stateId, state); return view(state, member, now); }
+    if (input.action === "season_view") { await tx.put("guild_members", uid, member); await tx.put("guilds", stateId, state); _ledgerDirty = false; return view(state, member, now); }
     throw new Error("Thao tác Chiếu Chỉ không hợp lệ.");
+    } catch (e) { await _putBoth(); return { __error: e }; }
   });
+  if (_result && _result.__error) throw _result.__error;
+  return _result;
 }

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 export const giftHash = code => createHash("sha256").update("gift|" + String(code || "").trim().toUpperCase()).digest("hex");
 export const GIFT_CAPS = { silver: 10000, gold: 50, tickets: 5, skinTickets: 2 };
 const DAY = 86400000;
-const isAdmin = user => (user?.labels || []).some(l => String(l).trim().toLowerCase() === "admin");
+const isAdmin = user => (Array.isArray(user?.labels) ? user.labels : []).some(l => String(l).trim().toLowerCase() === "admin");
 const cleanCode = c => String(c || "").trim().toUpperCase();
 const validCode = c => /^[A-Z0-9][A-Z0-9_-]{3,63}$/.test(c);
 const summaryOf = g => [

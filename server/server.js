@@ -32,6 +32,7 @@ import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bo
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { createCustomRoomStore } from "./custom_room_store.js";
+import { stripFakeAdminTitle, filterServerTitles } from "./chat_title_guard.js";
 import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./matchmaking_queue_store.js";
 import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, DETACHED_FEATURES, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction, isDetachedHttpAction } from "./campaign_gate.js";
 import { onlineRewardAction } from "./online_reward_store.js";
@@ -40,6 +41,7 @@ import { masteryAction } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { newbie7Action } from "./newbie7_store.js";
+import { chronicleAction } from "./chronicle_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
@@ -326,13 +328,7 @@ async function verifySocketAccount(socket, jwt, expectedUserId = "") {
   socket.verifiedJwt = jwt; socket.verifiedUntil = Date.now() + 60000; try{const _p=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url').toString()); if(typeof _p.exp==='number') socket.verifiedUntil=Math.min(socket.verifiedUntil,_p.exp*1000);}catch{}
   return account;
 }
-function stripFakeAdminTitle(title, titles, isAdmin) {
-  if (isAdmin) return { title, titles };
-  return {
-    title: String(title || "").trim().toLowerCase() === "admin" ? "" : title,
-    titles: normalizeTitles(titles).filter((id) => id !== "admin"),
-  };
-}
+// stripFakeAdminTitle: chat_title_guard.js (homoglyph/zero-width/GM/MOD/QUẢN TRỊ).
 async function settleGuildMatch(room,seat) {
   const slot=room?.draft?.slots.find(s=>s.seat===seat);
   const state=room?.state;
@@ -371,10 +367,10 @@ async function settleGuildMatch(room,seat) {
     const expEligible = !player.abandoned && !slot.abandoned && presenceOk && result.lootEligible;
     if(_ek && expEligible && !m.expReceipts[_ek]){m.expReceipts[_ek]=Date.now(); const _d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
       const _n=cleanCount(m.expMatchDay[_d])+1; m.expMatchDay[_d]=_n;
-      const _base=(result.isWinner?20:12)*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
+      const _base=(_n<=3?(result.isWinner?28:20):(result.isWinner?20:12))*(["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?2:1);
       const _farm=_n<=20?_base:_n<=40?Math.floor(_base/2):Math.floor(_base/4);
-      const _used=Math.min(68,cleanCount(m.expDay[_d]));
-      const _add=Math.max(0,Math.min(_farm,68-_used)); // trần EXP trận 68/ngày + phụ thực 22 = 90/ngày, Lv50 5385/90~59,8 ngày, Lv80 13485/90~149,8 ngày
+      const _used=Math.min(72,cleanCount(m.expDay[_d]));
+      const _add=Math.max(0,Math.min(_farm,72-_used)); // 3 trận đầu EXP cao: 3 trận/ngày ~72 + phụ ~18 = 90/ngày, Lv50~59,8 ngày Lv80~149,8 ngày
       actualExpGain = _add;
       m.expDay[_d]=_used+_add; m.accountExp+=_add;
       const _silverBase=["quoc_chien","4v4","ffa_8"].includes(room.draft.modeId)?(result.isWinner?300:150):0;
@@ -610,7 +606,7 @@ function socialUserId(value) {
   return String(value || "").trim().slice(0, 128);
 }
 
-function normalizeTitles(value) { let list = value; if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = list.split(","); } } if (!Array.isArray(list)) return []; const ok = /^(admin|season_title|title_doc_chien|legend_\d+|master_\d+|epic_[a-z0-9_]+)$/; const out = []; for (const raw of list) { const id = String(raw || "").trim().toLowerCase(); if (ok.test(id) && !out.includes(id)) out.push(id); if (out.length >= 64) break; } return out; } function normalizeFrame(id) {
+function normalizeTitles(value) { let list = value; if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = list.split(","); } } if (!Array.isArray(list)) return []; const ok = /^(season_title|title_doc_chien|legend_\d+|master_\d+|epic_[a-z0-9_]+)$/; const out = []; for (const raw of list) { const id = String(raw || "").trim().toLowerCase(); if (ok.test(id) && !out.includes(id)) out.push(id); if (out.length >= 64) break; } return out; } function normalizeFrame(id) {
   return id === "avatar_frame_bach_dang" ? id : "default";
 }
 function socialUserName(value, isAdmin = false) {
@@ -884,7 +880,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (!profile || profile.socket !== socket) {
       return sendChatError(socket, channel, "Vui lòng đăng nhập để trò chuyện");
     }
-    if (payload.title !== undefined) profile.title = String(payload.title); if (payload.titles !== undefined) profile.titles = normalizeTitles(payload.titles);
+    // Thẻ #22: title/titles client khai bị bỏ; danh hiệu chỉ từ sổ server (member/ev).
     if (payload.profileBg !== undefined) profile.profileBg = Number(payload.profileBg);
     if (payload.avatarFrame !== undefined) profile.avatarFrame = normalizeFrame(payload.avatarFrame);
     
@@ -903,10 +899,10 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     const lobbyTitles = stripFakeAdminTitle(profile.title || "", profile.titles, lobbyIsAdmin);
     sender = {
       isAdmin: lobbyIsAdmin,
-      userId,
-      userName: profile?.userName||userId,
+      userId: profile.userId,
+      userName: profile?.userName||profile.userId,
       previousName: Number(profile?.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
-      nameCode: displayNameCode(userId),
+      nameCode: displayNameCode(profile.userId),
       title: lobbyTitles.title, titles: lobbyTitles.titles,
       profileBg: profile.profileBg || 0,
       avatarFrame: normalizeFrame(profile.avatarFrame),
@@ -934,8 +930,8 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     // verifiedIsAdmin cũng từ JWT. Title/titles payload không xét admin.
     const battleIsAdmin = player?.isAdmin === true || socket.verifiedIsAdmin === true;
     const battleTitles = stripFakeAdminTitle(
-      payload.title !== undefined ? String(payload.title) : (player?.title || profile?.title || ""),
-      payload.titles !== undefined ? payload.titles : (profile?.titles || []),
+      player?.title || profile?.title || "",
+      profile?.titles || [],
       battleIsAdmin);
     sender = {
       isAdmin: battleIsAdmin,
@@ -978,8 +974,8 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     globalThis.__chatState = globalThis.__chatState || { last: new Map(), streakUser: "", streak: 0, blocks: new Map(), reports: [] };
     const cs0 = globalThis.__chatState; if (!cs0.blocks.has(String(sender.userId))) cs0.blocks.set(String(sender.userId), new Set());
     for (const b of (m0?.chatBlocks||[])) cs0.blocks.get(String(sender.userId)).add(String(b));
-    if (channel === "lobby") { const sp = serverChatProfile(m0); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex;
-      let evTitles = []; try { const ev = await guildDb.get("guilds", "ev_phong_vuong_v1"); evTitles = (ev?.titles?.[String(sender.userId)] || []).map(x => x?.name || x).filter(x => typeof x === "string" && x); } catch {}
+    if (channel === "lobby") { const sp = serverChatProfile(m0, sender.isAdmin === true); sender.level = sp.level; sender.exp = sp.exp; sender.rankIndex = sp.rankIndex;
+      let evTitles = []; try { const ev = await guildDb.get("guilds", "ev_phong_vuong_v1"); evTitles = filterServerTitles(ev?.titles?.[String(sender.userId)] || [], sender.isAdmin === true); } catch {}
       sender.titles = [...new Set([...sp.titles, ...evTitles])].slice(0,64); sender.title = sender.titles[0] || ""; }
     if (m0?.chatMuteUntil > Date.now() && action === "CHAT_SEND") return sendChatError(socket, channel, "Bạn đang bị tạm khóa chat");
   } catch { if (action === "CHAT_SEND") return sendChatError(socket, channel, "Máy chủ đang bận, vui lòng thử lại"); } }
@@ -2348,6 +2344,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(isDetachedHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim","checkin_milestone_claim_all"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(["newbie7_view","newbie7_claim"].includes(input.action)) return reply(await newbie7Action(guildDb,account,input));
+      if(String(input.action).startsWith("chronicle_")) { try { return reply(await chronicleAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)})); } catch(e) { return reply({error:e.message,code:e.code||"chronicle_error"},400); } }
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
         const m = await tx.get("guild_members", account.$id) || {};
         if (m.tutorialClaimed && !m.tutorialParts) return { ok:true, duplicate:true, granted:{} };
@@ -2392,7 +2389,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           prof.profileBgSkinId=normalizeHeroSkinId(cosmetic.profile_bg_skin);prof.cardBack=cosmetic.card_back;}
         return reply({ok:true,cosmetic});
       }
-      if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,account,input));
+      if(String(input.action).startsWith("giftcode_")) return reply(await giftcodeAction(guildDb,{...account,labels:accountIsAdmin(account)?["admin"]:(Array.isArray(account.labels)?account.labels:[])},input)); // admin một nguồn
       if(String(input.action).startsWith("profile_name_")) {
         const result=await profileNameAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)});
         if(result?.ok && !result.duplicate && input.action==="profile_name_change") syncDisplayNameEverywhere(account.$id,result.name,result.previousName||"");
@@ -3727,6 +3724,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     status: "online",
     server: "Dai Viet Chien Unified Engine (Render Cloud)",
     uptime: `${uptimeSec}s`,
+    commit: /^[0-9a-f]{40}$/.test(process.env.RENDER_GIT_COMMIT||"") ? process.env.RENDER_GIT_COMMIT : "unknown",
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignEnabled: CAMPAIGN_ENABLED,

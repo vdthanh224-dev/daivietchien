@@ -12,7 +12,7 @@ const m = { tickets: 2, shards: { "01001": 5, 1001: 5, 101: 3, 1076: 10, 1000: 7
 const before = total(m);
 normalizeGachaMember(m);
 assert.equal(m.shards[101], 13, "1001 cộng sang 101, alias gộp");
-assert.equal(m.shards[1076], 10, "tướng chưa nối giữ khóa ngân hàng");
+assert.equal(m.shards[124], 10, "1076 di trú sang Nguyễn Hữu Cảnh 124"); assert.equal(m.shards[1076], undefined);
 assert.equal(m.shards[1000], undefined); assert.equal(m.shards[1101], undefined); assert.equal(m.shards[999], undefined);
 assert.equal(total(m), before - 21, "chỉ mất khóa lạ 1000/1101/999, di trú bảo toàn tổng");
 assert.equal(m.shardMigrationV1[1], 10, "audit poolIndex 1");
@@ -32,7 +32,7 @@ assert.equal(m2.shards[1002], undefined);
 // Biên lai quay cũ ánh xạ heroId thật; tướng chưa nối giữ nguyên khóa ngân hàng.
 assert.equal(bankToHeroId(1001), 101);
 assert.equal(bankToHeroId(1012), 111);
-assert.equal(bankToHeroId(1076), 1076);
+assert.equal(bankToHeroId(1076), 124);
 assert.equal(bankToHeroId(101), 101);
 
 // Quét xác định 100 ô Thần Điện: ô ngân hàng = số tướng chưa nối.

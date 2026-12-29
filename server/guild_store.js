@@ -1,11 +1,12 @@
 import { MAX_HERO_ID } from "./hero_catalog.js";
+import { isFakeAdminTitle } from "./chat_title_guard.js";
 // Quân Đoàn v2 — server là nguồn sự thật (contract: ~/workspace/quan-doan-thi-cong/contract.md).
 // Số kinh tế theo Hộ Bộ chốt 2026-12-26, không tự đổi ở đây.
 // Mọi mutation đoàn + ví + quỹ nằm trong một transaction Appwrite; gửi đôi
 // chặn bằng requestId/khóa tự nhiên; vai trò đọc từ dữ liệu server.
 import { pvpRecordFromHistory } from "./leaderboard_store.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
-import { normalizeChronicle, normalizeChronicleProgress, normalizeChronicleGold } from "./chronicle_store.js";
+import { normalizeChronicle, normalizeChronicleProgress, normalizeChronicleGold, chronicleClaim, chronicleView } from "./chronicle_store.js";
 import { HERO_POOL_100 } from "./hero_pool_100.js";
 const DAY = 86400000;
 const ICT = 7 * 3600000;
@@ -173,7 +174,7 @@ export function pruneReceipts(m, now = Date.now()) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "craft_view","craft_recipe","chronicle_gold_claim","chronicle_progress_record","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
+  "craft_view","craft_recipe","chronicle_view","chronicle_claim","chronicle_gold_claim","chronicle_progress_record","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
 function setContribTransfer(mem, from, kind, now) {
@@ -246,7 +247,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     ensureWalletBase(m, user);
     { const prefs = user?.prefs || {};
       m.identity = { avatar: clean(prefs.avatar ?? prefs.avatarPath, 120),
-        title: clean(prefs.title, 60),
+        title: isFakeAdminTitle(prefs.title) ? "" : clean(prefs.title, 60),
         wings: clean(prefs.wings ?? prefs.wing ?? prefs.equippedWing, 60),
         level: Math.max(0, int(Number(prefs.level)) || 0) }; }
     let guildId = m.guild || (action === "join" ? clean(input.guild, 36) : "");
@@ -329,19 +330,18 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
         (m.craftLog||=[]).push({recipeId:id,cost:r.cost,silver:r.silver||0,at:now}); if(m.craftLog.length>MAX_HERO_ID)m.craftLog=m.craftLog.slice(-100);
         markReceipt();
       } else extra={craft:{materials:m.materials,week:m.craftWeek,recipes:RECIPES}};
-    } else if (action === "chronicle_gold_claim" || action === "chronicle_progress_record") {
-      const chapter = Number(input.chapter); normalizeChronicle(m);
-      if (!Number.isInteger(chapter) || chapter < 1 || chapter > 8) fail("Chương Sử Ký không hợp lệ.");
-      if (action === "chronicle_progress_record") { const owned = Array.isArray(m.ownedHeroes) ? new Set(m.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=100)).size : 0; if (owned >= chapter*5) m.chronicleProgress[chapter]="gold"; extra={chronicleProgress:m.chronicleProgress, chronicleGold:m.chronicleGold||{}}; }
-      else if (!m.chronicleGold[chapter] && m.chronicleProgress[chapter] !== "gold") fail("Chưa đạt Vàng chương Sử Ký này.");
-      if (action === "chronicle_gold_claim") {
-      if (m.chronicleGold[chapter]) { extra = { duplicate: true, granted: {} }; }
-      else {
-        m.chronicleGold[chapter] = now;
-        m.pendingShards = nonNeg(m.pendingShards) + 5;
-        extra = { granted: { pendingShards: 5 }, chronicleGold: m.chronicleGold };
-        markReceipt();
-      } }
+    } else if (action.startsWith("chronicle_")) {
+      // Một chuẩn Sử Ký roster100; đường chính /expedition qua chronicleAction
+      // (đọc thêm sổ Công Huân), nhánh này giữ tương thích guildAction nội bộ.
+      if (action === "chronicle_claim" || action === "chronicle_gold_claim") {
+        extra = chronicleClaim(m, input, { now });
+        if (!extra.duplicate) markReceipt();
+      } else if (action === "chronicle_view" || action === "chronicle_progress_record") {
+        const v = chronicleView(m, { now });
+        extra = { chronicle: v.chronicle, chronicleVersion: v.chronicleVersion,
+          chronicleProgress: v.chronicleProgress, chronicleGold: v.chronicleGold,
+          chronicleClaims: v.chronicleClaims };
+      } else fail("Thao tác Sử Ký không hợp lệ.");
     } else if (action === "create" || action === "join") {
       if (m.guild) fail("Bạn đã có quân đoàn.");
       if (action === "create") {
@@ -468,6 +468,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
           ? (match.won ? Math.floor(25 * pvpRankFactor) : -10) : 0;
         const rankBefore = nonNeg(m.pvpRank);
         m.pvpRank = Math.max(0, rankBefore + nominalDelta); // rank PvP server, chỉ trận PvP thật
+        m.pvpRankCaoNhat = Math.max(nonNeg(m.pvpRankCaoNhat), m.pvpRank); // quân hàm không tụt khi rank tụt
         const pvpRankDelta = m.pvpRank - rankBefore; // delta thật khớp sổ (sàn 0)
         extra = { pvpRankDelta, pvpRankFactor, pvpRepeatWins };
         if (match.pvpRankEligible === true) {

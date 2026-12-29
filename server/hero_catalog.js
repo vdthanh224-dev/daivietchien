@@ -12,7 +12,7 @@ export const HERO_MODE_GROUPS = Object.freeze({
 });
 const ALL_MODES = ["goc", "1v1", "vuong_trieu", "quoc_chien"];
 // Trần tướng chọn được: 1..110 (101-110 Hồng Bàng đã nối skill/stats).
-export const MAX_HERO_ID = 123; // Hồng Bàng 111-113 + Thăng Long 114-123, ẩn 4 mode tới nghiệm thu
+export const MAX_HERO_ID = 148; // + Cận Đại 140-148, ẩn 4 mode tới nghiệm thu
 export function allHeroIds() { return Array.from({length: MAX_HERO_ID}, (_, i) => i + 1); }
 // Danh sách 100 mới là nguồn duy nhất hiện trong catalog/chọn tướng.
 // 38 tướng chưa nối heroId chưa hiện; 48 heroId cũ ngoài danh sách ẩn mọi mode kể cả admin.
@@ -45,6 +45,9 @@ export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
   ...[59,72,98,5,16,18,27,42,52,60,61,66,71,75,76,79,86,88,90,91,92,63,68,69,74,83,84,89,93,94,95,96,97,99,100].map(id => [id, ALL_MODES]),
   ...[111,112,113].map(id => [id, ALL_MODES]), // Hồng Bàng 3 mới nối danh tính, chờ AI/evidence
   ...[114,115,116,117,118,119,120,121,122,123].map(id => [id, ALL_MODES]), // Thăng Long 10, chờ AI/evidence
+  ...[124,125,126,127,128,129,130,131].map(id => [id, ALL_MODES]), // Cận Đại 1/3, chờ AI/evidence
+  ...[132,133,134,135,136,137,138,139].map(id => [id, ALL_MODES]), // Cận Đại 2/3, chờ AI/evidence
+  ...[140,141,142,143,144,145,146,147,148].map(id => [id, ALL_MODES]), // Cận Đại 3/3, chờ AI/evidence
   [80, ["1v1"]],
 ]));
 export function heroModeGroup(modeId = "2v2") {

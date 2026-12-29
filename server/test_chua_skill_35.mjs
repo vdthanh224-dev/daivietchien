@@ -535,11 +535,11 @@ const dmg = (s, target, amount, attacker, direct = true) =>
     },
   });
   recordAction(s, { type: "PLAY_PEACH", casterSeat: 4, targetSeat: 4,
-    description: "Trần Khâm hồi máu" });
+    description: "Trần Nhân Tông hồi máu" });
   assert.equal(s.actionHistory.length, 4001, "sim vẫn giữ đủ log để đếm skill");
   assert.equal(s.lastDelta.actionHistory.length, 50,
     "delta trần 50, không map/clone toàn bộ history trận dài hồi máu");
-  assert.equal(s.lastDelta.actionHistory.at(-1).description, "Trần Khâm hồi máu",
+  assert.equal(s.lastDelta.actionHistory.at(-1).description, "Trần Nhân Tông hồi máu",
     "delta giữ action mới nhất");
   assert.equal(s.lastDelta.actionHistory[0].description, "log 3952",
     "delta giữ đúng 50 action cuối");

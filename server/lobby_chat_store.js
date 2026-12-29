@@ -49,9 +49,10 @@ export function createLobbyChatStore({ request, documentsPath, limit = LOBBY_CHA
       }
       // Danh hiệu sở hữu phải sống qua lưu trữ: thiếu trường này lịch sử sau
       // restart khác bản realtime (test lịch sử chat đỏ) và badge biến mất.
+      if (typeof normalized.title === "string" && isFakeAdminTitle(normalized.title)) normalized.title = "";
       if (Array.isArray(value.titles)) {
         normalized.titles = value.titles
-          .filter((title) => typeof title === "string" && title.length <= 64)
+          .filter((title) => typeof title === "string" && title.length <= 64 && !isFakeAdminTitle(title))
           .slice(0, 64);
       }
       return normalized;
@@ -97,7 +98,7 @@ export function createLobbyChatStore({ request, documentsPath, limit = LOBBY_CHA
       const id = await documentId(normalized.id);
       const data = { userId: documentType, userName: JSON.stringify(normalized), rankPoints: 0, timestamp: normalized.timestamp };
       const response = await call(documentsPath, { method: "POST", body: JSON.stringify({
-        documentId: id, data, permissions: ['read("any")', 'delete("any")'],
+        documentId: id, data, permissions: ['read("any")'],
       }) });
       if (response?.status === 409) {
         const existing = await call(`${documentsPath}/${id}`);
@@ -126,11 +127,12 @@ export function createLobbyChatStore({ request, documentsPath, limit = LOBBY_CHA
 
 // Chat sảnh: cấp/hạng/danh hiệu phía server, streak có cửa sổ, đông người thật.
 import { levelForExp } from "./account_level_store.js";
-export function serverChatProfile(member) {
+import { filterServerTitles, isFakeAdminTitle } from "./chat_title_guard.js";
+export function serverChatProfile(member, isAdmin = false) {
   const level = levelForExp(Math.max(0, Number(member?.accountExp) || 0)).level;
   return { level, exp: Math.max(0, Number(member?.accountExp) || 0),
     rankIndex: Math.max(0, Number(member?.pvpRank) || 0),
-    titles: [...new Set([member?.title, ...(Array.isArray(member?.ownedTitles)?member.ownedTitles:[]), ...(Array.isArray(member?.titles)?member.titles:[])].filter(t=>typeof t==="string"&&t).slice(0,64))] };
+    titles: filterServerTitles([member?.title, ...(Array.isArray(member?.ownedTitles)?member.ownedTitles:[]), ...(Array.isArray(member?.titles)?member.titles:[])], isAdmin) };
 }
 export function lobbyCooldownMs(level, activeChatters, isAdmin=false) {
   if (isAdmin) return 1000;

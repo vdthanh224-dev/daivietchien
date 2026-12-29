@@ -1,3 +1,4 @@
+import { isFakeAdminTitle } from "./chat_title_guard.js";
 export const CUSTOM_ROOM_MODES = Object.freeze({
   "2v2": Object.freeze({
     id: "2v2",
@@ -41,14 +42,14 @@ function cleanMember(raw = {}) {
   return {
     userId,
     userName,
-    isAdmin: raw.isAdmin === true,
+    isAdmin: false, // thẻ #22: client tự khai admin bị bỏ, server gắn sau JWT
     nameCode: String(raw.nameCode || "").slice(0, 8),
     previousName: String(raw.previousName || "").slice(0, 32),
     level: Math.max(1, Number(raw.level) || 1),
     rankIndex: Math.max(0, Number(raw.rankIndex) || 0),
     rankStars: Math.max(0, Number(raw.rankStars) || 0),
     rankPoints: Math.max(0, Number(raw.rankPoints) || 0),
-    title: String(raw.title || "").slice(0, 64),
+    title: isFakeAdminTitle(raw.title) ? "" : String(raw.title || "").slice(0, 64),
     profileBg: Math.max(0, Number(raw.profileBg) || 0),
     avatarFrame: raw.avatarFrame === "avatar_frame_bach_dang" ? raw.avatarFrame : "default",
     profileBgSkinId: String(raw.profileBgSkinId || raw.profile_bg_skin || "default").trim().slice(0, 64) || "default",
@@ -84,7 +85,7 @@ function makeFilledSlot(slotNumber, member, isHost, is2v2) {
     isHost: Boolean(isHost),
     userId: member.userId,
     userName: member.userName,
-    isAdmin: member.isAdmin === true,
+    isAdmin: false, // thẻ #22: chỉ server gắn isAdmin sau xác thực JWT
     nameCode: member.nameCode || "",
     previousName: member.previousName || "",
     level: member.level,
@@ -149,7 +150,7 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userId: m.userId,
           userName: m.userName,
           rankPoints: 0,
-          isDragon: seat === 1,
+          isDragon: isDynasty ? null : seat === 1,
           isAI: false,
           isEmpty: false,
         });
@@ -159,7 +160,7 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userId: "empty",
           userName: "",
           rankPoints: 0,
-          isDragon: seat === 1,
+          isDragon: isDynasty ? null : seat === 1,
           isAI: false,
           isEmpty: true,
         });
@@ -239,7 +240,7 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
   for (const player of newPlayers) {
     const target = emptySlots.shift();
     if (!target) break;
-    const isDragon = modeId === "boss_coop" || (teamMode ? (Number(target.seatNumber) === 1 || Number(target.seatNumber) === 3) : Boolean(player.isDragon));
+    const isDragon = modeId.startsWith("dynasty_") ? null : (modeId === "boss_coop" || (teamMode ? (Number(target.seatNumber) === 1 || Number(target.seatNumber) === 3) : Boolean(player.isDragon)));
     Object.assign(target, {
       ...player,
       seatNumber: Number(target.seatNumber),
@@ -289,7 +290,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       matchRoomId: room.matchRoomId || "",
       slots: room.slots.map((slot) => ({
         slotNumber: slot.slotNumber,
-        isDragon: slot.isDragon,
+        isDragon: mode.id.startsWith("dynasty_") ? null : slot.isDragon,
         isEmpty: slot.isEmpty,
         isHost: slot.isHost,
         userId: slot.userId,

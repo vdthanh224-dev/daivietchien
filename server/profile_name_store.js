@@ -455,7 +455,7 @@ export async function backfillDisplayName(db, account, isAdmin = false) {
   if (!account?.$id) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
-    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||""),checked.key]);
+    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||"")]);
     const prepared = prepareCurrentName(index, account, member, isAdmin);
     if (!prepared.memberChanged && !prepared.indexChanged) return false;
     if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);

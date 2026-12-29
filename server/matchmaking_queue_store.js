@@ -34,13 +34,13 @@ export function sanitizeCosmetic(input={},member={},isAdmin=false){
 
 export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,activePlayers7d=()=>0,skillBand=()=>Infinity,roomsCompatible=()=>true,requiredHumans=()=>4}={}){
   const rooms=new Map(),aliases=new Map(),rosters=new Map(),ghosts=new Map();
-  const dragonFor=(modeId,i,old)=>modeId==="boss_coop"?i!==3:(["2v2","brawl_weekly"].includes(modeId)?(i===0||i===2):false);
+  const dragonFor=(modeId,i,old)=>String(modeId).startsWith("dynasty_")?null:(modeId==="boss_coop"?i!==3:(["2v2","brawl_weekly"].includes(modeId)?(i===0||i===2):false));
   const setAlias=(from,to,owner)=>{if(from&&to&&from!==to&&resolveAliasId(to)!==from)aliases.set(from,{to,at:nowFn(),owner});};
   const resolveAliasId=id=>{let cur=String(id||""),seen=new Set();
     while(aliases.has(cur)&&!seen.has(cur)){seen.add(cur);cur=aliases.get(cur).to;}return cur;};
   const view=room=>room?{roomId:room.roomId,modeId:room.modeId,hostUserId:room.hostUserId,status:room.status,version:room.version,
     hostTimestamp:room.updatedAt,updateTimestamp:room.updatedAt,hostRankPoints:room.hostRankPoints||0,
-    slots:room.slots.map(s=>({seatNumber:s.seatNumber,userId:s.userId,userName:s.userName,rankPoints:s.rankPoints||0,isDragon:!!s.isDragon,isAI:!!s.isAI,isEmpty:!!s.isEmpty,verified:!!s.verified,lastSeen:s.isAI?0:(s.lastSeen||0)}))}:null;
+    slots:room.slots.map(s=>({seatNumber:s.seatNumber,userId:s.userId,userName:s.userName,rankPoints:s.rankPoints||0,isDragon:String(room.modeId).startsWith("dynasty_")?null:!!s.isDragon,isAI:!!s.isAI,isEmpty:!!s.isEmpty,verified:!!s.verified,lastSeen:s.isAI?0:(s.lastSeen||0)}))}:null;
   // Chủ phòng thành ghế ma thì chuyển chủ cho thành viên verified còn tươi;
   // không còn ai thật thì đóng phòng thay vì để phòng ma chờ hết hạn.
   // Trả true nếu phòng đã bị đóng.

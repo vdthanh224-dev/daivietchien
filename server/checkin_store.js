@@ -28,6 +28,7 @@ export function normalizeQuestProgress(value) {
       const v = entry[quest];
       clean[quest] = typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= target ? v : 0;
     }
+    clean.playCount=typeof entry.playCount==="number"&&Number.isSafeInteger(entry.playCount)&&entry.playCount>=0?Math.min(99,entry.playCount):0;
     result[day] = clean;
   }
   return result;
@@ -81,7 +82,8 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       { play1: 0, win1: 0, play3: 0, win3: 0, checkin: 0 };
     p.play1 = Math.min(QUEST_TARGETS.play1, p.play1 + 1);
     p.play3 = Math.min(QUEST_TARGETS.play3, p.play3 + 1);
-    if (input.won && input.pvpReal) {
+    p.playCount=(p.playCount||0)+1;
+    if (input.won) {
       p.win1 = Math.min(QUEST_TARGETS.win1, p.win1 + 1);
       p.win3 = Math.min(QUEST_TARGETS.win3, p.win3 + 1);
     }
@@ -101,7 +103,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
         return { ok: true, duplicate: true, serverDay: day, granted: {} };
       }
       const prog = m.questProgress[day]?.[qid] || 0;
-      const _cr=m.receipts["checkin:" + day]; const done = qid === "checkin" ? (Number.isSafeInteger(_cr)&&_cr>0&&_cr<=now&&vnDay(_cr)===day) : prog >= QUEST_TARGETS[qid];
+      const _cr=m.receipts["checkin:" + day]; const done = qid === "checkin" ? (Number.isSafeInteger(_cr)&&_cr>0&&_cr<=now&&vnDay(_cr)===day) : qid==="win3" ? (prog>=3||(m.questProgress[day]?.playCount||0)>=6) : prog >= QUEST_TARGETS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
     }
     if (input.action === "checkin_milestone_claim_all") {
@@ -121,7 +123,9 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const mk = `checkin_milestone:${claimMonth}:${milestone}`;
       if (Number.isSafeInteger(m.receipts[mk])&&m.receipts[mk]>0&&m.receipts[mk]<=now) return { ok: true, duplicate: true, serverDay: day, granted: {} };
       const daysInMonth = new Set(Object.keys(m.receipts).filter(k => k.startsWith("checkin:" + claimMonth)&&realDay(k.slice(8))&&k.slice(8)<=day&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8)).map(k=>k.slice(8))).size;
-      if (daysInMonth < milestone) throw new Error("Chưa đạt mốc điểm danh này.");
+      const rolling=new Set(Object.keys(m.receipts).filter(k=>k.startsWith("checkin:")&&realDay(k.slice(8))&&k.slice(8)<=day&&k.slice(8)>=vnDay(now-27*86400000)&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8)).map(k=>k.slice(8))).size;
+      const need=milestone===28?27:milestone;
+      if (daysInMonth < need && rolling < need) throw new Error("Chưa đạt mốc điểm danh này.");
       m.receipts[mk] = now;
       m.silver += reward.silver || 0;
       m.gold += reward.gold || 0;
@@ -132,16 +136,17 @@ export async function checkinAction(db, user, input, now = Date.now()) {
         walletDelta: { silver: reward.silver||0, gold: reward.gold||0, tickets: reward.tickets||0, skinTickets: reward.skinTickets||0 } };
     }
     const _rv=m.receipts[key]; if (Number.isSafeInteger(_rv)&&_rv>0&&_rv<=now&&(input.action!=="checkin_claim"||vnDay(_rv)===day)) return { ok: true, duplicate: true, serverDay: day, granted: {} };
-    const silver = input.action === "checkin_claim" ? 100 + Number(day.slice(8)) * 10
+    const silver = input.action === "checkin_claim" ? 250 + (m.receipts["dailyquest:"+day+":checkin"]?0:DAILY_QUEST_REWARDS.checkin)
       : DAILY_QUEST_REWARDS[String(input.questId || "")] || 0;
     m.silver += silver;
     let expBonus = 0;
     if (input.action === "daily_quest_claim" || input.action === "checkin_claim") {
-      expBonus = Math.max(0, Math.min(input.action === "checkin_claim" ? 2 : 4, 30 - (m.expBonusDay[day] || 0)));
+      expBonus = Math.max(0, Math.min(input.action === "checkin_claim" ? (m.receipts["dailyquest:"+day+":checkin"]?2:6) : input.questId==="play3" ? 8 : 4, 30 - (m.expBonusDay[day] || 0)));
       m.expBonusDay[day] = (m.expBonusDay[day] || 0) + expBonus;
       m.accountExp += expBonus;
     }
     m.receipts[key] = now;
+    if(input.action==="checkin_claim") m.receipts["dailyquest:"+day+":checkin"]=now; // một chạm nhận đủ
     // Nhiệm vụ Quân Đoàn đúng nhãn: điểm danh thật -> checkin_open (cần mở trang đoàn),
     // hoàn thành Quân Lệnh/nhiệm vụ ngày -> military_quest.
     recordGuildTaskEvent(m, input.action === "checkin_claim" ? "checkin" : "military_quest", now);

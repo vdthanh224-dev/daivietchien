@@ -9,8 +9,8 @@ import { ENGINE_SKILL_IDS } from "./engine_skill_ids.js";
 import { normalizeGachaMember, gachaDrawHero } from "./gacha_store.js";
 import { initGame, handleUseSkill, applyDamageToPlayer, hbSlashBonus } from "./functions/game-engine/src/gameEngine.js";
 
-assert.equal(MAX_HERO_ID, 123);
-assert.equal(pool100HeroIds().length, 75, "catalog sau Thang Long 75");
+assert.equal(MAX_HERO_ID, 148);
+assert.equal(pool100HeroIds().length, 100, "catalog sau Can Dai 3/3 100");
 assert.equal(availableHeroIds("2v2").length, 35, "khả dụng Gốc giữ 35");
 for (const [poolIndex, heroId, name] of [[12,111,"Mỵ Châu"],[13,112,"Trưng Trắc"],[14,113,"Trưng Nhị"]]) {
   const e = HERO_POOL_100.find(x => x.poolIndex === poolIndex);
@@ -36,7 +36,7 @@ assert.equal(m.shards[1012]+m.shards[1013]+m.shards[1014] || 0, 0);
 const snap = JSON.stringify(m.shards); normalizeGachaMember(m);
 assert.equal(JSON.stringify(m.shards), snap, "di trú chạy lại không đôi");
 let bank = 0; for (let i=0;i<100;i++) if (gachaDrawHero(()=>(i+0.5)/100) > 1000) bank++;
-assert.equal(bank, 25, "ô ngân hàng sau Thang Long 25");
+assert.equal(bank, 0, "ô ngân hàng sau Can Dai 3/3 0");
 
 // Engine: trận thật initGame 2v2 (ghế1+4 một đội, ghế2+3 một đội).
 function game() {
@@ -85,4 +85,4 @@ const card = (id) => ({id,name:"Trảm",subType:0,suit:"Spade",rank:7,category:0
   assert.equal(P(s2,4).hp, hp4-90, "50 Trảm + 40 Song Trưng");
   assert.equal(P(s2,3).hand.length, 0);
 }
-console.log("PASS hong bang 111-113: catalog 75, kha dung 35, o ngan hang 25, engine 6 skill");
+console.log("PASS hong bang 111-113: catalog 100, kha dung 35, o ngan hang 0, engine 6 skill");

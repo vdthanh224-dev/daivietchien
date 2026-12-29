@@ -36,3 +36,7 @@ ok(rows.get("guild_members:u3").pvpRank===5,"đối thủ bỏ sớm toàn bộ 
 await guildAction(db,{$id:"u3",name:"C"},{action:"match"},{matchId:"e2",finishedAt:12,won:true,modeId:"2v2",seat:1,opponentSeats:[2,4],opponentAccountIds:["alt3","alt4"],opponentCount:2,earlyAbandonedOpponentCount:1,pvpRankEligible:true});
 ok(rows.get("guild_members:u3").pvpRank===17,"một phần đối thủ bỏ sớm thắng +12");
 console.log("anti-farm PASS");
+// pvpRankCaoNhat: rank tụt không tụt quân hàm.
+ok(rows.get("guild_members:u1").pvpRankCaoNhat===125,"CaoNhat ghi khi rank lên 125");
+ok(rows.get("guild_members:u1").pvpRank===115,"rank hiện tại tụt 115, CaoNhat giữ 125");
+console.log("cao nhat PASS");
