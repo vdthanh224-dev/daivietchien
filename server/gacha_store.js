@@ -48,7 +48,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
 export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_view") return db.transaction(async tx => {
     const m = normalizeGachaMember(await tx.get("guild_members", user.$id) || {}, now);
-    return { ok: true, poolSize: GACHA_POOL_SIZE, odds: "1/100", pity: false, serverTime: now,
+    return { ok: true, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, serverTime: now,
       shards: m.shards, ownedHeroes: m.ownedHeroes, heroTickets: m.tickets, tickets: m.tickets,
       skinTickets: m.skinTickets, unlockCost: 10, exchangeCost: 3, ticketExchangeCost: 20 };
   });
@@ -119,7 +119,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const key = input.requestId ? "gacha:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) {
       await tx.put("guild_members", user.$id, m);
-      return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets };
+      return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, tickets: m.tickets };
     }
     if (m.tickets < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
     m.tickets -= 1;
@@ -128,7 +128,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     if (key) m.receipts[key] = { heroId, at: now };
     normalizeGachaMember(m, now);
     await tx.put("guild_members", user.$id, m);
-    return { ok: true, heroId, poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets,
+    return { ok: true, heroId, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, tickets: m.tickets,
       walletDelta: { tickets: -1, shards: { [heroId]: 5 } } };
   });
 }
