@@ -1,10 +1,10 @@
-import { MAX_HERO_ID } from "./hero_catalog.js";
+import { MAX_HERO_ID, pool100HeroIds } from "./hero_catalog.js";
 // Thần Điện: quay đều đủ 100 tướng, không bảo hiểm (Bệ hạ chốt 2026-12-26).
 // Bể quay giữ 100; sổ sở hữu/mảnh giữ tới 110 để tướng 101-110 đã có không bị xóa.
 // Đổi mảnh không trần tuần (Bệ hạ chốt không giới hạn mua bán 2026-12-27).
 import { normalizeHeroLevels } from "./hero_level_store.js";
 export const GACHA_POOL_SIZE = 100;
-export function gachaDrawHero(rand = Math.random) { return 1 + Math.floor(rand() * GACHA_POOL_SIZE); }
+export function gachaDrawHero(rand = Math.random) { const p=pool100HeroIds(); return p[Math.floor(rand()*p.length)]; }
 
 // Một chuẩn sổ duy nhất cho mọi action: vé/mảnh chỉ số nguyên thật >=0,
 // alias khóa mảnh/lock gộp, biên lai tỉa 30 ngày + trần 500.
