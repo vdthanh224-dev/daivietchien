@@ -15,11 +15,11 @@ export async function marketAction(db, user, input, now = Date.now()) {
       mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
     const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
-      for (const [k, v] of Object.entries(ITEMS)) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
+      for (const [k, v] of Object.entries(ITEMS)) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } } }
     mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
-      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; }
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
       else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.base)/v.base < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
@@ -67,7 +67,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
     }
     m.receipts[dayKey] = used + q;
     mk.volume = mk.volume || {}; mk.volume[input.item] = (mk.volume[input.item] || 0) + q;
-    mk.history = [...(mk.history || []), { item: input.item, day: vnDay(now), midPer100: Math.round(pool.R / pool.S * 100) }].slice(-60);
+    mk[input.item+"_good"]={S:pool.S,R:pool.R,at:now}; mk.history = [...(mk.history || []), { item: input.item, day: vnDay(now), midPer100: Math.round(pool.R / pool.S * 100) }].slice(-60);
     if (key) m.receipts[key] = now;
     await tx.put("guild_members", user.$id, m); await tx.put("guilds", pid, cp);
     await tx.put("guilds", "market_v1", mk);
