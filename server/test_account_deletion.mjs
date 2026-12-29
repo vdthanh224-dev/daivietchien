@@ -35,7 +35,9 @@ ok(rows.get("guilds:g1").leader==="u2" && !rows.get("guilds:g1").members.include
 const ev=rows.get("guilds:ev_phong_vuong_v1");
 ok(!ev.mail.u1 && !ev.profiles.u1 && !ev.emperor.u1,"gỡ kho sự kiện");
 const ret=rows.get("guilds:deletion_retention_v1").u1;
-ok(ret.legal.fullName==="Nguyễn Văn A" && ret.retainUntil>ret.deletedAt,"lưu tối thiểu pháp lý tách kho");
+ok(!ret.legal && ret.retainUntil>ret.deletedAt,"tombstone không chứa trường pháp lý nguyên văn");
+const legalRet=rows.get("guilds:legal_retention_v1").u1;
+ok(legalRet && !JSON.stringify(legalRet).includes("Nguyễn Văn A"),"retention tách kho không nguyên văn (chưa secret thì hash)");
 import { sweepDeletions } from "./account_deletion_store.js";
 import { createHash } from "node:crypto";
 const hid=(pre,salt,uid)=>pre+createHash("sha256").update(salt+"|"+uid).digest("hex").slice(0,24);
@@ -54,7 +56,7 @@ ok(!rows.get("guilds:giftcodes_v1").codes.A,"quét uid/email sổ chung");
 const ret2=rows.get("guilds:deletion_retention_v1");
 await sweepDeletions(db,now+300*DAY);
 const ret3=rows.get("guilds:deletion_retention_v1");
-ok(ret3.u1.deletedAt&&!ret3.u1.legal,"sweep180 ẩn danh giữ tombstone");
+ok(ret3.u1.deletedAt&&!ret3.u1.legal,"sweep ẩn danh giữ tombstone");
 const gate2=await deletionGate(db,{$id:"u1",authIssuedAt:now+200*DAY},"event_view");
 ok(gate2?.code==="account_deleted","tombstone chặn hồi sinh");
 // campaign mã kho đúng 30hex + tombstone không hồi sinh + JWT cũ
@@ -101,3 +103,45 @@ console.log(`\n${pass} PASS`);
 const sec=Math.floor(now/1000)*1000; rows.set("guild_members:u9",{sessionEpoch:1,sessionEpochAt:sec+500});
 ok(await deletionGate(db,{$id:"u9",authIssuedAt:sec},"event_view")===null,"gate cung giay khong oan");
 console.log("PASS gate cung giay");
+
+// Thẻ #16: xóa ngay, retention mã hóa 06 tháng lịch, purge ngoài, replay backup, OTP giám hộ
+import { legalAction } from "./legal_store.js";
+import { readLegalRetention } from "./account_deletion_store.js";
+const secret="test-secret";
+rows.set("guild_members:u20",{name:"Imm",legal:{schemaVersion:2,complete:true,registrant:{fullName:"Người Xóa Ngay",birthDate:"2000-01-01",phone:"0901111222"},fullName:"Người Xóa Ngay",birthDate:"2000-01-01",phone:"0901111222",playerFullName:"Người Xóa Ngay",playerBirthDate:"2000-01-01",phoneVerifiedAt:now,consent:{data:true,marketing:true,termsVersion:"v1"}}});
+let external=[];
+r=await accountDeletionAction(db,{ $id:"u20",authIssuedAt:now },{action:"account_delete_request",mode:"immediate",confirmText:"XÓA TÀI KHOẢN"},now,
+  {secret,retentionSecret:secret,purgeExternal:async uid=>{external.push(uid);return {state:"done",steps:{appwriteUser:"done",provider:"done"}};}});
+ok(r.deletion.state==="completed" && r.deletion.respondBy>now && !rows.has("guild_members:u20"),"xóa ngay purge tức thì + respondBy");
+ok(external.includes("u20") && r.externalPurge.state==="done","purge ngoài Appwrite/provider được gọi");
+const lr20=rows.get("guilds:legal_retention_v1").u20;
+ok(lr20.encrypted && !JSON.stringify(lr20).includes("Người Xóa Ngay"),"retention mã hóa AES-GCM tách kho");
+const { addCalendarMonths } = await import("./legal_store.js");
+ok(lr20.retainUntil===addCalendarMonths(now,6),"retention đúng 06 tháng lịch từ ngừng sử dụng");
+const dec=await readLegalRetention(db,"u20",secret,"kiem-toan",now+1000);
+ok(dec.fullName==="Người Xóa Ngay" && rows.get("guilds:legal_retention_v1").u20.accessLog.length===1,"đọc retention giải mã + nhật ký truy cập");
+// Restore backup hồi sinh member đã xóa -> sweep chạy lại danh sách xóa
+rows.set("guild_members:u20",{name:"Hồi Sinh",silver:999});
+await sweepDeletions(db,now+2000,{secret,retentionSecret:secret,purgeExternal:async()=>({state:"done",steps:{}})});
+ok(!rows.has("guild_members:u20"),"backup restore: tombstone purge lại, không hồi sinh");
+// Dưới 16: yêu cầu/hủy cần OTP giám hộ
+const kidLegal={schemaVersion:2,complete:true,registrant:{fullName:"Mẹ Trẻ",birthDate:"1990-01-01",phone:"0965432178"},fullName:"Mẹ Trẻ",birthDate:"1990-01-01",phone:"0965432178",playerFullName:"Trẻ Em",playerBirthDate:"2015-01-01",phoneVerifiedAt:now,guardian:{relation:"me",fullName:"Mẹ Trẻ",birthDate:"1990-01-01",phone:"0965432178"},consent:{data:true,marketing:false,termsVersion:"v1"}};
+rows.set("guild_members:u21",{name:"Kid",legal:structuredClone(kidLegal)});
+r=await accountDeletionAction(db,{ $id:"u21",authIssuedAt:now },{action:"account_delete_request",mode:"grace30",confirmText:"XÓA TÀI KHOẢN"},now,{secret});
+ok(r.code==="guardian_otp_required","dưới16 yêu cầu xóa thiếu OTP giám hộ bị chặn");
+const otpOpts={now,secret,currentTermsVersion:"v1",generateCode:()=>"112233",deliverOtp:async()=>{}};
+await legalAction(db,{ $id:"u21" },{action:"legal_otp_send",purpose:"guardian_delete",requestId:"gd1"},otpOpts);
+r=await accountDeletionAction(db,{ $id:"u21",authIssuedAt:now },{action:"account_delete_request",mode:"grace30",confirmText:"XÓA TÀI KHOẢN",otp:"112233",requestId:"gd1"},now,{secret});
+ok(r.ok && r.deletion.state==="grace30" && r.deletion.completeBy===now+30*DAY,"dưới16 OTP giám hộ yêu cầu xóa ân hạn được");
+r=await accountDeletionAction(db,{ $id:"u21",authIssuedAt:now+60000 },{action:"account_delete_cancel"},now+60000,{secret});
+ok(r.code==="guardian_otp_required","đăng nhập trẻ không tự hủy xóa");
+await legalAction(db,{ $id:"u21" },{action:"legal_otp_send",purpose:"guardian_delete",requestId:"gd2"},{...otpOpts,now:now+61000});
+r=await accountDeletionAction(db,{ $id:"u21",authIssuedAt:now+120000 },{action:"account_delete_cancel",otp:"112233",requestId:"gd2"},now+120000,{secret});
+ok(r.cancelled,"OTP giám hộ hủy xóa được");
+// State machine chung: legal_data_delete_request mở hồ sơ, account_delete_request dùng cùng caseId
+rows.set("guild_members:u22",{name:"Case",legal:{schemaVersion:2,complete:true,registrant:{fullName:"Người Hồ Sơ",birthDate:"2000-01-01",phone:"0903333444"},fullName:"Người Hồ Sơ",birthDate:"2000-01-01",phone:"0903333444",playerFullName:"Người Hồ Sơ",playerBirthDate:"2000-01-01",phoneVerifiedAt:now,consent:{data:true,marketing:true,termsVersion:"v1"}}});
+r=await legalAction(db,{ $id:"u22" },{action:"legal_data_delete_request"},otpOpts);
+const case22=r.request.caseId;
+r=await accountDeletionAction(db,{ $id:"u22",authIssuedAt:now },{action:"account_delete_request",mode:"grace30",confirmText:"XÓA TÀI KHOẢN"},now,{secret});
+ok(r.deletion.caseId===case22 && r.deletion.state==="grace30","hai cửa xóa cùng một hồ sơ/state machine");
+console.log("PASS the16 deletion matrix");

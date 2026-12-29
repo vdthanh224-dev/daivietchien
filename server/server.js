@@ -179,7 +179,56 @@ import("./hero_open_gate.js").then(async m=>{m.setHeroOpenDb(guildDb);const _lok
 const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
-const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
+const otpHashSecret = envGet("OTP_HASH_SECRET") || "";
+const legalTermsVersion = envGet("LEGAL_TERMS_VERSION") || "";
+const ageRatingLabel = envGet("AGE_RATING_LABEL") || null; // chờ chốt phân loại, không tự gán
+const isHttpsOrLocal = u => { try { const x = new URL(u); return x.protocol === "https:" || (x.protocol === "http:" && ["127.0.0.1","localhost"].includes(x.hostname)); } catch { return false; } };
+const legalGateWanted = envGet("LEGAL_GATE_ENABLED") === "true";
+const legalGateMisconfigured = legalGateWanted && (!isHttpsOrLocal(otpWebhookUrl) || !otpHashSecret);
+const legalGateEnabled = legalGateWanted && !legalGateMisconfigured;
+if (legalGateMisconfigured) console.error("[LegalGate] LEGAL_GATE_ENABLED=true nhưng thiếu OTP_WEBHOOK_URL https hoặc OTP_HASH_SECRET riêng; cổng fail-closed, cần sửa cấu hình vận hành.");
+async function signedWebhook(url, payload, idempotencyKey = "") {
+  if (!isHttpsOrLocal(url)) throw new Error("webhook must be https");
+  const body = JSON.stringify(payload);
+  const headers = { "Content-Type": "application/json" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const signSecret = envGet("OTP_WEBHOOK_SECRET") || otpWebhookToken;
+  if (signSecret) {
+    const { createHmac } = await import("node:crypto");
+    headers["X-DVC-Signature"] = "sha256=" + createHmac("sha256", signSecret).update(body).digest("hex");
+    headers.Authorization = `Bearer ${otpWebhookToken || signSecret}`;
+  }
+  const res = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error("webhook failed " + res.status);
+  return res;
+}
+const legalOpts = () => ({ secret: otpHashSecret, isInPool: isInHeroPool100,
+  currentTermsVersion: legalTermsVersion, ageRatingLabel, legalGateEnabled,
+  notifyLegalChange: async (event) => {
+    const url = envGet("LEGAL_NOTIFY_WEBHOOK_URL") || "";
+    if (!url) throw new Error("legal notify webhook unconfigured");
+    await signedWebhook(url, event, `legal-notify-${event.accountId}-${event.type}`);
+  } });
+const purgeExternalAccount = async (uid) => {
+  const steps = {};
+  if (guildKey) {
+    for (const [name, path] of [["appwriteSessions", `/users/${encodeURIComponent(uid)}/sessions`],
+        ["appwriteUser", `/users/${encodeURIComponent(uid)}`]]) {
+      const res = await appwriteMatchmakingRequest(path, { method: "DELETE", headers: { "X-Appwrite-Key": guildKey } });
+      steps[name] = res && (res.ok || res.status === 404) ? "done" : `failed:${res?.status || "network"}`;
+    }
+  } else steps.appwriteUser = "pending:no_key";
+  const providerUrl = envGet("LEGAL_PURGE_WEBHOOK_URL") || "";
+  if (providerUrl) {
+    try { await signedWebhook(providerUrl, { type: "account_purge", accountId: uid }, `purge-${uid}`); steps.provider = "done"; }
+    catch { steps.provider = "pending:webhook_failed"; }
+  } else steps.provider = "pending:unconfigured";
+  steps.logs = "pending:retention_policy"; steps.backup = "pending:overwrite_cycle+replay_tombstone";
+  const done = Object.values(steps).every(v => v === "done");
+  return { state: done ? "done" : "pending", steps };
+};
+const deletionOpts = () => ({ secret: otpHashSecret,
+  retentionSecret: envGet("LEGAL_RETENTION_KEY") || otpHashSecret, purgeExternal: purgeExternalAccount });
 const pendingPenaltyLocks=new Map(); // ghi phạt lỗi vẫn khóa thật trong RAM tới hạn
 function lockExemptAdmin(account) {
   if (accountIsAdmin(account)) return true;
@@ -190,10 +239,15 @@ async function accountGate(account, action = "ws", modeId = "") {
   if (!account?.$id) return null;
   const pvpGate = (action === "matchmaking" || action === "join_draft")
     && (!modeId || PVP_MODES.has(String(modeId)));
-  if (!guildDb) return lockExemptAdmin(account) ? null
-    : {blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}; // fail-closed
+  if (!guildDb) return {blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}; // fail-closed mọi tài khoản, admin không miễn
   const del = await deletionGate(guildDb, account, action).catch(() => ({blocked:true,error:"Không kiểm tra được trạng thái tài khoản.",code:"deletion_gate_unavailable"}));
   if (del) return del;
+  // Thứ tự: xác thực -> cổng xóa -> cổng pháp lý -> admin/candidate -> khóa PvP.
+  if (legalGateMisconfigured) return {blocked:true,error:"Cổng pháp lý cấu hình chưa đạt; hãy thử lại sau.",code:"legal_gate_unavailable"};
+  if (legalGateEnabled) {
+    const gate = await legalGateCheck(guildDb, account, Date.now(), legalOpts()).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý.",code:"legal_gate_unavailable"}));
+    if (gate?.blocked) return gate;
+  }
   if (pvpGate && !lockExemptAdmin(account)) {
     try {
       const _m = await guildDb.get("guild_members", account.$id);
@@ -203,10 +257,6 @@ async function accountGate(account, action = "ws", modeId = "") {
       if (pending) pendingPenaltyLocks.delete(account.$id);
       if (penalty.locked) return {blocked:true,error:"Đang bị khóa xếp trận do bỏ trận.",code:"pvp_locked",...penalty};
     } catch { return {blocked:true,error:"Không kiểm tra được khóa xếp trận.",code:"pvp_lock_unavailable"}; }
-  }
-  if (legalGateEnabled) {
-    const gate = await legalGateCheck(guildDb, account).catch(() => ({blocked:true,error:"Không kiểm tra được cổng pháp lý.",code:"legal_gate_unavailable"}));
-    if (gate?.blocked) return gate;
   }
   return null;
 }
@@ -228,20 +278,28 @@ if (legalGateEnabled) setInterval(async () => {
   for (const [accountId, sock] of seen) {
     const gate = await accountGate({$id:accountId, authIssuedAt: sock.verifiedAccountId===accountId ? sock.verifiedAuthIssuedAt : undefined}, "legal_sweep").catch(()=>null);
     if (sock.readyState !== WebSocket.OPEN) continue;
-    const remaining = gate?.legal?.minutesRemaining;
-    if (typeof remaining === "number" && remaining <= 30 && sock._legalWarnedDay !== gate.legal.serverDate) {
-      sock._legalWarnedDay = gate.legal.serverDate;
-      sock.send(JSON.stringify({type:"LEGAL_WARNING", warning:gate.legal.warning180, minutesRemaining:remaining}));
+    const legal = gate?.legal;
+    if (legal) {
+      const marks = Math.floor((legal.minutesUsedToday || 0) / 30);
+      if (sock._legalWarnedDay !== legal.serverDate) { sock._legalWarnedDay = legal.serverDate; sock._legalWarned30 = 0; sock._legalLowWarn = null; }
+      if (marks > (sock._legalWarned30 || 0)) {
+        sock._legalWarned30 = marks;
+        sock.send(JSON.stringify({type:"LEGAL_WARNING", warning180:true, warning180Text:legal.warning180Text, warning:legal.warning180Text, minutesRemaining:legal.minutesRemaining, lowTimeWarn:legal.lowTimeWarn}));
+      } else if (legal.lowTimeWarn && legal.lowTimeWarn !== sock._legalLowWarn) {
+        sock._legalLowWarn = legal.lowTimeWarn;
+        sock.send(JSON.stringify({type:"LEGAL_WARNING", warning180:false, warning180Text:legal.warning180Text, minutesRemaining:legal.minutesRemaining, lowTimeWarn:legal.lowTimeWarn}));
+      }
     }
     if (gate?.blocked && (sock.verifiedAccountId===accountId || gate.code!=="session_revoked")) {
-      sock.send(JSON.stringify({type:"LEGAL_BLOCKED", error:gate.error, code:gate.code, legal:gate.legal}));
-      sock.close(4003, "legal_blocked");
+      sock.send(JSON.stringify({type:"LEGAL_BLOCKED", error:gate.error, code:gate.code, legal:gate.legal, aiTakeover:gate.code==="under18_limit"}));
+      // Chạm 60 giữa trận: đóng quyền hành động (accountGate chặn) + AI thay, không cắt socket/overlay mất trận.
+      if (gate.code !== "under18_limit") sock.close(4003, "legal_blocked");
     }
   }
 }, 30000).unref?.();
-const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
-  const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
-  if (!res.ok) throw new Error("otp webhook failed");
+const deliverOtp = isHttpsOrLocal(otpWebhookUrl) && otpHashSecret ? async ({phone, code, requestId, idempotencyKey}) => {
+  await signedWebhook(otpWebhookUrl, {phone, code, requestId,
+    message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`}, idempotencyKey || requestId || "");
 } : null;
 // Chiến Dịch tách khỏi game: không khởi tạo runtime, không tick, không
 // nhận subscribe/action. Code campaign_runtime/campaign_store và dữ liệu
@@ -2291,12 +2349,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(delGate) return reply(delGate,403);
       account.name=(await resolveAccountDisplayName(account)).name;
       if(legalGateEnabled && !String(input.action).startsWith("legal_") && !String(input.action).startsWith("verify_") && !["email_reward_claim","email_verification_send","account_security_view","account_change_request","logout_all"].includes(input.action) && !String(input.action).startsWith("account_delete_")) {
-        const gate=await legalGateCheck(guildDb,account);
+        const gate=await legalGateCheck(guildDb,account,Date.now(),legalOpts());
         if(gate.blocked) return reply({error:gate.error,code:gate.code,legal:gate.legal},403);
       }
       if(String(input.action).startsWith("account_")&&!String(input.action).startsWith("account_level_")&&!String(input.action).startsWith("account_delete_")) {
         const stripLocal=(v)=>{try{const u=new URL(String(v||""));return u.protocol==="https:"&&u.hostname==="daivietchien.onrender.com"?u.toString():"";}catch{return "";}};
-        if(input.action==="account_security_view") { const member=await guildDb.transaction(async tx=>await tx.get("guild_members",account.$id)||{}); return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,legal:legalView(member,Date.now()),emailReward:{claimed:!!member.emailReward},legalGateEnabled,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)}); }
+        if(input.action==="account_security_view") { const member=await guildDb.transaction(async tx=>await tx.get("guild_members",account.$id)||{}); return reply({ok:true,email:account.email||"",emailVerified:!!account.emailVerification,legal:legalView(member,Date.now(),legalOpts()),emailReward:{claimed:!!member.emailReward},legalGateEnabled,warning:"Kiểm tra kỹ domain trước khi bấm link khôi phục; link localhost là sai, không dùng.",recoveryUrl:stripLocal(input.recoveryUrl)}); }
         if(input.action==="account_change_request") {
           if(input.currentPassword!==undefined) return reply({error:"Không gửi mật khẩu qua đường này; xác thực qua Appwrite."},400);
           const kind=input.kind==="password"?"password":"email";
@@ -2329,12 +2387,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return reply(result, result?.error?400:200);
       }
       if(String(input.action).startsWith("legal_")||String(input.action).startsWith("verify_")||input.action==="email_reward_claim") {
-        const result=await legalAction(guildDb,account,input,{deliverOtp,secret:envGet("OTP_HASH_SECRET")||guildKey||""});
+        const result=await legalAction(guildDb,account,input,{deliverOtp,...legalOpts()});
         return reply(result, result?.error ? (result.code==="otp_provider_unconfigured"?503:400) : 200);
       }
       if(input.action==="email_verification_send") return reply({error:"Gửi lại thư xác thực qua Appwrite từ client; máy chủ không giả đã gửi.",code:"use_appwrite_email_verification"},400);
       if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") {
-        const result=await accountDeletionAction(guildDb,account,input);
+        const result=await accountDeletionAction(guildDb,account,input,Date.now(),deletionOpts());
         if(result?.ok){leaderboardCache=null;leaderboardCacheAt=0;
           if(input.action==="account_delete_request")socialProfiles.delete(account.$id);}
         return reply(result, result?.error?400:200);
@@ -3743,7 +3801,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
 
 // Job purge xóa tài khoản: quét lúc khởi động + mỗi giờ.
-const sweepDeletionsAndClearCache=()=>sweepDeletions(guildDb).then(purged=>{
+const sweepDeletionsAndClearCache=()=>sweepDeletions(guildDb,Date.now(),deletionOpts()).then(purged=>{
   if(purged>0){leaderboardCache=null;leaderboardCacheAt=0;}}).catch(() => {});
 setTimeout(sweepDeletionsAndClearCache, 30000)?.unref?.();
 setInterval(sweepDeletionsAndClearCache, 3600000)?.unref?.();
