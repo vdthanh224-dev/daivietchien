@@ -9,6 +9,30 @@ export function gachaDrawHero(rand = Math.random) { const e=HERO_POOL_100[Math.f
 
 // Một chuẩn sổ duy nhất cho mọi action: vé/mảnh chỉ số nguyên thật >=0,
 // alias khóa mảnh/lock gộp, biên lai tỉa 30 ngày + trần 500.
+const cleanInt0 = (v) => { if(typeof v!=="number"&&typeof v!=="string")return 0; const n=Number(v); return Number.isFinite(n)&&n>0?Math.floor(n):0; };
+// Di trú mảnh ngân hàng 1000+poolIndex sang heroId thật khi tướng đã nối.
+// Cộng sang khóa heroId rồi xóa khóa ngân hàng: chạy lại không còn nguồn nên
+// không cấp đôi; tổng mảnh bảo toàn. Audit shardMigrationV1 chỉ để đối soát.
+export function bankToHeroId(id) { const n = Number(id); if (n > 1000 && n <= 1100) { const e = HERO_POOL_100.find(x => x.poolIndex === n - 1000); if (e?.heroId) return e.heroId; } return n; }
+export function migrateShardBank(m) {
+  if (!m.shards || typeof m.shards !== "object") return m;
+  for (const e of HERO_POOL_100) {
+    if (!e.heroId) continue;
+    const bank = 1000 + e.poolIndex;
+    const amt = cleanInt0(m.shards[bank]);
+    if (!amt) { if (bank in m.shards) delete m.shards[bank]; continue; }
+    m.shards[e.heroId] = (cleanInt0(m.shards[e.heroId])) + amt;
+    delete m.shards[bank];
+    const audit = (m.shardMigrationV1 && typeof m.shardMigrationV1 === "object" && !Array.isArray(m.shardMigrationV1)) ? m.shardMigrationV1 : {};
+    audit[e.poolIndex] = cleanInt0(audit[e.poolIndex]) + amt;
+    m.shardMigrationV1 = audit;
+    if (Array.isArray(m.shardLocks?.[bank])) {
+      m.shardLocks[e.heroId] = [...(m.shardLocks[e.heroId] || []), ...m.shardLocks[bank]];
+      delete m.shardLocks[bank];
+    }
+  }
+  return m;
+}
 const cleanInt = (v) => { if(typeof v!=="number"&&typeof v!=="string")return 0; const n=Number(v); return Number.isFinite(n)&&n>0?Math.floor(n):0; };
 export function normalizeGachaMember(m, now = Date.now()) {
   m.tickets = cleanInt(m.tickets);
@@ -34,6 +58,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
     }
   }
   m.shardLocks = locks;
+  migrateShardBank(m);
   m.ownedHeroes = [...new Set((Array.isArray(m.ownedHeroes) ? m.ownedHeroes : [])
     .map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter((x) => Number.isInteger(x) && x >= 1 && x <= 110))];
   if (!m.receipts || typeof m.receipts !== "object" || Array.isArray(m.receipts)) m.receipts = {};
@@ -120,7 +145,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const key = input.requestId ? "gacha:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) {
       await tx.put("guild_members", user.$id, m);
-      return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets };
+      return { ok: true, duplicate: true, heroId: bankToHeroId(m.receipts[key].heroId), poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets };
     }
     if (m.tickets < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
     m.tickets -= 1;

@@ -43,7 +43,7 @@ function migrate(member) {
     member.accountExp = cumulativeExp(Math.min(LEVEL_CAP, Number(member.accountLevel || member.level)));
   if (!member.expCurveV2) member.expCurveV2 = Date.now(); // hồi tố giữ nguyên EXP đã có
   member.accountLevelClaimed = member.accountLevelClaimed && typeof member.accountLevelClaimed === "object" ? member.accountLevelClaimed : {};
-  member.ownedHeroes = Array.isArray(member.ownedHeroes) ? [...new Set(member.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=MAX_HERO_ID))] : [];
+  member.ownedHeroes = Array.isArray(member.ownedHeroes) ? [...new Set(member.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=148))] : [];
   member.skins = Array.isArray(member.skins) ? [...new Set(member.skins.map(String))] : [];
   member.equippedSkins = member.equippedSkins && typeof member.equippedSkins === "object" ? member.equippedSkins : {};
   member.heroChoiceClaimed = member.heroChoiceClaimed && typeof member.heroChoiceClaimed === "object" ? member.heroChoiceClaimed : {};
@@ -82,7 +82,7 @@ export function accountLevelView(member) {
     expIntoLevel: info.expIntoLevel, expToNext: info.expToNext,
     milestones: MILESTONES, claimed: member.accountLevelClaimed,
     heroChoices: HERO_CHOICES, heroChoiceClaimed: member.heroChoiceClaimed,
-    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=MAX_HERO_ID))], skins: [...new Set((member.skins||[]).filter(x=>typeof x==="string"&&/^[a-z0-9_]+$/.test(x)&&(["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(x)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(x))))], equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins, member.ownedHeroes), heroLevels: normalizeHeroLevels(member.heroLevels),
+    ownedHeroes: [...new Set((Array.isArray(member.ownedHeroes)?member.ownedHeroes:[]).map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=148))], skins: [...new Set((member.skins||[]).filter(x=>typeof x==="string"&&/^[a-z0-9_]+$/.test(x)&&(["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(x)||/^(?:skin_hero_(?:[1-9][0-9]?|1[0-3][0-9]|14[0-8])|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(x))))], equippedSkins: normalizeEquippedSkins(member.equippedSkins, member.skins, member.ownedHeroes), heroLevels: normalizeHeroLevels(member.heroLevels),
     wallet: { silver:int(member.silver), gold:int(member.gold), tickets:int(member.tickets),
       skinTickets:int(member.skinTickets), pendingShards:int(member.pendingShards), shards: member.shards||{} },
   };
@@ -140,7 +140,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     }
     if (action === "hero_level_upgrade") {
       const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) return { error: "Hãy chọn tướng." };
       m.heroLevels = normalizeHeroLevels(m.heroLevels);
       if (!m.ownedHeroes.includes(heroId)) return { error: "Chưa sở hữu tướng này.", code: "hero_not_owned" };
       if ((m.heroLevels[heroId] || 1) >= 2) { await tx.put("guild_members", account.$id, m); return { ...accountLevelView(m), duplicate: true }; }
@@ -152,7 +152,7 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     }
     if (action === "account_level_shard_spend") {
       const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN), amount = Number(input.amount);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) return { error: "Hãy chọn tướng." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) return { error: "Hãy chọn tướng." };
       if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
       const rid = String(input.requestId || "").slice(0, 80);
       m.shardSpendReceipts = m.shardSpendReceipts && typeof m.shardSpendReceipts === "object" ? m.shardSpendReceipts : {};

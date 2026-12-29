@@ -5,7 +5,7 @@ import { HERO_POOL_100 } from "./hero_pool_100.js";
 
 assert.equal(HERO_POOL_100.length, 100);
 const pool = pool100HeroIds();
-assert.equal(pool.length, 62, "62 tướng đã nối heroId");
+assert.equal(pool.length, 65, "65 tướng đã nối heroId");
 const outside = allHeroIds().filter(id => !isInHeroPool100(id));
 assert.equal(outside.length, 48, `48 ngoài danh sách: ${outside}`);
 
@@ -19,7 +19,7 @@ for (const mode of modes) {
 }
 // Catalog: availability/skill tabs/ký sử chỉ tướng trong danh sách
 for (const view of [heroAvailabilityView(), heroSkillTabsView(), heroKySuView()]) {
-  assert.equal(view.length, 62);
+  assert.equal(view.length, 65);
   assert.ok(view.every(h => isInHeroPool100(h.heroId)));
   assert.ok(!view.some(h => outside.includes(h.heroId)));
 }
@@ -31,4 +31,4 @@ assert.ok(src.includes("slot.candidateHeroIds = pool100HeroIds()"));
 assert.ok(src.includes("candidateHeroIds: own ? candidateIdsForSlot(slot, modeId) : []"));
 assert.ok(src.includes("!isInHeroPool100(heroId)"));
 assert.ok(!src.includes("slot.candidateHeroIds = allHeroIds()"));
-console.log("test_skill100_an_ngoai_danh_sach PASS 48 ngoài danh sách ẩn mọi mode kể cả admin, catalog 62");
+console.log("test_skill100_an_ngoai_danh_sach PASS 48 ngoài danh sách ẩn mọi mode kể cả admin, catalog 65");

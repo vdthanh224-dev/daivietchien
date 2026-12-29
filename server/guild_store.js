@@ -105,7 +105,7 @@ export const availableGold = m => int(m.gold);
 function walletView(m) {
   return { silver: int(m.silver), gold: int(m.gold), tickets: int(m.tickets),
     skinTickets: int(m.skinTickets), tokens: int(m.tokens),
-    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:normalizeHeroLevels(m.heroLevels), ownedHeroes:Array.isArray(m.ownedHeroes)?[...new Set(m.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=110))]:[], materials: m.materials || {},
+    shards: (m.shards&&typeof m.shards==="object"&&!Array.isArray(m.shards))?m.shards:{}, heroLevels:normalizeHeroLevels(m.heroLevels), ownedHeroes:Array.isArray(m.ownedHeroes)?[...new Set(m.ownedHeroes.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN).filter(x=>Number.isInteger(x)&&x>=1&&x<=148))]:[], materials: m.materials || {},
     availableSilver: availableSilver(m), availableGold: availableGold(m) };
 }
 function addFund(g, amount) {

@@ -111,6 +111,9 @@ export const HERO_STATS_100 = Object.freeze([
  {"heroId": 108, "name": "Mai An Tiêm", "hp": 480, "vo": 55, "tri": 80, "chinh": 65, "thong": 40},
  {"heroId": 109, "name": "Thạch Sanh", "hp": 460, "vo": 92, "tri": 55, "chinh": 60, "thong": 45},
  {"heroId": 110, "name": "An Dương Vương", "hp": 520, "vo": 75, "tri": 78, "chinh": 82, "thong": 88},
+ {"heroId": 111, "name": "Mỵ Châu", "hp": 396, "vo": 35, "tri": 55, "chinh": 60, "thong": 25},
+ {"heroId": 112, "name": "Trưng Trắc", "hp": 440, "vo": 82, "tri": 78, "chinh": 85, "thong": 88},
+ {"heroId": 113, "name": "Trưng Nhị", "hp": 436, "vo": 84, "tri": 65, "chinh": 70, "thong": 80},
  {"heroId": 100, "name": "Nguyễn Nhữ Lãm", "hp": 480, "vo": 86, "tri": 58, "chinh": 68, "thong": 80},
 ]);
 export const heroStatsById = (heroId) => HERO_STATS_100.find((s) => s.heroId === Number(String(heroId).replace('HERO_',''))) || null;

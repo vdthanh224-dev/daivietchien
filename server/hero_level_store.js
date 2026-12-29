@@ -10,7 +10,7 @@ export function normalizeHeroLevels(raw) {
   const out = {};
   for (const [key, value] of Object.entries(levels)) {
     const heroId = Number(key);
-    if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) continue;
+    if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) continue;
     // Chỉ số nguyên thật >=2 mới là Lv2; "2"/true/[2]/1.9 đều về Lv1.
     const level = typeof value === "number" && Number.isInteger(value) && value >= 2 ? 2 : 1;
     out[heroId] = Math.max(out[heroId] || 1, level);
@@ -34,8 +34,8 @@ export function normalizeEquippedSkins(raw, ownedSkins, ownedHeroes) {
   for (const [key, value] of Object.entries(raw)) {
     const heroId = Number(key);
     const skinId = String(value || "");
-    if (!Number.isInteger(heroId) || heroId < 1 || heroId > 110) continue;
-    if (!skinId || skinId === "default" || !owned.has(skinId) || !(KNOWN_SKINS.has(skinId)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(skinId))) continue;
+    if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) continue;
+    if (!skinId || skinId === "default" || !owned.has(skinId) || !(KNOWN_SKINS.has(skinId)||/^(?:skin_hero_(?:[1-9][0-9]?|1[0-3][0-9]|14[0-8])|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(skinId))) continue;
     if (heroes && !heroes.has(heroId)) continue;
     if (skinId.endsWith("_dac_biet") && SPECIAL_SKIN_HERO[skinId] !== heroId) continue;
     const _m=/^skin_hero_(\d+)$/.exec(skinId); if(_m && Number(_m[1])!==heroId) continue;

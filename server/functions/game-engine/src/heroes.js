@@ -120,6 +120,10 @@ export const HEROES = {
   HERO_108: { id: 'HERO_108', name: 'Mai An Tiêm', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 480, vo: 55, tri: 80, chinh: 65, thong: 40 }, skills: ['DUA_HAU', 'DAO_HOANG'] },
   HERO_109: { id: 'HERO_109', name: 'Thạch Sanh', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 460, vo: 92, tri: 55, chinh: 60, thong: 45 }, skills: ['CHAN_TINH', 'DAN_THAN'] },
   HERO_110: { id: 'HERO_110', name: 'An Dương Vương', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 520, vo: 75, tri: 78, chinh: 82, thong: 88 }, skills: ['CO_LOA', 'NO_THAN'] },
+  // Hồng Bàng #12-#14 nối danh tính đợt thẻ #3, ẩn 4 mode tới AI/evidence.
+  HERO_111: { id: 'HERO_111', name: 'Mỵ Châu', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 396, vo: 35, tri: 55, chinh: 60, thong: 25 }, skills: ['LONG_NGONG', 'MAT_NO'] },
+  HERO_112: { id: 'HERO_112', name: 'Trưng Trắc', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 440, vo: 82, tri: 78, chinh: 85, thong: 88 }, skills: ['HAT_MON', 'TRUNG_VUONG'] },
+  HERO_113: { id: 'HERO_113', name: 'Trưng Nhị', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 436, vo: 84, tri: 65, chinh: 70, thong: 80 }, skills: ['SONG_TRUNG', 'CAM_KHE'] },
   TRAN_HUNG_DAO: {
     id: 'TRAN_HUNG_DAO',
     name: 'Trần Hưng Đạo',
@@ -623,7 +627,7 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
   TRUYEN_DAO: { id: 'TRUYEN_DAO', name: 'Truyền Đạo', type: 'ACTIVE', description: 'Giai đoạn ra bài, đặt 1 lá trên tay úp xuống trước đồng minh làm Sách, tối đa 1. Khi đồng minh cần Đỡ, có thể lật Sách dùng như Đỡ; nếu Sách vốn không phải Đỡ, sau đó đồng minh bỏ 1 lá trên tay.' },
   BACH_DANG_PHU: { id: 'BACH_DANG_PHU', name: 'Bạch Đằng Phú', type: 'TRIGGERED', description: 'Khi bạn sử dụng lá Cẩm Nang Dụng Binh Như Thần, bạn được rút 3 lá bài thay vì 2 lá bài từ xấp rút.' },
   KHAC_BIA: { id: 'KHAC_BIA', name: 'Khắc Bia', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi một lá Cẩm Nang vào chồng bỏ, có thể đặt lá đó úp xuống làm Bia, tối đa 2. Giai đoạn ra bài, bỏ 1 Bia để dùng Bia còn lại như lá Cẩm Nang gốc.' },
-  LUONG_QUOC: { id: 'LUONG_QUOC', name: 'Lưỡng Quốc', type: 'PASSIVE', description: 'Giới hạn bài giữ trên tay tối đa trong Giai đoạn Bỏ bài của bạn luôn bằng Máu tối đa của bạn cộng thêm 1.' },
+  LUONG_QUOC: { id: 'LUONG_QUOC', name: 'Lưỡng Quốc', type: 'PASSIVE', description: 'Giới hạn trữ bài của bạn luôn bằng 1 + (máu tối đa chia 100, làm tròn xuống) + 1 lá, tính theo máu tối đa thay vì máu hiện tại.' },
   DOI_NAN: { id: 'DOI_NAN', name: 'Đối Nan', type: 'OPTIONAL', description: '1 lần mỗi vòng, khi bị Trảm hoặc Cẩm Nang đơn mục tiêu nhắm vào, bỏ 1 lá. Người sử dụng phải bỏ 1 lá cùng màu với lá bạn vừa bỏ; nếu không, lá nhắm vào bạn bị vô hiệu.' },
   SU_GIA: { id: 'SU_GIA', name: 'Sứ Giả', type: 'ACTIVE', description: 'Trong Giai đoạn Ra bài, bạn có thể đưa 1 lá bài trên tay cho một người chơi khác để lấy 1 lá trang bị từ vùng trang bị của họ đưa về tay mình, sau đó rút 1 lá.' },
   CHIEU_DU: { id: 'CHIEU_DU', name: 'Chiêu Dụ', type: 'ACTIVE', description: 'Giai đoạn ra bài, bỏ 1 lá, chọn 1 địch đến đầu lượt sau của bạn. Nếu địch không gây sát thương, địch rút 1 lá khi hết hiệu ứng. Nếu địch gây sát thương, địch bỏ 2 lá trên tay hoặc 1 trang bị. Mỗi lượt chỉ dùng 1 lần.' },
@@ -709,6 +713,12 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
   DAN_THAN: { id: 'DAN_THAN', name: 'Đàn Thần', type: 'TRIGGERED', description: 'Một lần mỗi vòng, khi địch dùng Cẩm Nang nhắm Thạch Sanh hoặc 1 đồng đội ông chọn, lá Cẩm Nang đó mất tác dụng, người dùng bỏ thêm 1 lá và Thạch Sanh rút 1 lá.' },
   CO_LOA: { id: 'CO_LOA', name: 'Cổ Loa', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, mọi người có trang bị vũ khí vào thành Cổ Loa tới đầu lượt sau. Người trong thành giảm 30 sát thương (tối đa 2 lần/vòng/người), nhưng Trảm của họ không bỏ qua khoảng cách.' },
   NO_THAN: { id: 'NO_THAN', name: 'Nỏ Thần', type: 'ACTIVE', description: 'Một lần mỗi lượt, An Dương Vương có thể bỏ 1 lá để bắn nỏ thần vào 1 địch trong khoảng cách 3. Địch nhận 75 sát thương trực tiếp; nếu bỏ 1 trang bị thì chỉ nhận 40.' },
+  LONG_NGONG: { id: 'LONG_NGONG', name: 'Lông Ngỗng', type: 'TRIGGERED', description: 'Khi Mỵ Châu bị Trảm trúng, cô rắc lông ngỗng đánh dấu kẻ Trảm tới hết vòng. Người chơi khác Trảm kẻ có dấu Lông Ngỗng thì gây thêm 30 sát thương (trước giảm Trí).' },
+  MAT_NO: { id: 'MAT_NO', name: 'Mất Nỏ', type: 'ACTIVE', description: 'Đầu trận, Mỵ Châu giữ 1 hiệu ứng Nỏ. Giai đoạn ra bài, cô có thể bỏ hiệu ứng Nỏ để 1 địch trong khoảng cách 3 nhận 70 sát thương trực tiếp, nhưng sau đó giới hạn trữ bài của cô giảm 1 tới hết trận.' },
+  HAT_MON: { id: 'HAT_MON', name: 'Hát Môn', type: 'TRIGGERED', description: 'Tối đa 1 lần mỗi vòng, khi Trưng Trắc hoặc 1 đồng đội sắp nhận sát thương chí tử, bà có thể bỏ 2 lá để cùng họ tuẫn tiết ở Hát Môn. Sát thương chí tử bị hủy, cả hai hồi về 80 máu và bỏ toàn bộ trang bị.' },
+  TRUNG_VUONG: { id: 'TRUNG_VUONG', name: 'Trưng Vương', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Trưng Trắc xưng vương và chọn người vừa gây sát thương gần nhất làm quân khởi nghĩa tới đầu lượt sau. Binh lính cuối lượt của quân khởi nghĩa gây thêm 15 sát thương.' },
+  SONG_TRUNG: { id: 'SONG_TRUNG', name: 'Song Trưng', type: 'TRIGGERED', description: 'Tối đa 1 lần mỗi vòng, khi một người chơi khác dùng Trảm trúng địch của Trưng Nhị, bà có thể bỏ 1 lá để đánh bồi như hai chị em cùng khởi nghĩa. Địch đó nhận thêm 40 sát thương trực tiếp.' },
+  CAM_KHE: { id: 'CAM_KHE', name: 'Cẩm Khê', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Trưng Nhị giữ đất Cẩm Khê tới đầu lượt sau. Địch Trảm bà phải bỏ thêm 1 lá, không bỏ thì sát thương Trảm mất tác dụng.' },
 };
 
 export function getHeroById(heroId) {
