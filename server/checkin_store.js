@@ -64,6 +64,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d,
         reward: CHECKIN_MILESTONES[d], claimed: !!r[`checkin_milestone:${month}:${d}`],
         claimable: claimedDays.length >= d && !r[`checkin_milestone:${month}:${d}`] })),
+      pendingMilestones:(()=>{const by={};for(const k of Object.keys(r)){const d=k.slice(8);if(k.startsWith("checkin:")&&realDay(d))(by[d.slice(0,7)]??=new Set()).add(d);}const out=[];for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28])if(set.size>=d&&!r[`checkin_milestone:${mo}:${d}`])out.push({month:mo,days:d,progress:set.size,reward:CHECKIN_MILESTONES[d],state:mo===month?"claimable":"retroactive",claimable:true});return out;})(),
       dailyQuestRewards: DAILY_QUEST_REWARDS,
       questProgress: m.questProgress[day] || {},
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
@@ -87,7 +88,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     await tx.put("guild_members", user.$id, m);
     return { ok: true, questProgress: p };
   });
-  if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
+  if (!["checkin_claim", "daily_quest_claim", "checkin_milestone_claim", "checkin_milestone_claim_all"].includes(input.action)) throw new Error("Thao tác không hợp lệ.");
   return db.transaction(async tx => {
     const m = normalizeQuestMember(await tx.get("guild_members", user.$id) || {}, now);
     const key = input.action === "checkin_claim" ? "checkin:" + day
@@ -102,6 +103,14 @@ export async function checkinAction(db, user, input, now = Date.now()) {
       const prog = m.questProgress[day]?.[qid] || 0;
       const done = qid === "checkin" ? !!m.receipts["checkin:" + day] : prog >= QUEST_TARGETS[qid];
       if (!done) throw new Error("Chưa hoàn thành nhiệm vụ.");
+    }
+    if (input.action === "checkin_milestone_claim_all") {
+      const by={};for(const k of Object.keys(m.receipts)){const d=k.slice(8);if(k.startsWith("checkin:")&&realDay(d))(by[d.slice(0,7)]??=new Set()).add(d);}
+      const granted={silver:0,gold:0,tickets:0,skinTickets:0};let count=0;
+      for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28]){const mk=`checkin_milestone:${mo}:${d}`;if(set.size>=d&&!m.receipts[mk]){m.receipts[mk]=now;const rw=CHECKIN_MILESTONES[d];for(const f of Object.keys(granted))granted[f]+=rw[f]||0;count++;}}
+      m.silver+=granted.silver;m.gold+=granted.gold;m.tickets+=granted.tickets;m.skinTickets+=granted.skinTickets;
+      await tx.put("guild_members", user.$id, m);
+      return { ok:true, duplicate:count===0, granted:count?granted:{}, walletDelta:granted, claimedCount:count };
     }
     if (input.action === "checkin_milestone_claim") {
       const milestone = Number(input.milestone);
