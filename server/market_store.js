@@ -15,11 +15,11 @@ export async function marketAction(db, user, input, now = Date.now()) {
       mk.active7d.push({ uid: user.$id, at: now }); mk.dau7 = Math.max(1, mk.active7d.length); }
     const dau7 = Math.max(1, mk?.dau7 || 1); // DAU7 server tự đếm, bỏ qua client khai
     if (!mk) { mk = { dau7, rice: {}, wood: {} };
-      for (const [k, v] of Object.entries(ITEMS)) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } } }
+      for (const [k, v] of Object.entries(ITEMS)) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else mk[k]={S:0,R:0,closed:true}; } }
     mk.history = Array.isArray(mk.history) ? mk.history.filter(h=>h&&typeof h==="object") : []; mk.volume = mk.volume && typeof mk.volume==="object" && !Array.isArray(mk.volume) ? mk.volume : {}; for(const k of Object.keys(ITEMS)) mk.volume[k]=Number.isFinite(mk.volume[k])?mk.volume[k]:0;
     // Pool sạch: hỏng/NaN/âm reset base; không scale sau giao dịch (tránh vòng sinh Bạc).
     for (const [k, v] of Object.entries(ITEMS)) { const p = mk[k] || {};
-      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else { const S = v.stock(dau7); mk[k] = { S, R: S * v.base }; } }
+      if (!Number.isFinite(p.S) || !Number.isFinite(p.R) || p.S < 1 || p.R < 1 || p.S > 1e12 || p.R > 1e12) { const g=mk[k+"_good"]; if(g&&Number.isFinite(g.S)&&Number.isFinite(g.R)&&g.S>=1&&g.R>=1) mk[k]={S:g.S,R:g.R}; else mk[k]={S:0,R:0,closed:true}; }
       else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.base)/v.base < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
