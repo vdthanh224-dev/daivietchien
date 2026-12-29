@@ -1025,6 +1025,32 @@ export function buildAiTurnPlans(state, ai, rules) {
   if (heroHasSkill(ai, 'CAM_KHE') && !ai.hb?.hbUsedTurn?.CAM_KHE
       && (hpUnits(ai) <= 3 || enemies.some((x) => inRange(x, ai) && x.hand.length >= 2)))
     skill('Cẩm Khê', null, null, hpUnits(ai) <= 2 ? 82 : 58);
+  if (heroHasSkill(ai, 'HONG_DUC_LUAT') && foe && foe.hand.length >= 3)
+    skill('Hồng Đức Luật', foe, null, 64 + foe.hand.length * 3);
+  if ((heroHasSkill(ai, 'TAO_DAN_THI') || heroHasSkill(ai, 'TOAN_THU_SU')) && spare.length && hand.length >= 3)
+    skill(heroHasSkill(ai, 'TAO_DAN_THI') ? 'Tao Đàn Thi' : 'Toàn Thư Sử', null, spare[0], 56 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'LE_NHAC_TRIEU')) {
+    const pick = [ai, ...allies].filter((x) => x.hand.some((c) => isSlash(c)))
+      .sort((a, b) => (a.stats?.thong || 0) - (b.stats?.thong || 0))[0];
+    if (pick) skill('Lễ Nhạc Triều', pick, null, 60);
+  }
+  if (heroHasSkill(ai, 'THOAI_VI_TRUYEN') && !ai.hb?.thoaiViUsed && allies.length
+      && (hpUnits(ai) <= 2 || hand.length >= 6)) {
+    const pick = [...allies].sort((a, b) => (b.stats?.thong || 0) - (a.stats?.thong || 0))[0];
+    skill('Thoái Vị Truyền', pick, null, hpUnits(ai) <= 2 ? 92 : 66);
+  }
+  if (heroHasSkill(ai, 'CHUA_TRINH_DAU')) {
+    const pick = [ai, ...allies].sort((a, b) => a.hp - b.hp)[0];
+    if (pick) skill('Chúa Trịnh Đầu', pick, null, 54);
+  }
+  if (heroHasSkill(ai, 'BINH_AN_VUONG') && spare.length) {
+    const pick = [ai, ...allies].filter((x) => x.hp < x.maxHp).sort((a, b) => a.hp - b.hp)[0];
+    if (pick) skill('Bình An Vương', pick, spare[0], 72 - keep(spare[0]) / 4);
+  }
+  if (heroHasSkill(ai, 'THAI_TONG_THINH') && allies.length) {
+    const pick = [...allies].sort((a, b) => a.hand.length - b.hand.length)[0];
+    skill('Thái Tông Thịnh', pick, null, 58);
+  }
   return plans.sort((a, b) => b.score - a.score);
 }
 
