@@ -34,4 +34,4 @@ try{if(existsSync(_regFile))Object.assign(HERO_OPEN_REGISTRY,JSON.parse(readFile
 let _db=null;
 export function setHeroOpenDb(db){_db=db;}
 export async function loadHeroOpenRegistry(db){_db=db||_db;if(!_db)return;try{const row=await _db.get('guilds','hero_open_registry_v1');if(row?.registry)Object.assign(HERO_OPEN_REGISTRY,row.registry);}catch{}}
-export async function saveHeroOpenRegistry(){if(!_db)return;try{await _db.put('guilds','hero_open_registry_v1',{registry:HERO_OPEN_REGISTRY});}catch{}}
+export async function saveHeroOpenRegistry(){if(!_db)throw new Error('Thiếu kho sổ mở tướng');await _db.put('guilds','hero_open_registry_v1',{registry:HERO_OPEN_REGISTRY});}
