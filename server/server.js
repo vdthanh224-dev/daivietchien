@@ -3346,7 +3346,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // disconnect) and is marked abandoned + disconnected so it earns
           // no stay-in-match reward, while teammates/opponents keep playing.
           if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(existingRoom)rooms.delete(roomId);
-            if (existingRoom) { scheduleBattleSave(existingRoom, roomId); }
+            
             else await battleStore.remove(roomId);
             let penalty = null;
             if (guildDb && !lockExemptAdmin(checkAccount)) {
