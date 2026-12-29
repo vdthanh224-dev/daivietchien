@@ -2323,7 +2323,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
       if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
-      if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
+      if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim","checkin_milestone_claim_all"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
         const m = await tx.get("guild_members", account.$id) || {};
         if (m.tutorialClaimed && !m.tutorialParts) return { ok:true, duplicate:true, granted:{} };
