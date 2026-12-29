@@ -23,7 +23,7 @@ export function masteryDisplay(player = {}) {
 export function normalizeHeroSkinId(value, heroId) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed || trimmed.toLowerCase() === "default") return "default";
-  const _hid=Number(String(heroId??"").replace(/^HERO_/i,"")); const NAMED={skin_cao_lo:1,skin_dao_han:2,skin_ly_thuong_kiet:47,skin_ltk_nhu_nguyet:47,trieu_thi_trinh_dac_biet:9,thi_sach_dac_biet:3}; const m=/^skin_hero_(\d+)$/.exec(trimmed); if(m&&Number(m[1])!==_hid)return "default"; if(NAMED[trimmed]&&NAMED[trimmed]!==_hid)return "default"; return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
+  const _hid=Number(String(heroId??"").replace(/^HERO_/i,"")); const NAMED={skin_cao_lo:1,skin_dao_han:2,skin_ly_thuong_kiet:47,skin_ltk_nhu_nguyet:47,trieu_thi_trinh_dac_biet:9,thi_sach_dac_biet:3}; const m=/^skin_hero_(\d+)$/.exec(trimmed); if(Number.isFinite(_hid)&&_hid>0){if(m&&Number(m[1])!==_hid)return "default"; if(NAMED[trimmed]&&NAMED[trimmed]!==_hid)return "default";} return (["trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(trimmed)||/^(?:skin_hero_(?:[1-9][0-9]?|10[0-9]|110)|skin_ltk_nhu_nguyet|skin_cao_lo|skin_dao_han|skin_ly_thuong_kiet)$/.test(trimmed)) ? trimmed : "default";
 }
 
 // Cache bộ bài chuẩn để tra cứu subType theo ID
