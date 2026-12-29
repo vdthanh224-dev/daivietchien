@@ -22,7 +22,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
       else { const target = v.stock(dau7); const mid=p.R/p.S; if (Math.abs(p.S - target) / target > 0.5 && Math.abs(mid-v.base)/v.base < 0.1) { const f = target / p.S; p.S *= f; p.R *= f; } } }
     if (mk.volumeDay !== vnDay(now)) { mk.volume = {}; mk.volumeDay = vnDay(now); }
     const itemView = k => { const p = mk[k], mid = p.R / p.S;
-      return { stock: Math.round(p.S), midPer100: Math.round(mid * 100),
+      return { closed: !!p.closed, stock: Math.round(p.S), midPer100: Math.round(mid * 100),
         stockLevel: mid > ITEMS[k].base * 1.2 ? "thieu" : mid < ITEMS[k].base * 0.8 ? "thua" : "can_bang",
         history7d: mk.history.filter(h => h.item === k).slice(-7),
         volume24h: mk.volume[k] || 0 }; };
@@ -35,7 +35,7 @@ export async function marketAction(db, user, input, now = Date.now()) {
       if (input.action === "market_quote" && Object.hasOwn(ITEMS, input.item)) {
         const q0 = Math.min(1000000000, Math.max(1, Math.floor(Number(input.quantity) || 100)));
         const poolQ = mk[input.item];
-        quote = { item: input.item, quantity: q0, available: q0 < poolQ.S,
+        quote = { item: input.item, quantity: q0, closed: !!poolQ.closed, available: !poolQ.closed && q0 < poolQ.S,
           buySilver: q0 < poolQ.S ? marketQuote(poolQ, "buy", q0) : null,
           sellSilver: marketQuote(poolQ, "sell", q0), expiresAt: now + 30000 };
       }
