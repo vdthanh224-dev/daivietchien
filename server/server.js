@@ -2378,6 +2378,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
+      if(input.action==="admin_open_hero"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);const m=await import("./hero_open_gate.js");m.setHeroOpenDb(guildDb);await m.loadHeroOpenRegistry(guildDb);const {HEROES}=await import("./functions/game-engine/src/heroes.js");const id=Number(input.heroId);const r=m.openHero({heroId:id,name:HEROES[`HERO_${id}`]?.name},input.check||{});return reply(r);}
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
         if(!guildDb || typeof guildDb.listMembers !== "function") return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
