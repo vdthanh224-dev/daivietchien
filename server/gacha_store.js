@@ -17,7 +17,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
   if (m.shards && typeof m.shards === "object" && !Array.isArray(m.shards)) {
     for (const [k, v] of Object.entries(m.shards)) {
       const h = Number(k);
-      if (Number.isInteger(h) && ((h >= 1 && h <= MAX_HERO_ID)||(h>=1000&&h<1100)) && cleanInt(v)) shards[h] = (shards[h] || 0) + cleanInt(v);
+      if (Number.isInteger(h) && ((h >= 1 && h <= MAX_HERO_ID)||(h>1000&&h<=1100)) && cleanInt(v)) shards[h] = (shards[h] || 0) + cleanInt(v);
     }
   }
   m.shards = shards;
