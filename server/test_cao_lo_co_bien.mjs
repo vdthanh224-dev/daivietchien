@@ -18,7 +18,7 @@ console.log("=== Testing Cao Lỗ: Chế Nỏ Skill & Mechanics (4 Colors: Đỏ
 // 1. Check Hero definition and skills
 const caoLo = getHeroById("HERO_1");
 assert.equal(caoLo.name, "Cao Lỗ");
-assert.deepEqual(caoLo.skills, ["CHE_NO"], "Cao Lỗ chỉ có skill 1 Chế Nỏ, skill 2 Cơ Biến đã được loại bỏ");
+assert.deepEqual(caoLo.skills, ["CHE_NO", "LIEN_CHAU"], "Cao Lỗ Chế Nỏ + Liên Châu");
 assert.equal(caoLo.maxHp, 4);
 assert.match(SKILLS.CHE_NO.description, /rút bài bù tới khi đủ 2 lá bài Đen \(tối đa rút thêm 2 lá\)/, "Mô tả Chế Nỏ rút bù tới đủ 2 Đen tối đa 2");
 assert.match(SKILLS.CHE_NO.description, /Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài/, "Mô tả Chế Nỏ có hiệu ứng bốc 1 lá bài");
