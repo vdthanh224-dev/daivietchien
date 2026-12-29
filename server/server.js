@@ -176,7 +176,7 @@ async function appwriteMatchmakingRequest(path, options = {}) {
 const guildKey = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_GUILD_KEY") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_GUILD_KEY : undefined);
 const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
-import("./hero_open_gate.js").then(async m=>{m.setHeroOpenDb(guildDb);await m.loadHeroOpenRegistry(guildDb);const {HEROES}=await import("./functions/game-engine/src/heroes.js");for(const id of Object.keys(m.HERO_OPEN_REGISTRY)){try{m.openHero({heroId:Number(id),name:input.name||HEROES[`HERO_${id}`]?.name},m.HERO_OPEN_REGISTRY[id]);}catch{}}}).catch(()=>{});
+import("./hero_open_gate.js").then(async m=>{m.setHeroOpenDb(guildDb);await m.loadHeroOpenRegistry(guildDb);const {HEROES}=await import("./functions/game-engine/src/heroes.js");for(const id of Object.keys(m.HERO_OPEN_REGISTRY)){try{m.openHero({heroId:Number(id),name:HEROES[`HERO_${id}`]?.name},m.HERO_OPEN_REGISTRY[id]);}catch{}}}).catch(()=>{});
 const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
