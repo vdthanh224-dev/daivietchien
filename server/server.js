@@ -3322,7 +3322,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const ownerId = String(player?.userId || draftSlot?.userId || "");
           const claimedId = String(checkAccount.$id); // actor từ JWT, userId tự khai bị bỏ qua
           const ownerKnown = ownerId && ownerId !== "empty" && !/^(bot_|ai_)/i.test(ownerId);
-          const ownerMatches = !ownerKnown || (claimedId && (claimedId === ownerId || ownerId.startsWith(claimedId + "_")));
+          const _allOwners=[...(existingRoom?.draft?.slots||[]),...(existingRoom?.state?.players||[])].map(e=>String(e?.userId||"")).filter(x=>x&&x!=="empty"&&!/^(bot_|ai_)/i.test(x)); const ownerMatches = _allOwners.some(x=>x===claimedId||x.startsWith(claimedId+"_")) || (!existingRoom && ownerKnown===false);
           const inDraft = !!existingRoom?.draft && !existingRoom.draft.isCompleted && !!draftSlot && !draftSlot.isAI;
           const inBattle = existingRoom?.state?.status === "PLAYING" && !!player && player.abandoned !== true;
           const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle) && !(isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId));
