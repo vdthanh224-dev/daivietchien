@@ -56,7 +56,6 @@ export const GUILD_TASKS = [
   { id: "play_match", label: "Chơi 1 trận bất kỳ" },
   { id: "win_match", label: "Thắng 1 trận bất kỳ" },
   { id: "military_quest", label: "Hoàn thành 1 Quân Lệnh" },
-  { id: "estate_campaign", label: "Thu hoạch Dinh Thự" },
   { id: "shard", label: "Xin mảnh hoặc tặng mảnh 1 lần" },
   { id: "checkin_open", label: "Điểm danh và mở trang Quân Đoàn" },
 ];
@@ -92,7 +91,6 @@ export function recordGuildTaskEvent(member, event, now = Date.now()) {
   if (event === "play_match") done("play_match");
   else if (event === "win_match") { done("play_match"); done("win_match"); }
   else if (event === "military_quest") done("military_quest");
-  else if (event === "estate_campaign") done("estate_campaign");
   else if (event === "shard") done("shard");
   else if (event === "checkin") { daily.taskFlags.checkin = true; if (daily.taskFlags.opened) done("checkin_open"); }
   else if (event === "guild_open") { daily.taskFlags.opened = true; if (daily.taskFlags.checkin) done("checkin_open"); }

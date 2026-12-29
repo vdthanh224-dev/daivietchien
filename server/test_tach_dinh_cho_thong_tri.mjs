@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { DETACHED_FEATURES, ESTATE_ENABLED, MARKET_ENABLED, ATTR_TRAINING_ENABLED, isDetachedHttpAction } from "./campaign_gate.js";
+import { GUILD_TASKS, recordGuildTaskEvent } from "./guild_store.js";
+let n=0; const ok=(c,m)=>{assert(c,m);n++;console.log("PASS",m);};
+ok(!ESTATE_ENABLED&&!MARKET_ENABLED&&!ATTR_TRAINING_ENABLED,"cờ Dinh/chợ/Thống-Trí tắt");
+ok(Object.values(DETACHED_FEATURES).every(v=>v===false),"features contract đều false");
+for(const a of ["campaign_view","estate_view","estate_harvest","market_view","market_trade","attr_upgrade","campaign_attr_upgrade"]) ok(isDetachedHttpAction(a),`chặn ${a}`);
+ok(!isDetachedHttpAction("guild_view")&&!isDetachedHttpAction("mm_enqueue"),"không chặn action thường");
+const srv=readFileSync(new URL("./server.js",import.meta.url),"utf8");
+ok(!srv.includes("estate_store.js")&&!srv.includes("market_store.js"),"server không import Dinh/chợ chạy ngầm");
+ok(srv.includes("isDetachedHttpAction(input.action)"),"HTTP qua cổng tách");
+ok(!srv.includes("estateRules"),"health không quảng bá Dinh");
+ok(srv.includes("features: DETACHED_FEATURES")&&srv.includes("features:DETACHED_FEATURES"),"health/catalog báo features tách");
+ok(!GUILD_TASKS.some(t=>t.id==="estate_campaign"),"nhiệm vụ Quân Đoàn bỏ Dinh");
+const m={}; recordGuildTaskEvent(m,"estate_campaign"); ok(!m.daily.tasksDone.estate_campaign,"sự kiện Dinh không ghi nhiệm vụ");
+for(const f of ["estate_store.js","market_store.js","campaign_store.js","campaign_rules.js"]) ok(existsSync(new URL("./"+f,import.meta.url)),`giữ kho ${f}`);
+console.log(`\n${n}/${n} PASS test_tach_dinh_cho_thong_tri`);

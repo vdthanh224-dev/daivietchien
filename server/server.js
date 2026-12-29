@@ -33,8 +33,7 @@ import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
 import { LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeChatterCount, reportMuteMs, cappedMuteUntil, reportWeight, STREAK_WINDOW_MS } from "./lobby_chat_store.js";
 import { createCustomRoomStore } from "./custom_room_store.js";
 import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./matchmaking_queue_store.js";
-import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction } from "./campaign_gate.js";
-import { estateAction } from "./estate_store.js";
+import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, DETACHED_FEATURES, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction, isDetachedHttpAction } from "./campaign_gate.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
 import { masteryAction } from "./mastery_store.js";
@@ -42,7 +41,6 @@ import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
-import { marketAction } from "./market_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
@@ -2311,7 +2309,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView(),freeWeeklyHeroIds()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.filter(x=>Number(x?.heroId)===hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
-        return reply({ok:true,catalogVersion,cache:"versioned",campaignEnabled:CAMPAIGN_ENABLED,features:{campaign:CAMPAIGN_ENABLED},heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
+        return reply({ok:true,catalogVersion,cache:"versioned",campaignEnabled:CAMPAIGN_ENABLED,features:DETACHED_FEATURES,heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
       if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
@@ -2331,7 +2329,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
-      if(String(input.action).startsWith("market_")) return reply(await marketAction(guildDb,account,input));
+      if(isDetachedHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim","checkin_milestone_claim_all"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
         const m = await tx.get("guild_members", account.$id) || {};
@@ -2385,7 +2383,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
-      if(String(input.action).startsWith("estate_")) return reply(await estateAction(guildDb,account,input));
       if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(input.action==="admin_open_hero"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);const m=await import("./hero_open_gate.js");m.setHeroOpenDb(guildDb);await m.loadHeroOpenRegistry(guildDb);const {HEROES}=await import("./functions/game-engine/src/heroes.js");const id=Number(input.heroId);const r=await m.openHero({heroId:id,name:input.name||HEROES[`HERO_${id}`]?.name},input.check||{});return reply(r);}
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
@@ -3716,10 +3713,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignEnabled: CAMPAIGN_ENABLED,
-    features: { campaign: CAMPAIGN_ENABLED },
+    features: DETACHED_FEATURES,
     battlePersistence: guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key"),
     battleStore: battleStore.stats(),
-    estateRules: "villa-fields-v5-attributes",
     cardPresentationRules: "table-row-v1",
     damageRules: "water-weapon-events-v1",
     timestamp: new Date().toISOString(),
