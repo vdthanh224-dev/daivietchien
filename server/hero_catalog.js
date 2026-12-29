@@ -3,6 +3,7 @@ import { heroStatsById } from "./hero_stats_100.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
 import { heroGatePassed } from "./hero_open_gate.js";
 import { HERO_POOL_100, poolEntryForHero, heroPoolView, heroPoolCounts } from "./hero_pool_100.js";
+import { SKILL100_BY_POOL } from "./skill100_data.js";
 export { heroPoolView, heroPoolCounts };
 export { KY_SU_VERSION };
 
@@ -37,19 +38,8 @@ export function candidateIdsForSlot(slot, modeId = "2v2") {
   return slot.isAdmin ? ids.filter(isInHeroPool100) : ids.filter((id) => isHeroAvailableInMode(id, modeId));
 }
 // Mười tướng chữa skill đợt 1 + mười tướng đợt 2 chưa nghiệm thu; Lê Lai/Trần Quý Khoáng cả hai skill chết ở 1v1.
-export const HERO_UNFINISHED_MODES = Object.freeze(Object.fromEntries([
-  ...[2,4,7,10,13,19,25,26,29,33,34,40,43,44,45,48,50,54,56,58].map(id => [id, ALL_MODES]),
-  // Trùng tu chỉ số lớn đợt 10 tướng đầu (2026-12-28): ẩn cả 4 mode tới nghiệm thu.
-  ...[1,3,6,8,9].map(id => [id, ALL_MODES]),
-  // Chữa skill 35 tướng đợt 3-6 chưa nghiệm thu: ẩn cả 4 mode.
-  ...[59,72,98,5,16,18,27,42,52,60,61,66,71,75,76,79,86,88,90,91,92,63,68,69,74,83,84,89,93,94,95,96,97,99,100].map(id => [id, ALL_MODES]),
-  ...[111,112,113].map(id => [id, ALL_MODES]), // Hồng Bàng 3 mới nối danh tính, chờ AI/evidence
-  ...[114,115,116,117,118,119,120,121,122,123].map(id => [id, ALL_MODES]), // Thăng Long 10, chờ AI/evidence
-  ...[124,125,126,127,128,129,130,131].map(id => [id, ALL_MODES]), // Cận Đại 1/3, chờ AI/evidence
-  ...[132,133,134,135,136,137,138,139].map(id => [id, ALL_MODES]), // Cận Đại 2/3, chờ AI/evidence
-  ...[140,141,142,143,144,145,146,147,148].map(id => [id, ALL_MODES]), // Cận Đại 3/3, chờ AI/evidence
-  [80, ["1v1"]],
-]));
+// Bệ hạ chốt 2026-12-30: kỹ năng+thông số bản (2), mở cả 100, không cân bằng lại.
+export const HERO_UNFINISHED_MODES = Object.freeze({});
 export function heroModeGroup(modeId = "2v2") {
   const id = String(modeId || "2v2");
   if (id === "1v1" || id === "campaign_1v1" || id === "guild_boss_solo") return "1v1";
@@ -65,10 +55,7 @@ export function isHeroAvailableInMode(heroId, modeId = "2v2") {
   if (!Number.isInteger(id) || id < 1 || id > MAX_HERO_ID) return false;
   if (!isInHeroPool100(id)) return false;
   if (unfinishedModesForHero(id).includes(heroModeGroup(modeId))) return false;
-  // Cổng mở tướng nối game: tướng 101-110 Hồng Bàng đã qua cổng skill/AI/asset/cân bằng;
-  // tướng ngoài danh sách mở phải qua canOpenHero mới khả dụng.
-  if (id > 100) return heroGatePassed(id);
-  return true;
+  return true; // pool100 mở cả 100 mọi mode theo phán 2026-12-30, ngoài pool đã lọc ở trên
 }
 export function availableHeroIds(modeId = "2v2") {
   return allHeroIds().filter(id=>isHeroAvailableInMode(id,modeId));
@@ -79,7 +66,7 @@ export function heroAvailabilityView() {
     const statusSubText = unfinishedModes.length === 1 && unfinishedModes[0] === "1v1"
       ? "Gồm boss Quân Đoàn solo" : "";
     const pool = poolEntryForHero(heroId);
-    const stats = heroStatsById(heroId);
+    const stats = pool ? {hp:pool.hp,vo:pool.vo,tri:pool.tri,chinh:pool.chinh,thong:pool.thong} : heroStatsById(heroId);
     return { heroId, maxHp: stats?.hp || 0, voLuc: stats?.vo||0, triLuc: stats?.tri||0, chinhTri: stats?.chinh||0, thongSoai: stats?.thong||0,
       stats: stats ? { hp: stats.hp, vo: stats.vo, tri: stats.tri, chinh: stats.chinh, thong: stats.thong } : null,
       faction: pool?.faction || null, factionName: pool?.factionName || null,
@@ -394,7 +381,9 @@ const EXTRA_SKILL_TEXT = {
 export function heroSkillTabsView() {
   return pool100HeroIds().map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
-    const goc = (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
+    const _pool0 = poolEntryForHero(heroId); const s100 = _pool0 ? SKILL100_BY_POOL.get(_pool0.poolIndex) : null;
+    const goc = s100 ? s100.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.text)}`).join("\n")
+      : (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
       .filter(Boolean).join("\n");
     const diff = SKILL_TAB_DIFFS[String(heroId)] || ["Không đổi","Không đổi","Không đổi"];
@@ -402,11 +391,11 @@ export function heroSkillTabsView() {
       changed:text !== "Không đổi", tone:text === "Không đổi" ? "cold" : "hot",
       color:text === "Không đổi" ? "#1F6984" : "#BE3720"});
     const pool = poolEntryForHero(heroId);
-    const _st=heroStatsById(heroId); return { heroId, heroName:hero.name || `HERO_${heroId}`, voLuc:_st?.vo||0, triLuc:_st?.tri||0, chinhTri:_st?.chinh||0, thongSoai:_st?.thong||0, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
+    const _st=pool?{hp:pool.hp,vo:pool.vo,tri:pool.tri,chinh:pool.chinh,thong:pool.thong}:heroStatsById(heroId); return { heroId, heroName:pool?.name || hero.name || `HERO_${heroId}`, voLuc:_st?.vo||0, triLuc:_st?.tri||0, chinhTri:_st?.chinh||0, thongSoai:_st?.thong||0, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
       faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
       unfinishedModes:unfinishedModesForHero(heroId),
       statusText:heroAvailabilityView().find(v=>v.heroId===heroId)?.statusText || "",
-      tabs:[tab("goc","Gốc (2v2)",goc),tab("1v1","1v1",diff[0]),
+      tabs:[{...tab("goc","Gốc (2v2)",goc),changed:false,tone:"cold",color:"#1F6984"},tab("1v1","1v1",diff[0]),
         tab("vuong_trieu","Vương Triều",diff[1]),tab("quoc_chien","Quốc Chiến",diff[2])] };
   });
 }

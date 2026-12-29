@@ -9,8 +9,32 @@ export const RENAME_FEE_SILVER = 20000;
 export const RENAME_FEE_GOLD = 100;
 const INDEX_ID = "display_names_v1";
 function shardId(key){return INDEX_ID+"_"+(String(key||"")[0]||"0");}
-async function loadIndex(tx,keys){const idx={names:{},previous:{}};for(const id of [...new Set([INDEX_ID,...[...keys,..."abcdefghijklmnopqrstuvwxyz0123456789"].map(shardId)])]){const part=cleanIndex(await tx.get("guilds",id));Object.assign(idx.names,part.names);Object.assign(idx.previous,part.previous);}return idx;}
-async function saveIndex(tx,index,keys){for(const id of [...new Set([...keys,..."abcdefghijklmnopqrstuvwxyz0123456789"].map(shardId))]){const part={names:{},previous:{}};for(const [k,v] of Object.entries(index.names))if(shardId(k)===id)part.names[k]=v;for(const [k,v] of Object.entries(index.previous))if(shardId(k)===id)part.previous[k]=v;await tx.put("guilds",id,part);}await tx.put("guilds",INDEX_ID,{names:{},previous:{}});}
+const ALL_SHARDS=[..."abcdefghijklmnopqrstuvwxyz0123456789"].map(c=>INDEX_ID+"_"+c);
+// Chỉ đọc shard của khóa liên quan (+ sổ legacy INDEX_ID). Trước đây mỗi
+// backfill đọc 37 shard + ghi 38 shard: 89% reads, 97% writes khi load
+// trận (thẻ #38). Sổ legacy còn dữ liệu thì di trú một lần sang shard
+// rồi xóa legacy, tránh tên đã gỡ bị legacy hồi sinh.
+async function loadIndex(tx,keys,full=false){
+  const legacy=cleanIndex(await tx.get("guilds",INDEX_ID));
+  const legacyHas=Object.keys(legacy.names).length>0||Object.keys(legacy.previous).length>0;
+  const ids=full||legacyHas?ALL_SHARDS:[...new Set((keys||[]).filter(Boolean).map(shardId))];
+  const idx={names:{...legacy.names},previous:{...legacy.previous}};
+  for(const id of ids){const part=cleanIndex(await tx.get("guilds",id));Object.assign(idx.names,part.names);Object.assign(idx.previous,part.previous);}
+  if(legacyHas){await saveIndex(tx,idx,null,true);await tx.put("guilds",INDEX_ID,{names:{},previous:{}});}
+  idx._full=full||legacyHas;
+  idx._orig=new Map(ALL_SHARDS.map(id=>[id,JSON.stringify(shardPart(idx,id))]));
+  return idx;
+}
+// Chỉ ghi shard của khóa liên quan; keys=null ghi mọi shard (di trú/full).
+// Dọn dẹp cơ hội ở shard khác không ghi lại vẫn an toàn: hạn giữ tên cũ
+// và tính hợp lệ đều kiểm lại lúc dùng.
+function shardPart(index,id){const part={names:{},previous:{}};for(const [k,v] of Object.entries(index.names))if(shardId(k)===id)part.names[k]=v;for(const [k,v] of Object.entries(index.previous))if(shardId(k)===id)part.previous[k]=v;return part;}
+async function saveIndex(tx,index,keys,all=false){
+  const ids=all||!keys?ALL_SHARDS:[...new Set(keys.filter(Boolean).map(shardId))];
+  for(const id of ids){const part=shardPart(index,id);
+    if(index._orig&&index._orig.get(id)===JSON.stringify(part))continue; // shard không đổi không ghi
+    await tx.put("guilds",id,part);}
+}
 
 export function foldDisplayName(value) {
   return String(value || "")
@@ -310,6 +334,26 @@ function viewOf(account, member, index, isAdmin, now, prepared = null) {
   };
 }
 
+
+// member.displayNameIndexKey ghi khóa đang nằm trong chỉ mục. Có khóa này
+// thì chỉ nạp shard cũ + shard mới; chưa có (sổ cũ) quét toàn bộ một lần
+// rồi đóng dấu, lần sau rẻ. Chu trình A->B->A vẫn đối chiếu sổ thật.
+function indexKeysFor(member,account,extra=[],isAdmin=false){
+  const raw=member?.displayName||account?.name||"";
+  const cur=displayNameKey(raw);
+  const safe=displayNameKey(safeAccountDisplayName({$id:account?.$id,name:raw},isAdmin));
+  const prev=displayNameKey(member?.previousDisplayName||"");
+  // Tài khoản mới (member trống) chưa từng vào chỉ mục: không quét toàn bộ.
+  // Member cũ có tên mà chưa đóng dấu mới quét một lần để gỡ khóa cũ.
+  const legacyUnstamped=!member?.displayNameIndexKey&&!!(member?.displayName||member?.previousDisplayName);
+  return {cur,keys:[member?.displayNameIndexKey||"",cur,safe,prev,...extra].filter(Boolean),
+    full:legacyUnstamped};
+}
+function stampIndexKey(member,prepared){
+  const key=displayNameKey(prepared.safeName);
+  if(key&&member.displayNameIndexKey!==key){member.displayNameIndexKey=key;return true;}
+  return false;
+}
 export async function profileNameAction(db, account, input = {}, { isAdmin = false, now = Date.now() } = {}) {
   const uid = String(account?.$id || "");
   if (!uid) return { ok: false, code: "unauthorized", error: "Vui lòng đăng nhập lại." };
@@ -317,10 +361,12 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   if (action === "profile_name_view") {
     return db.transaction(async (tx) => {
       const member = await tx.get("guild_members", uid) || {};
-      const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||"")]);
+      const ik=indexKeysFor(member,account,[],isAdmin);
+      const index = await loadIndex(tx,ik.keys,ik.full);
       const prepared = prepareCurrentName(index, account, member, isAdmin, now);
-      if (prepared.memberChanged) await tx.put("guild_members", uid, member);
-      if (prepared.indexChanged) await saveIndex(tx,index,[displayNameKey(member.displayName||account.name||"")]);
+      const stamped=stampIndexKey(member,prepared);
+      if (prepared.memberChanged||stamped) await tx.put("guild_members", uid, member);
+      if (prepared.indexChanged) await saveIndex(tx,index,[...ik.keys,displayNameKey(prepared.safeName)],index._full);
       return viewOf(account, member, index, isAdmin, now, prepared);
     });
   }
@@ -332,7 +378,8 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
   const requestId = String(input.requestId || "").slice(0, 80);
   return db.transaction(async (tx) => {
     const member = await tx.get("guild_members", uid) || {};
-    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||""),checked.key]);
+    const ik=indexKeysFor(member,account,[checked.key],isAdmin);
+    const index = await loadIndex(tx,ik.keys,ik.full);
     const prepared = prepareCurrentName(index, account, member, isAdmin, now);
     const current = viewOf(account, member, index, isAdmin, now, prepared);
     // Biên lai chống trừ đôi: thử lại cùng requestId (mất mạng/bấm đúp)
@@ -429,8 +476,9 @@ export async function profileNameAction(db, account, input = {}, { isAdmin = fal
       for (const key of keys.slice(0, Math.max(0, keys.length - 20))) delete receipts[key];
       member.displayNameReceipts = receipts;
     }
+    member.displayNameIndexKey=checked.key;
     await tx.put("guild_members", uid, member);
-    await saveIndex(tx,index,[displayNameKey(current.name),checked.key]);
+    await saveIndex(tx,index,[...ik.keys,displayNameKey(current.name),checked.key],index._full);
     const view = viewOf({ ...account, name: checked.name }, member, index, isAdmin, now);
     return {
       ...view,
@@ -455,11 +503,13 @@ export async function backfillDisplayName(db, account, isAdmin = false) {
   if (!account?.$id) return false;
   return db.transaction(async tx => {
     const member = await tx.get("guild_members", account.$id) || {};
-    const index = await loadIndex(tx,[displayNameKey(member.displayName||account.name||"")]);
+    const ik=indexKeysFor(member,account,[],isAdmin);
+    const index = await loadIndex(tx,ik.keys,ik.full);
     const prepared = prepareCurrentName(index, account, member, isAdmin);
-    if (!prepared.memberChanged && !prepared.indexChanged) return false;
-    if (prepared.memberChanged) await tx.put("guild_members", account.$id, member);
-    if (prepared.indexChanged) await saveIndex(tx,index,[displayNameKey(member.displayName||account.name||"")]);
+    const stamped=stampIndexKey(member,prepared);
+    if (!prepared.memberChanged && !prepared.indexChanged && !stamped) return false;
+    if (prepared.memberChanged||stamped) await tx.put("guild_members", account.$id, member);
+    if (prepared.indexChanged) await saveIndex(tx,index,[...ik.keys,displayNameKey(prepared.safeName)],index._full);
     return true;
   }).catch(() => false);
 }

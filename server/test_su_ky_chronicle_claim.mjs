@@ -19,7 +19,13 @@ const outside = Array.from({length:148},(_,i)=>i+1).find(id => !poolIds.has(id))
 let m = { ownedHeroes: [outside, 999, "x", true], silver: 0, tickets: 0, pendingShards: 0 };
 let v = chronicleView(m, { now });
 ok(v.chronicle.ownedTotal === 0 && v.chronicle.claimableCount === 0, "ngoai pool 0 tien do");
-ok(v.chronicle.chapters[6].unopened === 0 && v.chronicle.chapters[7].unopened === 0, "Can Dai da noi catalog100 (an cho AI, khong con heroId 0)");
+ok(v.chronicle.chapters[6].unopened === 0 && v.chronicle.chapters[7].unopened === 0, "Can Dai mo playable (48-52)");
+const allH = v.chronicle.chapters.flatMap(c => c.heroes);
+ok(allH.find(h => h.heroId === 111).playable === true && allH.find(h => h.heroId === 148).playable === true, "111/148 playable");
+ok(allH.find(h => h.heroId === 101).playable === true, "101 kha dung playable");
+ok(allH.filter(h => h.playable).length === 100, "playable dung 100 kha dung Goc");
+const vAdmin = chronicleView({ ownedHeroes: [] }, { now, isAdmin: true });
+ok(vAdmin.chronicle.chapters.flatMap(c => c.heroes).find(h => h.heroId === 148).playable === true, "admin playable nhu nguoi thuong");
 // Đồng chương1: 6 sở hữu -> 1000 Bạc + 1 Vé, claim lại duplicate không cấp đôi.
 m = { ownedHeroes: ch1.slice(0, 6), silver: 10, tickets: 0, pendingShards: 0 };
 let r = chronicleClaim(m, { chapter: 1, tier: "bronze", requestId: "chronicle-v2-u-1-bronze" }, { now });

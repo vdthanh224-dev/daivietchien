@@ -1,4 +1,4 @@
-import { MAX_HERO_ID, pool100HeroIds } from "./hero_catalog.js";
+import { MAX_HERO_ID, pool100HeroIds, availableHeroIds } from "./hero_catalog.js";
 import { HERO_POOL_100 } from "./hero_pool_100.js";
 // Thần Điện: quay đều đủ 100 tướng, không bảo hiểm (Bệ hạ chốt 2026-12-26).
 // Bể quay giữ 100; sổ sở hữu/mảnh giữ tới 110 để tướng 101-110 đã có không bị xóa.
@@ -74,7 +74,10 @@ export function normalizeGachaMember(m, now = Date.now()) {
 export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_view") return db.transaction(async tx => {
     const m = normalizeGachaMember(await tx.get("guild_members", user.$id) || {}, now);
+    const playableNow=availableHeroIds("2v2").length;
+    const catalogConnected=HERO_POOL_100.filter(e=>e.heroId>0).length;
     return { ok: true, poolSize: 100, odds: "1/100", pity: false, serverTime: now,
+      transparency:{poolSize:100,playableNow,notYetPlayable:100-playableNow,catalogConnected,oddsEach:"1/100",oddsPlayableNow:playableNow+"/100",label:`Bể 100 tướng, mỗi tướng 1/100. Hiện ${playableNow}/100 tướng ra trận được; ${100-playableNow} tướng còn lại nhận mảnh, mở khi ra trận.`},
       shards: m.shards, ownedHeroes: m.ownedHeroes, heroTickets: m.tickets, tickets: m.tickets,
       skinTickets: m.skinTickets, unlockCost: 10, exchangeCost: 3, ticketExchangeCost: 20 };
   });

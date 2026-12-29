@@ -42,8 +42,8 @@ const catalogSrc = readFileSync(new URL("./hero_catalog.js", import.meta.url), "
 const tracLac = catalogSrc.match(/TRAC_LAC:\[.*?\]/s)?.[0] || "";
 assert.ok(/87,5/.test(tracLac) && !/\+1 sát thương/.test(tracLac), `desc TRAC_LAC: ${tracLac}`);
 
-// Bỏ hao lính /30: nhận sát thương không trừ lính.
-assert.ok(!engineSrc.includes("_soldierDmgRemainder"), "không còn hao lính theo sát thương /30");
+// Hao lính V2 mới dòng72: đủ 30 sát thương thật mất 1 lính, dư cộng dồn.
+assert.ok(engineSrc.includes("_soldierDmgRemainder"), "có hao lính theo sát thương thật /30");
 
 const mk = () => {
   const s = initGame("the18-" + Math.random(), [1, 2, 9, 10].map((n, i) =>
@@ -56,11 +56,11 @@ const mk = () => {
 const slashLethal = (s) => applyDamageToPlayer(s, 2, 100, "Trảm", "NORMAL", true, { attackerSeat: 1, bigScaled: true, skipTriReduction: true });
 const chinhDraws = (s) => (s.actionHistory || []).filter(a => a.type === "CHINH_TRI_DRAW").length;
 
-// Hao lính: đòn không chí tử cũng không trừ lính.
+// Hao lính: 90 sát thương thật mất 3 lính.
 {
   const s = mk(); s.players[1].hp = 500;
   applyDamageToPlayer(s, 2, 90, "Trảm", "NORMAL", true, { attackerSeat: 1, bigScaled: true });
-  assert.equal(s.players[1].soldiersRemaining, 50, "sát thương không hao lính");
+  assert.equal(s.players[1].soldiersRemaining, 47, "90 ST thật hao 3 lính");
 }
 
 // Cứu sống: Chính Trị xét sau hấp hối, người được cứu (Chính cao) rút 1.

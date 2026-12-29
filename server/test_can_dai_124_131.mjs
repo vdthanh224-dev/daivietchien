@@ -1,4 +1,4 @@
-// Đợt Cận Đại 1/3 thẻ #3: nối danh tính 124-131, ẩn 4 mode, engine 16 skill.
+// Đợt Cận Đại 1/3 thẻ #3: nối danh tính 124-131, mở cả 100, engine 16 skill.
 // Chạy: node server/test_can_dai_124_131.mjs
 import assert from "node:assert/strict";
 import { pool100HeroIds, availableHeroIds, candidateIdsForSlot, unfinishedModesForHero, MAX_HERO_ID } from "./hero_catalog.js";
@@ -11,14 +11,14 @@ import { initGame, applyDamageToPlayer, hbSlashBonus, getDistance, getHandLimit,
 
 assert.equal(MAX_HERO_ID, 148);
 assert.equal(pool100HeroIds().length, 100, "catalog sau Can Dai 3/3 100");
-assert.equal(availableHeroIds("2v2").length, 35, "khả dụng Gốc giữ 35");
+assert.equal(availableHeroIds("2v2").length, 100, "khả dụng Gốc mở cả 100 (48-52)");
 const batch = [[76,124],[77,125],[78,126],[79,127],[80,128],[81,129],[82,130],[83,131]];
 const names = ["Nguyễn Hữu Cảnh","Lê Quý Đôn","Đoàn Thị Điểm","Nguyễn Nhạc","Nguyễn Huệ","Nguyễn Lữ","Bùi Thị Xuân","Trần Quang Diệu"];
 const skillNames = ["Mở Gia Định","Lập Phủ","Loại Ngữ","Kiến Văn","Chinh Phụ Ngâm","Hồng Hà","Ấp Tây Sơn","Thái Đức Đế","Đống Đa","Hành Quân Chớp","Đông Định Vương","Giữ Gia Định","Tượng Chiến","Voi Chiến","Hổ Tướng","Giữ Quy Nhơn"];
 batch.forEach(([poolIndex, heroId], i) => {
   const e = HERO_POOL_100.find(x => x.poolIndex === poolIndex);
   assert.equal(e.heroId, heroId, e.name); assert.equal(e.name, names[i]);
-  assert.deepEqual(unfinishedModesForHero(heroId), ["goc","1v1","vuong_trieu","quoc_chien"], e.name);
+  assert.deepEqual(unfinishedModesForHero(heroId), [], e.name);
   const st = heroStatsById(heroId);
   assert.deepEqual([st.hp,st.vo,st.tri,st.chinh,st.thong], [e.hp,e.vo,e.tri,e.chinh,e.thong], e.name+" stats");
   assert.deepEqual(HEROES[`HERO_${heroId}`].stats, {hp:e.hp,vo:e.vo,tri:e.tri,chinh:e.chinh,thong:e.thong}, e.name+" heroes stats");
@@ -31,7 +31,7 @@ batch.forEach(([poolIndex, heroId], i) => {
 });
 const cand = [124,128,131,101];
 assert.deepEqual(candidateIdsForSlot({isAdmin:true,candidateHeroIds:cand},"2v2"), cand, "admin candidate có 124-131");
-assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), [101], "người thường bị chặn");
+assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), cand, "người thường candidate qua cả (mở 100)");
 
 // Di trú mảnh 1076-1083 -> 124-131 bảo toàn, chạy lại không đôi.
 const shards = { 124: 1 }; for (const [pi] of batch) shards[1000+pi] = 2;
@@ -141,4 +141,4 @@ const card = (id,suit="Spade") => ({id,name:"Trảm",subType:0,suit,rank:7,categ
   assert.ok(SKILLS.KIEN_VAN.description.includes("phán xét"));
   assert.equal(P(s,1).generalName, "Lê Quý Đôn");
 }
-console.log("PASS can dai 124-131: catalog 100, kha dung 35, o ngan hang 0, engine 16 skill");
+console.log("PASS can dai 124-131: catalog 100, kha dung 100, o ngan hang 0, engine 16 skill");

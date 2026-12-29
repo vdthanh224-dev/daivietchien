@@ -1,4 +1,4 @@
-// Đợt Cận Đại 3/3 thẻ #3: nối danh tính 140-148, ẩn 4 mode, engine 18 skill.
+// Đợt Cận Đại 3/3 thẻ #3: nối danh tính 140-148, mở cả 100, engine 18 skill.
 // Chạy: node server/test_can_dai_140_148.mjs
 import assert from "node:assert/strict";
 import { pool100HeroIds, availableHeroIds, candidateIdsForSlot, unfinishedModesForHero, MAX_HERO_ID } from "./hero_catalog.js";
@@ -11,7 +11,7 @@ import { initGame, applyDamageToPlayer, hbSlashBonus, handleEndTurn, handleUseSk
 
 assert.equal(MAX_HERO_ID, 148);
 assert.equal(pool100HeroIds().length, 100, "catalog 91->100");
-assert.equal(availableHeroIds("2v2").length, 35, "khả dụng Gốc giữ 35");
+assert.equal(availableHeroIds("2v2").length, 100, "khả dụng Gốc mở cả 100 (48-52)");
 assert.equal(HERO_POOL_100.filter(e => !e.heroId).length, 0, "pool không còn heroId 0");
 const batch = [[92,140],[93,141],[94,142],[95,143],[96,144],[97,145],[98,146],[99,147],[100,148]];
 const names = ["Hoàng Diệu","Nguyễn Đình Chiểu","Đinh Công Tráng","Phạm Bành","Trịnh Tráng","Trịnh Sâm","Hoàng Ngũ Phúc","Nguyễn Trường Tộ","Phan Thanh Giản"];
@@ -19,7 +19,7 @@ const skillNames = ["Tổng Đốc","Tuẫn Thành","Lục Vân Tiên","Văn T�
 batch.forEach(([poolIndex, heroId], i) => {
   const e = HERO_POOL_100.find(x => x.poolIndex === poolIndex);
   assert.equal(e.heroId, heroId, e.name); assert.equal(e.name, names[i]);
-  assert.deepEqual(unfinishedModesForHero(heroId), ["goc","1v1","vuong_trieu","quoc_chien"], e.name);
+  assert.deepEqual(unfinishedModesForHero(heroId), [], e.name);
   const st = heroStatsById(heroId);
   assert.deepEqual([st.hp,st.vo,st.tri,st.chinh,st.thong], [e.hp,e.vo,e.tri,e.chinh,e.thong], e.name+" stats");
   assert.deepEqual(HEROES[`HERO_${heroId}`].stats, {hp:e.hp,vo:e.vo,tri:e.tri,chinh:e.chinh,thong:e.thong}, e.name+" heroes stats");
@@ -32,7 +32,7 @@ batch.forEach(([poolIndex, heroId], i) => {
 });
 const cand = [140,144,148,101];
 assert.deepEqual(candidateIdsForSlot({isAdmin:true,candidateHeroIds:cand},"2v2"), cand, "admin candidate có 140-148");
-assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), [101], "người thường bị chặn");
+assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), cand, "người thường candidate qua cả (mở 100)");
 
 // Di trú mảnh 1092-1100 -> 140-148 bảo toàn, chạy lại không đôi.
 const shards = { 140: 1 }; for (const [pi] of batch) shards[1000+pi] = 2;
@@ -188,4 +188,4 @@ const dmg = (s,seat,amt,attackerSeat,slash=true) =>
   assert.ok(P(s3,4).equipments.some(c=>c.id==="w"), "đồng minh nhận trang bị");
   assert.equal(P(s3,1).hand.length, 0); assert.equal(P(s3,1).equipments.length, 0);
 }
-console.log("PASS can dai 140-148: catalog 100, kha dung 35, o ngan hang 0, engine 18 skill");
+console.log("PASS can dai 140-148: catalog 100, kha dung 100, o ngan hang 0, engine 18 skill");

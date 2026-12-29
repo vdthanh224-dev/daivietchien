@@ -1,4 +1,4 @@
-import { MAX_HERO_ID } from "./hero_catalog.js";
+import { MAX_HERO_ID, isInHeroPool100 } from "./hero_catalog.js";
 import { normalizeHeroLevels, normalizeEquippedSkins } from "./hero_level_store.js";
 // Cấp tài khoản: Lv50 ~2 tháng, Lv80 ~5 tháng chơi đều (~80 EXP/ngày).
 // Chi phí cấp 1→49 tăng dần, tổng tới Lv50 = 4.998 EXP; từ Lv50 mỗi cấp
@@ -152,17 +152,27 @@ export async function accountLevelAction(db, account, input, now = Date.now()) {
     }
     if (action === "account_level_shard_spend") {
       const heroId = (typeof input.heroId==="number"||typeof input.heroId==="string"?Number(input.heroId):NaN), amount = Number(input.amount);
-      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) return { error: "Hãy chọn tướng." };
-      if (!Number.isInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ." };
+      if (!Number.isInteger(heroId) || heroId < 1 || heroId > 148) return { error: "Hãy chọn tướng.", code: "invalid_hero" };
+      // Mảnh tự chọn (pendingShards) chỉ tiêu cho tướng thuộc danh sách 100.
+      if (!isInHeroPool100(heroId)) return { error: "Mảnh tự chọn chỉ dùng cho tướng thuộc danh sách 100.", code: "hero_not_in_pool" };
+      if (!Number.isSafeInteger(amount) || amount <= 0) return { error: "Số mảnh không hợp lệ.", code: "invalid_amount" };
       const rid = String(input.requestId || "").slice(0, 80);
-      m.shardSpendReceipts = m.shardSpendReceipts && typeof m.shardSpendReceipts === "object" ? m.shardSpendReceipts : {};
-      if (rid && Object.hasOwn(m.shardSpendReceipts, "r:" + rid))
+      m.shardSpendReceipts = m.shardSpendReceipts && typeof m.shardSpendReceipts === "object" && !Array.isArray(m.shardSpendReceipts) ? m.shardSpendReceipts : {};
+      if (rid && Object.hasOwn(m.shardSpendReceipts, "r:" + rid)) {
+        const prev = m.shardSpendReceipts["r:" + rid];
+        if (prev && typeof prev === "object" && (prev.heroId !== heroId || prev.amount !== amount))
+          return { error: "Mã yêu cầu đã dùng cho giao dịch khác.", code: "request_mismatch" };
         return { ...accountLevelView(m), duplicate: true, granted: {} };
-      if (int(m.pendingShards) < amount) return { error: "Không đủ mảnh tự chọn.", code: "insufficient_shards" };
-      if (rid) m.shardSpendReceipts["r:" + rid] = now;
-      m.pendingShards = int(m.pendingShards) - amount;
+      }
+      const shardsOk = m.shards == null || (typeof m.shards === "object" && !Array.isArray(m.shards));
+      if (!Number.isSafeInteger(m.pendingShards ?? 0) || (m.pendingShards ?? 0) < 0 || !shardsOk
+          || !Number.isSafeInteger((m.shards || {})[heroId] ?? 0) || ((m.shards || {})[heroId] ?? 0) < 0)
+        return { error: "Sổ mảnh không hợp lệ; hãy liên hệ hỗ trợ, mảnh chưa bị trừ.", code: "wallet_dirty" };
+      if ((m.pendingShards ?? 0) < amount) return { error: "Không đủ mảnh tự chọn.", code: "insufficient_shards" };
+      if (rid) m.shardSpendReceipts["r:" + rid] = { heroId, amount, at: now };
+      m.pendingShards = (m.pendingShards ?? 0) - amount;
       m.shards = m.shards && typeof m.shards === "object" ? m.shards : {};
-      m.shards[heroId] = int(m.shards[heroId]) + amount;
+      m.shards[heroId] = (m.shards[heroId] ?? 0) + amount;
       await tx.put("guild_members", account.$id, m);
       return { ...accountLevelView(m), granted: { shards: { [heroId]: amount } } };
     }

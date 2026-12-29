@@ -36,7 +36,7 @@ function freshAuth(account, now) {
 export async function deletionGate(db, account, action) {
   if (!account?.$id) return null;
   if (["account_delete_view","account_delete_cancel","account_delete_request","logout_all","legal_view","legal_data_delete_request"].includes(action)) return null; // overlay chờ xóa vẫn xem thông tin/trạng thái
-  let m; try { m = await db.transaction(async tx => await tx.get("guild_members", account.$id)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
+  let m,retention; try { ({m,retention} = await db.transaction(async tx => ({m:await tx.get("guild_members", account.$id),retention:await tx.get("guilds", RETENTION_ID)}))); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (m?.deletion?.locked) return { blocked:true, error: "Tài khoản đang khóa chờ xóa. Đăng nhập lại và xác thực để hủy xóa.", code: "account_locked_deletion", deletion: m.deletion, hidden: true };
   const iatMs = account.authIssuedAt ? (account.authIssuedAt<1e12?account.authIssuedAt*1000:account.authIssuedAt) : 0;
   // Chỉ JWT hủy đúng iat và đăng nhập từ epoch trở đi mới sống;
@@ -44,7 +44,6 @@ export async function deletionGate(db, account, action) {
   if (m?.sessionEpochAt && (!iatMs || (iatMs < Math.floor(m.sessionEpochAt/1000)*1000 && iatMs !== m.sessionAllowedIat)))
     return { blocked:true, error: "Phiên đăng nhập đã bị đăng xuất mọi thiết bị.", code: "session_revoked", sessionEpoch: m.sessionEpoch || 0 };
   if (m?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
-  let retention; try { retention = await db.transaction(async tx => await tx.get("guilds", RETENTION_ID)); } catch { return { blocked:true, error: "Không kiểm tra được trạng thái tài khoản.", code: "deletion_gate_unavailable" }; }
   if (retention?.[account.$id]?.deletedAt) return { blocked:true, error: "Tài khoản đã bị xóa.", code: "account_deleted" };
   return null;
 }

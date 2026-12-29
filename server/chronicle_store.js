@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { HERO_POOL_100, HERO_FACTIONS } from "./hero_pool_100.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
 import { masteryTierForMatches } from "./mastery_store.js";
+import { isHeroAvailableInMode, unfinishedModesForHero } from "./hero_catalog.js";
 
 export const CHRONICLE_VERSION = 2;
 export const CHRONICLE_TIERS = ["bronze", "silver", "gold"];
@@ -132,9 +133,11 @@ export function chronicleView(member, { masteryHeroes = {}, isAdmin = false, now
     const heroes = ch.heroes.map(e => {
       const heroId = Number(e.heroId) || 0;
       const isOwned = heroId > 0 && owned.has(heroId);
+      const playable = heroId > 0 && isHeroAvailableInMode(heroId, "2v2");
       return { poolIndex: e.poolIndex, name: e.name, heroId, faction: e.faction,
-        factionName: e.factionName, inPool: true, playable: heroId > 0,
-        unopened: heroId <= 0, owned: isOwned, trained: heroId > 0 && trainedOf(heroId) };
+        factionName: e.factionName, inPool: true, playable,
+        unopened: !playable, unfinishedModes: unfinishedModesForHero(heroId),
+        owned: isOwned, trained: heroId > 0 && trainedOf(heroId) };
     });
     const ownedCount = heroes.filter(h => h.owned).length;
     const trainedCount = heroes.filter(h => h.trained).length;

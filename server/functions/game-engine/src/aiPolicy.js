@@ -1047,6 +1047,14 @@ export function buildAiTurnPlans(state, ai, rules) {
     const pick = [ai, ...allies].filter((x) => x.hp < x.maxHp).sort((a, b) => a.hp - b.hp)[0];
     if (pick) skill('Bình An Vương', pick, spare[0], 72 - keep(spare[0]) / 4);
   }
+  if (heroHasSkill(ai, 'MY_LUONG') && foe && spare.length)
+    skill('Mỹ Lương', foe, spare[0], 66 - keep(spare[0]) / 4);
+  if (heroHasSkill(ai, 'DOT_TAU') && foe) {
+    const red = spare.find((c) => ['Đỏ', 'Cam'].includes(c.suit)) || hand.find((c) => ['Đỏ', 'Cam'].includes(c.suit) && c.subType !== 'BANDAGE');
+    if (red) skill('Đốt Tàu', foe, red, 84 - keep(red) / 4);
+  }
+  if (heroHasSkill(ai, 'CANH_TAN') && (ai.equipments || []).length >= 2 && hpUnits(ai) <= 4)
+    skill('Canh Tân', null, null, 62);
   if (heroHasSkill(ai, 'THAI_TONG_THINH') && allies.length) {
     const pick = [...allies].sort((a, b) => a.hand.length - b.hand.length)[0];
     skill('Thái Tông Thịnh', pick, null, 58);

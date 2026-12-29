@@ -25,22 +25,22 @@ ok("10 tướng: máu/bộ4 giữ nguyên, 20 skill V2 đúng số PDF",()=>{
   const h=HEROES[`HERO_${id}`]; assert.equal(h.name,name);
   assert.deepEqual(h.stats,{hp,vo,tri,chinh,thong}); assert.equal(h.skills.length,2);}
  const all=Object.values(TABLE).length; assert.equal(all,10);
- assert.ok(SKILLS.BACH_VIET.description.includes("+5 Thống"));
+ assert.ok(SKILLS.BACH_VIET.description.includes("+10 Thống"));
  assert.ok(SKILLS.BOC_TRUNG.description.includes("100 Trứng"));
- assert.ok(SKILLS.DANG_LU.description.includes("25 + 15"));
- assert.ok(SKILLS.GAY_NON.description.includes("giảm 120"));
- assert.ok(SKILLS.NO_THAN.description.includes("75 sát thương"));
- assert.deepEqual(availableHeroIds("2v2").filter(i=>i>100),[101,102,103,104,105,106,107,108,109,110]);});
+ assert.ok(SKILLS.DANG_LU.description.includes("40 sát thương Thủy"));
+ assert.ok(SKILLS.GAY_NON.description.includes("giảm 70"));
+ assert.ok(SKILLS.NO_THAN.description.includes("60 sát thương"));
+ assert.equal(availableHeroIds("2v2").length,100);}); // phán 2026-12-30 đưa 100 vào game luôn});
 const mk=(ids)=>{const s=initGame("v2",ids.map((n,i)=>({seat:i+1,heroId:`HERO_${n}`,isAI:true})),"2v2",{firstTeamId:"dragon"});
  s.phase="PLAY";s.waitingTargetSeat=0;return s;};
 const P=(s,seat)=>s.players.find(p=>p.seat===seat);
 const direct=(s,src,tgt,amt)=>noRandom(()=>applyDamageToPlayer(s,tgt,amt,"Test","NORMAL",false,
  {attackerSeat:src,bigScaled:true,skipTriReduction:true,hbDirect:true}));
-ok("V2 hệ số: Trảm 2,5xVõ qua Trí, lính Võ 8, Bách Việt +5 Thống",()=>{
+ok("V2 hệ số: Trảm 2,5xVõ qua Trí, lính Võ 8, Bách Việt +10 Thống",()=>{
  const s=mk([101,105,106,110]); s.turnSeat=1;
  handleUseSkill(s,1,"bach_viet");
  assert.equal(P(s,1).hb.bachVietFrom,1);
- assert.equal(thongSoaiSoldierCount(P(s,4)),Math.ceil((88+5)/10));
+ assert.equal(thongSoaiSoldierCount(P(s,4)),Math.ceil((88+10)/10));
  const hp=P(s,2).hp; const card=P(s,1).hand.find(c=>c.name.startsWith("Trảm"))||s._deck.find(c=>c.name==="Trảm");
  if(!P(s,1).hand.includes(card)){s._deck.splice(s._deck.indexOf(card),1);P(s,1).hand.push(card);}
  noRandom(()=>handlePlayCard(s,1,card.id,2));
@@ -50,18 +50,18 @@ ok("Trăm Trứng: 100 Trứng chặn chí tử chừa 1 máu",()=>{
  const s=mk([102,105,106,110]); assert.equal(P(s,1).hb.trung,100);
  P(s,1).hp=30; P(s,2).hand=[]; direct(s,2,1,100);
  assert.equal(P(s,1).hp,1); assert.equal(P(s,1).hb.trung,29);});
-ok("Dâng Núi giảm 70 ngưỡng 25; Gậy Nón giảm 120; Cổ Loa giảm 30",()=>{
+ok("Dâng Núi giảm 60; Gậy Nón giảm 70 (bản 2)",()=>{
  const s=mk([104,105,107,110]); P(s,1).hand=P(s,1).hand.slice(0,3);
- const hp=P(s,1).hp; direct(s,2,1,100); assert.equal(hp-P(s,1).hp,30);
+ const hp=P(s,1).hp; direct(s,2,1,100); assert.equal(hp-P(s,1).hp,40);
  const s2=mk([107,105,106,110]); P(s2,1).hand=P(s2,1).hand.slice(0,3);
- const hp2=P(s2,1).hp; direct(s2,2,1,100); assert.equal(hp2-P(s2,1).hp,0);});
-ok("Dâng Lũ cuối lượt 25+vòng; Đảo Hoang hồi 50; Nỏ Thần 75/40",()=>{
+ const hp2=P(s2,1).hp; direct(s2,2,1,100); assert.equal(hp2-P(s2,1).hp,30);});
+ok("Dâng Lũ cuối lượt 40; Nỏ Thần 60/30 (bản 2)",()=>{
  const s=mk([105,106,109,110]); s.turnSeat=1;s.phase="PLAY";s.roundNumber=4;
  for(const p of s.players)p.hand=[]; const hp=P(s,2).hp; handleEndTurn(s,1);
- assert.ok(hp-P(s,2).hp>=25);
+ assert.ok(hp-P(s,2).hp>=40);
  const s2=mk([110,105,106,109]); s2.turnSeat=1;s2.phase="PLAY";
  P(s2,1).hand=P(s2,1).hand.slice(0,3); P(s2,2).equipments=[];
- const hp2=P(s2,2).hp; handleUseSkill(s2,1,"no_than",2); assert.equal(hp2-P(s2,2).hp,75);});
+ const hp2=P(s2,2).hp; handleUseSkill(s2,1,"no_than",2); assert.equal(hp2-P(s2,2).hp,60);});
 ok("Ngựa Sắt +40 Trảm đầu; Chằn Tinh +40 địch máu >= mình",()=>{
  const s=mk([106,105,109,110]); s.turnSeat=1; handleUseSkill(s,1,"ngua_sat");
  P(s,1).hb.slashCountTurn=1; assert.equal(hbSlashBonus(s,P(s,1),P(s,2),{},null),40);

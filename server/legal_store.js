@@ -378,7 +378,7 @@ export async function legalAction(db, account, input, opts = {}) {
   const allowed = ["legal_view", "legal_otp_send", "legal_otp_verify",
     "legal_phone_change_send", "legal_phone_change_verify",
     "legal_consent_update", "legal_data_export", "legal_data_delete_request",
-    "legal_play_heartbeat", "email_reward_claim",
+    "legal_play_heartbeat", "email_reward_claim", "email_verification_send",
     "verify_email_claim", "verify_legal_submit", "verify_view"];
   if (!allowed.includes(action)) return { error: "Thao tác xác thực không hợp lệ.", code: "invalid_action" };
   if (action === "legal_otp_send" || action === "verify_legal_submit") {
@@ -391,6 +391,44 @@ export async function legalAction(db, account, input, opts = {}) {
     if (action === "legal_view" || action === "verify_view") {
       return { ok: true, emailVerified: !!account.emailVerification, legalGateEnabled: opts.legalGateEnabled === true,
         legal: legalView(m, now, opts), emailReward: { claimed: !!m.emailReward } };
+    }
+    if (action === "email_verification_send") {
+      // Gửi lại thư xác thực email (thẻ #35): server giữ cooldown/trần/biên lai,
+      // client gọi Appwrite Account.createVerification(verificationUrl) bằng
+      // session của chính người chơi. Không chặn chơi, không bật cổng pháp lý.
+      if (account.emailVerification)
+        return { ok: true, alreadyVerified: true, emailVerified: true, resendAfterSec: 0, attemptsLeft: 0 };
+      if (!account.email) return { error: "Tài khoản chưa có email.", code: "email_missing" };
+      const rid = String(input.requestId || "").slice(0, 80);
+      const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10); // ngày VN
+      const st = m.emailVerifySend && typeof m.emailVerifySend === "object" && !Array.isArray(m.emailVerifySend)
+        ? m.emailVerifySend : {};
+      if (st.day !== day) { st.day = day; st.count = 0; }
+      st.receipts = st.receipts && typeof st.receipts === "object" ? st.receipts : {};
+      if (rid && st.receipts[rid]) {
+        if (input.deliveryFailed === true) { // client gọi Appwrite lỗi: nhả chỗ, không đốt trần/cooldown
+          delete st.receipts[rid]; st.count = Math.max(0, int(st.count) - 1);
+          if (st.lastRequestId === rid) st.lastSentAt = 0;
+          m.emailVerifySend = st; await tx.put("guild_members", account.$id, m);
+          return { ok: true, released: true, resendAfterSec: 0, attemptsLeft: Math.max(0, 5 - int(st.count)) };
+        }
+        return { ok: true, duplicate: true, provider: "appwrite_client",
+          verificationUrl: opts.verificationUrl || "", resendAfterSec: 60,
+          attemptsLeft: Math.max(0, 5 - int(st.count)) };
+      }
+      if (int(st.count) >= 5)
+        return { error: "Đã gửi lại thư xác thực đủ 5 lần hôm nay, hãy thử lại vào ngày mai.", code: "email_verify_daily_limit", attemptsLeft: 0 };
+      const since = now - int(st.lastSentAt);
+      if (st.lastSentAt && since < 60000)
+        return { error: "Hãy chờ 60 giây trước khi gửi lại thư xác thực.", code: "email_verify_cooldown",
+          resendAfterSec: Math.ceil((60000 - since) / 1000), attemptsLeft: Math.max(0, 5 - int(st.count)) };
+      st.count = int(st.count) + 1; st.lastSentAt = now; st.lastRequestId = rid;
+      if (rid) st.receipts[rid] = now;
+      for (const k of Object.keys(st.receipts)) if (now - int(st.receipts[k]) > 86400000) delete st.receipts[k];
+      m.emailVerifySend = st; await tx.put("guild_members", account.$id, m);
+      return { ok: true, provider: "appwrite_client", verificationUrl: opts.verificationUrl || "",
+        resendAfterSec: 60, attemptsLeft: Math.max(0, 5 - st.count),
+        message: "Hãy mở hộp thư để bấm link xác thực; chưa xác thực vẫn chơi bình thường." };
     }
     if (action === "email_reward_claim" || action === "verify_email_claim") {
       if (!account.emailVerification) return { error: "Email chưa được máy chủ xác thực.", code: "email_unverified" };

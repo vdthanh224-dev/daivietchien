@@ -1,4 +1,4 @@
-// Đợt Thăng Long 10 thẻ #3: nối danh tính 114-123, ẩn 4 mode, engine 20 skill.
+// Đợt Thăng Long 10 thẻ #3: nối danh tính 114-123, mở cả 100, engine 20 skill.
 // Chạy: node server/test_thang_long_114_123.mjs
 import assert from "node:assert/strict";
 import { pool100HeroIds, availableHeroIds, candidateIdsForSlot, unfinishedModesForHero, MAX_HERO_ID } from "./hero_catalog.js";
@@ -11,12 +11,12 @@ import { initGame, handleUseSkill, applyDamageToPlayer, hbSlashBonus, drawCards 
 
 assert.equal(MAX_HERO_ID, 148);
 assert.equal(pool100HeroIds().length, 100, "catalog sau Can Dai 3/3 100");
-assert.equal(availableHeroIds("2v2").length, 35, "khả dụng Gốc giữ 35");
+assert.equal(availableHeroIds("2v2").length, 100, "khả dụng Gốc mở cả 100 (48-52)");
 const batch = [[35,114],[36,115],[37,116],[38,117],[39,118],[40,119],[41,120],[42,121],[43,122],[44,123]];
 for (const [poolIndex, heroId] of batch) {
   const e = HERO_POOL_100.find(x => x.poolIndex === poolIndex);
   assert.equal(e.heroId, heroId, e.name);
-  assert.deepEqual(unfinishedModesForHero(heroId), ["goc","1v1","vuong_trieu","quoc_chien"], e.name);
+  assert.deepEqual(unfinishedModesForHero(heroId), [], e.name);
   const st = heroStatsById(heroId);
   assert.deepEqual([st.hp,st.vo,st.tri,st.chinh,st.thong], [e.hp,e.vo,e.tri,e.chinh,e.thong], e.name+" stats");
   assert.equal(HEROES[`HERO_${heroId}`].skills.length, 2, e.name+" đủ 2 skill");
@@ -27,7 +27,7 @@ for (const [poolIndex, heroId] of batch) {
 }
 const cand = [114,118,123,101];
 assert.deepEqual(candidateIdsForSlot({isAdmin:true,candidateHeroIds:cand},"2v2"), cand, "admin candidate có 114-123");
-assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), [101], "người thường bị chặn");
+assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), cand, "người thường candidate qua cả (mở 100)");
 
 // Di trú mảnh 1035-1044 -> 114-123 bảo toàn, chạy lại không đôi.
 const shards = { 114: 1 }; for (const [pi] of batch) shards[1000+pi] = 2;
@@ -92,15 +92,15 @@ const card = (id,suit="Spade") => ({id,name:"Trảm",subType:0,suit,rank:7,categ
   assert.equal(P(s,2).hand.length, 1, "bỏ 1 rút 1 trong 3 lá đầu");
   s.turnSeat=3; P(s,3).hand=[card("y"),card("z")]; const hp3=P(s,3).hp; P(s,3).hp=hp3-200;
   assert.ok(!handleUseSkill(s,3,"Thoái Vị Truyền",4).error);
-  assert.equal(P(s,3).hand.length, 0); assert.equal(P(s,3).hp, hp3-130, "hồi 100 qua trần hồi 70/vòng");
+  assert.equal(P(s,3).hand.length, 0); assert.equal(P(s,3).hp, hp3-100, "hồi 100, không trần hồi/vòng");
   assert.ok(handleUseSkill(s,3,"Thoái Vị Truyền",4).error, "1 lần/trận");
 }
 { // Đông Kinh Phục chí tử; Chép Sử Thẳng Chính -20
   const s = game([122,116,101,102]); P(s,3).hp=50; const hp1=P(s,1).hp; P(s,1).hp=hp1-200;
   applyDamageToPlayer(s,3,200,"Trảm","NORMAL",true,{attackerSeat:1,bigScaled:true,skipTriReduction:true});
-  assert.equal(P(s,1).hp, hp1-130, "Đông Kinh hồi 80 qua trần hồi 70/vòng");
+  assert.equal(P(s,1).hp, hp1-120, "Đông Kinh hồi 80, không trần hồi/vòng");
   const s2 = game([116,101,102,103]); P(s2,4).hp=50; const chinh2=P(s2,2).chinhTri;
   applyDamageToPlayer(s2,4,200,"Trảm","NORMAL",true,{attackerSeat:2,bigScaled:true,skipTriReduction:true});
   assert.equal(P(s2,2).chinhTri, chinh2-20, "Chép Sử Thẳng Chính -20");
 }
-console.log("PASS thang long 114-123: catalog 100, kha dung 35, o ngan hang 0, engine 20 skill");
+console.log("PASS thang long 114-123: catalog 100, kha dung 100, o ngan hang 0, engine 20 skill");

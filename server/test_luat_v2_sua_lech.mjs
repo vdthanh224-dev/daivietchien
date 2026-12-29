@@ -1,10 +1,10 @@
 import assert from 'node:assert';
 import { initGame, handleEndTurn, drawCards, healCapRemaining } from './functions/game-engine/src/gameEngine.js';
 const mk=(ids=[101,102,103,104])=>initGame('t'+Math.random(),ids.map((n,i)=>({seat:i+1,heroId:`HERO_${n}`,userId:'u'+i,isAI:true})),'2v2',{firstTeamId:'dragon'});
-// trần hồi 70/vòng: Dưa Hấu/Đảo Hoang/Tranh Hôn dùng hbHealRaw; kiểm helper + reset vòng
+// Luật V2: không trần hồi máu mỗi vòng
 let s=mk(); let p=s.players[0]; p.hp=p.maxHp-200; s.roundNumber=1;
-assert.equal(healCapRemaining(s,p),70); p.healedThisRound=50; assert.equal(healCapRemaining(s,p),20);
-s.roundNumber=2; assert.equal(healCapRemaining(s,p),70,'vòng mới reset trần');
+assert.equal(healCapRemaining(s,p),Infinity); p.healedThisRound=50; assert.equal(healCapRemaining(s,p),Infinity);
+s.roundNumber=2; assert.equal(healCapRemaining(s,p),Infinity);
 // van cuối vòng 13: ghế4 kết lượt -> vòng14, mọi người -20 xuyên giáp
 s=mk(); s.roundNumber=13; s.turnSeat=4; s.phase='PLAY';
 for(const x of s.players){x.hp=x.maxHp;x.hand=[];x.soldiersRemaining=0;x.soldiersTemp=0;}

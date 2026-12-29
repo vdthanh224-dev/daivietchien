@@ -1,4 +1,4 @@
-// Đợt Hồng Bàng 3 thẻ #3: nối danh tính 111-113, ẩn 4 mode, engine 6 skill.
+// Đợt Hồng Bàng 3 thẻ #3: nối danh tính 111-113, mở cả 100, engine 6 skill.
 // Chạy: node server/test_hong_bang_111_113.mjs
 import assert from "node:assert/strict";
 import { pool100HeroIds, availableHeroIds, candidateIdsForSlot, unfinishedModesForHero, MAX_HERO_ID } from "./hero_catalog.js";
@@ -11,11 +11,11 @@ import { initGame, handleUseSkill, applyDamageToPlayer, hbSlashBonus } from "./f
 
 assert.equal(MAX_HERO_ID, 148);
 assert.equal(pool100HeroIds().length, 100, "catalog sau Can Dai 3/3 100");
-assert.equal(availableHeroIds("2v2").length, 35, "khả dụng Gốc giữ 35");
+assert.equal(availableHeroIds("2v2").length, 100, "khả dụng Gốc mở cả 100 (48-52)");
 for (const [poolIndex, heroId, name] of [[12,111,"Mỵ Châu"],[13,112,"Trưng Trắc"],[14,113,"Trưng Nhị"]]) {
   const e = HERO_POOL_100.find(x => x.poolIndex === poolIndex);
   assert.equal(e.heroId, heroId); assert.equal(e.name, name);
-  assert.deepEqual(unfinishedModesForHero(heroId), ["goc","1v1","vuong_trieu","quoc_chien"]);
+  assert.deepEqual(unfinishedModesForHero(heroId), []);
   const st = heroStatsById(heroId);
   assert.deepEqual([st.hp,st.vo,st.tri,st.chinh,st.thong], [e.hp,e.vo,e.tri,e.chinh,e.thong], name+" stats khớp pool");
   assert.deepEqual(HEROES[`HERO_${heroId}`].stats, {hp:e.hp,vo:e.vo,tri:e.tri,chinh:e.chinh,thong:e.thong});
@@ -26,7 +26,7 @@ for (const [poolIndex, heroId, name] of [[12,111,"Mỵ Châu"],[13,112,"Trưng T
 }
 const cand = [111,112,113,101];
 assert.deepEqual(candidateIdsForSlot({isAdmin:true,candidateHeroIds:cand},"2v2"), cand, "admin candidate có 111-113");
-assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), [101], "người thường bị chặn 111-113");
+assert.deepEqual(candidateIdsForSlot({isAdmin:false,candidateHeroIds:cand},"2v2"), cand, "người thường candidate qua cả (mở 100)");
 
 // Di trú mảnh ngân hàng đợt này + chạy lại không đôi.
 const m = { tickets:0, shards:{1012:5,1013:10,1014:3,111:2}, shardLocks:{}, ownedHeroes:[] };
@@ -85,4 +85,4 @@ const card = (id) => ({id,name:"Trảm",subType:0,suit:"Spade",rank:7,category:0
   assert.equal(P(s2,4).hp, hp4-90, "50 Trảm + 40 Song Trưng");
   assert.equal(P(s2,3).hand.length, 0);
 }
-console.log("PASS hong bang 111-113: catalog 100, kha dung 35, o ngan hang 0, engine 6 skill");
+console.log("PASS hong bang 111-113: catalog 100, kha dung 100, o ngan hang 0, engine 6 skill");

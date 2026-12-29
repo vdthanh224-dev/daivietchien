@@ -27,6 +27,7 @@ import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
 import { allHeroIds, availableHeroIds, candidateIdsForSlot, freeWeeklyHeroIds, isInHeroPool100, pool100HeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, lockedHeroIds, MAX_HERO_ID, KY_SU_VERSION } from "./hero_catalog.js";
 import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
+import { resolveStagingConfig, verifyStagingToken, createMemoryGuildDb } from "./staging_test.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
 import { getMatchResult } from "./functions/game-engine/src/gameEngine.js";
@@ -45,6 +46,7 @@ import { chronicleAction } from "./chronicle_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
+import { clientCapsPolicy } from "./client_caps.js";
 import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
@@ -116,7 +118,14 @@ const APPWRITE_MATCHMAKING_ENDPOINT = "https://sgp.cloud.appwrite.io/v1";
 const APPWRITE_MATCHMAKING_PROJECT = "6a885457002da3f3d47e";
 const APPWRITE_CHAT_ENV = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_CHAT_ENABLED") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_CHAT_ENABLED : undefined);
-const APPWRITE_CHAT_ENABLED = APPWRITE_CHAT_ENV !== "false";
+const _envGetEarly = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
+// Staging trận thật local (thẻ #38): fail-closed nếu cấu hình không an toàn.
+const stagingConfig = resolveStagingConfig(_envGetEarly);
+if (stagingConfig.requested && !stagingConfig.enabled)
+  throw new Error("[Staging] Từ chối khởi động: " + stagingConfig.errors.join("; "));
+const STAGING_TEST = stagingConfig.enabled;
+if (STAGING_TEST) console.log("[Staging] BẬT chế độ test local: kho RAM, token staging_*, không gọi Appwrite production.");
+const APPWRITE_CHAT_ENABLED = !STAGING_TEST && APPWRITE_CHAT_ENV !== "false";
 const lobbyChatStore = {
   history: async () => {
     if (!guildDb) return [];
@@ -160,6 +169,7 @@ function matchmakingUrl(path) {
 }
 
 async function appwriteMatchmakingRequest(path, options = {}) {
+  if (STAGING_TEST) return null; // staging không bao giờ chạm Appwrite production
   const headers = {
     "Content-Type": "application/json",
     "X-Appwrite-Project": APPWRITE_MATCHMAKING_PROJECT,
@@ -177,7 +187,8 @@ async function appwriteMatchmakingRequest(path, options = {}) {
 
 const guildKey = (typeof Deno !== "undefined" ? Deno.env?.get("APPWRITE_GUILD_KEY") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.APPWRITE_GUILD_KEY : undefined);
-const guildDb = guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey);
+const guildDb = STAGING_TEST ? createMemoryGuildDb()
+  : (guildKey && appwriteGuildDb(appwriteMatchmakingRequest,guildKey));
 import("./hero_open_gate.js").then(async m=>{m.setHeroOpenDb(guildDb);const _lok=await m.loadHeroOpenRegistry(guildDb);if(_lok)await m.saveHeroOpenRegistry();}).catch(()=>{});
 const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : undefined) ?? (typeof process !== "undefined" ? process.env?.[name] : undefined);
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
@@ -257,7 +268,7 @@ const campaignRuntime = null;
 const battleStoreFile = (typeof Deno !== "undefined" ? Deno.env?.get("BATTLE_STORE_FILE") : undefined)
   ?? (typeof process !== "undefined" ? process.env?.BATTLE_STORE_FILE : undefined);
 const battleStore = createBattleStore({
-  adapter: guildDb ? appwriteBattleAdapter(guildDb) : (battleStoreFile ? fileBattleAdapter(battleStoreFile) : null),
+  adapter: STAGING_TEST ? null : (guildDb ? appwriteBattleAdapter(guildDb) : (battleStoreFile ? fileBattleAdapter(battleStoreFile) : null)),
   leaderId: instanceId,
   hydrate: hydrateGameState,
 });
@@ -285,6 +296,7 @@ async function restoreBattleRoom(roomId) {
 const jwtCache = new Map(); // hash -> {account, until} cache verify 60s, fail-closed khi hết hạn
 async function guildAccount(jwt) {
   if (typeof jwt !== "string" || !jwt || jwt.length>4096) return null;
+  if (STAGING_TEST) return verifyStagingToken(stagingConfig.secret, jwt);
   const _parts=jwt.split("."); if(_parts.length!==3||_parts.some(x=>!/^[A-Za-z0-9_-]+$/.test(x))) return null;
   try{const _h=JSON.parse(Buffer.from(_parts[0],"base64url").toString()); const _p=JSON.parse(Buffer.from(_parts[1],"base64url").toString()); if(!_h||typeof _h!=="object"||Array.isArray(_h)||!_p||typeof _p!=="object"||Array.isArray(_p)||typeof _h.alg!=="string"||!_h.alg||_h.alg.toLowerCase()==="none"||typeof _p.exp!=="number"||!Number.isFinite(_p.exp)||_p.exp*1000<Date.now()||_p.exp*1000>Date.now()+7*86400000) return null;}catch{return null;}
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jwt));
@@ -1262,7 +1274,7 @@ function hasAnyOpenSocket() {
 }
 
 setInterval(async () => {
-  if (!hasAnyOpenSocket()) return;
+  if (STAGING_TEST || !hasAnyOpenSocket()) return;
   try {
     await fetch(`${RENDER_EXTERNAL_URL}/`, {
       headers: { "User-Agent": "DaiVietChien-KeepAlive/1.0" },
@@ -1498,7 +1510,7 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
   const dynasty = String(modeId || "").startsWith("dynasty_");
   const slots = (message.slots || []).map((slot) => {
     const { role, heroId, heroName, hoverHeroId, hoverHeroName,
-      candidateHeroIds, availableHeroIds, heroLevels, heroLevel, equippedSkins, skinId, masteryByHero, masteryTier, frameId, maxHp, startingHp, hp, accountId, accountUserId, bossPoints, pveRelics, bossId, ...publicSlot } = slot;
+      candidateHeroIds, availableHeroIds, serverOwnedHeroIds, serverOwnedSkins, abandonPenaltyKey, heroLevels, heroLevel, equippedSkins, skinId, masteryByHero, masteryTier, frameId, maxHp, startingHp, hp, accountId, accountUserId, bossPoints, pveRelics, bossId, ...publicSlot } = slot;
     const own = Number(slot.seat) === Number(seat);
     const publicKing = dynasty && role === "KING" && slot.isLocked;
     const revealHero = completed || own || publicKing || (modeId === "boss_coop" && slot.seat === 4) || (modeId === "guild_boss_solo" && slot.seat === 2);
@@ -1575,7 +1587,11 @@ function broadcastRoom(room, messageObj, options = {}) {
               ws.send(JSON.stringify({ type: "STATE_UPDATE_GZ", version: messageObj.version, action: messageObj.action, gz })); }).catch(() => {});
           } else ws.send(JSON.stringify(personalized));
         } else if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") {
-          ws.send(JSON.stringify(sanitizeDraftMessageForClient(messageObj, seat, room.draft?.modeId)));
+          const draftMsg = sanitizeDraftMessageForClient(messageObj, seat, room.draft?.modeId);
+          if (ws.capsDraftGzip) {
+            gzipBase64(JSON.stringify(draftMsg)).then(gz => { if (ws.readyState === WebSocket.OPEN)
+              ws.send(JSON.stringify({ type: "DRAFT_STATE_UPDATE_GZ", revision: draftMsg.revision, gz })); }).catch(() => {});
+          } else ws.send(JSON.stringify(draftMsg));
         } else if (messageObj.type === "DRAFT_HOVER_UPDATE") {
           // Previews stay private in every mode, including cluster relays and AI previews.
           if (Number(messageObj.seat) === Number(seat)) ws.send(JSON.stringify(messageObj));
@@ -1821,7 +1837,10 @@ function draftMessage(roomId, draft, room = null) {
     timer: draft.timer,
     slots,
     selectedHeroIds: lockedHeroIds(slots),
-    heroAvailability: heroAvailabilityView().filter((h) => h.statusText), freeWeeklyHeroIds: freeWeeklyHeroIds(),
+    heroAvailability: heroAvailabilityView().filter((h) => h.statusText)
+      .map((h) => ({ heroId: h.heroId, inPool: h.inPool, poolIndex: h.poolIndex,
+        unfinishedModes: h.unfinishedModes, statusText: h.statusText, statusSubText: h.statusSubText })),
+    freeWeeklyHeroIds: freeWeeklyHeroIds(),
   };
 }
 
@@ -2284,7 +2303,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       const rate=!accountRate.ok?accountRate:viewRate;
       if(!rate.ok) return new Response(JSON.stringify({error:"Thao tác quá nhanh, thử lại sau.",code:"rate_limited",retryAfterMs:rate.retryAfterMs}),
         {status:429,headers:{...headers,"Retry-After":String(Math.ceil(rate.retryAfterMs/1000))}});
-      if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
+      // mm_poll chỉ đọc trạng thái phòng: bỏ backfill tên (3 reads/lượt poll),
+      // vẫn qua deletionGate như cũ. Tên đã backfill ở enqueue/join.
+      if(guildDb && input.action!=="mm_poll") await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       const delGate=await deletionGate(guildDb,account,String(input.action||""));
       if(delGate) return reply(delGate,403);
       account.name=(await resolveAccountDisplayName(account)).name;
@@ -2326,18 +2347,17 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
       }
-      if(String(input.action).startsWith("legal_")||String(input.action).startsWith("verify_")||input.action==="email_reward_claim") {
-        const result=await legalAction(guildDb,account,input,{deliverOtp,secret:envGet("OTP_HASH_SECRET")||guildKey||""});
+      if(String(input.action).startsWith("legal_")||String(input.action).startsWith("verify_")||input.action==="email_reward_claim"||input.action==="email_verification_send") {
+        const result=await legalAction(guildDb,account,input,{deliverOtp,secret:envGet("OTP_HASH_SECRET")||guildKey||"",isInPool:isInHeroPool100,legalGateEnabled,verificationUrl:envGet("EMAIL_VERIFICATION_URL")||""});
         return reply(result, result?.error ? (result.code==="otp_provider_unconfigured"?503:400) : 200);
       }
-      if(input.action==="email_verification_send") return reply({error:"Gửi lại thư xác thực qua Appwrite từ client; máy chủ không giả đã gửi.",code:"use_appwrite_email_verification"},400);
       if(String(input.action).startsWith("account_delete_")||input.action==="logout_all") {
         const result=await accountDeletionAction(guildDb,account,input);
         if(result?.ok){leaderboardCache=null;leaderboardCacheAt=0;
           if(input.action==="account_delete_request")socialProfiles.delete(account.$id);}
         return reply(result, result?.error?400:200);
       }
-      if(String(input.action).startsWith("online_")) return reply(await onlineRewardAction(guildDb,account,input));
+      if(String(input.action).startsWith("online_")){ const activeSession=[...socialProfiles.values()].some(p=>p.socket?.readyState===WebSocket.OPEN&&p.socket.verifiedAccountId===account.$id)||[...rooms.values()].some(r=>(r.draft?.slots||[]).some(sl=>sl.accountId===account.$id&&r.sockets?.get(sl.seat)?.readyState===WebSocket.OPEN)); return reply(await onlineRewardAction(guildDb,account,{...input,activeSession})); }
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
@@ -2362,7 +2382,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         await tx.put("guild_members", account.$id, m);
         return { ok:true, part, granted:g, walletDelta:g };
       }));
-      if(guildDb) await backfillDisplayName(guildDb, account, accountIsAdmin(account));
       if(String(input.action).startsWith("mm_") && (isCampaignMode(input.modeId) || isCampaignMode(input.room?.modeId))) return reply(campaignDisabledReply(),403);
       if(String(input.action).startsWith("mm_")) {
         if(["mm_enqueue","mm_join","mm_find"].includes(input.action)){
@@ -2565,9 +2584,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           return socket.send(JSON.stringify({ type: "ERROR", error: CAMPAIGN_DISABLED_ERROR, code: CAMPAIGN_DISABLED_CODE, campaignEnabled: false }));
         }
         if (action === "CLIENT_CAPS") {
-          socket.capsTimer = payload.timer === true;
-          socket.capsGzip = payload.gzipState === true;
-          return socket.send(JSON.stringify({ type: "CLIENT_CAPS_ACK", timer: socket.capsTimer, gzipState: socket.capsGzip }));
+          const ack = clientCapsPolicy(payload, { CLIENT_MIN_VERSION: envGet("CLIENT_MIN_VERSION"),
+            CLIENT_LATEST_VERSION: envGet("CLIENT_LATEST_VERSION"),
+            CLIENT_UPDATE_GRACE_UNTIL: envGet("CLIENT_UPDATE_GRACE_UNTIL") });
+          socket.capsTimer = ack.timer; socket.capsGzip = ack.gzipState; socket.capsDraftGzip = ack.draftGzip;
+          socket.clientVersion = ack.clientVersion;
+          return socket.send(JSON.stringify(ack)); // ép cập nhật mềm: không ngắt kết nối
         }
         if (action === "MATCHMAKING_START") {
           registerMatchmakingSocket(socket);
@@ -3051,8 +3073,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
             if (room.draft.modeId==="boss_coop" && Array.isArray(payload.pveRelics)) slot.pveRelics=payload.pveRelics.slice(0,2);
           if (payload.userId) slot.userId = String(payload.userId);
-          slot.userName = (await resolveAccountDisplayName(draftAccount)).name;
-          slot.previousName = (await resolveAccountDisplayName(draftAccount)).previousName;
+          const _resolvedName = await resolveAccountDisplayName(draftAccount);
+          slot.userName = _resolvedName.name;
+          slot.previousName = _resolvedName.previousName;
           slot.isAdmin = accountIsAdmin(draftAccount);
           const wasAdmin = slot.isAdmin === true;
           // Không tin payload.isAdmin: chỉ JWT Appwrite đã xác thực mới là admin.
@@ -3090,7 +3113,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const snapshot = sanitizeDraftMessageForClient(
             draftMessage(roomId, room.draft, room), draftSeat, room.draft.modeId
           );
-          socket.send(JSON.stringify({ ...snapshot, type: "DRAFT_JOINED", roomId, seat: draftSeat, assignedSeat: draftSeat }));
+          const joinedMsg = { ...snapshot, type: "DRAFT_JOINED", roomId, seat: draftSeat, assignedSeat: draftSeat };
+          if (socket.capsDraftGzip) {
+            const gz = await gzipBase64(JSON.stringify(joinedMsg));
+            socket.send(JSON.stringify({ type: "DRAFT_JOINED_GZ", revision: joinedMsg.revision, gz }));
+          } else socket.send(JSON.stringify(joinedMsg));
           if (!room.draft.isCompleted && room.draft.slots.every((entry) => entry.isLocked && entry.heroId > 0)) {
             await finishDraftAndStartBattle(roomId, room);
           }
@@ -3475,11 +3502,18 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         // B. LẤY SNAPSHOT TRẠNG THÁI HIỆN TẠI
         if (action === "GET_STATE") {
-          return socket.send(JSON.stringify({
+          const snapshot = {
             type: "STATE_SNAPSHOT",
             state: sanitizeGameStateForClient(room.state, boundSeat),
             version: room.state.version,
-          }));
+          };
+          if (socket.capsGzip) {
+            const text = JSON.stringify(snapshot);
+            gzipBase64(text).then(gz => { if (socket.readyState === WebSocket.OPEN)
+              socket.send(JSON.stringify({ type: "STATE_UPDATE_GZ", version: snapshot.version, action: "GET_STATE", gz })); }).catch(() => {});
+            return;
+          }
+          return socket.send(JSON.stringify(snapshot));
         }
 
         // C. HEARTBEAT PING / PONG
@@ -3729,7 +3763,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     activeConnections: totalConnections,
     campaignEnabled: CAMPAIGN_ENABLED,
     features: DETACHED_FEATURES,
-    battlePersistence: guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key"),
+    battlePersistence: STAGING_TEST ? "staging-ram" : (guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key")),
+    ...(STAGING_TEST ? { stagingTest: true, stagingDbStats: guildDb.stats } : {}),
     battleStore: battleStore.stats(),
     cardPresentationRules: "table-row-v1",
     damageRules: "water-weapon-events-v1",

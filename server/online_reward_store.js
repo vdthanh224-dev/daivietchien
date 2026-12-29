@@ -32,8 +32,11 @@ export const ONLINE_REWARDS_10 = [
   { minutes: 180, silver: 105, gold: 0, tickets: 1 },
 ];
 export const ONLINE_REWARDS_10_FROM = "2026-12-27";
-export const onlineRewardsForDay = day => String(day) >= ONLINE_REWARDS_10_FROM ? ONLINE_REWARDS_10 : ONLINE_REWARDS;
-const MAX_SECONDS = 180 * 60;
+// Thẻ39: thụ động < chủ động, trần60 (dưới18 đạt đủ), không Vé chờ.
+export const ONLINE_REWARDS_39 = ONLINE_REWARDS_10.filter(r=>r.minutes<=60);
+export const ONLINE_REWARDS_39_FROM = "2026-12-30";
+export const onlineRewardsForDay = day => String(day) >= ONLINE_REWARDS_39_FROM ? ONLINE_REWARDS_39 : String(day) >= ONLINE_REWARDS_10_FROM ? ONLINE_REWARDS_10 : ONLINE_REWARDS;
+const MAX_SECONDS = 60 * 60;
 const HEARTBEAT_GAP_CAP_MS = 90000;
 const ICT_MS = 7 * 3600000;
 // Giây được tính cho một khoảng hở heartbeat: tối đa 90s; vắt qua nửa đêm VN
@@ -160,10 +163,10 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     if (state.day !== today) {
       const last = int(state.lastSeenAt);
       state.day = today; state.claimed = [];
-      state.seconds = Math.min(MAX_SECONDS, heartbeatCreditSeconds(last, now));
+      state.seconds = Math.min(MAX_SECONDS, input.activeSession===true?heartbeatCreditSeconds(last, now):0);
       state.lastSeenAt = now;
     } else {
-      state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + heartbeatCreditSeconds(int(state.lastSeenAt), now));
+      state.seconds = Math.min(MAX_SECONDS, int(state.seconds) + (input.activeSession===true?heartbeatCreditSeconds(int(state.lastSeenAt), now):0));
       state.lastSeenAt = now;
     }
     if (db.get) { const fresh = await db.get("guild_members", uid);
@@ -187,6 +190,7 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
     }
     state.claimed = validClaimed(state.claimed);
     state.seconds = Math.min(MAX_SECONDS, Math.max(0, int(state.seconds)));
+    const oldDay=state.day, oldSeconds=int(state.seconds), oldClaimed=[...state.claimed];
     if (state.day !== today) {
       // Qua ngày mới: giữ lastSeen cũ để tính phần giây sau nửa đêm như view,
       // không ghi đè bằng now trước khi tính (mất 60s ngày mới).
@@ -195,20 +199,24 @@ export async function onlineRewardAction(db, user, input, now = Date.now()) {
       state.day = today;
       state.seconds = ramToday ? int(ramClaim.state.seconds) : 0;
       state.claimed = ramToday ? validClaimed(ramClaim.state.claimed) : [];
-      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(lastSeen, now));
+      state.seconds = Math.min(MAX_SECONDS, state.seconds + (input.activeSession===true?heartbeatCreditSeconds(lastSeen, now):0));
       state.lastSeenAt = now;
     } else {
-      state.seconds = Math.min(MAX_SECONDS, state.seconds + heartbeatCreditSeconds(int(state.lastSeenAt), now));
+      state.seconds = Math.min(MAX_SECONDS, state.seconds + (input.activeSession===true?heartbeatCreditSeconds(int(state.lastSeenAt), now):0));
       state.lastSeenAt = now;
     }
     const member = savedMember && typeof savedMember === "object" ? savedMember : freshMember(user);
     Object.assign(member, onlineWallet(member)); member.bossPoints=int(member.bossPoints); member.pendingShards=int(member.pendingShards);
 
     let granted = { silver: 0, gold: 0, tickets: 0 };
+    if(oldDay!==today){ for(const e of onlineRewardsForDay(oldDay)) if(oldSeconds>=e.minutes*60&&!oldClaimed.includes(e.minutes)){member.silver+=e.silver;member.gold+=e.gold;member.tickets+=e.tickets;granted.silver+=e.silver;granted.gold+=e.gold;granted.tickets+=e.tickets;} if(granted.silver||granted.gold||granted.tickets) await tx.put("guild_members",uid,member); }
     let alreadyClaimed = false;
     let success = true;
     let message = "";
-    if (input.action === "online_claim") {
+    if (input.action === "online_claim" && input.minutes===0) {
+      for(const e of onlineRewardsForDay(today)) if(state.seconds>=e.minutes*60&&!state.claimed.includes(e.minutes)){state.claimed.push(e.minutes);member.silver+=e.silver;member.gold+=e.gold;member.tickets+=e.tickets;granted.silver+=e.silver;granted.gold+=e.gold;granted.tickets+=e.tickets;}
+      state.claimed.sort((a,b)=>a-b); await tx.put("guild_members",uid,member);
+    } else if (input.action === "online_claim") {
       const minutes = typeof input.minutes==="number"?input.minutes:NaN;
       const entry = onlineRewardsForDay(today).find((reward) => reward.minutes === minutes);
       if (!entry) fail("Mốc thưởng online không hợp lệ.");

@@ -76,3 +76,11 @@ const now = Date.UTC(2026, 11, 28, 3, 0, 0);
   assert.equal(s.players[1].equipments.length, 0, "bị Đỡ phá trang bị");
 }
 console.log("PASS than dien: ve sach moi duong, bien lai tran 500, ten skill het trung, That Tram so 7");
+// Thẻ29 minh bạch không đổi kinh tế
+{
+  const rows=new Map([["guild_members/t29",{tickets:2,shards:{},receipts:{}}]]);
+  const db={transaction:async f=>f({get:async(c,id)=>rows.get(c+"/"+id),put:async(c,id,v)=>rows.set(c+"/"+id,v)})};
+  const v=await gachaAction(db,{$id:"t29"},{action:"gacha_view"});
+  if(v.transparency.playableNow!==100||v.transparency.oddsPlayableNow!=="100/100"||v.odds!=="1/100") throw new Error("minh bạch sai");
+  console.log("PASS the29 minh bach 35/100 khong doi kinh te");
+}
