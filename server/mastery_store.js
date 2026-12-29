@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 // Công Huân tướng phía server: XP chỉ từ chốt trận, claimed biên lai.
 // Không seed XP prefs; chỉ khóa claimed cũ để không nhận lại.
-export const MASTERY_XP = [0,200,800,2000,4500,8500,14000,21000,29500,40000];
+// Bậc 1-10 tổng 5.000 trận cùng tướng (Thành chốt 2026-12-29): trận tích lũy x25 XP trung bình.
+export const MASTERY_MATCHES = [0,25,100,250,550,1050,1800,2750,3850,5000];
+export const MASTERY_XP = MASTERY_MATCHES.map(m=>m*25);
+export const MASTERY_XP_CAP = MASTERY_XP[9];
 export const masteryTier = xp => { let t=1; MASTERY_XP.forEach((v,i)=>{ if(xp>=v) t=i+1; }); return t; };
 // Một nguồn bảng thưởng Công Huân (Tể Tướng chốt 2026-12-26): claim/view/bù hồi tố cùng đọc.
 export const MASTERY_REWARDS = {
@@ -46,16 +49,28 @@ export async function masteryAction(db,user,input,now=Date.now()){
       await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state);
     }
     const view=extra=>({ok:true,mastery:{heroes:state.heroes,shardBoxes:int(state.shardBoxes),
-      thresholds:MASTERY_XP,rewards:MASTERY_REWARDS},wallet:{silver:int(member.silver),gold:int(member.gold),
+      thresholds:MASTERY_XP,matchThresholds:MASTERY_MATCHES,rewards:MASTERY_REWARDS},wallet:{silver:int(member.silver),gold:int(member.gold),
       tickets:int(member.tickets),skinTickets:int(member.skinTickets)},
       ...(Object.keys(retroGranted).length?{retroGranted}:{}),...extra});
     if(input.action==="mastery_match_xp"){ // nội bộ server
       const key=String(input.matchId||""), hero=String(int(input.heroId));
+      let grantedXP=0, lossCountToday=0;
       if(key&&hero!=="0"&&!state.receipts[key]){ state.receipts[key]=1;
         const h=state.heroes[hero]||={xp:0,claimed:[]};
-        h.xp=Math.min(40000,int(h.xp)+(Number.isFinite(input.masteryXP)?Math.max(0,Math.min(1000,Math.floor(input.masteryXP))):(input.won?35:15)));
+        let xp=Number.isFinite(input.masteryXP)?Math.max(0,Math.min(1000,Math.floor(input.masteryXP))):(input.won?35:15);
+        // Phanh farm thua: cùng tướng/ngày VN thua 1-3 đủ, 4-6 một nửa (làm tròn xuống), 7+ 0. Thắng đủ.
+        if(!input.won&&xp>0){
+          const day=new Date(now+7*3600000).toISOString().slice(0,10);
+          state.lossDay=state.lossDay||{};
+          for(const [id,rec] of Object.entries(state.lossDay)) if(rec?.day!==day) delete state.lossDay[id];
+          const rec=state.lossDay[hero]?.day===day?state.lossDay[hero]:{day,count:0};
+          rec.count=int(rec.count)+1; state.lossDay[hero]=rec; lossCountToday=rec.count;
+          if(rec.count>=7) xp=0; else if(rec.count>=4) xp=Math.floor(xp/2);
+        }
+        grantedXP=xp;
+        h.xp=Math.min(MASTERY_XP_CAP,int(h.xp)+xp);
         await tx.put("guilds",stateId,state); }
-      return view({});
+      return view({grantedXP,lossCountToday});
     }
     if(input.action==="mastery_claim"){
       const hero=String(int(input.heroId)), tier=int(input.tier), h=state.heroes[hero];
