@@ -14,5 +14,12 @@ assert.match(server, /if\(_ek && expEligible && !m\.expReceipts\[_ek\]\)/, "khô
 assert.match(server, /cleanCount\(m\.expMatchDay\[_d\]\)/, "bộ đếm sạch");
 assert.match(server, /Math\.min\(68,cleanCount\(m\.expDay\[_d\]\)\)/, "trần 68 không phá");
 assert.match(server, /MATCH_ABANDONED[\s\S]{0,200}penalty/, "MATCH_ABANDONED kèm đếm ngược");
-assert.match(server, /slot\.candidateHeroIds = allHeroIds\(\)\.filter/, "admin candidate full110");
+assert.match(server, /slot\.candidateHeroIds = pool100HeroIds\(\)\.filter/, "admin candidate pool100");
 console.log("PASS nhip EXP: expGain that, tran 68, Lv50~59,8 ngay Lv80~149,8 ngay");
+
+// Hành vi thật: ngưỡng EXP cấp tài khoản khớp nhịp 90/ngày.
+const { levelForExp, cumulativeExp } = await import("./account_level_store.js");
+assert.equal(levelForExp(5385).level, 50);
+assert.equal(levelForExp(13485).level, 80);
+assert.ok(cumulativeExp(50) <= 5385 && cumulativeExp(80) <= 13485);
+console.log("PASS nhip EXP hanh vi cap tai khoan");
