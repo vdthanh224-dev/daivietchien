@@ -409,9 +409,23 @@ async function settleGuildMatch(room,seat) {
     if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.state?.matchId?room.state.matchId+":"+seat:"",won:!!result.isWinner,pvpReal:opponents.length>0&&opponentSeats.length===opponents.length}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
-    await masteryAction(guildDb,account,{action:"mastery_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,masteryXP:result.masteryXP}).catch(()=>{});
   }
-  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,...bountyDelta};
+  // Công Huân đếm trận thật (Hộ Bộ thẻ #15): luôn gọi để delta có gain/lý do,
+  // lỗi ghi sổ báo vào delta thay vì nuốt lặng.
+  let masteryDelta={masteryGain:0,masteryReason:"not_eligible",masteryTierBefore:null,masteryTierAfter:null};
+  try{
+    const _masteryEligible=presenceOk&&!player.abandoned&&!slot.abandoned&&!!result.lootEligible;
+    const _mr=await masteryAction(guildDb,account,{action:"mastery_match_xp",
+      matchId:room.state?.matchId?room.state.matchId+":"+seat:"",
+      heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,
+      eligible:_masteryEligible,
+      reason:(player.abandoned||slot.abandoned)?"abandoned":!presenceOk?"afk":"not_eligible",
+      opponentKey:opponentAccountIds.slice().sort().join(",")});
+    masteryDelta={masteryGain:_mr.masteryGain||0,masteryReason:_mr.masteryReason||"",
+      masteryTierBefore:_mr.tierBefore??null,masteryTierAfter:_mr.tierAfter??null};
+  }catch(e){ masteryDelta={masteryGain:0,masteryReason:"error:"+(e?.message||e),masteryTierBefore:null,masteryTierAfter:null};
+    console.error("mastery settle failed",slot.accountId,masteryDelta.masteryReason); }
+  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,...bountyDelta,...masteryDelta};
   return {...(settled||{}),...slot._settleDelta}; // delta thật tới client, hết HTTP 409
 }
 function settleGuildRoom(room) {

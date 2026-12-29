@@ -127,7 +127,8 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
     const cosmetic = (member?.cosmetic && typeof member.cosmetic === "object" ? member.cosmetic : null)
       || (cosmeticIndex?.[userId] && typeof cosmeticIndex[userId] === "object" ? cosmeticIndex[userId] : {});
     const points = safeCount(member?.pvpRank);
-    const collPoints = collectionPoints(member) + Math.min(600,safeCount(member?.congHuanXp)) + Math.min(200,safeCount(member?.suKyPoints)) + Math.min(330,Object.entries(member?.heroLevels||{}).filter(([k,v])=>/^(?:[1-9][0-9]?|10[0-9]|110)$/.test(k)&&Number(v)>=2).length*3) + Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5 + Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)) + Math.min(200,Math.floor(safeCount(member?.pvpRank)/10));
+    const congHuanPoints = Math.min(600,safeCount(member?.masteryRankPoints));
+    const collPoints = collectionPoints(member) + congHuanPoints + Math.min(200,safeCount(member?.suKyPoints)) + Math.min(330,Object.entries(member?.heroLevels||{}).filter(([k,v])=>/^(?:[1-9][0-9]?|10[0-9]|110)$/.test(k)&&Number(v)>=2).length*3) + Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5 + Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)) + Math.min(200,Math.floor(safeCount(member?.pvpRank)/10));
     const record = pvpRecord(member);
     const previousUntil = Number(member?.previousDisplayNameUntil) || 0;
     return {
@@ -141,6 +142,8 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
       title: "",
       ...rankTierFor(collPoints),
       collectionPoints: collPoints,
+      congHuanPoints,
+      rankBreakdown: { collection: collectionPoints(member), congHuan: congHuanPoints },
       militaryPoints: points,
       pvpRank: points,
       wins: record.wins,
