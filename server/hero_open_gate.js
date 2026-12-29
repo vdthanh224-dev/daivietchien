@@ -33,5 +33,5 @@ try{if(existsSync(_regFile)){const _r=JSON.parse(readFileSync(_regFile,'utf8'));
 
 let _db=null;
 export function setHeroOpenDb(db){_db=db;}
-export async function loadHeroOpenRegistry(db){_db=db||_db;if(!_db)return;try{const row=await _db.get('guilds','hero_open_registry_v1');if(row?.registry&&typeof row.registry==='object'&&!Array.isArray(row.registry))for(const [k,v] of Object.entries(row.registry))if(canOpenHero(v,Number(k)).ok)HERO_OPEN_REGISTRY[k]=v;}catch{}}
+export async function loadHeroOpenRegistry(db){_db=db||_db;if(!_db)return false;try{const row=await _db.get('guilds','hero_open_registry_v1');if(row?.registry&&typeof row.registry==='object'&&!Array.isArray(row.registry))for(const [k,v] of Object.entries(row.registry))if(canOpenHero(v,Number(k)).ok)HERO_OPEN_REGISTRY[k]=v;return true;}catch{return false;}}
 export async function saveHeroOpenRegistry(){if(!_db)throw new Error('Thiếu kho sổ mở tướng');await _db.put('guilds','hero_open_registry_v1',{registry:HERO_OPEN_REGISTRY});}
