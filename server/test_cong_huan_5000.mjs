@@ -85,8 +85,8 @@ const now=Date.parse("2026-12-29T10:00:00Z");
 {
   const hero=tier=>({matches2:MASTERY_MATCHES[tier-1]*2});
   assert.equal(masteryRankPoints({"101":hero(10)}),120);
-  assert.equal(masteryRankPoints(Object.fromEntries([5,6,7,8,9].map(id=>[id,hero(10)]))),360);
-  assert.equal(masteryRankPoints(Object.fromEntries(Array.from({length:20},(_,i)=>[i+1,hero(10)]))),600);
+  assert.equal(masteryRankPoints(Object.fromEntries([101,102,103,104,105].map(id=>[id,hero(10)]))),360);
+  assert.equal(masteryRankPoints(Object.fromEntries([101,102,103,104,105,106,107,108,109,110].map(id=>[id,hero(10)]))),510);
   const entries=buildLeaderboard([{userId:"a",member:{name:"A",masteryRankPoints:120,congHuanXp:600}}],[],null,{},now,[]);
   assert.equal(entries[0].congHuanPoints,120); // congHuanXp chết không tính
   assert.equal(entries[0].rankBreakdown.congHuan,120);
@@ -109,3 +109,41 @@ const now=Date.parse("2026-12-29T10:00:00Z");
   assert.equal(v.mastery.shardBoxes,2);
 }
 console.log("PASS cong huan 5000 tran that + thuong/retro2/quan ham");
+
+// 7) Bác Ngự Sử thẻ15: retro cũ trừ granted, ngoài pool không quân hàm, post10 gain, phanh NPC
+{
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"retro-old"};
+  // gieo state qua view rồi sửa trực tiếp
+  await masteryAction(db,user,{action:"mastery_view"},now);
+  const key=[...rows.keys()].find(k=>k.startsWith("guilds/mh_"));
+  const st=rows.get(key);
+  st.heroes={"101":{matches2:200,claimed:[3],post10Box2:0},"999":{matches2:10000,claimed:[],post10Box2:0}};
+  st.receipts={"retro:101:3":{at:now,granted:{silver:250,shards:5}}};
+  rows.set(key,st);
+  const v=await masteryAction(db,user,{action:"mastery_view"},now);
+  assert.equal(v.retroGranted,undefined,"retro cũ đã bù không cấp lại");
+  assert.equal(v.mastery.rankPoints,5,"999 ngoài pool không tính, 101 bậc3=5");
+  assert.equal(v.mastery.heroes["999"].tier,1);
+  assert.equal(v.mastery.heroes["999"].inPool,false);
+  assert.deepEqual(v.mastery.heroes["999"].claimableTiers,[]);
+}
+{
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"post10"};
+  await masteryAction(db,user,{action:"mastery_view"},now);
+  const key=[...rows.keys()].find(k=>k.startsWith("guilds/mh_"));
+  const st=rows.get(key); st.heroes={"101":{matches2:10000,claimed:[2,3,4,5,6,7,8,9,10],post10Box2:0}};
+  rows.set(key,st);
+  const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"p10-1",won:true,opponentKey:"opp-x"},now);
+  assert.equal(v.masteryGain,1,"sau bậc10 gain báo thật");
+  assert.equal(v.mastery.heroes["101"].post10BoxMatches,1);
+}
+{
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"npc"};
+  let gains=[];
+  for(let i=1;i<=8;i++){
+    const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"npc-"+i,won:true},now);
+    gains.push(v.masteryGain);
+  }
+  assert.deepEqual(gains,[1,1,1,0.5,0.5,0.5,0,0],"thắng NPC lặp bị phanh");
+}
+console.log("PASS cong huan sua bac the15 retro/pool/post10/npc");

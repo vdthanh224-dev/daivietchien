@@ -26,7 +26,8 @@ export const MASTERY_REWARDS_OLD = {
 // Điểm quân hàm theo bậc tướng, cộng giảm dần, trần 600 (thay trường chết congHuanXp).
 export const MASTERY_RANK_POINTS = [0,2,5,10,18,30,45,65,90,120];
 export function masteryRankPoints(heroes){
-  const pts=Object.values(heroes||{}).map(h=>MASTERY_RANK_POINTS[masteryTierForMatches((h?.matches2||0)/2)-1]||0)
+  const pts=Object.entries(heroes||{}).filter(([id])=>POOL_IDS.has(Number(id)))
+    .map(([,h])=>MASTERY_RANK_POINTS[masteryTierForMatches((h?.matches2||0)/2)-1]||0)
     .filter(p=>p>0).sort((a,b)=>b-a);
   const total=pts.reduce((s,p,i)=>s+p*(i===0?1:i<5?0.5:0.25),0);
   return Math.min(600,Math.floor(total));
@@ -124,7 +125,9 @@ export async function masteryAction(db,user,input,now=Date.now()){
         const oldRk=`retro:${hero}:${t}`;
         // Đã claimed = đã nhận bảng cũ (hoặc đã bù retro cũ): chỉ bù chênh lệch,
         // không cấp trọn bảng mới lần hai.
-        const due=diffReward(MASTERY_REWARDS[t],MASTERY_REWARDS_OLD[t]);
+        let due=diffReward(MASTERY_REWARDS[t],MASTERY_REWARDS_OLD[t]);
+        const oldGranted=state.receipts[oldRk]?.granted;
+        if(oldGranted&&typeof oldGranted==="object") due=diffReward(due,oldGranted);
         const granted=grantReward(hero,due);
         state.receipts[rk]={at:now,granted};
         if([3,5,8].includes(t)&&!state.receipts[oldRk]) state.receipts[oldRk]={at:now,granted,via:"retro2"};
@@ -139,12 +142,14 @@ export async function masteryAction(db,user,input,now=Date.now()){
       state.pendingRepeatBoxes--; state.boxesThisWeek++; state.shardBoxes++;
     }
     const heroView=([hero,h])=>{
-      const matches=h.matches2/2, tier=masteryTierForMatches(matches);
+      const inPool=isMasteryHero(Number(hero));
+      const matches=h.matches2/2, tier=inPool?masteryTierForMatches(matches):1;
       const next=tier<10?MASTERY_MATCHES[tier]:null;
-      return [hero,{matches,tier,xp:Math.min(MASTERY_XP_CAP,Math.floor(matches*25)),
+      return [hero,{matches,tier,inPool,rankPoints:inPool?MASTERY_RANK_POINTS[tier-1]:0,
+        xp:Math.min(MASTERY_XP_CAP,Math.floor(matches*25)),
         matchesToNext:next===null?0:next-matches,
         progressPct:next===null?100:Math.floor(100*(matches-MASTERY_MATCHES[tier-1])/(next-MASTERY_MATCHES[tier-1])),
-        claimableTiers:[2,3,4,5,6,7,8,9,10].filter(t=>t<=tier&&!h.claimed.includes(t)),
+        claimableTiers:inPool?[2,3,4,5,6,7,8,9,10].filter(t=>t<=tier&&!h.claimed.includes(t)):[],
         claimed:h.claimed,nextReward:next===null?null:MASTERY_REWARDS[tier+1],
         post10BoxMatches:h.post10Box2/2,post10BoxTarget:250}];
     };
@@ -178,8 +183,9 @@ export async function masteryAction(db,user,input,now=Date.now()){
         if(input.won!==true){
           const c=cleanInt(state.day.loss[hero])+1; state.day.loss[hero]=c;
           if(c>=7){gain2=0;reason="loss_brake";} else if(c>=4){gain2=1;reason="loss_brake_half";}
-        }else if(typeof input.opponentKey==="string"&&input.opponentKey){
-          const c=cleanInt(state.day.opp[input.opponentKey])+1; state.day.opp[input.opponentKey]=c;
+        }else{
+          const oppKey=(typeof input.opponentKey==="string"&&input.opponentKey)?input.opponentKey:"npc";
+          const c=cleanInt(state.day.opp[oppKey])+1; state.day.opp[oppKey]=c;
           if(c>=7){gain2=0;reason="repeat_opponent";} else if(c>=4){gain2=1;reason="repeat_opponent_half";}
         }
         const before2=h.matches2;
@@ -200,7 +206,8 @@ export async function masteryAction(db,user,input,now=Date.now()){
         }
         await save();
         const tierAfter=masteryTierForMatches(h.matches2/2);
-        return view({masteryGain:applied2/2,masteryGain2:applied2,grantedXP:applied2/2*25,
+        const gain2Total=before2>=10000?gain2:applied2;
+        return view({masteryGain:gain2Total/2,masteryGain2:gain2Total,grantedXP:gain2Total/2*25,
           masteryReason:reason,tierBefore,tierAfter,lossCountToday:cleanInt(state.day.loss[hero])});
       }
       await save();
