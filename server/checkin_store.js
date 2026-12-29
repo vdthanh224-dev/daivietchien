@@ -58,7 +58,7 @@ export async function checkinAction(db, user, input, now = Date.now()) {
   if (input.action === "checkin_view") {
     const m = await db.transaction(async tx => { const mm = normalizeQuestMember(await tx.get("guild_members", user.$id) || {}, now); await tx.put("guild_members", user.$id, mm); return mm; }); // view ghi sổ sạch
     const r = m.receipts || {};
-    const claimedDays = Object.keys(r).filter(k => k.startsWith("checkin:" + month)).map(k => k.slice(8)).sort();
+    const claimedDays = [...new Set(Object.keys(r).filter(k => k.startsWith("checkin:" + month)&&realDay(k.slice(8))&&k.slice(8)<=day&&Number.isSafeInteger(r[k])&&r[k]>0&&r[k]<=now&&vnDay(r[k])===k.slice(8)).map(k => k.slice(8)))].sort();
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: !!r["checkin:" + day],
       monthDays: claimedDays.length, claimedDays,
       milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d,
