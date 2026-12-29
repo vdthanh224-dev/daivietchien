@@ -25,7 +25,7 @@ export function seededRandom(text) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 }
 export const BIG_BOUNTY_TARGETS = { BOUNTY_DMG_4: 280, BOUNTY_HEAL_2: 140, BOUNTY_REBEL_KING: 140 };
-export function isBigBountyMode(modeId) { return !["campaign_1v1","guild_boss_solo","boss_coop"].includes(modeId); }
+export function isBigBountyMode(modeId) { return modeId !== "campaign_1v1"; } // boss V2 thang lớn cùng lượt
 function bountyDef(id, bigStats) {
   const def = BOUNTIES.find(b => b.id === id); if (!def) return null;
   if (!bigStats || !BIG_BOUNTY_TARGETS[id]) return def;

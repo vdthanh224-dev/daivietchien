@@ -499,7 +499,7 @@ function recordSeatMatchStat(state, seat, field, amount = 1) {
   statsBySeat[key][field] = Math.max(0, Number(statsBySeat[key][field]) || 0) + delta;
   if (field === "scrollsPlayed" && state.bossId && state.players.find(p=>p.seat===cleanSeat)?.pveRelics?.includes("herb") && statsBySeat[key][field] % 3 === 0) {
     const ally = state.players.filter(p=>p.seat!==bossSeatOf(state) && isLivingPlayer(p) && p.hp<p.maxHp).sort((a,b)=>a.hp-b.hp || a.seat-b.seat)[0];
-    if (ally) healPlayerHp(state,ally,1,cleanSeat);
+    if (ally) healPlayerHp(state,ally,state.bigStats?1:1,cleanSeat);
   }
 }
 
@@ -531,6 +531,8 @@ export function hydrateGameState(rawState, roomId = "") {
   state.mutatorId = modeRules.id === "brawl_weekly" && Object.hasOwn(WEEKLY_MUTATORS, state.mutatorId) ? state.mutatorId : "";
 
   state.bossId = modeRules.id==="guild_boss_solo" ? (Object.hasOwn(GUILD_BOSSES,state.bossId) ? state.bossId : "HO_YEU") : modeRules.id==="boss_coop" ? (Object.hasOwn(BOSSES,state.bossId) ? state.bossId : activeBoss()) : "";
+  // Version thang: phòng boss cũ (không scaleVersion=2) kết thúc theo thang cũ, không trộn V2.
+  if (state.bossId && state.scaleVersion !== 2) { state.bigStats = false; state.scaleVersion = 1; }
   const seenSeats = new Set();
   state.players = state.players.map((rawPlayer, index) => {
     if (!rawPlayer || typeof rawPlayer !== "object") return null;
@@ -1035,11 +1037,13 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     }
   }
 
-  const bigStats = !bossId && modeRules.id !== "campaign_1v1"
+  const bossSeatInit = modeId==="guild_boss_solo" ? 2 : 4;
+  const bigStats = modeRules.id !== "campaign_1v1"
     && players.length >= 2
-    && players.every((player) => heroStatsById(player.heroId));
+    && players.filter((player) => !bossId || player.seat !== bossSeatInit).every((player) => heroStatsById(player.heroId));
   if (bigStats) {
     for (const player of players) {
+      if (bossId && player.seat === bossSeatInit) continue; // boss lấy registry riêng, không thừa hưởng tướng ghế boss
       const st = heroStatsById(player.heroId) || getHeroById(player.heroId)?.stats;
       if (!st) continue;
       const ratio = player.maxHp > 0 ? Math.min(1, player.hp / player.maxHp) : 1;
@@ -1109,6 +1113,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     matchId: `${roomId}:${Date.now()}`,
     modeId: modeRules.id,
     bigStats,
+    scaleVersion: bigStats ? 2 : 1,
     mutatorId,
     bossId,
     status: "PLAYING", // "PLAYING" | "FINISHED"
@@ -1183,11 +1188,12 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     for (const p of players) {
       if (p.seat === (modeId==="guild_boss_solo"?2:4)) {
         const boss = BOSSES[bossId]||GUILD_BOSSES[bossId];
-        Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp });
+        Object.assign(p, { heroId:"BOSS_" + bossId, generalName:boss.name, userId:"bot_boss", isAI:true, hp:boss.hp, startingHp:boss.hp, maxHp:boss.hp,
+          voLuc:boss.vo, triLuc:boss.tri, chinhTri:boss.chinh, thongSoai:boss.thong, soldiersRemaining:boss.thong, soldiersTemp:0 });
       } else {
         const input = normalizedInputs.find(slot => slot.seat === p.seat);
         p.pveRelics = modeId === "boss_coop" ? selectRelics(input.pveRelics, options.bossPointsByUser?.[p.userId] || 0) : [];
-        if(p.pveRelics.includes("seal")) {p.maxHp++;p.hp++;p.startingHp++;}
+        if(p.pveRelics.includes("seal")) { const sealHp = bigStats ? BIG_HP_UNIT : 1; p.maxHp+=sealHp;p.hp+=sealHp;p.startingHp+=sealHp; }
       }
     }
   }
@@ -11742,9 +11748,9 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     return { finalDamage: 0, enteredNearDeath: false };
   }
   if (state.bossId && finalDamage > 0) {
-    if (attackerSeat === 4 && attacker?.weakenNextHit) { finalDamage--; attacker.weakenNextHit = false; }
-    if (targetSeat === 4 && isDirectSlashDamage && attacker?.pveRelics?.includes("drum") && !attacker.drumUsed) { finalDamage++; attacker.drumUsed = true; }
-    if (sourceDescription === "đòn diện rộng" && target.pveRelics?.includes("armor") && !target.relicArmorUsed) { finalDamage = Math.max(0, finalDamage - 1); target.relicArmorUsed = true; }
+    if (attackerSeat === bossSeatOf(state) && attacker?.weakenNextHit) { finalDamage = Math.max(0, finalDamage - (state.bigStats ? 70 : 1)); attacker.weakenNextHit = false; }
+    if (targetSeat === bossSeatOf(state) && isDirectSlashDamage && attacker?.pveRelics?.includes("drum") && !attacker.drumUsed) { finalDamage += state.bigStats ? 70 : 1; attacker.drumUsed = true; }
+    if (sourceDescription === "đòn diện rộng" && target.pveRelics?.includes("armor") && !target.relicArmorUsed) { finalDamage = Math.max(0, finalDamage - (state.bigStats ? 70 : 1)); target.relicArmorUsed = true; }
   }
   finalDamage = s7180OnDamageBefore(state, target, attacker, finalDamage);
   const attackerHasThuanThien = isDirectSlashDamage && getEquippedWeapon(attacker, "Thuận Thiên");
@@ -11886,7 +11892,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     }
   }
 
-  if (targetSeat === 4 && state.bossId === "THOAT_HOAN" && damageElement !== "FIRE") finalDamage = Math.min(2, finalDamage);
+  if (targetSeat === 4 && state.bossId === "THOAT_HOAN" && damageElement !== "FIRE") finalDamage = Math.min(state.bigStats ? 140 : 2, finalDamage);
   finalDamage = c1BeforeDamage(state, target, attacker, finalDamage, isDirectSlashDamage, options);
   if (finalDamage <= 0) {
     // Sát thương bị khiên chữa-skill/Thủ Mục giảm về 0: đóng pha prompt
@@ -11959,11 +11965,11 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     const taxed = living[Math.floor(Math.random() * living.length)];
     if (taxed?.hand.length) discardCard(state, taxed.hand.splice(Math.floor(Math.random()*taxed.hand.length),1)[0]);
     else if (taxed) {
-      taxed.hp--;
-      recordDamageFeedback(state, taxed.seat, 1);
+      taxed.hp -= state.bigStats ? 70 : 1;
+      recordDamageFeedback(state, taxed.seat, state.bigStats ? 70 : 1);
       triggerHichNghiaHpLoss(state, taxed.seat);
       if (taxed.hp <= 0) {
-        const loss = { targetSeat: taxed.seat, attackerSeat: 4, finalDamage: 1 };
+        const loss = { targetSeat: taxed.seat, attackerSeat: 4, finalDamage: state.bigStats ? 70 : 1 };
         if (state.phase === "AWAIT_HICH_NGHIA_REVIVE") state.pendingAfterNearDeath = { type: "TARGET_NEAR_DEATH", ...loss };
         else if (!startHichNghiaRevivePrompt(state, taxed, loss) && taxed.hp <= 0) enterNearDeathFlow(state, taxed, loss);
       }

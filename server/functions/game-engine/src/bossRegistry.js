@@ -1,12 +1,17 @@
 import { isSlash, CARD_SUBTYPES as S } from "./deck.js";
 
+// Registry boss V2 một nguồn: máu lớn, bộ 4 Võ/Trí/Chính/Thống, lính = Thống.
 export const BOSSES = {
-  TO_DINH: { name: "Tô Định", hp: 16 }, O_MA_NHI: { name: "Ô Mã Nhi", hp: 18 }, THOAT_HOAN: { name: "Thoát Hoan", hp: 20 }
+  TO_DINH: { name: "Tô Định", hp: 1800, vo: 78, tri: 60, chinh: 55, thong: 70 },
+  O_MA_NHI: { name: "Ô Mã Nhi", hp: 2100, vo: 84, tri: 65, chinh: 50, thong: 80 },
+  THOAT_HOAN: { name: "Thoát Hoan", hp: 2400, vo: 90, tri: 70, chinh: 65, thong: 90 }
 };
 export const GUILD_BOSSES = {
-  HO_YEU:{name:"Hổ Yêu",hp:12,tier:1,rage:4}, GIAO_LONG:{name:"Giao Long",hp:14,tier:2,rage:5},
-  KY_LAN:{name:"Kỳ Lân",hp:16,tier:3,rage:6}, PHUNG_HOANG:{name:"Phụng Hoàng",hp:18,tier:4,rage:7},
-  LONG_VUONG:{name:"Long Vương",hp:20,tier:5,rage:8}
+  HO_YEU:{name:"Hổ Yêu",hp:700,vo:65,tri:50,chinh:40,thong:40,tier:1,rage:280},
+  GIAO_LONG:{name:"Giao Long",hp:900,vo:70,tri:55,chinh:45,thong:50,tier:2,rage:350},
+  KY_LAN:{name:"Kỳ Lân",hp:1100,vo:75,tri:60,chinh:55,thong:60,tier:3,rage:420},
+  PHUNG_HOANG:{name:"Phụng Hoàng",hp:1300,vo:80,tri:65,chinh:60,thong:70,tier:4,rage:490},
+  LONG_VUONG:{name:"Long Vương",hp:1500,vo:85,tri:70,chinh:65,thong:80,tier:5,rage:560}
 };
 export const ALL_BOSSES = {...BOSSES,...GUILD_BOSSES};
 export const RELICS = { armor:0, herb:0, arrow:100, book:200, seal:300, drum:400 };

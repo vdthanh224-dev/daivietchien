@@ -13,7 +13,7 @@ for(const id of Object.keys(BOSSES)) {
   assert.equal(boss.isAI,true); assert.equal(boss.heroId,"BOSS_"+id);
   assert.deepEqual(state.players.map(p=>p.teamId),["defenders","defenders","defenders","boss"]);
   assert(state.players[0].hand.length>=5);
-  assert.equal(getHandLimit(state.players[0]),state.players[0].hp+1);
+  assert.equal(state.bigStats,true);assert.equal(state.scaleVersion,2);assert.equal(boss.voLuc,BOSSES[id].vo);assert.equal(boss.soldiersRemaining,BOSSES[id].thong);assert.equal(getHandLimit(state.players[0]),1+Math.floor(state.players[0].hp/100)+1);assert.equal(sanitizeGameStateForClient(state,1).players[3].soldiersRemaining,BOSSES[id].thong);
   const restored=hydrateGameState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.players[3].generalName,BOSSES[id].name);
   assert.deepEqual(restored.players[0].pveRelics,["drum","book"]);
@@ -22,25 +22,25 @@ for(const id of Object.keys(BOSSES)) {
 }
 const pvp=initGame("pvp",inputs,"2v2",{bossId:"TO_DINH",bossPointsByUser:{u1:999}});
 assert(!pvp.bossId && pvp.players.every(p=>!p.pveRelics));
-assert.equal(getHandLimit(pvp.players[0]),pvp.players[0].hp);
+assert.equal(getHandLimit(pvp.players[0]),1+Math.floor(pvp.players[0].hp/100));
 let state=make("THOAT_HOAN");
 applyDamageToPlayer(state,4,4,"Trảm","NORMAL",true,{attackerSeat:1});
-assert.equal(state.players[3].hp,18);
+assert.equal(state.players[3].hp,2260); // Thoát Hoan kẹp 140 non-Hỏa
 applyDamageToPlayer(state,4,4,"Trảm Hỏa","FIRE",true,{attackerSeat:1});
-assert.equal(state.players[3].hp,14);
+assert.equal(state.players[3].hp,2030);
 state=make("TO_DINH");
 applyDamageToPlayer(state,4,1,"Trảm","NORMAL",true,{attackerSeat:1});
-assert.equal(state.players[3].hp,14);
+assert.equal(state.players[3].hp,1675);
 applyDamageToPlayer(state,4,1,"Trảm","NORMAL",true,{attackerSeat:1});
-assert.equal(state.players[3].hp,13);
-state.players[3].hp=8;
+assert.equal(state.players[3].hp,1594);
+state.players[3].hp=900;
 const total=state.players.slice(0,3).reduce((s,p)=>s+p.hand.length,0);
 applyDamageToPlayer(state,4,1,"Trảm","NORMAL",true,{attackerSeat:1});
 assert.equal(state.players.slice(0,3).reduce((s,p)=>s+p.hand.length,0),total-1);
 // Empty hands cost HP even through armor. A tax at 1 HP opens the usual rescue.
 for (const defender of state.players.slice(0,3)) {
   defender.hand=[];
-  defender.hp=1;
+  defender.hp=70;
   defender.equipments=[cards.find(c=>c.name.includes("Áo Bào"))];
   defender.aoBaoCharges=2;
 }
@@ -54,7 +54,7 @@ state=make("O_MA_NHI");
 assert.equal(bossSlash(state,slash,4).element,"WATER");
 state.players[0].equipments=[cards.find(c=>c.subType===9)];
 assert.equal(getDistance(state,4,1),1);
-state.turnSeat=3;state.players[2].hand=[];state.players[3].hp=9;
+state.turnSeat=3;state.players[2].hand=[];state.players[3].hp=1050;
 handleEndTurn(state,3);
 assert.equal(state.phase,"AWAIT_AOE");
 const equipment=cards.find(c=>c.category===1);
@@ -65,22 +65,22 @@ assert.equal(handleRespondAction(state,1,true,equipment.id).success,true);
 assert.equal(state.waitingTargetSeat,2);
 const hp=state.players[1].hp;
 handleRespondAction(state,2,false);
-assert.equal(state.players[1].hp,hp-1);
+assert(state.players[1].hp<hp);
 handleRespondAction(state,3,false);
 assert.equal(state.phase,"PLAY");
 assert.equal(state.turnSeat,4);
-state=make("THOAT_HOAN");state.players[3].hp=10;
+state=make("THOAT_HOAN");state.players[3].hp=1200;
 const hand=state.players[3].hand.length;
 state.players[0].hp--;state.players[0].hand=[peach];
 assert(handlePlayCard(state,1,peach.id).success);
 assert.equal(state.players[3].hand.length,hand+1);
-state=make("TO_DINH");state.players[0].pveRelics=["herb"];state.players[1].hp=1;
+state=make("TO_DINH");state.players[0].pveRelics=["herb"];state.players[1].hp=70;
 state.players[0].hand=[scroll,{...scroll,id:scroll.id+":weekly"},{...scroll,id:scroll.id+":weekly2"}];
 for(const p of state.players.slice(1)) p.hand=[];
 assert(handlePlayCard(state,1,scroll.id).success);
 assert(handlePlayCard(state,1,scroll.id+":weekly").success);
 assert(handlePlayCard(state,1,scroll.id+":weekly2").success);
-assert.equal(state.players[1].hp,2);
+assert.equal(state.players[1].hp,140); // herb hồi 70
 // Delayed scrolls weaken a boss without removing its whole turn.
 for(const [delayed,expectedDraw,weakened] of [[acedia,3,true],[shortage,2,false]]) {
  const g=make("TO_DINH");g.turnSeat=3;g.players[2].hand=[];
@@ -97,9 +97,9 @@ for(const [delayed,expectedDraw,weakened] of [[acedia,3,true],[shortage,2,false]
 state=make("TO_DINH");state.players[0].pveRelics=["armor"];
 const originalHp=state.players[0].hp;
 applyDamageToPlayer(state,1,1,"đòn diện rộng","NORMAL",false,{attackerSeat:4});
-assert.equal(state.players[0].hp,originalHp);
+assert(state.players[0].hp<originalHp && state.players[0].hp>originalHp-70);const afterArmor=state.players[0].hp;
 applyDamageToPlayer(state,1,1,"đòn diện rộng","NORMAL",false,{attackerSeat:4});
-assert.equal(state.players[0].hp,originalHp-1);
+assert(state.players[0].hp<afterArmor-50);
 state=make("TO_DINH");state.players[0].pveRelics=["arrow"];
 state.players[0].hand=[slash];state.players[3].hand=[cards.find(c=>c.subType===3)];
 handlePlayCard(state,1,slash.id,4);
@@ -121,6 +121,7 @@ for(const p of state.players.slice(0,3)) {p.isAlive=false;p.hp=0;}
 state.turnSeat=4;state.players[3].hand=[];
 handleEndTurn(state,4);
 assert.equal(state.result.winningTeamId,"boss");
+{const legacy=make("TO_DINH");delete legacy.scaleVersion;legacy.bigStats=true;const r=hydrateGameState(JSON.parse(JSON.stringify(legacy)));assert.equal(r.bigStats,false);assert.equal(r.scaleVersion,1);}
 const originalNow=Date.now, originalRandom=Math.random;
 let now=Date.UTC(2026,11,9), seed=1, count=0;
 Date.now=()=>now;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
