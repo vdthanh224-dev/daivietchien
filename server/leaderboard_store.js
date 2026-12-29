@@ -23,11 +23,11 @@ const cleanCosmeticId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,64}$/i.te
 export function collectionPoints(member) {
   const heroes = new Set(
     (Array.isArray(member?.ownedHeroes) ? member.ownedHeroes : [])
-      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 148),
+      .filter((h) => Number.isSafeInteger(h) && h >= 1 && h <= 110),
   );
   const skins = new Set(
     (Array.isArray(member?.skins) ? member.skins : [])
-      .filter((s) => typeof s === "string" && (/^skin_hero_(?:[1-9][0-9]?|1[0-3][0-9]|14[0-8])$/.test(s)||["skin_ltk_nhu_nguyet","skin_cao_lo","skin_dao_han","skin_ly_thuong_kiet","trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(s))),
+      .filter((s) => typeof s === "string" && (/^skin_hero_(?:[1-9][0-9]?|10[0-9]|110)$/.test(s)||["skin_ltk_nhu_nguyet","skin_cao_lo","skin_dao_han","skin_ly_thuong_kiet","trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(s))),
   );
   let points = heroes.size * 4;
   for (const skin of [...skins].slice(0, 200)) points += skin.endsWith("_dac_biet") ? 25 : 3;
@@ -128,7 +128,16 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
       || (cosmeticIndex?.[userId] && typeof cosmeticIndex[userId] === "object" ? cosmeticIndex[userId] : {});
     const points = safeCount(member?.pvpRank);
     const congHuanPoints = Math.min(600,safeCount(member?.masteryRankPoints));
-    const collPoints = collectionPoints(member) + congHuanPoints + Math.min(200,safeCount(member?.suKyPoints)) + Math.min(330,Object.entries(member?.heroLevels||{}).filter(([k,v])=>/^(?:[1-9][0-9]?|1[0-3][0-9]|14[0-8])$/.test(k)&&Number(v)>=2).length*3) + Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5 + Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)) + Math.min(200,Math.floor(safeCount(member?.pvpRank)/10));
+    // suKyPoints là trường chết không nơi ghi: bỏ khỏi công thức, không tính điểm không nguồn.
+    const rankBreakdown = {
+      collection: collectionPoints(member),
+      congHuan: congHuanPoints,
+      heroLevels: Math.min(330,Object.entries(member?.heroLevels||{}).filter(([k,v])=>/^(?:[1-9][0-9]?|10[0-9]|110)$/.test(k)&&Number(v)>=2).length*3),
+      accountLevel: Math.max(0,levelForExp(safeCount(member?.accountExp)).level-1)*5,
+      pvpWins: Math.min(650, Math.min(pvpRecord(member).wins,100)*2+Math.max(0,Math.min(pvpRecord(member).wins-100,200))+Math.floor(Math.max(0,Math.min(pvpRecord(member).wins-300,500))/2)),
+      pvpRank: Math.min(200,Math.floor(safeCount(member?.pvpRank)/10)),
+    };
+    const collPoints = Object.values(rankBreakdown).reduce((s,v)=>s+v,0);
     const record = pvpRecord(member);
     const previousUntil = Number(member?.previousDisplayNameUntil) || 0;
     return {
@@ -143,7 +152,7 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
       ...rankTierFor(collPoints),
       collectionPoints: collPoints,
       congHuanPoints,
-      rankBreakdown: { collection: collectionPoints(member), congHuan: congHuanPoints },
+      rankBreakdown,
       militaryPoints: points,
       pvpRank: points,
       wins: record.wins,

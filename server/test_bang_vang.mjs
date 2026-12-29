@@ -11,12 +11,12 @@ const hist = (mode, results) => ({
 });
 
 // Bậc quân hàm theo thang client + tên bậc.
-assert.deepEqual(rankTierFor(0), { rankTier: 1, rankTierName: "Tân Binh", nextTierPoints: 100 });
-assert.equal(rankTierFor(99).rankTier, 1);
-assert.equal(rankTierFor(100).rankTierName, "Binh Nhì");
-assert.equal(rankTierFor(8200).rankTierName, "Đại Nguyên Soái");
-assert.equal(rankTierFor(8200).nextTierPoints, null);
-assert.equal(collectionPoints({ ownedHeroes: [1, 1, 2, 999, "3"], skins: ["a", "b_dac_biet", "a", "default"] }), 2 * 5 + 5 + 15);
+assert.deepEqual(rankTierFor(0), { rankTier: 1, rankTierName: "Tân Binh", nextTierPoints: 50 });
+assert.equal(rankTierFor(49).rankTier, 1);
+assert.equal(rankTierFor(50).rankTierName, "Binh Nhì");
+assert.equal(rankTierFor(2750).rankTierName, "Đại Nguyên Soái");
+assert.equal(rankTierFor(2750).nextTierPoints, null);
+assert.equal(collectionPoints({ ownedHeroes: [101, 101, 102, 999, "3"], skins: ["skin_hero_101", "trieu_thi_trinh_dac_biet", "skin_hero_101", "default"] }), 2 * 4 + 3 + 25);
 
 const rows = [
   { userId: "old", member: { displayName: "Người Cũ", pvpRank: 250, accountExp: 5385,
@@ -44,8 +44,8 @@ assert.ok(!byName["Đã Xóa"] && !byName["Chờ Xóa"], "xóa/chờ xóa không
 assert.ok(!byName["Ma Chỉ Mục"] && !byName["Ma"] && !byName["Trùng"], "ma/trùng không sinh người");
 assert.ok(byName["Đang Online"]?.isAdmin, "online chưa có sổ vẫn có mặt");
 assert.equal(byName["Người Cũ"].level, 50, "5385 EXP = Lv50");
-assert.equal(byName["Người Cũ"].collectionPoints, 100);
-assert.equal(byName["Người Cũ"].rankTierName, "Binh Nhì");
+assert.equal(byName["Người Cũ"].collectionPoints, 354); // 20 tướng*4 + Lv50*5-5 + 2 thắng*2 + pvpRank250/10
+assert.equal(byName["Người Cũ"].rankTierName, "Bách Trưởng");
 assert.deepEqual([byName["Người Cũ"].wins, byName["Người Cũ"].losses], [2, 1],
   "wins/losses PvP từ lịch sử, không tính Chiến Dịch");
 assert.equal(byName["Số Hỏng"].militaryPoints, 0, "pvpRank chuỗi + fallback chết không tính");
@@ -115,3 +115,14 @@ assert.ok(!("userId" in page.entries[0]), "không lộ userId thô");
   assert.equal(listed.at(-1).member.pvpRank, 204);
 }
 console.log("PASS bang vang: nguon toan bo so, loc xoa/an, bac+ten, wins/losses PvP, hoa dong hang, phan trang");
+
+// Breakdown đủ nguồn, tổng khớp collectionPoints, suKyPoints chết không tính.
+{
+  const [e] = buildLeaderboard([{ userId: "bd", member: { name: "BD", masteryRankPoints: 120,
+    suKyPoints: 200, congHuanXp: 600, accountExp: 5385, pvpRank: 250,
+    heroLevels: { "101": 2, "999": 5 }, ownedHeroes: [101], skins: [] } }], [], null, {}, Date.now(), []);
+  assert.equal(e.congHuanPoints, 120);
+  assert.equal(Object.values(e.rankBreakdown).reduce((a, b) => a + b, 0), e.collectionPoints);
+  assert.equal(e.rankBreakdown.heroLevels, 3);
+  console.log("PASS bang vang breakdown + bo truong chet suKyPoints");
+}
