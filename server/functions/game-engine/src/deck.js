@@ -67,41 +67,41 @@ function mapLegacyRank(rank) {
 // Trống Đồng Đông Sơn và Hổ Phù Trần Triều là bảo vật trang bị (subType 27)
 // như engine hiện hành, chức năng đúng mô tả file.
 const DECK_104_TABLE = [
-  ["D80_TN_S2", "Trảm", "Đen", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L001
-  ["D80_TN_S3", "Trảm", "Đen", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L002
-  ["D80_TN_S4", "Trảm", "Đen", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L003
-  ["D80_TN_S5", "Trảm", "Đen", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L004
-  ["D80_TN_S6", "Trảm", "Đen", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L005
-  ["D80_TN_S7", "Trảm", "Đen", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L006
-  ["D80_TN_C8", "Trảm", "Đen", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L007
-  ["D80_TN_C9", "Trảm", "Đen", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L008
-  ["D80_TN_C10", "Trảm", "Đen", 6, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L009
-  ["D80_TN_CJ", "Trảm", "Xanh Dương", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L010
-  ["D80_TN_CQ", "Trảm", "Xanh Dương", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L011
-  ["D80_TN_D2", "Trảm", "Cam", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L012
-  ["D80_TN_D3", "Trảm", "Cam", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L013
-  ["D80_TN_D4", "Trảm", "Cam", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L014
-  ["D80_TN_D5", "Trảm", "Cam", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L015
-  ["D80_TN_D6", "Trảm", "Cam", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L016
-  ["D80_TN_H7", "Trảm", "Cam", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L017
-  ["D80_TN_H8", "Trảm", "Cam", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L018
-  ["D80_TN_H9", "Trảm", "Đỏ", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L019
-  ["D80_TN_D10", "Trảm", "Đỏ", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L020
-  ["D80_TN_HJ", "Trảm", "Đỏ", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L021
-  ["D80_TN_HQ", "Trảm", "Đỏ", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L022
-  ["D80_TL_S8", "Trảm - Thủy", "Xanh Dương", 2, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L023
-  ["D80_TL_S9", "Trảm - Thủy", "Xanh Dương", 3, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L024
-  ["D80_TL_C10", "Trảm - Thủy", "Xanh Dương", 4, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L025
-  ["D80_TL_CJ", "Trảm - Thủy", "Xanh Dương", 6, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L026
-  ["D80_TL_SK", "Trảm - Thủy", "Xanh Dương", 6, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L027
-  ["D80_TL_CA", "Trảm - Thủy", "Xanh Dương", 7, 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L028
-  ["D80_TH_D8", "Trảm - Hỏa", "Đỏ", 3, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L029
-  ["D80_TH_D9", "Trảm - Hỏa", "Đỏ", 3, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L030
-  ["D80_TH_H10", "Trảm - Hỏa", "Đỏ", 4, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L031
-  ["D80_TH_DJ", "Trảm - Hỏa", "Đỏ", 5, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L032
-  ["D80_TH_HQ", "Trảm - Hỏa", "Đỏ", 6, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L033
-  ["D80_TH_HA", "Trảm - Hỏa", "Đỏ", 8, 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L034
-  ["D80_DO_D2", "Đỡ", "Cam", 1, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L035
+  ["D80_TN_S2", "Trảm", "Đen", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L001
+  ["D80_TN_S3", "Trảm", "Đen", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L002
+  ["D80_TN_S4", "Trảm", "Đen", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L003
+  ["D80_TN_S5", "Trảm", "Đen", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L004
+  ["D80_TN_S6", "Trảm", "Đen", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L005
+  ["D80_TN_S7", "Trảm", "Đen", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L006
+  ["D80_TN_C8", "Trảm", "Đen", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L007
+  ["D80_TN_C9", "Trảm", "Đen", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L008
+  ["D80_TN_C10", "Trảm", "Đen", 6, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L009
+  ["D80_TN_CJ", "Trảm", "Xanh Dương", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L010
+  ["D80_TN_CQ", "Trảm", "Xanh Dương", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L011
+  ["D80_TN_D2", "Trảm", "Cam", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L012
+  ["D80_TN_D3", "Trảm", "Cam", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L013
+  ["D80_TN_D4", "Trảm", "Cam", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L014
+  ["D80_TN_D5", "Trảm", "Cam", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L015
+  ["D80_TN_D6", "Trảm", "Cam", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L016
+  ["D80_TN_H7", "Trảm", "Cam", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L017
+  ["D80_TN_H8", "Trảm", "Cam", 4, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L018
+  ["D80_TN_H9", "Trảm", "Đỏ", 1, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L019
+  ["D80_TN_D10", "Trảm", "Đỏ", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L020
+  ["D80_TN_HJ", "Trảm", "Đỏ", 2, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L021
+  ["D80_TN_HQ", "Trảm", "Đỏ", 3, 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", 1, 0], // L022
+  ["D80_TL_S8", "Trảm - Thủy", "Xanh Dương", 2, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L023
+  ["D80_TL_S9", "Trảm - Thủy", "Xanh Dương", 3, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L024
+  ["D80_TL_C10", "Trảm - Thủy", "Xanh Dương", 4, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L025
+  ["D80_TL_CJ", "Trảm - Thủy", "Xanh Dương", 6, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L026
+  ["D80_TL_SK", "Trảm - Thủy", "Xanh Dương", 6, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L027
+  ["D80_TL_CA", "Trảm - Thủy", "Xanh Dương", 7, 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L028
+  ["D80_TH_D8", "Trảm - Hỏa", "Đỏ", 3, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L029
+  ["D80_TH_D9", "Trảm - Hỏa", "Đỏ", 3, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L030
+  ["D80_TH_H10", "Trảm - Hỏa", "Đỏ", 4, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L031
+  ["D80_TH_DJ", "Trảm - Hỏa", "Đỏ", 5, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L032
+  ["D80_TH_HQ", "Trảm - Hỏa", "Đỏ", 6, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L033
+  ["D80_TH_HA", "Trảm - Hỏa", "Đỏ", 8, 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", 1, 0], // L034
+  ["D80_DO_D2", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L035
   ["D80_DO_H3", "Đỡ", "Cam", 2, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L036
   ["D80_DO_D4", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L037
   ["D80_DO_H5", "Đỡ", "Cam", 4, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L038
@@ -111,7 +111,7 @@ const DECK_104_TABLE = [
   ["D80_DO_H9", "Đỡ", "Cam", 8, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L042
   ["D80_DO_D10", "Đỡ", "Cam", 9, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L043
   ["D80_DO_HJ", "Đỡ", "Cam", 10, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L044
-  ["D80_DO_DQ", "Đỡ", "Đỏ", 2, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L045
+  ["D80_DO_DQ", "Đỡ", "Đỏ", 1, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L045
   ["D80_DO_HQ", "Đỡ", "Đỏ", 5, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L046
   ["D80_DO_DK", "Đỡ", "Đỏ", 7, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L047
   ["D80_DO_HK", "Đỡ", "Đỏ", 9, 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", 1, 0], // L048
@@ -351,9 +351,9 @@ export function createDeck144() {
       specs.push({ name, category, subType, desc, suit: suits[i % suits.length], range, distMod });
   };
   const S4 = ["Đỏ", "Cam", "Đen", "Xanh Dương"];
-  add(34, "Trảm", 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng Võ Lực, qua giảm Trí của mục tiêu", S4);
-  add(6, "Trảm - Hỏa", 0, 1, "Tấn công gây sát thương Hỏa bằng Võ Lực, lan qua Xích Tâm Tỏa", ["Đỏ", "Cam"]);
-  add(6, "Trảm - Thủy", 0, 2, "Tấn công gây sát thương Thủy bằng Võ Lực, lan qua Xích Tâm Tỏa", ["Đen", "Xanh Dương"]);
+  add(34, "Trảm", 0, 0, "Tấn công 1 mục tiêu trong tầm: gây sát thương bằng 2,5 × Võ Lực, qua giảm Trí của mục tiêu", S4);
+  add(6, "Trảm - Hỏa", 0, 1, "Tấn công gây sát thương Hỏa bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", ["Đỏ", "Cam"]);
+  add(6, "Trảm - Thủy", 0, 2, "Tấn công gây sát thương Thủy bằng 2,5 × Võ Lực, lan qua Xích Tâm Tỏa", ["Đen", "Xanh Dương"]);
   add(34, "Đỡ", 0, 3, "Chặn trọn 1 đòn Trảm, không nhận sát thương", S4);
   add(6, "Bánh Chưng", 0, 4, "Hồi 70 máu; cứu hấp hối hồi về 70 máu tính từ 0", ["Đỏ", "Cam"]);
   add(6, "Miếng Trầu", 0, 5, "Dùng trước Trảm: Trảm kế tiếp trong lượt cộng 87,5 sát thương, mỗi lượt tối đa 1 Miếng Trầu; hoặc tự cứu khi hấp hối về 70 máu", ["Cam", "Xanh Dương", "Đỏ", "Đen"]);

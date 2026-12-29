@@ -6,7 +6,7 @@ import { heroAvailabilityView, heroSkillTabsView } from "./hero_catalog.js";
 
 assert.equal(HERO_POOL_100.length, 100);
 assert.deepEqual(heroPoolCounts().map(c => [c.faction, c.total, c.playable]), [
-  ["HONG_BANG", 25, 12], ["THANG_LONG", 25, 15], ["DONG_A", 25, 25], ["CAN_DAI", 25, 0],
+  ["HONG_BANG", 25, 22], ["THANG_LONG", 25, 15], ["DONG_A", 25, 25], ["CAN_DAI", 25, 0],
 ]);
 assert.equal(new Set(HERO_POOL_100.map(e => e.name)).size, 100, "không trùng tên");
 for (const e of HERO_POOL_100) {
@@ -27,6 +27,6 @@ const tabs = heroSkillTabsView();
 assert.equal(tabs.find(t => t.heroId === 51).factionName, "Đông A");
 // Tướng mới chưa nối: heroId=0, không playable.
 const view = heroPoolView();
-assert.equal(view.filter(e => !e.playable).length, 48);
+assert.equal(view.filter(e => !e.playable).length, 38);
 assert.ok(view.filter(e => e.faction === "CAN_DAI").every(e => e.heroId === 0));
-console.log("PASS be tuong 100: 4 phe x25, catalog faction, alias gop, 48 chua noi an chon");
+console.log("PASS be tuong 100: 4 phe x25, catalog faction, alias gop, 38 chua noi an chon");

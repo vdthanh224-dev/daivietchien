@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { createDeck104 } from './functions/game-engine/src/deck.js';
+const d=createDeck104();
+const ranks=(name,color)=>d.filter(c=>c.name===name&&c.suit===color).map(c=>c.rank).sort((a,b)=>a-b);
+assert.deepEqual(ranks('Trảm','Cam'),[1,1,1,2,3,3,4]);
+assert.deepEqual(ranks('Trảm','Đỏ'),[1,2,2,3]);
+assert.deepEqual(ranks('Đỡ','Cam'),[2,2,4,4,5,6,7,8,9,10]);
+assert.deepEqual(ranks('Đỡ','Đỏ'),[1,5,7,9]);
+assert.ok(d.filter(c=>c.name.startsWith('Trảm')).every(c=>c.desc.includes('2,5 × Võ')));
+console.log('PASS binh bo V2 deck ranks/desc');

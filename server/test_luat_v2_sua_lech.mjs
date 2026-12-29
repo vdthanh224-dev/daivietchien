@@ -20,7 +20,7 @@ s.players.forEach((x,i)=>assert.equal(b2[i]-x.hp,30,'van 30 ghế '+(i+1)));
 s=mk(); s._deck=[]; s._discard=[{id:'x1',name:'Trảm'}]; drawCards(s,1,1);
 assert.equal(s.reshuffleCount,1); assert.ok(!s.vanStartRound);
 s._deck=[]; s._discard=[{id:'x2',name:'Trảm'}]; drawCards(s,1,1);
-assert.equal(s.reshuffleCount,2); assert.equal(s.vanStartRound,1,'xáo 2 mở van vòng hiện tại');
+assert.equal(s.reshuffleCount,2); assert.equal(s.vanStartRound,(s.roundNumber||1)+1,'xáo 2 mở van từ vòng kế');
 // chuẩn bị trước phán xét: mark Bách Việt hết hạn đầu lượt chủ dù có phán xét chờ
 s=mk([101,102,103,104]); const llq=s.players[0];
 for(const x of s.players){x.hb={...(x.hb||{}),bachVietFrom:1};}

@@ -13,5 +13,5 @@ assert.equal(createDeck144().length, 144);
 const engine = readFileSync(new URL("./functions/game-engine/src/gameEngine.js", import.meta.url), "utf8");
 assert.match(engine, /isDirectSlashDamage \? 10 : 1/, "sàn Trảm 10");
 assert.doesNotMatch(engine, /isDirectSlashDamage \? 30/, "không sàn 30");
-assert.match(engine, /Number\(atk0\?\.voLuc\)/, "Trảm bằng Võ Lực");
-console.log("PASS tram vo: stats100, bo144, san10, Tram=Vo");
+assert.match(engine, /2\.5 \* \(Number\(atk0\?\.voLuc\)/, "Trảm 2,5xVõ V2");
+console.log("PASS tram vo: stats100, bo144, san10, Tram=2.5Vo");

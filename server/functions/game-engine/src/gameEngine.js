@@ -1611,7 +1611,7 @@ export function getHandLimit(player) {
   limit -= Math.min(2, s8190(player).vayMarks.length); // Siết Vây
   if (player?.hb?.lenNuiFrom) limit += 1; // Lên Núi
   if (player?.hb?.handLimitPenalty) limit -= 1; // Dâng Lũ
-  return Math.max(0, limit);
+  return player?.maxHp > 50 ? Math.max(1, limit) : Math.max(0, limit); // V2 tối thiểu 1
 }
 
 function triggerXungDe(state, player) {
@@ -11935,7 +11935,15 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   }
   target.hp -= finalDamage;
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
-  if (state.bigStats && finalDamage > 0 && isDirectSlashDamage && attacker && attacker.seat !== target.seat) {
+  if (state.bigStats && finalDamage > 0 && sourceDescription !== "Van chống câu trận") {
+    target._soldierDmgRemainder = (Number(target._soldierDmgRemainder) || 0) + finalDamage;
+    let lose = Math.floor(target._soldierDmgRemainder / 30);
+    if (lose > 0) { target._soldierDmgRemainder -= lose * 30;
+      const real = soldiersRemainingOf(target), fromReal = Math.min(real, lose);
+      target.soldiersRemaining = real - fromReal;
+      target.soldiersTemp = Math.max(0, soldiersTempOf(target) - (lose - fromReal)); }
+  }
+  if (state.bigStats && rawDamage > 0 && isDirectSlashDamage && attacker && attacker.seat !== target.seat && target.hp > 0 && isLivingPlayer(attacker)) { // V2: kể cả chặn trọn, cả hai còn sống
     const diff = (Number(attacker.chinhTri) || 0) - (Number(target.chinhTri) || 0);
     if (diff !== 0 && Math.random() * 100 < Math.abs(diff)) {
       const winner = diff > 0 ? attacker : target;
