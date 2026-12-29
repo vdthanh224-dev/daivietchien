@@ -3047,7 +3047,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             slot.serverOwnedSkins=Array.isArray(lvlMember?.skins)?lvlMember.skins:[];slot.equippedSkins = Object.fromEntries(Object.entries(slot.equippedSkins||{}).filter(([hid,skinId])=>(slot.serverOwnedHeroIds.includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid)))&&(slot.isAdmin||slot.serverOwnedSkins.includes(skinId))));
             slot.heroLevels = (lvlMember?.heroLevels && typeof lvlMember.heroLevels === "object" && !Array.isArray(lvlMember.heroLevels)) ? sanitizeHeroLevelsMap(lvlMember.heroLevels) : {};
             for (const [hid, skinId] of Object.entries(lvlMember?.equippedSkins || {})) {
-              if ((lvlMember.skins || []).includes(skinId) && slot.serverOwnedHeroIds.includes(Number(hid)))
+              if ((lvlMember.skins || []).includes(skinId) && slot.serverOwnedHeroIds.includes(Number(hid)) && normalizeHeroSkinId(skinId,Number(hid))===skinId)
                 (slot.equippedSkins ||= {})[String(Number(hid))] = skinId;
             }
           } else { slot.serverOwnedSkins=[]; if(!slot.isAdmin) slot.equippedSkins={}; }
