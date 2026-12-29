@@ -62,9 +62,9 @@ export async function checkinAction(db, user, input, now = Date.now()) {
     return { ok: true, serverDay: day, serverMonth: month, checkedToday: claimedDays.includes(day),
       monthDays: claimedDays.length, claimedDays,
       milestones: [7, 14, 21, 28].map(d => ({ days: d, reached: claimedDays.length >= d,
-        reward: CHECKIN_MILESTONES[d], claimed: !!r[`checkin_milestone:${month}:${d}`],
-        claimable: claimedDays.length >= d && !r[`checkin_milestone:${month}:${d}`] })),
-      pendingMilestones:(()=>{const by={};for(const k of Object.keys(r)){const d=k.slice(8);if(k.startsWith("checkin:")&&realDay(d)&&d<=day&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8))(by[d.slice(0,7)]??=new Set()).add(d);}const out=[];for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28])if(set.size>=d&&!r[`checkin_milestone:${mo}:${d}`])out.push({month:mo,days:d,progress:set.size,reward:CHECKIN_MILESTONES[d],state:mo===month?"claimable":"retroactive",claimable:true});return out;})(),
+        reward: CHECKIN_MILESTONES[d], claimed: Number.isSafeInteger(r[`checkin_milestone:${month}:${d}`])&&r[`checkin_milestone:${month}:${d}`]>0&&r[`checkin_milestone:${month}:${d}`]<=now,
+        claimable: claimedDays.length >= d && !(Number.isSafeInteger(r[`checkin_milestone:${month}:${d}`])&&r[`checkin_milestone:${month}:${d}`]>0&&r[`checkin_milestone:${month}:${d}`]<=now) })),
+      pendingMilestones:(()=>{const by={};for(const k of Object.keys(r)){const d=k.slice(8);if(k.startsWith("checkin:")&&realDay(d)&&d<=day&&Number.isSafeInteger(m.receipts[k])&&m.receipts[k]>0&&m.receipts[k]<=now&&vnDay(m.receipts[k])===k.slice(8))(by[d.slice(0,7)]??=new Set()).add(d);}const out=[];for(const [mo,set] of Object.entries(by).sort())for(const d of [7,14,21,28])if(set.size>=d&&!(Number.isSafeInteger(r[`checkin_milestone:${mo}:${d}`])&&r[`checkin_milestone:${mo}:${d}`]>0&&r[`checkin_milestone:${mo}:${d}`]<=now))out.push({month:mo,days:d,progress:set.size,reward:CHECKIN_MILESTONES[d],state:mo===month?"claimable":"retroactive",claimable:true});return out;})(),
       dailyQuestRewards: DAILY_QUEST_REWARDS,
       questProgress: m.questProgress[day] || {},
       questClaimed: Object.keys(r).filter(k => k.startsWith("dailyquest:" + day + ":")).map(k => k.split(":")[2]) };
