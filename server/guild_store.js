@@ -6,6 +6,7 @@ import { MAX_HERO_ID } from "./hero_catalog.js";
 import { pvpRecordFromHistory } from "./leaderboard_store.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
 import { normalizeChronicle, normalizeChronicleProgress, normalizeChronicleGold } from "./chronicle_store.js";
+import { HERO_POOL_100 } from "./hero_pool_100.js";
 const DAY = 86400000;
 const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
@@ -35,15 +36,22 @@ export const GUILD_ECONOMY = {
   upgradeCosts: [4200, 13500, 40000, 80000, 143000, 232000, 360000, 537000, 795000], // Lv1->2 ... Lv9->10
   maxLevel: 10, newGuildFund: 500,
   shop: [
-    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 80, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
-    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 200, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
-    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 300, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
-    { id: "command_token", label: "1 Lệnh Bài", price: 400, unlockLevel: 2, grant: { tokens: 1 } },
-    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 600, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
-    { id: "hero_ticket", label: "1 Vé Tướng", price: 800, unlockLevel: 2, grant: { tickets: 1 } },
-    { id: "skin_ticket", label: "1 Vé Skin", price: 1200, unlockLevel: 3, grant: { skinTickets: 1 } },
+    { id: "material_common", label: "5 vật liệu phổ thông tự chọn", price: 160, unlockLevel: 1, choices: ["dong_do", "sat_lam_son"], grant: { materials: 5 } },
+    { id: "material_rare", label: "2 vật liệu hiếm tự chọn", price: 400, unlockLevel: 1, choices: ["go_lim", "tram_huong"], grant: { materials: 2 } },
+    { id: "hero_shards", label: "5 mảnh tướng tự chọn", price: 600, unlockLevel: 1, choices: "hero", grant: { shards: 5 } },
+    { id: "command_token", label: "1 Lệnh Bài", price: 800, unlockLevel: 2, grant: { tokens: 1 } },
+    { id: "ngoc_ty", label: "1 Ngọc Tỷ Vỡ", price: 1200, unlockLevel: 3, grant: { materials: 1 }, fixedChoice: "ngoc_ty" },
+    { id: "hero_ticket", label: "1 Vé Tướng", price: 1600, unlockLevel: 2, grant: { tickets: 1 } },
+    { id: "skin_ticket", label: "1 Vé Skin", price: 2400, unlockLevel: 3, grant: { skinTickets: 1 } },
   ],
 };
+// Khóa danh tính mảnh Khu Đổi = danh sách 100 mới: tướng đã nối dùng
+// heroId (gồm Hồng Bàng 101-110), tướng chưa nối dùng khóa ngân hàng
+// 1000+poolIndex như Thần Điện. Mã cũ ngoài danh sách bị chặn.
+export const GUILD_SHOP_HERO_SHARD_KEYS = Object.freeze(
+  HERO_POOL_100.map(e => e.heroId > 0 ? e.heroId : 1000 + e.poolIndex));
+const GUILD_SHOP_HERO_BY_KEY = new Map(
+  HERO_POOL_100.map(e => [e.heroId > 0 ? e.heroId : 1000 + e.poolIndex, e]));
 export const GUILD_TASKS = [
   { id: "play_match", label: "Chơi 1 trận bất kỳ" },
   { id: "win_match", label: "Thắng 1 trận bất kỳ" },
@@ -519,20 +527,34 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (g.level < item.unlockLevel) fail("Quân Đoàn cần Lv" + item.unlockLevel + " để đổi vật phẩm này.");
       const used = nonNeg(m.weekly.shop[item.id]);
       let choice = item.fixedChoice || clean(input.choice, 40);
+      let heroEntry = null;
       if (item.choices === "hero") {
-        const hero = Number(input.choice);
-        if (!Number.isInteger(hero) || hero < 1 || hero > 100) fail("Hãy chọn tướng nhận mảnh.");
+        const hero = typeof input.choice === "number" || typeof input.choice === "string"
+          ? Number(input.choice) : NaN;
+        heroEntry = Number.isInteger(hero) ? GUILD_SHOP_HERO_BY_KEY.get(hero) : null;
+        if (!heroEntry) fail("Hãy chọn tướng thuộc danh sách 100 mới để nhận mảnh.");
         choice = hero;
       } else if (Array.isArray(item.choices) && !item.choices.includes(choice)) fail("Hãy chọn loại vật liệu.");
-      if (contribOf() < item.price) fail("Không đủ cống hiến cá nhân.");
-      m.contrib[m.guild] = contribOf() - item.price;
+      const contribBefore = contribOf();
+      if (contribBefore < item.price) fail("Không đủ cống hiến cá nhân.");
+      m.contrib[m.guild] = contribBefore - item.price;
       m.weekly.shop[item.id] = used + 1;
-      if (item.grant.materials) m.materials[choice] = nonNeg(m.materials[choice]) + item.grant.materials;
-      if (item.grant.shards) m.shards[choice] = (m.shards[choice] || 0) + item.grant.shards;
-      if (item.grant.tokens) m.tokens = nonNeg(m.tokens) + item.grant.tokens;
-      if (item.grant.tickets) m.tickets = int(m.tickets) + item.grant.tickets;
-      if (item.grant.skinTickets) m.skinTickets = nonNeg(m.skinTickets) + item.grant.skinTickets;
-      extra = { granted: { itemId: item.id, choice } }; markReceipt();
+      const grantedItems = {};
+      if (item.grant.materials) { m.materials[choice] = nonNeg(m.materials[choice]) + item.grant.materials;
+        grantedItems.materials = { [choice]: item.grant.materials }; }
+      if (item.grant.shards) { m.shards[choice] = nonNeg(m.shards[choice]) + item.grant.shards;
+        grantedItems.shards = { [choice]: item.grant.shards }; }
+      if (item.grant.tokens) { m.tokens = nonNeg(m.tokens) + item.grant.tokens; grantedItems.tokens = item.grant.tokens; }
+      if (item.grant.tickets) { m.tickets = int(m.tickets) + item.grant.tickets; grantedItems.tickets = item.grant.tickets; }
+      if (item.grant.skinTickets) { m.skinTickets = nonNeg(m.skinTickets) + item.grant.skinTickets;
+        grantedItems.skinTickets = item.grant.skinTickets; }
+      const shopDelta = { itemId: item.id, label: item.label, choice, price: item.price,
+        contribBefore, contribAfter: m.contrib[m.guild], granted: grantedItems,
+        ...(heroEntry ? { poolIndex: heroEntry.poolIndex, heroName: heroEntry.name,
+          faction: heroEntry.faction, factionName: heroEntry.factionName,
+          playable: heroEntry.heroId > 0 } : {}),
+        ...(requestId ? { receiptId: requestId } : {}) };
+      extra = { granted: shopDelta, shopDelta }; markReceipt();
     } else if (action === "guild_boss_summon") {
       requireGuild();
       if (g.leader !== uid && !(g.deputies || []).includes(uid)) fail("Chỉ Quân đoàn trưởng/phó mới triệu hồi boss.");
@@ -724,7 +746,9 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
         claimed: !!w.weeklyTaskClaimed, reward: GUILD_ECONOMY.weeklyTaskReward } },
     shop: GUILD_ECONOMY.shop.map(s => ({ id: s.id, label: s.label, price: s.price, limit: null, unlimited: true,
       unlockLevel: s.unlockLevel, choices: s.choices || null,
-      heroChoiceRange: s.choices === "hero" ? { min: 1, max: 100 } : null,
+      heroChoices: s.choices === "hero" ? HERO_POOL_100.map(e => ({
+        key: e.heroId > 0 ? e.heroId : 1000 + e.poolIndex, poolIndex: e.poolIndex,
+        name: e.name, faction: e.faction, factionName: e.factionName, playable: e.heroId > 0 })) : null,
       usedThisWeek: nonNeg(w.shop[s.id]) })),
     boss: { busy: !!bossLockAttempt(guild?.boss?.attempts, now), activeFighter: (bossLockAttempt(guild?.boss?.attempts, now) || {}).uid || "", busyUntil: (() => { const a = bossLockAttempt(guild?.boss?.attempts, now); return a ? (a.confirmedAt ? Number(a.confirmedAt) + BOSS_LOCK_MS : Number(a.startedAt || 0) + BOSS_JOIN_GRACE_MS) : 0; })(), state: bossState, instanceId: guild?.boss?.instanceId || "", tier: guild?.boss?.tier || 0,
       hp: guild?.boss ? Math.max(0, guild.boss.hp) : 0, maxHp: guild?.boss?.maxHp || 0,
