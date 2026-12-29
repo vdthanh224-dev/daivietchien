@@ -3346,7 +3346,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // disconnect) and is marked abandoned + disconnected so it earns
           // no stay-in-match reward, while teammates/opponents keep playing.
           if ((!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) && ownerMatches) { if(existingRoom)rooms.delete(roomId); else await battleStore.remove(roomId); battleStore.cancel?.(roomId); return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true })); }
-          if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(existingRoom)rooms.delete(roomId);
+          if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(!ownerMatches) return socket.send(JSON.stringify({type:"ERROR",error:"Trận dang dở không thuộc tài khoản này"})); if(existingRoom)rooms.delete(roomId);
             
             else await battleStore.remove(roomId); battleStore.cancel?.(roomId);
             let penalty = null;
