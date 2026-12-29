@@ -866,7 +866,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
     if (payload.title !== undefined) profile.title = String(payload.title); if (payload.titles !== undefined) profile.titles = normalizeTitles(payload.titles);
     if (payload.profileBg !== undefined) profile.profileBg = Number(payload.profileBg);
     if (payload.avatarFrame !== undefined) profile.avatarFrame = normalizeFrame(payload.avatarFrame);
-    if (payload.profileBgSkinId !== undefined) profile.profileBgSkinId = normalizeHeroSkinId(payload.profileBgSkinId);
+    
     if (payload.level !== undefined) profile.level = Math.max(1, Number(payload.level));
     if (payload.exp !== undefined) profile.exp = Number(payload.exp);
     if (payload.rankIndex !== undefined) profile.rankIndex = Number(payload.rankIndex);
@@ -926,7 +926,7 @@ async function handleChat(socket, payload, currentRoomId, currentSeat) {
       title: battleTitles.title, titles: battleTitles.titles,
       profileBg: payload.profileBg !== undefined ? Number(payload.profileBg) : (player?.profileBg || profile?.profileBg || 0),
       avatarFrame: normalizeFrame(payload.avatarFrame ?? profile?.avatarFrame),
-      profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (profile?.profileBgSkinId || "default"),
+      profileBgSkinId: profile?.profileBgSkinId || "default",
       level: payload.level !== undefined ? Number(payload.level) : (player?.level || profile?.level || 1),
       exp: payload.exp !== undefined ? Number(payload.exp) : (player?.exp || profile?.exp || 0),
       rankIndex: payload.rankIndex !== undefined ? Number(payload.rankIndex) : (player?.rankIndex || profile?.rankIndex || 0),
@@ -2609,7 +2609,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               title: String(payload.title !== undefined ? payload.title : (previous?.title || "")), titles: normalizeTitles(payload.titles !== undefined ? payload.titles : (previous?.titles || [])),
               profileBg: Number(payload.profileBg !== undefined ? payload.profileBg : (previous?.profileBg || 0)),
               avatarFrame: normalizeFrame(payload.avatarFrame ?? previous?.avatarFrame),
-              profileBgSkinId: payload.profileBgSkinId !== undefined ? normalizeHeroSkinId(payload.profileBgSkinId) : (previous?.profileBgSkinId || "default"),
+              profileBgSkinId: previous?.profileBgSkinId || "default",
               rankIndex: payload.rankIndex !== undefined ? Number(payload.rankIndex) : (previous?.rankIndex || 0),
               rankStars: payload.rankStars !== undefined ? Number(payload.rankStars) : (previous?.rankStars || 0),
               rankAcc: payload.rankAcc !== undefined ? Number(payload.rankAcc) : (previous?.rankAcc || 0),
@@ -2815,7 +2815,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             title: String(payload.title || ""),
             profileBg: Number(payload.profileBg) || 0,
             avatarFrame: normalizeFrame(payload.avatarFrame ?? payload.avatar_frame),
-            profileBgSkinId: normalizeHeroSkinId(payload.profileBgSkinId ?? payload.profile_bg_skin),
+            profileBgSkinId: "default",
             socket,
           };
 
