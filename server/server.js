@@ -3120,7 +3120,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           }
           const pickedSlot = requestedSlot;
                     if (payload.equippedSkins && typeof payload.equippedSkins === "object") {
-            const serverSpecial = Object.fromEntries(Object.entries(pickedSlot.equippedSkins || {}).filter(([hid,v]) => String(v).endsWith("_dac_biet") && (pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid))));
+            const serverSpecial = Object.fromEntries(Object.entries(pickedSlot.equippedSkins || {}).filter(([hid,v]) => (pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid)) && (pickedSlot.isAdmin||(pickedSlot.serverOwnedSkins||[]).includes(v))));
             pickedSlot.equippedSkins = { ...Object.fromEntries(Object.entries(sanitizeEquippedSkinsMap(payload.equippedSkins)).filter(([hid,skinId])=>((pickedSlot.serverOwnedHeroIds||[]).includes(Number(hid))||freeWeeklyHeroIds().includes(Number(hid)))&&(pickedSlot.isAdmin||(pickedSlot.serverOwnedSkins||[]).includes(skinId)))), ...serverSpecial };
           }
           const explicitHeroLevel = payload.heroLevel !== undefined ? normalizeHeroLevel(payload.heroLevel) : null;
