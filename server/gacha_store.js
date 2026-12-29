@@ -1,10 +1,11 @@
 import { MAX_HERO_ID, pool100HeroIds } from "./hero_catalog.js";
+import { HERO_POOL_100 } from "./hero_pool_100.js";
 // Thần Điện: quay đều đủ 100 tướng, không bảo hiểm (Bệ hạ chốt 2026-12-26).
 // Bể quay giữ 100; sổ sở hữu/mảnh giữ tới 110 để tướng 101-110 đã có không bị xóa.
 // Đổi mảnh không trần tuần (Bệ hạ chốt không giới hạn mua bán 2026-12-27).
 import { normalizeHeroLevels } from "./hero_level_store.js";
 export const GACHA_POOL_SIZE = 100;
-export function gachaDrawHero(rand = Math.random) { const p=pool100HeroIds(); return p[Math.floor(rand()*p.length)]; }
+export function gachaDrawHero(rand = Math.random) { const e=HERO_POOL_100[Math.floor(rand()*HERO_POOL_100.length)]; return e.heroId>0?e.heroId:1000+e.poolIndex; }
 
 // Một chuẩn sổ duy nhất cho mọi action: vé/mảnh chỉ số nguyên thật >=0,
 // alias khóa mảnh/lock gộp, biên lai tỉa 30 ngày + trần 500.
@@ -48,7 +49,7 @@ export function normalizeGachaMember(m, now = Date.now()) {
 export async function gachaAction(db, user, input, now = Date.now()) {
   if (input.action === "gacha_view") return db.transaction(async tx => {
     const m = normalizeGachaMember(await tx.get("guild_members", user.$id) || {}, now);
-    return { ok: true, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, serverTime: now,
+    return { ok: true, poolSize: 100, odds: "1/100", pity: false, serverTime: now,
       shards: m.shards, ownedHeroes: m.ownedHeroes, heroTickets: m.tickets, tickets: m.tickets,
       skinTickets: m.skinTickets, unlockCost: 10, exchangeCost: 3, ticketExchangeCost: 20 };
   });
@@ -119,7 +120,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     const key = input.requestId ? "gacha:" + String(input.requestId).slice(0, 80) : "";
     if (key && m.receipts[key]) {
       await tx.put("guild_members", user.$id, m);
-      return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, tickets: m.tickets };
+      return { ok: true, duplicate: true, heroId: m.receipts[key].heroId, poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets };
     }
     if (m.tickets < 1) throw new Error("Chưa có Vé Tướng trên sổ server.");
     m.tickets -= 1;
@@ -128,7 +129,7 @@ export async function gachaAction(db, user, input, now = Date.now()) {
     if (key) m.receipts[key] = { heroId, at: now };
     normalizeGachaMember(m, now);
     await tx.put("guild_members", user.$id, m);
-    return { ok: true, heroId, poolSize: pool100HeroIds().length, odds: "1/"+pool100HeroIds().length, pity: false, tickets: m.tickets,
+    return { ok: true, heroId, poolSize: 100, odds: "1/100", pity: false, tickets: m.tickets,
       walletDelta: { tickets: -1, shards: { [heroId]: 5 } } };
   });
 }
