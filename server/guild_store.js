@@ -545,7 +545,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       g.fund = nonNeg(g.fund) - tier.cost;
       // Lưu attempt boss cũ chưa settle để trận đang đánh không mất cống hiến khi summon ghi đè.
       if (g.boss?.attempts) { g.bossArchive = g.bossArchive || {};
-        for (const [aid, at] of Object.entries(g.boss.attempts)) g.bossArchive[aid] = { ...at, tier: g.boss.tier }; }
+        for (const [aid, at] of Object.entries(g.boss.attempts)) g.bossArchive[aid] = { ...at, tier: g.boss.tier }; const _ak=Object.keys(g.bossArchive); if(_ak.length>200) for(const k of _ak.slice(0,_ak.length-200)) delete g.bossArchive[k]; }
       g.boss = { instanceId: "b" + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36),
         tier: tier.tier, hp: tier.hp, maxHp: tier.hp, state: "alive",
         summonedAt: now, summonedBy: uid, damageBy: {}, attempts: {} };
