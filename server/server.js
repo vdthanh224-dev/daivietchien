@@ -2360,7 +2360,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(input.action==="profile_cosmetic_set") {
         const cosmetic=await guildDb.transaction(async tx=>{
           const m=await tx.get("guild_members",account.$id)||{};
-          const clean=sanitizeCosmetic(input,m); m.cosmetic=clean; await tx.put("guild_members",account.$id,m);
+          const clean=sanitizeCosmetic(input,m,accountIsAdmin(account)); m.cosmetic=clean; await tx.put("guild_members",account.$id,m);
           const idx=await tx.get("guilds","cosmetic_index_v1")||{}; idx[account.$id]=clean;
           await tx.put("guilds","cosmetic_index_v1",idx); return clean;});
         const prof=socialProfiles.get(account.$id);
