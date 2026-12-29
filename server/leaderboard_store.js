@@ -27,7 +27,7 @@ export function collectionPoints(member) {
   );
   const skins = new Set(
     (Array.isArray(member?.skins) ? member.skins : [])
-      .filter((s) => typeof s === "string" && s && s !== "default" && s.length <= 64),
+      .filter((s) => typeof s === "string" && (/^skin_hero_(?:[1-9][0-9]?|10[0-9]|110)$/.test(s)||["skin_ltk_nhu_nguyet","skin_cao_lo","skin_dao_han","skin_ly_thuong_kiet","trieu_thi_trinh_dac_biet","thi_sach_dac_biet"].includes(s))),
   );
   let points = heroes.size * 4;
   for (const skin of [...skins].slice(0, 200)) points += skin.endsWith("_dac_biet") ? 25 : 3;
