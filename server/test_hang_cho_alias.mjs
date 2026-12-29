@@ -76,7 +76,11 @@ assert.equal(q.action(C, { action: "mm_retire", roomId: "r_c", targetRoomId: "r_
 {
   const q2 = createMatchmakingQueue({ nowFn: () => now, rankOf: () => 100 });
   assert.ok(q2.action(A, { action: "mm_enqueue", room: room("r_old", "a") }, ctx("A")).ok);
-  now += 31000;
+  now += 20000;
+  // Chủ phòng cũ vẫn poll/heartbeat nên ghế verified còn tươi, phòng chờ
+  // 31 giây vẫn sống để được ưu tiên; vắng quá 30 giây thì thành ghế ma.
+  q2.action(A, { action: "mm_heartbeat", roomId: "r_old" }, ctx("A"));
+  now += 11000;
   assert.ok(q2.action(B, { action: "mm_enqueue", room: room("r_new", "b") }, ctx("B")).ok);
   // Phòng mới có thêm 1 người thật nhưng phòng cũ chờ 31s vẫn được ưu tiên.
   assert.ok(q2.action(C, { action: "mm_join", roomId: "r_new", partyMembers: [{ userId: "c", userName: "C" }] }, ctx("C")).ok);

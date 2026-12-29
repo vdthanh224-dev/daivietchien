@@ -10,6 +10,15 @@ export const mmMatchesAccount=(account,userId)=>{const uid=String(userId||"");re
 const isBot=uid=>String(uid||"").startsWith("bot_");
 const baseAccountId=uid=>{const u=String(uid||"");return u.startsWith("bot_")?u:u.replace(/_\d+$/,"");};
 const realSlots=room=>room.slots.filter(s=>!s.isEmpty&&!s.isAI&&s.userId&&s.userId!=="empty");
+// Ghế chưa xác thực chỉ được giữ 15 giây chờ chính chủ poll; ghế đã xác thực
+// được 30 giây vắng mặt (gấp đôi, chừa hiccup mạng) rồi cũng thành ghế ma:
+// tự trống, chủ phòng gỡ được và không STARTED được nữa. Poll/heartbeat của
+// chính chủ là bằng chứng có mặt nên làm mới lastSeen (confirm()).
+export const MM_UNVERIFIED_SEAT_TTL_MS=15000;
+export const MM_VERIFIED_SEAT_TTL_MS=30000;
+const seatStale=(s,now)=>!s.isEmpty&&!s.isAI&&!!s.userId&&s.userId!=="empty"&&
+  (!Number.isFinite(s.lastSeen)||s.lastSeen<=0||now-s.lastSeen>(s.verified?MM_VERIFIED_SEAT_TTL_MS:MM_UNVERIFIED_SEAT_TTL_MS));
+const emptySeat=s=>Object.assign(s,{userId:"empty",userName:"",rankPoints:0,isAI:false,isEmpty:true,verified:false,accountId:"",lastSeen:0});
 
 export function sanitizeCosmetic(input={},member={},isAdmin=false){
   const id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)?v:"default";
@@ -31,21 +40,39 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     while(aliases.has(cur)&&!seen.has(cur)){seen.add(cur);cur=aliases.get(cur).to;}return cur;};
   const view=room=>room?{roomId:room.roomId,modeId:room.modeId,hostUserId:room.hostUserId,status:room.status,version:room.version,
     hostTimestamp:room.updatedAt,updateTimestamp:room.updatedAt,hostRankPoints:room.hostRankPoints||0,
-    slots:room.slots.map(s=>({seatNumber:s.seatNumber,userId:s.userId,userName:s.userName,rankPoints:s.rankPoints||0,isDragon:!!s.isDragon,isAI:!!s.isAI,isEmpty:!!s.isEmpty}))}:null;
-  function expire(){const now=nowFn();for(const [id,r] of rooms)if(now-r.updatedAt>180000)rooms.delete(id);
+    slots:room.slots.map(s=>({seatNumber:s.seatNumber,userId:s.userId,userName:s.userName,rankPoints:s.rankPoints||0,isDragon:!!s.isDragon,isAI:!!s.isAI,isEmpty:!!s.isEmpty,verified:!!s.verified,lastSeen:s.isAI?0:(s.lastSeen||0)}))}:null;
+  // Chủ phòng thành ghế ma thì chuyển chủ cho thành viên verified còn tươi;
+  // không còn ai thật thì đóng phòng thay vì để phòng ma chờ hết hạn.
+  // Trả true nếu phòng đã bị đóng.
+  function transferGhostHost(r,now,present=null){
+    if(r.status!=="WAITING")return false;
+    const hostSeat=realSlots(r).find(s=>s.userId===r.hostUserId||(s.accountId&&s.accountId===r.hostAccountId));
+    const hostPresent=present&&present.roomId===r.roomId&&present.account?.$id===r.hostAccountId;
+    if(hostPresent||(hostSeat&&!seatStale(hostSeat,now)))return false;
+    const next=realSlots(r).find(s=>s.verified&&!seatStale(s,now)&&s!==hostSeat);
+    if(next){r.hostUserId=next.userId;r.hostAccountId=next.accountId||baseAccountId(next.userId);r.version++;r.updatedAt=now;return false;}
+    if(!realSlots(r).length){rooms.delete(r.roomId);return true;}
+    return false;}
+  // present: người đang gọi action vào đúng phòng này — hành động của chính họ
+  // là bằng chứng có mặt, ghế của họ không bị coi là ma trong lượt này và
+  // confirm() ngay sau đó làm mới lastSeen. Ghế người khác vẫn xét độ tươi.
+  function expire(present=null){const now=nowFn();for(const [id,r] of rooms)if(now-r.updatedAt>180000)rooms.delete(id);
     for(const [id,r] of rosters)if(now-r.at>1800000)rosters.delete(id);
-    // Ghế party chưa xác thực quá 15 giây tự trống, không khóa phòng vô hạn.
-    for(const r of rooms.values())if(r.status==="WAITING"){let changed=false;
-      for(const s of r.slots)if(!s.isEmpty&&!s.isAI&&!s.verified&&s.lastSeen&&now-s.lastSeen>15000){
-        ghosts.set(String(s.userId).replace(/_\d+$/,""),now);
-        Object.assign(s,{userId:"empty",userName:"",rankPoints:0,isAI:false,isEmpty:true,verified:false,accountId:"",lastSeen:0});changed=true;}
-      if(changed){r.version++;r.updatedAt=now;}}
+    // Ghế ma (chưa xác thực quá 15 giây, đã xác thực vắng quá 30 giây) tự trống,
+    // không khóa phòng vô hạn và không STARTED hộ người vắng mặt được.
+    for(const [id,r] of [...rooms])if(r.status==="WAITING"){let changed=false;
+      for(const s of r.slots)if(seatStale(s,now)&&!(present&&present.roomId===id&&mmMatchesAccount(present.account,s.userId))){
+        ghosts.set(baseAccountId(s.userId),now);emptySeat(s);changed=true;}
+      if(changed){r.version++;r.updatedAt=now;}
+      transferGhostHost(r,now,present);}
     // Alias hết hạn theo phòng đích/roster, không sống dai qua roomId tái dùng.
     for(const [k,t] of ghosts)if(now-t>60000)ghosts.delete(k); for(const [from,a] of aliases)if(now-a.at>1800000||(!rooms.has(a.to)&&!rosters.has(a.to)))aliases.delete(from);}
   function confirm(room,account,ctx){let changed=false;for(const s of room.slots)if(!s.isEmpty&&!s.isAI&&mmMatchesAccount(account,s.userId)){
     if(!s.verified){s.verified=true;changed=true;}s.accountId=account.$id;if(ctx.name)s.userName=clean(ctx.name,24);
     if(ctx.rank!=null)s.rankPoints=String(room.modeId).startsWith("dynasty_")?0:Math.max(0,Number(ctx.rank)||0);s.lastSeen=nowFn();}
-    if(changed)room.version++;return changed;}
+    if(changed)room.version++;
+    transferGhostHost(room,nowFn(),{account,roomId:room.roomId});
+    return changed;}
   function sanitizeSlots(raw,modeId,account,ctx,party){
     const count=mmSeatCount(modeId),slots=[],seen=new Set();
     for(let i=0;i<count;i++){const s=Array.isArray(raw)?raw[i]||{}:{};
@@ -128,6 +155,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     room.version++;room.updatedAt=nowFn();
     const prev=rooms.get(String(input.previousRoomId||""));
     if(prev&&prev.status==="WAITING"&&prev.hostAccountId===account.$id&&prev.roomId!==room.roomId)setAlias(prev.roomId,room.roomId,account.$id);
+    transferGhostHost(room,nowFn(),{account,roomId:room.roomId});
     return{ok:true,room:view(room)};}
   function poll(account,input,ctx){const room=rooms.get(resolveAliasId(input.roomId));if(!room)return{ok:true,room:null};
     confirm(room,account,ctx);return{ok:true,room:view(room)};}
@@ -138,12 +166,15 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     const status=String(raw.status||room.status);
     const allowed={WAITING:["WAITING","STARTED","FINISHED","MERGED"],STARTED:["STARTED","FINISHED"],MERGED:[],FINISHED:[]};
     if(!(allowed[room.status]||[]).includes(status))return{error:"Chuyển trạng thái không hợp lệ",code:"bad_transition"};
+    confirm(room,account,ctx); // chủ phòng đang gọi update là có mặt thật
     if(Array.isArray(raw.slots)){const next=[],seen=new Set();
       for(let i=0;i<room.slots.length;i++){const s=raw.slots[i]||{},uid=clean(s.userId,60);
         if(!uid||uid==="empty"||s.isEmpty===true){next.push({seatNumber:i+1,userId:"empty",userName:"",rankPoints:0,isDragon:dragonFor(room.modeId,i,room.slots[i]),isAI:false,isEmpty:true,verified:false});continue;}
         if(seen.has(baseAccountId(uid)))return{error:"Ghế trùng người",code:"dup_slot",userId:uid};seen.add(baseAccountId(uid));
         if(isBot(uid)){next.push({seatNumber:i+1,userId:uid,userName:clean(s.userName,24)||"Chiến Tướng",rankPoints:0,isDragon:dragonFor(room.modeId,i,room.slots[i]),isAI:true,isEmpty:false,verified:true});continue;}
         const old=room.slots.find(x=>x.userId===uid);
+        if(!old&&ghosts.has(baseAccountId(uid))&&nowFn()-ghosts.get(baseAccountId(uid))<60000)
+          return{error:"Ghế người thật đã vắng quá lâu",code:"stale_slot",userId:uid};
         if(!old||(!old.verified&&!mmMatchesAccount(account,uid)))return{error:"Ghế người thật chưa xác thực",code:"unverified_slot",userId:uid};
         next.push({...old,seatNumber:i+1,isDragon:dragonFor(room.modeId,i,old),isEmpty:false,isAI:false,verified:true});}
       room.slots=next;}
@@ -152,13 +183,18 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
       if(new Set(reals.map(x=>baseAccountId(x.userId))).size!==reals.length)return{error:"Ghế trùng người",code:"dup_slot"};
       const unverified=reals.find(x=>!x.verified);
       if(unverified)return{error:"Ghế người thật chưa xác thực",code:"unverified_slot",userId:unverified.userId};
+      // Verified thôi chưa đủ: ghế phải còn tươi poll/heartbeat mới vào trận.
+      const stale=reals.find(x=>seatStale(x,nowFn()));
+      if(stale)return{error:"Ghế người thật đã vắng quá lâu",code:"stale_slot",userId:stale.userId};
       if(!reals.length||room.slots.some(x=>x.isEmpty))return{error:"Còn ghế trống chưa lấp bot/người",code:"empty_slot"};
       room.slots=room.slots.map((x,i)=>({...x,isDragon:dragonFor(room.modeId,i,x)}));}
     room.status=status;room.version++;room.updatedAt=nowFn();confirm(room,account,ctx);
     if(status==="STARTED")rosters.set(room.roomId,{at:nowFn(),modeId:room.modeId,slots:view(room).slots});
     return{ok:true,room:view(room)};}
   function action(account,input={},ctx={}){
-    expire();const a=String(input.action||"");
+    const targetRoomId=resolveAliasId(input.roomId||input.room?.roomId||input.includeRoomId||"");
+    expire(account&&targetRoomId?{account,roomId:targetRoomId}:null);
+    const a=String(input.action||"");
     if(a==="mm_enqueue")return enqueue(account,input,ctx);
     if(a==="mm_find")return find(account,input,ctx);
     if(a==="mm_join")return join(account,input,ctx);
@@ -169,8 +205,8 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
     if(a==="mm_leave"||a==="mm_cancel"){const room=rooms.get(String(input.roomId||""));if(!room)return{ok:true};
       if(a==="mm_cancel"&&room.hostAccountId===account.$id){rooms.delete(room.roomId);return{ok:true};}
       let changed=false;for(const s of room.slots)if(mmMatchesAccount(account,s.userId)&&room.status==="WAITING"){
-        Object.assign(s,{userId:"empty",userName:"",rankPoints:0,isAI:false,isEmpty:true,verified:false,accountId:""});changed=true;}
-      if(room.hostAccountId===account.$id&&room.status==="WAITING"){const next=realSlots(room).find(s=>s.verified);
+        emptySeat(s);changed=true;}
+      if(room.hostAccountId===account.$id&&room.status==="WAITING"){const next=realSlots(room).find(s=>s.verified&&!seatStale(s,nowFn()));
         if(next){room.hostUserId=next.userId;room.hostAccountId=next.accountId||next.userId;}else rooms.delete(room.roomId);}
       if(changed&&rooms.has(room.roomId)){room.version++;room.updatedAt=nowFn();}
       return{ok:true,room:view(rooms.get(room.roomId))};}
@@ -191,7 +227,7 @@ export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,act
       return{ok:true,room:view(room)};}
     if(a==="mm_cleanup"){for(const [id,r] of [...rooms]){if(r.status!=="WAITING")continue;
         if(r.hostAccountId===account.$id)rooms.delete(id);
-        else for(const s of r.slots)if(mmMatchesAccount(account,s.userId))Object.assign(s,{userId:"empty",userName:"",isEmpty:true,verified:false,accountId:""});}
+        else for(const s of r.slots)if(mmMatchesAccount(account,s.userId))emptySeat(s);}
       return{ok:true};}
     return{error:"Thao tác ghép trận không hợp lệ",code:"bad_mm_action"};}
   return{action,expire,startedRoster:id=>rosters.get(String(id||""))||null,
