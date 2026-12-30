@@ -1350,11 +1350,9 @@ function getHeroName(heroId) {
 
 console.log("🎮 [Deno Server] Đại Việt Chiến 2v2 Unified Game Server (100% In-Memory) is running!");
 
-// Render Free Web Services automatically sleep after 15 minutes of HTTP inactivity.
-// Pinging our own public health-check URL every 9 minutes keeps the container awake
-// and prevents cold boots (which take 30-50s and cause client connection drops).
-const RENDER_EXTERNAL_URL = (typeof Deno !== "undefined" && Deno.env?.get("RENDER_EXTERNAL_URL"))
-  || "https://daivietchien.onrender.com";
+// DD226-PREWARM: Render Free ngủ sau ~15 phút vắng; KHÔNG tự ping giữ ấm
+// né Free và không pinger ngoài. Người đầu tiên chịu cold start, client
+// prewarm GET /healthz khi mở app để giấu một phần thời gian chờ (DD34).
 
 function hasAnyOpenSocket() {
   return [...lobbyChatSockets].some((socket) => socket.readyState === WebSocket.OPEN)
@@ -1362,16 +1360,9 @@ function hasAnyOpenSocket() {
     || [...rooms.values()].some((room) => [...(room.sockets?.values?.() || [])].some((socket) => socket?.readyState === WebSocket.OPEN));
 }
 
-setInterval(async () => {
-  if (STAGING_TEST || !hasAnyOpenSocket()) return;
-  try {
-    await fetch(`${RENDER_EXTERNAL_URL}/`, {
-      headers: { "User-Agent": "DaiVietChien-KeepAlive/1.0" },
-    });
-  } catch (_e) {
-    // Ignore transient network errors during self-ping
-  }
-}, 9 * 60 * 1000);
+// DD226-PREWARM: đã gỡ interval tự ping giữ ấm 9 phút. App ở nền /
+// không ai mở thì server không gọi gì; chỉ request của người thật mới
+// đánh thức máy.
 
 // Flush buffered lobby chat cleanly before container shutdown on Linux/Render.
 if (typeof Deno !== "undefined" && typeof Deno.addSignalListener === "function" && Deno.build?.os !== "windows") {
@@ -2391,7 +2382,41 @@ setInterval(() => {
   }
 }, 250);
 
+// DD226-PREWARM: health nhẹ cho prewarm client (DD34 contract + DD41
+// commit). Không auth, không đọc/ghi Appwrite/DB, không log JWT.
+// commit chỉ nhận hex 7-40, rút 12; HEALTH_HIDE_COMMIT=1 ẩn ngay.
+function healthzResponse(nowMs = Date.now()) {
+  const rawCommit = (typeof process !== "undefined" && process.env?.RENDER_GIT_COMMIT) || "";
+  const hideCommit = typeof process !== "undefined" && process.env?.HEALTH_HIDE_COMMIT === "1";
+  const commit = !hideCommit && /^[0-9a-f]{7,40}$/i.test(rawCommit)
+    ? rawCommit.slice(0, 12).toLowerCase() : "unknown";
+  const body = JSON.stringify({
+    ok: true,
+    status: "ok",
+    commit,
+    uptimeSec: Math.max(0, Math.floor((nowMs - startTime) / 1000)),
+    serverTime: Math.floor(nowMs / 1000),
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
 Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno.env.get("PORT")) || 8080 }, async (req) => {
+  if (req.url && new URL(req.url).pathname === "/healthz") { // DD226-PREWARM
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), {
+        status: 405,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Allow": "GET, HEAD" },
+      });
+    }
+    return healthzResponse();
+  }
   if(req.url && new URL(req.url).pathname==="/expedition") {
     const headers={"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store"};
     if(req.method==="OPTIONS") return new Response(null,{status:204,headers});
