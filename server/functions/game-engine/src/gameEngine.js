@@ -7,6 +7,7 @@ import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans, aiShouldCollectKhacBia, aiChooseRevealedCard, aiScrollValue } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
+import { precheckHandlerDd47 } from './handlerDd47.js'; // CT0009 tiền-kiểm, mặc định tắt
 import {cardTableTargets,putTableCard,tableCardResponse,settleTableCards} from './tableCards.js';
 
 // Give every AI-controlled action the same deliberate thinking window.
@@ -20097,6 +20098,22 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   if (!player || player.hp <= 0) return { error: "Người chơi không hợp lệ" };
 
   const norm = String(skillId || "").trim().toLowerCase();
+  // CT0009: tiền-kiểm handler DD47_* sau norm, trước hbUseSkill. Mặc định tắt +
+  // allowlist rỗng -> null, legacy nguyên vẹn; chỉ chặn khi đủ điều kiện (handlerDd47.js).
+  const ct0009Target = state.players.find(p => p.seat === Number(targetSeat)) || player;
+  const ct0009Block = !norm.startsWith("dd47_") ? null : precheckHandlerDd47({
+    skillId: norm,
+    actorHeroCode: normalizeHeroId(player.heroId, player.generalName),
+    actorLost: Array.isArray(player.lostSkills) && player.lostSkills.includes(norm.toUpperCase()),
+    actorAlive: isLivingPlayer(player),
+    targetAlive: isLivingPlayer(ct0009Target),
+    relation: ct0009Target.seat === player.seat ? "ban-than"
+      : isDynastyMode(state) ? "nguoi-khac"
+      : areTeammatesInState(state, player.seat, ct0009Target.seat) ? "dong-minh-khac" : "dich",
+    role: extraData?.role ?? extraData?.vaiTro,
+    options: extraData || {},
+  });
+  if (ct0009Block) return ct0009Block;
   const hbResult = hbUseSkill(state, player, norm, targetSeat, cardId, extraData);
   if (hbResult) return hbResult;
   const chua35Result = c35UseSkill(state, player, norm, targetSeat, cardId, extraData);

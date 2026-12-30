@@ -22,6 +22,7 @@ import {
   normalizeHeroSkinId,
   AI_THINK_DELAY_MS,
 } from "./functions/game-engine/src/gameEngine.js";
+import { configureHandlerDd47FromEnv } from "./functions/game-engine/src/handlerDd47.js"; // CT0009
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
@@ -222,6 +223,12 @@ const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhook
 //   CAPS_REQUEST/nhắc chỉ khi CAPS_REQUEST_ENABLED=1 (client chưa xử lý tin này).
 // - DD28: collectionEnabled=false CỨNG, env không bật được; chờ Lại Bộ ký
 //   contract mục 7 + nối điểm phát sự kiện mới xét bật.
+// CT0009 handler DD47_*: mặc định TẮT, allowlist rỗng; chỉ bật khi
+// CT0009_HANDLER_ENABLED đúng 1/true/on/yes + CT0009_HANDLER_SKILLS liệt kê khóa DD47_*.
+configureHandlerDd47FromEnv({
+  CT0009_HANDLER_ENABLED: envGet("CT0009_HANDLER_ENABLED") ?? envGet("HANDLER_DD47_ENABLED"),
+  CT0009_HANDLER_SKILLS: envGet("CT0009_HANDLER_SKILLS") ?? envGet("HANDLER_DD47_SKILLS"),
+});
 const capsMeter = createCapsMeter({
   killSwitch: envGet("CAPS_REQUEST_ENABLED") !== "1",
   countingEnabled: envGet("CAPS_COUNTING_ENABLED") !== "0",
