@@ -8,6 +8,7 @@ import { pvpRecordFromHistory } from "./leaderboard_store.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
 import { normalizeChronicle, normalizeChronicleProgress, normalizeChronicleGold, chronicleClaim, chronicleView } from "./chronicle_store.js";
 import { HERO_POOL_100 } from "./hero_pool_100.js";
+import { classifyGuild, THRESHOLDS } from "./guild_directory.js"; // G08 DD22/DD225
 const DAY = 86400000;
 const ICT = 7 * 3600000;
 const GUILD_PAGE_SIZE = 25;
@@ -174,7 +175,7 @@ export function pruneReceipts(m, now = Date.now()) {
 const ACTIONS = ["view", "create", "join", "leave", "request", "donate", "match",
   "guild_donate_silver", "guild_task_claim", "guild_task_weekly_claim", "guild_shop_buy",
   "guild_boss_summon", "guild_boss_cancel", "guild_boss_start", "guild_boss_buy_turn",
-  "craft_view","craft_recipe","chronicle_view","chronicle_claim","chronicle_gold_claim","chronicle_progress_record","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
+  "craft_view","craft_recipe","chronicle_view","chronicle_claim","chronicle_gold_claim","chronicle_progress_record","tran_bao_buy","guild_upgrade", "guild_deputy_set", "guild_announce", "guild_join_mode", "guild_welcome", "guild_application_decide", "guild_kick", "guild_transfer", "guild_application_cancel"];
 
 // Khóa boss 1 người/lúc, bận báo rõ tự bấm lại, không hàng chờ (Bệ hạ chốt).
 function setContribTransfer(mem, from, kind, now) {
@@ -231,7 +232,12 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
   if (action === "directory") {
     const cursor = input.cursor ?? "";
     if (typeof cursor !== "string" || (cursor && !GUILD_ID.test(cursor))) fail("Mốc danh sách quân đoàn không hợp lệ.");
-    return db.directory(cursor);
+    const out = await db.directory(cursor);
+    // G08: is_mine từ sổ thành viên phía server, client không tự khai;
+    // nhãn "Đang ở đoàn" chỉ khi đúng đoàn của mình.
+    const me = await db.get("guild_members", uid).catch(() => null);
+    for (const gd of out.guilds || []) gd.is_mine = !!me?.guild && gd.id === me.guild;
+    return out;
   }
   if (action === "chest") fail("Rương tuần đã bỏ, hãy làm nhiệm vụ Quân Đoàn để nhận cống hiến.");
   if (!ACTIONS.includes(action)) fail("Thao tác không hợp lệ.");
@@ -262,7 +268,7 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
       if (now - m.receiptRate.start >= 60000) m.receiptRate = { start: now, count: 0 };
       if (++m.receiptRate.count > 120) fail("Thao tác quá nhanh, chờ một phút.");
     }
-    if ((action === "guild_announce" || action === "guild_join_mode") && !alreadyApplied) {
+    if ((action === "guild_announce" || action === "guild_join_mode" || action === "guild_welcome") && !alreadyApplied) {
       m.actionRate = m.actionRate || {};
       if (now - (m.actionRate[action] || 0) < 10000) fail("Thao tác quá nhanh, chờ 10 giây.");
       m.actionRate[action] = now;
@@ -644,6 +650,11 @@ export async function guildAction(db, user, input, match = null, now = Date.now(
     } else if (action === "guild_join_mode") {
       requireGuild(); if (g.leader !== uid) fail("Chỉ trưởng mới đổi chế độ gia nhập.");
       g.joinMode = input.mode === "approve" ? "approve" : "open"; guildLog(g, uid, "join_mode", 0, g.joinMode, now); markReceipt();
+    } else if (action === "guild_welcome") {
+      // G08 DD22: cờ đón tân thủ tự nguyện, chỉ trưởng bật/tắt; huy hiệu
+      // directory còn phải đủ sống/>=2 hoạt động/còn chỗ mới hiện.
+      requireGuild(); if (g.leader !== uid) fail("Chỉ trưởng mới đổi cờ đón tân thủ.");
+      g.welcomeNewcomers = input.enabled === true; guildLog(g, uid, "welcome", 0, g.welcomeNewcomers ? "on" : "off", now); markReceipt();
     } else if (action === "guild_application_decide") {
       requireGuild(); if (g.leader !== uid && !(g.deputies || []).includes(uid)) fail("Chỉ trưởng/phó mới duyệt đơn.");
       const app = (g.applications || []).find(a => a.uid === input.applicant);
@@ -725,7 +736,7 @@ async function buildView(tx, uid, m, g, guildId, now, extra, readMember) {
       nextUpgradeCost: guild.level < GUILD_ECONOMY.maxLevel ? GUILD_ECONOMY.upgradeCosts[guild.level - 1] : null,
       overCapacity: guild.members.length > guildCapacity(guild.level), banner: guild.banner || "dong_son",
       announcement: guild.announcement || { text: "", by: "", at: 0 },
-      joinMode: guild.joinMode || "open",
+      joinMode: guild.joinMode || "open", welcomeNewcomers: guild.welcomeNewcomers === true,
       myApplication: (guild.applications || []).find(a => a.uid === uid) ? { pending: true, at: (guild.applications || []).find(a => a.uid === uid).at } : { pending: false },
       applications: (guild.leader === uid || (guild.deputies || []).includes(uid)) ? (guild.applications || []) : [],
       leaderAbsentDays: Math.floor((now - ((guild.memberActive || {})[guild.leader] || now)) / 86400000),
@@ -829,11 +840,56 @@ export async function guildBossSettle(db, { uid, attemptId, damage, matchId }, n
   });
 }
 
-function guildSummary(id, guild) {
-  const level = guild.migratedV2 ? Math.max(1, int(guild.level) || 1)
-    : Math.min(GUILD_ECONOMY.maxLevel, 1 + Math.ceil(Math.max(0, (guild.members?.length || 0) - 10) / 5));
-  return { id, name: guild.name, tag: guild.tag, level,
-    memberCount: guild.members.length, capacity: guildCapacity(level), joinMode: guild.joinMode || "open" };
+// G08 DD22/DD225: candidate directory từ sổ đoàn thật. Chỉ thành viên thật
+// trong g.members + dấu memberActive phía server tính tín hiệu sống; thiếu
+// dấu hoạt động thì unknown/trung thực, không bịa huy hiệu đón tân thủ.
+export function guildDirectoryCandidate(id, guild, now = Date.now()) {
+  const members = Array.isArray(guild?.members) ? guild.members : [];
+  const active = guild?.memberActive && typeof guild.memberActive === "object" ? guild.memberActive : {};
+  const stamps = members.map(mid => nonNeg(active[mid])).filter(t => t > 0 && t <= now + 60000);
+  const level = guild?.migratedV2 ? Math.max(1, int(guild.level) || 1)
+    : Math.min(GUILD_ECONOMY.maxLevel, 1 + Math.ceil(Math.max(0, members.length - 10) / 5));
+  return { guildId: id, displayName: guild?.name || "", level,
+    realMemberCount: members.length, capacity: guildCapacity(level),
+    activeRealMemberCount7d: stamps.length
+      ? stamps.filter(t => now - t <= THRESHOLDS.livingWindowDays * DAY).length : null,
+    lastRealActivityAt: stamps.length ? Math.max(...stamps) : null,
+    welcomeNewcomers: guild?.welcomeNewcomers === true,
+    isRecruiting: members.length < guildCapacity(level),
+    joinMode: guild?.joinMode || "open" };
+}
+function guildSummary(id, guild, now = Date.now()) {
+  const c = guildDirectoryCandidate(id, guild, now);
+  const cls = classifyGuild(c, now);
+  const lifeStatus = cls.lifeStatus || "unknown";
+  // Huy hiệu đón tân thủ: đoàn sống + >=2 người thật hoạt động 7 ngày
+  // (ngưỡng DD225) + cờ tự nguyện của đoàn + còn chỗ; thiếu một điều kiện
+  // thì không gắn nhãn.
+  const welcome = lifeStatus === "living" && c.welcomeNewcomers === true
+    && c.activeRealMemberCount7d >= THRESHOLDS.welcomeMinActiveReal7d
+    && c.realMemberCount < c.capacity;
+  return { id, name: guild.name, tag: guild.tag, level: c.level,
+    memberCount: c.realMemberCount, member_count: c.realMemberCount,
+    capacity: c.capacity, joinMode: c.joinMode, lifeStatus,
+    welcomeNewcomers: welcome, is_mine: false };
+}
+// G08 guildMeta: server cấp từ sổ đoàn thật cho tân thủ ngày 5/6
+// (DD76 D2: >=3 thật + >=2 hoạt động khác + tenure >=24h xét ở
+// newbie7_store.guildQualifies). Đoàn ma/dữ liệu bẩn -> null fail-closed,
+// đường thay thế không đoàn vẫn mở. joinedAt từ sổ thành viên, không client.
+export async function guildMetaForMember(db, uid, now = Date.now()) {
+  const m = await db.get("guild_members", uid).catch(() => null);
+  if (!m?.guild) return null;
+  const g = await db.get("guilds", m.guild).catch(() => null);
+  if (!g || !Array.isArray(g.members) || !g.members.includes(uid)) return null;
+  const c = guildDirectoryCandidate(m.guild, g, now);
+  const cls = classifyGuild(c, now);
+  if (!cls.lifeStatus || cls.lifeStatus === "ghost") return null;
+  const active = g.memberActive && typeof g.memberActive === "object" ? g.memberActive : {};
+  const activeOthers7d = g.members.filter(mid => mid !== uid
+    && nonNeg(active[mid]) > 0 && now - nonNeg(active[mid]) <= THRESHOLDS.livingWindowDays * DAY).length;
+  return { memberCount: c.realMemberCount, activeOthers7d,
+    joinedAt: nonNeg(m.joinedAt), lifeStatus: cls.lifeStatus };
 }
 
 export function appwriteGuildDb(request, key) {

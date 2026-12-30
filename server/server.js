@@ -28,7 +28,7 @@ import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
 import { allHeroIds, availableHeroIds, candidateIdsForSlot, freeWeeklyHeroIds, isInHeroPool100, pool100HeroIds, heroAvailabilityView, heroKySuView, heroSkillTabsView, isHeroAvailableInMode, lockedHeroIds, MAX_HERO_ID, KY_SU_VERSION } from "./hero_catalog.js";
-import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo } from "./guild_store.js";
+import { appwriteGuildDb, guildAction, guildBossSettle, guildBossAttemptInfo, guildMetaForMember } from "./guild_store.js";
 import { resolveStagingConfig, verifyStagingToken, createMemoryGuildDb } from "./staging_test.js";
 import { eventAction } from "./event_store.js";
 import { BOSSES, GUILD_BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -43,7 +43,7 @@ import { seasonAction } from "./season_store.js";
 import { masteryAction, masteryClientRouteAllowed } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
-import { newbie7Action } from "./newbie7_store.js";
+import { newbie7Action, newbie7ServerEvent } from "./newbie7_store.js"; // G08 router/settle
 import { chronicleAction } from "./chronicle_store.js";
 import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
@@ -507,7 +507,37 @@ async function settleGuildMatch(room,seat) {
     if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:(room.draft.modeId!=="campaign_1v1"&&opponentSeats.length>0)?"pvp":"npc"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.state?.matchId?room.state.matchId+":"+seat:"",won:!!result.isWinner,pvpReal:opponents.length>0&&opponentSeats.length===opponents.length}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
-    await newbie7Action(guildDb,account,{action:"newbie7_event",eventId:"match:"+(room.state?.matchId||room.roomId)+":"+seat,kind:"match",mode:room.draft.modeId,heroId:String(player.heroId||"").replace("HERO_",""),opponentKey:opponentAccountIds.slice().sort().join(",")}).catch(()=>{});
+    // G08 settle nội bộ: event chỉ qua newbie7ServerEvent source=settle,
+    // không qua dispatcher HTTP; đối thủ thật/opponent rỗng fail-closed,
+    // tướng chỉ tính khi sổ ownedHeroes xác nhận sở hữu.
+    const _nbMember=await guildDb.get("guild_members",slot.accountId).catch(()=>null);
+    const _ownedHeroIds=Array.isArray(_nbMember?.ownedHeroes)?_nbMember.ownedHeroes.map(String):[];
+    const _nbEventId="match:"+(room.state?.matchId||room.roomId)+":"+seat;
+    await newbie7ServerEvent(guildDb,account,{eventId:_nbEventId,kind:"match",
+      mode:["1v1","2v2"].includes(room.draft.modeId)?room.draft.modeId:undefined,
+      heroId:String(player.heroId||"").replace("HERO_",""),
+      opponentIds:opponentAccountIds.slice().sort(),
+      abandoned:!!(player.abandoned||slot.abandoned),afk:!presenceOk},
+      Date.now(),{source:"settle",ownedHeroIds:_ownedHeroIds}).catch(()=>{});
+    // G08 ngày 6 alt: thắng cùng bạn bè thật cùng đội, tài khoản bạn >=7
+    // ngày (accountCreatedAt sổ bạn), bạn không phía đối thủ.
+    if(result.isWinner && opponentAccountIds.length>0){
+      const _teammates=state.players.filter(q=>q.seat!==seat&&q.teamId&&player.teamId&&q.teamId===player.teamId&&!q.isAI)
+        .map(q=>room.draft.slots.find(x=>x.seat===q.seat)?.accountId).filter(id=>id&&id!==slot.accountId);
+      if(_teammates.length){
+        const _friends=(await loadFriends(guildDb,slot.accountId).catch(()=>({friends:[]}))).friends||[];
+        const _friendId=_teammates.find(id=>_friends.includes(id));
+        if(_friendId){
+          const _fm=await guildDb.get("guild_members",_friendId).catch(()=>null);
+          await newbie7ServerEvent(guildDb,account,{eventId:"friendwin:"+(room.state?.matchId||room.roomId)+":"+seat,
+            kind:"friendWin",win:true,friendId:_friendId,
+            friendCreatedAt:Number(_fm?.accountCreatedAt)||0,
+            opponentIds:opponentAccountIds.slice().sort(),
+            abandoned:!!(player.abandoned||slot.abandoned),afk:!presenceOk},
+            Date.now(),{source:"settle",ownedHeroIds:_ownedHeroIds}).catch(()=>{});
+        }
+      }
+    }
   }
   // Công Huân đếm trận thật (Hộ Bộ thẻ #15): luôn gọi để delta có gain/lý do,
   // lỗi ghi sổ báo vào delta thay vì nuốt lặng.
@@ -2502,7 +2532,15 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
       if(isDetachedHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim","checkin_milestone_claim_all"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
-      if(["newbie7_view","newbie7_claim"].includes(input.action)) return reply(await newbie7Action(guildDb,account,input));
+      if(["newbie7_view","newbie7_claim"].includes(input.action)){
+        // G08 router: chỉ allowlist view/claim, payload client giả
+        // source/guildMeta/online/config bị bỏ; guildMeta server tự cấp
+        // từ sổ đoàn thật (đoàn ma -> xóa, fail-closed đường đoàn).
+        const meta=await guildMetaForMember(guildDb,account.$id).catch(()=>null);
+        await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",account.$id); if(m){ if(meta) m.guildMeta=meta; else delete m.guildMeta; await tx.put("guild_members",account.$id,m);} }).catch(()=>{});
+        const cleanInput=input.action==="newbie7_claim"?{action:input.action,day:input.day}:{action:input.action};
+        return reply(await newbie7Action(guildDb,account,cleanInput,Date.now(),{}));
+      }
       if(String(input.action).startsWith("chronicle_")) { try { return reply(await chronicleAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)})); } catch(e) { return reply({error:e.message,code:e.code||"chronicle_error"},400); } }
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
         const m = await tx.get("guild_members", account.$id) || {};
