@@ -46,6 +46,34 @@ import { findPolicyPhe4, precheckPhe4 } from "./policyPhe4.js";
 
 export { SIDE };
 
+// G09 (staging, co van TAT): 5 khoa Hong Bang lech nhan — registry ghi
+// CHUA_CO_POLICY_CHUAN/CHUA_THI_CONG_ENGINE nhung policyPhe1 ghi
+// LEGACY_ENGINE nen truoc day qua tien-kiem nhuong legacy. Chua co phan
+// nhan rieng -> chan fail-closed CHO_PHAN_NHAN_TIEN_KIEM ke ca khi
+// allowlist chua chung; khong doi so can bang, khong thi cong hieu ung.
+export const KHOA_LECH_NHAN_G09 = dongBangSau([
+  "CT0010_BACH_VIET", "CT0010_CHAN_TINH", "CT0010_DAN_THAN",
+  "CT0010_CO_LOA", "CT0010_LONG_NGONG",
+]);
+const LECH_NHAN_SET = new Set(KHOA_LECH_NHAN_G09);
+
+// G09 tuoc context client: moi truong ngu canh/ve prompt/team client gui
+// qua extraData deu bi bo; chi engine server duoc cap context (serverContext
+// do engine tu dat sau khi tuoc, client khong tu khai duoc).
+export const TRUONG_CONTEXT_CLIENT_G09 = dongBangSau([
+  "promptId", "nonce", "hetHan", "nguoiChon", "promptTicket", "promptGate",
+  "prompt", "soTuyChinh", "nguonSoTuyChinh", "chiSoSong",
+  "boiCanhVuongTrieu", "targetsByRole", "phe2Ctx", "phe2Context",
+  "phe3Ctx", "phe3Context", "team", "teams", "serverContext",
+  "actorId", "actorHeroCode", "relation", "players",
+]);
+export function tuocContextClient(extraData) {
+  const out = (extraData && typeof extraData === "object" && !Array.isArray(extraData))
+    ? { ...extraData } : {};
+  for (const k of TRUONG_CONTEXT_CLIENT_G09) delete out[k];
+  return out;
+}
+
 export function slugSkill(name) {
   return String(name ?? "")
     .normalize("NFD")
@@ -97,6 +125,12 @@ function buildRegistry200() {
         hoiNguoiChoi: dd47 ? dd47.hoiNguoiChoi : phe2 ? phe2.hoiNguoiChoi : null,
         chonPhia: dd47 ? dd47.chonPhia : null,
         cucTri: Object.hasOwn(CUC_TRI_DD202, key) ? CUC_TRI_DD202[key] : null,
+        // G09 chuan nhan: nhan phu ghi dung hanh vi that, khong doi dem
+        // chinh 46 chua policy / 150 chua thi cong engine.
+        lechNhan: LECH_NHAN_SET.has(key),
+        nhanTienKiem: LECH_NHAN_SET.has(key)
+          ? "LECH_NHAN_LEGACY_ENGINE_TRONG_POLICY_PHE1_CHO_PHAN"
+          : null,
       }));
     });
   }
@@ -127,6 +161,8 @@ export function handler200Summary() {
     policyChuanDd202: HANDLER200_REGISTRY.filter((r) => r.nguon?.includes("DD47") || r.key.startsWith("DD47_")).length,
     policyTheoTrangThai: Object.fromEntries([...new Set(HANDLER200_REGISTRY.map((r) => r.policyTrangThai))].map((k) => [k, HANDLER200_REGISTRY.filter((r) => r.policyTrangThai === k).length])),
     chuaPolicy: HANDLER200_REGISTRY.filter((r) => r.policyTrangThai === "CHUA_CO_POLICY_CHUAN").length,
+    chuaHieuUngEngine: HANDLER200_REGISTRY.filter((r) => r.hieuUngTrangThai === "CHUA_THI_CONG_ENGINE").length,
+    lechNhanChoPhan: HANDLER200_REGISTRY.filter((r) => r.lechNhan).length,
     rolesDd202: HANDLER200_REGISTRY.filter((r) => r.key.startsWith("DD47_")).reduce((n, r) => n + (r.vaiTro?.length ?? 0), 0),
     cucTri: HANDLER200_REGISTRY.filter((r) => r.cucTri).length,
     phe3: phe3Summary(),
@@ -221,6 +257,12 @@ export function precheckHandler200(input = {}) {
   const key = String(input.skillId ?? input.norm ?? "").trim().toUpperCase();
   const entry = byKey.get(key);
   if (!entry) return null; // khóa lạ/prototype/legacy -> nhường legacy
+  // G09: chan 5 khoa lech nhan TRUOC duong phe1 nhuong legacy.
+  if (entry.lechNhan && config.enabled && config.allowlist.has(key)
+      && input.actorHeroCode === entry.heroCode && input.actorLost !== true) {
+    return { error: `CT0010 ${key}: CHO_PHAN_NHAN_TIEN_KIEM`,
+      code: "CHO_PHAN_NHAN_TIEN_KIEM", handlerKey: key };
+  }
   if (entry.factionCode === "HB" && !key.startsWith("DD47_")) { const r = precheckPhe1({ ...input, skillId: key }); if (r) return r; if (config.enabled && config.allowlist.has(key) && input.actorHeroCode === entry.heroCode) return null; }
   const ct0010Gate = config.enabled && config.allowlist.has(key);
   if (!ct0010Gate) {
@@ -240,18 +282,18 @@ export function precheckHandler200(input = {}) {
   if (findPolicyPhe4(key)) {
     const playersPhe4 = Array.isArray(input.players) ? input.players : [];
     const actorSnap = playersPhe4.find((p) => p && p.id === input.actorId) ?? null;
-    const out = precheckPhe4({ id: key, actor: actorSnap ? { ...actorSnap, heroId: entry.heroId } : null, targets: input.targetId === undefined ? {} : { mucTieu: input.targetId }, players: playersPhe4, prompt: input.options?.prompt, now: input.options?.now });
+    const out = precheckPhe4({ id: key, actor: actorSnap ? { ...actorSnap, heroId: entry.heroId } : null, targets: input.targetId === undefined ? {} : { mucTieu: input.targetId }, players: playersPhe4, prompt: input.serverContext === true ? input.options?.prompt : undefined, now: input.options?.now });
     return out.ok ? null : fail(out.code);
   }
   if (input.actorAlive !== true) return fail("ACTOR_DA_CHET");
   if (input.targetAlive !== true) return fail("MUC_TIEU_DA_CHET");
   if (entry.nguon?.startsWith("PHE2-") && !key.startsWith("DD47_")) {
-    if (!input.phe2Ctx) return fail("CHUA_CO_CTX_HIEU_UNG_PHE2");
+    if (input.serverContext !== true || !input.phe2Ctx) return fail("CHUA_CO_CTX_HIEU_UNG_PHE2");
     const plan = planPhe2(key, input.phe2Ctx);
     return plan.ok ? null : fail(plan.code);
   }
   if (findPhe3Policy(key)) {
-    if (input.options?.phe3Context) return precheckPhe3(input);
+    if (input.serverContext === true && input.options?.phe3Context) return precheckPhe3(input);
     if (entry.policyTrangThai === "POLICY_PHE3") return fail("THIEU_NGU_CANH_PHE3");
   }
   if (entry.policyTrangThai !== "POLICY_CHUAN_DD202" && !key.startsWith("DD47_")) {

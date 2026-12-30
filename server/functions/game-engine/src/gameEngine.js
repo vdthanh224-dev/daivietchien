@@ -7,7 +7,7 @@ import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans, aiShouldCollectKhacBia, aiChooseRevealedCard, aiScrollValue } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
-import { precheckHandler200 } from './handler200.js'; // CT0010 handler200 tiền-kiểm, mặc định tắt (gồm rollback CT0009)
+import { precheckHandler200, tuocContextClient } from './handler200.js'; // CT0010 handler200 tiền-kiểm, mặc định tắt (gồm rollback CT0009)
 import { consumePromptAnswer, publicPromptFor, publicCancelledFor } from './promptContract.js'; // CT0010 cum07 hợp đồng prompt v2, mặc định tắt
 import {cardTableTargets,putTableCard,tableCardResponse,settleTableCards} from './tableCards.js';
 
@@ -20127,10 +20127,9 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   // Vương Triều/targetsByRole qua extraData; engine khẳng định ngữ cảnh
   // + actorId, vé prompt server tiêm riêng khi nối prompt (thiếu -> chặn
   // skill hỏi người chơi, fail-closed H5/H8/H10).
-  const ct0010Options = { ...(extraData || {}) };
-  for (const k of ["promptId", "nonce", "hetHan", "nguoiChon", "promptTicket",
-    "promptGate", "soTuyChinh", "nguonSoTuyChinh", "chiSoSong",
-    "boiCanhVuongTrieu", "targetsByRole"]) delete ct0010Options[k];
+  // G09: tuoc toan bo context client (phe2Ctx/phe3Context/team/prompt ve/
+  // serverContext...) — context chi do engine server cap o duoi.
+  const ct0010Options = tuocContextClient(extraData);
   const ct0010Block = !(norm.startsWith("dd47_") || norm.startsWith("ct0010_")) ? null
     : precheckHandler200({
       skillId: norm,
@@ -20146,6 +20145,7 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       options: ct0010Options,
       actorId: player.seat,
       boiCanhVuongTrieu: isDynastyMode(state),
+      serverContext: true, // G09: engine tu dat sau khi tuoc extraData; chua cap phe2Ctx/phe3Context -> fail-closed khi bat co
       players: state.players.map((p) => ({
         id: p.seat,
         relation: ct0010KnownRelation(p),
