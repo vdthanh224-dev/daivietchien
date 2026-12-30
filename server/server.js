@@ -47,6 +47,9 @@ import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { clientCapsPolicy } from "./client_caps.js";
+import { healthCommit, nextPollMs } from "./poll_hint.js"; // DD41 rút gọn Sóng 1
+import { createCapsMeter } from "./caps_meter.js"; // DD35 Sóng 1
+import { createEventStore as createCoreLoopStore } from "./core_loop_metrics.js"; // DD28 Sóng 1, cổng tắt
 import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
@@ -194,6 +197,39 @@ const envGet = name => (typeof Deno !== "undefined" ? Deno.env?.get(name) : unde
 const otpWebhookUrl = envGet("OTP_WEBHOOK_URL") || "";
 const otpWebhookToken = envGet("OTP_WEBHOOK_TOKEN") || "";
 const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhookUrl;
+// Sóng 1 (DD41→DD35→DD28, mốc CT0001): mọi hành vi mới mặc định tắt/an toàn.
+// - DD41: giãn poll chỉ khi POLL_STRETCH_ENABLED=1 (client chưa tiêu thụ hint).
+// - DD35: đếm caps/egress tổng hợp RAM (tắt bằng CAPS_COUNTING_ENABLED=0);
+//   CAPS_REQUEST/nhắc chỉ khi CAPS_REQUEST_ENABLED=1 (client chưa xử lý tin này).
+// - DD28: collectionEnabled=false CỨNG, env không bật được; chờ Lại Bộ ký
+//   contract mục 7 + nối điểm phát sự kiện mới xét bật.
+const capsMeter = createCapsMeter({
+  killSwitch: envGet("CAPS_REQUEST_ENABLED") !== "1",
+  countingEnabled: envGet("CAPS_COUNTING_ENABLED") !== "0",
+});
+const capsSockets = new Map(); // connId mờ -> socket, chỉ để gửi CAPS_REQUEST khi được bật
+let capsConnSeq = 0;
+const coreLoopStore = createCoreLoopStore({ collectionEnabled: false });
+const meterEgress = (ws, type, text) => {
+  try { if (ws?.capsConnId) capsMeter.recordEgress(ws.capsConnId, type, text.length, Date.now()); } catch {}
+};
+// Vòng quét CAPS_REQUEST/nhắc DD35: chỉ chạy khi CAPS_REQUEST_ENABLED=1;
+// mặc định killSwitch bật nên không gửi tin lạ cho client chưa xử lý.
+if (!capsMeter.switches.killSwitch) {
+  const capsTick = setInterval(() => {
+    try {
+      for (const a of capsMeter.tick(Date.now())) {
+        const sock = capsSockets.get(a.connId);
+        if (sock && sock.readyState === 1) {
+          sock.send(JSON.stringify(a.action === "CAPS_REQUEST"
+            ? { type: "CAPS_REQUEST", attempt: a.attempt }
+            : { type: "REMIND_UPDATE" }));
+        }
+      }
+    } catch {}
+  }, 5000);
+  capsTick?.unref?.();
+}
 const pendingPenaltyLocks=new Map(); // ghi phạt lỗi vẫn khóa thật trong RAM tới hạn
 function lockExemptAdmin(account) {
   if (accountIsAdmin(account)) return true;
@@ -1566,8 +1602,9 @@ function broadcastTimer(room) {
   let legacy = false;
   for (const ws of room.sockets.values()) if (ws.readyState === WebSocket.OPEN && !ws.capsTimer) legacy = true;
   if (legacy) broadcastStateUpdate(room, "SERVER_TICK", { skipCapsTimer: true });
+  const timerText = JSON.stringify(timer);
   for (const ws of room.sockets.values())
-    if (ws.readyState === WebSocket.OPEN && ws.capsTimer) { try { ws.send(JSON.stringify(timer)); } catch {} }
+    if (ws.readyState === WebSocket.OPEN && ws.capsTimer) { try { ws.send(timerText); meterEgress(ws, "TIMER", timerText); } catch {} }
 }
 function broadcastRoom(room, messageObj, options = {}) {
   if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") scheduleBattleSave(room);
@@ -1583,15 +1620,17 @@ function broadcastRoom(room, messageObj, options = {}) {
           };
           if (ws.capsGzip) {
             const text = JSON.stringify(personalized);
-            gzipBase64(text).then(gz => { if (ws.readyState === WebSocket.OPEN)
-              ws.send(JSON.stringify({ type: "STATE_UPDATE_GZ", version: messageObj.version, action: messageObj.action, gz })); }).catch(() => {});
-          } else ws.send(JSON.stringify(personalized));
+            gzipBase64(text).then(gz => { if (ws.readyState === WebSocket.OPEN) {
+              const out = JSON.stringify({ type: "STATE_UPDATE_GZ", version: messageObj.version, action: messageObj.action, gz });
+              ws.send(out); meterEgress(ws, "STATE_UPDATE_GZ", out); } }).catch(() => {});
+          } else { const out = JSON.stringify(personalized); ws.send(out); meterEgress(ws, "STATE_UPDATE", out); }
         } else if (messageObj.type === "DRAFT_STATE_UPDATE" || messageObj.type === "DRAFT_COMPLETED") {
           const draftMsg = sanitizeDraftMessageForClient(messageObj, seat, room.draft?.modeId);
           if (ws.capsDraftGzip) {
-            gzipBase64(JSON.stringify(draftMsg)).then(gz => { if (ws.readyState === WebSocket.OPEN)
-              ws.send(JSON.stringify({ type: "DRAFT_STATE_UPDATE_GZ", revision: draftMsg.revision, gz })); }).catch(() => {});
-          } else ws.send(JSON.stringify(draftMsg));
+            gzipBase64(JSON.stringify(draftMsg)).then(gz => { if (ws.readyState === WebSocket.OPEN) {
+              const out = JSON.stringify({ type: "DRAFT_STATE_UPDATE_GZ", revision: draftMsg.revision, gz });
+              ws.send(out); meterEgress(ws, "DRAFT_GZ", out); } }).catch(() => {});
+          } else { const out = JSON.stringify(draftMsg); ws.send(out); meterEgress(ws, "DRAFT_STATE_UPDATE", out); }
         } else if (messageObj.type === "DRAFT_HOVER_UPDATE") {
           // Previews stay private in every mode, including cluster relays and AI previews.
           if (Number(messageObj.seat) === Number(seat)) ws.send(JSON.stringify(messageObj));
@@ -2395,6 +2434,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
         const rank=member?Math.max(0,Number(member.pvpRank)||0):0; noteVerifiedRank(account.$id,rank);
         const result=matchmakingQueue.action(account,input,{name:account.name,rank});
+        if(input.action==="mm_poll" && result && !result.error){
+          const waitedRoom=matchmakingQueue._rooms.get(resolveMatchmakingRoomId(input.roomId));
+          result.nextPollMs=nextPollMs({POLL_STRETCH_ENABLED:envGet("POLL_STRETCH_ENABLED")},
+            waitedRoom?Date.now()-waitedRoom.createdAt:0); // DD41: mặc định 2000, giãn tắt
+        }
         return reply(result,result?.error?400:200);
       }
       if(input.action==="profile_cosmetic_set") {
@@ -2417,6 +2461,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
       if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
+      if(input.action==="admin_caps_meter_view"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);
+        return reply({ok:true,capsMeter:capsMeter.report(Date.now()),
+          coreLoop:{collectionEnabled:coreLoopStore.collectionEnabled,storedEvents:coreLoopStore.size}});}
       if(input.action==="admin_open_hero"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);const m=await import("./hero_open_gate.js");m.setHeroOpenDb(guildDb);await m.loadHeroOpenRegistry(guildDb);const {HEROES}=await import("./functions/game-engine/src/heroes.js");const id=Number(input.heroId);const r=await m.openHero({heroId:id,name:input.name||HEROES[`HERO_${id}`]?.name},input.check||{});return reply(r);}
       if(input.action==="ranking") return reply({ranking:await guildDb.ranking()});
       if(input.action==="leaderboard_view") {
@@ -2476,7 +2523,11 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if (uid && campaignRuntime) await campaignRuntime.unsubscribe(uid, campaignListener);
     };
 
-    socket.onopen = () => {};
+    socket.onopen = () => {
+      socket.capsConnId = `c${++capsConnSeq}`;
+      capsSockets.set(socket.capsConnId, socket);
+      try { capsMeter.connect(socket.capsConnId, Date.now()); } catch {}
+    };
 
     socket.onmessage = (event) => {
       messageQueue = messageQueue.then(async () => {
@@ -2589,6 +2640,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             CLIENT_UPDATE_GRACE_UNTIL: envGet("CLIENT_UPDATE_GRACE_UNTIL") });
           socket.capsTimer = ack.timer; socket.capsGzip = ack.gzipState; socket.capsDraftGzip = ack.draftGzip;
           socket.clientVersion = ack.clientVersion;
+          try { if (socket.capsConnId) capsMeter.declareCaps(socket.capsConnId, payload, Date.now(),
+            { build: ack.clientVersion === null ? null : String(ack.clientVersion) }); } catch {}
           return socket.send(JSON.stringify(ack)); // ép cập nhật mềm: không ngắt kết nối
         }
         if (action === "MATCHMAKING_START") {
@@ -3106,6 +3159,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           slot.isAI = false;
           room.draft.revision = (room.draft.revision || 0) + 1;
           currentRoomId = roomId;
+          try { if (socket.capsConnId) capsMeter.setInMatch(socket.capsConnId, true); } catch {}
           currentSeat = draftSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
@@ -3289,6 +3343,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
           }
           currentRoomId = roomId;
+          try { if (socket.capsConnId) capsMeter.setInMatch(socket.capsConnId, true); } catch {}
           currentSeat = boundSeat;
           bindSocket(room, currentSeat, socket);
           room.lastActivity = Date.now();
@@ -3576,6 +3631,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     };
 
     socket.onclose = () => {
+      if (socket.capsConnId) { capsSockets.delete(socket.capsConnId); try { capsMeter.disconnect(socket.capsConnId); } catch {} }
       void leaveCampaign().catch(error => console.error("[Campaign disconnect]", error.message));
       unregisterMatchmakingSocket(socket);
       const leftCustom = customRoomStore.handleDisconnect(socket);
@@ -3758,7 +3814,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     status: "online",
     server: "Dai Viet Chien Unified Engine (Render Cloud)",
     uptime: `${uptimeSec}s`,
-    commit: /^[0-9a-f]{40}$/.test(process.env.RENDER_GIT_COMMIT||"") ? process.env.RENDER_GIT_COMMIT : "unknown",
+    commit: healthCommit({ RENDER_GIT_COMMIT: envGet("RENDER_GIT_COMMIT"), HEALTH_HIDE_COMMIT: envGet("HEALTH_HIDE_COMMIT") }),
     activeRooms: rooms.size,
     activeConnections: totalConnections,
     campaignEnabled: CAMPAIGN_ENABLED,
@@ -3771,7 +3827,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     timestamp: new Date().toISOString(),
   }, null, 2), {
     status: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" },
   });
 });
 
