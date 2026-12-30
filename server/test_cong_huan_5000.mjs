@@ -10,28 +10,28 @@ const now=Date.parse("2026-12-29T10:00:00Z");
 // 1) Đếm trận thật: thắng/thua đủ điều kiện =1, XP danh nghĩa không rút ngắn
 {
   const rows=new Map(), db=mkDb(rows), user={$id:"u1",name:"T",prefs:{}};
-  let v=await masteryAction(db,user,{action:"mastery_match",matchId:"W1",heroId:101,won:true,masteryXP:130},now);
+  let v=await masteryAction(db,user,{action:"mastery_match",matchId:"W1",heroId:101,won:true,masteryXP:130},now,{internal:true});
   assert.equal(v.masteryGain,1); assert.equal(v.mastery.heroes["101"].matches,1);
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"W1",heroId:101,won:true},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"W1",heroId:101,won:true},now,{internal:true});
   assert.equal(v.masteryGain,0); assert.equal(v.masteryReason,"duplicate");
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X1",heroId:999,won:true},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X1",heroId:999,won:true},now,{internal:true});
   assert.equal(v.masteryGain,0); assert.equal(v.masteryReason,"hero_outside_pool");
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X2",heroId:true,won:true},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X2",heroId:true,won:true},now,{internal:true});
   assert.equal(v.masteryGain,0);
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"",heroId:101,won:true},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"",heroId:101,won:true},now,{internal:true});
   assert.equal(v.masteryReason,"missing_match_id");
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X3",heroId:101,won:true,eligible:false,reason:"afk"},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"X3",heroId:101,won:true,eligible:false,reason:"afk"},now,{internal:true});
   assert.equal(v.masteryGain,0); assert.equal(v.masteryReason,"afk");
   // thua cùng tướng: 1,1,1,0.5,0.5,0.5,0,0
   const got=[];
-  for(let i=1;i<=8;i++){ v=await masteryAction(db,user,{action:"mastery_match",matchId:"L"+i,heroId:101,won:false},now); got.push(v.masteryGain); }
+  for(let i=1;i<=8;i++){ v=await masteryAction(db,user,{action:"mastery_match",matchId:"L"+i,heroId:101,won:false},now,{internal:true}); got.push(v.masteryGain); }
   assert.deepEqual(got,[1,1,1,0.5,0.5,0.5,0,0]);
   // thắng lặp cùng đối thủ: 1,1,1,0.5...
   const got2=[];
-  for(let i=1;i<=4;i++){ v=await masteryAction(db,user,{action:"mastery_match",matchId:"R"+i,heroId:102,won:true,opponentKey:"oppA"},now); got2.push(v.masteryGain); }
+  for(let i=1;i<=4;i++){ v=await masteryAction(db,user,{action:"mastery_match",matchId:"R"+i,heroId:102,won:true,opponentKey:"oppA"},now,{internal:true}); got2.push(v.masteryGain); }
   assert.deepEqual(got2,[1,1,1,0.5]);
   // ngày VN mới reset phanh
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"L9",heroId:101,won:false},now+86400000);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"L9",heroId:101,won:false},now+86400000,{internal:true});
   assert.equal(v.masteryGain,1);
   assert.deepEqual(v.mastery.matchThresholds,MASTERY_MATCHES);
 }
@@ -97,12 +97,12 @@ const now=Date.parse("2026-12-29T10:00:00Z");
   const {createHash}=await import("node:crypto");
   const sid="mh_"+createHash("sha256").update("mastery|u6").digest("hex").slice(0,24);
   rows.set("guilds/"+sid,{heroes:{"101":{matches2:10000,claimed:[2,3,4,5,6,7,8,9,10],post10Box2:498}},receipts:{},shardBoxes:0});
-  let v=await masteryAction(db,user,{action:"mastery_match",matchId:"P1",heroId:101,won:true,opponentKey:"o1"},now);
+  let v=await masteryAction(db,user,{action:"mastery_match",matchId:"P1",heroId:101,won:true,opponentKey:"o1"},now,{internal:true});
   assert.equal(v.mastery.shardBoxes,1);
   // hộp thứ hai trong tuần bị giữ chờ
   const st=rows.get("guilds/"+sid); st.heroes["101"].post10Box2=498;
   rows.set("guilds/"+sid,st);
-  v=await masteryAction(db,user,{action:"mastery_match",matchId:"P2",heroId:101,won:true,opponentKey:"o2"},now);
+  v=await masteryAction(db,user,{action:"mastery_match",matchId:"P2",heroId:101,won:true,opponentKey:"o2"},now,{internal:true});
   assert.equal(v.mastery.shardBoxes,1);
   assert.equal(v.mastery.pendingRepeatBoxes,1);
   v=await masteryAction(db,user,{action:"mastery_view"},now+7*86400000);
@@ -110,7 +110,7 @@ const now=Date.parse("2026-12-29T10:00:00Z");
 }
 console.log("PASS cong huan 5000 tran that + thuong/retro2/quan ham");
 
-// 7) Bác Ngự Sử thẻ15: retro cũ trừ granted, ngoài pool không quân hàm, post10 gain, phanh NPC
+// 7) Bác Ngự Sử thẻ15 + #54: retro cũ trừ granted, ngoài pool không quân hàm, post10 gain, miễn phanh thắng NPC/Boss
 {
   const rows=new Map(); const db=mkDb(rows); const user={$id:"retro-old"};
   // gieo state qua view rồi sửa trực tiếp
@@ -133,7 +133,7 @@ console.log("PASS cong huan 5000 tran that + thuong/retro2/quan ham");
   const key=[...rows.keys()].find(k=>k.startsWith("guilds/mh_"));
   const st=rows.get(key); st.heroes={"101":{matches2:10000,claimed:[2,3,4,5,6,7,8,9,10],post10Box2:0}};
   rows.set(key,st);
-  const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"p10-1",won:true,opponentKey:"opp-x"},now);
+  const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"p10-1",won:true,opponentKey:"opp-x"},now,{internal:true});
   assert.equal(v.masteryGain,1,"sau bậc10 gain báo thật");
   assert.equal(v.mastery.heroes["101"].post10BoxMatches,1);
 }
@@ -141,9 +141,50 @@ console.log("PASS cong huan 5000 tran that + thuong/retro2/quan ham");
   const rows=new Map(); const db=mkDb(rows); const user={$id:"npc"};
   let gains=[];
   for(let i=1;i<=8;i++){
-    const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"npc-"+i,won:true},now);
+    const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"npc-"+i,won:true},now,{internal:true});
     gains.push(v.masteryGain);
   }
-  assert.deepEqual(gains,[1,1,1,0.5,0.5,0.5,0,0],"thắng NPC lặp bị phanh");
+  assert.deepEqual(gains,[1,1,1,1,1,1,1,1],"#54 thắng NPC 8 trận không phanh");
 }
-console.log("PASS cong huan sua bac the15 retro/pool/post10/npc");
+{
+  // #54 thắng Boss 8 trận đủ 1, không tăng bộ đếm lặp đối thủ.
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"boss"};
+  let gains=[], v;
+  for(let i=1;i<=8;i++){
+    v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"boss-"+i,won:true,
+      opponentKind:"boss",opponentKey:"boss-key"},now,{internal:true});
+    gains.push(v.masteryGain); assert.equal(v.masteryReason,"");
+  }
+  assert.deepEqual(gains,[1,1,1,1,1,1,1,1],"#54 thắng Boss 8 trận không phanh");
+  // Bộ đếm "boss-key" chưa bị tăng: thắng người thật cùng khóa vẫn đủ 1.
+  v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"boss-human-1",won:true,
+    opponentKind:"human",opponentKey:"boss-key"},now,{internal:true});
+  assert.equal(v.masteryGain,1,"thắng Boss không tăng bộ đếm lặp đối thủ");
+}
+{
+  // #54 trận lẫn người+máy: settle suy opponentKind=human, phanh theo opponentKey người thật.
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"mixed"};
+  let gains=[];
+  for(let i=1;i<=8;i++){
+    const v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"mix-"+i,won:true,
+      opponentKind:"human",opponentKey:"real-opp"},now,{internal:true});
+    gains.push(v.masteryGain);
+  }
+  assert.deepEqual(gains,[1,1,1,0.5,0.5,0.5,0,0],"lẫn người+máy vẫn phanh theo người thật");
+}
+{
+  // #54 thua NPC/Boss vẫn phanh thua lặp cùng tướng.
+  const rows=new Map(); const db=mkDb(rows); const user={$id:"lose-npc-boss"};
+  let gainsNpc=[], gainsBoss=[];
+  for(let i=1;i<=8;i++){
+    let v=await masteryAction(db,user,{action:"mastery_match",heroId:101,matchId:"lose-npc-"+i,won:false,
+      opponentKind:"npc"},now,{internal:true});
+    gainsNpc.push(v.masteryGain);
+    v=await masteryAction(db,user,{action:"mastery_match",heroId:102,matchId:"lose-boss-"+i,won:false,
+      opponentKind:"boss"},now,{internal:true});
+    gainsBoss.push(v.masteryGain);
+  }
+  assert.deepEqual(gainsNpc,[1,1,1,0.5,0.5,0.5,0,0],"thua NPC vẫn phanh thua");
+  assert.deepEqual(gainsBoss,[1,1,1,0.5,0.5,0.5,0,0],"thua Boss vẫn phanh thua");
+}
+console.log("PASS cong huan sua bac the15 retro/pool/post10 + #54 npc/boss/mixed/lose");

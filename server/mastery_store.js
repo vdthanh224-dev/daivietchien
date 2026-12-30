@@ -32,6 +32,37 @@ export function masteryRankPoints(heroes){
   const total=pts.reduce((s,p,i)=>s+p*(i===0?1:i<5?0.5:0.25),0);
   return Math.min(600,Math.floor(total));
 }
+// #54 mốc chạm 250 trận: chỉ danh hiệu chữ, không thưởng kinh tế, trần 5.000.
+// Đúng mốc 250 = đã chạm 1, mốc kế 500; chạm trần next/to = null (không phải 0).
+export const TOUCHPOINT_EVERY=250;
+export function touchpointFields(matches){
+  const m=Math.max(0,Math.min(5000,Number(matches)||0));
+  const reached=Math.floor(m/TOUCHPOINT_EVERY);
+  if(m>=5000) return {touchpointEvery:TOUCHPOINT_EVERY,touchpointsReached:reached,
+    nextTouchpointAt:null,matchesToTouchpoint:null};
+  const next=(reached+1)*TOUCHPOINT_EVERY;
+  return {touchpointEvery:TOUCHPOINT_EVERY,touchpointsReached:reached,
+    nextTouchpointAt:next,matchesToTouchpoint:next-m};
+}
+// #54 lý do phanh: chỉ 4 mã phanh có câu; mã khác rỗng để client ẩn dòng.
+// Câu không chứa "ngày mới" (client tự thêm câu reset, chứa sẵn sẽ trùng).
+export const BRAKE_REASON_TEXT=Object.freeze({
+  loss_brake_half:"Thua lặp cùng tướng hôm nay nên trận này chỉ tính nửa trận Công Huân.",
+  loss_brake:"Thua lặp cùng tướng hôm nay đã tới giới hạn nên trận này không tính Công Huân.",
+  repeat_opponent_half:"Thắng lặp cùng đối thủ hôm nay nên trận này chỉ tính nửa trận Công Huân.",
+  repeat_opponent:"Thắng lặp cùng đối thủ hôm nay đã tới giới hạn nên trận này không tính Công Huân.",
+});
+export const reasonTextFor=code=>BRAKE_REASON_TEXT[code]||"";
+// opponentKind do server suy từ phòng đấu (settle), không tin client khai.
+// Thiếu kind + có opponentKey = human; thiếu cả hai = npc (settle cũ);
+// kind rác = human (fail-closed chống farm nấp sau bot/Boss).
+export function normalizeOpponentKind(input={}){
+  const kind=input?.opponentKind;
+  if(kind==="npc"||kind==="boss"||kind==="human") return kind;
+  if(kind===undefined||kind===null||kind==="")
+    return input?.opponentKey?"human":"npc";
+  return "human";
+}
 const POOL_IDS=new Set(HERO_POOL_100.map(e=>Number(e.heroId)).filter(id=>id>0));
 export const isMasteryHero = id => POOL_IDS.has(id);
 const cleanInt=v=>(Number.isSafeInteger(v)&&v>=0?v:0);
@@ -41,6 +72,20 @@ const heroIdOf=v=>{
   return 0;
 };
 const fail=m=>{throw new Error(m)};
+// Allowlist Công Huân (#54): client chỉ được 4 action; ghi trận là nội bộ
+// server (settle chốt trận). Quyền nội bộ nằm ở opts do code server truyền,
+// KHÔNG đọc từ input — client khai internal/origin trong JSON vẫn bị chặn.
+export const CLIENT_MASTERY_ACTIONS=Object.freeze(["mastery_view","mastery_claim","mastery_claim_all","mastery_open_box"]);
+export const INTERNAL_MASTERY_ACTIONS=Object.freeze(["mastery_match_xp","mastery_match"]);
+export const masteryClientRouteAllowed=action=>typeof action==="string"&&CLIENT_MASTERY_ACTIONS.includes(action);
+function assertMasteryActionAllowed(input,opts){
+  const action=input&&typeof input==="object"?input.action:undefined;
+  const allowed=opts?.internal===true?INTERNAL_MASTERY_ACTIONS:CLIENT_MASTERY_ACTIONS;
+  if(typeof action!=="string"||!allowed.includes(action)){
+    const e=new Error("Công Huân chỉ do máy chủ ghi khi chốt trận.");
+    e.code="mastery_action_forbidden"; e.status=403; throw e;
+  }
+}
 const dayVN=now=>new Date(now+7*3600000).toISOString().slice(0,10);
 const weekVN=now=>Math.floor((now+7*3600000)/(7*86400000));
 
@@ -90,7 +135,8 @@ function diffReward(newR,oldR){
   return d;
 }
 
-export async function masteryAction(db,user,input,now=Date.now()){
+export async function masteryAction(db,user,input,now=Date.now(),opts={}){
+  assertMasteryActionAllowed(input,opts); // trước transaction: action bị chặn không gây retro/thả hộp/save
   const uid=user.$id, stateId="mh_"+createHash("sha256").update("mastery|"+uid).digest("hex").slice(0,24);
   return db.transaction(async tx=>{
     let state=await tx.get("guilds",stateId).catch(()=>null);
@@ -151,43 +197,59 @@ export async function masteryAction(db,user,input,now=Date.now()){
         progressPct:next===null?100:Math.floor(100*(matches-MASTERY_MATCHES[tier-1])/(next-MASTERY_MATCHES[tier-1])),
         claimableTiers:inPool?[2,3,4,5,6,7,8,9,10].filter(t=>t<=tier&&!h.claimed.includes(t)):[],
         claimed:h.claimed,nextReward:next===null?null:MASTERY_REWARDS[tier+1],
-        post10BoxMatches:h.post10Box2/2,post10BoxTarget:250}];
+        post10BoxMatches:h.post10Box2/2,post10BoxTarget:250,
+        ...touchpointFields(matches)}];
     };
-    const rankPoints=masteryRankPoints(state.heroes);
-    member.masteryRankPoints=rankPoints;
     const view=extra=>({ok:true,mastery:{
+      contractVersion:1,
+      capabilities:{touchpoint:true,reasonText:true,npcBossBrakeExempt:true,claimAll:true},
+      touchpointEvery:TOUCHPOINT_EVERY,
       heroes:Object.fromEntries(Object.entries(state.heroes).map(heroView)),
       shardBoxes:state.shardBoxes,shardBoxes60:state.shardBoxes60,
       pendingRepeatBoxes:state.pendingRepeatBoxes,
       thresholds:MASTERY_XP,matchThresholds:MASTERY_MATCHES,rewards:MASTERY_REWARDS,
-      rankPoints,rankPointsCap:600},
+      rankPoints:masteryRankPoints(state.heroes),rankPointsCap:600,
+      rankPointsCapIsTheoretical:true,
+      rankPointsCapNote:"Trần 600 là trần lý thuyết; điểm thật cộng giảm dần theo số tướng đạt bậc.",
+      // View thường không mang lý do cũ; nhánh trận ghi đè qua extra.
+      masteryReason:extra?.masteryReason||"",
+      masteryReasonText:extra?.masteryReasonText||"",
+      masteryReasonHeroId:extra?.masteryReasonHeroId||0},
       wallet:{silver:member.silver,gold:member.gold,tickets:member.tickets,skinTickets:member.skinTickets},
+      masteryReason:"",masteryReasonText:"",masteryReasonHeroId:0,
       ...(Object.keys(retroGranted).length?{retroGranted}:{}),...extra});
-    const save=async()=>{ await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state); };
+    const save=async()=>{ member.masteryRankPoints=masteryRankPoints(state.heroes);
+      await tx.put("guild_members",uid,member); await tx.put("guilds",stateId,state); };
 
     if(input.action==="mastery_match_xp"||input.action==="mastery_match"){ // nội bộ server
-      const key=typeof input.matchId==="string"?input.matchId.trim():"";
+      const rawKey=typeof input.matchId==="string"?input.matchId.trim():"";
+      // Namespace biên lai trận: matchId không đè/khóa biên lai retro:/box:.
+      const key=/^[^\s\u0000-\u001f\u007f]{1,128}$/u.test(rawKey)?"match:"+rawKey:"";
       const hero=heroIdOf(input.heroId);
       let gain2=0, reason="";
       const tierBefore=hero&&state.heroes[String(hero)]?masteryTierForMatches(state.heroes[String(hero)].matches2/2):1;
-      if(!key) reason="missing_match_id";
+      if(!rawKey) reason="missing_match_id";
+      else if(!key) reason="invalid_match_id";
       else if(!hero||!isMasteryHero(hero)) reason="hero_outside_pool";
       else if(input.eligible===false) reason=input.reason||"not_eligible";
-      else if(state.receipts[key]) reason="duplicate";
+      else if(state.receipts[key]||typeof state.receipts[rawKey]==="number") reason="duplicate"; // số = biên lai trận cũ chưa namespace
       else{
         state.receipts[key]=now;
         const h=state.heroes[String(hero)]||={matches2:0,claimed:[],post10Box2:0};
         const day=dayVN(now);
         if(!state.day||state.day.day!==day) state.day={day,loss:{},opp:{}};
+        if(!state.day.loss||typeof state.day.loss!=="object") state.day.loss={};
+        if(!state.day.opp||typeof state.day.opp!=="object") state.day.opp={};
         gain2=2;
         if(input.won!==true){
           const c=cleanInt(state.day.loss[hero])+1; state.day.loss[hero]=c;
           if(c>=7){gain2=0;reason="loss_brake";} else if(c>=4){gain2=1;reason="loss_brake_half";}
-        }else{
-          const oppKey=(typeof input.opponentKey==="string"&&input.opponentKey)?input.opponentKey:"npc";
+        }else if(normalizeOpponentKind(input)==="human"){
+          const oppKey=(typeof input.opponentKey==="string"&&input.opponentKey)?input.opponentKey:"unknown";
           const c=cleanInt(state.day.opp[oppKey])+1; state.day.opp[oppKey]=c;
           if(c>=7){gain2=0;reason="repeat_opponent";} else if(c>=4){gain2=1;reason="repeat_opponent_half";}
         }
+        // Thắng npc/boss: gain đủ 1, reason rỗng, không tăng bộ đếm lặp đối thủ.
         const before2=h.matches2;
         h.matches2=Math.min(10000,h.matches2+gain2);
         const applied2=h.matches2-before2;
@@ -198,20 +260,24 @@ export async function masteryAction(db,user,input,now=Date.now()){
             state.pendingRepeatBoxes--; state.boxesThisWeek++; state.shardBoxes++;
           }
         }
-        // Tỉa biên lai trận cũ, giữ biên lai hồi tố.
-        const matchKeys=Object.keys(state.receipts).filter(k=>!k.startsWith("retro"));
-        if(matchKeys.length>10000){
-          matchKeys.sort((a,b)=>(Number(state.receipts[a])||0)-(Number(state.receipts[b])||0));
-          for(const k of matchKeys.slice(0,matchKeys.length-10000)) delete state.receipts[k];
-        }
+        // Bỏ trần tỉa biên lai: xóa biên lai cũ là mở lại cấp đôi khi replay
+        // matchId cũ. Biên lai giữ vô hạn; nếu sau này cần nén sổ, phải giữ
+        // tombstone/hash chống replay, không xóa trần trụi.
         await save();
         const tierAfter=masteryTierForMatches(h.matches2/2);
         const gain2Total=before2>=10000?gain2:applied2;
-        return view({masteryGain:gain2Total/2,masteryGain2:gain2Total,grantedXP:gain2Total/2*25,
-          masteryReason:reason,tierBefore,tierAfter,lossCountToday:cleanInt(state.day.loss[hero])});
+        const masteryReasonText=reasonTextFor(reason);
+        return view({masteryGain:gain2Total/2,masteryGain2:gain2Total,
+          masteryGranted:gain2Total/2*25,grantedXP:gain2Total/2*25,
+          masteryReason:reason,masteryReasonText,
+          masteryReasonHeroId:masteryReasonText?hero:0,
+          tierBefore,tierAfter,lossCountToday:cleanInt(state.day?.loss?.[hero])});
       }
       await save();
-      return view({masteryGain:0,masteryGain2:0,grantedXP:0,masteryReason:reason,tierBefore,tierAfter:tierBefore});
+      const masteryReasonText=reasonTextFor(reason);
+      return view({masteryGain:0,masteryGain2:0,masteryGranted:0,grantedXP:0,
+        masteryReason:reason,masteryReasonText,
+        masteryReasonHeroId:masteryReasonText?hero:0,tierBefore,tierAfter:tierBefore});
     }
     if(input.action==="mastery_claim"){
       const hero=heroIdOf(input.heroId), tier=Number.isSafeInteger(input.tier)?input.tier:0;
@@ -226,10 +292,58 @@ export async function masteryAction(db,user,input,now=Date.now()){
       await save();
       return view({duplicate:false,granted});
     }
+    if(input.action==="mastery_claim_all"){
+      let heroIds;
+      if(input.heroId!==undefined&&input.heroId!==null&&input.heroId!==""){
+        const hero=heroIdOf(input.heroId);
+        if(!hero||!isMasteryHero(hero)) fail("Mốc Công Huân không hợp lệ.");
+        heroIds=[hero];
+      }else{
+        heroIds=Object.keys(state.heroes).map(Number).filter(isMasteryHero).sort((a,b)=>a-b);
+      }
+      const claimedList=[], granted={};
+      const add=(k,v)=>{ if(v) granted[k]=(granted[k]||0)+v; };
+      for(const hero of heroIds){
+        const h=state.heroes[String(hero)];
+        if(!h) continue; // tướng pool chưa có sổ = chưa đạt, bỏ qua
+        const tier=masteryTierForMatches(h.matches2/2);
+        for(let t=2;t<=tier;t++){
+          if(h.claimed.includes(t)) continue;
+          h.claimed.push(t); h.claimed.sort((a,b)=>a-b);
+          // Biên lai như claim lẻ để retro2 không cấp đôi bậc vừa nhận.
+          state.receipts[`retro2:${hero}:${t}`]={at:now,granted:{},via:"claim_all_new_table"};
+          if([3,5,8].includes(t)) state.receipts[`retro:${hero}:${t}`]={at:now,granted:{},via:"claim_all_new_table"};
+          const g=grantReward(String(hero),MASTERY_REWARDS[t]);
+          claimedList.push({heroId:hero,tier:t,granted:g});
+          add("silver",g.silver); add("tickets",g.tickets);
+          add("skinTickets",g.skinTickets); add("shardBoxes",g.shardBoxes);
+          add("shardBoxes60",g.shardBoxes60);
+          if(g.shards){ granted.heroShards||={};
+            granted.heroShards[String(hero)]=(granted.heroShards[String(hero)]||0)+g.shards; }
+          if(g.materials?.ngoc_ty){ granted.materials||={};
+            granted.materials.ngoc_ty=(granted.materials.ngoc_ty||0)+g.materials.ngoc_ty; }
+        }
+      }
+      await save();
+      // tickets/ví client đồng bộ từ wallet trong view, không cộng tay granted.
+      return view({duplicate:claimedList.length===0,claimedList,granted});
+    }
     if(input.action==="mastery_open_box"){
       const hero=heroIdOf(input.heroId);
       if(!hero||!isMasteryHero(hero)) fail("Hộp mảnh chỉ mở vào tướng thuộc danh sách 100.");
+      if(input.boxSize!==undefined&&input.boxSize!==20&&input.boxSize!==60) fail("Hộp mảnh Công Huân không hợp lệ.");
       const size=input.boxSize===60?60:20;
+      // Biên lai chống đôi theo requestId client đã gửi: retry cùng requestId
+      // trả duplicate, không trừ hộp/cấp mảnh lần hai. Thiếu requestId giữ
+      // tương thích client cũ; requestId rác thì fail-closed, không cấp.
+      let boxKey="";
+      if(input.requestId!==undefined){
+        if(typeof input.requestId!=="string"||!/^[^\s\u0000-\u001f\u007f]{1,128}$/u.test(input.requestId.trim()))
+          fail("Hộp mảnh Công Huân không hợp lệ.");
+        boxKey="box:"+input.requestId.trim();
+        const prior=state.receipts[boxKey];
+        if(prior){ await save(); return view({duplicate:true,granted:prior.granted||{}}); }
+      }
       if(size===60){
         if(state.shardBoxes60<=0) fail("Không còn hộp mảnh Công Huân 60.");
         state.shardBoxes60--;
@@ -238,10 +352,12 @@ export async function masteryAction(db,user,input,now=Date.now()){
         state.shardBoxes--;
       }
       member.shards[String(hero)]=cleanInt(member.shards[String(hero)])+size;
+      const granted={shards:size,heroId:hero};
+      if(boxKey) state.receipts[boxKey]={at:now,granted};
       await save();
-      return view({granted:{shards:size,heroId:hero}});
+      return view({duplicate:false,granted});
     }
-    await save();
-    return view({});
+    if(input.action==="mastery_view"){ await save(); return view({}); }
+    fail("Thao tác Công Huân không hợp lệ."); // không tới được nhờ allowlist đầu hàm; giữ fail-closed thay vì view mặc định
   });
 }

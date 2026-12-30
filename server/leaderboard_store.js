@@ -212,22 +212,46 @@ export function withViewer(entries, viewer, hiddenIds = []) {
   return self ? rankEntries([...entries, self]) : entries;
 }
 
-export function leaderboardPage(entries, viewerId, page = 0, pageSize = 30) {
+// DD04/CT0008: cua so quanh minh tren2-minh-duoi2 theo vi tri (human_rank),
+// khong theo gia tri rank (hoa diem dong hang van dung 2 nguoi ke ben).
+// Decorate per-request bang object MOI: leaderboardCache dung chung moi
+// viewer, gan isSelf vao object cache se lo "minh" sang viewer ke tiep.
+// isSelf gan theo vi tri selfIdx (dung 1 true), strip userId nhu entries
+// (kem user_id/email phong thu, hang that khong co 2 khoa nay).
+const AROUND_RADIUS = 2;
+const publicEntry = (entry, isSelf) => {
+  const { userId, user_id, email, ...rest } = entry;
+  return { ...rest, isSelf };
+};
+
+export function leaderboardPage(entries, viewerId, page = 0, pageSize = 30, options = {}) {
   const size = Math.min(30, Math.max(1, Math.floor(Number(pageSize) || 30)));
   const p = Math.max(0, Math.floor(Number(page) || 0));
-  const self = entries.find((e) => e.userId === viewerId);
+  const list = Array.isArray(entries) ? entries : [];
+  const viewer = typeof viewerId === "string" ? viewerId.trim() : "";
+  const selfIdx = viewer ? list.findIndex((e) => e?.userId === viewer) : -1;
+  const self = selfIdx >= 0 ? list[selfIdx] : null;
+  // Kill-switch DD30_AROUND_ENABLED=0 (server.js doc env truyen vao):
+  // around rong + isSelf false het, giu nguyen shape/selfRank/envelope.
+  const aroundEnabled = options?.aroundEnabled !== false;
+  const from = Math.max(0, selfIdx - AROUND_RADIUS);
+  const around = aroundEnabled && self
+    ? list.slice(from, Math.min(list.length, selfIdx + AROUND_RADIUS + 1))
+        .map((e, i) => publicEntry(e, from + i === selfIdx))
+    : [];
   return {
     ok: true,
     // CT0006/DD243 envelope: bang chi nguoi that, NPC chi lap tran.
     leaderboard_human_only: true, npc_fill_enabled: true, bot_ladder_enabled: false,
     phu_de: "Chỉ người thật · NPC chỉ lấp trận, không xếp hạng, không chiếm suất thưởng",
-    total_human: entries.length,
-    total: entries.length,
+    total_human: list.length,
+    total: list.length,
     page: p,
     pageSize: size,
     selfRank: self ? self.rank : null,
     selfHumanRank: self ? self.human_rank : null,
-    entries: entries.slice(p * size, p * size + size)
-      .map(({ userId, ...rest }) => rest),
+    around,
+    entries: list.slice(p * size, p * size + size)
+      .map((e, i) => publicEntry(e, aroundEnabled && p * size + i === selfIdx)),
   };
 }

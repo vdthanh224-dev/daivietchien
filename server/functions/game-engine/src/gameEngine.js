@@ -1350,6 +1350,9 @@ function buildStateDelta(state) {
     revealedCard: action.revealedCard || null,
     element: action.element || action.damageElement || "NORMAL",
     damage: Number(action.damage) || 0,
+    attackerSeat: Number(action.attackerSeat) || 0,
+    soldiersSent: Number(action.soldiersSent) || 0,
+    troopAttack: action.troopAttack || null,
     isWineBuff: action.isWineBuff === true,
     armorEffect: action.armorEffect || "",
     armorChargesRemaining: Number.isFinite(Number(action.armorChargesRemaining)) ? Number(action.armorChargesRemaining) : -1,
@@ -1407,6 +1410,9 @@ function buildStateDelta(state) {
       judgeCard: item.judgeCard || null,
       element: item.element || item.damageElement || "NORMAL",
       damage: Number(item.damage) || 0,
+      attackerSeat: Number(item.attackerSeat) || 0,
+      soldiersSent: Number(item.soldiersSent) || 0,
+      troopAttack: item.troopAttack || null,
       isMajorDamage: item.isMajorDamage === true,
       description: item.description || ""
     })),
@@ -16810,9 +16816,11 @@ function c1TakeCheapest(state, player, pred = () => true) {
   const idx = c1CheapestIdx(state, player, pred);
   return idx < 0 ? null : player.hand.splice(idx, 1)[0];
 }
-function c1Log(state, type, casterSeat, targetSeat, skillName, description) {
-  recordAction(state, { type, casterSeat, targetSeat,
-    skillActivations: skillName ? [{ name: skillName, seat: casterSeat }] : [], description });
+function c1Log(state, type, casterSeat, targetSeat, skillName, description, extra = {}) {
+  const action = { type, casterSeat, targetSeat, ...extra,
+    skillActivations: skillName ? [{ name: skillName, seat: casterSeat }] : [], description };
+  recordAction(state, action);
+  return action;
 }
 function c1Enemies(state, seat) {
   const owner = state.players.find((p) => p.seat === Number(seat));
@@ -17136,10 +17144,32 @@ export function deployThongSoaiSoldiers(player) {
 }
 function thongSoaiStrike(state, player, foe, soldiers) {
   const khoiNghiaBonus = (player?.hb?.khoiNghiaFrom ? 15 : 0) + (heroHasSkill(player, "AP_TAY_SON") ? 10 : 0); // Trưng Vương / Ấp Tây Sơn +10
-  c1Log(state, "THONG_SOAI_SOLDIERS", player.seat, foe.seat, "Thống Soái",
-    `⚔️ [Thống Soái] ${soldiers} binh lính của <b>${player.generalName}</b> tấn công <b>${foe.generalName}</b> (${soldiers * 8 + khoiNghiaBonus} sát thương gốc, Võ 8 V2${khoiNghiaBonus ? ", +15 [Trưng Vương]" : ""}).`);
-  applyDamageToPlayer(state, foe.seat, soldiers * 8 + khoiNghiaBonus, "Binh lính", "NORMAL", false,
+  const rawDamage = soldiers * 8 + khoiNghiaBonus;
+  // DD26: sự kiện cấu trúc cho client diễn animation lính bay (DD01 bắt
+  // troopAttack). damage khởi đầu = sát thương gốc, cập nhật ngay dưới
+  // thành finalDamage thật sau giảm Trí/giáp; không đổi luật/sát thương.
+  const troopAttack = { attackerSeat: player.seat, targetSeat: foe.seat,
+    soldiersSent: soldiers, damage: rawDamage, rawDamage,
+    soldiersRemainingAfter: soldiersTotalOf(player) };
+  const logged = c1Log(state, "THONG_SOAI_SOLDIERS", player.seat, foe.seat, "Thống Soái",
+    `⚔️ [Thống Soái] ${soldiers} binh lính của <b>${player.generalName}</b> tấn công <b>${foe.generalName}</b> (${rawDamage} sát thương gốc, Võ 8 V2${khoiNghiaBonus ? ", +15 [Trưng Vương]" : ""}).`,
+    { attackerSeat: player.seat, soldiersSent: soldiers, damage: rawDamage, troopAttack });
+  const result = applyDamageToPlayer(state, foe.seat, rawDamage, "Binh lính", "NORMAL", false,
     { attackerSeat: player.seat, bigScaled: true, c1NoHook: true, c35NoHook: true, hbSoldier: true });
+  // Đoản Mệnh/Nghĩa Tử bọc kết quả trong damageResult; prompt người thật
+  // (pending*) chưa trừ máu nên giữ sát thương gốc, DAMAGE_TAKEN sau sẽ
+  // hiện số thật khi chốt.
+  const finalDamage = result?.finalDamage ?? result?.damageResult?.finalDamage;
+  const pendingPrompt = result?.pendingDoanMenh || result?.pendingNghiaTu
+    || result?.pendingSkill8190;
+  if (!pendingPrompt && Number.isFinite(Number(finalDamage))) {
+    troopAttack.damage = Number(finalDamage);
+    logged.damage = troopAttack.damage;
+    if (state.lastDelta?.type === "THONG_SOAI_SOLDIERS"
+        && state.lastDelta.actionSeq === logged.seq)
+      state.lastDelta.damage = troopAttack.damage;
+  }
+  troopAttack.targetHpAfter = foe.hp;
 }
 function c1EndTurn(state, player) {
   // Thống Soái: Thống là tổng lính; cuối lượt ra 10% lính còn lại

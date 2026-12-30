@@ -38,7 +38,7 @@ import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./ma
 import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, DETACHED_FEATURES, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction, isDetachedHttpAction } from "./campaign_gate.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
-import { masteryAction } from "./mastery_store.js";
+import { masteryAction, masteryClientRouteAllowed } from "./mastery_store.js";
 import { gachaAction } from "./gacha_store.js";
 import { checkinAction } from "./checkin_store.js";
 import { newbie7Action } from "./newbie7_store.js";
@@ -55,12 +55,12 @@ import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_d
 import { meritAction } from "./war_merit_store.js";
 import { assignNpcIdentities } from "./npc_pool.js"; // CT0006 NPC ten/lai lich/huy hieu
 import { dynastyRequired, dynastyRewardPreview, dynastyPayout, countDynastyHumans, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js"; // CT0006 Vuong Trieu A/an han 60/bo tran
-import { loadFriends, saveFriends } from "./friend_store.js";
+import { loadFriends, saveFriends, createFriendInviteEngine } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
 import { normalizeHeroLevels } from "./hero_level_store.js";
 import { PVP_MODES, applyAbandonPenalty, penaltyView, reduceAbandonWarning } from "./abandon_store.js";
-import { markDisconnected, markReconnected, markTakeover, presencePenalty } from "./presence_store.js";
+import { markDisconnected, markReconnected, markTakeover, presencePenalty, createPresenceTracker, buildSocialProfile, loadLastSeenAt, saveLastSeenAt } from "./presence_store.js";
 import { createBattleStore, appwriteBattleAdapter, fileBattleAdapter } from "./battle_store.js";
 import { MATCHMAKING_WAIT_PER_PLAYER_SEC, MATCHMAKING_WAIT_MAX_SEC, matchmakingWaitBudgetSec, matchmakingRequiredHumans } from "./matchmaking_wait.js";
 import { buildMatchHistoryEntry, matchHistoryView, recordMatchHistory } from "./match_history_store.js";
@@ -84,6 +84,23 @@ const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm gi�
 const socialFriends = new Map();
 const socialRequests = new Map();
 const socialFriendsLoaded = new Set();
+const presenceTracker = createPresenceTracker({ onChange: (userIds) => {
+  if (envGet("DD30_FRIEND_PRESENCE_PUSH") === "0") return;
+  const targets = new Set();
+  for (const id of userIds || []) for (const fid of socialFriendSet(id)) targets.add(fid);
+  for (const fid of targets) sendSocialSnapshot(fid);
+} });
+const friendInviteEngine = createFriendInviteEngine();
+function refreshPresenceFlags(userId) {
+  const id = String(userId || ""); if (!id) return;
+  const code = customRoomStore.getUserRoomCode(id);
+  const room = code ? customRoomStore.getRoom(code) : null;
+  presenceTracker.setFlags(id, {
+    inRoomWaiting: room?.status === "WAITING",
+    inMatchmaking: room?.status === "MATCHMAKING" || presenceTracker.get(id).status === "searching" && room?.status !== "WAITING",
+    inBattle: [...rooms.values()].some(r => r.state?.status === "PLAYING" && (r.draft?.slots || []).some(x => x.accountId === id))
+  });
+}
 let nextSocialRequestId = 1;
 const lobbyChatSockets = new Set();
 const CHAT_HISTORY_LIMIT = 50;
@@ -486,8 +503,10 @@ async function settleGuildMatch(room,seat) {
       heroId:String(player.heroId||"").replace("HERO_",""),won:!!result.isWinner,
       eligible:_masteryEligible,
       reason:(player.abandoned||slot.abandoned)?"abandoned":!presenceOk?"afk":"not_eligible",
-      opponentKey:opponentAccountIds.slice().sort().join(",")});
-    masteryDelta={masteryGain:_mr.masteryGain||0,masteryReason:_mr.masteryReason||"",
+      opponentKey:opponentAccountIds.slice().sort().join(","),
+      opponentKind:opponentAccountIds.length>0?"human":(["boss_coop","guild_boss_solo"].includes(room.draft.modeId)||opponents.some(p=>String(p.heroId||"").startsWith("BOSS_")||p.actor_kind==="boss"))?"boss":"npc"},undefined,{internal:true});
+    masteryDelta={masteryGain:_mr.masteryGain||0,masteryGranted:_mr.masteryGranted??_mr.grantedXP??0,masteryReason:_mr.masteryReason||"",
+      masteryReasonText:_mr.masteryReasonText||"",masteryReasonHeroId:_mr.masteryReasonHeroId||0,
       masteryTierBefore:_mr.tierBefore??null,masteryTierAfter:_mr.tierAfter??null};
   }catch(e){ masteryDelta={masteryGain:0,masteryReason:"error:"+(e?.message||e),masteryTierBefore:null,masteryTierAfter:null};
     console.error("mastery settle failed",slot.accountId,masteryDelta.masteryReason); }
@@ -789,17 +808,15 @@ async function syncSocialProfilesFromAppwrite() {
   finally { socialSyncRunning = false; }
 }
 
-function socialProfile(userId) {
+function socialProfile(userId, viewerId = "") {
   const profile = socialProfiles.get(userId);
-  return {
-    userId,
-    userName: profile?.userName||userId,
-    nameCode: displayNameCode(userId),
+  refreshPresenceFlags(userId);
+  const built = buildSocialProfile({
+    userId, userName: profile?.userName || userId, nameCode: displayNameCode(userId),
     previousName: Number(profile?.previousNameUntil || 0) > Date.now() ? (profile.previousName || "") : "",
-    isAdmin: profile?.isAdmin === true,
-    level: profile?.level || 1,
-    online: profile?.socket?.readyState === WebSocket.OPEN
-  };
+    isAdmin: profile?.isAdmin === true, level: profile?.level || 1
+  }, presenceTracker.get(userId), { isFriend: viewerId ? socialFriendSet(viewerId).has(userId) : true });
+  return { ...built, profileBg: profile?.profileBg || 0, avatarFrame: profile?.avatarFrame || "default", profileBgSkinId: profile?.profileBgSkinId || "default", cardBack: profile?.cardBack || "default" };
 }
 
 function socialFriendSet(userId) {
@@ -821,7 +838,7 @@ async function ensureFriendsLoaded(userId) {
 }
 
 function socialSnapshot(userId) {
-  const friends = Array.from(socialFriendSet(userId)).map(socialProfile).filter(Boolean);
+  const friends = Array.from(socialFriendSet(userId)).map(fid => socialProfile(fid, userId)).filter(Boolean);
   const incoming = Array.from(socialRequests.values())
     .filter((request) => request.toUserId === userId && request.status === "PENDING")
     .map((request) => ({
@@ -2470,7 +2487,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           candModes.push(input.room?.modeId,input.modeId); if(input.action==="mm_enqueue"&&!input.room?.modeId&&!(matchmakingQueue._rooms.get(String(input.room?.roomId||""))&&Date.now()-matchmakingQueue._rooms.get(String(input.room?.roomId||"")).updatedAt<=180000))candModes.push("2v2");
           const gateMode=candModes.find(m=>PVP_MODES.has(String(m||""))) || candModes.find(Boolean) || "2v2"; // lệch roomId boss/2v2 vẫn khóa PvP
           const g=await accountGate(account,"matchmaking",gateMode);if(g)return reply(g,403);}
-        noteActivePlayer(account.$id);
+        noteActivePlayer(account.$id); presenceTracker.setFlags(account.$id,{inMatchmaking:true});
         const member=await guildDb.get("guild_members",account.$id).catch(()=>null);
         const rank=member?Math.max(0,Number(member.pvpRank)||0):0; noteVerifiedRank(account.$id,rank);
         const result=matchmakingQueue.action(account,input,{name:account.name,rank});
@@ -2499,7 +2516,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         return reply(result);
       }
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
-      if(String(input.action).startsWith("mastery_") && input.action!=="mastery_match_xp") return reply(await masteryAction(guildDb,account,input));
+      if(String(input.action).startsWith("mastery_")) { if(!masteryClientRouteAllowed(input.action)) return reply({error:"mastery_action_forbidden",code:"mastery_action_forbidden"},403); return reply(await masteryAction(guildDb,account,input)); }
       if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(input.action==="admin_caps_meter_view"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);
         return reply({ok:true,capsMeter:capsMeter.report(Date.now()),
@@ -2525,7 +2542,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             await leaderboardFlight;
           }
           const entries=withViewer(leaderboardCache,{userId:account.$id,name:account.name||""},leaderboardHiddenIds);
-          return reply(leaderboardPage(entries,account.$id,input.page,input.pageSize));
+          return reply(leaderboardPage(entries,account.$id,input.page,input.pageSize,{aroundEnabled:envGet("DD30_AROUND_ENABLED")!=="0"}));
         } catch {
           return reply({error:"Bảng Vàng tạm không khả dụng.",code:"leaderboard_unavailable"},503);
         }
@@ -2536,7 +2553,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const _v=await guildAction(guildDb,account,{action:"view"}); return reply({..._v,...(slot._settleDelta||{})});
       }
       return reply(await guildAction(guildDb,account,input));
-    } catch(e) {return reply({error:e.message},400);}
+    } catch(e) {return reply({error:e.message,code:e.code},e.status||400);}
   }
   const upgrade = req.headers.get("upgrade") || "";
 
@@ -2701,7 +2718,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (account?.$id) {
               const _g = await accountGate(account, "matchmaking", payload.modeId || payload.mode || "");
               if (_g) return socket.send(JSON.stringify({ type: "ERROR", ..._g }));
-              noteActivePlayer(account.$id);
+              noteActivePlayer(account.$id); presenceTracker.setFlags(account.$id,{inMatchmaking:true});
               const member = guildDb ? await guildDb.get("guild_members", account.$id).catch(() => null) : null;
               if (member) { noteVerifiedRank(account.$id, member.pvpRank || 0);
                 if (payload.userId && String(payload.userId) === String(account.$id)) noteVerifiedRank(payload.userId, member.pvpRank || 0); // alias khóa JWT
@@ -2717,6 +2734,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         }
         if (action === "MATCHMAKING_STOP") {
           unregisterMatchmakingSocket(socket);
+          if (socket.socialUserId) presenceTracker.setFlags(socket.socialUserId,{inMatchmaking:false});
           return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: false }));
         }
 
@@ -2764,7 +2782,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               socket
             });
             if (previous?.socket && previous.socket !== socket) previous.socket = null;
-            socket.socialUserId = socialId;
+            socket.socialUserId = socialId; presenceTracker.attach(socialId, socket); refreshPresenceFlags(socialId);
             // Gắn quyền admin đã xác thực từ JWT Appwrite (nếu khớp tài khoản);
             // không có JWT/không khớp thì fail-closed ở trần chat thường.
             socket.verifiedAccountId = "";
@@ -2774,6 +2792,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             return;
           }
           if (action === "FRIEND_LIST") {
+            await Promise.all([...socialFriendSet(socialId)].map(async fid => { const pr=presenceTracker.get(fid); if(!pr.online && pr.lastSeenAt==null) presenceTracker.hydrateLastSeen(fid, await loadLastSeenAt(guildDb,fid).catch(()=>null)); }));
             socket.send(JSON.stringify({ type: "FRIEND_LIST_UPDATE", ...socialSnapshot(socialId) }));
             return;
           }
@@ -2841,7 +2860,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
 
             scored.sort((a, b) => b.score - a.score);
-            const results = scored.slice(0, 25).map((item) => socialProfile(item.profile.userId));
+            const results = scored.slice(0, 25).map((item) => socialProfile(item.profile.userId, socialId));
             socket.send(JSON.stringify({ type: "FRIEND_SEARCH_RESULT", results, query: rawQuery }));
             return;
           }
@@ -2852,15 +2871,30 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!globalThis.__blocked.has(socialId)) { const sv0 = await loadFriends(guildDb, socialId); globalThis.__blocked.set(socialId, new Set(sv0.blocked || [])); }
             const blocked = globalThis.__blocked.get(socialId);
             if (action === "FRIEND_INVITE_ROOM") {
-              globalThis.__inviteAt = globalThis.__inviteAt || new Map();
-              const ik = socialId + ">" + targetId;
-              if (Date.now() - (globalThis.__inviteAt.get(ik) || 0) < 60000) return socket.send(JSON.stringify({ type: "ERROR", error: "Chờ 60 giây mới mời lại" }));
-              globalThis.__inviteAt.set(ik, Date.now());
-              if (!socialFriendSet(socialId).has(targetId)) return sendSocialError(socket, "Chỉ mời được bạn bè");
+              await ensureFriendsLoaded(targetId);
               const tp = socialProfiles.get(targetId);
-              if (tp?.socket?.readyState === WebSocket.OPEN)
-                tp.socket.send(JSON.stringify({ type: "FRIEND_ROOM_INVITE", fromUserId: socialId, fromUserName: name, roomId: String(payload.roomId || ""), code: String(payload.code || ""), expiresAt: Date.now() + 60000 }));
-              socket.send(JSON.stringify({ type: "FRIEND_INVITE_SENT", targetUserId: targetId }));
+              const roomCode = String(payload.code || customRoomStore.getUserRoomCode(socialId) || "");
+              const room = roomCode ? customRoomStore.getRoom(roomCode) : null;
+              const slots = room?.slots || [];
+              const targetBlocked = await loadFriends(guildDb, targetId).catch(() => ({ blocked: [] }));
+              refreshPresenceFlags(targetId);
+              const result = friendInviteEngine.execute({
+                authenticated: true,
+                inviter: { userId: socialId, userName: name },
+                target: { userId: targetId, userName: tp?.userName },
+                isFriend: socialFriendSet(socialId).has(targetId),
+                blockedEitherWay: blocked.has(targetId) || (targetBlocked.blocked || []).includes(socialId),
+                room: room ? { roomId: room.code, code: room.code, state: room.status,
+                  inviterInRoom: slots.some(x => !x.isEmpty && x.userId === socialId),
+                  targetInRoom: slots.some(x => !x.isEmpty && x.userId === targetId),
+                  hasFreeSeat: slots.some(x => x.isEmpty) } : null,
+                requestRoomId: payload.roomId || payload.code, requestCode: payload.code,
+                targetPresence: presenceTracker.get(targetId)
+              }, (msg) => {
+                if (tp?.socket?.readyState !== WebSocket.OPEN) return false;
+                tp.socket.send(JSON.stringify(msg)); return true;
+              });
+              socket.send(JSON.stringify(result.reply));
               return;
             }
             if (action === "FRIEND_BLOCK") { blocked.add(targetId);
@@ -2963,6 +2997,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             socket,
           };
 
+          refreshPresenceFlags(actorId);
           if (action === "CUSTOM_ROOM_CREATE") {
             const res = customRoomStore.createRoom(actorMember, payload.modeId || "2v2");
             if (!res.ok) return sendCustomRoomError(socket, res.error);
@@ -3683,6 +3718,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if (leftCustom?.removed && leftCustom.room) broadcastCustomRoomState(leftCustom.room);
       lobbyChatSockets.delete(socket);
       if (socket.socialUserId) {
+        const detached = presenceTracker.detach(socket.socialUserId, socket);
+        if (detached.lastSocketClosed && guildDb) saveLastSeenAt(guildDb, socket.socialUserId, detached.lastSeenAt).catch(e => console.error("[Presence] save lastSeenAt", e.message));
         const social = socialProfiles.get(socket.socialUserId);
         if (social?.socket === socket) social.socket = null;
         sendSocialSnapshot(socket.socialUserId);
