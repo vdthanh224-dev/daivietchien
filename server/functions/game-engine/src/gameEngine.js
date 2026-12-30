@@ -4504,7 +4504,12 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     realCard = caster.hand.splice(realCardIdx >= 0 ? realCardIdx : cardIndex, 1)[0];
   }
   if (playTrack) { playTrack.executed = true; playTrack.card = selectedCard; }
-  putTableCard(state,selectedCard,casterSeat,cardTableTargets(state,selectedCard,casterSeat,targetSeat));
+  const _chinhTargets = cardTableTargets(state,selectedCard,casterSeat,targetSeat);
+  putTableCard(state,selectedCard,casterSeat,_chinhTargets);
+  // Luat Chinh 2026-12-31: dung la co muc tieu -> so Chinh nguoi dung voi
+  // tung muc tieu, nguoi Chinh cao hon co ti le chenh lech Chinh % rut 1 la;
+  // moi cap mot lan/lan dung (nhieu muc tieu xet tung cap, khong trung cap).
+  xetChinhKhiDungLa(state, casterSeat, selectedCard, _chinhTargets);
   if (selectedCard.isVanKiep) {
     recordAction(state, { type: "VAN_KIEP_TRIGGERED", casterSeat, targetSeat: selectedCard.lienChauTargets[0],
       skillActivations: [{ name: "Vạn Kiếp", seat: casterSeat }], description: `${caster.generalName} dùng Vạn Kiếp để Trảm hai mục tiêu.` });
@@ -7304,8 +7309,13 @@ function continueSlashDamageAfterUatKhi(state, targetSeat, finalDamage, fallback
 /**
 * KhÃ´i phá»¥c láº¡i luá»“ng game sau khi pha Háº¥p Há»“i (Near Death) káº¿t thÃºc (cá»©u sá»‘ng hoáº·c cháº¿t)
 */
-// Chính Trị V2: bên Chính cao hơn rút 1 lá với xác suất chênh/100, chỉ khi cả hai còn sống.
-function resolveChinhTriDraw(state, attackerSeat, targetSeat) {
+// Chính Trị V2 + luật Chính 2026-12-31: bên Chính cao hơn rút 1 lá với
+// xác suất chênh lệch Chính %, bằng nhau 0%, chỉ khi cả hai còn sống.
+// Luật cũ xét khi Trảm gây sát thương; luật mới xét khi dùng lá có mục
+// tiêu. Chống xét đôi: cặp đã xét khi dùng lá (ghi theo cardId) thì
+// đường Trảm gây sát thương cùng lá/cùng cặp bỏ qua; Trảm qua kỹ năng/
+// phản ứng không qua dùng lá vẫn xét một lần ở đường cũ.
+function resolveChinhTriDraw(state, attackerSeat, targetSeat, nguon = "Chính Trị") {
   const attacker = state.players.find(p => p.seat === attackerSeat);
   const target = state.players.find(p => p.seat === targetSeat);
   if (!attacker || !target || attackerSeat === targetSeat) return;
@@ -7315,7 +7325,24 @@ function resolveChinhTriDraw(state, attackerSeat, targetSeat) {
   const winner = diff > 0 ? attacker : target;
   drawCards(state, winner.seat, 1);
   recordAction(state, { type: "CHINH_TRI_DRAW", casterSeat: winner.seat, targetSeat: winner.seat,
-    description: `📜 [Chính Trị] ${winner.generalName} Chính cao hơn ${Math.abs(diff)} điểm, rút 1 lá.` });
+    description: `📜 [${nguon}] ${winner.generalName} Chính cao hơn ${Math.abs(diff)} điểm, rút 1 lá.` });
+}
+function xetChinhKhiDungLa(state, casterSeat, card, targets) {
+  if (!state.bigStats || !card?.id || !Array.isArray(targets)) return;
+  const seen = new Set();
+  const pairs = [];
+  for (const seat of targets) {
+    const targetSeat = Number(seat) || 0;
+    if (!targetSeat || targetSeat === Number(casterSeat) || seen.has(targetSeat)) continue;
+    seen.add(targetSeat);
+    pairs.push([Math.min(Number(casterSeat), targetSeat), Math.max(Number(casterSeat), targetSeat)].join("-"));
+    resolveChinhTriDraw(state, Number(casterSeat), targetSeat, "Chính — dùng lá có mục tiêu");
+  }
+  if (!pairs.length) return;
+  const store = state._chinhDaXetTheoLa ||= {};
+  store[card.id] = [...new Set([...(store[card.id] || []), ...pairs])];
+  const keys = Object.keys(store);
+  if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) delete store[k];
 }
 // Xét các đòn Trảm đã đưa mục tiêu hấp hối: cứu sống mới xét, chết hẳn bỏ qua.
 function flushPendingChinhTriChecks(state) {
@@ -12231,10 +12258,16 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     }
   }
   if (state.bigStats && rawDamage > 0 && isDirectSlashDamage && attacker && attacker.seat !== target.seat && isLivingPlayer(attacker)) {
-    // V2 + chốt tạm Tể Tướng thẻ #18: kể cả chặn trọn; chỉ xét khi cả hai còn
-    // sống SAU hấp hối/cứu — đòn đưa mục tiêu hấp hối thì xếp hàng chờ giải quyết.
-    if (target.hp > 0 && isLivingPlayer(target)) resolveChinhTriDraw(state, attackerSeat, targetSeat);
-    else (state.pendingChinhTriChecks ||= []).push({ attackerSeat, targetSeat });
+    // Chống xét đôi Chính: cặp này đã xét khi dùng lá Trảm (cùng cardId)
+    // thì không xét lại khi Trảm gây sát thương trong cùng hành động.
+    const _pairKey = [Math.min(attackerSeat, targetSeat), Math.max(attackerSeat, targetSeat)].join("-");
+    const _daXetKhiDungLa = (state._chinhDaXetTheoLa?.[state.activeCard?.cardId] || []).includes(_pairKey);
+    if (!_daXetKhiDungLa) {
+      // V2 + chốt tạm Tể Tướng thẻ #18: kể cả chặn trọn; chỉ xét khi cả hai còn
+      // sống SAU hấp hối/cứu — đòn đưa mục tiêu hấp hối thì xếp hàng chờ giải quyết.
+      if (target.hp > 0 && isLivingPlayer(target)) resolveChinhTriDraw(state, attackerSeat, targetSeat);
+      else (state.pendingChinhTriChecks ||= []).push({ attackerSeat, targetSeat });
+    }
   }
   if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
     const living = state.players.filter(p => p.seat !== bossSeatOf(state) && isLivingPlayer(p));
