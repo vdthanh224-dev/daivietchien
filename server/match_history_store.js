@@ -13,6 +13,10 @@ export function sanitizeMatchHistoryEntry(raw){
   const lineup=Array.isArray(raw.lineup)?raw.lineup.slice(0,8).map(p=>({
     seat:Math.max(0,Math.min(8,Number(p?.seat)||0)),side:clean(p?.side,24),role:clean(p?.role,24),
     name:clean(p?.name,48),heroId:clean(p?.heroId,32),heroName:clean(p?.heroName,48),isAI:!!p?.isAI,
+    actor_kind:p?.isAI?"npc":"human",npc_id:p?.isAI?clean(p?.npc_id||p?.npcId,40)||null:null,
+    badge:p?.isAI?"NPC":null,chuc_vai:p?.isAI?clean(p?.chuc_vai,40)||null:null,
+    lai_lich:p?.isAI?clean(p?.lai_lich,160)||null:null,
+    disclaimer:p?.isAI?clean(p?.disclaimer,120)||null:null,social:null,
     stats:p?.stats&&typeof p.stats==="object"?{damageDealt:num(p.stats.damageDealt),healingDone:num(p.stats.healingDone),kills:num(p.stats.kills),cardsPlayed:num(p.stats.cardsPlayed),mvpScore:num(p.stats.mvpScore),isMvp:!!p.stats.isMvp}:null
   })).filter(p=>p.seat>0):[];
   const _id=clean(raw.id||raw.matchId,96); if(!_id.includes(":"))return null; return {id:_id,at:Math.max(0,Number(raw.at)||0),mode,result,abandoned:!!raw.abandoned,
@@ -58,7 +62,10 @@ export function buildMatchHistoryEntry({matchId,mode,seat,state,result,abandoned
   const score=v=>(Number(v?.damageDealt)||0)+(Number(v?.healingDone)||0)+(Number(v?.kills)||0)*2+(Number(v?.cardsPlayed)||0)*0.25;
   const mvpSeat=Object.entries(rawStats).filter(([,v])=>score(v)>0).sort((a,b)=>score(b[1])-score(a[1])||Number(a[0])-Number(b[0]))[0]?.[0];
   const statsBySeat=Object.fromEntries(Object.entries(rawStats).map(([k,v])=>[k,{...v,mvpScore:Math.round(score(v)*100)/100,isMvp:v?.isMvp??String(k)===String(mvpSeat)}]));
-  const lineup=(state?.players||[]).map(p=>({seat:p.seat,side:p.teamId||"",role:p.role||"",name:p.userName||p.generalName||"",heroId:String(p.heroId||""),heroName:p.generalName||"",isAI:!!p.isAI,stats:statsBySeat[p.seat]||statsBySeat[String(p.seat)]||null}));
+  const lineup=(state?.players||[]).map(p=>({seat:p.seat,side:p.teamId||"",role:p.role||"",name:p.userName||p.generalName||"",heroId:String(p.heroId||""),heroName:p.generalName||"",isAI:!!p.isAI,
+    actor_kind:p.actor_kind||(p.isAI?"npc":"human"),npc_id:p.npc_id||null,badge:p.badge||null,
+    chuc_vai:p.chuc_vai||null,lai_lich:p.lai_lich||null,disclaimer:p.disclaimer||null,
+    stats:statsBySeat[p.seat]||statsBySeat[String(p.seat)]||null}));
   const own=(state?.players||[]).find(p=>p.seat===seat)||{};
   const winning=Array.isArray(result?.winningSeats)?result.winningSeats:[];
   return sanitizeMatchHistoryEntry({id:`${matchId}:${seat}`,at,mode,result:!winning.length?"draw":result?.isWinner?"win":"loss",abandoned,

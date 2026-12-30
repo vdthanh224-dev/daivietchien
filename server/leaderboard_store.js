@@ -73,6 +73,13 @@ export function pvpRecord(member) {
 
 const isHiddenMember = (m) => !m || typeof m !== "object" || Array.isArray(m)
   || !!m.deletedAt || m.hidden === true || m.deletion?.locked === true || m.deletion?.hidden === true;
+// CT0006/DD243: bang chi nguoi that. NPC chi lap ghe tran, khong hang/suat:
+// uid bot_/ai_ hoac co may (actor_kind=npc/isAI/is_npc) bi loc khoi bang,
+// ke ca ho so RAM/viewer tu khai. Nhan dien bang co/uid, khong parse ten:
+// nguoi that ten "[NPC] ..." van la nguoi that.
+export const isNpcLeaderboardId = (uid, rec = null) =>
+  /^(bot_|ai_)/i.test(String(uid || ""))
+  || rec?.actor_kind === "npc" || rec?.isAI === true || rec?.is_npc === true;
 
 // hiddenIds: uid đã xóa/chờ xóa từ tombstone (deletion_retention_v1) và
 // chỉ mục chờ xóa (account_deletions_v1). Người đã purge không còn hàng
@@ -99,18 +106,19 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
   // Lượt 1: gom mọi uid có dấu xóa/ẩn trong sổ, kể cả hàng trùng phía sau.
   for (const row of rowList) {
     const uid = typeof row?.userId === "string" ? row.userId.trim() : "";
-    if (uid && uid.length <= 64 && isHiddenMember(row.member)) hiddenUids.add(uid);
+    if (uid && uid.length <= 64 && (isHiddenMember(row.member) || isNpcLeaderboardId(uid, row.member))) hiddenUids.add(uid);
   }
   const byUid = new Map();
   for (const row of rowList) {
     const uid = typeof row?.userId === "string" ? row.userId.trim() : "";
-    if (!uid || uid.length > 64 || byUid.has(uid) || hiddenUids.has(uid)) continue;
+    if (!uid || uid.length > 64 || byUid.has(uid) || hiddenUids.has(uid)
+      || isNpcLeaderboardId(uid, row.member)) continue;
     byUid.set(uid, { userId: uid, member: row.member, profile: null });
   }
   for (const profile of Array.isArray(profiles) ? profiles : []) {
     const uid = typeof profile?.userId === "string" ? profile.userId.trim() : "";
     if (!uid || uid.length > 64) continue;
-    if (hiddenUids.has(uid)) continue;
+    if (hiddenUids.has(uid) || isNpcLeaderboardId(uid, profile)) continue;
     if (isHiddenMember(profile)) { hiddenUids.add(uid); byUid.delete(uid); continue; }
     const existing = byUid.get(uid);
     if (existing) existing.profile = profile;
@@ -122,7 +130,8 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
   }
   const viewerUid = typeof viewer?.userId === "string" ? viewer.userId.trim() : "";
   if (viewerUid && viewerUid.length <= 64 && !byUid.has(viewerUid)
-      && !hiddenUids.has(viewerUid) && !isHiddenMember(viewer)) {
+      && !hiddenUids.has(viewerUid) && !isHiddenMember(viewer)
+      && !isNpcLeaderboardId(viewerUid, viewer)) {
     byUid.set(viewerUid, { userId: viewerUid, member: null, profile: null, viewerName: viewer.name || "" });
   }
 
@@ -153,6 +162,8 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
         || cleanName(member?.name) || cleanName(viewerName) || "Người chơi",
       previousName: previousUntil > now ? cleanName(member?.previousDisplayName) : "",
       isAdmin: profile?.isAdmin === true,
+      actor_kind: "human", is_npc: false, isAI: false,
+      eligible_for_human_ladder: true, eligible_for_human_rewards: true,
       level: levelForExp(safeCount(member?.accountExp)).level,
       title: "",
       ...rankTierFor(collPoints),
@@ -175,13 +186,17 @@ export function buildLeaderboard(rows, profiles = [], viewer = null, cosmeticInd
 
 // Hòa điểm đồng hạng; thứ tự phụ ổn định theo thắng, cấp, tên, uid.
 export function rankEntries(entries) {
-  const sorted = [...entries].sort((a, b) => b.militaryPoints - a.militaryPoints
+  const sorted = [...entries]
+    .filter((e) => e && !isNpcLeaderboardId(e.userId, e))
+    .sort((a, b) => b.militaryPoints - a.militaryPoints
     || b.wins - a.wins || b.level - a.level
     || a.name.localeCompare(b.name, "vi") || a.userId.localeCompare(b.userId));
   let rank = 0, prevPoints = null;
   sorted.forEach((entry, i) => {
     if (entry.militaryPoints !== prevPoints) { rank = i + 1; prevPoints = entry.militaryPoints; }
     entry.rank = rank;
+    entry.human_rank = i + 1; // hang nguoi that lien tuc, khong mixed_rank
+    entry.actor_kind = "human"; entry.is_npc = false;
   });
   return sorted;
 }
@@ -191,6 +206,7 @@ export function rankEntries(entries) {
 export function withViewer(entries, viewer, hiddenIds = []) {
   const uid = typeof viewer?.userId === "string" ? viewer.userId.trim() : "";
   if (!uid || hiddenIdSet(hiddenIds).has(uid) || isHiddenMember(viewer)
+      || isNpcLeaderboardId(uid, viewer)
       || entries.some((e) => e.userId === uid)) return entries;
   const [self] = buildLeaderboard([], [], viewer, {}, Date.now(), hiddenIds);
   return self ? rankEntries([...entries, self]) : entries;
@@ -202,10 +218,15 @@ export function leaderboardPage(entries, viewerId, page = 0, pageSize = 30) {
   const self = entries.find((e) => e.userId === viewerId);
   return {
     ok: true,
+    // CT0006/DD243 envelope: bang chi nguoi that, NPC chi lap tran.
+    leaderboard_human_only: true, npc_fill_enabled: true, bot_ladder_enabled: false,
+    phu_de: "Chỉ người thật · NPC chỉ lấp trận, không xếp hạng, không chiếm suất thưởng",
+    total_human: entries.length,
     total: entries.length,
     page: p,
     pageSize: size,
     selfRank: self ? self.rank : null,
+    selfHumanRank: self ? self.human_rank : null,
     entries: entries.slice(p * size, p * size + size)
       .map(({ userId, ...rest }) => rest),
   };

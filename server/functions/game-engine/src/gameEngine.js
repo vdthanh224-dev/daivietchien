@@ -15579,6 +15579,15 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         ? (p.role || "")
         : "",
       isAI: p.isAI,
+      // CT0006: NPC lap tran mang ten rieng + huy hieu + lai lich trong tran;
+      // bang xep hang khong co hang NPC (server loc o leaderboard/merit).
+      actor_kind: p.actor_kind || (p.isAI ? "npc" : "human"),
+      npc_id: p.isAI ? (p.npc_id || null) : null,
+      badge: p.isAI && p.badge ? p.badge : null,
+      chuc_vai: p.isAI ? (p.chuc_vai || null) : null,
+      lai_lich: p.isAI ? (p.lai_lich || null) : null,
+      disclaimer: p.isAI ? (p.disclaimer || null) : null,
+      social: p.isAI ? null : undefined,
       ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true, campaignAttributes:p.campaignAttributes, campaignCommandBonus:p.campaignCommandBonus||0, campaignMilestone:p.campaignMilestone||null } : {}),
       isDisconnected: p.isDisconnected === true,
       isAiTakeover: p.isAiTakeover === true,

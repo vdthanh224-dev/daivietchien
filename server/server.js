@@ -53,6 +53,8 @@ import { createEventStore as createCoreLoopStore } from "./core_loop_metrics.js"
 import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
+import { assignNpcIdentities } from "./npc_pool.js"; // CT0006 NPC ten/lai lich/huy hieu
+import { dynastyRequired, dynastyRewardPreview, dynastyPayout, countDynastyHumans, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js"; // CT0006 Vuong Trieu A/an han 60/bo tran
 import { loadFriends, saveFriends } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
 import { readBodyLimited, parseJsonObject, createRateLimiter } from "./http_guard.js";
@@ -404,6 +406,18 @@ async function settleGuildMatch(room,seat) {
   const settled = await guildAction(guildDb,account,{action:"match"},{...result,bossPoints:eligible?result.bossPoints:0,won:(player.abandoned||slot.abandoned)?false:!!result.isWinner,
     modeId:room.draft.modeId, seat, opponentSeats, opponentAccountIds, opponentCount: opponents.length, earlyAbandonedOpponentCount, pvpRankEligible, lootEligible: !!result.lootEligible && presenceOk && !player.abandoned && !slot.abandoned, lootDrops: (presenceOk && !player.abandoned && !slot.abandoned) ? result.lootDrops : []});
   let actualExpGain = 0; let bountyDelta = { bountySilver:0, bountySilverBase:result.bountyResult?.rewardSilver||0, bountySilverCapped:result.bountyResult?.rewardSilver||0, bountyItem:null, bountyDayCap:600, bountyItemCap:2 }; // MATLENH
+  // CT0006/DD211: thuong Vuong Trieu bang A theo so nguoi that (NPC lap
+  // khong nang bac), thang/thua/AFK tra du, bo tran; roi tran khong tra.
+  let dynastyDelta = { dynastySilver:0, dynastyHumans:0, dynastyOutcome:null, dynastyCapPolicy:"no_cap_free_earn" };
+  const _dynRequired = dynastyRequired(room.draft.modeId);
+  if (_dynRequired) {
+    const _humans = Math.max(1, Math.min(_dynRequired, countDynastyHumans(room.draft.slots)));
+    const _outcome = (player.abandoned||slot.abandoned) ? "abandoned"
+      : !presenceOk ? "afk" : result.isWinner ? "win" : "lose";
+    const _pay = dynastyPayout({ required:_dynRequired, humans:_humans, outcome:_outcome });
+    dynastyDelta = { dynastySilver:_pay.ok?_pay.amount:0, dynastyHumans:_humans,
+      dynastyOutcome:_outcome, dynastyCapPolicy:"no_cap_free_earn" };
+  }
   await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",slot.accountId)||{name:slot.userName||"",silver:0,shards:{},bossPoints:0};
     const cleanCount = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }; // settle giữ EXP/Bạc thập phân/chuỗi, không xóa trắng
     m.accountExp = cleanCount(m.accountExp);
@@ -444,6 +458,12 @@ async function settleGuildMatch(room,seat) {
         if(_bi&&["tram_huong","go_lim"].includes(_bi.itemId)){if(!m.materials||typeof m.materials!=="object")m.materials={};
           m.materials[_bi.itemId]=(Number.isSafeInteger(m.materials[_bi.itemId])&&m.materials[_bi.itemId]>0?m.materials[_bi.itemId]:0)+_bi.count;}}
       else if(result.bountyResult?.rewardSilver>0&&m.bountyReceipts[_ek]) bountyDelta={...bountyDelta,duplicate:true};}
+    if(_dynRequired && dynastyDelta.dynastySilver>0){
+      if(!m.dynastyRewardReceipts||typeof m.dynastyRewardReceipts!=="object"||Array.isArray(m.dynastyRewardReceipts))m.dynastyRewardReceipts={};
+      const _dk=(room.state?.matchId||room.roomId)+":"+seat;
+      if(!m.dynastyRewardReceipts[_dk]){m.dynastyRewardReceipts[_dk]=Date.now();m.silver+=dynastyDelta.dynastySilver;}
+      else dynastyDelta={...dynastyDelta,dynastySilver:0,dynastyDuplicate:true};
+    }
     if(player.abandoned||slot.abandoned) applyAbandonPenalty(m,{receiptKey:slot.abandonPenaltyKey||player.abandonPenaltyKey||((room.state?.matchId||room.roomId)+":"+seat),modeId:room.draft.modeId});
     recordMatchHistory(m,buildMatchHistoryEntry({matchId:(room.state?.matchId||room.state?.id||((room.roomId||"")+"-"+(result.finishedAt||Date.now()))),mode:room.draft.modeId,seat,state,result,abandoned:!!(player.abandoned||slot.abandoned),at:result.finishedAt||Date.now()}));
     await tx.put("guild_members",slot.accountId,m);}).catch(()=>{});
@@ -451,7 +471,7 @@ async function settleGuildMatch(room,seat) {
   if (bossAttemptId && presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
   if (presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) {
-    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:room.draft.modeId==="campaign_1v1"?"npc":"pvp"}).catch(()=>{});
+    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:(room.draft.modeId!=="campaign_1v1"&&opponentSeats.length>0)?"pvp":"npc"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.state?.matchId?room.state.matchId+":"+seat:"",won:!!result.isWinner,pvpReal:opponents.length>0&&opponentSeats.length===opponents.length}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     await newbie7Action(guildDb,account,{action:"newbie7_event",eventId:"match:"+(room.state?.matchId||room.roomId)+":"+seat,kind:"match",mode:room.draft.modeId,heroId:String(player.heroId||"").replace("HERO_",""),opponentKey:opponentAccountIds.slice().sort().join(",")}).catch(()=>{});
@@ -471,7 +491,7 @@ async function settleGuildMatch(room,seat) {
       masteryTierBefore:_mr.tierBefore??null,masteryTierAfter:_mr.tierAfter??null};
   }catch(e){ masteryDelta={masteryGain:0,masteryReason:"error:"+(e?.message||e),masteryTierBefore:null,masteryTierAfter:null};
     console.error("mastery settle failed",slot.accountId,masteryDelta.masteryReason); }
-  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,...bountyDelta,...masteryDelta};
+  slot._settleDelta={pvpRankDelta:Number.isFinite(settled?.pvpRankDelta)?settled.pvpRankDelta:0,expGain:actualExpGain,...bountyDelta,...dynastyDelta,...masteryDelta};
   return {...(settled||{}),...slot._settleDelta}; // delta thật tới client, hết HTTP 409
 }
 function settleGuildRoom(room) {
@@ -1582,6 +1602,10 @@ function sanitizeDraftMessageForClient(message, seat, modeId) {
       heroId: player.heroId, heroLevel: player.heroLevel, skinId: player.skinId, ...masteryDisplay(player),
       generalName: player.generalName, maxHp: player.maxHp, startingHp: player.startingHp, hp: player.hp,
       isAlly: dynasty ? null : player.isAlly, isAI: player.isAI,
+      actor_kind: player.actor_kind || (player.isAI ? "npc" : "human"),
+      npc_id: player.npc_id || null, badge: player.badge || null,
+      chuc_vai: player.chuc_vai || null, lai_lich: player.lai_lich || null,
+      disclaimer: player.disclaimer || null, social: player.isAI ? null : undefined,
       role: Number(player.seat) === Number(seat) || player.role === "KING" ? player.role || "" : undefined,
     }));
   }
@@ -1949,11 +1973,11 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
   slot.hp = slot.startingHp;
 }
 
-function makeDraftSlots(rawSlots, boundSeat, payload) {
+function makeDraftSlots(rawSlots, boundSeat, payload, roomId = "") {
   const modeId = String(payload.modeId || "2v2");
   const seatCount = draftSeatCount(modeId);
   const dragonSeats = randomTeamSeats(seatCount);
-  return arrangeDraftSlots(Array.from({ length: seatCount }, (_, index) => index + 1).map((seat) => {
+  const arranged = arrangeDraftSlots(Array.from({ length: seatCount }, (_, index) => index + 1).map((seat) => {
     const matched = rawSlots.find((slot) => Number(slot?.seatNumber || slot?.seat) === seat) || rawSlots[seat - 1] || {};
     const matchedUid = String(matched.userId || "").trim();
     const isBotUid = matchedUid.startsWith("bot_");
@@ -1971,8 +1995,9 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       seat,
       seatNumber: seat,
       userId: String(matched.userId && matched.userId !== "empty" ? matched.userId : (isAI ? `bot_${seat}` : (seat === boundSeat ? (payload.userId || "") : ""))),
-      userName: isAI ? `AI Ghế ${seat}` : "Người chơi",
+      userName: isAI ? "" : "Người chơi", // NPC: ten server cap o duoi
       isAI,
+      npc_id: isAI ? (matched.npc_id || matched.npcId || null) : null,
       // For 4-seat team modes the server assigns the A-B-B-A pattern;
       // client-sent isDragon (legacy alternating seats) must not override it.
       isDragon: (seatCount === 4 && !modeId.startsWith("dynasty_") && modeId !== "boss_coop" && !modeId.startsWith("ffa_"))
@@ -1996,17 +2021,20 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       isLocked: Boolean(matched.isLocked && isHeroAvailableInMode(heroId, modeId)),
     };
   }), modeId);
+  // CT0006: ghe AI = NPC ten rieng + lai lich + huy hieu, tat dinh theo
+  // roomId, khong trung ten; boss giu ten boss (assign bo qua bot_boss).
+  return assignNpcIdentities(arranged, roomId || modeId);
 }
 
 function createDraftRoom(roomId, payload, boundSeat) {
   const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
   const modeId = String(payload.modeId || "2v2");
-  let slots = makeDraftSlots(rawSlots, boundSeat, payload);
+  let slots = makeDraftSlots(rawSlots, boundSeat, payload, roomId);
   const bossId = modeId==="guild_boss_solo" ? "HO_YEU" : modeId==="boss_coop" ? activeBoss() : "";
   if(bossId) {
     const bossSeat = modeId==="guild_boss_solo" ? 2 : 4;
     for(const slot of slots) slot.isDragon=slot.seat!==bossSeat;
-    Object.assign(slots[bossSeat-1],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Boss Quân Đoàn",candidateHeroIds:[]});
+    Object.assign(slots[bossSeat-1],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Boss Quân Đoàn",candidateHeroIds:[],actor_kind:"boss",npc_id:null,badge:null,chuc_vai:null,lai_lich:null});
     applyDraftSlotHeroStats(slots[bossSeat-1],101);
   }
   const is2v2 = !modeId.startsWith("dynasty_");
@@ -2079,10 +2107,22 @@ function finishDraftAndStartBattle(roomId, room) {
     hp: slot.startingHp || slot.maxHp,
     isAlly: slot.isDragon,
     isAI: slot.isAI,
+    actor_kind: slot.actor_kind || (slot.isAI ? "npc" : "human"),
+    npc_id: slot.npc_id || null, badge: slot.badge || null,
+    chuc_vai: slot.chuc_vai || null, lai_lich: slot.lai_lich || null,
+    disclaimer: slot.disclaimer || null, social: slot.isAI ? null : undefined,
     role: slot.role || "",
   }));
   if(draft.modeId==="guild_boss_solo") draft.bossId=["HO_YEU","GIAO_LONG","KY_LAN","PHUNG_HOANG","LONG_VUONG"][Math.max(0,Math.min(4,(draft.guildBossTier||1)-1))];
   const state = initGame(roomId, battlePlayers, draft.modeId || "2v2", {bossId:draft.bossId,bossPointsByUser:Object.fromEntries(draft.slots.map(s=>[s.userId,s.bossPoints||0]))});
+  // initGame khong giu userName/danh tinh NPC: gan lai tu ghe draft de
+  // trong tran/lich su NPC van co ten rieng + huy hieu + lai lich.
+  for (const p of state.players || []) {
+    const bp = battlePlayers.find((x) => x.seat === p.seat);
+    if (bp) Object.assign(p, { userName: bp.userName, actor_kind: bp.actor_kind,
+      npc_id: bp.npc_id, badge: bp.badge, chuc_vai: bp.chuc_vai,
+      lai_lich: bp.lai_lich, disclaimer: bp.disclaimer, social: bp.social ?? null });
+  }
   if(state.bossId) Object.assign(draft.slots.find(s=>s.seat===(draft.modeId==="guild_boss_solo"?2:4)),{heroName:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).name, maxHp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp, hp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp, startingHp:(BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).hp});
 
   draft.isCompleted = true;
@@ -2668,7 +2708,12 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
               }
             }
           }
-          return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, payload.modeId || payload.mode || "") }));
+          const _req = dynastyRequired(mmMode);
+          return socket.send(JSON.stringify({ type: "MATCHMAKING_ACK", active: true, waitPerPlayerSec: MATCHMAKING_WAIT_PER_PLAYER_SEC, waitMaxSec: MATCHMAKING_WAIT_MAX_SEC, waitBudgetSec: matchmakingWaitBudgetSec(1, mmMode),
+            npcFill: { auto: true, prompt: null, canXacNhan: false, hoiChoThem: false },
+            graceSec: DYNASTY_GRACE_CONFIG.graceSec,
+            grace: { ...DYNASTY_GRACE_CONFIG, appliesTo: [...DYNASTY_GRACE_CONFIG.appliesTo] },
+            ...(_req ? { rewardPreview: dynastyRewardPreview({ required: _req, humanWaiting: 0 }) } : {}) }));
         }
         if (action === "MATCHMAKING_STOP") {
           unregisterMatchmakingSocket(socket);

@@ -33,7 +33,8 @@ assert.equal(q.action(C, { action: "mm_retire", roomId: "r_c", targetRoomId: "kh
 assert.equal(q.action(C, { action: "mm_retire", roomId: "r_c", targetRoomId: "r_c" }, ctx("C")).code, "bad_retire_target");
 assert.equal(q.action(C, { action: "mm_retire", roomId: "r_c", targetRoomId: "r_b" }, ctx("C")).code, "bad_retire_target");
 
-// STARTED bỏ slots: ghế trống/chưa xác thực bị chặn; trùng người bị chặn;
+// STARTED bỏ slots: ghế chưa xác thực bị chặn; ghế trống NPC tự lấp
+// không hỏi (CT0006/DD241); trùng người bị chặn;
 // isDragon do server suy, client lật không vào roster.
 {
   const slots = [
@@ -46,11 +47,14 @@ assert.equal(q.action(C, { action: "mm_retire", roomId: "r_c", targetRoomId: "r_
   assert.ok(q.action(C, { action: "mm_enqueue", room: room("r_d", "c", slots), party: true }, ctx("C")).ok);
   assert.equal(q.action(C, { action: "mm_update", room: { roomId: "r_d", status: "STARTED" } }, ctx("C")).code, "unverified_slot");
   assert.ok(q.action(D, { action: "mm_poll", roomId: "r_d" }, ctx("D")).room);
-  assert.equal(q.action(C, { action: "mm_update", room: { roomId: "r_d", status: "STARTED" } }, ctx("C")).code, "empty_slot");
+  // Trùng người vẫn bị chặn trước khi tự lấp.
   const dup = slots.map((s, i) => i === 3 ? { ...s, userId: "d", isEmpty: false } : s);
   assert.equal(q.action(C, { action: "mm_update", room: { roomId: "r_d", status: "STARTED", slots: dup } }, ctx("C")).code, "dup_slot");
-  const full = slots.map((s, i) => i === 3 ? { ...s, userId: "bot_2", userName: "Bot", isAI: true, isEmpty: false } : s);
-  const started = q.action(C, { action: "mm_update", room: { roomId: "r_d", status: "STARTED", slots: full } }, ctx("C"));
+  // Ghế 4 trống: NPC tự lấp không hỏi, STARTED qua, roster đủ 4 ghế.
+  const started = q.action(C, { action: "mm_update", room: { roomId: "r_d", status: "STARTED" } }, ctx("C"));
+  assert.ok(started.room.slots.every((s) => !s.isEmpty), "NPC tự lấp ghế trống");
+  assert.equal(started.room.slots[3].badge, "NPC");
+  assert.match(started.room.slots[3].userName, /^NPC · /);
   assert.ok(started.ok, JSON.stringify(started));
   assert.deepEqual(q.startedRoster("r_d").slots.map((s) => s.isDragon), [true, false, true, false],
     "isDragon ghế 1/3 do server suy");
