@@ -50,6 +50,7 @@ import { profileNameAction, backfillDisplayName, safeAccountDisplayName, display
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { clientCapsPolicy } from "./client_caps.js";
 import { healthCommit, nextPollMs } from "./poll_hint.js"; // DD41 rút gọn Sóng 1
+import { collectHomeSignals, CHAM_DO_NGUON_ENABLED } from "./cham-do-nguon.mjs"; // G05 lan15 nguon that, co TAT
 import { createCapsMeter } from "./caps_meter.js"; // DD35 Sóng 1
 import { createEventStore as createCoreLoopStore } from "./core_loop_metrics.js"; // DD28 Sóng 1, cổng tắt
 import { accountLevelAction, levelForExp } from "./account_level_store.js";
@@ -2525,6 +2526,26 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         if(result?.ok){leaderboardCache=null;leaderboardCacheAt=0;
           if(input.action==="account_delete_request")socialProfiles.delete(account.$id);}
         return reply(result, result?.error?400:200);
+      }
+      if(input.action==="home_signals"){ // G05: co tat = khong goi store nao, khong son cham
+        if(!CHAM_DO_NGUON_ENABLED) return reply({ok:true,enabled:false,enabledSystems:[],systems:[],badges:[],nextAction:null,quiet:false,degradedSources:[]});
+        const _safe=async f=>{try{return await f()}catch{return null}};
+        const _code=customRoomStore.getUserRoomCode(account.$id);
+        const _room=_code?customRoomStore.serializeRoom(customRoomStore.getRoom(_code)):null;
+        const _waiting=(_room?.slots||[]).filter(sl=>!sl.isEmpty&&sl.userId&&sl.userId!==account.$id)
+          .map(sl=>({userId:sl.userId,roomCode:_room.code,isNpc:false,online:!sl.disconnected,inMatch:!!_room.matchRoomId,delivered:true,waitingSince:Date.now()}));
+        const _guild=await _safe(()=>guildAction(guildDb,account,{action:"view"}));
+        return reply({ok:true,...collectHomeSignals({now:Date.now(),selfId:account.$id,role:_guild?.role||"",
+          sync:{connected:true,lastSyncAt:Date.now()},
+          badgeCounts:{ban_be:socialSnapshot(account.$id).incoming.length,chat:0},
+          views:{checkin:await _safe(()=>checkinAction(guildDb,account,{action:"checkin_view"})),
+            season:await _safe(()=>seasonAction(guildDb,account,{action:"season_view"})),
+            online:await _safe(()=>onlineRewardAction(guildDb,account,{action:"online_view",activeSession:true})),
+            event:await _safe(()=>eventAction(guildDb,account,{action:"event_view"})),
+            newbie7:await _safe(()=>newbie7Action(guildDb,account,{action:"newbie7_view"})),
+            mastery:await _safe(()=>masteryAction(guildDb,account,{action:"mastery_view"})),
+            chronicle:await _safe(()=>chronicleAction(guildDb,account,{action:"chronicle_view"},{isAdmin:accountIsAdmin(account)})),
+            guild:_guild,room:{waiting:_waiting}}})});
       }
       if(String(input.action).startsWith("online_")){ const activeSession=[...socialProfiles.values()].some(p=>p.socket?.readyState===WebSocket.OPEN&&p.socket.verifiedAccountId===account.$id)||[...rooms.values()].some(r=>(r.draft?.slots||[]).some(sl=>sl.accountId===account.$id&&r.sockets?.get(sl.seat)?.readyState===WebSocket.OPEN)); return reply(await onlineRewardAction(guildDb,account,{...input,activeSession})); }
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));

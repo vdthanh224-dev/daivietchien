@@ -7,7 +7,8 @@ import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans, aiShouldCollectKhacBia, aiChooseRevealedCard, aiScrollValue } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
-import { precheckHandler200, tuocContextClient } from './handler200.js'; // CT0010 handler200 tiền-kiểm, mặc định tắt (gồm rollback CT0009)
+import { precheckHandler200 } from './handler200.js'; // CT0010 handler200 tiền-kiểm, mặc định tắt (gồm rollback CT0009)
+import { tuocContextClientLan06 as tuocContextClient, tienKiemDescriptorLan06 as tienKiemDescriptorG09 } from './g09FailClosedLan06.js'; // G09 descriptor fail-closed + lop boc lan06, co mac dinh TAT allowlist rong
 import { consumePromptAnswer, publicPromptFor, publicCancelledFor } from './promptContract.js'; // CT0010 cum07 hợp đồng prompt v2, mặc định tắt
 import {cardTableTargets,putTableCard,tableCardResponse,settleTableCards} from './tableCards.js';
 
@@ -20130,6 +20131,23 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   // G09: tuoc toan bo context client (phe2Ctx/phe3Context/team/prompt ve/
   // serverContext...) — context chi do engine server cap o duoi.
   const ct0010Options = tuocContextClient(extraData);
+  // G09 song descriptor: moc TRUOC handler200, co rieng mac dinh TAT +
+  // allowlist rong -> NHUONG_LEGACY, tran that giu legacy nguyen ven.
+  // Chi khi co descriptor duoc mo rieng (chua mo khoa nao) moi chan
+  // fail-closed khoa lech nhan/chua policy46/chua hieu ung150 truoc moi
+  // dot bien. Descriptor/context client tiem qua extraData da bi tuoc o
+  // tren va KHONG duoc truyen vao day; serverContext do engine tu dat.
+  const g09Descriptor = !(norm.startsWith("dd47_") || norm.startsWith("ct0010_")) ? null
+    : tienKiemDescriptorG09({
+      skillId: norm,
+      actorHeroCode: normalizeHeroId(player.heroId, player.generalName),
+      actorLost: Array.isArray(player.lostSkills) && player.lostSkills.includes(norm.toUpperCase()),
+      serverContext: true,
+    });
+  if (g09Descriptor?.quyetDinh === "CHAN_FAIL_CLOSED") {
+    return { error: `G09 ${g09Descriptor.handlerKey}: ${g09Descriptor.code}`,
+      code: g09Descriptor.code, handlerKey: g09Descriptor.handlerKey };
+  }
   const ct0010Block = !(norm.startsWith("dd47_") || norm.startsWith("ct0010_")) ? null
     : precheckHandler200({
       skillId: norm,
