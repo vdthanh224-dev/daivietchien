@@ -4,7 +4,8 @@
 // Nguồn: skill100_data.js nguyên văn 50 kỹ năng; 21 kỹ năng giữ nguyên vai trò/
 // phía/số policy DD47-DD202 trong handlerDd47.js; 29 kỹ năng còn lại policy suy
 // thẳng từ nguyên văn (chỗ thiếu căn cứ ghi `lo`, plan fail-closed).
-// Thang: TAN_CONG x2,5 theo tiền lệ DD47 (đã nhân cả số Chính/Trí/lính phẳng),
+// Thang phán 2026-12-31 06:17: TAN_CONG kỹ năng giữ nguyên x1 (kể cả số
+// Chính/Trí/lính phẳng/Trảm cộng); x2,5 chỉ đòn Trảm = 2,5 x Võ ở engine.
 // GIAM/HOI/KHAC/TU_THANG x1, không nhân chồng. Định nghĩa TAN_CONG còn chờ chốt
 // H13 ("chỉ Võ khi đi đánh" vs tiền lệ DD47): số TAN_CONG không phải Võ trực
 // tiếp mang trangThaiThang CHO_CHOT_H13; options.yeuCauThangDaChot=true thì
@@ -18,7 +19,7 @@ export const SIDE = Object.freeze({
   ALLY_OR_SELF: "dong-minh-hoac-ban-than", ENEMY: "dich",
   TOAN_BO: "toan-bo-khong-khoa-doi", ENEMY_OR_ALLY_OTHER: "dich-hoac-dong-minh-khac",
 });
-export const HE_SO_THEO_LOAI = Object.freeze({ TAN_CONG: 2.5, GIAM: 1, HOI: 1, KHAC: 1, TU_THANG: 1 });
+export const HE_SO_THEO_LOAI = Object.freeze({ TAN_CONG: 1, GIAM: 1, HOI: 1, KHAC: 1, TU_THANG: 1 }); // phán 06:17
 
 function deepFreeze(v) {
   if (v && typeof v === "object" && !Object.isFrozen(v)) {
@@ -84,7 +85,7 @@ export const PHE3_POLICY = deepFreeze([
      "mau": 4
     },
     "gocMocDd47": 19.5,
-    "dichMocDd47": 48.75,
+    "dichMocDd47": 19.5,
     "voTrucTiep": false
    },
    {
@@ -690,7 +691,7 @@ export const PHE3_POLICY = deepFreeze([
      "goc": 10
     },
     "gocMocDd47": 10,
-    "dichMocDd47": 25,
+    "dichMocDd47": 10,
     "voTrucTiep": false
    },
    {
@@ -3085,7 +3086,7 @@ export const PHE3_POLICY = deepFreeze([
      "chiSo": "tri"
     },
     "gocMocDd47": 94,
-    "dichMocDd47": 235,
+    "dichMocDd47": 94,
     "voTrucTiep": false
    }
   ],
@@ -3403,7 +3404,7 @@ export const PHE3_POLICY = deepFreeze([
      "goc": 25
     },
     "gocMocDd47": 25,
-    "dichMocDd47": 62.5,
+    "dichMocDd47": 25,
     "voTrucTiep": false
    }
   ],
@@ -3787,7 +3788,7 @@ export const PHE3_POLICY = deepFreeze([
      "goc": 40
     },
     "gocMocDd47": 40,
-    "dichMocDd47": 100,
+    "dichMocDd47": 40,
     "voTrucTiep": false
    }
   ],
@@ -4229,7 +4230,7 @@ export const PHE3_POLICY = deepFreeze([
      "goc": 30
     },
     "gocMocDd47": 30,
-    "dichMocDd47": 75,
+    "dichMocDd47": 30,
     "voTrucTiep": false
    }
   ],
@@ -4501,7 +4502,7 @@ export function scalePhe3Number(so, actor) {
   const dich = goc * heSo;
   if (!Number.isFinite(dich)) return fail("SO_TRAN_THANG", { ten: so.ten });
   return { ok: true, ten: so.ten, loai: so.loai, goc, heSo, dich, daNhanThang: true,
-    trangThaiThang: so.loai === "TAN_CONG" && !so.voTrucTiep ? "CHO_CHOT_H13" : "DA_RO" };
+    trangThaiThang: "DA_RO" }; // phán 06:17 chốt thang x1; cổng song-lớn vẫn fail-closed riêng, không tự mở ở đây
 }
 
 function relationOf(actor, target, context) {

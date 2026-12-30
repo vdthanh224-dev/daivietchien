@@ -51,11 +51,10 @@ export function quanHeCung(actor, target) {
 }
 
 // ===== H1/H2/H13: thang số =====
-// H13 định nghĩa máy đọc: TAN_CONG rộng hơn "chỉ Võ" — liệt kê đúng 8 số
-// đã phán của 41 skill; phân loại skill mới phải khai tường minh loai,
-// cấm suy từ tên. Làm tròn: tầng thang GIỮ NGUYÊN phần thập phân
-// (48,75 / 62,5), không tự làm tròn; tầng hiệu ứng muốn số nguyên phải
-// có phán riêng, không mượn module này để đoán.
+// Phán 2026-12-31 06:17 chốt H13: TAN_CONG (sát thương tấn công từ kỹ
+// năng) giữ nguyên heSo=1 như GIAM/HOI/KHAC/TU_THANG; x2,5 chỉ cho Võ
+// khi Trảm (luật riêng gameEngine/op TRAM). Liệt kê 8 số TAN_CONG của
+// 41 skill để phân loại; skill mới khai tường minh loai, cấm suy từ tên.
 export const SO_TAN_CONG_41 = dongBangSau([
   { skill: "Phò Mã Lý", ten: "phản gây", nhom: "phan-gay" },
   { skill: "Thái Tông Triều", ten: "Trảm cộng 1/4 Chính (giá trị mốc)", nhom: "tram-cong" },
@@ -68,17 +67,18 @@ export const SO_TAN_CONG_41 = dongBangSau([
 ]);
 export const DINH_NGHIA_TAN_CONG = dongBangSau({
   loai: "TAN_CONG",
-  heSo: 2.5,
+  heSo: 1, // phán 06:17: giữ nguyên, không nhân 2,5
   dinhNghia:
     "Số gây sát thương/mất máu trực tiếp/phản gây/Trảm cộng/gây theo chỉ số " +
-    "và lính cộng phẳng thuộc nhóm tấn công đã phán; không chỉ Võ thuần.",
+    "và lính cộng phẳng thuộc nhóm TAN_CONG của kỹ năng: giữ nguyên số gốc " +
+    "(heSo=1). Chỉ đòn Trảm thường mới gây 2,5 x Võ, tính riêng ở engine.",
   baoGomNhom: ["phan-gay", "tram-cong", "gay-theo-chi-so", "mat-mau-truc-tiep", "linh-cong-phang"],
   soDaPhan41: SO_TAN_CONG_41,
-  khongNhan: ["GIAM", "HOI", "KHAC", "TU_THANG"],
+  khongNhan: ["TAN_CONG", "GIAM", "HOI", "KHAC", "TU_THANG"],
   lamTron: {
     quyTac: "GIU_NGUYEN_PHAN_THAP_PHAN_O_TANG_THANG",
-    viDu: [48.75, 62.5],
-    ghiChu: "dich = goc x heSo đúng số học; không floor/ceil/round tại đây.",
+    viDu: [19.5, 25],
+    ghiChu: "dich = goc (heSo=1 mọi loại, phán 06:17); không floor/ceil/round tại đây.",
   },
   phanLoaiSkillMoi:
     "Phải khai tường minh loai từng số trong registry; thiếu/lạ -> fail-closed, cấm đoán từ tên.",

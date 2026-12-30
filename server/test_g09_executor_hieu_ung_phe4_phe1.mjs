@@ -1,5 +1,8 @@
-// G09 tang-toc23 lan15: executor hieu ung phe4+phe1 v2 (co TAT/rong mac
+// G09 tang-toc24 lan04: executor hieu ung phe4+phe1 v3 (co TAT/rong mac
 // dinh; chi bat trong test, tat lai cuoi test). Khong wiring tran that.
+// Phan 2026-12-31: TAN_CONG so goc heSo 1 (khong x2,5), qua giam Tri
+// floor(goc*100/(tri+100)) san 1, giam phang tru sau. 7 khoa thang go
+// thanh day du (54), TUAN_THANH/THANH_DO giu mot phan (2).
 import assert from "node:assert/strict";
 import {
   SPEC_HIEU_UNG_PHE4_PHE1_G09, configureExecutorHieuUngPhe4Phe1G09,
@@ -31,22 +34,23 @@ const SPEC = SPEC_HIEU_UNG_PHE4_PHE1_G09;
 const DAY_DU = Object.keys(SPEC).filter((k) => !SPEC[k].phanConThieu);
 const MOT_PHAN = Object.keys(SPEC).filter((k) => SPEC[k].phanConThieu);
 
-// 1. Dem tu registry/policy luc chay: spec 56/56, day du 47, mot phan 9
+// 1. Dem tu registry/policy luc chay: spec 56/56, day du 54, mot phan 2
 const s = executorHieuUngPhe4Phe1SummaryG09();
 assert.deepEqual(s, {
   cumKeHoach: 56, phe4KeHoach: 49, phe1KeHoach: 7, choPhanPhe4: 1,
-  spec: 56, specDayDu: 47, specMotPhan: 9, specPhe4: 49, specPhe1: 7,
+  spec: 56, specDayDu: 54, specMotPhan: 2, specPhe4: 49, specPhe1: 7,
   chuaSpec: 0, thiHanhMacDinh: 0,
 });
-assert.deepEqual([...MOT_PHAN].sort(), [
-  "CT0010_DONG_DA", "CT0010_DOT_TAU", "CT0010_KINH_LUOC", "CT0010_MY_LUONG",
-  "CT0010_THANH_DO", "CT0010_THANH_HA_NOI", "CT0010_TUAN_THANH",
-  "CT0010_VAN_TE", "CT0010_VOI_CHIEN",
-].sort());
+assert.deepEqual([...MOT_PHAN].sort(),
+  ["CT0010_THANH_DO", "CT0010_TUAN_THANH"].sort());
+const GO_THANG = ["CT0010_DONG_DA", "CT0010_VOI_CHIEN", "CT0010_VAN_TE",
+  "CT0010_THANH_HA_NOI", "CT0010_DOT_TAU", "CT0010_MY_LUONG",
+  "CT0010_KINH_LUOC"];
+for (const k of GO_THANG) assert.ok(DAY_DU.includes(k), k);
 const d = descriptorSummaryG09();
 assert.equal(d.tong, 200); assert.equal(d.chuaPolicy, 46);
 assert.equal(d.chuaHieuUngEngine, 150); assert.equal(d.thiHanhHieuUng, 0);
-ok("cum 56 (49 phe4+7 phe1, +1 cho phan VINH_LONG); spec 56/56 = 47 day du + 9 mot phan cho phan thang/hoa; tong 46/150 khong doi");
+ok("cum 56 (49 phe4+7 phe1, +1 cho phan VINH_LONG); spec 56/56 = 54 day du (go 7 thang so goc) + 2 mot phan TUAN_THANH/THANH_DO; tong 46/150 khong doi");
 
 // 2. Moi so spec nam trong policy chuan (ngoai le ghi ro CHIA_XA bo 1 la
 // theo text, policy chi ghi so hoi 50; conLaiLuot la thoi han).
@@ -77,11 +81,12 @@ function stateMau(key) {
   const nguoi = (id, team, hand) => ({
     id, team, alive: true, hp: 100, maxHp: 200, hand,
     soldiersTemp: 0, effects: [], equipment: { weapon: { id: `w-${id}` } },
-    thongSoai: 50, mauPhanXetGanNhat: "DO",
+    thongSoai: 50, mauPhanXetGanNhat: "DO", triLuc: 0,
   });
   const st = {
     players: [
-      nguoi("a1", "T1", [{ id: "x1" }, { id: "x2" }, { id: "x3" }]),
+      nguoi("a1", "T1", [{ id: "x1", suit: "Đỏ" }, { id: "x2" },
+        { id: "x3" }]),
       nguoi("a2", "T1", [{ id: "y1", loai: "CAM_NANG" }, { id: "y2" }]),
       nguoi("e1", "T2", [{ id: "z1" }, { id: "z2" }, { id: "z3" },
         { id: "z4" }]),
@@ -165,6 +170,7 @@ const LUA_CHON = {
   CT0010_DOAN_TRUONG: { boLaIds: ["x1", "x2"] },
   CT0010_THAI_DUC_DE: { boLaIds: ["x1"] },
   CT0010_CAN_VUONG: { boLaIds: ["x1"] },
+  CT0010_DOT_TAU: { boLaIds: ["x1"], trangBiSlot: "weapon" },
 };
 const DA_MUC_TIEU = {
   CT0010_GIA_LONG_DE: ["a2", "e1"], CT0010_KIM_SON: ["a2", "e1"],
@@ -195,7 +201,7 @@ for (const key of Object.keys(SPEC)) {
 }
 ok("mac dinh TAT/rong: 56/56 nhuong legacy, state nguyen tham chieu, 0 thi hanh");
 
-// 4. Bat 3 cong trong test: 47/47 day du thi hanh, state goc nguyen
+// 4. Bat 3 cong trong test: 54/54 day du thi hanh (gom 7 go thang, KHONG can choPhepMotPhan), state goc nguyen
 configureExecutorPhe4G09({ enabled: true, skills: [...CUM_EXECUTOR_PHE4_G09] });
 configureExecutorPhe4SongLonG09(
   { enabled: true, skills: [...CUM_EXECUTOR_PHE4_SONG_LON_G09] });
@@ -211,7 +217,7 @@ for (const key of DAY_DU) {
   assert.equal(JSON.stringify(input.state), truoc, key);
   assert.ok(r.suKien.length >= 1, key);
 }
-ok("bat trong test: 47/47 spec day du DA_THI_HANH tren ban sao, state goc nguyen ven");
+ok("bat trong test: 54/54 spec day du DA_THI_HANH tren ban sao (7 go thang khong can choPhepMotPhan), state goc nguyen ven");
 
 // 5. Ket qua cu the op moi + mau cu
 {
@@ -268,9 +274,74 @@ ok("bat trong test: 47/47 spec day du DA_THI_HANH tren ban sao, state goc nguyen
   input.state.players[2].hand.push({ id: "z9", loai: "CAM_NANG" });
   assert.equal(thiHanhHieuUngPhe4Phe1G09(input).suKien.at(-1).so, 1);
 }
-ok("mau cu the: GIAM_THUE chuyen up, GIA_LONG_DE +20 linh/2 nguoi, TRUYEN_KIEU lay c9 day c8c7, CAN_VUONG rut Do/khong Do so0, CANH_TAN bo trang bi, tran Thong Soai+30, KIEN_VAN rut khi co Cam Nang");
+{
+  // 7 khoa go thang, triLuc dich 0 -> sat thuong dung so goc, heSo 1.
+  const hpE1 = (r) => r.state.players.find((x) => x.id === "e1").hp;
+  let r = thiHanhHieuUngPhe4Phe1G09(inputThiHanh("CT0010_VOI_CHIEN"));
+  assert.equal(hpE1(r), 60); // 100-40
+  assert.equal(r.suKien[0].soGoc, 40); assert.equal(r.suKien[0].heSo, 1);
+  assert.equal(r.state.players[2].effects[0].ten, "VOI_CHIEN");
+  r = thiHanhHieuUngPhe4Phe1G09(inputThiHanh("CT0010_VAN_TE"));
+  assert.equal(hpE1(r), 50); // 100-50, actor rut 3
+  assert.equal(r.state.players[0].hand.length, 6);
+  r = thiHanhHieuUngPhe4Phe1G09(inputThiHanh("CT0010_THANH_HA_NOI"));
+  assert.equal(hpE1(r), 20); // 100-80, khong phai 100-200 (x2,5)
+  r = thiHanhHieuUngPhe4Phe1G09(inputThiHanh("CT0010_DONG_DA"));
+  assert.deepEqual(r.state.players[0].effects[0].chiSo, {
+    tramCongTheoVoLuc: "1/4-lam-tron-xuong", tramThemKhiHaGuc: true });
+  const ml = inputThiHanh("CT0010_MY_LUONG");
+  ml.luaChon = { boLaIds: ["x1"], nhanh: "matMau" };
+  r = thiHanhHieuUngPhe4Phe1G09(ml);
+  assert.equal(hpE1(r), 70); // nhanh mat 30 so goc
+  const kl = inputThiHanh("CT0010_KINH_LUOC");
+  kl.luaChon = { nhanh: "matMau" };
+  r = thiHanhHieuUngPhe4Phe1G09(kl);
+  assert.equal(hpE1(r), 70);
+  // DOT_TAU day du: bo la Do x1, huy weapon cua e1, gay 60 so goc.
+  r = thiHanhHieuUngPhe4Phe1G09(inputThiHanh("CT0010_DOT_TAU"));
+  assert.equal(hpE1(r), 40);
+  assert.equal(r.state.players[0].hand.some((c) => c.id === "x1"), false);
+  assert.equal(r.state.players[2].equipment.weapon, undefined);
+  assert.ok(r.state._discard.some((c) => c.id === "x1"));
+  assert.ok(r.state._discard.some((c) => c.id === "w-e1"));
+  // Dich khong trang bi: van chay (legacy), su kien huy trang bi so 0.
+  const dt = inputThiHanh("CT0010_DOT_TAU");
+  dt.state.players[2].equipment = {};
+  delete dt.luaChon.trangBiSlot;
+  r = thiHanhHieuUngPhe4Phe1G09(dt);
+  assert.equal(r.quyetDinh, "DA_THI_HANH", r.code);
+  assert.equal(hpE1(r), 40);
+  assert.equal(r.suKien[1].so, 0);
+}
+{
+  // Giam Tri: tri 100 -> con floor(goc*100/200)=goc/2; giam phang tru sau.
+  const i1 = inputThiHanh("CT0010_THANH_HA_NOI");
+  i1.state.players[2].triLuc = 100;
+  let r = thiHanhHieuUngPhe4Phe1G09(i1);
+  assert.equal(r.state.players[2].hp, 60); // 80 -> 40
+  assert.equal(r.suKien[0].sauGiamTri, 40);
+  const i2 = inputThiHanh("CT0010_VOI_CHIEN");
+  i2.state.players[2].triLuc = 100;
+  i2.state.players[2].giamSatThuongConLai = 5;
+  r = thiHanhHieuUngPhe4Phe1G09(i2);
+  assert.equal(r.state.players[2].hp, 85); // 40 ->20 sau Tri ->15 sau be 5
+  assert.equal(r.suKien[0].beGiamTru, 5);
+  assert.equal(r.state.players[2].giamSatThuongConLai, 0);
+  // San 1: tri rat cao van vao mau it nhat 1 (khong phai Tram truc tiep).
+  const i3 = inputThiHanh("CT0010_MY_LUONG");
+  i3.luaChon = { boLaIds: ["x1"], nhanh: "matMau" };
+  i3.state.players[2].triLuc = 100000;
+  r = thiHanhHieuUngPhe4Phe1G09(i3);
+  assert.equal(r.state.players[2].hp, 99);
+  // LUY_TRE 30 cung thang qua Tri.
+  const i4 = inputThiHanh("CT0010_LUY_TRE");
+  i4.state.players[2].triLuc = 100;
+  r = thiHanhHieuUngPhe4Phe1G09(i4);
+  assert.equal(r.state.players[2].hp, 85); // 30 -> 15
+}
+ok("mau cu the: GIAM_THUE/GIA_LONG_DE/TRUYEN_KIEU/CAN_VUONG/CANH_TAN/tran Thong Soai/KIEN_VAN + 7 go thang so goc heSo1 (VOI40 VAN_TE50 THANH_HA_NOI80 DOT_TAU bo Do+huy trang bi+60 MY_LUONG/KINH_LUOC30 DONG_DA 1/4 Vo+Tram them), giam Tri tri100 con nua, be phang tru sau, san 1, LUY_TRE cung thang");
 
-// 6. Mot phan 9: mac dinh chan; choPhepMotPhan (test) moi chay
+// 6. Mot phan 2 (TUAN_THANH/THANH_DO): mac dinh chan; choPhepMotPhan (test) moi chay
 for (const key of MOT_PHAN) {
   const input = inputThiHanh(key);
   const r = thiHanhHieuUngPhe4Phe1G09(input);
@@ -285,7 +356,7 @@ for (const key of MOT_PHAN) {
   assert.equal(r.motPhan, true, key);
 }
 configureExecutorHieuUngPhe4Phe1G09({ enabled: true, skills: Object.keys(SPEC) });
-ok("9/9 mot phan cho phan thang/hoa: chan mac dinh, chi chay choPhepMotPhan trong test");
+ok("2/2 mot phan TUAN_THANH/THANH_DO: chan mac dinh, chi chay choPhepMotPhan trong test");
 
 // 7. Allowlist loc cho phan/chua policy/prototype
 const cfg = configureExecutorHieuUngPhe4Phe1G09({
@@ -354,6 +425,19 @@ them("LUY_TRE ke Tram dong minh", "CT0010_LUY_TRE",
 them("state trung id", "CT0010_NGAT_NGUONG",
   (i) => { i.state.players.push({ ...i.state.players[0] }); },
   "STATE_TRUNG_ID");
+them("thieu triLuc dich", "CT0010_VOI_CHIEN",
+  (i) => { delete i.state.players[2].triLuc; }, "THIEU_TRI_LUC");
+them("triLuc am", "CT0010_THANH_HA_NOI",
+  (i) => { i.state.players[2].triLuc = -5; }, "THIEU_TRI_LUC");
+them("be giam phang rac", "CT0010_VAN_TE",
+  (i) => { i.state.players[2].giamSatThuongConLai = -1; }, "BE_GIAM_HONG");
+them("DOT_TAU bo la khong Do", "CT0010_DOT_TAU",
+  (i) => { i.luaChon.boLaIds = ["x2"]; }, "BO_LA_KHONG_PHAI_DO");
+them("DOT_TAU bo la Cam khong tinh Do", "CT0010_DOT_TAU",
+  (i) => { i.state.players[0].hand[0].suit = "Cam"; },
+  "BO_LA_KHONG_PHAI_DO");
+them("DOT_TAU dich co trang bi ma thieu slot", "CT0010_DOT_TAU",
+  (i) => { delete i.luaChon.trangBiSlot; }, "BO_TRANG_BI_HONG");
 for (const [ten, key, sua, code] of ca) {
   const input = inputThiHanh(key);
   sua(input);
@@ -391,4 +475,4 @@ assert.deepEqual(executorPhe1ConfigSummaryG09(),
   { enabled: false, allowlist: [] });
 ok("cuoi test: executor hieu ung + 3 cong ke hoach kho deu TAT/allowlist rong");
 
-console.log(`PASS ${n} nhom - executor hieu ung phe4+phe1 G09 lan15 tang-toc23`);
+console.log(`PASS ${n} nhom - executor hieu ung phe4+phe1 G09 lan04 tang-toc24`);

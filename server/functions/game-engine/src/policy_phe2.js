@@ -5,16 +5,15 @@
 // cum09 probe H1-H13. Module THUAN: planPhe2 kiem fail-closed roi tra ke
 // hoach hieu ung (buoc + so da thang), KHONG dot bien state; engine adapter
 // (patch-handler200.diff) moi thi hanh buoc tren state that.
-// Thang: TAN_CONG x2.5, con lai x1 (HE_SO_THEO_LOAI handlerDd47/DD139).
-// Nhom A legacy: so TAN_CONG trong engine hien hanh chua thang
-// (thangTrangThai=LEGACY_CHUA_THANG) — plan tra dich da thang + co canSuaLegacy,
-// khong tuyen legacy da dung thang.
+// Thang phan 2026-12-31 06:17: TAN_CONG ky nang + GIAM deu x1 giu nguyen
+// (HE_SO_THEO_LOAI handlerDd47); x2,5 chi Tram=2,5xVo o engine.
+// Nhom A legacy: dich=goc theo phan moi, khong con nhan thang.
 // Pham vi 'chua-chot' (3 ky nang) / thieu ctx can cu -> fail-closed, khong doan.
 import { POLICY_PHE2, POLICY_PHE2_META } from "./policy_phe2_data.js";
 
 export { POLICY_PHE2_META };
 export const HE_SO_THEO_LOAI = Object.freeze(
-  { TAN_CONG: 2.5, GIAM: 1, HOI: 1, KHAC: 1, TU_THANG: 1 });
+  { TAN_CONG: 1, GIAM: 1, HOI: 1, KHAC: 1, TU_THANG: 1 });
 const SIDE_OK = new Set(["ban-than", "dong-minh-khac", "dong-minh-hoac-ban-than",
   "dich", "toan-bo-khong-khoa-doi", "chua-chot"]);
 

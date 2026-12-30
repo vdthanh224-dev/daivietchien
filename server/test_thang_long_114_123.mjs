@@ -65,7 +65,7 @@ const card = (id,suit="Spade") => ({id,name:"Trảm",subType:0,suit,rank:7,categ
   assert.equal(P(s,1).hp, hp1, "Đồ Sơn Chài tránh toàn bộ");
   const hp3 = P(s,3).hp;
   applyDamageToPlayer(s,2,50,"Trảm","NORMAL",true,{attackerSeat:3,bigScaled:true,skipTriReduction:true});
-  assert.equal(P(s,3).hp, hp3-30, "Dương Kinh Giữ phản 30");
+  assert.equal(P(s,3).hp, hp3-Math.floor(30*100/(100+P(s,3).triLuc)), "Dương Kinh Giữ phản gốc30 qua giảm Trí (phán 06:18)");
 }
 { // Thanh Hóa Căn +60 maxHp đầu trận; Khôi Phục Lê cứu địch gần nhất
   const s = game([120,101,102,103]);

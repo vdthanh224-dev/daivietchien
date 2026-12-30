@@ -7501,7 +7501,7 @@ function continueChainSpread(state) {
     });
 
     const result = applyDamageToPlayer(state, peer.seat, pending.damage, "sát thương xích lan truyền", pending.element, false, {
-      attackerSeat: pending.attackerSeat
+      attackerSeat: pending.attackerSeat, bigScaled: true
     });
     if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
       state.pendingAfterUatKhi = { type: "CHAIN" };
@@ -11958,8 +11958,8 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     // V2: Trảm = 2,5 x Võ; mỗi điểm cộng (Miếng Trầu) = +87,5 trước giảm Trí.
     // Diệt Yêu không nhân 2,5. Cẩm Nang 1 điểm = 120 (Khổ Nhục Kế giữ 70).
     damage = isDirectSlashDamage
-      ? (options.dietYeu || state.activeCard?.dietYeu ? (Number(atk0?.voLuc) || 70)
-        : 2.5 * (Number(atk0?.voLuc) || 70)) + Math.max(0, Number(damage) - 1) * 87.5
+      ? Math.max(0, (options.dietYeu || state.activeCard?.dietYeu ? (Number(atk0?.voLuc) || 70)
+        : 2.5 * (Number(atk0?.voLuc) || 70)) + (Number(damage) - 1) * 87.5)
       : Number(damage) * (sourceDescription === "Khổ Nhục Kế" ? BIG_HP_UNIT : 120);
     options = { ...options, bigScaled: true };
   }
@@ -11998,18 +11998,19 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   finalDamage = s7180OnDamageBefore(state, target, attacker, finalDamage);
   const attackerHasThuanThien = isDirectSlashDamage && getEquippedWeapon(attacker, "Thuận Thiên");
 
+  let flatReduceAfterTri = 0; // giam phang ky nang: tru sau giam Tri (phan 2026-12-31)
   const attackerHasQuyNam = isDirectSlashDamage && attacker && heroHasSkill(attacker, "QUY_NAM");
   if (attackerHasQuyNam || Boolean(options?.ignoreArmor || state.activeCard?.ignoreArmor)) {
     options.ignoreArmor = true;
   }
   if (finalDamage > 0 && isDirectSlashDamage && damageElement === "NORMAL" && heroHasSkill(target, "TRAN_TAY") && !(target.equipments || []).length && !attackerHasQuyNam) {
-    finalDamage = Math.max(0, finalDamage - (state.bigStats ? 35 : 1));
+    flatReduceAfterTri += state.bigStats ? 35 : 1;
     recordAction(state, { type: "TRAN_TAY_REDUCED", casterSeat: attackerSeat, targetSeat,
       skillActivations: [{ name: "Trấn Tây", seat: target.seat }],
       description: `🏯 <b>${target.generalName}</b> kích hoạt [Trấn Tây], vùng trang bị trống nên giảm ${state.bigStats ? 35 : 1} sát thương Trảm thường.` });
   }
   if (finalDamage > 0 && heroHasSkill(target, "HOI_HO") && !attackerHasQuyNam && target.hoiHoShieldActive) {
-    finalDamage = Math.max(0, finalDamage - (state.bigStats ? 35 : 1));
+    flatReduceAfterTri += state.bigStats ? 35 : 1;
     target.hoiHoShieldActive = false;
     recordAction(state, {
       type: "HOI_HO_REDUCED",
@@ -12027,10 +12028,16 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     finalDamage += state.bigStats ? 35 : 1;
   }
   // Giảm Trí trước giáp: Áo Bào chặn 140 máu SAU giảm Trí (Thành chốt 2026-12-28).
+  // Mọi nguồn (Trảm/kỹ năng/lính/cẩm nang): còn lại = floor(gốc x 100/(100+Trí)),
+  // sàn 10 Trảm trực tiếp, sàn 1 nguồn khác; giảm phẳng trừ sau.
+  const preTriDamage = finalDamage;
   if (state.bigStats && finalDamage > 0 && !options.skipTriReduction) {
     const tri = Number(target.triLuc) || 0;
     finalDamage = Math.max(isDirectSlashDamage ? 10 : 1, Math.floor(finalDamage * 100 / (tri + 100))); // sàn 10 đúng luật chốt, không sàn 30
     options = { ...options, skipTriReduction: true };
+  }
+  if (flatReduceAfterTri > 0 && finalDamage > 0) {
+    finalDamage = Math.max(0, finalDamage - flatReduceAfterTri);
   }
   if (state.bigStats && finalDamage > 0) {
     if (!options.vanDamage) finalDamage = hbDamageReduce(state, target, attacker, finalDamage, isDirectSlashDamage, options);
@@ -12367,7 +12374,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       // Preserve the original attacker when elemental damage jumps through
       // chained players so Dynasty kill rewards go to the real killer.
       attackerSeat,
-      damage: finalDamage,
+      damage: preTriDamage,
       element: damageElement,
       targetSeats: getSeatsAfter(state, targetSeat)
         .map((seat) => state.players.find((player) => player.seat === seat))
@@ -19574,7 +19581,7 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
     c1Log(state, "DEM_TAP_HIT", luu.seat, attacker.seat, "Đêm Tập",
       `🌙 [Phục Binh] không hủy được Trảm, <b>${luu.generalName}</b> [Đêm Tập] dùng lá úp như Trảm vào <b>${attacker.generalName}</b>.`);
     applyDamageToPlayer(state, attacker.seat, bigUnit(state), "Đêm Tập", "NORMAL", false,
-      { attackerSeat: luu.seat, c35NoHook: true, c1NoHook: true, bigScaled: true, skipTriReduction: true });
+      { attackerSeat: luu.seat, c35NoHook: true, c1NoHook: true, bigScaled: true });
   }
   if (heroHasSkill(target, "MAT_VU_LE") && c35(target).matVuCard) {
     const card = c35(target).matVuCard; c35(target).matVuCard = null;
@@ -19754,7 +19761,7 @@ function c35OnSlashDodged(state, caster, target) {
     c1Log(state, "PHA_TRAN_HIT", caster.seat, target.seat, "Phá Trận",
       `⚔️ Trảm bị Đỡ, <b>${caster.generalName}</b> bỏ 1 lá [Phá Trận] vẫn gây 1 sát thương cho <b>${target.generalName}</b>.`);
     applyDamageToPlayer(state, target.seat, bigUnit(state), "Phá Trận", "NORMAL", false,
-      { attackerSeat: caster.seat, c35NoHook: true, c1NoHook: true, ignoreArmor: true, bigScaled: true, skipTriReduction: true });
+      { attackerSeat: caster.seat, c35NoHook: true, c1NoHook: true, ignoreArmor: true, bigScaled: true });
   }
   if (heroHasSkill(caster, "THUAN_THIEN_LE")
       && (caster.equipments || []).some((e) => String(e.name || "").includes("Thuận Thiên"))
@@ -22188,8 +22195,9 @@ export function handleToggleSkill(state, seat, skillId) {
 
 
 // ===== Hồng Bàng #1-#10 — skill V2 PDF (Bệ hạ chốt 2026-12-28) =====
-// Sát thương phản chấn/cuối lượt/bắn nỏ là sát thương TRỰC TIẾP: không qua
-// giảm Trí, nhưng vẫn qua Cổ Loa, Ngựa Sắt, Dâng Núi, Gậy Nón, Áo Bào.
+// Sát thương phản chấn/cuối lượt/bắn nỏ qua giảm Trí như mọi nguồn
+// (phán 2026-12-31, thay luật "trực tiếp không qua Trí" 2026-12-28),
+// vẫn qua Cổ Loa, Ngựa Sắt, Dâng Núi, Gậy Nón, Áo Bào (giảm phẳng sau Trí).
 // Cộng vào Trảm (Lên Núi +40, Văn Lang +35, Tản Viên +85, Ngựa Sắt +140,
 // Tre Ngà +80, Dưa Hấu +60, Chằn Tinh +80, Diệt Yêu +55) cộng vào Võ Lực
 // trước giảm Trí/(Trí+100), sàn 10. Sát thương phản đòn không kích hoạt
@@ -22263,7 +22271,7 @@ function hbDirect(state, sourceSeat, targetSeat, amount, skillName, element = "N
   const target = state.players.find((p) => p.seat === Number(targetSeat));
   if (!target || !isLivingPlayer(target) || amount <= 0) return { finalDamage: 0 };
   return applyDamageToPlayer(state, targetSeat, amount, skillName, element, false,
-    { attackerSeat: sourceSeat, bigScaled: true, skipTriReduction: true, hbDirect: true, hbReflect: reflect });
+    { attackerSeat: sourceSeat, bigScaled: true, hbDirect: true, hbReflect: reflect });
 }
 // AI chọn người được buff: ưu tiên bản thân/đồng minh đã biết, Vương Triều
 // chỉ dùng vai đã biết + nghi ngờ công khai, không nhìn vai ẩn.

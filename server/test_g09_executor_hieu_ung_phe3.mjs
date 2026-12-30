@@ -1,6 +1,7 @@
-// G09 lan14B tang-toc23: executor hieu ung phe3 v2 kho, co TAT mac dinh,
-// allowlist RONG, thi hanh that 0. Bat trong test: ap nguyen tu tren ban
-// sao cho 30 khoa sach, TAN_CONG chi ghi-cho, 20 khoa chan giu chan.
+// G09 lan03 tang-toc24: executor hieu ung phe3 so goc kho, co TAT mac
+// dinh, allowlist RONG, thi hanh that 0. Bat trong test: ap nguyen tu
+// tren ban sao cho 40 khoa sach (mo 10 TAN_CONG thuan), TAN_CONG chi
+// ghi-cho SO GOC text khong x2,5, 10 khoa CO_LO giu chan.
 import assert from "node:assert/strict";
 import {
   tongKetHieuUngPhe3G09, kiemHieuUngPhe3G09,
@@ -45,6 +46,10 @@ function fixture(key) {
     }
     if (p.khoangCach?.role === v.role) targets[v.role].kcTuActor = 1;
   }
+  for (const y of p.yeuCau) if (y.phamVi === "actor") {
+    actor[y.truong] = y.kieu === "boolean" || y.kieu === "true" ? true
+      : y.kieu === "co-la-tay" ? actor.handCount : 50;
+  }
   const context = { trigger: p.trigger[0], soLanDaDungTrongKy: 0 };
   for (const dk of p.dieuKienContext) context[dk.khoa] = dk.giaTri;
   for (const y of p.yeuCau) if (y.phamVi === "context") context[y.truong] = 50;
@@ -86,22 +91,26 @@ for (const x of [null, undefined, 42, "x", [], { skillId: 42 }]) {
 const tk = tongKetHieuUngPhe3G09();
 assert.deepEqual([tk.kyNangPhe3, tk.sanSangKho, tk.chanFailClosed, tk.op,
   tk.so, tk.opApBanSao, tk.opGhiCho, tk.opDieuKien, tk.opTanCongGhiCho,
-  tk.thiHanhThat], [50, 30, 20, 69, 52, 29, 40, 24, 2, 0]); n++;
-assert.deepEqual(tk.chanTheoMa, { CO_LO: 10, THANG_TAN_CONG_CHO_CHOT_H13: 14 }); n++;
+  tk.thiHanhThat], [50, 40, 10, 94, 74, 34, 60, 32, 12, 0]); n++;
+assert.deepEqual(tk.chanTheoMa, { CO_LO: 10 }); n++;
+ok(tk.khoaTanCongThuanDaMo === 10, "mo 10 khoa TAN_CONG thuan thang");
 ok(kiemHieuUngPhe3G09().ok, "kiem phan loai ok");
 ok(OP_TAN_CONG_GHI_CHO_PHE3_G09.every((op) => !OP_AP_BAN_SAO_PHE3_G09.includes(op)),
   "TAN_CONG khong trong op ap");
 
 // 3) Configure: khoa chan/la/sai kieu khong vao; enabled rac = tat.
 const khoaChan = BANG_SONG_LON_PHE3_G09
-  .filter((r) => r.trangThai !== "SAN_SANG_KE_HOACH_KHO").map((r) => r.key);
+  .filter((r) => !KHOA_HOP_NHAT_PHE3_G09.includes(r.key)).map((r) => r.key);
+ok(khoaChan.length === 10 && khoaChan.every((k) =>
+  BANG_SONG_LON_PHE3_G09.find((r) => r.key === k).chan.includes("CO_LO")),
+  "10 khoa chan deu CO_LO (ke kem TAN_CONG)");
 let cfg = configureHieuUngPhe3G09({
   enabled: true, skills: [...KHOA_HOP_NHAT_PHE3_G09, ...khoaChan, "LA", 42, "__proto__"],
 });
-ok(cfg.enabled && cfg.allowlist.length === 30
-  && khoaChan.every((k) => !cfg.allowlist.includes(k)), "chi 30 khoa sach vao");
+ok(cfg.enabled && cfg.allowlist.length === 40
+  && khoaChan.every((k) => !cfg.allowlist.includes(k)), "chi 40 khoa sach vao");
 cfg = configureHieuUngPhe3G09({ enabled: "true", skills: KHOA_HOP_NHAT_PHE3_G09 });
-ok(cfg.enabled === false && cfg.allowlist.length === 30, "enabled chuoi khong bat");
+ok(cfg.enabled === false && cfg.allowlist.length === 40, "enabled chuoi khong bat");
 configureHieuUngPhe3G09({ enabled: true, skills: KHOA_HOP_NHAT_PHE3_G09 });
 
 // 4) Khoa chan: co bat van CHAN co ma, state nguyen.
@@ -113,7 +122,7 @@ for (const key of khoaChan) {
   assert.deepEqual(fx.state, truoc); n++;
 }
 
-// 5) 30/30 khoa sach: THI_HANH_KHO tren ban sao dong bang, goc nguyen,
+// 5) 40/40 khoa sach: THI_HANH_KHO tren ban sao dong bang, goc nguyen,
 //    daAp+ghiCho+boQua = tong op policy, ghiCho vao state ban sao.
 for (const key of KHOA_HOP_NHAT_PHE3_G09) {
   const fx = fixture(key); const truoc = clone(fx.state);
@@ -144,16 +153,16 @@ for (const key of KHOA_HOP_NHAT_PHE3_G09) {
   ok(nguoi(r.state, 1).hp === 90 && nguoi(r.state, 1).handCount === 3,
     "hoan kiem bo/hoi/rut");
 }
-// TAN_CONG khong ap mau dich, chi ghi-cho dung dich policy (Vo=80).
+// TAN_CONG khong ap mau dich, chi ghi-cho SO GOC (Vo=80, khong x2,5).
 {
   const r = thiHanhHieuUngPhe3G09(fixture("CT0010_QUY_NUOC_NAM"));
   const g = r.ghiCho.find((x) => x.loai === "gay-sat-thuong");
-  ok(g && g.giaTri === 200 && nguoi(r.state, 2).hp === 40,
-    "quy nuoc gay=Võ dich plan giu nguyen ghi-cho, dich khong mat mau");
+  ok(g && g.giaTri === 80 && nguoi(r.state, 2).hp === 40,
+    "quy nuoc gay=Võ so goc 80 ghi-cho (khong 200), dich khong mat mau");
   const r2 = thiHanhHieuUngPhe3G09(fixture("CT0010_CHUONG_DUONG_DO"));
   const g2 = r2.ghiCho.find((x) => x.loai === "tram-cong-sat-thuong");
-  ok(g2 && Math.abs(g2.giaTri - 200 / 3) < 1e-9 && nguoi(r2.state, 2).hp === 40,
-    "chuong duong tram cong 1/3 Võ ghi-cho");
+  ok(g2 && Math.abs(g2.giaTri - 80 / 3) < 1e-9 && nguoi(r2.state, 2).hp === 40,
+    "chuong duong tram cong 1/3 Võ so goc ghi-cho");
   ok(nguoi(r2.state, 1).handCount === 2, "chuong duong actor bo 1 la");
 }
 // Thuong Hoang nhanh hoi/rut suy tu luaChon, khong can fact nhanh.
@@ -195,6 +204,47 @@ for (const key of KHOA_HOP_NHAT_PHE3_G09) {
   const r = thiHanhHieuUngPhe3G09(fixture("CT0010_HAU_TRAN_KHANG"));
   ok(nguoi(r.state, 1).binhLinh === 18 && nguoi(r.state, 1).hp === 60,
     "hau tran binh linh +8, hoi 20");
+}
+
+// 6b) Muoi khoa TAN_CONG thuan moi mo: ghi-cho dung so goc text/cong
+//     thuc goc, mau dich nguyen; so phu khong gan op duoc tra kem.
+{
+  const cho = (key, loai) => thiHanhHieuUngPhe3G09(fixture(key))
+    .ghiCho.find((x) => x.loai === loai);
+  ok(cho("CT0010_KHANG_NGUYEN_HAI", "tram-cong-sat-thuong").giaTri === 20,
+    "khang nguyen tram+1/4 Thong80=20 goc");
+  const pha = thiHanhHieuUngPhe3G09(fixture("CT0010_PHA_CUONG_DICH"));
+  ok(pha.ghiCho.find((x) => x.loai === "tram-cong-sat-thuong").giaTri === 6
+    && nguoi(pha.state, 1).binhLinh === 15,
+    "pha cuong tram+mau mat60/10=6 goc, binh+5 ap");
+  ok(cho("CT0010_THIEN_MAC_THU", "tram-cong-sat-thuong-luot-ke").giaTri === 30,
+    "thien mac tram luot ke+30 goc (khong 75)");
+  const dan = thiHanhHieuUngPhe3G09(fixture("CT0010_DAN_SOT_DUONG"));
+  ok(dan.ghiCho.find((x) => x.loai === "tram-cong-sat-thuong").giaTri === 25
+    && dan.soPhu.some((x) => x.ten === "lá bỏ sau khi rút" && x.giaTri === 1),
+    "dan sot tram+25 goc, so phu la bo1");
+  ok(cho("CT0010_TUONG_BINH_TRAN", "binh-linh-cong-sat-thuong").giaTri === 20,
+    "tuong binh linh cong20 goc");
+  const that = thiHanhHieuUngPhe3G09(fixture("CT0010_THAT_TRAM_SO"));
+  ok(that.ghiCho.find((x) => x.loai === "tram-cong-sat-thuong").giaTri === 35
+    && that.soPhu.some((x) => x.giaTri === 2), "that tram+35 goc, so phu2");
+  ok(cho("DD47_CHA_CON_NGHIA", "tram-cong-sat-thuong").giaTri === 25,
+    "cha con tram giu An+25 goc (khong 62,5)");
+  const binh = thiHanhHieuUngPhe3G09(fixture("DD47_BINH_NGO_CAO"));
+  ok(binh.ghiCho.find((x) => x.loai === "ep-bo-la-hoac-mat-mau").giaTri === 40
+    && nguoi(binh.state, 2).hp === 40, "binh ngo mat40 goc ghi-cho (khong 100)");
+  ok(cho("DD47_DANH_DONG_QUAN", "mat-mau-truc-tiep").giaTri === 30,
+    "danh dong quan mat30 goc (khong 75)");
+  ok(cho("CT0010_DEM_PHUC_KICH", "tram-cong-sat-thuong-luot-ke").giaTri === 30,
+    "dem phuc kich tram luot ke+30 goc");
+  // Khoa TAN_CONG kem lo van chan, ma chan chi con CO_LO.
+  for (const key of ["DD47_THAI_TONG_TRIEU", "DD47_DIEN_HONG_NGHI",
+    "DD47_SUNG_THAN_CO", "CT0010_THUAT_HOAI_THI"]) {
+    const r = thiHanhHieuUngPhe3G09(fixture(key));
+    ok(r.quyetDinh === "CHAN_FAIL_CLOSED"
+      && JSON.stringify(r.chan) === JSON.stringify(["CO_LO"]),
+      `tan-cong kem lo chan CO_LO:${key}`);
+  }
 }
 
 // 7) Fail-closed: truong la / state lech / fact rac / thieu la / tiem so.

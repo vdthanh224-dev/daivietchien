@@ -58,10 +58,11 @@ ok("Dâng Núi giảm 60; Gậy Nón giảm 70 (bản 2)",()=>{
 ok("Dâng Lũ cuối lượt 40; Nỏ Thần 60/30 (bản 2)",()=>{
  const s=mk([105,106,109,110]); s.turnSeat=1;s.phase="PLAY";s.roundNumber=4;
  for(const p of s.players)p.hand=[]; const hp=P(s,2).hp; handleEndTurn(s,1);
- assert.ok(hp-P(s,2).hp>=40);
+ {const dang=Math.floor(40*100/(100+P(s,2).triLuc)),linh=Math.floor(9*8*100/(100+P(s,2).triLuc));
+ assert.ok([dang,dang+linh].includes(hp-P(s,2).hp),"Dang Lu goc40 qua giam Tri, co the cong linh Thong Soai cung dich (phan 06:18)");}
  const s2=mk([110,105,106,109]); s2.turnSeat=1;s2.phase="PLAY";
  P(s2,1).hand=P(s2,1).hand.slice(0,3); P(s2,2).equipments=[];
- const hp2=P(s2,2).hp; handleUseSkill(s2,1,"no_than",2); assert.equal(hp2-P(s2,2).hp,60);});
+ const hp2=P(s2,2).hp; handleUseSkill(s2,1,"no_than",2); assert.equal(hp2-P(s2,2).hp,Math.floor(60*100/(100+P(s2,2).triLuc)),"No Than goc60 qua giam Tri (phan 06:18)");});
 ok("Ngựa Sắt +40 Trảm đầu; Chằn Tinh +40 địch máu >= mình",()=>{
  const s=mk([106,105,109,110]); s.turnSeat=1; handleUseSkill(s,1,"ngua_sat");
  P(s,1).hb.slashCountTurn=1; assert.equal(hbSlashBonus(s,P(s,1),P(s,2),{},null),40);

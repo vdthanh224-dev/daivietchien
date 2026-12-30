@@ -97,9 +97,9 @@ for (const k of CUM_EXECUTOR_PHE3_DICH_G09) {
     && v.targetId === "p2"), k);
   for (const x of r.so) {
     assert.equal(x.trangThaiThang, "DA_RO", `${k}/${x.ten}`);
-    // TAN_CONG trong cum deu Vo truc tiep: heSo 2.5 da chuan cua policy,
-    // khong nhan lai; loai khac heSo=1.
-    assert.equal(x.heSo, x.loai === "TAN_CONG" ? 2.5 : 1, `${k}/${x.ten}`);
+    // Phan 06:17: TAN_CONG ky nang (ke ca Vo truc tiep/Tram cong) heSo=1
+    // giu nguyen; x2,5 chi don Tram thuong o engine.
+    assert.equal(x.heSo, 1, `${k}/${x.ten}`);
     assert.ok(Math.abs(x.dich - x.goc * x.heSo) < 1e-9, `${k}/${x.ten}`);
   }
   for (const h of r.hieuUng) {

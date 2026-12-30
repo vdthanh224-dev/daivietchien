@@ -29,19 +29,19 @@ assert.ok(ra.khoaCoLo.includes("DD47_SUNG_THAN_CO"),
   "Sung Than Co mau thuan tan suat phai con CO_LO (DD37)");
 ok("30 san sang / 20 chan (CO_LO 10 + cho chot thang 14)");
 
-// 3. So cung: 90 muc so; chi 6 muc dich = goc x2,5 (TAN_CONG co moc),
+// 3. So cung phan 06:17: 90 muc so; 0 muc dich = goc x2,5,
 //    23 muc giu nguyen dich = goc; con lai goc moc 0 (cong thuc song)
 assert.equal(ra.soMucSo, 90);
 assert.deepEqual(ra.theoLoai,
   { TAN_CONG: 16, KHAC: 53, HOI: 8, TU_THANG: 6, GIAM: 7 });
-assert.equal(ra.soNhanThang25, 6);
-assert.equal(ra.soGiuNguyen, 23);
-ok("90 muc so, 6 nhan thang x2,5 / 23 giu nguyen tren moc");
+assert.equal(ra.soNhanThang25, 0);
+assert.equal(ra.soGiuNguyen, 29);
+ok("90 muc so, 0 nhan thang x2,5 / 29 giu nguyen tren moc (phan 06:17)");
 
 // 4. Ma bam so cung khoa cung: doi so/lo ma khong phan thang -> do test
-assert.equal(MA_BAM_SO_CUNG_DONG_A_G09, "85b8a2aa");
-assert.equal(ra.maBamSoCung, "85b8a2aa");
-ok("ma bam so cung 85b8a2aa khop cay CT0023");
+assert.equal(MA_BAM_SO_CUNG_DONG_A_G09, "2c77ea0a");
+assert.equal(ra.maBamSoCung, "2c77ea0a");
+ok("ma bam so cung 2c77ea0a sau phan 06:17 dich=goc");
 
 // 5. Mac dinh tat + allowlist rong; khoa chan bi tu choi tuong minh
 let cfg = configureDongASoCungG09();

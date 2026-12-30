@@ -1,7 +1,10 @@
-// G09 tang-toc22 lan04 (staging, co mac dinh TAT, allowlist RONG):
-// executor KE HOACH KHO (dry-run) HOP NHAT phe3 — mot cong chat duy nhat
-// cho toan bo khoa SAN_SANG cua song lon (30/50), gom ca cum dong-minh-khac
-// va vai hon hop ma hai cum chat cu (ban-than 9 + dich 9) chua phu.
+// G09 lan03 tang-toc24 (candidate kho, co mac dinh TAT, allowlist RONG;
+// thay ban lan04 tang-toc22/lan14 tang-toc23 cung duong dan dich):
+// Phan 2026-12-31 so sat thuong TAN_CONG tu ky nang GIU SO GOC text,
+// khong nhan 2,5 (x2,5 chi Vo khi Tram o engine), giam phang giu nguyen.
+// Executor KE HOACH KHO HOP NHAT phe3 mo 30 -> 40 khoa: 10 khoa TAN_CONG
+// THUAN thang (chan song lon chi THANG_TAN_CONG_CHO_CHOT_H13) vao sach
+// voi dich=GOC; 10 khoa con CO_LO (ke ca kem TAN_CONG) giu CHAN.
 // KHONG thi hanh hieu ung, KHONG dot bien state, KHONG doi luat/can bang/
 // kinh te, KHONG mo allowlist that, KHONG noi vao gameEngine/server.js
 // trong lan nay. thiHanhHieuUng va dotBien deu false cung.
@@ -17,19 +20,27 @@
 // - Prompt/phiaChon thua khi policy khong hoi/chon phia -> chan; luaChon
 //   chi khoa bat buoc cua chinh policy; actor/target chi truong policy
 //   can (stats chi chiSo cong thuc dung), truong la -> chan co ma.
-// Khoa CHAN_FAIL_CLOSED cua song lon (co lo / thang TAN_CONG cho chot
-// H13) khong bao gio vao allowlist, ke ca khi configure truyen vao.
+// Khoa con chan khac thang (CO_LO/CUC_TRI/CHUA_POLICY/LECH_NHAN) khong
+// bao gio vao allowlist. Bang song lon goc chua doi: lop nay loc bo ma
+// thang da duoc phan, giu nguyen moi ma chan con lai (khong tu mo lo).
 import { findPhe3Policy, planPhe3Effect } from "./handlerPhe3.js";
 import { findDescriptorG09, kiemDescriptorG09 } from "./descriptorPolicyG09.js";
 import {
-  BANG_SONG_LON_PHE3_G09, KHOA_SAN_SANG_PHE3_G09,
+  BANG_SONG_LON_PHE3_G09,
 } from "./executorPolicyPhe3SongLonG09.js";
 import { dongBangSau } from "./vaLoCt0010.js";
 
 const BANG_SET = new Map(BANG_SONG_LON_PHE3_G09.map((r) => [r.key, r]));
-const SAN_SANG_SET = new Set(KHOA_SAN_SANG_PHE3_G09);
-
-export const KHOA_HOP_NHAT_PHE3_G09 = KHOA_SAN_SANG_PHE3_G09;
+// Ma chan con lai sau phan so goc: bo THANG_TAN_CONG_CHO_CHOT_H13, giu
+// CO_LO va moi ma khac. Sach = khong con ma nao (40); chan = 10 CO_LO.
+export const chanConLaiPhe3G09 = (r) =>
+  r.chan.filter((c) => c !== "THANG_TAN_CONG_CHO_CHOT_H13");
+export const KHOA_HOP_NHAT_PHE3_G09 = dongBangSau(BANG_SONG_LON_PHE3_G09
+  .filter((r) => chanConLaiPhe3G09(r).length === 0).map((r) => r.key));
+export const KHOA_TAN_CONG_THUAN_DA_MO_PHE3_G09 = dongBangSau(
+  BANG_SONG_LON_PHE3_G09.filter((r) => r.chan.length === 1
+    && r.chan[0] === "THANG_TAN_CONG_CHO_CHOT_H13").map((r) => r.key));
+const SAN_SANG_SET = new Set(KHOA_HOP_NHAT_PHE3_G09);
 
 export function tongKetHopNhatPhe3G09() {
   const mauPhia = {};
@@ -42,12 +53,15 @@ export function tongKetHopNhatPhe3G09() {
   }
   const chanTheoMa = {};
   for (const r of BANG_SONG_LON_PHE3_G09) {
-    for (const c of r.chan) chanTheoMa[c] = (chanTheoMa[c] ?? 0) + 1;
+    for (const c of chanConLaiPhe3G09(r)) {
+      chanTheoMa[c] = (chanTheoMa[c] ?? 0) + 1;
+    }
   }
   return {
     kyNangPhe3: BANG_SONG_LON_PHE3_G09.length,
     sanSangKeHoachKho: KHOA_HOP_NHAT_PHE3_G09.length,
     chanFailClosed: BANG_SONG_LON_PHE3_G09.length - KHOA_HOP_NHAT_PHE3_G09.length,
+    khoaTanCongThuanDaMo: KHOA_TAN_CONG_THUAN_DA_MO_PHE3_G09.length,
     chanTheoMa, mauPhia, so, op, thiHanhHieuUng: 0,
   };
 }
@@ -139,8 +153,9 @@ export function keHoachHopNhatPhe3G09(input = {}) {
   const dong = BANG_SET.get(key);
   const policy = findPhe3Policy(key);
   if (!dong || !policy) return chan("NGOAI_HOP_NHAT_PHE3");
-  if (dong.trangThai !== "SAN_SANG_KE_HOACH_KHO") {
-    return chan("KHOA_DANG_CHAN_FAIL_CLOSED", { chan: [...dong.chan] });
+  if (chanConLaiPhe3G09(dong).length) {
+    return chan("KHOA_DANG_CHAN_FAIL_CLOSED",
+      { chan: chanConLaiPhe3G09(dong) });
   }
   const descriptor = findDescriptorG09(key);
   if (!descriptor || !descriptor.policySanSang || descriptor.lechNhan) {
@@ -278,15 +293,26 @@ export function keHoachHopNhatPhe3G09(input = {}) {
     key, actor, targets, context,
     options: {
       prompt: options.prompt, phiaChon: options.phiaChon,
-      luaChon, yeuCauThangDaChot: true,
+      luaChon, yeuCauThangDaChot: false, // thang da phan: so goc o duoi
     },
     // Khong truyen now: plan dung dong ho that.
   });
   if (!plan.ok) return chan(plan.code);
-  // Guard kep: thang da ro + quan he plan khop quan he suy chat.
-  if (plan.so.some((s) => s.trangThaiThang !== "DA_RO")) {
-    return chan("THANG_TAN_CONG_CHO_CHOT_H13");
+  // So goc: policy cu dich=goc*2,5 (TAN_CONG, ke ca Vo truc tiep) bi ha
+  // ve dich=goc, heSo=1; dich lech ca hai muc -> chan thang lech. Neu
+  // policy goc sau nay da tra dich=goc thi giu nguyen (idempotent).
+  const soGoc = [];
+  for (const x of plan.so) {
+    const dichHopLe = x.loai === "TAN_CONG"
+      ? (x.dich === x.goc || x.dich === x.goc * 2.5)
+      : x.dich === x.goc;
+    if (!Number.isFinite(x.goc) || x.goc < 0 || !dichHopLe) {
+      return chan("SO_THANG_LECH_SO_GOC", { ten: x.ten });
+    }
+    soGoc.push({ ...x, dich: x.goc, heSo: 1, trangThaiThang: "DA_RO",
+      thangPhan: "SO_GOC_KHONG_NHAN_2_5" });
   }
+  const dichTheoTen = new Map(soGoc.map((x) => [x.ten, x.dich]));
   for (const v of plan.vaiTro) {
     if (v.relation !== quanHeTheoRole.get(v.role)) {
       return chan("SAI_PHIA_MUC_TIEU", { role: v.role, relation: v.relation });
@@ -300,10 +326,11 @@ export function keHoachHopNhatPhe3G09(input = {}) {
     slot: descriptor.slot,
     trigger: context.trigger,
     vaiTro: plan.vaiTro,
-    so: plan.so,
+    so: soGoc,
     hieuUng: plan.hieuUng.map((h) => ({
       op: h.op, role: h.role, targetId: h.targetId, dieuKien: h.dieuKien,
-      tenSo: h.so?.ten ?? null, dich: h.so?.dich ?? null,
+      tenSo: h.so?.ten ?? null,
+      dich: h.so ? dichTheoTen.get(h.so.ten) : null,
     })),
     thiHanhHieuUng: false,
     dotBien: false,

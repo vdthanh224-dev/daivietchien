@@ -1,12 +1,15 @@
-// G09 lan14B tang-toc23 (candidate kho, co mac dinh TAT, allowlist RONG,
-// thi hanh THAT 0/200): executor hieu ung phe3 Dong A v2 tren nen ke hoach
-// kho hop nhat lan04 tang-toc22 (30/50 san sang, 20 chan CO_LO/thang
-// TAN_CONG cho chot H13/DD139). Bat trong test: op tuc thi ro rang ap
+// G09 lan03 tang-toc24 (candidate kho, co mac dinh TAT, allowlist RONG,
+// thi hanh THAT 0/200; thay ban lan14B tang-toc23): executor hieu ung
+// phe3 Dong A tren nen ke hoach kho hop nhat so goc (40/50 sach: mo 10
+// khoa TAN_CONG thuan thang, 10 khoa CO_LO giu chan). Phan 2026-12-31:
+// TAN_CONG giu SO GOC text khong nhan 2,5, ke ca gay=Võ/Tram cong phan
+// Võ (x2,5 chi Vo khi Tram o engine); giam phang giu nguyen. Bat trong
+// test: op tuc thi ro rang ap
 // NGUYEN TU tren BAN SAO state (hoi mau kep maxHp, rut/bo la theo
 // handCount, mat mau tu tra, binh linh tang); moi op con lai — gom ca
 // gay/tram-cong sat thuong TAN_CONG, giam sat thuong, trang bi, deck,
 // khoang cach, huy/doi Tram, dau so — chi ghi hieuUngCho cho engine tieu
-// thu, KHONG tu tru mau dich, KHONG doi/nhan thang sat thuong.
+// thu voi giaTri=so goc tu ke hoach hop nhat, KHONG tu tru mau dich.
 // Nhanh dieu kien (dieuKien policy) can fact server cap boolean tuong
 // minh theo dung chuoi dieuKien: thieu/sai kieu -> chan ca khoa, false ->
 // bo nhanh co ghi boQua. Rieng nhanh luaChon (nhanh hoi/rut, doi-muc-tieu/
@@ -17,7 +20,7 @@
 // goi khoa chan -> CHAN (khong nhuong im lang). KHONG noi gameEngine/
 // server, khong doi luat/can bang/kinh te, khong push/CT trong lan nay.
 import {
-  KHOA_HOP_NHAT_PHE3_G09, tongKetHopNhatPhe3G09,
+  KHOA_HOP_NHAT_PHE3_G09, chanConLaiPhe3G09, tongKetHopNhatPhe3G09,
   configureHopNhatPhe3G09, keHoachHopNhatPhe3G09,
 } from "./executorHopNhatPhe3G09.js";
 import { findPhe3Policy } from "./handlerPhe3.js";
@@ -38,14 +41,16 @@ export const OP_AP_BAN_SAO_PHE3_G09 = dongBangSau([
   "binh-linh-tang-nguoi",
 ]);
 const OP_AP = new Set(OP_AP_BAN_SAO_PHE3_G09);
-// Op sat thuong TAN_CONG trong khoa sach: chi ghi-cho, cam ap mau.
+// Op sat thuong TAN_CONG trong 40 khoa sach: chi ghi-cho so goc, cam ap
+// mau truc tiep (engine tinh giam Tri/gioi han roi moi tru).
 export const OP_TAN_CONG_GHI_CHO_PHE3_G09 = dongBangSau([
-  "gay-sat-thuong", "tram-cong-sat-thuong",
+  "gay-sat-thuong", "tram-cong-sat-thuong", "tram-cong-sat-thuong-luot-ke",
+  "binh-linh-cong-sat-thuong", "ep-bo-la-hoac-mat-mau", "mat-mau-truc-tiep",
 ]);
 const SAN_SANG = new Set(KHOA_HOP_NHAT_PHE3_G09);
 const CHAN_SET = new Map(BANG_SONG_LON_PHE3_G09
-  .filter((r) => r.trangThai !== "SAN_SANG_KE_HOACH_KHO")
-  .map((r) => [r.key, r.chan]));
+  .filter((r) => chanConLaiPhe3G09(r).length)
+  .map((r) => [r.key, chanConLaiPhe3G09(r)]));
 
 export function tongKetHieuUngPhe3G09() {
   const tk = tongKetHopNhatPhe3G09();
@@ -62,6 +67,7 @@ export function tongKetHieuUngPhe3G09() {
     sanSangKho: tk.sanSangKeHoachKho,
     chanFailClosed: tk.chanFailClosed,
     chanTheoMa: tk.chanTheoMa,
+    khoaTanCongThuanDaMo: tk.khoaTanCongThuanDaMo,
     op: tk.op, so: tk.so, opApBanSao: opAp, opGhiCho,
     opDieuKien, opTanCongGhiCho: opTanCong, thiHanhThat: 0,
   };
@@ -75,11 +81,23 @@ export function kiemHieuUngPhe3G09() {
     loi.push("TAN_CONG_TRONG_OP_AP");
   }
   for (const k of CHAN_SET.keys()) if (SAN_SANG.has(k)) loi.push(`GIAO:${k}`);
+  const tk = tongKetHieuUngPhe3G09();
+  if (tk.sanSangKho !== 40 || tk.chanFailClosed !== 10
+    || tk.khoaTanCongThuanDaMo !== 10) loi.push("DEM_SACH_SO_GOC_LECH_40_10");
   for (const k of KHOA_HOP_NHAT_PHE3_G09) {
     const p = findPhe3Policy(k);
     if (!p) { loi.push(`THIEU_POLICY:${k}`); continue; }
+    if (p.lo.length) loi.push(`SACH_CO_LO:${k}`);
     for (const h of p.hieuUng) {
       if (typeof h.op !== "string" || !h.op) loi.push(`OP_RAC:${k}`);
+    }
+    // Moi so TAN_CONG phai di qua op ghi-cho TAN_CONG (khong ap mau).
+    for (const x of p.so) {
+      if (x.loai !== "TAN_CONG") continue;
+      const h = p.hieuUng.find((y) => y.tenSo === x.ten);
+      if (!h || !OP_TAN_CONG_GHI_CHO_PHE3_G09.includes(h.op)) {
+        loi.push(`TAN_CONG_KHONG_GHI_CHO:${k}:${x.ten}`);
+      }
     }
   }
   return dongBangSau({ ok: loi.length === 0, loi });
@@ -291,10 +309,13 @@ export function thiHanhHieuUngPhe3G09(input = {}) {
       }
       daAp.push({ op: h.op, role: h.role, targetId: h.targetId, giaTri });
     }
+    const tenSoDaDung = new Set(policy.hieuUng.map((h) => h.tenSo));
+    const soPhu = plan.so.filter((x) => !tenSoDaDung.has(x.ten))
+      .map((x) => ({ ten: x.ten, loai: x.loai, giaTri: x.dich }));
     return dongBangSau({
       quyetDinh: "THI_HANH_KHO", code: "DAT", handlerKey: key,
       thiHanhThat: false, thiHanhTrenBanSao: true, dotBienGoc: false,
-      state: banSao, daAp, ghiCho, boQua,
+      state: banSao, daAp, ghiCho, boQua, soPhu,
     });
   } catch {
     // Fail-closed: loi bat ngo khong nem ra engine, khong dot bien goc.

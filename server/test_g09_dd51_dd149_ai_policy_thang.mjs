@@ -21,25 +21,25 @@ ok("2 policy dinh tinh khong so can bang", () => {
   POLICIES.forEach(walk);
 });
 
-ok("3 thang DD139 toan bo so handler", () => {
+ok("3 thang phan 06:17 toan bo so handler giu nguyen", () => {
   const r = doiChieuThang();
   assert.equal(r.ok, true, JSON.stringify(r.lech));
   assert.deepEqual(r.theoLoai, { KHAC: 31, HOI: 12, TAN_CONG: 8, TU_THANG: 3, GIAM: 8 });
   const sung = MAPPING.find((m) => m.skillNguon === "Súng Thần Cơ");
-  assert.equal(sung.so[0].dich, 235); // 94 x2.5, khong tu ha
+  assert.equal(sung.so[0].dich, 94); // phan 06:17 giu nguyen, khong x2,5
   const pho = MAPPING.find((m) => m.skillNguon === "Phò Mã Lý");
-  assert.equal(pho.so[0].dich, 125);
+  assert.equal(pho.so[0].dich, 50);
 });
 
-ok("4 co thang: tan cong x2.5, giam giu nguyen", () => {
+ok("4 co thang phan 06:17: tan cong ky nang + giam deu giu nguyen", () => {
   const r = tinhCoThang({ donTanCongGoc: 80, phanGiam: 85, mauMucTieu: 400 });
-  assert.equal(r.donDaThang, 200); assert.equal(r.satThuong, 115); // 200-85, giam khong thanh 212.5
-  assert.equal(r.flags["don-du-lon-so-voi-phan-giam"], true);
+  assert.equal(r.donDaThang, 80); assert.equal(r.satThuong, 0); // 80-85 san 0, khong nhan 2,5 ca hai
+  assert.equal(r.flags["don-du-lon-so-voi-phan-giam"], false);
   assert.equal(r.flags["sap-bi-ha-guc"], false);
   const truc = tinhCoThang({ donTanCongGoc: 94, phanGiam: 85, mauMucTieu: 200, nhanhSatThuong: "mat-mau-truc-tiep" });
-  assert.equal(truc.satThuong, 235); assert.equal(truc.flags["sap-bi-ha-guc"], true);
+  assert.equal(truc.satThuong, 94); assert.equal(truc.flags["sap-bi-ha-guc"], false);
   const quaTri = tinhCoThang({ donTanCongGoc: 94, mauMucTieu: 200, nhanhSatThuong: "qua-tri", triMucTieu: 80 });
-  assert.ok(Math.abs(quaTri.satThuong - 130.5556) < 0.001);
+  assert.ok(Math.abs(quaTri.satThuong - 52.2222) < 0.001); // 94*100/180
   assert.equal(quaTri.flags["sap-bi-ha-guc"], false); // cung mau 200, khac nhanh khac co
   assert.equal(tinhCoThang({ donTanCongGoc: "x" }).ok, false);
   assert.equal(tinhCoThang({ donTanCongGoc: 94, nhanhSatThuong: "la" }).code, "NHANH_SAT_THUONG_LA");

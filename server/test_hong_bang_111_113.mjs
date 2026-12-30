@@ -52,7 +52,7 @@ const card = (id) => ({id,name:"Trảm",subType:0,suit:"Spade",rank:7,category:0
   const hp4 = P(s,4).hp;
   const r = handleUseSkill(s, 1, "Mất Nỏ", 4);
   assert.ok(!r.error, JSON.stringify(r));
-  assert.equal(P(s,4).hp, hp4-70); assert.equal(P(s,1).hb.matNoHandPenalty, true);
+  assert.equal(P(s,4).hp, hp4-Math.floor(70*100/(100+P(s,4).triLuc)), "Mất Nỏ gốc70 qua giảm Trí (phán 06:18)"); assert.equal(P(s,1).hb.matNoHandPenalty, true);
   assert.ok(handleUseSkill(s, 1, "Mất Nỏ", 4).error, "hết token chặn");
 }
 { // Lông Ngỗng: bị Trảm trúng đánh dấu, người khác Trảm kẻ dấu +30
@@ -82,7 +82,7 @@ const card = (id) => ({id,name:"Trảm",subType:0,suit:"Spade",rank:7,category:0
   // Song Trưng: ghế2 Trảm ghế4 (địch của Trưng Nhị ghế3), bà bỏ 1 lá +40
   const s2 = game(); P(s2,3).hand = [card("x")]; const hp4 = P(s2,4).hp;
   applyDamageToPlayer(s2, 4, 50, "Trảm", "NORMAL", true, {attackerSeat:2, bigScaled:true, skipTriReduction:true});
-  assert.equal(P(s2,4).hp, hp4-90, "50 Trảm + 40 Song Trưng");
+  assert.equal(P(s2,4).hp, hp4-50-Math.floor(40*100/(100+P(s2,4).triLuc)), "50 Trảm (fixture skipTri) + Song Trưng gốc40 qua giảm Trí (phán 06:18)");
   assert.equal(P(s2,3).hand.length, 0);
 }
 console.log("PASS hong bang 111-113: catalog 100, kha dung 100, o ngan hang 0, engine 6 skill");

@@ -1,12 +1,12 @@
-// G09 lan13B tang-toc23 (candidate kho, co mac dinh TAT, allowlist RONG,
-// thi hanh that 0/200; thay ban lan03B tang-toc22 cung duong dan dich):
-// v2 mo spec 4 -> 21 khoa SACH (khong lo chua chot, khong so TAN_CONG dang
-// cho phan thang DD139): op tuc thi ro rang ap tren BAN SAO, op hoan/treo
-// (cuoi luot, dau luot sau, khi bi Tram trung, giam sat thuong...) chi ghi
-// hieuUngCho cho engine tieu thu, nhanh dieu kien can fact server cap
-// boolean tuong minh (thieu/sai kieu -> chan ca khoa, false -> bo nhanh).
-// 26 khoa con lo/TAN_CONG + 3 khoa pham vi chua-chot giu CHAN, khong tu
-// nhan thang, khong doan nghia thay Be ha.
+// G09 lan03 tang-toc24 (candidate kho, co mac dinh TAT, allowlist RONG,
+// thi hanh that 0/200; thay ban lan13B tang-toc23 cung duong dan dich):
+// Phan 2026-12-31: so sat thuong TAN_CONG tu ky nang GIU NGUYEN SO GOC
+// text, KHONG nhan 2,5 (x2,5 chi cho Vo khi Tram o engine); giam sat
+// thuong phang giu nguyen so goc, engine tru sau giam Tri. Mo spec
+// 21 -> 30 khoa: them 9 khoa TAN_CONG THUAN thang (khong lo) ghi-cho so
+// goc cho engine tieu thu (khong tu tru mau dich o lop kho). 17 khoa con
+// lo chua chot + 3 khoa pham vi chua-chot giu CHAN ca khoa, ke ca khoa
+// co TAN_CONG kem lo (Thanh Hoa Can/Ung Thien Bao/Pho Ma Ly/Le Nhac).
 // lop HIEU UNG ENGINE phe2 Thang Long tren nen policy/executor ke hoach kho
 // phe2 (47/50 san sang ke hoach, 3 khoa pham vi chua-chot cho phan).
 // - Bang phan loai 50 khoa tinh luc chay tu REGISTRY_PHE2, khong chep tay so.
@@ -14,11 +14,12 @@
 //   3 khoa chua-chot khong bao gio vao allowlist; co bat ma goi -> CHAN
 //   CHO_PHAN_PHAM_VI_PHE2 (khong nhuong im lang cho legacy chay nham pham vi).
 // - Bat trong test: chi ap NGUYEN TU tren BAN SAO state cho khoa co spec
-//   tuong minh duoi day (moi buoc vo dieu kien, dich ro, khong lo chua chot,
-//   khong so TAN_CONG da thang dang cho chot DD139). Khoa san sang con lai
-//   -> CHAN OP_CHUA_THI_CONG_DU ca khoa, khong ap mot phan.
-// - So chi lay tu plan.so[].dich (policy server, da thang) theo ten so trong
-//   spec; CAM parse so tu chuoi buoc hieuUng (so trong chuoi la so goc text).
+//   tuong minh duoi day (moi buoc vo dieu kien, dich ro, khong lo chua
+//   chot). Khoa san sang con lai -> CHAN OP_CHUA_THI_CONG_DU ca khoa.
+// - So chi lay tu plan.so[].GOC (policy server) theo ten so trong spec,
+//   ke ca TAN_CONG/GIAM; dich da thang x2,5 cua policy cu bi bo qua co
+//   kiem (dich phai = goc hoac goc*2,5 TAN_CONG, lech -> chan). CAM parse
+//   so tu chuoi buoc hieuUng.
 //   Client tiem so/truong la o input/actor/targets/players/facts -> chan co ma.
 // - Facts kich hoat (dau luot / dang bi Tram / sap chet) engine phai cap
 //   tuong minh === true; thieu/sai kieu -> fail-closed, khong tu suy tu text.
@@ -234,6 +235,91 @@ export const SPEC_NGUYEN_TU_PHE2_G09 = dongBangSau({
       { op: "rut-la", role: null, soTen: "lá rút nếu địch bỏ trang bị", factDieuKien: "dichBoTrangBi" },
     ],
   },
+  // --- lan03 tang-toc24: 9 khoa TAN_CONG thuan thang, so GOC text ---
+  // Bi Tram: bo 1 la, giam 50 (ghi-cho, engine tru sau giam Tri); la bo
+  // la Den thi ke tan cong mat them 30 (ghi-cho so goc, khong x2,5).
+  CT0010_BACH_DANG_TRAN: {
+    factBatBuoc: "dangBiTram",
+    ops: [
+      { op: "bo-la", role: null, soTen: "lá bỏ" },
+      { op: "ghi-cho", role: null, soTen: "giảm sát thương", loaiCho: "giam-sat-thuong", han: "don-tram-nay" },
+      { op: "ghi-cho", role: "ke-tan-cong", soTen: "địch mất máu thêm nếu lá Đen", loaiCho: "mat-mau-them", han: "tuc-thi-cho-engine", factDieuKien: "laBoLaDen" },
+    ],
+  },
+  // Bo 1 la Tram gay 60 len dich; dich bo trang bi thi con 30. Hai nhanh
+  // loai tru nhau (factLoaiTru: dung mot nhanh dung, khong ghi ca hai).
+  CT0010_CHIEM_THANH_PHAT: {
+    factBatBuoc: "giaiDoanRaBai",
+    factLoaiTru: [["dichKhongBoTrangBi", "dichBoTrangBi"]],
+    ops: [
+      { op: "bo-la-tram", role: null, soTen: "lá Trảm bỏ" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "gây sát thương", loaiCho: "gay-sat-thuong", han: "tuc-thi-cho-engine", factDieuKien: "dichKhongBoTrangBi" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "sát thương còn nếu địch bỏ trang bị", loaiCho: "gay-sat-thuong", han: "tuc-thi-cho-engine", factDieuKien: "dichBoTrangBi" },
+    ],
+  },
+  // Tram trung: muc tieu chon bo 1 trang bi HOAC mat them 40 (loai tru).
+  CT0010_NGU_GIA_NAM: {
+    factBatBuoc: "tramTrungMucTieu",
+    factLoaiTru: [["mucTieuChonBoTrangBi", "mucTieuChonMatMau"]],
+    ops: [
+      { op: "ghi-cho", role: "muc-tieu", soTen: "trang bị mục tiêu bỏ", loaiCho: "bo-trang-bi", han: "tuc-thi-cho-engine", factDieuKien: "mucTieuChonBoTrangBi" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "mất máu thêm", loaiCho: "mat-mau-them", han: "tuc-thi-cho-engine", factDieuKien: "mucTieuChonMatMau" },
+    ],
+  },
+  // Chon dich: luot nay khong dung qua 2 la; la thu ba bi huy + mat 30.
+  // Ca hai ghi-cho treo luot nay cho engine cuong che khi dich dung la.
+  CT0010_HONG_DUC_LUAT: {
+    factBatBuoc: "giaiDoanRaBai",
+    ops: [
+      { op: "ghi-cho", role: "muc-tieu", soTen: "lá tối đa lượt này", loaiCho: "khong-dung-qua-so-la", han: "luot-nay" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "mất máu khi dùng lá thứ ba", loaiCho: "la-thu-ba-bi-huy-va-mat-mau", han: "luot-nay-khi-dung-la-thu-ba" },
+    ],
+  },
+  // Passive theo khoang cach dich gan nhat (canCtx policy): cach 1 thi
+  // Tram gay them 30, dich cach tren 1 thi Tri +10; ghi-cho treo, engine
+  // gan han theo vi tri song (hai nhanh khong loai tru khi nhieu dich).
+  CT0010_SAM_SON_THE: {
+    factBatBuoc: null,
+    ops: [
+      { op: "ghi-cho", role: "ban-than", soTen: "Trảm gây thêm khi cách địch 1", loaiCho: "tram-gay-them", han: "cho-engine-gan-han", factDieuKien: "cachDichBang1" },
+      { op: "ghi-cho", role: "ban-than", soTen: "Trí cộng khi địch cách trên 1", loaiCho: "tri-cong", han: "cho-engine-gan-han", factDieuKien: "dichCachTren1" },
+    ],
+  },
+  // Dich Tram vao: binh linh phan gay 30 len ke tan cong (ghi-cho).
+  CT0010_DUONG_KINH_GIU: {
+    factBatBuoc: "dangBiTram",
+    ops: [
+      { op: "ghi-cho", role: "ke-tan-cong", soTen: "lính phản gây", loaiCho: "linh-phan-gay-sat-thuong", han: "tuc-thi-cho-engine" },
+    ],
+  },
+  // Tram gay them 20 len dich Chinh cao hon (canCtx policy); Tram trung
+  // ma muc tieu bo trang bi thi rut 1 la.
+  CT0010_NAM_VIET_VUONG: {
+    factBatBuoc: null,
+    ops: [
+      { op: "ghi-cho", role: "muc-tieu", soTen: "Trảm gây thêm", loaiCho: "tram-gay-them", han: "cho-engine-gan-han" },
+      { op: "rut-la", role: null, soTen: "lá rút nếu mục tiêu bỏ trang bị", factDieuKien: "mucTieuBoTrangBiKhiTramTrung" },
+    ],
+  },
+  // Chon nhan thay 50 (hoi tung lan, fact server cap); con song sau nhan
+  // thay thi phan gay 50 len ke tan cong. Ca hai ghi-cho so goc.
+  DD47_HOA_LU_KE: {
+    factBatBuoc: "daChonNhanThay",
+    ops: [
+      { op: "ghi-cho", role: "nguoi-duoc-nhan-thay", soTen: "nhận thay", loaiCho: "nhan-thay-sat-thuong", han: "don-tram-nay" },
+      { op: "ghi-cho", role: "ke-tan-cong", soTen: "phản gây", loaiCho: "phan-gay-sat-thuong", han: "tuc-thi-cho-engine", factDieuKien: "conSongSauNhanThay" },
+    ],
+  },
+  // Bo 1 la huy 1 trang bi dich (canCtx muc tieu co trang bi); dich con
+  // trang bi khac thi mat 30.
+  CT0010_DINH_SU_QUAN: {
+    factBatBuoc: "giaiDoanRaBai",
+    ops: [
+      { op: "bo-la", role: null, soTen: "lá bỏ" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "trang bị hủy", loaiCho: "huy-trang-bi", han: "tuc-thi-cho-engine" },
+      { op: "ghi-cho", role: "muc-tieu", soTen: "mất máu nếu còn trang bị khác", loaiCho: "mat-mau", han: "tuc-thi-cho-engine", factDieuKien: "dichConTrangBiKhac" },
+    ],
+  },
 });
 export const KHOA_THI_HANH_PHE2_G09 = dongBangSau(
   Object.keys(SPEC_NGUYEN_TU_PHE2_G09).sort());
@@ -248,12 +334,11 @@ function phanLoai(r) {
   if (Object.hasOwn(SPEC_NGUYEN_TU_PHE2_G09, r.key)) {
     return { trangThai: "THI_HANH_NGUYEN_TU_DUOC", chan: [] };
   }
+  // Sau phan so goc: TAN_CONG/LEGACY khong con la ly do chan; chi lo
+  // chua chot (va pham vi o tren) giu chan. Khoa TAN_CONG kem lo van
+  // chan vi CO_LO_CHUA_CHOT, khong mo theo thang.
   const lyDo = ["OP_CHUA_THI_CONG_DU"];
   if (r.lo.length) lyDo.push("CO_LO_CHUA_CHOT");
-  if (r.so.some((s) => s.loai === "TAN_CONG" && s.dich !== s.goc)) {
-    lyDo.push("CO_SO_TAN_CONG_THANG_CHO_DD139");
-  }
-  if (r.thangTrangThai === "LEGACY_CHUA_THANG") lyDo.push("LEGACY_CHUA_THANG");
   return { trangThai: "KE_HOACH_KHO_CHO_OP", chan: lyDo };
 }
 
@@ -277,6 +362,8 @@ export function tongKetHieuUngPhe2G09() {
     chanFailClosed: dem((r) => r.trangThai === "CHAN_FAIL_CLOSED"),
     choOpCoLo: dem((r) => r.chan.includes("CO_LO_CHUA_CHOT")),
     choOpCoTanCongThang: dem((r) => r.chan.includes("CO_SO_TAN_CONG_THANG_CHO_DD139")),
+    khoaTanCongThuanDaMo: KHOA_THI_HANH_PHE2_G09.filter((k) =>
+      findPolicyPhe2(k).so.some((x) => x.loai === "TAN_CONG")).length,
     thiHanhHieuUngThat: 0,
   };
 }
@@ -287,6 +374,8 @@ export function kiemHieuUngPhe2G09() {
   if (t.tong !== 50 || t.khoaDuyNhat !== 50 || t.tuong !== 25
     || t.slot1 !== 25 || t.slot2 !== 25 || t.slot3 !== 0) loi.push("DEM_LECH_25x2");
   if (t.sanSangKeHoach !== 47 || t.chanFailClosed !== 3) loi.push("SONG_NGOAI_LECH");
+  if (t.thiHanhNguyenTuDuoc !== 30 || t.keHoachKhoChoOp !== 17
+    || t.khoaTanCongThuanDaMo !== 9) loi.push("DEM_SACH_SO_GOC_LECH_30_17_3");
   if (t.thiHanhNguyenTuDuoc + t.keHoachKhoChoOp + t.chanFailClosed !== 50) {
     loi.push("PHAN_LOAI_KHONG_KHEP_50");
   }
@@ -294,7 +383,21 @@ export function kiemHieuUngPhe2G09() {
     const r = findPolicyPhe2(key);
     if (!r || !SONG_SET.has(key)) loi.push(`SPEC_NGOAI_SONG:${key}`);
     if (r?.lo.length) loi.push(`SPEC_CO_LO:${key}`);
-    if (r?.so.some((s) => s.loai === "TAN_CONG")) loi.push(`SPEC_CO_TAN_CONG:${key}`);
+    // Moi so TAN_CONG cua khoa spec phai duoc mot op dung soTen (khong
+    // bo sot so sat thuong, khong ghi-cho thieu so goc).
+    for (const x of r?.so ?? []) {
+      if (x.loai === "TAN_CONG"
+        && !SPEC_NGUYEN_TU_PHE2_G09[key].ops.some((op) => op.soTen === x.ten)) {
+        loi.push(`SPEC_TAN_CONG_KHONG_OP:${key}:${x.ten}`);
+      }
+    }
+    for (const cap of SPEC_NGUYEN_TU_PHE2_G09[key].factLoaiTru ?? []) {
+      if (!Array.isArray(cap) || cap.length !== 2
+        || cap.some((f) => !SPEC_NGUYEN_TU_PHE2_G09[key].ops
+          .some((op) => op.factDieuKien === f))) {
+        loi.push(`SPEC_FACT_LOAI_TRU_RAC:${key}`);
+      }
+    }
     const fb = SPEC_NGUYEN_TU_PHE2_G09[key].factBatBuoc;
     if (fb !== null && (typeof fb !== "string" || !fb)) loi.push(`SPEC_FACT_BAT_BUOC_RAC:${key}`);
     for (const op of SPEC_NGUYEN_TU_PHE2_G09[key].ops) {
@@ -387,6 +490,13 @@ function apOp(state, key, actorId, roleTargetId, op, so) {
         throw new Chan("KHONG_DU_LA_XANH_DUONG_DE_BO", { op: op.op });
       }
       player.handCount -= so; player.handBlueCount -= so; break;
+    }
+    case "bo-la-tram": {
+      if (truongSoNguyen(player, "handCount", op.op) < so
+        || truongSoNguyen(player, "handTramCount", op.op) < so) {
+        throw new Chan("KHONG_DU_LA_TRAM_DE_BO", { op: op.op });
+      }
+      player.handCount -= so; player.handTramCount -= so; break;
     }
     case "dua-la": {
       const actor = state.players.find((p) => normId(p?.id) === actorId);
@@ -498,6 +608,13 @@ export function thiHanhHieuUngPhe2G09(input = {}) {
         return chan("THIEU_FACT_DIEU_KIEN", { fact: op.factDieuKien, op: op.op });
       }
     }
+    for (const cap of spec.factLoaiTru ?? []) {
+      // Nhanh chon loai tru: dung mot fact true (khong ghi ca hai nhanh,
+      // khong bo trang ca hai khi text bat chon mot).
+      if (cap.filter((f) => facts[f] === true).length !== 1) {
+        return chan("FACT_LOAI_TRU_LECH", { cap: [...cap] });
+      }
+    }
     kiemNguoiSnapshot(input.actor, "actor");
     const targets = input.targets ?? {};
     if (!laObjectSach(targets)) return chan("TARGETS_RAC");
@@ -527,7 +644,7 @@ export function thiHanhHieuUngPhe2G09(input = {}) {
     // ma rac/am/hp>maxHp thi chan, khong mang state hong qua ban sao.
     for (const p of input.state.players) {
       if (p.alive !== true && p.alive !== false) return chan("STATE_ALIVE_RAC", { playerId: normId(p.id) });
-      for (const f of ["hp", "maxHp", "handCount", "handBlueCount", "handRedCount"]) {
+      for (const f of ["hp", "maxHp", "handCount", "handBlueCount", "handRedCount", "handTramCount"]) {
         if (p[f] !== undefined
           && (typeof p[f] !== "number" || !Number.isFinite(p[f]) || p[f] < 0)) {
           return chan("STATE_TRUONG_SO_RAC", { playerId: normId(p.id), truong: f });
@@ -544,14 +661,23 @@ export function thiHanhHieuUngPhe2G09(input = {}) {
       if (!p) return chan("NGUOI_KHONG_TRONG_STATE", { playerId: id });
       if (p.alive !== true) return chan("NGUOI_DA_CHET_TRONG_STATE", { playerId: id });
     }
-    // So dich tu plan theo ten; thieu/trung -> chan, khong parse chuoi buoc.
+    // So GOC tu plan theo ten; thieu/trung -> chan, khong parse chuoi.
+    // Policy cu tra dich=goc*2,5 cho TAN_CONG: bo qua dich, chi dung goc
+    // (phan so goc); dich lech ca goc lan goc*2,5 -> chan thang lech.
     const soCuaOp = spec.ops.map((op) => {
       if (op.soTen === null) return null;
       const khop = plan.so.filter((s) => s.ten === op.soTen);
-      if (khop.length !== 1 || !Number.isFinite(khop[0].dich) || khop[0].dich < 0) {
+      if (khop.length !== 1 || !Number.isFinite(khop[0].goc) || khop[0].goc < 0) {
         throw new Chan("SO_SPEC_KHONG_KHOP_PLAN", { op: op.op, soTen: op.soTen });
       }
-      return khop[0].dich;
+      const x = khop[0];
+      const dichHopLe = x.loai === "TAN_CONG"
+        ? (x.dich === x.goc || x.dich === x.goc * 2.5)
+        : x.dich === x.goc;
+      if (!dichHopLe) {
+        throw new Chan("SO_THANG_LECH_SO_GOC", { op: op.op, soTen: op.soTen });
+      }
+      return x.goc;
     });
     const stateMoi = structuredClone(input.state);
     const nhatKy = spec.ops.map((op, i) =>
@@ -564,7 +690,8 @@ export function thiHanhHieuUngPhe2G09(input = {}) {
       handlerKey: r.key, skill: r.skill,
       thiHanhHieuUng: true, dotBien: false, // chi ban sao; goc nguyen
       stateMoi, nhatKy,
-      soDaDung: plan.so, khoaChongTrung: [r.key, actorId,
+      soDaDung: plan.so.map((x) => ({ ...x, dich: x.goc, heSo: 1,
+        thangPhan: "SO_GOC_KHONG_NHAN_2_5" })), khoaChongTrung: [r.key, actorId,
         ...plan.vaiTro.map((v) => `${v.role}=${v.targetId}`)].join("|"),
     });
   } catch (e) {

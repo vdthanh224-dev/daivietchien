@@ -145,7 +145,7 @@ const weapon = (id) => ({id,name:"Kiếm",subType:6,suit:"Spade",rank:7,category
   const hp2=P(s,2).hp;
   const r = handleUseSkill(s,1,"dot_tau",2);
   assert.ok(!r.error, JSON.stringify(r.error||""));
-  assert.ok(P(s,2).hp <= hp2-60, "Đốt Tàu 60 sát thương");
+  assert.equal(P(s,2).hp, hp2-Math.floor(60*100/(100+P(s,2).triLuc)), "Đốt Tàu gốc60 qua giảm Trí (phán 06:18)");
   assert.equal(P(s,2).equipments.length, 0, "hủy 1 trang bị");
   assert.ok(!P(s,1).hand.some(c=>c.id==="r"), "bỏ lá Đỏ");
   const s2 = game([138,101,102,103]);
@@ -165,6 +165,6 @@ const weapon = (id) => ({id,name:"Kiếm",subType:6,suit:"Spade",rank:7,category
   P(s2,1).hp=50; P(s2,2).hand=[card("x")]; const hp2=P(s2,2).hp;
   applyDamageToPlayer(s2,1,200,"Trảm","NORMAL",true,{attackerSeat:2,bigScaled:true,skipTriReduction:true});
   assert.ok(s2.actionHistory.some(a=>a.type==="HB_THANH_HA_NOI"), "Thành Hà Nội phản kích");
-  assert.ok(P(s2,2).hp <= hp2-80, "gây 80 lên kẻ chí tử");
+  assert.equal(P(s2,2).hp, hp2-Math.floor(80*100/(100+P(s2,2).triLuc)), "Thành Hà Nội gốc80 qua giảm Trí (phán 06:18)");
 }
 console.log("PASS can dai 132-139: catalog 100, kha dung 100, o ngan hang 0, engine 16 skill");

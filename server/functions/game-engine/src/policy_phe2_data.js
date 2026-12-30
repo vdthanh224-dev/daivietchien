@@ -28,7 +28,7 @@ export const POLICY_PHE2_META = {
    "sha256": "719bd513ee9bfc01221d3600ebb8547797957e2e3b5739e74757b55fbc0c4b97"
   }
  },
- "luatThang": "TAN_CONG x2.5, GIAM/HOI/KHAC/TU_THANG x1 (handlerDd47 HE_SO_THEO_LOAI, DD139)"
+ "luatThang": "TAN_CONG/GIAM/HOI/KHAC/TU_THANG x1 giu nguyen (phan 2026-12-31 06:17; x2,5 chi Tram=2,5xVo)"
 };
 export const POLICY_PHE2 = [
  {
@@ -81,8 +81,8 @@ export const POLICY_PHE2 = [
     "ten": "địch mất máu thêm nếu lá Đen",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    }
   ],
@@ -142,16 +142,16 @@ export const POLICY_PHE2 = [
     "ten": "gây sát thương",
     "loai": "TAN_CONG",
     "goc": 60,
-    "heSo": 2.5,
-    "dich": 150.0,
+    "heSo": 1,
+    "dich": 60,
     "nguon": "text-chuan"
    },
    {
     "ten": "sát thương còn nếu địch bỏ trang bị",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    }
   ],
@@ -474,8 +474,8 @@ export const POLICY_PHE2 = [
     "ten": "mất máu thêm",
     "loai": "TAN_CONG",
     "goc": 40,
-    "heSo": 2.5,
-    "dich": 100.0,
+    "heSo": 1,
+    "dich": 40,
     "nguon": "text-chuan"
    }
   ],
@@ -1250,8 +1250,8 @@ export const POLICY_PHE2 = [
     "ten": "mất máu khi dùng lá thứ ba",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    }
   ],
@@ -1715,8 +1715,8 @@ export const POLICY_PHE2 = [
     "ten": "Trảm gây thêm lượt này",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    }
   ],
@@ -2034,8 +2034,8 @@ export const POLICY_PHE2 = [
     "ten": "gây lên kẻ tấn công căn cứ",
     "loai": "TAN_CONG",
     "goc": 40,
-    "heSo": 2.5,
-    "dich": 100.0,
+    "heSo": 1,
+    "dich": 40,
     "nguon": "text-chuan"
    }
   ],
@@ -2236,8 +2236,8 @@ export const POLICY_PHE2 = [
     "ten": "Trảm gây thêm khi cách địch 1",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    },
    {
@@ -2512,8 +2512,8 @@ export const POLICY_PHE2 = [
     "ten": "lính phản gây",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    },
    {
@@ -2573,8 +2573,8 @@ export const POLICY_PHE2 = [
     "ten": "Trảm gây thêm",
     "loai": "TAN_CONG",
     "goc": 20,
-    "heSo": 2.5,
-    "dich": 50.0,
+    "heSo": 1,
+    "dich": 20,
     "nguon": "text-chuan"
    },
    {
@@ -2648,8 +2648,8 @@ export const POLICY_PHE2 = [
     "ten": "phản gây",
     "loai": "TAN_CONG",
     "goc": 50,
-    "heSo": 2.5,
-    "dich": 125,
+    "heSo": 1,
+    "dich": 50,
     "nguon": "DD47"
    }
   ],
@@ -2783,8 +2783,8 @@ export const POLICY_PHE2 = [
     "ten": "mất máu nếu còn trang bị khác",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0,
+    "heSo": 1,
+    "dich": 30,
     "nguon": "text-chuan"
    }
   ],
@@ -3035,8 +3035,8 @@ export const POLICY_PHE2 = [
     "ten": "gây thêm",
     "loai": "TAN_CONG",
     "goc": 40,
-    "heSo": 2.5,
-    "dich": 100.0,
+    "heSo": 1,
+    "dich": 40,
     "nguon": "text-chuan"
    },
    {
@@ -3320,8 +3320,8 @@ export const POLICY_PHE2 = [
     "ten": "phản gây",
     "loai": "TAN_CONG",
     "goc": 50,
-    "heSo": 2.5,
-    "dich": 125,
+    "heSo": 1,
+    "dich": 50,
     "nguon": "DD47"
    },
    {

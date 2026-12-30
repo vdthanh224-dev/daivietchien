@@ -108,7 +108,7 @@ const handBase = (p) => Math.max(1, 1 + Math.floor(Math.max(0, p.hp) / 100));
   const before = totalCards(s);
   assert.ok(!handlePlayCard(s, 1, "s1", 2).error);
   assert.ok(!handleRespondAction(s, 2, true, "d2").error);
-  assert.equal(P(s, 2).hp, U, "Phá Trận bỏ 1 lá gây 70 sát thương");
+  assert.equal(P(s, 2).hp, 2*U-Math.floor(70*100/(100+P(s,2).triLuc)), "Phá Trận bỏ 1 lá gốc70 qua giảm Trí (phán 06:18)");
   assert.equal(totalCards(s), before);
   ok("Phạm Ngũ Lão Đan Sọt + Phá Trận");
 }

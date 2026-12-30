@@ -1,22 +1,28 @@
-// G09 tang-toc23 lan15 (STAGING, co mac dinh TAT, allowlist RONG):
-// executor HIEU UNG phe4+phe1 v2, ke thua lan05 tang-toc22 (18 day du /
-// 21 mot phan / 17 chua spec) va bo sung op chi phi bo la/trang bi,
-// lua chon nhanh, da muc tieu, xem/xep/doi/chuyen la, dieu kien kiem tu
-// state + boiCanh server cap. Ket qua spec 56/56 cum ke hoach kho:
-// 47 day du + 9 mot phan. KHONG wiring gameEngine/server.js, KHONG mo
-// allowlist that, KHONG doi can bang/thang sat thuong: moi so spec lay
-// tu policy chuan (phe4 so[].dich heSo=1; phe1 soDd47[].dich), test doi
+// G09 tang-toc24 lan04 (STAGING, co mac dinh TAT, allowlist RONG):
+// executor HIEU UNG phe4+phe1 v3, ke thua lan15 tang-toc23 (47 day du /
+// 9 mot phan). Phan 2026-12-31: sat thuong ky nang TAN_CONG giu SO GOC,
+// KHONG nhan 2,5 (x2,5 chi cho Vo khi Tram); giam MOI sat thuong theo
+// Tri dich: con lai = floor(goc * 100 / (triLuc + 100)), san 1 (khong
+// phai Tram truc tiep); ky nang giam phang (be giamSatThuongConLai) tru
+// SAU giam Tri. Theo do go 7 khoa chi nghen thang thanh DAY DU so goc:
+// DONG_DA (1/4 Vo lam tron xuong, khong nhan 2,5 len phan cong; Tram
+// them khi ha guc), VOI_CHIEN 40, VAN_TE 50, THANH_HA_NOI 80, DOT_TAU
+// 60 (bo sung chi phi bo 1 la Do + huy 1 trang bi dich neu co, dung
+// text/legacy), MY_LUONG 30, KINH_LUOC 30. Ket qua 54 day du + 2 mot
+// phan: TUAN_THANH (hoa it binh nhat/"moi nguoi" chua ro) va THANH_DO
+// (chia nua sat thuong binh linh, lam tron/phan loai chua ro) GIU
+// nguyen, mac dinh CHAN ca khi co bat, chi chay choPhepMotPhan=true
+// trong test. MAT_MAU tam o lan15 thay bang GAY_SAT_THUONG qua giam Tri
+// (ke ca LUY_TRE 30 TAN_CONG da day du tu lan15, cung thang); thieu/
+// rac triLuc dich -> CHAN fail-closed, khong doan 0. Moi so spec lay tu
+// policy chuan (phe4 so[].dich heSo=1; phe1 soDd47[].dich), test doi
 // chieu tung so (ngoai le ghi ro: chi phi 1 la CHIA_XA theo text, policy
-// chi ghi so hoi 50). Khoa sat thuong TAN_CONG cho phan thang (VOI_CHIEN
-// 40, VAN_TE 50, THANH_HA_NOI 80, DOT_TAU 60, DONG_DA 1/4 Vo, MY_LUONG
-// 30, KINH_LUOC 30) + TUAN_THANH (hoa it binh/"moi nguoi" chua ro) +
-// THANH_DO (chia nua sat thuong binh linh) giu MOT PHAN: mac dinh CHAN
-// ca khi co bat, chi chay choPhepMotPhan=true trong test. Sung Than Co /
-// Pho Ma Ly khong thuoc cum phe4+phe1 nay va khong bi dung toi.
+// chi ghi so hoi 50). Sung Than Co / Pho Ma Ly khong thuoc cum nay.
 // Hai cong doc lap: (1) co+allowlist module nay, (2) cong ke hoach kho
 // tuong ung cung bat va tra KE_HOACH_KHO; thieu (2) -> CHAN. Co tat/
 // ngoai allowlist -> NHUONG_LEGACY state goc nguyen tham chieu. Qua cong
 // ma hong -> CHAN_FAIL_CLOSED co ma, nguyen tu tren ban sao state.
+// KHONG wiring gameEngine/server.js, KHONG mo allowlist that.
 import { keHoachExecutorPhe4G09, CUM_EXECUTOR_PHE4_G09 }
   from "./executorPhe4G09.js";
 import { keHoachExecutorPhe4SongLonG09, CUM_EXECUTOR_PHE4_SONG_LON_G09,
@@ -26,7 +32,7 @@ import { keHoachExecutorPhe1G09, CUM_EXECUTOR_PHE1_G09 }
 import { dongBangSau } from "./vaLoCt0010.js";
 
 export const OP_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau([
-  "RUT_BAI", "HOI_MAU", "MAT_MAU", "THEM_BINH_LINH", "DAT_HIEU_UNG",
+  "RUT_BAI", "HOI_MAU", "GAY_SAT_THUONG", "THEM_BINH_LINH", "DAT_HIEU_UNG",
   "BO_HIEU_UNG", "BO_LA", "BO_TRANG_BI", "CHUYEN_LA_UP", "DOI_LA",
   "XEM_BAI_TAY", "XEM_DINH_XEP_LAI", "LAY_TREN_DINH", "RUT_LA_DO_NEU_CO",
   "RUT_NEU_MUC_TIEU_CO_CAM_NANG", "CHON_NHANH",
@@ -81,7 +87,7 @@ export const SPEC_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau({
   CT0010_NGAT_NGUONG: { phe: 4, buoc: [B("RUT_BAI", "actor", 1)] },
   CT0010_BA_DINH: { phe: 4, buoc: [
     E("actor", "DON", { giamSatThuongNhan: 15 }, null, 3)] },
-  CT0010_LUY_TRE: { phe: 4, buoc: [B("MAT_MAU", "mucTieu", 30)] },
+  CT0010_LUY_TRE: { phe: 4, buoc: [B("GAY_SAT_THUONG", "mucTieu", 30)] },
   CT0010_DANG_NGOAI: { phe: 4, buoc: [
     B("THEM_BINH_LINH", "actor", 20), B("HOI_MAU", "actor", 40)] },
   CT0010_HO_TUONG: { phe: 4, buoc: [
@@ -96,9 +102,9 @@ export const SPEC_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau({
   CT0010_TUONG_CHIEN: { phe: 4, buoc: [
     E("actor", "TUONG_CHIEN", { tramBoQuaKhoangCach: 1,
       dichBiTramTrungBoTrangBiHoacLa: 1 })] },
-  CT0010_DONG_DA: { phe: 4, phanConThieu:
-    "sat thuong 1/4 Vo Luc thuoc thang TAN_CONG cho phan + Tram them khi ha guc",
-    buoc: [E("actor", "DONG_DA", { tramCongTheoVoLuc: "1/4-lam-tron-xuong" })] },
+  CT0010_DONG_DA: { phe: 4, buoc: [
+    E("actor", "DONG_DA", { tramCongTheoVoLuc: "1/4-lam-tron-xuong",
+      tramThemKhiHaGuc: true })] },
   CT0010_GIU_GIA_DINH: { phe: 4, buoc: [
     E("actor", "GIU_GIA_DINH", { khoangCachTuDichTram: 1,
       boLaGiamSatThuongTramTrung: 30, boLa: 1 }, 1)] },
@@ -153,12 +159,11 @@ export const SPEC_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau({
     E("mucTieu", "HONG_HA",
       { keTramBoLaHoacGiamSatThuong: 30, boLa: 1 }, 1)] },
   CT0010_MY_LUONG: { phe: 4, dieuKien: ["CHUA_KICH_HOAT_VONG"],
-    canLuaChon: ["boLaIds", "nhanh"], phanConThieu:
-    "nhanh mat 30 mau la sat thuong TAN_CONG cho phan thang (khong tu nhan/tru thang)",
+    canLuaChon: ["boLaIds", "nhanh"],
     buoc: [B("BO_LA", "actor", 1, { truongLuaChon: "boLaIds" }),
       { op: "CHON_NHANH", vai: "mucTieu", nhanh: {
         boLa: [B("BO_LA", "mucTieu", 1, { truongLuaChon: "boLaMucTieuIds" })],
-        matMau: [B("MAT_MAU", "mucTieu", 30)] } }] },
+        matMau: [B("GAY_SAT_THUONG", "mucTieu", 30)] } }] },
   CT0010_CHU_THANH: { phe: 4, buoc: [
     E("actor", "CHU_THANH", { camNangThemMotMucTieuHopLe: true })] },
   CT0010_GO_CONG: { phe: 4, dieuKien: ["DUOI_NUA_MAU_ACTOR"], buoc: [
@@ -177,21 +182,16 @@ export const SPEC_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau({
       khongDoi: [],
       doi: [{ op: "DOI_LA", vai: "actor" }] } }] },
   CT0010_KINH_LUOC: { phe: 4, dieuKien: ["CHUA_KICH_HOAT_VONG"],
-    canLuaChon: ["nhanh"], phanConThieu:
-    "nhanh mat 30 mau la sat thuong TAN_CONG cho phan thang (khong tu nhan/tru thang)",
+    canLuaChon: ["nhanh"],
     buoc: [{ op: "CHON_NHANH", vai: "mucTieu", nhanh: {
       duaLa: [B("CHUYEN_LA_UP", "mucTieu", 1, { denActor: true })],
-      matMau: [B("MAT_MAU", "mucTieu", 30)] } }] },
-  CT0010_VOI_CHIEN: { phe: 4, phanConThieu:
-    "40 sat thuong TAN_CONG cho phan thang/qua giam Tri (MAT_MAU tam o test)",
-    buoc: [B("MAT_MAU", "mucTieu", 40),
+      matMau: [B("GAY_SAT_THUONG", "mucTieu", 30)] } }] },
+  CT0010_VOI_CHIEN: { phe: 4, buoc: [B("GAY_SAT_THUONG", "mucTieu", 40),
       E("mucTieu", "VOI_CHIEN", { camTramNhomChuKyNang: true }, 1)] },
-  CT0010_VAN_TE: { phe: 4, phanConThieu:
-    "50 sat thuong TAN_CONG cho phan thang/qua giam Tri (MAT_MAU tam o test)",
-    buoc: [B("RUT_BAI", "actor", 3), B("MAT_MAU", "mucTieu", 50)] },
-  CT0010_THANH_HA_NOI: { phe: 4, phanConThieu:
-    "80 sat thuong TAN_CONG cho phan thang/qua giam Tri (MAT_MAU tam o test)",
-    buoc: [B("MAT_MAU", "mucTieu", 80)] },
+  CT0010_VAN_TE: { phe: 4, buoc: [
+    B("RUT_BAI", "actor", 3), B("GAY_SAT_THUONG", "mucTieu", 50)] },
+  CT0010_THANH_HA_NOI: { phe: 4, buoc: [
+    B("GAY_SAT_THUONG", "mucTieu", 80)] },
   CT0010_DOAN_TRUONG: { phe: 4, dieuKien: ["CHUA_KICH_HOAT_VONG"],
     canLuaChon: ["boLaIds"], buoc: [
       B("BO_LA", "actor", 2, { truongLuaChon: "boLaIds" }),
@@ -212,9 +212,10 @@ export const SPEC_HIEU_UNG_PHE4_PHE1_G09 = dongBangSau({
     canLuaChon: ["boLaIds"], buoc: [
       B("BO_LA", "actor", 1, { truongLuaChon: "boLaIds" }),
       E("mucTieu", "THAI_DUC_DE", { giamSatThuongNhan: 40 }, 1)] },
-  CT0010_DOT_TAU: { phe: 4, phanConThieu:
-    "chi phi la Do + 60 sat thuong TAN_CONG cho phan thang + huy trang bi",
-    buoc: [B("MAT_MAU", "mucTieu", 60)] },
+  CT0010_DOT_TAU: { phe: 4, canLuaChon: ["boLaIds"], buoc: [
+    B("BO_LA", "actor", 1, { truongLuaChon: "boLaIds", mauLa: "DO" }),
+    B("BO_TRANG_BI", "mucTieu", 1, { neuCo: true }),
+    B("GAY_SAT_THUONG", "mucTieu", 60)] },
   CT0010_CAN_VUONG: { phe: 4, canLuaChon: ["boLaIds"], buoc: [
     B("BO_LA", "actor", 1, { truongLuaChon: "boLaIds" }),
     B("RUT_LA_DO_NEU_CO", "mucTieu", 1)] },
@@ -291,6 +292,13 @@ const loaiLa = (la) => String(
 const laDo = (la) => ["DO", "ĐỠ", "BLOCK"].some((x) => loaiLa(la).includes(x));
 const laCamNang = (la) => ["CAM_NANG", "CẨM NANG", "TRICK"]
   .some((x) => loaiLa(la).includes(x));
+// La Do dung cardColor legacy: chi suit Do/co/heart/red la RED; Cam
+// (orange/ro) la mau khac, khong tinh. Thieu mau -> khong phai Do.
+const laDoMau = (la) => {
+  if (!la || typeof la !== "object") return false;
+  const mau = String(la.mau ?? la.color ?? la.suit ?? "").trim().toLowerCase();
+  return ["đỏ", "do", "red", "cơ", "co", "heart", "♥"].includes(mau);
+};
 const trangBiCua = (p) => (laObjectThuan(p.equipment) ? p.equipment
   : laObjectThuan(p.trangBi) ? p.trangBi : null);
 const coVuKhi = (p) => {
@@ -303,6 +311,7 @@ function truongLuaChonChoPhep(spec) {
     for (const b of buoc) {
       if (b.truongLuaChon) set.add(b.truongLuaChon);
       if (b.op === "DOI_LA") { set.add("doiLaActorId"); set.add("doiLaMucTieuId"); }
+      if (b.op === "BO_TRANG_BI") set.add("trangBiSlot");
       if (b.op === "CHUYEN_LA_UP") set.add("chuyenLaChiSo");
       if (b.nhanh) Object.values(b.nhanh).forEach(quet);
     }
@@ -316,7 +325,8 @@ const buocCoVai = (buoc, vai) => buoc.some((b) => b.vai === vai
 // input: {skillId, serverContext:true, state, keHoachInput, actorId,
 // targetId?, targetIds?, luaChon?, boiCanh?}. State thuan:
 // {players:[{id,team,alive,hp,maxHp,hand,soldiersTemp,effects,equipment?,
-// thongSoai?,mauPhanXetGanNhat?}], _deck, _discard}.
+// thongSoai?,mauPhanXetGanNhat?,triLuc,giamSatThuongConLai?}], _deck,
+// _discard}. triLuc dich bat buoc khi buoc GAY_SAT_THUONG (fail-closed).
 export function thiHanhHieuUngPhe4Phe1G09(input = {}) {
   const goc = (input && typeof input === "object") ? input.state ?? null : null;
   const nhuong = { quyetDinh: "NHUONG_LEGACY", code: null, state: goc,
@@ -477,7 +487,7 @@ export function thiHanhHieuUngPhe4Phe1G09(input = {}) {
 
   const nguoiTheoVai = { actor, mucTieu, nguon, dichNhan };
   const suKien = [];
-  const boLaIds = (p, ids, soCan) => {
+  const boLaIds = (p, ids, soCan, mauLa) => {
     if (!Array.isArray(p.hand) || !Array.isArray(ids)
         || ids.length !== soCan
         || new Set(ids.map((id) => `${typeof id}:${id}`)).size !== ids.length) {
@@ -485,6 +495,7 @@ export function thiHanhHieuUngPhe4Phe1G09(input = {}) {
     }
     const viTri = ids.map((id) => p.hand.findIndex((la) => cungId(laId(la), id)));
     if (viTri.some((i) => i < 0)) return null;
+    if (mauLa === "DO" && viTri.some((i) => !laDoMau(p.hand[i]))) return "SAI_MAU";
     const bo = viTri.sort((a, b) => b - a).map((i) => p.hand.splice(i, 1)[0]);
     if (!Array.isArray(state._discard)) state._discard = [];
     state._discard.push(...bo.reverse());
@@ -544,12 +555,26 @@ export function thiHanhHieuUngPhe4Phe1G09(input = {}) {
       suKien.push({ op: b.op, vai: b.vai, nguoiChoiId: p.id, so: p.hp - truoc });
       return null;
     }
-    if (b.op === "MAT_MAU") {
+    if (b.op === "GAY_SAT_THUONG") {
+      // So goc TAN_CONG, heSo 1 (khong nhan 2,5); qua giam Tri dich,
+      // be giam phang tru sau. Thieu/rac triLuc -> chan, khong doan 0.
       if (!Number.isFinite(p.hp)) return "MAU_HONG";
+      if (typeof p.triLuc !== "number" || !Number.isFinite(p.triLuc)
+          || p.triLuc < 0) return "THIEU_TRI_LUC";
+      const be = p.giamSatThuongConLai ?? 0;
+      if (typeof be !== "number" || !Number.isFinite(be) || be < 0) {
+        return "BE_GIAM_HONG";
+      }
+      const sauGiamTri = Math.max(1,
+        Math.floor(b.so * 100 / (p.triLuc + 100)));
+      const beGiamTru = Math.min(be, sauGiamTri);
+      p.giamSatThuongConLai = be - beGiamTru;
+      const vaoMau = sauGiamTri - beGiamTru;
       const truoc = p.hp;
-      p.hp = Math.max(0, p.hp - b.so);
+      p.hp = Math.max(0, p.hp - vaoMau);
       if (p.hp === 0) p.alive = false;
       suKien.push({ op: b.op, vai: b.vai, nguoiChoiId: p.id,
+        soGoc: b.so, heSo: 1, sauGiamTri, beGiamTru,
         so: truoc - p.hp, choXuLyHapHoi: p.hp === 0 });
       return null;
     }
@@ -591,13 +616,19 @@ export function thiHanhHieuUngPhe4Phe1G09(input = {}) {
       const soCan = b.soTheoSoMucTieu ? nhom.length : b.so;
       const ids = b.truongLuaChon === "boLaTheoNguoi"
         ? luaChon.boLaTheoNguoi?.[p.id] : luaChon[b.truongLuaChon];
-      if (!boLaIds(p, ids, soCan)) return "BO_LA_HONG";
+      const bo = boLaIds(p, ids, soCan, b.mauLa);
+      if (bo === "SAI_MAU") return "BO_LA_KHONG_PHAI_DO";
+      if (!bo) return "BO_LA_HONG";
       suKien.push({ op: b.op, vai: b.vai, nguoiChoiId: p.id, so: soCan });
       return null;
     }
     if (b.op === "BO_TRANG_BI") {
       const tb = trangBiCua(p);
       const slot = luaChon.trangBiSlot;
+      if (b.neuCo && (!tb || !Object.values(tb).some(Boolean))) {
+        suKien.push({ op: b.op, vai: b.vai, nguoiChoiId: p.id, so: 0 });
+        return null;
+      }
       if (!tb || typeof slot !== "string" || !tb[slot]) return "BO_TRANG_BI_HONG";
       if (!Array.isArray(state._discard)) state._discard = [];
       state._discard.push(tb[slot]);

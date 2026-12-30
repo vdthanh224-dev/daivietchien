@@ -6,6 +6,12 @@
 // 33 khoa side ro + khong lech nhan: descriptor day du san sang chuan hoa
 // khi ghi goi. 13 khoa nghen phan that (5 lech nhan + 5 side CHUA_RO +
 // 3 phe2 pham vi chua chot): giu fail-closed, liet ke rieng cho phan.
+// Phan 2026-12-31 06:17: sat thuong ky nang giu nguyen so goc, khong nhan
+// thang; giam sat thuong giu nguyen. Descriptor 33 san sang + cac khoa
+// co so TAN_CONG trong 13 nghen -> thangTrangThai DA_THANG_GIU_NGUYEN
+// (chi go nghen thang; nhan/side/pham vi cua 13 nghen giu nguyen, van
+// nghenPhan=true, thi hanh 0). Khoa nghen khong co so TAN_CONG giu
+// thangTrangThai goc. Khong mang so/he so sat thuong trong descriptor.
 import { HANDLER200_REGISTRY } from "./handler200.js";
 import { findPhe1 } from "./policyPhe1.js";
 import { findPolicyPhe2 } from "./policy_phe2.js";
@@ -15,6 +21,7 @@ export const NHOM_SONG46_G09 = dongBangSau([
   "LEGACY_SAN_SANG_CHUAN_HOA", "TEXT_CHUA_HANDLER",
   "LECH_NHAN_CHO_PHAN", "SIDE_CHUA_RO_CHO_PHAN", "PHE2_PHAM_VI_CHUA_CHOT",
 ]);
+export const THANG_GIU_NGUYEN_G09 = "DA_THANG_GIU_NGUYEN";
 const NHOM_NGHEN = new Set([
   "LECH_NHAN_CHO_PHAN", "SIDE_CHUA_RO_CHO_PHAN", "PHE2_PHAM_VI_CHUA_CHOT",
 ]);
@@ -29,7 +36,7 @@ const MA_CHAN = {
 function phanLoai(entry) {
   const phe1 = findPhe1(entry.key);
   const phe2 = findPolicyPhe2(entry.key);
-  let nhom, side, prompt, coCucTri, hieuUngNguon, nguonPolicy, trangThaiSlot, thang;
+  let nhom, side, prompt, coCucTri, hieuUngNguon, nguonPolicy, trangThaiSlot, thang, coTanCong;
   if (phe2) {
     nhom = "PHE2_PHAM_VI_CHUA_CHOT";
     side = phe2.vaiTro?.[0]?.side ?? null;
@@ -39,6 +46,7 @@ function phanLoai(entry) {
     nguonPolicy = `PHE2-${phe2.nhom}`;
     trangThaiSlot = null;
     thang = phe2.thangTrangThai ?? null;
+    coTanCong = (phe2.so ?? []).some((so) => so.loai === "TAN_CONG");
   } else if (phe1) {
     side = phe1.side; prompt = phe1.prompt;
     coCucTri = Boolean(phe1.cucTri);
@@ -46,6 +54,8 @@ function phanLoai(entry) {
     nguonPolicy = phe1.nguonPolicy;
     trangThaiSlot = phe1.trangThaiSlot;
     thang = phe1.thangTrangThai;
+    coTanCong = (phe1.soText ?? []).some(
+      (so) => String(so.loaiUngVien ?? "").startsWith("TAN_CONG"));
     if (entry.lechNhan) nhom = "LECH_NHAN_CHO_PHAN";
     else if (side === "CHUA_RO") nhom = "SIDE_CHUA_RO_CHO_PHAN";
     else if (phe1.hieuUng === "LEGACY_ENGINE") nhom = "LEGACY_SAN_SANG_CHUAN_HOA";
@@ -53,6 +63,7 @@ function phanLoai(entry) {
   } else {
     return null; // khong nguon policy nao: khong doan, de summary bao loi
   }
+  if (!NHOM_NGHEN.has(nhom) || coTanCong) thang = THANG_GIU_NGUYEN_G09;
   return dongBangSau({
     schema: 1, key: entry.key, heroCode: entry.heroCode,
     heroName: entry.heroName, skillName: entry.skillName,
@@ -74,13 +85,14 @@ export const DESCRIPTOR46_G09 = dongBangSau(
 const byKey = new Map(DESCRIPTOR46_G09.filter(Boolean).map((d) => [d.key, d]));
 
 export function summarySong46G09() {
-  const theoNhom = {}, theoPhe = {}, theoSlot = {}, theoTrigger = {};
+  const theoNhom = {}, theoPhe = {}, theoSlot = {}, theoTrigger = {}, theoThang = {};
   for (const d of DESCRIPTOR46_G09) {
     if (!d) continue;
     theoNhom[d.nhom] = (theoNhom[d.nhom] ?? 0) + 1;
     theoPhe[d.factionCode] = (theoPhe[d.factionCode] ?? 0) + 1;
     theoSlot[d.slot] = (theoSlot[d.slot] ?? 0) + 1;
     theoTrigger[d.triggerCode] = (theoTrigger[d.triggerCode] ?? 0) + 1;
+    theoThang[d.thangTrangThai] = (theoThang[d.thangTrangThai] ?? 0) + 1;
   }
   return dongBangSau({
     tong: DESCRIPTOR46_G09.length,
@@ -89,7 +101,7 @@ export function summarySong46G09() {
     sanSangChuanHoa: DESCRIPTOR46_G09.filter((d) => d?.sanSangChuanHoa).length,
     nghenPhan: DESCRIPTOR46_G09.filter((d) => d?.nghenPhan).length,
     conLaiSauSongStaging: DESCRIPTOR46_G09.filter((d) => d?.nghenPhan).length,
-    thiHanhHieuUng: 0, theoNhom, theoPhe, theoSlot, theoTrigger,
+    thiHanhHieuUng: 0, theoNhom, theoPhe, theoSlot, theoTrigger, theoThang,
   });
 }
 

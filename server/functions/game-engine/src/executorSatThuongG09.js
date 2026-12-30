@@ -3,8 +3,8 @@
 // KHONG wiring gameEngine/server.js, KHONG mo allowlist that, KHONG doi
 // so can bang, KHONG tu dung descriptor cho ky nang that.
 //
-// Luat thang V2 (MEMORY: "thang x2,5 chi ap cho Vo khi di danh, khong ap
-// cho giam sat thuong"; gameEngine applyDamageToPlayerWithSkills):
+// Luat thang phan 2026-12-31 06:17 (gameEngine applyDamageToPlayerWithSkills):
+// sat thuong tan cong tu ky nang + giam sat thuong deu giu nguyen x1;
 // - Tram thuong: sat thuong goc = 2,5 x voLuc cua actor (engine cap,
 //   thieu voLuc -> chan, KHONG dung fallback 70 cua legacy).
 // - Tram Diet Yeu: Vo goc, khong nhan 2,5 (descriptor server khai
@@ -13,12 +13,10 @@
 // - Qua giam Tri muc tieu: floor(so * 100 / (triLuc + 100)), san 10 cho
 //   Tram truc tiep, san 1 cho sat thuong khac (dung cong thuc engine).
 //   Thieu triLuc -> chan fail-closed, khong doan 0.
-// - GIAM/HOI/KHAC/TU_THANG: heSo 1, giu nguyen (giam sat thuong khong
-//   nhan 2,5). TAN_CONG nguon VO chua nhan thang: 2,5. TAN_CONG nguon
-//   khac Vo (phang/Tri/Chinh/linh) chua nhan thang: CHAN
-//   CHO_PHAN_PHAN_LOAI_TAN_CONG — khong tu nhan, khong tu giu; descriptor
-//   da phan phai khai daNhanThang:true neu so da la dich da nhan thang
-//   (khi do heSo ap = 1, cam nhan chong hai lan).
+// - TAN_CONG (moi nguon VO/TRI/CHINH/THONG/PHANG/LINH/CONG_THUC) va
+//   GIAM/HOI/KHAC/TU_THANG: heSo 1, giu nguyen so goc, khong nhan 2,5.
+//   Chi op TRAM thuong moi 2,5 x voLuc (luat rieng, tinh thang o nhanh
+//   TRAM, khong qua tinhSoSatThuongG09).
 // - Be giamSatThuongConLai (hieu ung GIAM cap): tru sau giam Tri, truoc
 //   mau; so am/rac -> chan.
 //
@@ -170,11 +168,8 @@ export function tinhSoSatThuongG09(so = {}) {
     // So da la dich da nhan thang: ap heSo 1, cam nhan chong.
     return { ok: true, heSo: 1, soDich: so.soGoc, daNhanThang: true };
   }
-  if (so.loai === "TAN_CONG" && so.nguon === "VO") {
-    return { ok: true, heSo: 2.5, soDich: so.soGoc * 2.5, daNhanThang: true };
-  }
-  if (so.loai === "TAN_CONG") return chan("CHO_PHAN_PHAN_LOAI_TAN_CONG");
-  // GIAM/HOI/KHAC/TU_THANG giu nguyen, giam sat thuong khong nhan 2,5.
+  // Phan 06:17: TAN_CONG ky nang (ke ca nguon VO) + GIAM/HOI/KHAC/
+  // TU_THANG deu giu nguyen. Tram 2,5xVo tinh rieng o nhanh op TRAM.
   return { ok: true, heSo: 1, soDich: so.soGoc, daNhanThang: true };
 }
 
@@ -326,10 +321,10 @@ export function chayBuocSatThuongG09(input = {}) {
     if (b.op === "TRAM") {
       if (!soHopLe(actor.voLuc)) return chan("SAT_THUONG_THIEU_VO_LUC");
       const dietYeu = b.kieuTram === "DIET_YEU";
+      // Luat rieng Tram thuong = 2,5 x Vo (phan 06:17 giu); Diet Yeu Vo goc.
       const tinh = dietYeu
         ? { heSo: 1, soDich: actor.voLuc }
-        : tinhSoSatThuongG09(
-          { soGoc: actor.voLuc, loai: "TAN_CONG", nguon: "VO" });
+        : { heSo: 2.5, soDich: actor.voLuc * 2.5 };
       const loi = gaySatThuong(b, p, tinh.soDich, true, tinh.heSo);
       if (loi) return chan(loi);
     } else if (b.op === "GAY_SAT_THUONG") {

@@ -88,7 +88,7 @@ const dmg = (s,seat,amt,attackerSeat,slash=true) =>
   dmg(s,3,200,2);
   assert.ok(s.actionHistory.some(a=>a.type==="HB_VAN_TE"), "Văn Tế kích hoạt");
   assert.ok(P(s,1).hand.length >= 3, "rút 3 lá");
-  assert.ok(P(s,2).hp <= hp2-50, "gây 50 lên kẻ hạ gục");
+  assert.equal(P(s,2).hp, hp2-Math.floor(50*100/(100+P(s,2).triLuc)), "Văn Tế gốc50 qua giảm Trí (phán 06:18)");
 }
 { // Ba Đình: 3 Đồn đầu trận, mỗi Đồn giảm 15 mất 1; Lũy Tre: địch Trảm còn Đồn mất 30
   const s = game([142,101,102,103]);
@@ -97,7 +97,7 @@ const dmg = (s,seat,amt,attackerSeat,slash=true) =>
   dmg(s,1,100,2);
   assert.equal(P(s,1).hp, hp1-85, "Đồn giảm 15");
   assert.equal(P(s,1).hb.don, 2, "mất 1 hiệu ứng Đồn");
-  assert.equal(P(s,2).hp, hp2-30, "Lũy Tre địch mất 30 máu");
+  assert.equal(P(s,2).hp, hp2-Math.floor(30*100/(100+P(s,2).triLuc)), "Lũy Tre gốc30 qua giảm Trí (phán 06:18)");
 }
 { // Văn Thân: bỏ 1/người, đồng minh rút 1; Cần Vương: bỏ 1 cho người bị Trảm rút lá Đỡ từ chồng
   const s = game([143,101,102,103]);

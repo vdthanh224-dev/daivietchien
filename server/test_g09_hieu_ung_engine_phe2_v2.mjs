@@ -1,6 +1,7 @@
-// Test lan13B G09 executor kho phe2 v2 — node test_g09_hieu_ung_engine_phe2_v2.mjs
+// Test lan03 tang-toc24 G09 executor kho phe2 so goc.
 // Co mac dinh TAT, allowlist RONG, thi hanh that 0/200. Bat chi trong test
-// tren ban sao state. Khong doi thang TAN_CONG: khoa co TAN_CONG/lo giu chan.
+// tren ban sao state. TAN_CONG thuan thang mo 9 khoa ghi-cho SO GOC text
+// (khong x2,5), giam giu nguyen; khoa co lo/pham vi giu chan ca khoa.
 import assert from "node:assert/strict";
 import { REGISTRY_PHE2, findPolicyPhe2 } from "./functions/game-engine/src/policy_phe2.js";
 import { SONG_EXECUTOR_PHE2_G09, NGOAI_SONG_CHO_PHAN_PHE2_G09 }
@@ -29,12 +30,16 @@ function ctxHopLe(r, factThem = {}) {
   }
   const players = [actor, ...dongMinh, ...dich];
   const state = { players: players.map((p) => ({ id: p.id, alive: true,
-    hp: 50, maxHp: 200, handCount: 3, handBlueCount: 2, handRedCount: 2 })) };
+    hp: 50, maxHp: 200, handCount: 3, handBlueCount: 2, handRedCount: 2,
+    handTramCount: 2 })) };
   const facts = Object.fromEntries(r.canCtx.map((f) => [f, true]));
   const spec = SPEC_NGUYEN_TU_PHE2_G09[r.key];
   if (spec?.factBatBuoc) facts[spec.factBatBuoc] = true;
   for (const op of spec?.ops ?? []) {
     if (op.factDieuKien) facts[op.factDieuKien] = true;
+  }
+  for (const cap of spec?.factLoaiTru ?? []) {
+    facts[cap[0]] = true; facts[cap[1]] = false;
   }
   Object.assign(facts, factThem);
   return { skillId: r.key, serverContext: true, actor, targets, players,
@@ -44,21 +49,28 @@ const trongState = (kq, id) => kq.stateMoi.players.find((p) => p.id === id);
 const chay = (key, factThem) => thiHanhHieuUngPhe2G09(
   ctxHopLe(findPolicyPhe2(key), factThem));
 
-// 1. Phan loai: spec 21 sach / 26 mot phan cho op-lo-thang / 3 pham vi chan
+// 1. Phan loai: spec 30 sach (21 cu + 9 TAN_CONG thuan) / 17 lo / 3 pham vi
 const kiem = kiemHieuUngPhe2G09();
 ok(kiem.ok, `kiem loi: ${kiem.loi}`);
 const t = tongKetHieuUngPhe2G09();
 console.log("SUMMARY", JSON.stringify(t));
-console.log("SPEC21", KHOA_THI_HANH_PHE2_G09.join(","));
+console.log("SPEC30", KHOA_THI_HANH_PHE2_G09.join(","));
 ok(t.tong === 50 && t.tuong === 25 && t.slot1 === 25 && t.slot2 === 25 && t.slot3 === 0, "25x2");
-ok(t.thiHanhNguyenTuDuoc === 21 && t.keHoachKhoChoOp === 26 && t.chanFailClosed === 3, "21+26+3=50");
+ok(t.thiHanhNguyenTuDuoc === 30 && t.keHoachKhoChoOp === 17 && t.chanFailClosed === 3, "30+17+3=50");
+ok(t.khoaTanCongThuanDaMo === 9 && t.choOpCoTanCongThang === 0 && t.choOpCoLo === 17, "mo 9 thuan, 17 lo giu chan");
 ok(t.sanSangKeHoach === 47 && t.thiHanhHieuUngThat === 0, "47 ke hoach, thi hanh that 0");
+let specTanCong = 0;
 for (const key of KHOA_THI_HANH_PHE2_G09) {
   const r = findPolicyPhe2(key);
-  ok(!r.lo.length && !r.so.some((s) => s.loai === "TAN_CONG"), `spec sach:${key}`);
+  ok(!r.lo.length, `spec khong lo:${key}`);
+  if (r.so.some((x) => x.loai === "TAN_CONG")) specTanCong++;
 }
+ok(specTanCong === 9, "9 khoa spec co TAN_CONG thuan");
 const motPhan = BANG_HIEU_UNG_PHE2_G09.filter((x) => x.trangThai === "KE_HOACH_KHO_CHO_OP");
-ok(motPhan.every((x) => x.chan.length >= 2), "26 mot phan deu co ly do chan cu the");
+ok(motPhan.length === 17 && motPhan.every((x) =>
+  x.chan.includes("CO_LO_CHUA_CHOT")
+  && !x.chan.some((c) => c.includes("TAN_CONG") || c.includes("LEGACY"))),
+  "17 con lai chan vi lo, khong con ma thang");
 
 // 2. Mac dinh TAT/rong: 50/50 nhuong legacy, state nguyen
 assert.deepEqual(hieuUngPhe2ConfigSummaryG09(), { enabled: false, allowlist: [] }); n++;
@@ -86,7 +98,7 @@ for (const rac of ["true", 1, "on", {}]) {
     `enabled rac tat:${String(rac)}`);
 }
 
-// 4. Bat + allowlist 47 trong test: 21 DAT tren ban sao, 26 chan ca khoa
+// 4. Bat + allowlist 47 trong test: 30 DAT tren ban sao, 17 chan ca khoa
 configureHieuUngPhe2G09({ enabled: true, skills: SONG_EXECUTOR_PHE2_G09 });
 let dat = 0, chan = 0;
 for (const key of SONG_EXECUTOR_PHE2_G09) {
@@ -103,9 +115,9 @@ for (const key of SONG_EXECUTOR_PHE2_G09) {
     chan++;
   }
 }
-ok(dat === 21 && chan === 26, "21 dat + 26 chan");
+ok(dat === 30 && chan === 17, "30 dat + 17 chan");
 
-// 5. Mau cu the so dich tu policy (khong parse chuoi buoc, khong thang TAN_CONG)
+// 5. Mau cu the so GOC tu policy (khong parse chuoi, TAN_CONG khong x2,5)
 {
   const kq = chay("DD47_RUONG_TICH_CAY"); // bo 1, hoi 70, la Do rut 1
   ok(trongState(kq, "A").handCount === 3, "ruong tich: bo1 rut1 tay 3->3");
@@ -148,6 +160,80 @@ ok(dat === 21 && chan === 26, "21 dat + 26 chan");
   const kq = chay("DD47_HAI_TRIEU_HAU");
   ok(trongState(kq, "C1").hp === 50, "hai trieu khong hoi ngay");
   ok(trongState(kq, "C1").hieuUngCho[0].giaTri === 40, "hoi 40 treo dau luot sau");
+}
+
+// 5b. Chín khóa TAN_CONG thuần: ghi-chờ đúng số gốc text, máu địch nguyên,
+//     giảm phẳng giữ nguyên; nhánh loại trừ chỉ ghi một nhánh.
+{
+  const cho = (kq, id, loai) => trongState(kq, id).hieuUngCho
+    ?.find((x) => x.loai === loai);
+  let kq = chay("CT0010_BACH_DANG_TRAN"); // bo1, giam50, la Den dich mat30
+  ok(trongState(kq, "A").handCount === 2
+    && cho(kq, "A", "giam-sat-thuong").giaTri === 50
+    && cho(kq, "C1", "mat-mau-them").giaTri === 30
+    && trongState(kq, "C1").hp === 50, "bach dang giam50 + mat30 goc (khong 75)");
+  kq = chay("CT0010_BACH_DANG_TRAN", { laBoLaDen: false });
+  ok(!cho(kq, "C1", "mat-mau-them"), "bach dang la khong Den: khong mat mau");
+  kq = chay("CT0010_CHIEM_THANH_PHAT"); // bo la Tram, gay60
+  ok(trongState(kq, "A").handCount === 2
+    && trongState(kq, "A").handTramCount === 1
+    && cho(kq, "C1", "gay-sat-thuong").giaTri === 60
+    && trongState(kq, "C1").hp === 50, "chiem thanh gay60 goc (khong 150)");
+  kq = chay("CT0010_CHIEM_THANH_PHAT",
+    { dichKhongBoTrangBi: false, dichBoTrangBi: true });
+  ok(cho(kq, "C1", "gay-sat-thuong").giaTri === 30
+    && trongState(kq, "C1").hieuUngCho.length === 1,
+    "chiem thanh dich bo trang bi con30, mot nhanh");
+  kq = chay("CT0010_NGU_GIA_NAM"); // chon bo trang bi
+  ok(cho(kq, "C1", "bo-trang-bi").giaTri === 1
+    && !cho(kq, "C1", "mat-mau-them"), "ngu gia nhanh bo trang bi");
+  kq = chay("CT0010_NGU_GIA_NAM",
+    { mucTieuChonBoTrangBi: false, mucTieuChonMatMau: true });
+  ok(cho(kq, "C1", "mat-mau-them").giaTri === 40
+    && trongState(kq, "C1").hp === 50, "ngu gia mat40 goc (khong 100)");
+  kq = chay("CT0010_HONG_DUC_LUAT");
+  ok(cho(kq, "C1", "khong-dung-qua-so-la").giaTri === 2
+    && cho(kq, "C1", "la-thu-ba-bi-huy-va-mat-mau").giaTri === 30,
+    "hong duc tran2 la + la thu ba mat30 goc");
+  kq = chay("CT0010_SAM_SON_THE");
+  ok(cho(kq, "A", "tram-gay-them").giaTri === 30
+    && cho(kq, "A", "tri-cong").giaTri === 10, "sam son tram+30/Tri+10 goc");
+  kq = chay("CT0010_DUONG_KINH_GIU");
+  ok(cho(kq, "C1", "linh-phan-gay-sat-thuong").giaTri === 30
+    && trongState(kq, "C1").hp === 50, "duong kinh linh phan30 goc");
+  kq = chay("CT0010_NAM_VIET_VUONG");
+  ok(cho(kq, "C1", "tram-gay-them").giaTri === 20
+    && trongState(kq, "A").handCount === 4, "nam viet tram+20 goc, rut1");
+  kq = chay("DD47_HOA_LU_KE");
+  ok(cho(kq, "C1", "nhan-thay-sat-thuong").giaTri === 50
+    && cho(kq, "C2", "phan-gay-sat-thuong").giaTri === 50
+    && trongState(kq, "C2").hp === 50, "hoa lu nhan50/phan50 goc (khong 125)");
+  kq = chay("CT0010_DINH_SU_QUAN");
+  ok(trongState(kq, "A").handCount === 2
+    && cho(kq, "C1", "huy-trang-bi").giaTri === 1
+    && cho(kq, "C1", "mat-mau").giaTri === 30, "dinh su huy trang bi + mat30 goc");
+  ok(kq.soDaDung.every((x) => x.dich === x.goc && x.heSo === 1),
+    "soDaDung dich=goc heSo1");
+  // Khóa TAN_CONG kèm lỗ / phạm vi vẫn chặn, không mở theo thang.
+  for (const key of ["CT0010_THANH_HOA_CAN", "CT0010_UNG_THIEN_BAO",
+    "DD47_PHO_MA_LY"]) {
+    const r = chay(key);
+    ok(r.quyetDinh === "CHAN_FAIL_CLOSED" && r.code === "OP_CHUA_THI_CONG_DU"
+      && r.lyDo.includes("CO_LO_CHUA_CHOT"), `tan-cong kem lo chan:${key}`);
+  }
+  ok(chay("CT0010_LE_NHAC_TRIEU").code === "CHO_PHAN_PHAM_VI_PHE2",
+    "le nhac pham vi chan du co TAN_CONG");
+  // Nhánh loại trừ lệch (cả hai/không nhánh) + thiếu lá Trảm: chặn nguyên tử.
+  ok(chay("CT0010_CHIEM_THANH_PHAT", { dichBoTrangBi: true }).code
+    === "FACT_LOAI_TRU_LECH", "loai tru ca hai true chan");
+  ok(chay("CT0010_NGU_GIA_NAM", { mucTieuChonBoTrangBi: false }).code
+    === "FACT_LOAI_TRU_LECH", "loai tru khong nhanh chan");
+  const ctxTram = ctxHopLe(findPolicyPhe2("CT0010_CHIEM_THANH_PHAT"));
+  ctxTram.state.players[0].handTramCount = 0;
+  const truocTram = JSON.stringify(ctxTram.state);
+  const kqTram = thiHanhHieuUngPhe2G09(ctxTram);
+  ok(kqTram.code === "KHONG_DU_LA_TRAM_DE_BO"
+    && JSON.stringify(ctxTram.state) === truocTram, "thieu la Tram huy nguyen tu");
 }
 
 // 6. Fail-closed: thieu fact nhanh / fact rac / truong la / so client tiem
@@ -219,4 +305,4 @@ configureHieuUngPhe2G09({ enabled: false, skills: [] });
 ok(chay("DD47_RUONG_TICH_CAY").quyetDinh === "NHUONG_LEGACY", "rollback tat nhuong");
 assert.deepEqual(hieuUngPhe2ConfigSummaryG09(), { enabled: false, allowlist: [] }); n++;
 
-console.log(`PASS ${n} assert — spec 21/50, mot phan 26, cho phan 3, co TAT/rong cuoi test`);
+console.log(`PASS ${n} assert — spec 30/50 (9 TAN_CONG thuan so goc), lo 17, cho phan 3, co TAT/rong cuoi test`);

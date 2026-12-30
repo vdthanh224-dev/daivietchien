@@ -34,19 +34,19 @@ assert.equal(pl.conLaiThat, 150);
 assert.deepEqual({ ...DESCRIPTOR_SAT_THUONG_G09 }, {});
 ok("dem 150, phu co che so chuan TAN_CONG29/GIAM17/HOI16 = 57/150, descriptor that 0, con lai that 150");
 
-// 2. Luat thang V2: x2,5 chi Vo tan cong; giam/hoi giu nguyen; cam nhan chong
+// 2. Luat thang phan 06:17: TAN_CONG ky nang moi nguon + giam/hoi giu nguyen x1; x2,5 chi op TRAM
 assert.deepEqual(tinhSoSatThuongG09({ soGoc: 80, loai: "TAN_CONG", nguon: "VO" }),
-  { ok: true, heSo: 2.5, soDich: 200, daNhanThang: true });
+  { ok: true, heSo: 1, soDich: 80, daNhanThang: true }); // ky nang nguon VO khong phai Tram
 for (const loai of ["GIAM", "HOI", "KHAC", "TU_THANG"]) {
   const t = tinhSoSatThuongG09({ soGoc: 50, loai, nguon: "PHANG" });
   assert.equal(t.heSo, 1, loai); assert.equal(t.soDich, 50, loai);
 }
 // Giam sat thuong nguon VO cung khong nhan 2,5
 assert.equal(tinhSoSatThuongG09({ soGoc: 50, loai: "GIAM", nguon: "VO" }).soDich, 50);
-// Tan cong khac Vo chua nhan thang: chan cho phan, khong tu nhan/tu giu
-for (const nguon of ["PHANG", "TRI", "CHINH", "THONG", "LINH"]) {
-  assert.equal(tinhSoSatThuongG09({ soGoc: 30, loai: "TAN_CONG", nguon }).code,
-    "CHO_PHAN_PHAN_LOAI_TAN_CONG", nguon);
+// Tan cong moi nguon giu nguyen theo phan 06:17
+for (const nguon of ["PHANG", "TRI", "CHINH", "THONG", "LINH", "CONG_THUC"]) {
+  const t = tinhSoSatThuongG09({ soGoc: 30, loai: "TAN_CONG", nguon });
+  assert.equal(t.ok, true, nguon); assert.equal(t.soDich, 30, nguon);
 }
 // So da nhan thang (dich da phan): heSo ap 1, khong nhan chong 75 -> 187,5
 assert.equal(tinhSoSatThuongG09(
@@ -62,7 +62,7 @@ assert.equal(tinhSoSatThuongG09(
   { soGoc: 5, loai: "GIAM", nguon: "VO", daNhanThang: "true" }).code, "DA_NHAN_THANG_RAC");
 assert.equal(tinhSoSatThuongG09(
   { soGoc: 5, loai: "GIAM", nguon: "VO", soClient: 9 }).code, "SO_TRUONG_LA");
-ok("x2,5 chi TAN_CONG+VO; GIAM/HOI/KHAC/TU_THANG x1; khac Vo cho phan; da nhan thang khong nhan chong");
+ok("phan 06:17 TAN_CONG moi nguon + GIAM/HOI/KHAC/TU_THANG x1; da nhan thang khong nhan chong");
 
 // 3. Qua giam Tri dung cong thuc engine + san
 assert.equal(quaGiamTriG09(200, 100, true), 100); // floor(200*100/200)
@@ -151,8 +151,8 @@ assert.equal(out.suKien[1].soTruocGiamTri, 200);
 assert.equal(out.suKien[1].sauGiamTri, 100);
 assert.equal(out.suKien[1].beGiamTru, 30);
 assert.equal(b.giamSatThuongConLai, 0);
-// Sat thuong Vo: 40*2,5=100, qua Tri100 -> 50 vao mau. Tong dich mat 120.
-assert.equal(b.hp, 180);
+// Sat thuong ky nang nguon Vo giu 40, qua Tri100 -> 20 vao mau. Tong dich mat 70+20=90.
+assert.equal(b.hp, 210);
 assert.equal(a.hp, 400); // hoi 150 tran maxHp, heSo 1
 ok("4 op dung: Tram 2,5xVo qua giam Tri + be giam, giam/hoi x1, giao dich tren ban sao");
 
@@ -219,7 +219,7 @@ const mutations = [
   [{ ...desc, buoc: [{ op: "TRAM", vai: "dich", kieuTram: "LA" }] }, "SAT_THUONG_KIEU_TRAM_LA"],
   [{ ...desc, buoc: [{ op: "HOI_MAU", vai: "dich", soGoc: 10, loai: "TAN_CONG", nguon: "VO" }] }, "SAT_THUONG_LOAI_KHONG_KHOP_OP"],
   [{ ...desc, buoc: [{ op: "GIAM_SAT_THUONG", vai: "dich", soGoc: 10, loai: "TAN_CONG", nguon: "VO" }] }, "SAT_THUONG_LOAI_KHONG_KHOP_OP"],
-  [{ ...desc, buoc: [{ op: "GAY_SAT_THUONG", vai: "dich", soGoc: 30, loai: "TAN_CONG", nguon: "PHANG" }] }, "CHO_PHAN_PHAN_LOAI_TAN_CONG"],
+  [{ ...desc, buoc: [{ op: "GAY_SAT_THUONG", vai: "dich", soGoc: 30, loai: "TAN_CONG", nguon: "LA" }] }, "NGUON_SO_LA"], // phan 06:17 PHANG giu nguyen hop le, nguon la van chan
   [{ ...desc, buoc: [{ op: "HOI_MAU", vai: "vai-la", soGoc: 1, loai: "HOI", nguon: "PHANG" }] }, "SAT_THUONG_BUOC_VAI_LA"],
   [Object.assign(Object.create({ polluted: 1 }), desc), "SAT_THUONG_KHONG_PHAI_OBJECT"],
 ];

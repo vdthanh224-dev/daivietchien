@@ -13,8 +13,8 @@ export function summaryPhe1(){ return {...POLICY_PHE1_TONG,keys:REGISTRY_PHE1.le
   uniqueKeys:new Set(REGISTRY_PHE1.map(r=>r.key)).size,
   uniqueSkills:new Set(REGISTRY_PHE1.map(r=>r.kyNang)).size}; }
 
-// Thang: chi so DD47 da chot moi nhan (TAN_CONG x2.5, con lai x1). Va cum09 H1/H2.
-const HE_SO={TAN_CONG:2.5,GIAM:1,HOI:1,KHAC:1,TU_THANG:1};
+// Thang phan 2026-12-31 06:17: TAN_CONG ky nang + GIAM deu giu nguyen x1 (x2,5 chi Tram=2,5xVo o engine). Va cum09 H1/H2.
+const HE_SO={TAN_CONG:1,GIAM:1,HOI:1,KHAC:1,TU_THANG:1};
 export function scaleNumberPhe1(s){
   if(!s||typeof s!=="object"||!Object.hasOwn(HE_SO,s.loai)) return {ok:false,code:"LOAI_THANG_LA"};
   if(s.daNhanThang) return {ok:false,code:"DA_NHAN_THANG"}; // truthy ke ca 1/'true'

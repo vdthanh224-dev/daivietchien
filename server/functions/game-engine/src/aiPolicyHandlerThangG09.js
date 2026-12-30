@@ -1,7 +1,7 @@
 // G09 DD51/DD149 — cầu aiPolicy <-> handler theo thang DD139 (làn04 tăng tốc21, 2026-12-31).
 // Nguồn sự thật DUY NHẤT phía mục tiêu/số: handlerDd47 MAPPING (41 skill/46 vai trò,
 // tên vai trò DD202). Bảng policy DD51 chỉ định tính (cửa/cờ/ưu tiên), không số cân bằng.
-// Thang DD139: TAN_CONG x2.5; GIAM/HOI/KHAC/TU_THANG x1; không nhân chồng (scaleNumber handler).
+// Thang phán 2026-12-31 06:17: TAN_CONG kỹ năng + GIAM/HOI/KHAC/TU_THANG x1 giữ nguyên (scaleNumber handler); x2,5 chỉ Trảm=2,5xVõ ở engine.
 // Cổng mặc định TẮT + allowlist rỗng: evaluate trả CO_TAT, AI không kích, legacy nguyên vẹn.
 // Súng Thần Cơ 235 / phản Phò Mã Lý 125: loại sát thương tấn công CHƯA khóa nhánh
 // (qua-Trí vs mất-máu-trực-tiếp) -> fail-closed LOAI_SAT_THUONG_CHUA_KHOA khi cờ bật
@@ -51,7 +51,7 @@ export function doiChieuPolicyHandler() {
   return { ok: lech.length === 0, lech };
 }
 
-// Đối chiếu thang DD149 trên toàn bộ số handler: hệ số đúng loại, dich=goc*heSo.
+// Đối chiếu thang phán 06:17 trên toàn bộ số handler: hệ số đúng loại (=1), dich=goc.
 export function doiChieuThang() {
   const lech = []; const theoLoai = {};
   for (const m of MAPPING) for (const n of m.so) {
@@ -79,7 +79,7 @@ export function tinhCoThang({ donTanCongGoc, phanGiam = 0, mauMucTieu = null, nh
   } else if (nhanhSatThuong !== null) {
     return { ok: false, code: "NHANH_SAT_THUONG_LA" };
   } else {
-    satThuong = Math.max(0, don.dich - phanGiam); // giảm giữ nguyên, không x2.5
+    satThuong = Math.max(0, don.dich - phanGiam); // đòn kỹ năng + giảm đều giữ nguyên, không x2,5
   }
   const flags = {};
   flags["don-du-lon-so-voi-phan-giam"] = don.dich > phanGiam;

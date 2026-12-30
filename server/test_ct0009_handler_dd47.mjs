@@ -55,27 +55,26 @@ for (const m of MAPPING) {
   for (const s of r.so) {
     const src = m.so.find(x => x.ten === s.ten);
     assert.equal(s.dich, src.dich, `${m.skillNguon}/${s.ten}`);
-    if (s.loai === 'TAN_CONG') assert.equal(s.dich, s.goc * 2.5);
-    else assert.equal(s.dich, s.goc, `${m.skillNguon}/${s.ten} không được nhân`);
+    assert.equal(s.dich, s.goc, `${m.skillNguon}/${s.ten} phan 06:17 giu nguyen`); // TAN_CONG+GIAM x1
   }
   covered++;
 }
 ok(`phủ 41/41 skill qua adaptSkill (đếm thật ${covered})`, () => assert.equal(covered, 41));
 
-ok('thang: tấn công x2.5, giảm/hồi/khác/tự-thang giữ nguyên', () => {
-  assert.equal(scaleNumber({ ten: 'x', loai: 'TAN_CONG', goc: 50 }).dich, 125);
+ok('thang phan 06:17: TAN_CONG ky nang + giam/hoi/khac/tu-thang deu giu nguyen x1 (x2,5 chi Tram=2,5xVo)', () => {
+  assert.equal(scaleNumber({ ten: 'x', loai: 'TAN_CONG', goc: 50 }).dich, 50);
   assert.equal(scaleNumber({ ten: 'x', loai: 'GIAM', goc: 50 }).dich, 50);
   assert.equal(scaleNumber({ ten: 'x', loai: 'HOI', goc: 50 }).dich, 50);
   assert.equal(scaleNumber({ ten: 'x', loai: 'KHAC', goc: 20 }).dich, 20);
   assert.equal(scaleNumber({ ten: 'x', loai: 'TU_THANG', goc: 5 }).dich, 5);
-  // ca hỗn hợp Hoa Lư Kế: nhận thay 50 giữ, phản 50 -> 125
+  // ca hỗn hợp Hoa Lư Kế: nhận thay 50 giữ, phản 50 giữ 50
   const m = MAPPING.find(x => x.skillNguon === 'Hoa Lư Kế');
   const gateHLK = taoCongPrompt();
   const r = adaptSkill({ skill: 'Hoa Lư Kế', actor: actorFor('Hoa Lư Kế'),
     options: { luaChonNguoiChoi: true, promptGate: gateHLK,
       promptTicket: gateHLK.phat({ nguoiChon: actor.id, hetHan: Date.now() + 60000, skill: 'DD47_HOA_LU_KE' }).ve },
     targets: { 'nguoi-duoc-nhan-thay': enemy, 'ke-tan-cong': { id: 'D', team: 2, alive: true } } });
-  assert.deepEqual(r.so.map(s => s.dich), [50, 125]);
+  assert.deepEqual(r.so.map(s => s.dich), [50, 50]);
   // Khai Quốc Công: Võ +10 không nhân chồng, hồi 20 giữ
   const k = MAPPING.find(x => x.skillNguon === 'Khai Quốc Công');
   const rk = adaptSkill({ skill: 'Khai Quốc Công', actor: actorFor('Khai Quốc Công'),

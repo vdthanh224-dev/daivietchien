@@ -1,7 +1,7 @@
 // CT0009 handler 41 kỹ năng — Bệ hạ chuẩn y 2026-12-30, phương án khóa DD47_* neo heroId.
 // Nguồn: registry DD202 trong gói DD209 (41 skill/46 vai trò, 0 CHO_PHAN) khớp tên DD47 41 + policy DD51 41;
 // neo tướng đích theo snapshot heroes.js đợt4 cụm05 + csv DD48 (40 trùng tên, 1 alias Trần Thánh Tông->HERO_51 Trần Hoảng);
-// phân loại số DD139 theo phán 11:05: x2.5 CHỈ sát thương tấn công Võ; giảm/hồi/khác/tự-thang giữ nguyên, không nhân chồng.
+// Phán 2026-12-31 06:17: số sát thương tấn công từ kỹ năng (TAN_CONG) VÀ giảm sát thương (GIAM) đều giữ nguyên heSo=1, không nhân 2,5. x2,5 CHỈ là luật riêng Trảm = 2,5 x Võ ở gameEngine/executor op TRAM, không áp qua bảng này.
 // Đích hiện hành chỉ thấy tên 3/41 skill và bộ skill ID đích là thiết kế khác: handlerDich là khóa MỚI namespace DD47_*, KHÔNG gán bừa skill ID đích hiện hành, KHÔNG chép đè, cấm áp gói cũ sau DD209.
 // Mục tiêu theo phán 2026-12-30: Tô Lịch/Hoa Lư đồng minh khác; Quốc Hiệu Mới/Hai Triều Hậu/Chiếu Thiên Đô/Khuyến Lý Lên
 // giữ toàn bàn kể cả địch; Hoa Lư Kế/Thái Phó Triều hỏi người chơi; Đáp Triều Nguyên chọn địch/đồng minh mỗi lần.
@@ -18,7 +18,7 @@ export const SIDE = Object.freeze({
   SELF:'ban-than', ALLY_OTHER:'dong-minh-khac', ALLY_OR_SELF:'dong-minh-hoac-ban-than',
   ENEMY:'dich', TOAN_BO:'toan-bo-khong-khoa-doi', ENEMY_OR_ALLY_OTHER:'dich-hoac-dong-minh-khac',
 });
-export const HE_SO_THEO_LOAI = Object.freeze({ TAN_CONG:2.5, GIAM:1, HOI:1, KHAC:1, TU_THANG:1 });
+export const HE_SO_THEO_LOAI = Object.freeze({ TAN_CONG:1, GIAM:1, HOI:1, KHAC:1, TU_THANG:1 }); // phán 06:17
 export const MAPPING = dongBangSau([ // H7 freeze sâu
  {
   "tuongNguon": "Lê Chân",
@@ -405,8 +405,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "phản gây",
     "loai": "TAN_CONG",
     "goc": 50,
-    "heSo": 2.5,
-    "dich": 125.0
+    "heSo": 1,
+    "dich": 50
    }
   ]
  },
@@ -440,8 +440,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "Trảm cộng 1/4 Chính (giá trị mốc)",
     "loai": "TAN_CONG",
     "goc": 19.5,
-    "heSo": 2.5,
-    "dich": 48.75
+    "heSo": 1,
+    "dich": 19.5
    },
    {
     "ten": "trữ cộng",
@@ -811,8 +811,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "gây =Trí (giá trị mốc)",
     "loai": "TAN_CONG",
     "goc": 94,
-    "heSo": 2.5,
-    "dich": 235.0
+    "heSo": 1,
+    "dich": 94
    }
   ]
  },
@@ -846,8 +846,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "Trảm cộng khi giữ Ấn",
     "loai": "TAN_CONG",
     "goc": 25,
-    "heSo": 2.5,
-    "dich": 62.5
+    "heSo": 1,
+    "dich": 25
    }
   ]
  },
@@ -881,8 +881,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "mất máu trực tiếp",
     "loai": "TAN_CONG",
     "goc": 40,
-    "heSo": 2.5,
-    "dich": 100.0
+    "heSo": 1,
+    "dich": 40
    }
   ]
  },
@@ -958,8 +958,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "mất máu trực tiếp khi không trang bị",
     "loai": "TAN_CONG",
     "goc": 30,
-    "heSo": 2.5,
-    "dich": 75.0
+    "heSo": 1,
+    "dich": 30
    }
   ]
  },
@@ -1200,8 +1200,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "lính cộng phẳng",
     "loai": "TAN_CONG",
     "goc": 10,
-    "heSo": 2.5,
-    "dich": 25.0
+    "heSo": 1,
+    "dich": 10
    },
    {
     "ten": "đồng minh rút tối đa",
@@ -1506,8 +1506,8 @@ export const MAPPING = dongBangSau([ // H7 freeze sâu
     "ten": "phản gây",
     "loai": "TAN_CONG",
     "goc": 50,
-    "heSo": 2.5,
-    "dich": 125.0
+    "heSo": 1,
+    "dich": 50
    }
   ]
  },
@@ -1650,7 +1650,7 @@ function sideAllowed(side,relation){
   if(side===SIDE.ENEMY_OR_ALLY_OTHER) return relation===SIDE.ALLY_OTHER||relation===SIDE.ENEMY;
   return side===relation;
 }
-// Nhân thang một số: chỉ TAN_CONG x2.5. Loại lạ/số không hữu hạn/đã nhân -> fail-closed.
+// Thang một số: mọi loại heSo=1 theo phán 06:17 (TAN_CONG kỹ năng + GIAM giữ nguyên; Trảm 2,5xVõ là luật riêng ngoài bảng). Loại lạ/số không hữu hạn/đã nhân -> fail-closed.
 export function scaleNumber(so){
   // H1 tràn Infinity + H2 daNhanThang truthy + H13 giữ nguyên thập phân.
   return scaleNumberCung(so, HE_SO_THEO_LOAI);
