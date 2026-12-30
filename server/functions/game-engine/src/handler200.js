@@ -66,6 +66,10 @@ export const TRUONG_CONTEXT_CLIENT_G09 = dongBangSau([
   "boiCanhVuongTrieu", "targetsByRole", "phe2Ctx", "phe2Context",
   "phe3Ctx", "phe3Context", "team", "teams", "serverContext",
   "actorId", "actorHeroCode", "relation", "players",
+  // Lan03 DD202: phiaChon/luaChonNguoiChoi la ket qua prompt server tieu thu,
+  // client tu khai qua extraData bi tuoc -> thieu prompt that thi
+  // CHO_NGUOI_CHOI_CHON fail-closed, khong tu chon phia thay nguoi choi.
+  "phiaChon", "luaChonNguoiChoi",
 ]);
 export function tuocContextClient(extraData) {
   const out = (extraData && typeof extraData === "object" && !Array.isArray(extraData))

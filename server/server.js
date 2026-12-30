@@ -57,6 +57,7 @@ import { accountLevelAction, levelForExp } from "./account_level_store.js";
 import { accountDeletionAction, deletionGate, sweepDeletions } from "./account_deletion_store.js";
 import { meritAction } from "./war_merit_store.js";
 import { assignNpcIdentities } from "./npc_pool.js"; // CT0006 NPC ten/lai lich/huy hieu
+import { socialGate, actorFromUid, filterSocialUids, npcFirstCardAction } from "./npc_social_gate.js"; // G04 DD66/DD78/DD212 ESM
 import { dynastyRequired, dynastyRewardPreview, dynastyPayout, countDynastyHumans, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js"; // CT0006 Vuong Trieu A/an han 60/bo tran
 import { loadFriends, saveFriends, createFriendInviteEngine } from "./friend_store.js";
 import { buildLeaderboard, leaderboardPage, withViewer } from "./leaderboard_store.js";
@@ -885,9 +886,10 @@ async function ensureFriendsLoaded(userId) {
 }
 
 function socialSnapshot(userId) {
-  const friends = Array.from(socialFriendSet(userId)).map(fid => socialProfile(fid, userId)).filter(Boolean);
+  // DD66: NPC/unknown khong vao danh sach ban be/loi moi (cam xa hoi gia).
+  const friends = filterSocialUids([...socialFriendSet(userId)], "friend_list").map(fid => socialProfile(fid, userId)).filter(Boolean);
   const incoming = Array.from(socialRequests.values())
-    .filter((request) => request.toUserId === userId && request.status === "PENDING")
+    .filter((request) => request.toUserId === userId && request.status === "PENDING" && socialGate(actorFromUid(request.fromUserId), "friend_requests", "send_friend_request").allow)
     .map((request) => ({
       requestId: request.requestId,
       fromUserId: request.fromUserId,
@@ -2358,6 +2360,19 @@ function tickDraftRoom(roomId, room) {
 
 setInterval(() => {
   if (campaignRuntime) void campaignRuntime.tick();
+  // G06 DD211/DD29 va sot: socket nua mo (mat mang khong FIN) o phong hen/
+  // sanh khong nam trong rooms tran nen truoc day khong ai dong, an han 60s
+  // khong bao gio bat dau va ghe ma giu phong vo han. Client PING 10s/lan;
+  // im lang >35s (3 nhip PING) thi dong 1001 -> onclose giu cho an han 60s
+  // phong Vuong Trieu / roi ngay phong khac, dung luat da phan.
+  {
+    const _nowHb = Date.now();
+    for (const ws of capsSockets.values()) {
+      if (ws && ws.readyState === WebSocket.OPEN && ws.lastSeenAt && _nowHb - ws.lastSeenAt > 35000) {
+        try { ws.close(1001, "Heartbeat timeout"); } catch {}
+      }
+    }
+  }
   for (const expired of customRoomStore.pruneIdle()) {
     if (expired.graceExpired && expired.room) { broadcastCustomRoomState(expired.room); continue; } // G06 DD211 het an han giu cho
     const rawClosed = JSON.stringify({ type: "CUSTOM_ROOM_CLOSED", code: expired.code, reason: "Phòng đã đóng do không hoạt động" });
@@ -2527,6 +2542,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if(input.action==="account_delete_request")socialProfiles.delete(account.$id);}
         return reply(result, result?.error?400:200);
       }
+      if(input.action==="npc_first_card_view"||input.action==="npc_first_card_mark_seen"){ // DD78 co da xem phia server
+        const r=await npcFirstCardAction(guildDb,account,input); return reply(r, r.ok?200:400); }
       if(input.action==="home_signals"){ // G05: co tat = khong goi store nao, khong son cham
         if(!CHAM_DO_NGUON_ENABLED) return reply({ok:true,enabled:false,enabledSystems:[],systems:[],badges:[],nextAction:null,quiet:false,degradedSources:[]});
         const _safe=async f=>{try{return await f()}catch{return null}};
@@ -2684,6 +2701,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
     socket.onopen = () => {
       socket.capsConnId = `c${++capsConnSeq}`;
+      socket.lastSeenAt = Date.now(); // G06: moc heartbeat ke ca socket chua gui tin
       capsSockets.set(socket.capsConnId, socket);
       try { capsMeter.connect(socket.capsConnId, Date.now()); } catch {}
     };
@@ -2913,6 +2931,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             const scored = [];
             for (const profile of socialProfiles.values()) {
               if (profile.userId === socialId) continue;
+              if (!socialGate(actorFromUid(profile.userId), "friend_search").allow) continue; // DD66
               const name = String(profile.userName || "");
               const uid = String(profile.userId || "");
               const nameNorm = foldVietnamese(name);
@@ -2973,6 +2992,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             if (!globalThis.__blocked.has(socialId)) { const sv0 = await loadFriends(guildDb, socialId); globalThis.__blocked.set(socialId, new Set(sv0.blocked || [])); }
             const blocked = globalThis.__blocked.get(socialId);
             if (action === "FRIEND_INVITE_ROOM") {
+              if (!socialGate(actorFromUid(targetId), "room_invite", "send_invite").allow) return sendSocialError(socket, "NPC không nhận lời mời phòng"); // DD66
               await ensureFriendsLoaded(targetId);
               const tp = socialProfiles.get(targetId);
               const roomCode = String(payload.code || customRoomStore.getUserRoomCode(socialId) || "");
@@ -3019,6 +3039,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           if (action === "FRIEND_REQUEST") {
             const targetId = socialUserId(payload.targetUserId);
             if (!targetId || targetId === socialId) return sendSocialError(socket, "Người chơi không hợp lệ");
+            if (!socialGate(actorFromUid(targetId), "friend_requests", "send_friend_request").allow) return sendSocialError(socket, "NPC không kết bạn được"); // DD66
             if (!socialProfiles.has(targetId) && Date.now() - lastSocialAppwriteSync > 30 * 60 * 1000) {
               await syncSocialProfilesFromAppwrite();
             }

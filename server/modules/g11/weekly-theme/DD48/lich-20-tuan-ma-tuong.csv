@@ -1,0 +1,21 @@
+week_id,start_monday,faction,chapters,hero_ids,hero_names
+GT06-W000,2027-01-04,Hồng Bàng,1,101;102;103;104;105;106;107;108;109;110,Lạc Long Quân;Âu Cơ;Hùng Vương;Sơn Tinh;Thủy Tinh;Thánh Gióng;Chử Đồng Tử;Mai An Tiêm;Thạch Sanh;An Dương Vương
+GT06-W001,2027-01-11,Thăng Long,3,35;36;39;40;41;43;42;47;46;114,Lê Hoàn;Dương Vân Nga;Lý Công Uẩn;Lý Phật Mã;Lý Nhật Tôn;Ỷ Lan;Lý Đạo Thành;Lý Thường Kiệt;Tô Hiến Thành;Lê Thánh Tông
+GT06-W002,2027-01-18,Đông A,5,48;49;51;52;53;54;55;56;57;58,Trần Cảnh;Trần Thủ Độ;Trần Thánh Tông;Trần Nhân Tông;Trần Quốc Tuấn;Trần Quang Khải;Trần Nhật Duật;Trần Quốc Toản;Trần Bình Trọng;Trần Khánh Dư
+GT06-W003,2027-01-25,Cận Đại,7,124;125;126;127;128;129;130;131;132;133,Nguyễn Hữu Cảnh;Lê Quý Đôn;Đoàn Thị Điểm;Nguyễn Nhạc;Nguyễn Huệ;Nguyễn Lữ;Bùi Thị Xuân;Trần Quang Diệu;Ngô Văn Sở;Nguyễn Ánh
+GT06-W004,2027-02-01,Hồng Bàng,1;2,1;111;112;113;3;4;9;10;14;15,Cao Lỗ;Mỵ Châu;Trưng Trắc;Trưng Nhị;Thi Sách;Lê Chân;Triệu Thị Trinh;Lý Bí;Triệu Quang Phục;Phùng Hưng
+GT06-W005,2027-02-08,Thăng Long,3;4,115;116;117;118;119;120;121;122;123;31,Lê Hiến Tông;Ngô Sĩ Liên;Lương Thế Vinh;Mạc Đăng Dung;Nguyễn Bỉnh Khiêm;Nguyễn Kim;Trịnh Kiểm;Trịnh Tùng;Mạc Đăng Doanh;Đinh Liễn
+GT06-W006,2027-02-15,Đông A,5;6,59;60;61;67;68;69;76;78;81;82,Phạm Ngũ Lão;Yết Kiêu;Dã Tượng;Chu Văn An;Trương Hán Siêu;Mạc Đĩnh Chi;Hồ Quý Ly;Hồ Nguyên Trừng;Đặng Dung;Đặng Tất
+GT06-W007,2027-02-22,Cận Đại,7;8,134;135;136;137;138;139;140;141;142;143,Nguyễn Du;Nguyễn Công Trứ;Cao Bá Quát;Trương Định;Nguyễn Trung Trực;Nguyễn Tri Phương;Hoàng Diệu;Nguyễn Đình Chiểu;Đinh Công Tráng;Phạm Bành
+GT06-W008,2027-03-01,Hồng Bàng,1;2,17;18;19;22;30;101;102;103;104;105,Mai Thúc Loan;Khúc Thừa Dụ;Khúc Hạo;Ngô Quyền;Đinh Bộ Lĩnh;Lạc Long Quân;Âu Cơ;Hùng Vương;Sơn Tinh;Thủy Tinh
+GT06-W009,2027-03-08,Thăng Long,3;4,33;32;37;38;45;35;36;39;40;41,Nguyễn Bặc;Đinh Điền;Lê Long Đĩnh;Đào Cam Mộc;Thân Cảnh Phúc;Lê Hoàn;Dương Vân Nga;Lý Công Uẩn;Lý Phật Mã;Lý Nhật Tôn
+GT06-W010,2027-03-15,Đông A,5;6,86;87;88;89;90;48;49;51;52;53,Lê Lợi;Nguyễn Trãi;Lê Lai;Trần Nguyên Hãn;Lưu Nhân Chú;Trần Cảnh;Trần Thủ Độ;Trần Thánh Tông;Trần Nhân Tông;Trần Quốc Tuấn
+GT06-W011,2027-03-22,Cận Đại,7;8,144;145;146;147;148;124;125;126;127;128,Trịnh Tráng;Trịnh Sâm;Hoàng Ngũ Phúc;Nguyễn Trường Tộ;Phan Thanh Giản;Nguyễn Hữu Cảnh;Lê Quý Đôn;Đoàn Thị Điểm;Nguyễn Nhạc;Nguyễn Huệ
+GT06-W012,2027-03-29,Hồng Bàng,1;2,106;107;108;109;110;1;111;112;113;3,Thánh Gióng;Chử Đồng Tử;Mai An Tiêm;Thạch Sanh;An Dương Vương;Cao Lỗ;Mỵ Châu;Trưng Trắc;Trưng Nhị;Thi Sách
+GT06-W013,2027-04-05,Thăng Long,3;4,43;42;47;46;114;115;116;117;118;119,Ỷ Lan;Lý Đạo Thành;Lý Thường Kiệt;Tô Hiến Thành;Lê Thánh Tông;Lê Hiến Tông;Ngô Sĩ Liên;Lương Thế Vinh;Mạc Đăng Dung;Nguyễn Bỉnh Khiêm
+GT06-W014,2027-04-12,Đông A,5;6,54;55;56;57;58;59;60;61;67;68,Trần Quang Khải;Trần Nhật Duật;Trần Quốc Toản;Trần Bình Trọng;Trần Khánh Dư;Phạm Ngũ Lão;Yết Kiêu;Dã Tượng;Chu Văn An;Trương Hán Siêu
+GT06-W015,2027-04-19,Cận Đại,7;8,129;130;131;132;133;134;135;136;137;138,Nguyễn Lữ;Bùi Thị Xuân;Trần Quang Diệu;Ngô Văn Sở;Nguyễn Ánh;Nguyễn Du;Nguyễn Công Trứ;Cao Bá Quát;Trương Định;Nguyễn Trung Trực
+GT06-W016,2027-04-26,Hồng Bàng,2,4;9;10;14;15;17;18;19;22;30,Lê Chân;Triệu Thị Trinh;Lý Bí;Triệu Quang Phục;Phùng Hưng;Mai Thúc Loan;Khúc Thừa Dụ;Khúc Hạo;Ngô Quyền;Đinh Bộ Lĩnh
+GT06-W017,2027-05-03,Thăng Long,4,120;121;122;123;31;33;32;37;38;45,Nguyễn Kim;Trịnh Kiểm;Trịnh Tùng;Mạc Đăng Doanh;Đinh Liễn;Nguyễn Bặc;Đinh Điền;Lê Long Đĩnh;Đào Cam Mộc;Thân Cảnh Phúc
+GT06-W018,2027-05-10,Đông A,6,69;76;78;81;82;86;87;88;89;90,Mạc Đĩnh Chi;Hồ Quý Ly;Hồ Nguyên Trừng;Đặng Dung;Đặng Tất;Lê Lợi;Nguyễn Trãi;Lê Lai;Trần Nguyên Hãn;Lưu Nhân Chú
+GT06-W019,2027-05-17,Cận Đại,8,139;140;141;142;143;144;145;146;147;148,Nguyễn Tri Phương;Hoàng Diệu;Nguyễn Đình Chiểu;Đinh Công Tráng;Phạm Bành;Trịnh Tráng;Trịnh Sâm;Hoàng Ngũ Phúc;Nguyễn Trường Tộ;Phan Thanh Giản

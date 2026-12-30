@@ -14,9 +14,9 @@ import {
 } from "./promptContract.js";
 
 export const PENDING_PROMPT_SPECS = Object.freeze({
-  DD47_HOA_LU_KE: Object.freeze({ skillCode: "HOA_LU_KE", heroId: 31, promptKind: "hoa_lu_ke", allowSkip: true }),
-  DD47_THAI_PHO_TRIEU: Object.freeze({ skillCode: "THAI_PHO_TRIEU", heroId: 38, promptKind: "thai_pho_trieu", allowSkip: true }),
-  DD47_DAP_TRIEU_NGUYEN: Object.freeze({ skillCode: "DAP_TRIEU_NGUYEN", heroId: 69, promptKind: "dap_trieu_nguyen", allowSkip: true }),
+  DD47_HOA_LU_KE: Object.freeze({ skillCode: "HOA_LU_KE", heroId: 31, skillSlot: 2, promptKind: "hoa_lu_ke", allowSkip: true }),
+  DD47_THAI_PHO_TRIEU: Object.freeze({ skillCode: "THAI_PHO_TRIEU", heroId: 38, skillSlot: 2, promptKind: "thai_pho_trieu", allowSkip: true }),
+  DD47_DAP_TRIEU_NGUYEN: Object.freeze({ skillCode: "DAP_TRIEU_NGUYEN", heroId: 69, skillSlot: 2, promptKind: "dap_trieu_nguyen", allowSkip: true }),
 });
 const KEYS = Object.freeze(Object.keys(PENDING_PROMPT_SPECS));
 
@@ -88,11 +88,15 @@ export function issuePendingPrompt(state, key, ctx = {}, opts = {}) {
   if (!stores(state)) return fail("STATE_KHONG_HOP_LE");
   if (!serverCtx(opts)) return fail("THIEU_SERVER_CONTEXT");
   const spec = PENDING_PROMPT_SPECS[key];
-  const allowed = ["ownerSeat", "skillSlot", "ttlMs", "players", "idempotencyKey",
+  const allowed = ["ownerSeat", "ownerHeroId", "skillSlot", "ttlMs", "players", "idempotencyKey", "quanHeDaBiet",
     "nguoiDuocNhanThaySeat", "keTanCongSeat", "mucTieuSeat", "luotSeat",
     "soLanDaDungTrongVong", "laTrenTayChu"];
   if (!strictKeys(ctx, allowed)) return fail("TRUONG_LA_CTX");
   if (!isSeat(ctx.ownerSeat) || ![1, 2].includes(ctx.skillSlot)) return fail("OWNER_SLOT_KHONG_HOP_LE");
+  // Lan03 DD47/DD202: neo dung tuong + dung slot chuan (ca 3 khoa slot2 theo
+  // skill100); engine phai cap ownerHeroId, thieu/sai -> fail-closed.
+  if (ctx.ownerHeroId !== spec.heroId) return fail("SAI_TUONG_CHU_PROMPT", { key });
+  if (ctx.skillSlot !== spec.skillSlot) return fail("SAI_SLOT_KHOA_PROMPT", { key });
   if (!isInt(ctx.ttlMs) || ctx.ttlMs <= 0) return fail("CHUA_CHOT_HAN");
   const idem = String(ctx.idempotencyKey ?? "");
   if (!idem || idem.length > 128) return fail("THIEU_IDEMPOTENCY_KEY");
@@ -133,6 +137,10 @@ export function issuePendingPrompt(state, key, ctx = {}, opts = {}) {
     meta = { mucTieuSeat: target.seat, phiaMucTieu: relation(owner, target),
       soLanDaDungTrongVong: ctx.soLanDaDungTrongVong };
   } else { // DD47_DAP_TRIEU_NGUYEN: chon phia + nguoi dau dung phia, moi lan
+    // Display liet ke ghe theo phia: chi phat khi engine khang dinh snapshot
+    // team la quan he DA BIET (khong phai vai an Vuong Trieu chua lo), tranh
+    // lo dong minh/dich that. Chua khang dinh -> fail-closed cho phan.
+    if (ctx.quanHeDaBiet !== true) return fail("CHO_PHAN_QUAN_HE_DA_BIET", { key });
     if (!isInt(ctx.soLanDaDungTrongVong) || ctx.soLanDaDungTrongVong < 0) return fail("THIEU_SO_LAN_DA_DUNG");
     if (ctx.soLanDaDungTrongVong >= 1) return fail("HET_LAN_TRONG_VONG");
     const hand = ctx.laTrenTayChu;
@@ -154,7 +162,7 @@ export function issuePendingPrompt(state, key, ctx = {}, opts = {}) {
     meta = { nguoiDauTheoPhia: bySide, soLanDaDungTrongVong: ctx.soLanDaDungTrongVong };
   }
 
-  const fingerprint = JSON.stringify({ key, ownerSeat: ctx.ownerSeat, skillSlot: ctx.skillSlot, meta });
+  const fingerprint = JSON.stringify({ key, ownerSeat: ctx.ownerSeat, ownerHeroId: ctx.ownerHeroId, skillSlot: ctx.skillSlot, quanHeDaBiet: ctx.quanHeDaBiet === true, meta });
   const prev = state._pendingPromptIdem[idem];
   if (prev) {
     if (prev.fingerprint !== fingerprint) return fail("IDEMPOTENCY_XUNG_DOT");
@@ -196,6 +204,10 @@ export function consumePendingPromptAnswer(state, seat, payload = {}, opts = {})
   const head = Array.isArray(state._promptQueue) ? state._promptQueue[0] : null;
   const meta = head && payload?.promptId === head.promptId
     ? state._pendingPromptMeta[head.promptId] : null;
+  // Allowlist bi rut sau khi phat: accept khong duoc tao ban ghi hieu ung.
+  if (meta && payload.choice === "accept" && !allowlist.has(meta.key)) {
+    return fail("NHUONG_LEGACY", { key: meta.key });
+  }
   if (meta?.key === "DD47_DAP_TRIEU_NGUYEN" && payload.choice === "accept") {
     const seats = meta.nguoiDauTheoPhia?.[payload.phiaChon];
     if (!Array.isArray(seats) || !seats.includes(payload.targetSeat)) {

@@ -13,11 +13,11 @@ const opts = (nowMs) => ({ nowMs, serverContext: { nguon: "engine" },
   nonceGen: () => `nonce-${++ns}-abcdefghijklmnop`, idGen: () => `pp-${++is}` });
 const P = (seat, team, extra = {}) => ({ seat, team, alive: true, coLaTay: true, soBinhLinh: 10, ...extra });
 const players = [P(1, "A"), P(2, "A"), P(3, "B"), P(4, "B", { soBinhLinh: 30 })];
-const hoaLu = { ownerSeat: 1, skillSlot: 1, ttlMs: 20000, players, idempotencyKey: "ev-hl-1",
+const hoaLu = { ownerSeat: 1, ownerHeroId: 31, skillSlot: 2, ttlMs: 20000, players, idempotencyKey: "ev-hl-1",
   nguoiDuocNhanThaySeat: 3, keTanCongSeat: 4 }; // nhan thay ca dich: khong khoa doi
-const thaiPho = { ownerSeat: 1, skillSlot: 2, ttlMs: 20000, players, idempotencyKey: "ev-tp-1",
+const thaiPho = { ownerSeat: 1, ownerHeroId: 38, skillSlot: 2, ttlMs: 20000, players, idempotencyKey: "ev-tp-1",
   mucTieuSeat: 4, luotSeat: 4, soLanDaDungTrongVong: 1, laTrenTayChu: ["a", "b"] }; // dich nhieu linh nhat
-const dapTrieu = { ownerSeat: 1, skillSlot: 1, ttlMs: 25000, players, idempotencyKey: "ev-dt-1",
+const dapTrieu = { ownerSeat: 1, ownerHeroId: 69, skillSlot: 2, quanHeDaBiet: true, ttlMs: 25000, players, idempotencyKey: "ev-dt-1",
   soLanDaDungTrongVong: 0, laTrenTayChu: ["x", "y"] };
 const ans = (pub, skillCode, extra = {}) => ({ contractVersion: 2, promptId: pub.promptId,
   promptRevision: pub.promptRevision, skillCode, nonce: pub.nonce, ...extra });

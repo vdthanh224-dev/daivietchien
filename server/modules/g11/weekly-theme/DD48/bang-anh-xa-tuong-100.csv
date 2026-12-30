@@ -1,0 +1,101 @@
+poolIndex,faction,pos_in_faction,chapter,part,name,heroId,hero_code,id_in_old_table_20261229,id_in_client_album,source_pool_line
+1,Hồng Bàng,1,1,thượng,Lạc Long Quân,101,HERO_101,101,101,DD06/repo/server/hero_pool_100.js:9
+2,Hồng Bàng,2,1,thượng,Âu Cơ,102,HERO_102,102,102,DD06/repo/server/hero_pool_100.js:22
+3,Hồng Bàng,3,1,thượng,Hùng Vương,103,HERO_103,103,103,DD06/repo/server/hero_pool_100.js:35
+4,Hồng Bàng,4,1,thượng,Sơn Tinh,104,HERO_104,104,104,DD06/repo/server/hero_pool_100.js:48
+5,Hồng Bàng,5,1,thượng,Thủy Tinh,105,HERO_105,105,105,DD06/repo/server/hero_pool_100.js:61
+6,Hồng Bàng,6,1,thượng,Thánh Gióng,106,HERO_106,106,106,DD06/repo/server/hero_pool_100.js:74
+7,Hồng Bàng,7,1,thượng,Chử Đồng Tử,107,HERO_107,107,107,DD06/repo/server/hero_pool_100.js:87
+8,Hồng Bàng,8,1,thượng,Mai An Tiêm,108,HERO_108,108,108,DD06/repo/server/hero_pool_100.js:100
+9,Hồng Bàng,9,1,thượng,Thạch Sanh,109,HERO_109,109,109,DD06/repo/server/hero_pool_100.js:113
+10,Hồng Bàng,10,1,thượng,An Dương Vương,110,HERO_110,110,110,DD06/repo/server/hero_pool_100.js:126
+11,Hồng Bàng,11,1,thượng,Cao Lỗ,1,HERO_1,1,1,DD06/repo/server/hero_pool_100.js:139
+12,Hồng Bàng,12,1,thượng,Mỵ Châu,111,HERO_111,0,0,DD06/repo/server/hero_pool_100.js:152
+13,Hồng Bàng,13,1,thượng,Trưng Trắc,112,HERO_112,0,0,DD06/repo/server/hero_pool_100.js:165
+14,Hồng Bàng,14,2,hạ,Trưng Nhị,113,HERO_113,0,0,DD06/repo/server/hero_pool_100.js:178
+15,Hồng Bàng,15,2,hạ,Thi Sách,3,HERO_3,3,3,DD06/repo/server/hero_pool_100.js:191
+16,Hồng Bàng,16,2,hạ,Lê Chân,4,HERO_4,4,4,DD06/repo/server/hero_pool_100.js:204
+17,Hồng Bàng,17,2,hạ,Triệu Thị Trinh,9,HERO_9,9,9,DD06/repo/server/hero_pool_100.js:217
+18,Hồng Bàng,18,2,hạ,Lý Bí,10,HERO_10,10,10,DD06/repo/server/hero_pool_100.js:230
+19,Hồng Bàng,19,2,hạ,Triệu Quang Phục,14,HERO_14,14,14,DD06/repo/server/hero_pool_100.js:243
+20,Hồng Bàng,20,2,hạ,Phùng Hưng,15,HERO_15,15,15,DD06/repo/server/hero_pool_100.js:256
+21,Hồng Bàng,21,2,hạ,Mai Thúc Loan,17,HERO_17,17,17,DD06/repo/server/hero_pool_100.js:269
+22,Hồng Bàng,22,2,hạ,Khúc Thừa Dụ,18,HERO_18,18,18,DD06/repo/server/hero_pool_100.js:282
+23,Hồng Bàng,23,2,hạ,Khúc Hạo,19,HERO_19,19,19,DD06/repo/server/hero_pool_100.js:295
+24,Hồng Bàng,24,2,hạ,Ngô Quyền,22,HERO_22,22,22,DD06/repo/server/hero_pool_100.js:308
+25,Hồng Bàng,25,2,hạ,Đinh Bộ Lĩnh,30,HERO_30,30,30,DD06/repo/server/hero_pool_100.js:321
+26,Thăng Long,1,3,thượng,Lê Hoàn,35,HERO_35,35,35,DD06/repo/server/hero_pool_100.js:334
+27,Thăng Long,2,3,thượng,Dương Vân Nga,36,HERO_36,36,36,DD06/repo/server/hero_pool_100.js:347
+28,Thăng Long,3,3,thượng,Lý Công Uẩn,39,HERO_39,39,39,DD06/repo/server/hero_pool_100.js:360
+29,Thăng Long,4,3,thượng,Lý Phật Mã,40,HERO_40,40,40,DD06/repo/server/hero_pool_100.js:373
+30,Thăng Long,5,3,thượng,Lý Nhật Tôn,41,HERO_41,41,41,DD06/repo/server/hero_pool_100.js:386
+31,Thăng Long,6,3,thượng,Ỷ Lan,43,HERO_43,43,43,DD06/repo/server/hero_pool_100.js:399
+32,Thăng Long,7,3,thượng,Lý Đạo Thành,42,HERO_42,42,42,DD06/repo/server/hero_pool_100.js:412
+33,Thăng Long,8,3,thượng,Lý Thường Kiệt,47,HERO_47,47,47,DD06/repo/server/hero_pool_100.js:425
+34,Thăng Long,9,3,thượng,Tô Hiến Thành,46,HERO_46,46,46,DD06/repo/server/hero_pool_100.js:438
+35,Thăng Long,10,3,thượng,Lê Thánh Tông,114,HERO_114,0,0,DD06/repo/server/hero_pool_100.js:451
+36,Thăng Long,11,3,thượng,Lê Hiến Tông,115,HERO_115,0,0,DD06/repo/server/hero_pool_100.js:464
+37,Thăng Long,12,3,thượng,Ngô Sĩ Liên,116,HERO_116,0,0,DD06/repo/server/hero_pool_100.js:477
+38,Thăng Long,13,3,thượng,Lương Thế Vinh,117,HERO_117,0,0,DD06/repo/server/hero_pool_100.js:490
+39,Thăng Long,14,4,hạ,Mạc Đăng Dung,118,HERO_118,0,0,DD06/repo/server/hero_pool_100.js:503
+40,Thăng Long,15,4,hạ,Nguyễn Bỉnh Khiêm,119,HERO_119,0,0,DD06/repo/server/hero_pool_100.js:516
+41,Thăng Long,16,4,hạ,Nguyễn Kim,120,HERO_120,0,0,DD06/repo/server/hero_pool_100.js:529
+42,Thăng Long,17,4,hạ,Trịnh Kiểm,121,HERO_121,0,0,DD06/repo/server/hero_pool_100.js:542
+43,Thăng Long,18,4,hạ,Trịnh Tùng,122,HERO_122,0,0,DD06/repo/server/hero_pool_100.js:555
+44,Thăng Long,19,4,hạ,Mạc Đăng Doanh,123,HERO_123,0,0,DD06/repo/server/hero_pool_100.js:568
+45,Thăng Long,20,4,hạ,Đinh Liễn,31,HERO_31,31,31,DD06/repo/server/hero_pool_100.js:581
+46,Thăng Long,21,4,hạ,Nguyễn Bặc,33,HERO_33,33,33,DD06/repo/server/hero_pool_100.js:594
+47,Thăng Long,22,4,hạ,Đinh Điền,32,HERO_32,32,32,DD06/repo/server/hero_pool_100.js:607
+48,Thăng Long,23,4,hạ,Lê Long Đĩnh,37,HERO_37,37,37,DD06/repo/server/hero_pool_100.js:620
+49,Thăng Long,24,4,hạ,Đào Cam Mộc,38,HERO_38,38,38,DD06/repo/server/hero_pool_100.js:633
+50,Thăng Long,25,4,hạ,Thân Cảnh Phúc,45,HERO_45,45,45,DD06/repo/server/hero_pool_100.js:646
+51,Đông A,1,5,thượng,Trần Cảnh,48,HERO_48,48,48,DD06/repo/server/hero_pool_100.js:659
+52,Đông A,2,5,thượng,Trần Thủ Độ,49,HERO_49,49,49,DD06/repo/server/hero_pool_100.js:672
+53,Đông A,3,5,thượng,Trần Thánh Tông,51,HERO_51,51,51,DD06/repo/server/hero_pool_100.js:685
+54,Đông A,4,5,thượng,Trần Nhân Tông,52,HERO_52,52,52,DD06/repo/server/hero_pool_100.js:698
+55,Đông A,5,5,thượng,Trần Quốc Tuấn,53,HERO_53,53,53,DD06/repo/server/hero_pool_100.js:711
+56,Đông A,6,5,thượng,Trần Quang Khải,54,HERO_54,54,54,DD06/repo/server/hero_pool_100.js:724
+57,Đông A,7,5,thượng,Trần Nhật Duật,55,HERO_55,55,55,DD06/repo/server/hero_pool_100.js:737
+58,Đông A,8,5,thượng,Trần Quốc Toản,56,HERO_56,56,56,DD06/repo/server/hero_pool_100.js:750
+59,Đông A,9,5,thượng,Trần Bình Trọng,57,HERO_57,57,57,DD06/repo/server/hero_pool_100.js:763
+60,Đông A,10,5,thượng,Trần Khánh Dư,58,HERO_58,58,58,DD06/repo/server/hero_pool_100.js:776
+61,Đông A,11,5,thượng,Phạm Ngũ Lão,59,HERO_59,59,59,DD06/repo/server/hero_pool_100.js:789
+62,Đông A,12,5,thượng,Yết Kiêu,60,HERO_60,60,60,DD06/repo/server/hero_pool_100.js:802
+63,Đông A,13,5,thượng,Dã Tượng,61,HERO_61,61,61,DD06/repo/server/hero_pool_100.js:815
+64,Đông A,14,6,hạ,Chu Văn An,67,HERO_67,67,67,DD06/repo/server/hero_pool_100.js:828
+65,Đông A,15,6,hạ,Trương Hán Siêu,68,HERO_68,68,68,DD06/repo/server/hero_pool_100.js:841
+66,Đông A,16,6,hạ,Mạc Đĩnh Chi,69,HERO_69,69,69,DD06/repo/server/hero_pool_100.js:854
+67,Đông A,17,6,hạ,Hồ Quý Ly,76,HERO_76,76,76,DD06/repo/server/hero_pool_100.js:867
+68,Đông A,18,6,hạ,Hồ Nguyên Trừng,78,HERO_78,78,78,DD06/repo/server/hero_pool_100.js:880
+69,Đông A,19,6,hạ,Đặng Dung,81,HERO_81,81,81,DD06/repo/server/hero_pool_100.js:893
+70,Đông A,20,6,hạ,Đặng Tất,82,HERO_82,82,82,DD06/repo/server/hero_pool_100.js:906
+71,Đông A,21,6,hạ,Lê Lợi,86,HERO_86,86,86,DD06/repo/server/hero_pool_100.js:919
+72,Đông A,22,6,hạ,Nguyễn Trãi,87,HERO_87,87,87,DD06/repo/server/hero_pool_100.js:932
+73,Đông A,23,6,hạ,Lê Lai,88,HERO_88,88,88,DD06/repo/server/hero_pool_100.js:945
+74,Đông A,24,6,hạ,Trần Nguyên Hãn,89,HERO_89,89,89,DD06/repo/server/hero_pool_100.js:958
+75,Đông A,25,6,hạ,Lưu Nhân Chú,90,HERO_90,90,90,DD06/repo/server/hero_pool_100.js:971
+76,Cận Đại,1,7,thượng,Nguyễn Hữu Cảnh,124,HERO_124,0,0,DD06/repo/server/hero_pool_100.js:984
+77,Cận Đại,2,7,thượng,Lê Quý Đôn,125,HERO_125,0,0,DD06/repo/server/hero_pool_100.js:997
+78,Cận Đại,3,7,thượng,Đoàn Thị Điểm,126,HERO_126,0,0,DD06/repo/server/hero_pool_100.js:1010
+79,Cận Đại,4,7,thượng,Nguyễn Nhạc,127,HERO_127,0,0,DD06/repo/server/hero_pool_100.js:1023
+80,Cận Đại,5,7,thượng,Nguyễn Huệ,128,HERO_128,0,0,DD06/repo/server/hero_pool_100.js:1036
+81,Cận Đại,6,7,thượng,Nguyễn Lữ,129,HERO_129,0,0,DD06/repo/server/hero_pool_100.js:1049
+82,Cận Đại,7,7,thượng,Bùi Thị Xuân,130,HERO_130,0,0,DD06/repo/server/hero_pool_100.js:1062
+83,Cận Đại,8,7,thượng,Trần Quang Diệu,131,HERO_131,0,0,DD06/repo/server/hero_pool_100.js:1075
+84,Cận Đại,9,7,thượng,Ngô Văn Sở,132,HERO_132,0,0,DD06/repo/server/hero_pool_100.js:1088
+85,Cận Đại,10,7,thượng,Nguyễn Ánh,133,HERO_133,0,0,DD06/repo/server/hero_pool_100.js:1101
+86,Cận Đại,11,7,thượng,Nguyễn Du,134,HERO_134,0,0,DD06/repo/server/hero_pool_100.js:1114
+87,Cận Đại,12,7,thượng,Nguyễn Công Trứ,135,HERO_135,0,0,DD06/repo/server/hero_pool_100.js:1127
+88,Cận Đại,13,7,thượng,Cao Bá Quát,136,HERO_136,0,0,DD06/repo/server/hero_pool_100.js:1140
+89,Cận Đại,14,8,hạ,Trương Định,137,HERO_137,0,0,DD06/repo/server/hero_pool_100.js:1153
+90,Cận Đại,15,8,hạ,Nguyễn Trung Trực,138,HERO_138,0,0,DD06/repo/server/hero_pool_100.js:1166
+91,Cận Đại,16,8,hạ,Nguyễn Tri Phương,139,HERO_139,0,0,DD06/repo/server/hero_pool_100.js:1179
+92,Cận Đại,17,8,hạ,Hoàng Diệu,140,HERO_140,0,0,DD06/repo/server/hero_pool_100.js:1192
+93,Cận Đại,18,8,hạ,Nguyễn Đình Chiểu,141,HERO_141,0,0,DD06/repo/server/hero_pool_100.js:1205
+94,Cận Đại,19,8,hạ,Đinh Công Tráng,142,HERO_142,0,0,DD06/repo/server/hero_pool_100.js:1218
+95,Cận Đại,20,8,hạ,Phạm Bành,143,HERO_143,0,0,DD06/repo/server/hero_pool_100.js:1231
+96,Cận Đại,21,8,hạ,Trịnh Tráng,144,HERO_144,0,0,DD06/repo/server/hero_pool_100.js:1244
+97,Cận Đại,22,8,hạ,Trịnh Sâm,145,HERO_145,0,0,DD06/repo/server/hero_pool_100.js:1257
+98,Cận Đại,23,8,hạ,Hoàng Ngũ Phúc,146,HERO_146,0,0,DD06/repo/server/hero_pool_100.js:1270
+99,Cận Đại,24,8,hạ,Nguyễn Trường Tộ,147,HERO_147,0,0,DD06/repo/server/hero_pool_100.js:1283
+100,Cận Đại,25,8,hạ,Phan Thanh Giản,148,HERO_148,0,0,DD06/repo/server/hero_pool_100.js:1296

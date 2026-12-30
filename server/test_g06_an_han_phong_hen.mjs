@@ -109,4 +109,17 @@ ok(!!graceEvt && graceEvt.graceRemoved.includes("h7"), "pruneIdle het an han: su
 ok(s7.serializeRoom(s7.getRoom(r7.room.code)).hostUserId === "a7", "pruneIdle het an han: chu phong chuyen a7");
 ok(s7.pruneIdle().filter((e) => e.graceExpired).length === 0, "pruneIdle lan sau khong phat lai su kien an han");
 
+// Va sot lan17: socket nua mo phong hen/sanh phai bi dong heartbeat de
+// an han 60s bat dau (truoc day chi socket trong tran duoc quet).
+import { readFileSync } from "node:fs";
+const serverSrc = readFileSync(new URL("./server.js", import.meta.url), "utf8");
+ok(serverSrc.includes("for (const ws of capsSockets.values())") &&
+   serverSrc.includes("_nowHb - ws.lastSeenAt > 35000") &&
+   serverSrc.includes('ws.close(1001, "Heartbeat timeout")'),
+  "quet heartbeat moi socket im >35s dong 1001 (ke phong hen/sanh)");
+ok(serverSrc.includes("socket.lastSeenAt = Date.now(); // G06"),
+  "moc lastSeenAt tu luc mo socket, socket chua gui tin cung bi quet");
+ok(serverSrc.indexOf("capsSockets.values()") < serverSrc.indexOf("if (rooms.size === 0) return;"),
+  "quet heartbeat chay ca khi khong co tran nao");
+
 console.log(`\nG06 DONG DAU PROBE: ${n} PASS`);
