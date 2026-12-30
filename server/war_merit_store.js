@@ -46,10 +46,13 @@ export function buildMeritLadder(entries = {}) {
   const rows = []; let npc_filtered_count = 0;
   for (const [uid, raw] of Object.entries(entries && typeof entries === "object" ? entries : {})) {
     const e = raw && typeof raw === "object" ? raw : { points: raw };
-    if (isNpcId(uid) || e.actor_kind === "npc" || e.isAI === true || e.is_npc === true) {
+    // CT0007 fail-closed: unknown/thieu co actor_kind, NPC, diem rac
+    // (khong phai so huu han >= 0) deu khong vao thang/khong suat.
+    if (isNpcId(uid) || e.actor_kind !== "human" || e.isAI === true || e.is_npc === true
+      || typeof e.points !== "number" || !Number.isFinite(e.points) || e.points < 0) {
       npc_filtered_count++; continue;
     }
-    const points = Math.max(0, Math.floor(Number(e.points) || 0));
+    const points = Math.floor(e.points);
     rows.push({ userId: uid, name: typeof e.name === "string" ? e.name.slice(0, 40) : "",
       points, score: points, wins: Math.max(0, Math.floor(Number(e.wins) || 0)),
       reachedAt: Number(e.reachedAt) > 0 ? Number(e.reachedAt) : null,
@@ -95,7 +98,7 @@ export async function meritAction(db, user, input, now = Date.now()) {
       if (!input.matchId || m.receipts[rk]) return { ok: true, duplicate: true, merit: m.merit };
       m.receipts[rk] = now;
       if (input.won) { meritPoints(m.merit, input.kind === "pvp" ? "pvp" : "npc"); m.merit.wins = (m.merit.wins || 0) + 1; }
-      const board = await tx.get("guilds", "merit_board_" + week).catch(() => null) || { entries: {} };
+      const board = await tx.get("guilds", "merit_board_" + week) || { entries: {} };
       board.entries = board.entries || {};
       const prev = board.entries[user.$id];
       const prevPoints = prev && typeof prev === "object" ? Number(prev.points) || 0 : Number(prev) || 0;
@@ -111,20 +114,31 @@ export async function meritAction(db, user, input, now = Date.now()) {
       return { ok: true, merit: m.merit, rank: m.merit.rank, human_rank: m.merit.rank };
     }
     if (input.action === "merit_view") {
+      const board = await tx.get("guilds", "merit_board_" + week) || { entries: {} };
       await tx.put("guild_members", user.$id, m);
-      const board = await tx.get("guilds", "merit_board_" + week).catch(() => null) || { entries: {} };
       return { ok: true, merit: m.merit, board: meritBoardView(board, user.$id, week) };
     }
     if (input.action === "merit_claim") {
       const prevWeek = meritPrevWeekKey(now);
+      if (isNpcId(user.$id) || input.actor_kind === "npc" || input.isAI === true)
+        return { ok: true, npc: true, reward: meritReward(0), week: prevWeek,
+          human_rank: null, walletDelta: { silver: 0 } };
       const key = `merit:${prevWeek}`;
       if (m.receipts[key]) return { ok: true, duplicate: true, merit: m.merit };
-      const boardPrev = await tx.get("guilds", "merit_board_" + prevWeek).catch(() => null);
+      // CT0007: loi kho that throw (rollback, khong bien lai); bang mat
+      // ma co dau vet choi tuan truoc thi treo doi chieu, khong fallback
+      // meritPrev.rank, khong cong Bac, khong ghi bien lai 0.
+      const boardPrev = await tx.get("guilds", "merit_board_" + prevWeek);
+      if (!boardPrev?.entries) {
+        const played = m.meritPrev?.week === prevWeek
+          && typeof m.meritPrev.points === "number" && m.meritPrev.points > 0;
+        if (played) return { ok: false, code: "merit_board_unavailable",
+          week: prevWeek, human_rank: null, walletDelta: { silver: 0 } };
+      }
       let rankPrev = 0;
       if (boardPrev?.entries && boardPrev.entries[user.$id] != null)
         rankPrev = buildMeritLadder(boardPrev.entries).ladder
           .find((e) => e.userId === user.$id)?.human_rank || 0;
-      else if (m.meritPrev?.week === prevWeek) rankPrev = m.meritPrev.rank || 0;
       const r = meritReward(rankPrev);
       m.receipts[key] = now;
       m.silver = Math.max(0, Math.floor(Number(m.silver) || 0)) + r.silver;

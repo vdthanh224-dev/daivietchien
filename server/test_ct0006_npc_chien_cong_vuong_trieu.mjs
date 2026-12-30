@@ -199,4 +199,63 @@ ok("history lineup giu npc_id/huy hieu/lai lich", () => {
   assert.equal(entry.lineup[0].badge, null);
 });
 
-console.log(`\nCT0006 PASS ${n}/${n}`);
+// --- CT0007 fail-closed claim ---
+{
+  const now = Date.UTC(2026, 11, 30, 5);
+  const prevWeek = meritPrevWeekKey(now);
+  const mkDb = (store, failKeys = new Set()) => ({ transaction: async (fn) => fn({
+    get: async (c, id) => { if (failKeys.has(`${c}:${id}`)) throw new Error("db_down");
+      return store.get(`${c}:${id}`) ?? null; },
+    put: async (c, id, v) => store.set(`${c}:${id}`, v),
+  }) });
+  // unknown/thieu co/diem rac khong vao thang
+  const lad = buildMeritLadder({
+    u_ok: { points: 100, actor_kind: "human" },
+    u_unknown: { points: 9999 },
+    u_flag: { points: 9998, actor_kind: "unknown" },
+    u_nan: { points: NaN, actor_kind: "human" },
+    u_str: { points: "9997", actor_kind: "human" },
+    u_neg: { points: -5, actor_kind: "human" },
+    bot_npc_a: { points: 9996, actor_kind: "human" },
+  });
+  assert.deepEqual(lad.ladder.map((e) => e.userId), ["u_ok"]);
+  // bang mat + dau vet choi: treo, khong Bac, khong bien lai, khong fallback hang cu
+  let store = new Map([["guild_members:accA",
+    { silver: 10, receipts: {}, meritPrev: { week: prevWeek, points: 500, rank: 1 } }]]);
+  let r = await meritAction(mkDb(store), { $id: "accA" }, { action: "merit_claim" }, now);
+  assert.equal(r.ok, false); assert.equal(r.code, "merit_board_unavailable");
+  assert.equal(store.get("guild_members:accA").silver, 10);
+  assert.ok(!store.get("guild_members:accA").receipts[`merit:${prevWeek}`]);
+  // loi kho throw: khong bien lai; kho lanh goi lai nhan dung
+  store.set(`guilds:merit_board_${prevWeek}`, { entries: {
+    accA: { points: 500, actor_kind: "human" } } });
+  await assert.rejects(meritAction(mkDb(store, new Set([`guilds:merit_board_${prevWeek}`])),
+    { $id: "accA" }, { action: "merit_claim" }, now), /db_down/);
+  assert.ok(!store.get("guild_members:accA").receipts[`merit:${prevWeek}`]);
+  r = await meritAction(mkDb(store), { $id: "accA" }, { action: "merit_claim" }, now);
+  assert.equal(r.reward.silver, 1000); assert.equal(store.get("guild_members:accA").silver, 1010);
+  // bot_npc claim: 0, npc, khong bien lai phat
+  store = new Map([["guild_members:bot_npc_x",
+    { silver: 0, receipts: {}, meritPrev: { week: prevWeek, points: 999, rank: 1 } }]]);
+  r = await meritAction(mkDb(store), { $id: "bot_npc_x" }, { action: "merit_claim" }, now);
+  assert.equal(r.npc, true); assert.equal(r.reward.silver, 0); assert.equal(r.human_rank, null);
+  assert.ok(!store.get("guild_members:bot_npc_x").receipts?.[`merit:${prevWeek}`]);
+  // bang 404 khong dau vet: thuong 0 + bien lai, duplicate sau
+  store = new Map([["guild_members:accZ", { silver: 3, receipts: {} }]]);
+  r = await meritAction(mkDb(store), { $id: "accZ" }, { action: "merit_claim" }, now);
+  assert.equal(r.reward.silver, 0);
+  r = await meritAction(mkDb(store), { $id: "accZ" }, { action: "merit_claim" }, now);
+  assert.equal(r.duplicate, true); assert.equal(store.get("guild_members:accZ").silver, 3);
+  // match/view loi kho: throw, khong ghi de bang
+  store = new Map([[`guilds:merit_board_${meritWeekKey(now)}`,
+    { entries: { u1: { points: 10, actor_kind: "human" } } }]]);
+  const failBoard = new Set([`guilds:merit_board_${meritWeekKey(now)}`]);
+  await assert.rejects(meritAction(mkDb(store, failBoard), { $id: "accA" },
+    { action: "merit_match", matchId: "mx", won: true, kind: "pvp" }, now), /db_down/);
+  await assert.rejects(meritAction(mkDb(store, failBoard), { $id: "accA" },
+    { action: "merit_view" }, now), /db_down/);
+  assert.deepEqual(Object.keys(store.get(`guilds:merit_board_${meritWeekKey(now)}`).entries), ["u1"]);
+  n++; console.log("PASS CT0007 fail-closed claim unknown/rac/fallback/bien-lai/bot_npc");
+}
+
+console.log(`\nCT0006+CT0007 PASS ${n}/${n}`);
