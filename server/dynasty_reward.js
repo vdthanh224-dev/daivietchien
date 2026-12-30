@@ -23,11 +23,12 @@ export const dynastyRequired = (modeId) =>
   modeId === "dynasty_5" ? 5 : modeId === "dynasty_8" ? 8 : 0;
 
 // So nguoi that cua tran: dem tai khoan phan biet o ghe khong AI/bot.
-// NPC lap cho khong tinh, khong nang bac thuong.
+// NPC lap cho khong tinh, khong nang bac thuong. G04: boss cung khong tinh.
 export function countDynastyHumans(slots = []) {
   const ids = new Set();
   for (const s of Array.isArray(slots) ? slots : []) {
-    if (!s || s.isAI === true || s.actor_kind === "npc") continue;
+    if (!s || s.isAI === true || s.actor_kind === "npc" || s.actor_kind === "boss"
+      || s.boss === true || (s.bossId != null && String(s.bossId).trim() !== "")) continue;
     const id = String(s.accountId || s.userId || "");
     if (!id || id === "empty" || id.startsWith("bot_") || id.startsWith("ai_")) continue;
     ids.add(id.replace(/_\d+$/, ""));

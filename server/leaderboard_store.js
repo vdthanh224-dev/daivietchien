@@ -76,10 +76,13 @@ const isHiddenMember = (m) => !m || typeof m !== "object" || Array.isArray(m)
 // CT0006/DD243: bang chi nguoi that. NPC chi lap ghe tran, khong hang/suat:
 // uid bot_/ai_ hoac co may (actor_kind=npc/isAI/is_npc) bi loc khoi bang,
 // ke ca ho so RAM/viewer tu khai. Nhan dien bang co/uid, khong parse ten:
-// nguoi that ten "[NPC] ..." van la nguoi that.
+// nguoi that ten "[NPC] ..." van la nguoi that. G04: boss (actor_kind=boss/
+// boss=true/bossId) cung khong hang/suat ke ca thieu isAI/bot_.
 export const isNpcLeaderboardId = (uid, rec = null) =>
   /^(bot_|ai_)/i.test(String(uid || ""))
-  || rec?.actor_kind === "npc" || rec?.isAI === true || rec?.is_npc === true;
+  || rec?.actor_kind === "npc" || rec?.actor_kind === "boss"
+  || rec?.boss === true || (rec?.bossId != null && String(rec.bossId).trim() !== "")
+  || rec?.isAI === true || rec?.is_npc === true;
 
 // hiddenIds: uid đã xóa/chờ xóa từ tombstone (deletion_retention_v1) và
 // chỉ mục chờ xóa (account_deletions_v1). Người đã purge không còn hàng

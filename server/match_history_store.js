@@ -5,20 +5,31 @@ export const MATCH_HISTORY_MODES = [...ENABLED_MODE_IDS];
 const clean=(v,n=64)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,n);
 const num=v=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)/100):0;};
 export function normalizeHistoryMode(mode){return MATCH_HISTORY_MODES.includes(mode)?mode:"";}
+// G04: ghe boss (bot_boss/bot_guild_boss, actor_kind="boss", boss=true,
+// bossId/boss_id) giu ten boss, khong huy hieu NPC/lai lich, khong phai human.
+// Khop is_boss_slot client CT0011. Nhan dien bang co/uid, khong parse ten.
+export function isBossSeat(p){
+  if(!p||typeof p!=="object")return false;
+  const uid=String(p.userId??p.user_id??p.uid??p.accountId??"");
+  if(uid==="bot_boss"||uid==="bot_guild_boss")return true;
+  if(p.boss===true||clean(p.actor_kind,16).toLowerCase()==="boss")return true;
+  const bossId=p.bossId??p.boss_id;
+  return bossId!=null&&String(bossId).trim()!=="";
+}
 export function sanitizeMatchHistoryEntry(raw){
   if(!raw||typeof raw!=="object")return null;
   const mode=normalizeHistoryMode(clean(raw.mode,32)); if(!mode)return null;
   const result=["win","loss","draw"].includes(raw.result)?raw.result:(raw.result==="won"?"win":raw.result==="lost"?"loss":"");
   if(!result)return null;
-  const lineup=Array.isArray(raw.lineup)?raw.lineup.slice(0,8).map(p=>({
+  const lineup=Array.isArray(raw.lineup)?raw.lineup.slice(0,8).map(p=>{const boss=isBossSeat(p);const npc=!boss&&!!p?.isAI;return {
     seat:Math.max(0,Math.min(8,Number(p?.seat)||0)),side:clean(p?.side,24),role:clean(p?.role,24),
     name:clean(p?.name,48),heroId:clean(p?.heroId,32),heroName:clean(p?.heroName,48),isAI:!!p?.isAI,
-    actor_kind:p?.isAI?"npc":"human",npc_id:p?.isAI?clean(p?.npc_id||p?.npcId,40)||null:null,
-    badge:p?.isAI?"NPC":null,chuc_vai:p?.isAI?clean(p?.chuc_vai,40)||null:null,
-    lai_lich:p?.isAI?clean(p?.lai_lich,160)||null:null,
-    disclaimer:p?.isAI?clean(p?.disclaimer,120)||null:null,social:null,
+    actor_kind:boss?"boss":npc?"npc":"human",npc_id:npc?clean(p?.npc_id||p?.npcId,40)||null:null,
+    badge:npc?"NPC":null,chuc_vai:npc?clean(p?.chuc_vai,40)||null:null,
+    lai_lich:npc?clean(p?.lai_lich,160)||null:null,
+    disclaimer:npc?clean(p?.disclaimer,120)||null:null,social:null,
     stats:p?.stats&&typeof p.stats==="object"?{damageDealt:num(p.stats.damageDealt),healingDone:num(p.stats.healingDone),kills:num(p.stats.kills),cardsPlayed:num(p.stats.cardsPlayed),mvpScore:num(p.stats.mvpScore),isMvp:!!p.stats.isMvp}:null
-  })).filter(p=>p.seat>0):[];
+  };}).filter(p=>p.seat>0):[];
   const _id=clean(raw.id||raw.matchId,96); if(!_id.includes(":"))return null; return {id:_id,at:Math.max(0,Number(raw.at)||0),mode,result,abandoned:!!raw.abandoned,
     heroId:clean(raw.heroId,32),heroName:clean(raw.heroName,48),
     stats:raw.stats&&typeof raw.stats==="object"?{damageDealt:num(raw.stats.damageDealt),healingDone:num(raw.stats.healingDone),kills:num(raw.stats.kills),cardsPlayed:num(raw.stats.cardsPlayed),mvpScore:num(raw.stats.mvpScore),isMvp:!!raw.stats.isMvp}:null,
@@ -63,6 +74,7 @@ export function buildMatchHistoryEntry({matchId,mode,seat,state,result,abandoned
   const mvpSeat=Object.entries(rawStats).filter(([,v])=>score(v)>0).sort((a,b)=>score(b[1])-score(a[1])||Number(a[0])-Number(b[0]))[0]?.[0];
   const statsBySeat=Object.fromEntries(Object.entries(rawStats).map(([k,v])=>[k,{...v,mvpScore:Math.round(score(v)*100)/100,isMvp:v?.isMvp??String(k)===String(mvpSeat)}]));
   const lineup=(state?.players||[]).map(p=>({seat:p.seat,side:p.teamId||"",role:p.role||"",name:p.userName||p.generalName||"",heroId:String(p.heroId||""),heroName:p.generalName||"",isAI:!!p.isAI,
+    userId:p.userId||p.accountId||"",boss:p.boss===true,bossId:p.bossId||p.boss_id||null,
     actor_kind:p.actor_kind||(p.isAI?"npc":"human"),npc_id:p.npc_id||null,badge:p.badge||null,
     chuc_vai:p.chuc_vai||null,lai_lich:p.lai_lich||null,disclaimer:p.disclaimer||null,
     stats:statsBySeat[p.seat]||statsBySeat[String(p.seat)]||null}));
