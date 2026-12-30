@@ -127,7 +127,9 @@ test('chat: allowlist 16 câu; minor/unknown chỉ câu mẫu, không gõ tự d
 test('đệm 72h: quá hạn xóa, báo cáo giữ (legal hold), gỡ hold rồi mới xóa', () => {
   const buf = createChatBuffer();
   const a = buf.add({ phraseId: 'hello' }, NOW);
-  const b = buf.add({ freeText: 'nội dung cần kiểm duyệt' }, NOW);
+  const b = buf.add({ freeText: 'nội dung cần kiểm duyệt', ageBand: '18_plus', freeTextAllowed: true }, NOW);
+  assert.equal(buf.add({ freeText: 'thiếu chứng minh qua cổng' }, NOW), null);
+  assert.equal(buf.add({ freeText: 'chưa đủ tuổi', ageBand: '16_17', freeTextAllowed: true }, NOW), null);
   assert.equal(a.expiresAt, NOW + CHAT_BUFFER_TTL_MS);
   assert.equal(a.freeText, null); // câu mẫu không lưu nội dung tự do
   assert.equal(buf.add({ phraseId: 'ngoai-allowlist' }, NOW), null);

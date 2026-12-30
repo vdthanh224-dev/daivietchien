@@ -5005,7 +5005,8 @@ function resolveBaiCocAction(state, continuation, nullified) {
       const damageResult = applyDamageToPlayer(state, actorSeat, 1, "Bãi Cọc Bạch Đằng", "NORMAL", false, {
         skipRecordDamageTaken: true,
         attackerSeat: Number(trap?.attachedBySeat) || 0,
-        singleTargetScrollCasterSeat: Number(trap?.attachedBySeat) || 0
+        singleTargetScrollCasterSeat: Number(trap?.attachedBySeat) || 0,
+        camNangSeat: Number(trap?.attachedBySeat) || 0, camNangTiLe: 1
       });
       if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
         state.pendingAfterUatKhi = { type: "RESET_WAITING" };
@@ -6635,7 +6636,7 @@ function finishScrollEffect(state, card, casterSeat, targetSeat, payload) {
 
   if (card.subType === CARD_SUBTYPES.KHO_NHUC_KE) {
     discardCard(state, card);
-    const damageResult = applyDamageToPlayer(state, casterSeat, 1, "Khổ Nhục Kế");
+    const damageResult = applyDamageToPlayer(state, casterSeat, 1, "Khổ Nhục Kế", "NORMAL", false, { attackerSeat: casterSeat, camNangSeat: casterSeat, camNangTiLe: 70 / 120 });
     recordAction(state, {
       type: "PLAY_KHO_NHUC_KE",
       casterSeat,
@@ -10682,7 +10683,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       state.waitingTimer = 0;
       const damageResult = applyDamageToPlayer(state, victim.seat, 1, "Thủy Triều Rút", "WATER", false, {
         attackerSeat: Number(selection.casterSeat) || 0,
-        singleTargetScrollCasterSeat: Number(selection.casterSeat) || 0
+        singleTargetScrollCasterSeat: Number(selection.casterSeat) || 0,
+        camNangSeat: Number(selection.casterSeat) || 0, camNangTiLe: 1
       });
       if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
         state.pendingAfterUatKhi = { type: "RESET_WAITING" };
@@ -11355,7 +11357,7 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
 
     let aoeDamageResult = { finalDamage: 0, armorEffect: "", armorChargesRemaining: -1, armorExpired: false };
     if (!satisfied) {
-      aoeDamageResult = applyDamageToPlayer(state, respondentSeat, 1, "đòn diện rộng", state.activeCard?.bossWave ? "WATER" : "NORMAL");
+      aoeDamageResult = applyDamageToPlayer(state, respondentSeat, 1, "đòn diện rộng", state.activeCard?.bossWave ? "WATER" : "NORMAL", false, state.activeCard?.bossWave ? { bossWaveDamage: true } : { attackerSeat: Number(state.activeCard?.casterSeat) || 0, camNangSeat: Number(state.activeCard?.casterSeat) || 0, camNangTiLe: 1 });
       if (["AWAIT_NEAR_DEATH", "AWAIT_TRUNG_KIEN", "AWAIT_HICH_NGHIA_REVIVE"].includes(state.phase)) {
         return { success: true, state };
       }
@@ -11535,7 +11537,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       // duelist is the actual attacker, even when the original card caster
       // lost the duel.
       attackerSeat: duelWinnerSeat,
-      singleTargetScrollCasterSeat: Number(state.activeCard?.casterSeat) || Number(state.duelCasterSeat) || 0
+      singleTargetScrollCasterSeat: Number(state.activeCard?.casterSeat) || Number(state.duelCasterSeat) || 0,
+      camNangSeat: Number(state.activeCard?.casterSeat) || Number(state.duelCasterSeat) || 0, camNangTiLe: 1
     });
     if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
       state.pendingAfterUatKhi = { type: "DUEL" };
@@ -11955,12 +11958,33 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     const atkSeat0 = Number(options?.attackerSeat) || Number(options?.singleTargetScrollCasterSeat)
       || Number(state.activeCard?.casterSeat) || Number(state.turnSeat) || 0;
     const atk0 = state.players.find((x) => x.seat === atkSeat0);
-    // V2: Trảm = 2,5 x Võ; mỗi điểm cộng (Miếng Trầu) = +87,5 trước giảm Trí.
-    // Diệt Yêu không nhân 2,5. Cẩm Nang 1 điểm = 120 (Khổ Nhục Kế giữ 70).
-    damage = isDirectSlashDamage
-      ? Math.max(0, (options.dietYeu || state.activeCard?.dietYeu ? (Number(atk0?.voLuc) || 70)
-        : 2.5 * (Number(atk0?.voLuc) || 70)) + (Number(damage) - 1) * 87.5)
-      : Number(damage) * (sourceDescription === "Khổ Nhục Kế" ? BIG_HP_UNIT : 120);
+    // PHAN CUOI 2026-12-31: Tram + Cam Nang sat thuong = 2,5 x Vo
+    // nguoi gay/dung; skill sat thuong = SO PHANG goc; linh giu luat cu;
+    // TAT CA qua giam Tri nguoi nhan gocx100/(100+Tri), giam phang tru sau.
+    // Cam Nang thay so phang 120/diem: ti le cu so 120 — Gioc Toi/Mua Ten/
+    // Huyet Chien/Thuy Trieu Rut/Bai Coc 120 -> ti le 1 (goc 2,5xVo nguoi
+    // dung); Dai Hong Thuy 360 = 3 diem x ti le 1 (goc 7,5xVo nguoi ghim);
+    // Kho Nhuc Ke 70 -> ti le 70/120 (goc 2,5xVo x 70/120, nguoi dung tu nhan).
+    // Skill/linh 1 diem khong phai Cam Nang giu thang cu x120/diem nhu truoc
+    // (so phang lon da bigScaled giu nguyen goc).
+    const tiLeCamNangMacDinh = { "Giặc Tới": 1, "Mưa Tên Liên Châu": 1,
+      "Huyết Chiến": 1, "Thủy Triều Rút": 1, "Bãi Cọc Bạch Đằng": 1,
+      "Đại Hồng Thủy": 1, "Khổ Nhục Kế": 70 / 120 }[sourceDescription];
+    const laCamNang = !options.bossWaveDamage && (Number.isFinite(Number(options.camNangTiLe))
+      || tiLeCamNangMacDinh !== undefined);
+    if (isDirectSlashDamage) {
+      damage = Math.max(0, (options.dietYeu || state.activeCard?.dietYeu ? (Number(atk0?.voLuc) || 70)
+        : 2.5 * (Number(atk0?.voLuc) || 70)) + (Number(damage) - 1) * 87.5);
+    } else if (laCamNang) {
+      const nguoiDungSeat = Number(options.camNangSeat) || Number(options.singleTargetScrollCasterSeat)
+        || Number(options.attackerSeat) || atkSeat0;
+      const nguoiDung = state.players.find((x) => x.seat === nguoiDungSeat);
+      const voNguoiDung = Number(nguoiDung?.voLuc) > 0 ? Number(nguoiDung.voLuc) : 70;
+      const tiLe = Number.isFinite(Number(options.camNangTiLe)) ? Number(options.camNangTiLe) : tiLeCamNangMacDinh;
+      damage = Number(damage) * 2.5 * voNguoiDung * tiLe;
+    } else {
+      damage = Number(damage) * 120;
+    }
     options = { ...options, bigScaled: true };
   }
 
@@ -13109,10 +13133,11 @@ function applyPendingJudgement(state) {
   if (judgementCardType === CARD_SUBTYPES.DAI_HONG_THUY) {
     if (isHit) {
       discardCard(state, cardObj);
-      applyDamageToPlayer(state, targetSeat, state.bigStats ? 360 : 3, "Đại Hồng Thủy", "WATER", false, {
+      applyDamageToPlayer(state, targetSeat, 3, "Đại Hồng Thủy", "WATER", false, {
         attackerSeat: Number(cardObj.attachedBySeat) || 0,
         singleTargetScrollCasterSeat: Number(cardObj.attachedBySeat) || 0,
-        isMajorDamage: true, bigScaled: !!state.bigStats
+        camNangSeat: Number(cardObj.attachedBySeat) || 0, camNangTiLe: 1,
+        isMajorDamage: true
       });
       if (state.phase === "PLAY" && startPendingDamageSkillPrompt(state)) {
         state.pendingAfterUatKhi = { type: "TURN_START" };

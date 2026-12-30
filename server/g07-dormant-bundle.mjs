@@ -60,6 +60,10 @@ export function sanitizeEntries(entries) {
     if (!cleanKey(e.userId) || /^(bot_|ai_)/i.test(e.userId)) {
       rejected.push({ userId: typeof e.userId === "string" ? e.userId : null, reason: "USER_ID_DIRTY" }); continue;
     }
+    if (["isAI", "is_npc", "actorAlive", "verifiedHuman"].some(
+      (k) => e[k] !== undefined && typeof e[k] !== "boolean")) {
+      return { rows: [], rejected, fatal: "FLAG_VALUE_NOT_BOOLEAN" }; // DD97
+    }
     if (e.actor_kind !== "human" || e.isAI === true || e.is_npc === true) {
       rejected.push({ userId: e.userId, reason: "NOT_HUMAN" }); continue;
     }
@@ -67,6 +71,7 @@ export function sanitizeEntries(entries) {
       rejected.push({ userId: e.userId, reason: "ACTOR_DEAD" }); continue;
     }
     if (typeof e.points !== "number" || !Number.isFinite(e.points) || e.points < 0
+      || e.points > Number.MAX_SAFE_INTEGER
       || (e.wins !== undefined && (!Number.isSafeInteger(e.wins) || e.wins < 0))
       || (e.reachedAt !== undefined && (typeof e.reachedAt !== "number"
           || !Number.isFinite(e.reachedAt) || e.reachedAt < 0))) {
@@ -133,6 +138,7 @@ function holdAll(reason, rows, extra = {}) {
 
 // ---------- DD70 cưỡng chế cổng phát + probe ----------
 export function probeGate(config = DEFAULT_CONFIG) {
+  if (!isPlain(config)) config = DEFAULT_CONFIG;
   const dispatchAllowed = config.enabled === true
     && POLICIES.includes(config.policyId)
     && config.humanOnlySourceVerified === true
@@ -148,6 +154,7 @@ export function probeGate(config = DEFAULT_CONFIG) {
 }
 
 export function evaluateMeritPayout({ envelope, entries, config = DEFAULT_CONFIG } = {}) {
+  if (!isPlain(config)) config = DEFAULT_CONFIG;
   let weekKey = null;
   if (envelope !== undefined) {
     const v = validateEnvelope(envelope);
@@ -262,6 +269,14 @@ export class OneLedger {
   // Đối soát: mở + Σdelta = đóng khai báo? Lệch báo đúng diff, không sửa lén,
   // không cắt trần dù số vượt mọi ngưỡng cũ.
   reconcile(currency, opening, declaredClosing) {
+    const toBig = (v) => typeof v === "bigint" ? v
+      : Number.isSafeInteger(v) ? BigInt(v)
+      : typeof v === "string" && /^-?\d+$/.test(v) ? BigInt(v) : null;
+    if (!cleanKey(currency) || toBig(opening) === null || toBig(declaredClosing) === null) {
+      return { ok: false, error: "RECONCILE_INPUT_INVALID", currency: currency ?? null,
+        closing: null, diff: null, capApplied: false };
+    }
+    opening = toBig(opening); declaredClosing = toBig(declaredClosing);
     const closing = this.balance(currency, opening);
     const diff = closing - BigInt(declaredClosing);
     return { ok: diff === 0n, currency, closing: closing.toString(),
@@ -289,6 +304,9 @@ export function reconcileGateResult(result) {
   const errors = [];
   if (!isPlain(result)) return { ok: false, errors: ["RESULT_INVALID"], capApplied: false };
   if (result.capApplied !== false) errors.push("CAP_APPLIED_FORBIDDEN");
+  if (!["PAY", "HOLD"].includes(result.decision)) errors.push("DECISION_INVALID");
+  if (![result.totalPaid, result.totalHeld, result.totalProposed]
+    .every((n) => Number.isSafeInteger(n) && n >= 0)) errors.push("TOTALS_INVALID");
   const payout = Array.isArray(result.payout) ? result.payout : null;
   const held = Array.isArray(result.held) ? result.held : null;
   if (!payout || !held) errors.push("PAYOUT_OR_HELD_INVALID");
@@ -301,6 +319,21 @@ export function reconcileGateResult(result) {
       }
       if (p.silver !== suatA(p.rank)) errors.push("PAYOUT_SILVER_OFF_SCALE");
       ids.add(p.userId); ranks.add(p.rank);
+    }
+    for (const h of held) {
+      if (!isPlain(h) || !cleanKey(h.userId) || ids.has(h.userId)) {
+        errors.push("HELD_USER_DUP_OR_DIRTY");
+      }
+      if (h?.proposedSilver !== undefined
+        && (!Number.isSafeInteger(h.proposedSilver) || h.proposedSilver < 0)) {
+        errors.push("HELD_SILVER_INVALID");
+      }
+      if (h?.proposedRank !== undefined
+        && (!Number.isSafeInteger(h.proposedRank) || h.proposedRank < 1
+          || h.proposedRank > TOP_N || ranks.has(h.proposedRank))) {
+        errors.push("HELD_RANK_INVALID");
+      }
+      if (isPlain(h)) { ids.add(h.userId); if (h.proposedRank) ranks.add(h.proposedRank); }
     }
     const paid = payout.reduce((s, p) => s + (p.silver || 0), 0);
     const heldSilver = held.reduce((s, h) => s + (h.proposedSilver || 0), 0);
@@ -323,6 +356,13 @@ export class DeferredPayoutQueue {
   enqueue(result, weekKey) {
     if (!cleanKey(weekKey) || !reconcileGateResult(result).ok) {
       return { ok: false, error: "ENQUEUE_INVALID" };
+    }
+    const planned = [...result.payout.map((p) => [p.userId, p.silver, "QUEUED"]),
+      ...result.held.filter((h) => h.proposedSilver > 0)
+        .map((h) => [h.userId, h.proposedSilver, "HELD"])];
+    for (const [userId, silver] of planned) {
+      const cu = this.items.get(`merit:${weekKey}:${userId}`);
+      if (cu && cu.silver !== silver) return { ok: false, error: "RECEIPT_CONFLICT" };
     }
     let added = 0, duplicate = 0;
     const put = (userId, silver, status) => {

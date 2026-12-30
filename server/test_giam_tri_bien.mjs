@@ -20,15 +20,19 @@ function game(tri, vo = 80) {
 }
 const lost = (s) => 5000 - s.players[1].hp;
 
-// Cam nang / ky nang 1 diem = goc 120: Tri 0/100/300 -> 120/60/30
-for (const [tri, want] of [[0, 120], [100, 60], [300, 30]]) {
+// Cam Nang phan cuoi: goc 2,5xVo nguoi dung (Vo 80 -> 200):
+// Tri 0/100/300 -> 200/100/50
+for (const [tri, want] of [[0, 200], [100, 100], [300, 50]]) {
   const s = game(tri);
   applyDamageToPlayer(s, 2, 1, "Mưa Tên Liên Châu", "NORMAL", false, { attackerSeat: 1 });
   assert.equal(lost(s), want, `cam nang Tri ${tri}`);
 }
-// Kho Nhuc Ke goc 70: Tri 100 -> 35
+// Kho Nhuc Ke ti le cu 70/120: goc 2,5x80x70/120=116,67, Tri 100 -> 58
 { const s = game(100); applyDamageToPlayer(s, 2, 1, "Khổ Nhục Kế", "NORMAL", false, { attackerSeat: 1 });
-  assert.equal(lost(s), 35); }
+  assert.equal(lost(s), 58); }
+// Dai Hong Thuy 3 diem ti le 1: goc 7,5x80=600, Tri 100 -> 300
+{ const s = game(100); applyDamageToPlayer(s, 2, 3, "Đại Hồng Thủy", "WATER", false, { attackerSeat: 1 });
+  assert.equal(lost(s), 300); }
 // Tram: Vo 80 -> goc 200 (x2,5 chi o Tram): Tri 0/100/300 -> 200/100/50
 for (const [tri, want] of [[0, 200], [100, 100], [300, 50]]) {
   const s = game(tri);

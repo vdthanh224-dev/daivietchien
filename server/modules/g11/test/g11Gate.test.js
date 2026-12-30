@@ -10,11 +10,14 @@ const ALL_OFF = {
   legal_gate: false, free_chat: false, recovery_debit: false,
   epoch_approved: false, ceremony_visible: false, reward_enabled: false,
   dragon_ly_visible: false, shop_open: false,
+  missing_legal_checks: [...G.LEGAL_CHECKS],
   missing_shop_gates: [...G.SHOP_GATES],
 };
 // Fixture CHỈ để test logic mở cổng; không phải phán/giá/ngày thật.
 const OPEN_FIXTURE = {
   legal_gate_enabled: true, free_chat_enabled: true, recovery_debit_enabled: true,
+  legal_checks: Object.fromEntries(G.LEGAL_CHECKS.map((k) => [k, true])),
+  sms_provider: 'owner-connected', // fixture test logic, khong phai noi that
   epoch_status: 'approved', epoch_monday: '2027-01-04', // thứ Hai, fixture
   ceremony_visible: true, reward_enabled: true,
   shop_buy_enabled: true, sale_open: true,

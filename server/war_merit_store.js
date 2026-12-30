@@ -6,6 +6,7 @@
 // Thieu nguoi that thi suat huy, khong phat cho NPC, khong chia lai.
 // Bien lai merit:<week> chong phat doi. Cong diem nguoi that giu cu:
 // PvP thang 108, thang NPC giam dan.
+import { reconcileGateResult } from "./g07-dormant-bundle.mjs";
 export const MERIT_PERIOD = "week";
 export const MERIT_TOP_N = 100;
 export const MERIT_REWARD_TIERS = Object.freeze([
@@ -40,22 +41,44 @@ export function meritReward(rank) {
     : { silver: 0, rice: 0, bac_suat: null, human_rank: r > 0 ? r : null };
 }
 const isNpcId = (uid) => /^(bot_|ai_)/i.test(String(uid || ""));
+const cleanUid = (s) => typeof s === "string" && s.length > 0 && s.trim() === s
+  && !/[\p{Cf}\u0000-\u001f\u007f-\u009f]/u.test(s);
 // Thang nguoi that tu board.entries ({uid:points} cu hoac {uid:{...}}).
 // NPC bi loc khong hang; hoa diem: diem -> thang -> dat som -> uid.
+// DD97/DD108 (tang-toc25 lan09): hang co rac/uid ban/actor chet/score rac
+// vao quarantined (khong thang/khong suat, khong trim-gop); neu hang cach
+// ly co the o vung suat (diem khong doc duoc, hoac thang chua du 100, hoac
+// diem >= diem hang 100) thi hold_required: claim hoan, khong dot bien lai.
+// NPC ro co (actor_kind npc/isAI/is_npc boolean true/bot_) loc nhu cu,
+// khong giu phat nguoi that.
 export function buildMeritLadder(entries = {}) {
-  const rows = []; let npc_filtered_count = 0;
-  for (const [uid, raw] of Object.entries(entries && typeof entries === "object" ? entries : {})) {
-    const e = raw && typeof raw === "object" ? raw : { points: raw };
-    // CT0007 fail-closed: unknown/thieu co actor_kind, NPC, diem rac
-    // (khong phai so huu han >= 0) deu khong vao thang/khong suat.
+  const rows = []; let npc_filtered_count = 0; const quarantined = [];
+  const plain = entries && typeof entries === "object" && !Array.isArray(entries);
+  for (const [uid, raw] of Object.entries(plain ? entries : {})) {
+    const e = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : { points: raw };
+    const pts = typeof e.points === "number" && Number.isFinite(e.points)
+      && e.points >= 0 && e.points <= Number.MAX_SAFE_INTEGER
+      ? Math.floor(e.points) : null;
+    const flagGarbage = ["isAI", "is_npc", "is_bot", "actorAlive"].some(
+      (k) => e[k] !== undefined && typeof e[k] !== "boolean");
+    if (!cleanUid(uid) || flagGarbage || pts === null
+      || (e.wins !== undefined && (!Number.isSafeInteger(e.wins) || e.wins < 0))
+      || (e.reachedAt !== undefined && e.reachedAt !== null
+        && (typeof e.reachedAt !== "number" || !Number.isFinite(e.reachedAt)
+          || e.reachedAt < 0))) {
+      quarantined.push({ userId: uid, points: pts,
+        reason: !cleanUid(uid) ? "USER_ID_DIRTY" : flagGarbage
+          ? "FLAG_VALUE_NOT_BOOLEAN" : pts === null ? "SCORE_GARBAGE" : "ROW_FIELD_GARBAGE" });
+      continue;
+    }
     if (isNpcId(uid) || e.actor_kind !== "human" || e.isAI === true || e.is_npc === true
-      || typeof e.points !== "number" || !Number.isFinite(e.points) || e.points < 0) {
+      || e.is_bot === true || e.actorAlive === false
+      || e.status === "dead" || e.status === "deleted") {
       npc_filtered_count++; continue;
     }
-    const points = Math.floor(e.points);
     rows.push({ userId: uid, name: typeof e.name === "string" ? e.name.slice(0, 40) : "",
-      points, score: points, wins: Math.max(0, Math.floor(Number(e.wins) || 0)),
-      reachedAt: Number(e.reachedAt) > 0 ? Number(e.reachedAt) : null,
+      points: pts, score: pts, wins: e.wins ?? 0,
+      reachedAt: e.reachedAt > 0 ? e.reachedAt : null,
       actor_kind: "human", is_npc: false, eligible_for_human_rewards: true });
   }
   rows.sort((a, b) => b.points - a.points || b.wins - a.wins
@@ -63,16 +86,22 @@ export function buildMeritLadder(entries = {}) {
     || a.userId.localeCompare(b.userId));
   rows.forEach((row, i) => { row.rank = i + 1; row.human_rank = i + 1;
     const r = meritReward(i + 1); row.rewardSilver = r.silver; row.bac_suat = r.bac_suat; });
-  return { ladder: rows, npc_filtered_count };
+  const cutoff = rows.length >= MERIT_TOP_N ? rows[MERIT_TOP_N - 1].points : null;
+  const hold_required = quarantined.some((q) => q.points === null
+    || cutoff === null || q.points >= cutoff);
+  return { ladder: rows, npc_filtered_count, quarantined,
+    quarantined_count: quarantined.length, hold_required };
 }
 export function meritBoardView(board, viewerId, week) {
-  const { ladder, npc_filtered_count } = buildMeritLadder(board?.entries || {});
+  const { ladder, npc_filtered_count, quarantined_count, hold_required } =
+    buildMeritLadder(board?.entries || {});
   const self = ladder.find((e) => e.userId === viewerId) || null;
   const above = self && self.human_rank > 1 ? ladder[self.human_rank - 2] : null;
   return { ok: true, period: MERIT_PERIOD, ky_loai: "tuan", week, muc_suat: "A",
     leaderboard_human_only: true, npc_fill_enabled: true, bot_ladder_enabled: false,
     phu_de: MERIT_BOARD_SUBTITLE, total_human: ladder.length, total: ladder.length,
-    npc_filtered_count, top_n: MERIT_TOP_N, total_max_silver: MERIT_TOTAL_MAX_SILVER,
+    npc_filtered_count, quarantined_count, hold_required,
+    top_n: MERIT_TOP_N, total_max_silver: MERIT_TOTAL_MAX_SILVER,
     reward_tiers: MERIT_REWARD_TIERS.map((t) => ({ ...t })),
     entries: ladder.slice(0, MERIT_TOP_N).map(({ userId, reachedAt, ...rest }) => rest),
     self: self ? { ...self, gap_to_above: above ? above.points - self.points : null } : null,
@@ -92,6 +121,14 @@ export async function meritAction(db, user, input, now = Date.now()) {
     }
     if (m.merit.day !== day) { m.merit.day = day; m.merit.dayPoints = 0; m.merit.npcWins = 0; m.merit.npcDay = 0; }
     if (input.action === "merit_match") {
+      if (["isAI", "is_npc"].some((k) => input[k] !== undefined
+          && typeof input[k] !== "boolean")
+        || (input.actor_kind !== undefined
+          && !["human", "npc"].includes(input.actor_kind))
+        || (input.matchId !== undefined && !cleanUid(String(input.matchId)))) {
+        return { ok: false, code: "merit_actor_flag_garbage", merit: m.merit,
+          walletDelta: { silver: 0 } };
+      }
       if (isNpcId(user.$id) || input.actor_kind === "npc" || input.isAI === true)
         return { ok: true, npc: true, merit: null, rank: null, human_rank: null };
       const rk = "meritmatch:" + String(input.matchId || "");
@@ -132,6 +169,8 @@ export async function meritAction(db, user, input, now = Date.now()) {
       // Entry cua chinh uid co mat nhung unknown/rac thi fail-closed
       // 0 + bien lai nhu cu; khong co dau vet thi 0 + bien lai.
       const boardPrev = await tx.get("guilds", "merit_board_" + prevWeek);
+      const hold = (code) => ({ ok: false, code, week: prevWeek,
+        human_rank: null, walletDelta: { silver: 0 } });
       const entriesPrev = boardPrev?.entries;
       const entriesLaRecord = !!entriesPrev && typeof entriesPrev === "object"
         && !Array.isArray(entriesPrev);
@@ -142,16 +181,49 @@ export async function meritAction(db, user, input, now = Date.now()) {
         && (typeof m.meritPrev.points !== "number"
           || !Number.isFinite(m.meritPrev.points) || m.meritPrev.points > 0
           || (typeof m.meritPrev.rank === "number" && m.meritPrev.rank > 0));
-      if (dauVet && (!entriesLaRecord || !coUid))
-        return { ok: false, code: "merit_board_unavailable",
-          week: prevWeek, human_rank: null, walletDelta: { silver: 0 } };
-      let rankPrev = 0;
-      if (coUid)
-        rankPrev = buildMeritLadder(entriesPrev).ladder
-          .find((e) => e.userId === user.$id)?.human_rank || 0;
+      if (!entriesLaRecord) {
+        if (dauVet || entriesPrev) return hold("merit_board_unavailable");
+        // Hop dong CT0007: bang 404 khong dau vet -> thuong 0 + bien lai.
+        m.receipts[key] = now;
+        await tx.put("guild_members", user.$id, m);
+        return { ok: true, reward: meritReward(0), week: prevWeek,
+          human_rank: null, walletDelta: { silver: 0 }, board_unavailable: true };
+      }
+      if (dauVet && !coUid) return hold("merit_board_unavailable");
+      // DD97: envelope bang co rac/mau thuan -> hoan toan ky cho nguoi nay.
+      if (["bot_ladder_enabled", "npc_flags_complete", "human_only_attested"].some(
+          (k) => boardPrev[k] !== undefined && typeof boardPrev[k] !== "boolean")
+        || (boardPrev.flags !== undefined && (!Array.isArray(boardPrev.flags)
+          || boardPrev.flags.some((f) => !["shadow", "probe"].includes(f))))
+        || (boardPrev.bot_ladder_enabled === true
+          && boardPrev.human_only_attested === true)) {
+        return hold("merit_board_envelope_garbage");
+      }
+      const built = buildMeritLadder(entriesPrev);
+      if (built.hold_required) return hold("merit_board_quarantine_hold");
+      const rankPrev = coUid
+        ? built.ladder.find((e) => e.userId === user.$id)?.human_rank || 0 : 0;
       const r = meritReward(rankPrev);
+      // DD114: doi soat proposed = paid + held, khong tran, truoc khi ghi;
+      // so du Bac rac thi hoan chu khong clamp/xoa len.
+      if (m.silver !== undefined
+        && (!Number.isSafeInteger(m.silver) || m.silver < 0)) {
+        return hold("merit_wallet_garbage");
+      }
+      const top = built.ladder.slice(0, MERIT_TOP_N);
+      const payout = r.silver > 0
+        ? [{ userId: user.$id, rank: rankPrev, silver: r.silver }] : [];
+      const heldRows = top.filter((x) => x.userId !== user.$id)
+        .map((x) => ({ userId: x.userId, proposedRank: x.rank,
+          proposedSilver: x.rewardSilver }));
+      const rec = reconcileGateResult({ decision: "PAY", capApplied: false,
+        burnReceipt: payout.length > 0, payout, held: heldRows,
+        totalPaid: r.silver,
+        totalHeld: heldRows.reduce((s, x) => s + x.proposedSilver, 0),
+        totalProposed: top.reduce((s, x) => s + x.rewardSilver, 0) });
+      if (!rec.ok) return hold("merit_reconcile_failed");
       m.receipts[key] = now;
-      m.silver = Math.max(0, Math.floor(Number(m.silver) || 0)) + r.silver;
+      m.silver = (m.silver ?? 0) + r.silver; // khong tran: so du lon giu nguyen
       await tx.put("guild_members", user.$id, m);
       return { ok: true, reward: r, week: prevWeek, human_rank: rankPrev || null,
         walletDelta: { silver: r.silver } };
