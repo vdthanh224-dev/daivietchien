@@ -283,7 +283,8 @@ await s5.act({ action: "JOIN_DRAFT", roomId: started5.roomId, seat: mySeat5, mod
 assert.equal(lastMsg(s5, "DRAFT_JOINED").assignedSeat, mySeat5, "JOIN_DRAFT must bind into the directly started draft room");
 assert.equal(fetchCount, 0, "Custom room creation, join, and full Dynasty start must perform 0 Appwrite calls");
 
-// Test disconnect promotes remaining member cleanly in a waiting room
+// G06 DD211: disconnect phong hen Vuong Trieu giu cho an han 60s,
+// chu phong chua chuyen ngay; noi lai lay dung ghe/chu phong.
 const d1 = await connectSocket("dc_1", "DC Host");
 const d2 = await connectSocket("dc_2", "DC Guest");
 await d1.act({ action: "CUSTOM_ROOM_CREATE", modeId: "dynasty_8" });
@@ -291,7 +292,15 @@ const dcCode = lastMsg(d1, "CUSTOM_ROOM_STATE").room.code;
 await d2.act({ action: "CUSTOM_ROOM_JOIN", code: dcCode });
 d1.close();
 await new Promise((r) => setImmediate(r));
-assert.equal(lastMsg(d2, "CUSTOM_ROOM_STATE").room.hostUserId, "dc_2");
+const heldState = lastMsg(d2, "CUSTOM_ROOM_STATE").room;
+assert.equal(heldState.hostUserId, "dc_1", "an han 60s: chua chuyen chu ngay khi ngat");
+assert.equal(heldState.slots.find((sl) => sl.userId === "dc_1")?.disconnected, true);
+assert.ok(heldState.slots.find((sl) => sl.userId === "dc_1")?.graceDeadlineAt > Date.now());
+const d1b = await connectSocket("dc_1", "DC Host");
+await d1b.act({ action: "CUSTOM_ROOM_JOIN", code: dcCode });
+const rejoinedState = lastMsg(d2, "CUSTOM_ROOM_STATE").room;
+assert.equal(rejoinedState.hostUserId, "dc_1");
+assert.equal(rejoinedState.slots.find((sl) => sl.userId === "dc_1")?.disconnected, false);
 
 // Three friends enter the boss draft together. Seat 4 always belongs to the AI.
 const bs=[];

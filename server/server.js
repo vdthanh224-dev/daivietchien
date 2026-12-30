@@ -2328,6 +2328,7 @@ function tickDraftRoom(roomId, room) {
 setInterval(() => {
   if (campaignRuntime) void campaignRuntime.tick();
   for (const expired of customRoomStore.pruneIdle()) {
+    if (expired.graceExpired && expired.room) { broadcastCustomRoomState(expired.room); continue; } // G06 DD211 het an han giu cho
     const rawClosed = JSON.stringify({ type: "CUSTOM_ROOM_CLOSED", code: expired.code, reason: "Phòng đã đóng do không hoạt động" });
     for (const ws of expired.sockets) {
       if (ws?.readyState === WebSocket.OPEN) ws.send(rawClosed);
@@ -3757,7 +3758,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       void leaveCampaign().catch(error => console.error("[Campaign disconnect]", error.message));
       unregisterMatchmakingSocket(socket);
       const leftCustom = customRoomStore.handleDisconnect(socket);
-      if (leftCustom?.removed && leftCustom.room) broadcastCustomRoomState(leftCustom.room);
+      if ((leftCustom?.removed || leftCustom?.held) && leftCustom.room) broadcastCustomRoomState(leftCustom.room); // G06 DD211: bao ca ghe dang giu cho an han
       lobbyChatSockets.delete(socket);
       if (socket.socialUserId) {
         const detached = presenceTracker.detach(socket.socialUserId, socket);

@@ -1,5 +1,5 @@
 import { isFakeAdminTitle } from "./chat_title_guard.js";
-import { dynastyRequired, dynastyRewardPreview, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js"; // G06 DD29/DD43: phong hen Vuong Trieu minh bach thuong/an han nhu hang cho
+import { dynastyRequired, dynastyRewardPreview, DYNASTY_GRACE_CONFIG, DYNASTY_GRACE_SEC } from "./dynasty_reward.js"; // G06 DD29/DD43: phong hen Vuong Trieu minh bach thuong/an han nhu hang cho
 export const CUSTOM_ROOM_MODES = Object.freeze({
   "2v2": Object.freeze({
     id: "2v2",
@@ -87,6 +87,8 @@ function makeEmptySlot(slotNumber, is2v2) {
     profileBg: 0,
     profileBgSkinId: "default",
     socket: null,
+    disconnectedAt: 0,
+    graceDeadlineAt: 0,
   };
 }
 
@@ -110,6 +112,8 @@ function makeFilledSlot(slotNumber, member, isHost, is2v2) {
     avatarFrame: member.avatarFrame,
     profileBgSkinId: member.profileBgSkinId || "default",
     socket: member.socket || null,
+    disconnectedAt: 0,
+    graceDeadlineAt: 0,
   };
 }
 
@@ -289,6 +293,8 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
 
   function serializeRoom(room) {
     if (!room) return null;
+    sweepExpiredGrace(room);
+    if (!customRooms.has(room.code)) return null;
     const mode = getCustomRoomMode(room.modeId) || CUSTOM_ROOM_MODES["2v2"];
     const memberCount = room.slots.filter((slot) => !slot.isEmpty && slot.userId).length;
     return {
@@ -318,6 +324,8 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
         profileBg: slot.profileBg,
         avatarFrame: slot.avatarFrame,
         profileBgSkinId: slot.profileBgSkinId || "default", ready: !!slot.ready,
+        disconnected: !!slot.disconnectedAt,
+        graceDeadlineAt: slot.graceDeadlineAt || 0,
       })),
     };
   }
@@ -365,6 +373,23 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     }
     room.lastActivity = nowFn();
     return { removed: true, closed: false, room, removedSocket: removedSlot.socket };
+  }
+
+  // G06 DD211: ghe phong hen Vuong Trieu ngat ket noi duoc giu 60s;
+  // het han moi go ghe (chuyen chu/dong phong theo removeMemberFromRoom).
+  function sweepExpiredGrace(room) {
+    if (!room || room.status !== "WAITING" || !dynastyRequired(room.modeId)) return [];
+    const nowTs = nowFn();
+    const expired = room.slots
+      .filter((slot) => !slot.isEmpty && slot.userId && slot.graceDeadlineAt && nowTs >= slot.graceDeadlineAt)
+      .map((slot) => slot.userId);
+    const removed = [];
+    for (const uid of expired) {
+      if (!customRooms.has(room.code)) break;
+      const res = removeMemberFromRoom(room, uid);
+      if (res.removed) removed.push(uid);
+    }
+    return removed;
   }
 
   function detachExistingRoom(userId, keepCode = "") {
@@ -425,6 +450,9 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       return { ok: false, error: "Mã phòng không đúng hoặc phòng không tồn tại" }; }
     if ((room.banned || []).includes(member.userId)) return { ok: false, error: "Bạn đã bị mời ra khỏi phòng này" };
 
+    sweepExpiredGrace(room);
+    if (!customRooms.has(code)) { fails.push(nowFn()); joinFails.set(member.userId, fails);
+      return { ok: false, error: "Mã phòng không đúng hoặc phòng không tồn tại" }; }
     const previous = detachExistingRoom(member.userId, code);
 
     const existing = room.slots.find((slot) => !slot.isEmpty && slot.userId === member.userId);
@@ -440,6 +468,8 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
         profileBg: member.profileBg,
         avatarFrame: member.avatarFrame,
         socket: member.socket || existing.socket,
+        disconnectedAt: 0,
+        graceDeadlineAt: 0,
       });
       if (member.socket) socketToEntry.set(member.socket, { code, userId: member.userId });
       room.lastActivity = nowFn();
@@ -475,6 +505,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     const mode = getCustomRoomMode(rawModeId);
     if (!mode) return { ok: false, error: "Chế độ phòng không hợp lệ" };
 
+    sweepExpiredGrace(room);
     const activeMembers = room.slots.filter((slot) => !slot.isEmpty && slot.userId);
     if (activeMembers.length > mode.lobbySlots) {
       return {
@@ -489,6 +520,11 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       const m = activeMembers[s - 1];
       nextSlots.push(m ? makeFilledSlot(s, m, m.isHost || m.userId === room.hostUserId, is2v2) : makeEmptySlot(s, is2v2));
     }
+    nextSlots.forEach((slot, i) => {
+      slot.disconnectedAt = activeMembers[i]?.disconnectedAt || 0;
+      slot.graceDeadlineAt = activeMembers[i]?.graceDeadlineAt || 0;
+      slot.ready = !!activeMembers[i]?.ready;
+    });
     room.modeId = mode.id;
     room.slots = nextSlots;
     room.lastActivity = nowFn();
@@ -530,6 +566,16 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     const slot = room.slots.find((s) => !s.isEmpty && s.userId === entry.userId);
     // Keep room if another newer socket already replaced this member.
     if (slot && slot.socket && slot.socket !== socket) return null;
+    if (room.status === "WAITING" && dynastyRequired(room.modeId) && slot) {
+      // DD211 an han giu cho 60s: giu ghe/preview, han do may chu cap.
+      const nowTs = nowFn();
+      slot.socket = null;
+      slot.disconnectedAt = nowTs;
+      slot.graceDeadlineAt = nowTs + DYNASTY_GRACE_SEC * 1000;
+      room.lastActivity = nowTs;
+      return { code: entry.code, removed: false, held: true, closed: false,
+        room, userId: entry.userId, graceDeadlineAt: slot.graceDeadlineAt };
+    }
     if (room.status === "WAITING") {
       return { code: entry.code, ...removeMemberFromRoom(room, entry.userId) };
     }
@@ -544,9 +590,13 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     if (room.hostUserId !== actor) return { ok: false, error: "Chỉ chủ phòng mới có quyền bắt đầu" };
     if (room.status !== "WAITING") return { ok: false, error: "Phòng đang tìm trận hoặc đã bắt đầu" };
 
+    sweepExpiredGrace(room);
+    if (!customRooms.has(code)) return { ok: false, error: "Phòng không còn tồn tại" };
     const mode = getCustomRoomMode(room.modeId) || CUSTOM_ROOM_MODES["2v2"];
     const members = room.slots.filter((slot) => !slot.isEmpty && slot.userId);
     if (members.length === 0) return { ok: false, error: "Phòng không có người chơi" };
+    if (members.some((m) => m.disconnectedAt))
+      return { ok: false, error: "Đang giữ chỗ ân hạn 60 giây cho người mất kết nối" };
     if (members.length > 1 && members.some(m => !m.isHost && !m.ready))
       return { ok: false, error: "Chưa đủ người sẵn sàng" };
 
@@ -619,7 +669,12 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
   function pruneIdle() {
     const nowTs = nowFn();
     const expired = [];
-    for (const [code, room] of customRooms.entries()) {
+    for (const [code, room] of [...customRooms.entries()]) {
+      const graceRemoved = sweepExpiredGrace(room);
+      if (!customRooms.has(code)) continue;
+      // G06 DD211: het an han -> bao phong con lai (chuyen chu/preview ha),
+      // server broadcast CUSTOM_ROOM_STATE thay vi de khach thay ghe ma.
+      if (graceRemoved.length) expired.push({ code, sockets: [], room, graceExpired: true, graceRemoved });
       const ttl = room.status === "STARTED" ? STARTED_TTL_MS : IDLE_TTL_MS;
       if (nowTs - room.lastActivity > ttl) {
         const sockets = roomSockets(room);
