@@ -53,7 +53,8 @@ function drop(audit, reason) { audit[reason] = (audit[reason] || 0) + 1; }
 // Kiểm một item nguồn -> true nếu là việc thật xử lý được ngay tại cửa hệ.
 function itemOk(systemId, item, ctx, audit) {
   if (!isObj(item)) { drop(audit, "BAD_ITEM"); return false; }
-  if (typeof item.id !== "string" || item.id.trim() === "" || item.id !== item.id.trim()) {
+  if (typeof item.id !== "string" || item.id.trim() === "" || item.id !== item.id.trim() ||
+      item.id.startsWith(":") || item.id.endsWith(":") || item.id.includes("::")) {
     drop(audit, "BAD_ITEM_IDS"); return false;
   }
   if (item.actionableNow !== true) { drop(audit, "NOT_ACTIONABLE_NOW"); return false; }
@@ -94,15 +95,92 @@ export function syncStateOf(sync, now) {
   return { state: "stale", reasonCode: "STALE" };
 }
 
-// DD28/DD228: cổng đo — mặc định TẮT; chỉ thu khi đủ 8 điều kiện + >=18 + trong cửa sổ thử <=30 ngày.
+// DD28/DD228: cổng đo vòng lõi — mặc định TẮT, fail-closed mọi biên.
+// Vá lỗ CT0016 (rà soát tang-toc22 lan09): bản cũ thiếu kiểm đồng ý, lệch
+// biên đúng-30-ngày, không kill-switch, điều kiện mảng ẩn danh không truy
+// được C nào thiếu. Bản này khớp chuẩn staging DD228 (cong-bat-thu-30-ngay):
+// chỉ collect khi ĐỦ CẢ: 8 điều kiện C1–C8 có tên === true (gồm C1 cổng
+// pháp lý DD11 phán bật riêng + C2 luật sư xác nhận) + tài khoản xác định
+// đủ 18 + consentState === "opted_in" (opt-in đo riêng; chưa chọn/pending/
+// opt-out/đã rút đều loại TRƯỚC khi ghi) + trong cửa sổ thử [start, start+30d)
+// + kill-switch không gài. Hiện tại 0/8 điều kiện trên môi trường thật và
+// không điểm phát nào truyền gate, nên cổng giữ TẮT chờ pháp lý/phát hành;
+// ca collect=true trong test chỉ là giả định hậu-pháp-lý, không bật đo thật.
+export const MEASURE_GATE_CONDITIONS = Object.freeze([
+  "legalGateDD11Approved",        // C1 cổng pháp lý DD11 được phán bật riêng
+  "lawyerConfirmed",              // C2 luật sư: căn cứ đồng ý, chữ thông báo, dưới 18, hạn lưu
+  "noticeAndChoiceLive",          // C3 thông báo + lựa chọn đo trên giao diện thật
+  "age18CheckLive",               // C4 kiểm đủ 18 phía tài khoản chạy thật
+  "allowlistAndKillSwitchTested", // C5 allowlist + tắt khẩn đã thử thật
+  "ttlSaltSmallCellProven",       // C6 TTL/muối/ẩn ô nhỏ nối thật
+  "ipLogFilteredAccessScoped",    // C7 log lọc IP + quyền đọc theo vai trò
+  "realFilesHashedAndAccepted",   // C8 file thật + hash + Ngự Sử nghiệm thu
+]);
+const MEASURE_TRIAL_MAX_MS = 30 * 86_400_000;
+const MEASURE_GATE_KEYS = new Set([
+  "conditions", "ageAtLeast18", "ageVerified18", "consentState",
+  "trialStartAt", "trialDurationMs", "emergencyStop",
+]);
+
 export function measureGate(gate, now) {
-  const off = { collect: false, emptyDots: 0 };
-  if (!isObj(gate)) return off;
-  const conds = Array.isArray(gate.conditions) ? gate.conditions : [];
-  if (conds.length !== 8 || !conds.every((c) => c === true)) return off;
-  if (gate.ageAtLeast18 !== true) return off;
-  if (!isNum(gate.trialStartAt) || now < gate.trialStartAt || now - gate.trialStartAt > 30 * 86_400_000) return off;
-  return { collect: true, emptyDots: 0 };
+  const off = (state, missing = []) => ({ collect: false, emptyDots: 0, state, missing });
+  try {
+    if (!isObj(gate) || !isNum(now)) return off("OFF_INVALID_CONFIG", [...MEASURE_GATE_CONDITIONS]);
+    // Khóa lạ (kể cả gõ sai tên trường consent) -> tắt, không đoán ý người nối.
+    if (Object.keys(gate).some((k) => !MEASURE_GATE_KEYS.has(k))) {
+      return off("OFF_INVALID_CONFIG", [...MEASURE_GATE_CONDITIONS]);
+    }
+    // Snapshot một lần: getter/Proxy đổi giá trị giữa chừng không lách được.
+    const conditions = gate.conditions;
+    const ageAtLeast18 = gate.ageAtLeast18;
+    const ageVerified18 = gate.ageVerified18;
+    const consentState = gate.consentState;
+    const trialStartAt = gate.trialStartAt;
+    const trialDurationMs = gate.trialDurationMs;
+    const emergencyStop = gate.emergencyStop;
+
+    // Kill-switch thắng mọi điều kiện; gài rồi nhả mà chưa rà soát sự cố
+    // (incidentReviewCleared !== true) vẫn tắt. Dạng rác cũng tắt.
+    if (emergencyStop !== undefined) {
+      if (emergencyStop === true) return off("OFF_KILL_SWITCH");
+      if (!isObj(emergencyStop)) return off("OFF_INVALID_CONFIG");
+      const engaged = emergencyStop.engaged;
+      const everEngaged = emergencyStop.everEngaged;
+      const cleared = emergencyStop.incidentReviewCleared;
+      if (engaged === true) return off("OFF_KILL_SWITCH");
+      if (everEngaged === true && cleared !== true) return off("OFF_KILL_SWITCH");
+      if ((engaged !== undefined && engaged !== false) ||
+          (everEngaged !== undefined && everEngaged !== false && everEngaged !== true)) {
+        return off("OFF_INVALID_CONFIG");
+      }
+    }
+
+    // Điều kiện phải là object có tên C1–C8; mảng ẩn danh bản cũ bị từ chối.
+    if (!isObj(conditions)) return off("OFF_INVALID_CONFIG", [...MEASURE_GATE_CONDITIONS]);
+    if (Object.keys(conditions).some((k) => !MEASURE_GATE_CONDITIONS.includes(k))) {
+      return off("OFF_INVALID_CONFIG", [...MEASURE_GATE_CONDITIONS]);
+    }
+    const missing = MEASURE_GATE_CONDITIONS.filter((k) => conditions[k] !== true);
+    if (missing.length > 0) return off("OFF_MISSING_CONDITIONS", missing);
+
+    // Theo từng người: đủ 18 xác định + opt-in đo riêng. Hai trường tuổi
+    // mâu thuẫn nhau (một true một không) cũng tắt.
+    const ageOk = ageVerified18 === true; // ageAtLeast18 tự khai không đủ
+    const ageConflict = (ageAtLeast18 !== undefined && ageAtLeast18 !== true) ||
+      (ageVerified18 !== undefined && ageVerified18 !== true);
+    if (!ageOk || ageConflict) return off("OFF_AGE_NOT_VERIFIED_18");
+    if (consentState !== "opted_in") return off("OFF_CONSENT_NOT_OPTED_IN");
+
+    const durationMs = trialDurationMs === undefined ? MEASURE_TRIAL_MAX_MS : trialDurationMs;
+    if (!isNum(durationMs) || durationMs <= 0 || durationMs > MEASURE_TRIAL_MAX_MS) {
+      return off("OFF_INVALID_CONFIG");
+    }
+    if (!isNum(trialStartAt) || now < trialStartAt) return off("OFF_NOT_STARTED");
+    if (now >= trialStartAt + durationMs) return off("OFF_EXPIRED"); // đúng 30 ngày = hết hạn
+    return { collect: true, emptyDots: 0, state: "ON_TRIAL", missing: [] };
+  } catch {
+    return off("OFF_INVALID_CONFIG", [...MEASURE_GATE_CONDITIONS]);
+  }
 }
 
 // DD89 V2: phân loại kết cục một chấm + ngưỡng treo nguồn (đề xuất, mặc định không tự treo).

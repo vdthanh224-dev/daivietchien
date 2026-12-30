@@ -23,7 +23,15 @@
 //   triện Vàng ngày 7 giữ chương đầu, nhãn checklist "bất kỳ chương".
 // - Luật DD221 port vào: ALT_PATH_ENABLED, ngày 5 alt = 3 trận 2v2 đối thủ
 //   thật từ tuổi ngày 5 + 1 Quân Lệnh từ ngày 5; ngày 6 alt = friendWin
-//   bạn ≥7 ngày/thắng thật/đối thủ thật/bạn không phía đối thủ; đường đoàn
+//   thắng thật cùng bạn bè/đối thủ thật/bạn không phía đối thủ (phán
+//   2026-12-30 11:30; ngưỡng bạn ≥7 ngày siết thêm lúc thi công CT0022 đã
+//   bỏ ở làn14 tang-toc22 — bạn cùng lứa/lứa mở cửa tính ngay ngày 6;
+//   phanh giữ nguyên: bạn phải trong danh sách bạn + cùng đội do settle
+//   server xác nhận, tài khoản bạn tồn tại, không AFK/bỏ trận, eventId
+//   chống trùng; mỗi lần settle ghi friendWinLast {counted,reasonCode,
+//   reasonText} để checklist giải thích vì sao trận vừa rồi không tính,
+//   router cấp serverOpts.friendEligibility để hiện bạn đủ điều kiện);
+//   đường đoàn
 //   siết D2+tenure 24 giờ qua guildMeta server cấp (fail-closed); checklist
 //   gắn path guild/alt, missing báo đường gần đạt hơn.
 // Xung đột đã xử (chi tiết bao-cao.md mục 2): bot thiếu khóa nay không tính
@@ -161,7 +169,43 @@ function deriveProgress(m, s, onlineState, now, serverOpts) {
 const tutorialDone = (m) =>
   !!m.tutorialClaimed || Object.keys(m.tutorialParts || {}).length >= 3;
 
-function checklistFor(m, p, day) {
+// [làn14] Chuẩn hóa danh sách bạn đủ điều kiện ngày 6 do ROUTER server cấp
+// (serverOpts.friendEligibility: [{id,name,eligible,reasonText}]); payload
+// client không chen được vì serverOpts chỉ mã server dựng. Thiếu = null
+// (chưa biết, checklist không khẳng định "không có bạn").
+function friendDay6Info(s, serverOpts) {
+  const raw = serverOpts?.friendEligibility;
+  const list = Array.isArray(raw) ? raw.filter((f) => f && typeof f === "object"
+    && typeof f.id === "string" && f.id).slice(0, 100) : null;
+  const eligible = list ? list.filter((f) => f.eligible === true)
+    .map((f) => ({ id: f.id, name: typeof f.name === "string" && f.name ? f.name : f.id })) : null;
+  const last = s.friendWinLast && typeof s.friendWinLast === "object" ? {
+    counted: s.friendWinLast.counted === true,
+    reasonCode: String(s.friendWinLast.reasonCode || ""),
+    reasonText: String(s.friendWinLast.reasonText || ""),
+    friendId: String(s.friendWinLast.friendId || ""),
+    at: cleanInt(s.friendWinLast.at),
+  } : null;
+  return { eligibleFriends: eligible, eligibleCount: eligible ? eligible.length : null, lastAttempt: last };
+}
+function friendDay6Detail(info, done) {
+  if (done) return "Đã thắng 1 trận cùng bạn bè — mốc này đã đạt đường thay thế.";
+  const parts = [];
+  if (info.eligibleCount === null) {
+    parts.push("Thắng 1 trận cùng một người trong danh sách bạn bè (cùng đội, đối thủ thật) là đạt.");
+  } else if (info.eligibleCount > 0) {
+    const names = info.eligibleFriends.slice(0, 5).map((f) => f.name).join(", ");
+    parts.push(`Bạn đủ điều kiện (${info.eligibleCount}): ${names}${info.eligibleCount > 5 ? "…" : ""}. Thắng 1 trận cùng một bạn trong số này là đạt.`);
+  } else {
+    parts.push("Chưa có bạn nào đủ điều kiện trong danh sách bạn bè — kết bạn với một người chơi thật rồi thắng 1 trận cùng nhau là đạt.");
+  }
+  if (info.lastAttempt && !info.lastAttempt.counted && info.lastAttempt.reasonText) {
+    parts.push(`Trận cùng bạn gần nhất chưa được tính: ${info.lastAttempt.reasonText}`);
+  }
+  return parts.join(" ");
+}
+
+function checklistFor(m, p, day, friendInfo) {
   const item = (label, current, target) =>
     ({ label, current: Math.min(current, target), target, done: current >= target });
   const heroes = Object.keys(p.heroesPlayed || {}).length;
@@ -191,8 +235,9 @@ function checklistFor(m, p, day) {
     case 6: return ALT_PATH_ENABLED
       ? [{ ...item("Hoạt động cùng Quân Đoàn (đoàn đủ điều kiện)",
             cleanInt(p.guildActivity), 1), path: "guild" },
-         { ...item("Hoặc thắng 1 trận cùng bạn bè (tài khoản bạn ≥7 ngày)",
-            cleanInt(p.friendWin), 1), path: "alt" }]
+         { ...item("Hoặc thắng 1 trận cùng bạn bè",
+            cleanInt(p.friendWin), 1), path: "alt",
+           detail: friendInfo ? friendDay6Detail(friendInfo, cleanInt(p.friendWin) >= 1) : undefined }]
       : [item("Hoạt động cùng Quân Đoàn", cleanInt(p.guildActivity), 1)];
     case 7: return [
       item("Nhận 1 Quân Lệnh", cleanInt(p.quests), 1),
@@ -211,14 +256,14 @@ const requirementsMet = (m, p, day) => {
   }
   return checklistFor(m, p, day).every((i) => i.done);
 };
-const missingOf = (m, p, day) => {
+const missingOf = (m, p, day, friendInfo) => {
   if (requirementsMet(m, p, day)) return [];
-  const items = checklistFor(m, p, day);
+  const items = checklistFor(m, p, day, friendInfo);
   if (ALT_PATH_ENABLED && (day === 5 || day === 6)) {
     const guildMiss = items.filter((i) => i.path === "guild" && !i.done);
     const altMiss = items.filter((i) => i.path === "alt" && !i.done);
     const pick = altMiss.length <= guildMiss.length ? altMiss : guildMiss;
-    return pick.map((i) => `${i.label} (${i.current}/${i.target})`);
+    return pick.map((i) => `${i.label} (${i.current}/${i.target})${i.detail ? " — " + i.detail : ""}`);
   }
   return items.filter((i) => !i.done)
     .map((i) => `${i.label} (${i.current}/${i.target})`);
@@ -227,7 +272,7 @@ const missingOf = (m, p, day) => {
 function altText(day) {
   if (!ALT_PATH_ENABLED) return "";
   if (day === 5) return "Chưa có Quân Đoàn? Từ ngày 5, chơi 3 trận 2v2 với đối thủ thật và nhận 1 Quân Lệnh vẫn đạt mốc này.";
-  if (day === 6) return "Chưa có Quân Đoàn? Thắng 1 trận cùng bạn bè (tài khoản bạn đã ≥7 ngày) vẫn đạt mốc này.";
+  if (day === 6) return "Chưa có Quân Đoàn? Thắng 1 trận cùng bạn bè vẫn đạt mốc này.";
   return "";
 }
 
@@ -237,14 +282,16 @@ export function opponentIdsOf(input, selfId) {
   return parseOpponentIds(input, selfId) || [];
 }
 
-function view(m, s, now) {
+function view(m, s, now, serverOpts) {
   const age = ageDay(s, now);
   const p = s.progress;
+  const friendInfo = friendDay6Info(s, serverOpts);
   return {
     ok: true,
     newbie7: {
       startDay: s.startDay || null,
       ageDay: age,
+      friendDay6: friendInfo,
       days: [1, 2, 3, 4, 5, 6, 7].map((d) => ({
         day: d,
         reward: NEWBIE7_REWARDS[d],
@@ -252,9 +299,9 @@ function view(m, s, now) {
         unlocked: age >= d,
         expired: age > d + 3,
         ready: age >= d && age <= d + 3 && !s.claimed[d] && requirementsMet(m, p, d),
-        checklist: checklistFor(m, p, d),
+        checklist: checklistFor(m, p, d, friendInfo),
         alt: altText(d),
-        missing: missingOf(m, p, d),
+        missing: missingOf(m, p, d, friendInfo),
       })),
       progress: p,
     },
@@ -325,7 +372,7 @@ async function runNewbie7(db, user, input, now, channel, serverOpts) {
       const key = source + ":" + eventId;
       if (s.receipts[key]) {
         await save();
-        return { ...view(m, s, now), duplicate: true };
+        return { ...view(m, s, now, serverOpts), duplicate: true };
       }
       const p = s.progress;
       if (kind === "match") {
@@ -369,22 +416,38 @@ async function runNewbie7(db, user, input, now, channel, serverOpts) {
             p.heroesPlayed[heroId] = 1;
           }
         }
-      } else { // friendWin — [DD221] điều kiện alt ngày 6, amount đã khóa
+      } else { // friendWin — [DD221+làn14] alt ngày 6 đúng phán 2026-12-30:
+        // thắng 1 trận cùng bạn bè, KHÔNG ngưỡng tuổi tài khoản bạn (≥7 ngày
+        // siết thêm CT0022 đã bỏ). Phanh còn lại giữ nguyên + ghi lý do.
         s.receipts[key] = now;
         const friendId = typeof input.friendId === "string" ? input.friendId.trim() : "";
         const friendCreated = cleanInt(input.friendCreatedAt)
           || Date.parse(input.friendCreatedAt || "") || 0;
+        // Tồn tại tài khoản bạn: settle server xác nhận friendExists (có bản
+        // ghi thành viên) HOẶC có dấu tạo tài khoản — chống bạn ma, không
+        // xét tuổi; tài khoản cũ thiếu accountCreatedAt vẫn tính.
+        const friendExists = input.friendExists === true || friendCreated > 0;
         const oppIds = parseOpponentIds(input, user.$id);
-        if (ALT_PATH_ENABLED && age >= 6 && input.win === true
-          && friendId && friendId !== user.$id
-          && friendCreated > 0 && now - friendCreated >= 7 * DAY_MS
-          && oppIds && !oppIds.includes(friendId)
-          && input.abandoned !== true && input.afk !== true) {
-          p.friendWin = 1;
-        }
+        const reason = !ALT_PATH_ENABLED ? ["alt_disabled", "Đường thay thế ngày 6 đang tắt."]
+          : age < 6 ? ["not_yet_day6", "Mốc ngày 6 chưa mở (bạn chưa tới ngày thứ 6), trận này chưa tính cho mốc ngày 6."]
+          : input.win !== true ? ["not_win", "Trận cùng bạn chưa thắng nên chưa tính."]
+          : !friendId ? ["no_friend", "Đồng đội trong trận không nằm trong danh sách bạn bè của bạn."]
+          : friendId === user.$id ? ["friend_is_self", "Đồng đội được ghi nhận là chính bạn nên không tính."]
+          : !friendExists ? ["friend_account_missing", "Không xác nhận được tài khoản của người bạn cùng đội nên trận chưa được tính."]
+          : !oppIds ? ["opponent_invalid", "Trận không có đối thủ thật hợp lệ (đối thủ trống/bot/dị dạng) nên chưa tính."]
+          : oppIds.includes(friendId) ? ["friend_is_opponent", "Người bạn ở phía đối thủ, cần thắng cùng đội với bạn bè mới tính."]
+          : (input.abandoned === true || input.afk === true) ? ["afk_or_abandoned", "Bạn bỏ trận/AFK trong trận này nên chưa tính."]
+          : null;
+        if (!reason) p.friendWin = 1;
+        s.friendWinLast = {
+          counted: !reason,
+          reasonCode: reason ? reason[0] : "counted",
+          reasonText: reason ? reason[1] : "Đã tính: thắng 1 trận cùng bạn bè.",
+          friendId, at: now,
+        };
       }
       await save();
-      return view(m, s, now);
+      return view(m, s, now, serverOpts);
     }
 
     // Kênh client: allowlist cứng, kể cả payload tự khai channel/source.
@@ -397,14 +460,14 @@ async function runNewbie7(db, user, input, now, channel, serverOpts) {
       if (day < 1 || day > 7) throw new Error("Mốc tân thủ không hợp lệ.");
       if (s.claimed[day]) {
         await save();
-        return { ...view(m, s, now), duplicate: true, granted: {} };
+        return { ...view(m, s, now, serverOpts), duplicate: true, granted: {} };
       }
       if (age < day) throw new Error("Mốc tân thủ chưa mở.");
       if (age > day + 3) throw new Error("Mốc tân thủ đã hết ân hạn.");
       if (!requirementsMet(m, s.progress, day)) {
         const err = new Error(
-          `Chưa hoàn thành mốc tân thủ này. Còn thiếu: ${missingOf(m, s.progress, day).join("; ")}.`);
-        err.missing = missingOf(m, s.progress, day);
+          `Chưa hoàn thành mốc tân thủ này. Còn thiếu: ${missingOf(m, s.progress, day, friendDay6Info(s, serverOpts)).join("; ")}.`);
+        err.missing = missingOf(m, s.progress, day, friendDay6Info(s, serverOpts));
         throw err;
       }
       const r = NEWBIE7_REWARDS[day];
@@ -413,11 +476,11 @@ async function runNewbie7(db, user, input, now, channel, serverOpts) {
       }
       s.claimed[day] = now;
       await save();
-      return { ...view(m, s, now), duplicate: false, granted: r, walletDelta: r };
+      return { ...view(m, s, now, serverOpts), duplicate: false, granted: r, walletDelta: r };
     }
 
     await save();
-    return view(m, s, now);
+    return view(m, s, now, serverOpts);
   });
 }
 

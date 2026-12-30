@@ -55,8 +55,22 @@ const REQUIRED_OPEN_CHECKS = Object.freeze([
 ]);
 
 function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
+  try {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  } catch { return false; } // Proxy/getPrototypeOf ném -> fail-closed
 }
+/** Đọc thuộc tính RIÊNG đúng một lần; getter ném/kế thừa -> undefined (tắt). */
+function ownValue(obj, key) {
+  try {
+    if (!isPlainObject(obj)) return undefined;
+    const d = Object.getOwnPropertyDescriptor(obj, key);
+    if (!d) return undefined;
+    return 'value' in d ? d.value : undefined; // accessor getter không được chạy
+  } catch { return undefined; }
+}
+const OWNER_CONNECTED = 'owner-connected'; // sentinel duy nhất: Bệ hạ tự nối khi phát hành
 
 /** Gộp cấu hình người dùng lên mặc định TẮT; giá trị rác -> giữ TẮT. */
 function normalizeConfig(input) {
@@ -66,22 +80,23 @@ function normalizeConfig(input) {
     'legalGateEnabled', 'ageGateEnabled', 'chatEnabled',
     'chatFreeTextEnabled', 'measurementEnabled',
   ]) {
-    cfg[key] = input[key] === true; // chỉ true thật mới bật, 'true'/1 -> tắt
+    cfg[key] = ownValue(input, key) === true; // chỉ true thật, thuộc tính riêng
   }
   for (const key of ['smsProvider', 'emailProvider']) {
-    cfg[key] = (typeof input[key] === 'string' && input[key].length > 0)
-      ? input[key] : 'none';
+    // Chỉ sentinel đúng nguyên văn mới tính đã nối; ' none'/'x'/tên tự khai -> none.
+    // Không nối SMS/email ở staging: sentinel chỉ do đợt phát hành đặt sau khi
+    // Bệ hạ tự đăng ký/nối, kèm providerConnectedByOwner=true riêng.
+    cfg[key] = ownValue(input, key) === OWNER_CONNECTED ? OWNER_CONNECTED : 'none';
   }
-  if (typeof input.ageRatingBadge === 'string' && input.ageRatingBadge.length > 0) {
-    cfg.ageRatingBadge = input.ageRatingBadge;
-  }
+  // ageRatingBadge cố định '12+' TẠM: không nhận chuỗi tự khai từ config lạ.
+  cfg.ageRatingBadge = DEFAULT_CONFIG.ageRatingBadge;
   return Object.freeze(cfg);
 }
 
 /** Đọc cờ từ env: chỉ đúng chuỗi '1' mới bật; thiếu/rác -> TẮT. */
 function configFromEnv(env) {
   const e = isPlainObject(env) ? env : {};
-  const on = (name) => e[name] === '1';
+  const on = (name) => ownValue(e, name) === '1';
   return normalizeConfig({
     legalGateEnabled: on('LEGAL_GATE_ENABLED'),
     ageGateEnabled: on('AGE_GATE_ENABLED'),
@@ -102,11 +117,10 @@ function configFromEnv(env) {
  */
 function legalGateStatus(config, checks) {
   const cfg = normalizeConfig(config);
-  const c = isPlainObject(checks) ? checks : {};
   const missing = [];
   if (!cfg.legalGateEnabled) missing.push('legalGateEnabled');
   for (const key of REQUIRED_OPEN_CHECKS) {
-    if (c[key] !== true) missing.push(key);
+    if (ownValue(checks, key) !== true) missing.push(key); // kế thừa/getter không tính
   }
   if (cfg.smsProvider === 'none' && cfg.emailProvider === 'none') {
     missing.push('smsOrEmailProvider');
@@ -124,7 +138,8 @@ function legalGateStatus(config, checks) {
  * `now` truyền vào để test tất định.
  */
 function ageBandFromBirthdate(birthdateISO, now) {
-  const nowMs = Number.isFinite(now) ? now : Date.now();
+  if (!Number.isFinite(now) || now <= 0) return 'unknown';
+  const nowMs = now;
   if (typeof birthdateISO !== 'string') return 'unknown';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthdateISO.trim());
   if (!m) return 'unknown';
@@ -218,19 +233,21 @@ function chatDecision(config, checks, input) {
   if (!cfg.chatEnabled) return deny('chat_gate_off');
   if (!legalGateStatus(cfg, checks).open) return deny('legal_gate_closed');
   if (!isPlainObject(input)) return deny('bad_input');
-  const band = normalizeAgeBand(input.ageBand);
-  const hasPhrase = typeof input.phraseId === 'string' && input.phraseId.length > 0;
-  const hasFree = typeof input.freeText === 'string' && input.freeText.length > 0;
+  const band = normalizeAgeBand(ownValue(input, 'ageBand'));
+  const phraseId = ownValue(input, 'phraseId');
+  const freeText = ownValue(input, 'freeText');
+  const hasPhrase = typeof phraseId === 'string' && phraseId.length > 0;
+  const hasFree = typeof freeText === 'string' && freeText.length > 0;
   if (hasPhrase && hasFree) return deny('ambiguous_message');
   if (hasPhrase) {
-    if (!PHRASE_IDS.has(input.phraseId)) return deny('phrase_not_allowlisted');
+    if (!PHRASE_IDS.has(phraseId)) return deny('phrase_not_allowlisted');
     return Object.freeze({ allowed: true, kind: 'phrase', reason: 'ok',
-      phraseId: input.phraseId });
+      phraseId });
   }
   if (hasFree) {
     if (band !== '18_plus') return deny('free_text_minor_or_unknown');
     if (!cfg.chatFreeTextEnabled) return deny('free_text_gate_off');
-    const text = input.freeText.trim();
+    const text = freeText.trim();
     if (text.length === 0) return deny('empty_text');
     if (text.length > 500) return deny('text_too_long');
     return Object.freeze({ allowed: true, kind: 'free_text', reason: 'ok' });
@@ -247,18 +264,26 @@ function chatDecision(config, checks, input) {
  * Bộ đệm trong bộ nhớ cho staging; wiring thật phải dùng kho có TTL tương đương.
  */
 function createChatBuffer(options) {
-  const maxEntries = (isPlainObject(options) &&
-    Number.isInteger(options.maxEntries) && options.maxEntries > 0)
-    ? options.maxEntries : 10000;
+  const rawMax = ownValue(options, 'maxEntries');
+  const maxEntries = (Number.isInteger(rawMax) && rawMax > 0)
+    ? Math.min(rawMax, 100000) : 10000; // trần cứng chống phình RAM
   let seq = 0;
   const entries = new Map();
   return Object.freeze({
     add(entry, now) {
-      const nowMs = Number.isFinite(now) ? now : Date.now();
+      if (!Number.isFinite(now) || now <= 0) return null;
       if (!isPlainObject(entry)) return null;
-      const isPhrase = typeof entry.phraseId === 'string' && PHRASE_IDS.has(entry.phraseId);
-      const isFree = typeof entry.freeText === 'string' &&
-        entry.freeText.trim().length > 0 && entry.freeText.length <= 500;
+      const nowMs = now;
+      const phraseId = ownValue(entry, 'phraseId');
+      const freeText = ownValue(entry, 'freeText');
+      const isPhrase = typeof phraseId === 'string' && PHRASE_IDS.has(phraseId);
+      // Free text chỉ vào đệm khi caller chứng minh quyết định đã qua cổng:
+      // ageBand 18_plus + freeTextAllowed=true (kết quả chatDecision allowed).
+      const isFree = typeof freeText === 'string' &&
+        freeText.trim().length > 0 && freeText.length <= 500 &&
+        ownValue(entry, 'ageBand') === '18_plus' &&
+        ownValue(entry, 'freeTextAllowed') === true;
+      if (isPhrase && typeof freeText === 'string' && freeText.length > 0) return null; // mơ hồ: không lưu lén freeText kèm phrase
       if (!isPhrase && !isFree) return null;
       if (entries.size >= maxEntries) return null; // đầy -> từ chối, không phình RAM
       seq += 1;
@@ -266,12 +291,12 @@ function createChatBuffer(options) {
       const record = Object.freeze({
         id,
         kind: isPhrase ? 'phrase' : 'free_text',
-        phraseId: isPhrase ? entry.phraseId : null,
+        phraseId: isPhrase ? phraseId : null,
         // Không lưu định danh người gửi trong đệm staging.
-        freeText: isFree ? entry.freeText : null,
+        freeText: isFree ? freeText : null,
         createdAt: nowMs,
         expiresAt: nowMs + CHAT_BUFFER_TTL_MS,
-        reported: entry.reported === true,
+        reported: ownValue(entry, 'reported') === true,
       });
       entries.set(id, record);
       return record;
@@ -289,7 +314,8 @@ function createChatBuffer(options) {
       return true;
     },
     purgeExpired(now) {
-      const nowMs = Number.isFinite(now) ? now : Date.now();
+      if (!Number.isFinite(now) || now <= 0) return 0;
+      const nowMs = now;
       let purged = 0;
       for (const [id, r] of entries) {
         if (!r.reported && r.expiresAt <= nowMs) {
@@ -328,23 +354,26 @@ function createCoreLoopMeasurement(config, checks, windowStartMs) {
   }
   return Object.freeze({
     record(event, now) {
-      const nowMs = Number.isFinite(now) ? now : Date.now();
+      if (!Number.isFinite(now) || now <= 0) return Object.freeze({ recorded: false, reason: 'bad_time' });
+      const nowMs = now;
       const deny = (reason) => Object.freeze({ recorded: false, reason });
       if (!cfg.measurementEnabled) return deny('measurement_gate_off');
       if (!legalGateStatus(cfg, checks).open) return deny('legal_gate_closed');
       if (!windowOpen(nowMs)) return deny('measurement_window_closed');
       if (!isPlainObject(event)) return deny('bad_event');
-      for (const key of Object.keys(event)) {
+      let keys; try { keys = Object.keys(event); } catch { return deny('bad_event'); }
+      for (const key of keys) {
         if (!MEASURE_ALLOWED_KEYS.has(key)) return deny('unexpected_field');
       }
-      if (!MEASURE_METRICS.includes(event.metric)) return deny('unknown_metric');
-      if (normalizeAgeBand(event.ageBand) !== '18_plus') return deny('not_adult');
-      if (event.consent !== true) return deny('no_consent');
-      counts[event.metric] += 1;
+      const metric = ownValue(event, 'metric');
+      if (!MEASURE_METRICS.includes(metric)) return deny('unknown_metric');
+      if (normalizeAgeBand(ownValue(event, 'ageBand')) !== '18_plus') return deny('not_adult');
+      if (ownValue(event, 'consent') !== true) return deny('no_consent');
+      counts[metric] += 1;
       return Object.freeze({ recorded: true, reason: 'ok' });
     },
     snapshot(now) {
-      const nowMs = Number.isFinite(now) ? now : Date.now();
+      const nowMs = Number.isFinite(now) && now > 0 ? now : -1;
       return Object.freeze({
         ...counts,
         windowOpen: windowOpen(nowMs),
@@ -362,17 +391,21 @@ function createCoreLoopMeasurement(config, checks, windowStartMs) {
  *   mọi kho trừ phần luật bắt giữ (không tự chạy ở staging).
  */
 function accountDeletionStatus(input, now) {
-  const nowMs = Number.isFinite(now) ? now : Date.now();
-  if (!isPlainObject(input) || !Number.isFinite(input.requestedAt)) {
+  if (!Number.isFinite(now) || now <= 0) return Object.freeze({ status: 'none' });
+  const nowMs = now;
+  const requestedAt = ownValue(input, 'requestedAt');
+  // requestedAt rác/epoch0/tương lai không bao giờ thành ready_for_erasure.
+  if (!Number.isFinite(requestedAt) || requestedAt <= 0 || requestedAt > nowMs) {
     return Object.freeze({ status: 'none' });
   }
-  if (input.reauthenticated !== true) {
+  if (ownValue(input, 'reauthenticated') !== true) {
     return Object.freeze({ status: 'reauth_required' });
   }
-  if (Number.isFinite(input.lastLoginAt) && input.lastLoginAt > input.requestedAt) {
+  const lastLoginAt = ownValue(input, 'lastLoginAt');
+  if (Number.isFinite(lastLoginAt) && lastLoginAt >= requestedAt) {
     return Object.freeze({ status: 'cancelled_by_login' });
   }
-  const eraseAt = input.requestedAt + DELETE_GRACE_MS;
+  const eraseAt = requestedAt + DELETE_GRACE_MS;
   if (nowMs < eraseAt) {
     return Object.freeze({ status: 'grace_period', eraseAt,
       locked: true, logoutAllDevices: true });

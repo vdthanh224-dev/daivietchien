@@ -1,10 +1,13 @@
-// Lan07/20 G10 DD25/DD36 — staging DORMANT, khong wiring dich, khong push/CT.
+// Lan07/20 G10 DD25/DD36 — staging wiring client decode, mac dinh TAT, khong push/CT.
+// v2 (chua tung wiring/push nen khong vo tuong thich): payload frame nen ZLIB
+// (deflateSync) thay deflateRaw vi Godot FileAccess.COMPRESSION_DEFLATE la zlib;
+// giu action+delta(lastDelta) trong payload de client khong mat log/animation.
 // DD25: delta theo version + full resync khi lech baseVersion.
 // DD36: binary frame (deflate raw, KHONG base64) + bo truong tinh lap (desc)
 //       chi khi client khai caps.staticCatalog (co catalog local de khoi phuc).
 // Mac dinh TAT het. Kill-switch tung lop thang enabled. Client khong khai
 // caps tuong ung -> duong cu nguyen ven (full text / gzip-base64 o dich).
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 export function configFromEnv(env = {}) {
   const on = (k) => env[k] === '1';
@@ -73,7 +76,7 @@ export function stripStatic(v) {
   return v;
 }
 
-// ---- DD36 binary frame: 'DVC1' + flags + version u32le + baseVersion u32le + deflateRaw(JSON) ----
+// ---- DD36 binary frame: 'DVC1' + flags + version u32le + baseVersion u32le + zlib(JSON) ----
 export const MAGIC = Buffer.from('DVC1');
 export function encodeBinaryFrame({ version = 0, baseVersion = 0, isDelta = false, stripped = false, payload }) {
   const head = Buffer.alloc(13);
@@ -81,7 +84,7 @@ export function encodeBinaryFrame({ version = 0, baseVersion = 0, isDelta = fals
   head[4] = (isDelta ? 1 : 0) | (stripped ? 2 : 0);
   head.writeUInt32LE(version >>> 0, 5);
   head.writeUInt32LE(baseVersion >>> 0, 9);
-  return Buffer.concat([head, deflateRawSync(Buffer.from(JSON.stringify(payload)), { level: 9 })]);
+  return Buffer.concat([head, deflateSync(Buffer.from(JSON.stringify(payload)), { level: 9 })]);
 }
 export function decodeBinaryFrame(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 14 || !buf.subarray(0, 4).equals(MAGIC))
@@ -89,16 +92,18 @@ export function decodeBinaryFrame(buf) {
   return {
     isDelta: !!(buf[4] & 1), stripped: !!(buf[4] & 2),
     version: buf.readUInt32LE(5), baseVersion: buf.readUInt32LE(9),
-    payload: JSON.parse(inflateRawSync(buf.subarray(13)).toString()),
+    payload: JSON.parse(inflateSync(buf.subarray(13)).toString()),
   };
 }
 
 // Encode 1 luot cho 1 ghe. prev/next = state DA sanitize rieng ghe do
 // (baseline phai theo ghe: sanitizeGameStateForClient loc theo viewerSeat).
 // Tra {kind, buf, needResync?}. Dormant/kill/khong caps -> 'legacy-full' y het cu.
-export function encodeTurn(prev, next, cfg, caps = {}) {
-  const legacy = Buffer.from(JSON.stringify({ type: 'STATE_UPDATE', state: next, version: next?.version }));
-  const useDelta = active(cfg, 'delta') && caps.delta && prev && Number.isInteger(prev.version);
+export function encodeTurn(prev, next, cfg, caps = {}, extra = {}) {
+  const legacy = Buffer.from(JSON.stringify({ type: extra.type || 'STATE_UPDATE', state: next,
+    delta: extra.delta ?? null, version: next?.version, action: extra.action }));
+  const useDelta = active(cfg, 'delta') && caps.delta && prev && Number.isInteger(prev.version)
+    && Number.isInteger(next?.version) && next.version > prev.version; // version lui/dung (van moi) -> full
   const useBinary = active(cfg, 'binary') && caps.binary;
   const useStrip = active(cfg, 'stripStatic') && caps.staticCatalog;
   if (!useDelta && !useBinary) return { kind: 'legacy-full', buf: legacy };
@@ -106,10 +111,12 @@ export function encodeTurn(prev, next, cfg, caps = {}) {
   let payload, isDelta = false;
   if (useDelta) {
     payload = { type: 'STATE_DELTA', baseVersion: prev.version, version: next.version,
+                action: extra.action, delta: extra.delta ?? null,
                 patch: diff(useStrip ? stripStatic(prev) : prev, useStrip ? stripStatic(next) : next) };
     isDelta = true;
   } else {
-    payload = { type: 'STATE_UPDATE', state: useStrip ? stripStatic(next) : next, version: next.version };
+    payload = { type: extra.type || 'STATE_UPDATE', state: useStrip ? stripStatic(next) : next,
+                delta: extra.delta ?? null, version: next.version, action: extra.action };
   }
   const buf = useBinary
     ? encodeBinaryFrame({ version: next.version, baseVersion: isDelta ? prev.version : 0,
@@ -131,9 +138,9 @@ export function decodeTurn(current, kind, buf) {
         return { needResync: true, reason: `baseVersion ${msg.baseVersion} != client ${current?.version}` };
       const state = applyPatch(current, msg.patch);
       state.version = msg.version;
-      return { state };
+      return { state, action: msg.action, delta: msg.delta ?? null };
     }
-    return { state: msg.state };
+    return { state: msg.state, action: msg.action, delta: msg.delta ?? null };
   } catch (e) {
     return { needResync: true, reason: String(e.message || e) };
   }

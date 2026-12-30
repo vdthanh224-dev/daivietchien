@@ -79,7 +79,7 @@ ok('chong phinh: delta lon hon full -> fallback legacy', () => {
   const p2 = { version: 1 }; const n2 = { version: 2 };
   for (let i = 0; i < 200; i++) n2['k' + i] = i;
   const r = encodeTurn(p2, n2, cfg, CAPS);
-  assert(r.buf.length <= Buffer.byteLength(JSON.stringify({ type: 'STATE_UPDATE', state: n2, version: 2 })));
+  assert(r.buf.length <= Buffer.byteLength(JSON.stringify({ type: 'STATE_UPDATE', state: n2, delta: null, version: 2 }))); // legacy v2 giu delta/action
   void prev; void next;
 });
 ok('binary frame doc lap: payload/version dung', () => {

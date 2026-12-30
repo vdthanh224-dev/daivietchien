@@ -5,6 +5,8 @@
 const ver = v => { const n = Number(v); return Number.isSafeInteger(n) && n >= 0 ? n : null; };
 export function clientCapsPolicy(payload = {}, env = {}) {
   const timer = payload.timer === true, gzipState = payload.gzipState === true, draftGzip = payload.draftGzip === true;
+  // DD25/DD36 (lan07): client cu khong khai -> false -> duong cu nguyen ven.
+  const delta = payload.delta === true, binary = payload.binary === true, staticCatalog = payload.staticCatalog === true;
   const clientVersion = ver(payload.clientVersion);
   const minVersion = ver(env.CLIENT_MIN_VERSION) ?? 0;
   const latestVersion = ver(env.CLIENT_LATEST_VERSION) ?? 0;
@@ -15,7 +17,7 @@ export function clientCapsPolicy(payload = {}, env = {}) {
   else if (minVersion > 0 && clientVersion < minVersion)
     status = graceUntil > now ? "recommended" : "required";
   else if (latestVersion > 0 && clientVersion < latestVersion) status = "recommended";
-  return { type: "CLIENT_CAPS_ACK", timer, gzipState, draftGzip, clientVersion,
+  return { type: "CLIENT_CAPS_ACK", timer, gzipState, draftGzip, delta, binary, staticCatalog, clientVersion,
     update: { status, minVersion, latestVersion, graceUntil: graceUntil || null,
       required: status === "required", message: status === "ok" ? ""
         : "Đã có bản cập nhật mới, hãy cập nhật khi tiện để chơi mượt hơn." } };

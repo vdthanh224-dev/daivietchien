@@ -49,6 +49,7 @@ import { giftcodeAction } from "./giftcode_store.js";
 import { profileNameAction, backfillDisplayName, safeAccountDisplayName, displayNameCode } from "./profile_name_store.js";
 import { legalAction, legalGateCheck, legalView } from "./legal_store.js";
 import { clientCapsPolicy } from "./client_caps.js";
+import { createEgressWiring } from "./modules/g10/src/egress-wiring.mjs"; // DD25/DD36 lan07, mac dinh TAT
 import { healthCommit, nextPollMs } from "./poll_hint.js"; // DD41 rút gọn Sóng 1
 import { collectHomeSignals, CHAM_DO_NGUON_ENABLED } from "./cham-do-nguon.mjs"; // G05 lan15 nguon that, co TAT
 import { createCapsMeter } from "./caps_meter.js"; // DD35 Sóng 1
@@ -250,6 +251,10 @@ const coreLoopStore = createCoreLoopStore({ collectionEnabled: false });
 const meterEgress = (ws, type, text) => {
   try { if (ws?.capsConnId) capsMeter.recordEgress(ws.capsConnId, type, text.length, Date.now()); } catch {}
 };
+// DD25/DD36 (lan07): env mac dinh trong = tat het -> wiring tra false,
+// broadcastRoom chay duong gzip/legacy cu nguyen ven. Bat tung nac bang
+// DD25_DELTA_ENABLED/DD36_BINARY_ENABLED=1, kill tung nac *_KILL=1.
+const egressWiring = createEgressWiring({ envGet, meter: meterEgress });
 // Vòng quét CAPS_REQUEST/nhắc DD35: chỉ chạy khi CAPS_REQUEST_ENABLED=1;
 // mặc định killSwitch bật nên không gửi tin lạ cho client chưa xử lý.
 if (!capsMeter.switches.killSwitch) {
@@ -521,8 +526,9 @@ async function settleGuildMatch(room,seat) {
       opponentIds:opponentAccountIds.slice().sort(),
       abandoned:!!(player.abandoned||slot.abandoned),afk:!presenceOk},
       Date.now(),{source:"settle",ownedHeroIds:_ownedHeroIds}).catch(()=>{});
-    // G08 ngày 6 alt: thắng cùng bạn bè thật cùng đội, tài khoản bạn >=7
-    // ngày (accountCreatedAt sổ bạn), bạn không phía đối thủ.
+    // G08 ngày 6 alt (làn05B tang-toc23): thắng cùng bạn bè thật cùng đội,
+    // không ngưỡng tuổi tài khoản bạn (phán cũ 2026-12-30); bạn tồn tại,
+    // không phía đối thủ.
     if(result.isWinner && opponentAccountIds.length>0){
       const _teammates=state.players.filter(q=>q.seat!==seat&&q.teamId&&player.teamId&&q.teamId===player.teamId&&!q.isAI)
         .map(q=>room.draft.slots.find(x=>x.seat===q.seat)?.accountId).filter(id=>id&&id!==slot.accountId);
@@ -534,6 +540,7 @@ async function settleGuildMatch(room,seat) {
           await newbie7ServerEvent(guildDb,account,{eventId:"friendwin:"+(room.state?.matchId||room.roomId)+":"+seat,
             kind:"friendWin",win:true,friendId:_friendId,
             friendCreatedAt:Number(_fm?.accountCreatedAt)||0,
+            friendExists:!!_fm,
             opponentIds:opponentAccountIds.slice().sort(),
             abandoned:!!(player.abandoned||slot.abandoned),afk:!presenceOk},
             Date.now(),{source:"settle",ownedHeroIds:_ownedHeroIds}).catch(()=>{});
@@ -867,6 +874,16 @@ function socialProfile(userId, viewerId = "") {
   return { ...built, profileBg: profile?.profileBg || 0, avatarFrame: profile?.avatarFrame || "default", profileBgSkinId: profile?.profileBgSkinId || "default", cardBack: profile?.cardBack || "default" };
 }
 
+// Làn05B tang-toc23: bạn đủ điều kiện mốc ngày 6 = trong danh sách bạn +
+// tài khoản tồn tại (có bản ghi thành viên); không xét tuổi tài khoản.
+// Chỉ server dựng danh sách này, payload client không chen được.
+async function friendEligibilityFor(userId) {
+  const friends = (await loadFriends(guildDb, userId).catch(() => ({ friends: [] }))).friends || [];
+  return Promise.all(friends.slice(0, 100).map(async (fid) => {
+    const fm = await guildDb.get("guild_members", fid).catch(() => null);
+    return { id: fid, name: fm?.displayName || fm?.name || fid, eligible: !!fm };
+  }));
+}
 function socialFriendSet(userId) {
   if (!socialFriends.has(userId)) socialFriends.set(userId, new Set());
   return socialFriends.get(userId);
@@ -1700,7 +1717,9 @@ function broadcastRoom(room, messageObj, options = {}) {
             ...messageObj,
             state: sanitizedState,
           };
-          if (ws.capsGzip) {
+          if (egressWiring.trySendState(ws, seat, room.roomId ?? room.state?.roomId, sanitizedState, personalized)) {
+            // DD25/DD36 da gui (chi khi bat nac + client khai caps)
+          } else if (ws.capsGzip) {
             const text = JSON.stringify(personalized);
             gzipBase64(text).then(gz => { if (ws.readyState === WebSocket.OPEN) {
               const out = JSON.stringify({ type: "STATE_UPDATE_GZ", version: messageObj.version, action: messageObj.action, gz });
@@ -1756,6 +1775,7 @@ function bindSocket(room, seat, socket) {
     }
   }
   socket.lastSeenAt = Date.now();
+  if (previousSocket !== socket) egressWiring.reset(socket); // doi ghe/socket -> bo baseline delta
   room.sockets.set(seat, socket);
 }
 
@@ -2559,7 +2579,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             season:await _safe(()=>seasonAction(guildDb,account,{action:"season_view"})),
             online:await _safe(()=>onlineRewardAction(guildDb,account,{action:"online_view",activeSession:true})),
             event:await _safe(()=>eventAction(guildDb,account,{action:"event_view"})),
-            newbie7:await _safe(()=>newbie7Action(guildDb,account,{action:"newbie7_view"})),
+            newbie7:await _safe(async()=>newbie7Action(guildDb,account,{action:"newbie7_view"},Date.now(),{friendEligibility:await friendEligibilityFor(account.$id).catch(()=>undefined)})),
             mastery:await _safe(()=>masteryAction(guildDb,account,{action:"mastery_view"})),
             chronicle:await _safe(()=>chronicleAction(guildDb,account,{action:"chronicle_view"},{isAdmin:accountIsAdmin(account)})),
             guild:_guild,room:{waiting:_waiting}}})});
@@ -2577,7 +2597,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const meta=await guildMetaForMember(guildDb,account.$id).catch(()=>null);
         await guildDb.transaction(async tx=>{const m=await tx.get("guild_members",account.$id); if(m){ if(meta) m.guildMeta=meta; else delete m.guildMeta; await tx.put("guild_members",account.$id,m);} }).catch(()=>{});
         const cleanInput=input.action==="newbie7_claim"?{action:input.action,day:input.day}:{action:input.action};
-        return reply(await newbie7Action(guildDb,account,cleanInput,Date.now(),{}));
+        const friendEligibility=await friendEligibilityFor(account.$id).catch(()=>undefined);
+        return reply(await newbie7Action(guildDb,account,cleanInput,Date.now(),{friendEligibility}));
       }
       if(String(input.action).startsWith("chronicle_")) { try { return reply(await chronicleAction(guildDb,account,input,{isAdmin:accountIsAdmin(account)})); } catch(e) { return reply({error:e.message,code:e.code||"chronicle_error"},400); } }
       if(input.action==="tutorial_claim") return reply(await guildDb.transaction(async tx => {
@@ -2816,6 +2837,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             CLIENT_LATEST_VERSION: envGet("CLIENT_LATEST_VERSION"),
             CLIENT_UPDATE_GRACE_UNTIL: envGet("CLIENT_UPDATE_GRACE_UNTIL") });
           socket.capsTimer = ack.timer; socket.capsGzip = ack.gzipState; socket.capsDraftGzip = ack.draftGzip;
+          socket.capsDelta = ack.delta; socket.capsBinary = ack.binary; socket.capsStaticCatalog = ack.staticCatalog;
+          egressWiring.reset(socket); // khai lai caps -> bo baseline delta cu
           socket.clientVersion = ack.clientVersion;
           try { if (socket.capsConnId) capsMeter.declareCaps(socket.capsConnId, payload, Date.now(),
             { build: ack.clientVersion === null ? null : String(ack.clientVersion) }); } catch {}
@@ -3765,6 +3788,9 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             state: sanitizeGameStateForClient(room.state, boundSeat),
             version: room.state.version,
           };
+          if (egressWiring.trySendSnapshot(socket, boundSeat, roomId, snapshot.state)) {
+            return; // full resync dong bo + dat lai baseline delta
+          }
           if (socket.capsGzip) {
             const text = JSON.stringify(snapshot);
             gzipBase64(text).then(gz => { if (socket.readyState === WebSocket.OPEN)

@@ -250,23 +250,131 @@ function aiKnownTeammates(state, viewerSeat, leftSeat, rightSeat) {
   return ["KING", "LOYALIST"].includes(leftRole) && ["KING", "LOYALIST"].includes(rightRole);
 }
 
-function aiSuspicionScore(state, ai, target) {
-  if (!String(state?.modeId || "").startsWith("dynasty_") || !ai || !target) return 0;
-  const king = state.players.find((player) => player.role === "KING");
-  let score = 0;
-  for (const action of state.actionHistory || []) {
-    const actorSeat = Number(action.casterSeat || action.seat || 0);
-    const targetSeat = Number(action.targetSeat || 0);
-    if (actorSeat !== target.seat) continue;
-    const type = String(action.type || "");
-    const hostile = /DAMAGE|SLASH|DUEL|AOE|DISMANTLE|SNATCH/.test(type);
-    const helpful = /HEAL|PEACH|GIFT|DRAW.*ALLY|TRAO|THUY_LIEM/.test(type);
-    if (king && targetSeat === king.seat && hostile) score += 260;
-    if (king && targetSeat === king.seat && helpful) score -= 220;
-    if (targetSeat === ai.seat && hostile) score += 150;
-    if (targetSeat === ai.seat && helpful) score -= 140;
+// Sổ nghi ngờ bền AI Vương Triều (Gián Quan 2026-12-31): thay việc quét
+// actionHistory 50 mục (quên dấu hiệu đầu trận, một đòn trúng ghi cả
+// PLAY_SLASH lẫn DAMAGE_TAKEN nên đếm đôi +520, không phai) bằng sổ tổng
+// hợp theo cặp ghế actor>target, bền cả trận (tối đa 8x7 cặp, không phụ
+// thuộc trần hiển thị 50). Trọng số/ngưỡng giữ nguyên thang cũ
+// (hostile vào Vua +260, helpful Vua -220, vào chính AI +150/-140, kẹp
+// -420..720); chỉ sửa cách đếm: một đòn gốc tính một lần, điểm phai
+// x0,8 mỗi vòng, và phân loại "đồng minh" cho skill cần >=2 sự kiện gốc
+// cùng chiều để một lần giúp/đánh không mua được lòng tin. Không đổi
+// luật chơi/vai/phán quyết; sổ là dữ liệu suy đoán phía server, không
+// đưa vào sanitizeGameStateForClient.
+const AI_SUSPICION_DECAY_PER_ROUND = 0.8;
+const AI_SUSPICION_ALLY_MIN_EVENTS = 2;
+// Type kết quả/tự thân của một đòn đã đếm ở ý đồ, không đếm lại.
+const AI_SUSPICION_RESULT_TYPES = new Set([
+  "AOE_HIT", "AOE_DEFENDED", "CONTINUE_AOE", "DUEL_RESPOND",
+  "DUEL_RESPOND_PARTIAL", "SLASH_AFTER_DAMAGE", "CHAIN_DAMAGE_SPREAD",
+  "MANG_GIAC_TAKE_DAMAGE"
+]);
+
+function aiSuspicionRound(state) {
+  return Math.max(1, Number(state?.roundNumber) || 1);
+}
+
+function aiSuspicionEntry(state, actorSeat, targetSeat, create = false) {
+  if (!state || typeof state !== "object" || !actorSeat || !targetSeat || actorSeat === targetSeat) return null;
+  if (!state.aiSuspicionLedger || typeof state.aiSuspicionLedger !== "object" || Array.isArray(state.aiSuspicionLedger)) {
+    if (!create) return null;
+    state.aiSuspicionLedger = {};
   }
-  return Math.max(-420, Math.min(720, score));
+  const key = `${actorSeat}>${targetSeat}`;
+  let entry = state.aiSuspicionLedger[key];
+  if (!entry || typeof entry !== "object") {
+    if (!create) return null;
+    entry = { hostile: 0, helpful: 0, hostileEvents: 0, helpfulEvents: 0, pendingHostile: 0, pendingRound: 0, lastRound: aiSuspicionRound(state) };
+    state.aiSuspicionLedger[key] = entry;
+  }
+  for (const field of ["hostile", "helpful", "hostileEvents", "helpfulEvents", "pendingHostile", "pendingRound"]) {
+    entry[field] = Math.max(0, Number(entry[field]) || 0);
+  }
+  entry.lastRound = Math.max(1, Number(entry.lastRound) || aiSuspicionRound(state));
+  return entry;
+}
+
+function noteAiSuspicionAction(state, action) {
+  if (!String(state?.modeId || "").startsWith("dynasty_")) return;
+  const actorSeat = Number(action?.casterSeat || action?.seat || 0);
+  const targetSeat = Number(action?.targetSeat || 0);
+  if (!actorSeat || !targetSeat || actorSeat === targetSeat) return;
+  const type = String(action?.type || "");
+  if (AI_SUSPICION_RESULT_TYPES.has(type)) return;
+  const isDamageTaken = type === "DAMAGE_TAKEN";
+  const hostile = /DAMAGE|SLASH|DUEL|AOE|DISMANTLE|SNATCH/.test(type);
+  // TRAO_BAO_OFFERED + TRAO_BAO_RESOLVED là một lần trao; chỉ đếm RESOLVED.
+  // Prompt/chờ/từ chối không phải hành động giúp đã xảy ra.
+  const helpful = !hostile
+    && /HEAL|PEACH|GIFT|DRAW.*ALLY|TRAO|THUY_LIEM/.test(type)
+    && !/PROMPT|AWAIT|OFFERED|DECLINED|NO_HEAL/.test(type);
+  if (!hostile && !helpful) return;
+  const entry = aiSuspicionEntry(state, actorSeat, targetSeat, true);
+  const round = aiSuspicionRound(state);
+  const factor = Math.pow(AI_SUSPICION_DECAY_PER_ROUND, Math.max(0, round - entry.lastRound));
+  entry.hostile *= factor;
+  entry.helpful *= factor;
+  entry.lastRound = round;
+  if (isDamageTaken && entry.pendingHostile > 0) {
+    // DAMAGE_TAKEN cùng vòng với ý đồ (PLAY_SLASH/PLAY_DUEL/PLAY_AOE...)
+    // là kết quả của chính đòn đã đếm: gộp, không cộng lần hai. Ý đồ
+    // vòng trước đã hết hạn ghép (đòn bị Đỡ không sinh DAMAGE_TAKEN),
+    // sát thương mới vẫn đếm bình thường.
+    const sameRoundIntent = entry.pendingRound === round;
+    entry.pendingHostile = sameRoundIntent ? entry.pendingHostile - 1 : 0;
+    if (sameRoundIntent) return;
+  }
+  if (hostile) {
+    entry.hostile += 1;
+    entry.hostileEvents += 1;
+    if (!isDamageTaken && /SLASH|DUEL|AOE|DAMAGE/.test(type)) {
+      entry.pendingHostile = Math.min(4, entry.pendingHostile + 1);
+      entry.pendingRound = round;
+    }
+  } else {
+    entry.helpful += 1;
+    entry.helpfulEvents += 1;
+  }
+}
+
+// State cũ (trước vá, đang dở trận) chưa có sổ: dựng một lần từ
+// actionHistory còn giữ được, sau đó sổ tự bền theo recordAction.
+function ensureAiSuspicionLedger(state) {
+  if (!state || typeof state !== "object") return;
+  if (!String(state.modeId || "").startsWith("dynasty_")) return;
+  if (state.aiSuspicionLedger && typeof state.aiSuspicionLedger === "object" && !Array.isArray(state.aiSuspicionLedger)) return;
+  state.aiSuspicionLedger = {};
+  for (const action of state.actionHistory || []) noteAiSuspicionAction(state, action);
+}
+
+function aiSuspicionDecayedValue(state, entry, field) {
+  if (!entry) return 0;
+  const rounds = Math.max(0, aiSuspicionRound(state) - entry.lastRound);
+  return entry[field] * Math.pow(AI_SUSPICION_DECAY_PER_ROUND, rounds);
+}
+
+function aiSuspicionEvidence(state, ai, target) {
+  const empty = { score: 0, hostileEvents: 0, helpfulEvents: 0 };
+  if (!String(state?.modeId || "").startsWith("dynasty_") || !ai || !target) return empty;
+  ensureAiSuspicionLedger(state);
+  const king = state.players.find((player) => player.role === "KING");
+  const toKing = king ? aiSuspicionEntry(state, target.seat, king.seat) : null;
+  // AI là Vua thì toKing đã là "vào chính AI": không cộng thêm thang
+  // +150/-140 lần hai như bản quét history cũ.
+  const toAi = !king || ai.seat !== king.seat ? aiSuspicionEntry(state, target.seat, ai.seat) : null;
+  const score = 260 * aiSuspicionDecayedValue(state, toKing, "hostile")
+    - 220 * aiSuspicionDecayedValue(state, toKing, "helpful")
+    + 150 * aiSuspicionDecayedValue(state, toAi, "hostile")
+    - 140 * aiSuspicionDecayedValue(state, toAi, "helpful");
+  return {
+    score: Math.max(-420, Math.min(720, score)),
+    hostileEvents: (toKing?.hostileEvents || 0) + (toAi?.hostileEvents || 0),
+    helpfulEvents: (toKing?.helpfulEvents || 0) + (toAi?.helpfulEvents || 0)
+  };
+}
+
+function aiSuspicionScore(state, ai, target) {
+  return aiSuspicionEvidence(state, ai, target).score;
 }
 
 // Đồng minh theo góc nhìn của chủ skill: ngoài Vương Triều là đội thật;
@@ -279,9 +387,13 @@ function skillKnownAlly(state, owner, p) {
   if (!String(state?.modeId || "").startsWith("dynasty_"))
     return areTeammatesInState(state, owner.seat, p.seat);
   if (aiKnownTeammates(state, owner.seat, owner.seat, p.seat)) return true;
-  const sus = aiSuspicionScore(state, owner, p);
-  if (["KING", "LOYALIST"].includes(owner.role)) return sus <= -100;
-  if (owner.role === "REBEL") return sus >= 150;
+  const evidence = aiSuspicionEvidence(state, owner, p);
+  // Một lần giúp/đánh chỉ dịch điểm mục tiêu (aiTargetScore), chưa đủ
+  // thành đồng minh để skill tự buff/bỏ qua: cần bền bỉ >=2 sự kiện gốc.
+  if (["KING", "LOYALIST"].includes(owner.role))
+    return evidence.score <= -100 && evidence.helpfulEvents >= AI_SUSPICION_ALLY_MIN_EVENTS;
+  if (owner.role === "REBEL")
+    return evidence.score >= 150 && evidence.hostileEvents >= AI_SUSPICION_ALLY_MIN_EVENTS;
   return false;
 }
 function skillKnownAllies(state, owner, includeSelf = false) {
@@ -292,6 +404,9 @@ function skillKnownEnemies(state, owner) {
   return (state.players || []).filter((p) => isLivingPlayer(p)
     && p.seat !== owner.seat && !skillKnownAlly(state, owner, p));
 }
+
+// Móc kiểm thử sổ nghi ngờ (Công Bộ hồi quy Vương Triều 5/8).
+export const aiSuspicionTestHooks = { aiSuspicionScore, aiSuspicionEvidence, skillKnownAlly, noteAiSuspicionAction };
 
 // Thẻ #22: trong Vương Triều người chơi tự chọn "đồng minh"/"địch" theo
 // phán đoán — validate chỉ đòi người sống khác, không lọc/lộ vai ẩn, lỗi
@@ -806,6 +921,9 @@ export function hydrateGameState(rawState, roomId = "") {
   state.isWineBuffActive = !!state.isWineBuffActive;
   state.actionSeq = Math.max(1, Number(state.actionSeq) || Number(state.lastAction?.seq) || 1);
   state.actionHistory = Array.isArray(state.actionHistory) ? state.actionHistory : [];
+  if (!state.aiSuspicionLedger || typeof state.aiSuspicionLedger !== "object" || Array.isArray(state.aiSuspicionLedger)) {
+    state.aiSuspicionLedger = null; // ensureAiSuspicionLedger dựng từ history khi cần
+  }
   state.lastDelta = state.lastDelta || state.delta || null;
   state._deck = hydrateCardList(state._deck);
   state._discard = hydrateCardList(state._discard);
@@ -1203,6 +1321,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     pendingNearDeath: null,
     pendingHanLam: null,
     pendingChainSpread: null,
+    aiSuspicionLedger: {},
     actionSeq: 1,
     actionHistory: [{
       seq: 1,
@@ -1482,6 +1601,10 @@ export function recordAction(state, action) {
   state.actionSeq = (state.actionSeq || 0) + 1;
   action.seq = state.actionSeq;
   action.timestamp = Date.now();
+  // Sổ nghi ngờ bền ghi theo sự kiện gốc, trước khi actionHistory bị
+  // cắt trần 50 ở dưới; state cũ chưa có sổ thì dựng từ history trước.
+  ensureAiSuspicionLedger(state);
+  noteAiSuspicionAction(state, action);
   state.lastAction = action;
   if (!state.actionHistory) state.actionHistory = [];
   state.actionHistory.push(action);

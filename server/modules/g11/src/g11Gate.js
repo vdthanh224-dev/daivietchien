@@ -44,25 +44,55 @@ const DEFAULT_CONFIG = Object.freeze({
 });
 
 const isTrue = (v) => v === true;
+/** Checklist pháp lý đầy đủ (đồng bộ legal-gate.js): một bool không mở được cổng. */
+const LEGAL_CHECKS = Object.freeze([
+  'launchApprovedByOwner', 'legalReviewed', 'termsPublished',
+  'privacyPublished', 'agePolicyApproved', 'providerConnectedByOwner',
+]);
+function isPlain(v) {
+  try {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+    const pr = Object.getPrototypeOf(v);
+    return pr === Object.prototype || pr === null;
+  } catch { return false; }
+}
+function own(obj, key) {
+  try {
+    if (!isPlain(obj)) return undefined;
+    const d = Object.getOwnPropertyDescriptor(obj, key);
+    return d && 'value' in d ? d.value : undefined; // getter/kế thừa không tính
+  } catch { return undefined; }
+}
 
 /** Chuẩn hoá config lạ về dạng an toàn: chỉ true đúng kiểu mới tính là bật. */
 function normalizeConfig(raw) {
-  const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const gates = c.shop_gates && typeof c.shop_gates === 'object' ? c.shop_gates : {};
+  const c = isPlain(raw) ? raw : {};
+  const gates = own(c, 'shop_gates');
+  const legalChecks = own(c, 'legal_checks');
   return {
-    legal_gate_enabled: isTrue(c.legal_gate_enabled),
-    free_chat_enabled: isTrue(c.free_chat_enabled),
-    recovery_debit_enabled: isTrue(c.recovery_debit_enabled),
-    epoch_status: c.epoch_status === 'approved' ? 'approved' : 'provisional',
-    epoch_monday: typeof c.epoch_monday === 'string' ? c.epoch_monday : null,
-    ceremony_visible: isTrue(c.ceremony_visible),
-    reward_enabled: isTrue(c.reward_enabled),
-    shop_buy_enabled: isTrue(c.shop_buy_enabled),
-    shop_gates: Object.fromEntries(SHOP_GATES.map((g) => [g, isTrue(gates[g])])),
-    dragon_ly_visible: isTrue(c.dragon_ly_visible),
-    dragon_ly_asset_ready: isTrue(c.dragon_ly_asset_ready),
-    sale_open: isTrue(c.sale_open),
+    legal_gate_enabled: isTrue(own(c, 'legal_gate_enabled')),
+    legal_checks: Object.fromEntries(LEGAL_CHECKS.map((k) => [k, isTrue(own(legalChecks, k))])),
+    // Chỉ sentinel đúng nguyên văn; staging mặc định 'none', Bệ hạ tự nối khi phát hành.
+    sms_provider: own(c, 'sms_provider') === 'owner-connected' ? 'owner-connected' : 'none',
+    email_provider: own(c, 'email_provider') === 'owner-connected' ? 'owner-connected' : 'none',
+    free_chat_enabled: isTrue(own(c, 'free_chat_enabled')),
+    recovery_debit_enabled: isTrue(own(c, 'recovery_debit_enabled')),
+    epoch_status: own(c, 'epoch_status') === 'approved' ? 'approved' : 'provisional',
+    epoch_monday: typeof own(c, 'epoch_monday') === 'string' ? own(c, 'epoch_monday') : null,
+    ceremony_visible: isTrue(own(c, 'ceremony_visible')),
+    reward_enabled: isTrue(own(c, 'reward_enabled')),
+    shop_buy_enabled: isTrue(own(c, 'shop_buy_enabled')),
+    shop_gates: Object.fromEntries(SHOP_GATES.map((g) => [g, isTrue(own(gates, g))])),
+    dragon_ly_visible: isTrue(own(c, 'dragon_ly_visible')),
+    dragon_ly_asset_ready: isTrue(own(c, 'dragon_ly_asset_ready')),
+    sale_open: isTrue(own(c, 'sale_open')),
   };
+}
+/** Cổng pháp lý mở thật: cờ + đủ 6 checklist + provider sentinel. Ngược lại tắt. */
+function legalGateOpen(cfg) {
+  return cfg.legal_gate_enabled
+    && LEGAL_CHECKS.every((k) => cfg.legal_checks[k])
+    && (cfg.sms_provider === 'owner-connected' || cfg.email_provider === 'owner-connected');
 }
 
 /** epochMonday hợp lệ: YYYY-MM-DD thật và đúng thứ Hai (UTC). */
@@ -97,10 +127,12 @@ function effectiveState(raw) {
   const epoch = epochApproved(cfg);
   const missingShopGates = SHOP_GATES.filter((g) => !cfg.shop_gates[g]);
   const shopOpen = cfg.sale_open && cfg.shop_buy_enabled && missingShopGates.length === 0;
+  const legalOpen = legalGateOpen(cfg);
   return {
-    legal_gate: cfg.legal_gate_enabled,
-    free_chat: cfg.legal_gate_enabled && cfg.free_chat_enabled,
-    recovery_debit: cfg.legal_gate_enabled && cfg.recovery_debit_enabled,
+    legal_gate: legalOpen,
+    missing_legal_checks: LEGAL_CHECKS.filter((k) => !cfg.legal_checks[k]),
+    free_chat: legalOpen && cfg.free_chat_enabled,
+    recovery_debit: legalOpen && cfg.recovery_debit_enabled,
     epoch_approved: epoch,
     ceremony_visible: epoch && cfg.ceremony_visible,
     reward_enabled: epoch && cfg.reward_enabled,
@@ -121,12 +153,14 @@ function attemptPurchase(raw, req, seen) {
   if (!st.shop_open) {
     return { ok: false, reason: 'shop_locked', missing_gates: st.missing_shop_gates };
   }
-  const r = req && typeof req === 'object' ? req : {};
-  const { idempotency_key: key, item_id: item, currency, price, balance } = r;
+  const r = isPlain(req) ? req : {};
+  const key = own(r, 'idempotency_key'); const item = own(r, 'item_id');
+  const currency = own(r, 'currency'); const price = own(r, 'price');
+  const balance = own(r, 'balance');
   if (typeof key !== 'string' || !key || typeof item !== 'string' || !item) {
     return { ok: false, reason: 'bad_request' };
   }
-  if (!Number.isInteger(price) || price <= 0 || !Number.isInteger(balance) || balance < 0
+  if (!Number.isSafeInteger(price) || price <= 0 || !Number.isSafeInteger(balance) || balance < 0
       || (currency !== 'bac' && currency !== 'kim_cuong')) {
     return { ok: false, reason: 'bad_price_or_balance' };
   }
@@ -154,7 +188,7 @@ function deletionGrace(raw, requestedAtISO, nowISO) {
 }
 
 module.exports = {
-  REGISTRY, SHOP_GATES, DEFAULT_CONFIG,
+  REGISTRY, SHOP_GATES, LEGAL_CHECKS, DEFAULT_CONFIG, legalGateOpen,
   normalizeConfig, isValidEpochMonday, epochApproved,
   themeWeek, effectiveState, attemptPurchase, deletionGrace,
 };
