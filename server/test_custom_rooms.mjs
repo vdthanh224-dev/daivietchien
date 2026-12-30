@@ -177,7 +177,8 @@ const modules = [];
 let source = await readFile(new URL("./server.js", import.meta.url), "utf8");
 for (const [statement, names, modPath] of [...source.matchAll(/^import\s+\{([\s\S]*?)\}\s+from\s+"([^"]+)";/gm)]) {
   const index = modules.push(await import(new URL(modPath, import.meta.url))) - 1;
-  source = source.replace(statement, `const {${names}} = modules[${index}];`);
+  const destructured = names.replace(/([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)/g, "$1: $2");
+  source = source.replace(statement, `const {${destructured}} = modules[${index}];`);
 }
 
 let handler;
@@ -224,7 +225,7 @@ async function connectSocket(userId, userName) {
   };
   await handler({ headers: new Headers({ upgrade: "websocket" }), socket });
   socket.act = async (payload) => {
-    const accountJwt = "x." + Buffer.from(JSON.stringify({ sub: userId, name: userName, iat: 1893456000 })).toString("base64url") + ".y";
+    const _now = Math.floor(Date.now() / 1000); const accountJwt = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify({ sub: userId, name: userName, iat: _now, exp: _now + 3600 })).toString("base64url") + ".y";
     socket.onmessage({ data: JSON.stringify({ userId, userName, accountJwt, ...payload }) });
     await new Promise((r) => setTimeout(r, 300));
   };

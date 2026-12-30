@@ -1,4 +1,5 @@
 import { isFakeAdminTitle } from "./chat_title_guard.js";
+import { dynastyRequired, dynastyRewardPreview, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js"; // G06 DD29/DD43: phong hen Vuong Trieu minh bach thuong/an han nhu hang cho
 export const CUSTOM_ROOM_MODES = Object.freeze({
   "2v2": Object.freeze({
     id: "2v2",
@@ -34,6 +35,18 @@ export function getCustomRoomMode(modeId) {
 export function normalizeRoomCode(rawCode) {
   const cleaned = String(rawCode ?? "").trim().replace(/^#/, "").replace(/\s+/g, "");
   return /^\d{6}$/.test(cleaned) ? cleaned : "";
+}
+
+// G06: truong thuong/an han cho phong Vuong Trieu (rong neu khong phai dynasty).
+function dynastyRoomFields(modeId, humans) {
+  const required = dynastyRequired(modeId);
+  if (!required) return {};
+  return {
+    graceSec: DYNASTY_GRACE_CONFIG.graceSec,
+    grace: { ...DYNASTY_GRACE_CONFIG, appliesTo: [...DYNASTY_GRACE_CONFIG.appliesTo] },
+    rewardPreview: dynastyRewardPreview({ required, humans: Math.max(1, humans) }),
+    dynastyHumans: humans,
+  };
 }
 
 function cleanMember(raw = {}) {
@@ -180,6 +193,7 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
     status: isDirectDraft ? "STARTED" : "WAITING",
     version: 1,
     hostRankPoints: isDynasty ? 0 : (members[0]?.rankPoints || 0),
+    ...dynastyRoomFields(mode.id, members.length),
     slots,
   };
 }
@@ -288,6 +302,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       hostUserId: room.hostUserId,
       status: room.status,
       matchRoomId: room.matchRoomId || "",
+      ...dynastyRoomFields(mode.id, memberCount),
       slots: room.slots.map((slot) => ({
         slotNumber: slot.slotNumber,
         isDragon: mode.id.startsWith("dynasty_") ? null : slot.isDragon,
