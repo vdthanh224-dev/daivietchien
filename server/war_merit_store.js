@@ -125,19 +125,29 @@ export async function meritAction(db, user, input, now = Date.now()) {
           human_rank: null, walletDelta: { silver: 0 } };
       const key = `merit:${prevWeek}`;
       if (m.receipts[key]) return { ok: true, duplicate: true, merit: m.merit };
-      // CT0007: loi kho that throw (rollback, khong bien lai); bang mat
-      // ma co dau vet choi tuan truoc thi treo doi chieu, khong fallback
-      // meritPrev.rank, khong cong Bac, khong ghi bien lai 0.
+      // CT0007 + G07 goi an toan: loi kho that throw (rollback, khong
+      // bien lai); bang mat/rong/rac/chi-NPC/thieu uid ma co dau vet
+      // choi tuan truoc thi treo doi chieu, khong fallback meritPrev.rank,
+      // khong cong Bac, khong ghi bien lai 0 (khong chay suat).
+      // Entry cua chinh uid co mat nhung unknown/rac thi fail-closed
+      // 0 + bien lai nhu cu; khong co dau vet thi 0 + bien lai.
       const boardPrev = await tx.get("guilds", "merit_board_" + prevWeek);
-      if (!boardPrev?.entries) {
-        const played = m.meritPrev?.week === prevWeek
-          && typeof m.meritPrev.points === "number" && m.meritPrev.points > 0;
-        if (played) return { ok: false, code: "merit_board_unavailable",
+      const entriesPrev = boardPrev?.entries;
+      const entriesLaRecord = !!entriesPrev && typeof entriesPrev === "object"
+        && !Array.isArray(entriesPrev);
+      const coUid = entriesLaRecord
+        && Object.prototype.hasOwnProperty.call(entriesPrev, user.$id)
+        && entriesPrev[user.$id] != null;
+      const dauVet = m.meritPrev?.week === prevWeek
+        && (typeof m.meritPrev.points !== "number"
+          || !Number.isFinite(m.meritPrev.points) || m.meritPrev.points > 0
+          || (typeof m.meritPrev.rank === "number" && m.meritPrev.rank > 0));
+      if (dauVet && (!entriesLaRecord || !coUid))
+        return { ok: false, code: "merit_board_unavailable",
           week: prevWeek, human_rank: null, walletDelta: { silver: 0 } };
-      }
       let rankPrev = 0;
-      if (boardPrev?.entries && boardPrev.entries[user.$id] != null)
-        rankPrev = buildMeritLadder(boardPrev.entries).ladder
+      if (coUid)
+        rankPrev = buildMeritLadder(entriesPrev).ladder
           .find((e) => e.userId === user.$id)?.human_rank || 0;
       const r = meritReward(rankPrev);
       m.receipts[key] = now;
