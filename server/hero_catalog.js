@@ -382,7 +382,14 @@ export function heroSkillTabsView() {
   return pool100HeroIds().map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
     const _pool0 = poolEntryForHero(heroId); const s100 = _pool0 ? SKILL100_BY_POOL.get(_pool0.poolIndex) : null;
-    const goc = s100 ? s100.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.text)}`).join("\n")
+    // Tab Gốc phải là skill engine thật sự chạy: chỉ dùng text bản (2) khi
+    // tên skill bản (2) khớp đúng skill engine; lệch tên (bản (2) chưa nối
+    // engine) thì hiện skill engine, không hứa skill chưa có trong trận.
+    // skill100_data giữ nguyên làm nguồn thiết kế chờ hợp nhất riêng.
+    const engineNames = (hero.skills || []).map(id=>SKILLS[id]?.name || EXTRA_SKILL_TEXT[id]?.[0] || "");
+    const s100MatchesEngine = s100 && s100.skills.length === engineNames.length
+      && s100.skills.every((sk,i)=>sk.name === engineNames[i]);
+    const goc = s100MatchesEngine ? s100.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.text)}`).join("\n")
       : (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
       .filter(Boolean).join("\n");

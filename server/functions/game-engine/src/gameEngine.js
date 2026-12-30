@@ -1649,7 +1649,10 @@ export function getHandLimit(player) {
   if (player?.c1AnBienTurn) limit += 1;
   if (player?.chua2?.quanVanHolder) limit += 1;
   if (player?.chua35?.handBonus) limit += Number(player.chua35.handBonus) || 0; // Đan Sọt/Thơ Phú
-  if (player && heroHasSkill(player, "LAO_TUONG") && !(player.maxHp > 50)) limit += Math.max(0, (Number(player.maxHp)||0) - (Number(player.hp)||0));
+  // Lão Tướng: +1 trữ mỗi đơn vị máu đã mất; thang V2 1 đơn vị = 70 máu.
+  if (player && heroHasSkill(player, "LAO_TUONG")) limit += player.maxHp > 50
+    ? Math.floor(Math.max(0, (Number(player.maxHp)||0) - (Number(player.hp)||0)) / BIG_HP_UNIT)
+    : Math.max(0, (Number(player.maxHp)||0) - (Number(player.hp)||0));
   if (heroHasSkill(player, "NAM_DE") && player.chua1?.namDe)
     limit += (player.chua1.anVanFlipped ? 0 : 1) + (player.chua1.anVoFlipped ? 0 : 1);
   limit -= Math.min(2, s8190(player).vayMarks.length); // Siết Vây
@@ -13194,13 +13197,17 @@ export function continueTurnStart(state) {
   turnStart.drawCount = Number.isFinite(Number(turnStart.drawCount)) ? Number(turnStart.drawCount) : 2;
   const player = state.players.find((candidate) => candidate.seat === turnStart.seat);
   if (player && heroHasSkill(player, "MAT_HIEU") && player.s7180?.matHieu && !turnStart.matHieuResolved) {
+    // Mật Hiệu chỉ đặt được trong Giai đoạn Ra bài của chủ, khi turnStart
+    // của lượt đặt đã đóng; turnStart kế tiếp của chủ vì vậy luôn là đầu
+    // lượt sau (kể cả vòng đầu, hoan=false) và phải mở prompt. Điều kiện
+    // cũ placedTurnSeat !== turnStart.seat không bao giờ đúng vì
+    // placedTurnSeat luôn là ghế chủ, còn hoan chỉ đặt được từ prompt này.
+    // matHieuResolved chặn mở lại trong cùng turnStart sau khi chọn hoãn.
     const mh = player.s7180.matHieu;
-    if (mh.placedTurnSeat !== turnStart.seat || mh.hoan) {
-      turnStart.matHieuResolved = true;
-      return s7180Prompt(state, "MAT_HIEU", player.seat, mh.targetSeat,
-        `🎆 Đầu lượt: ${player.generalName} phát hiệu [Mật Hiệu] ngay hay hoãn thêm 1 vòng?`,
-        { skillName: "Mật Hiệu" });
-    }
+    turnStart.matHieuResolved = true;
+    return s7180Prompt(state, "MAT_HIEU", player.seat, mh.targetSeat,
+      `🎆 Đầu lượt: ${player.generalName} phát hiệu [Mật Hiệu] ngay hay hoãn thêm 1 vòng?`,
+      { skillName: "Mật Hiệu" });
   }
   if (turnStart.truQuanPaid && player && player.isAlive !== false) {
     delete turnStart.truQuanPaid;
@@ -19364,9 +19371,9 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
     if (c35(attacker).aoBaoSlashBuff) { damage += bigUnit(state); changed = true; }
     if (heroHasSkill(attacker, "PHUC_QUOC")
         && state.players.filter(isLivingPlayer).every((p) => attacker.hp <= p.hp)) {
-      damage += 1; changed = true;
+      damage += bigUnit(state); changed = true; // V2: +1 đơn vị = +70 thang máu lớn
       c1Log(state, "PHUC_QUOC_BUFF", attacker.seat, target.seat, "Phục Quốc",
-        `🏳️ <b>${attacker.generalName}</b> [Phục Quốc] máu yếu nhất bàn, Trảm +1 sát thương.`);
+        `🏳️ <b>${attacker.generalName}</b> [Phục Quốc] máu yếu nhất bàn, Trảm +${bigUnit(state)} sát thương.`);
     }
   }
   if (isDirectSlashDamage && attacker && heroHasSkill(target, "LAN_NUOC")
@@ -19437,7 +19444,9 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
   if (thanh && (c35IsAlly(state, thanh, target) || (state.bigStats && thanh.seat === target.seat))) {
     const reds = thanh.hand.filter((c) => cardColor(c.suit) === "RED");
     if (reds.length && (lethal() || hpUnits(target) <= (state.bigStats ? 99 : 2))) {
-      const cost = state.bigStats ? (reds[0] || null) : c2TakeSpare(state, thanh, (c) => cardColor(c.suit) === "RED"); if (state.bigStats && cost) thanh.hand.splice(thanh.hand.indexOf(cost), 1);
+      // Chi phí qua c2TakeSpare cả hai thang, không bao giờ lấy Bánh Chưng
+      // cứu làm chi phí tự kích (không lấy reds[0] mù như trước).
+      const cost = c2TakeSpare(state, thanh, (c) => cardColor(c.suit) === "RED" && !isPeach(c));
       if (cost) {
         discardCard(state, cost);
         if (state.bigStats) drawCards(state, thanh.seat, 1); // trùng tu buff Thánh Thiên
@@ -19463,7 +19472,7 @@ function c35BeforeDamage(state, target, attacker, damage, isDirectSlashDamage, o
   }
   if (heroHasSkill(target, "THOAI_VI") && lethal()) {
     const ally = state.players.find((p) => p.seat === c35(target).thoaiSeat && p.seat !== target.seat
-      && isLivingPlayer(p) && p.hp > 1 && c35IsAlly(state, target, p));
+      && isLivingPlayer(p) && hpUnits(p) > 1 && c35IsAlly(state, target, p)); // "trên 1 máu" = trên 1 đơn vị V2 (70)
     if (ally) {
       c1Log(state, "THOAI_VI_TRANSFER", target.seat, ally.seat, "Thoái Vị",
         `👑 <b>${target.generalName}</b> [Thoái Vị] chuyển sát thương chí tử sang <b>${ally.generalName}</b>.`);
@@ -19951,9 +19960,12 @@ function c35UseSkill(state, player, norm, targetSeat, cardId, extraData) {
         .sort((a, b) => b.equipments.length - a.equipments.length)[0];
     if (!foe) { s.dotThuyenSeq = -1; return { error: "Đốt Thuyền cần địch có trang bị" }; }
     discardCard(state, foe.equipments.splice(0, 1)[0]);
+    // Mô tả Đốt Thuyền: địch đó bỏ thêm 1 lá tay (bắt buộc, kể cả lá cứu).
+    if ((foe.hand || []).length && !c2DiscardSpare(state, foe, 1))
+      discardCard(state, foe.hand.splice(0, 1)[0]);
     if (heroHasSkill(foe, "HOI_HUONG")) c35GainNghia(state, foe, "Hồi Hương");
     c1Log(state, "DOT_THUYEN_BURN", player.seat, foe.seat, "Đốt Thuyền",
-      `🔥 <b>${player.generalName}</b> [Đốt Thuyền] hủy 1 trang bị của <b>${foe.generalName}</b>.`);
+      `🔥 <b>${player.generalName}</b> [Đốt Thuyền] hủy 1 trang bị của <b>${foe.generalName}</b>, địch bỏ 1 lá tay.`);
   } else if (skill === "DUNG_TUONG_LE") {
     const foe = enemyTarget();
     const card = (cardId ? player.hand.find((c) => c.id === cardId
