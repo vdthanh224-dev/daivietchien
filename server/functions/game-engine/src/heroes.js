@@ -12,8 +12,8 @@ export const HEROES = {
   DAI_TUONG: { id: 'DAI_TUONG', name: 'Đại Tướng', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['LUYEN_BINH'] },
   HERO_1: { id: 'HERO_1', name: 'Cao Lỗ', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 500, vo: 52, tri: 88, chinh: 72, thong: 45 }, skills: ['CHE_NO', 'LIEN_CHAU'] },
   HERO_2: { id: 'HERO_2', name: 'Đào Hãn', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 470, vo: 78, tri: 42, chinh: 55, thong: 68 }, skills: ['GIU_LANG', 'TU_CHIEN'] },
-  HERO_3: { id: 'HERO_3', name: 'Thi Sách', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 430, vo: 82, tri: 48, chinh: 62, thong: 58 }, startingHp: 2, skills: ['HICH_NGHIA', 'UAT_KHI', 'DOAN_MENH'] },
-  HERO_4: { id: 'HERO_4', name: 'Lê Chân', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 430, vo: 76, tri: 58, chinh: 70, thong: 72 }, skills: ['MO_DAT', 'AN_BIEN'] },
+  HERO_3: { id: 'HERO_3', name: 'Thi Sách', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 430, vo: 82, tri: 48, chinh: 62, thong: 58 }, startingHp: 2, skills: ['THI_SACH_CHU_DIEN', 'THI_SACH_TUAN_TIET'] },
+  HERO_4: { id: 'HERO_4', name: 'Lê Chân', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 430, vo: 76, tri: 58, chinh: 70, thong: 72 }, skills: ['DD47_AN_BIEN', 'SONG_BIEN'] },
   HERO_5: { id: 'HERO_5', name: 'Thánh Thiên', faction: FACTIONS.DAI_VIET, maxHp: 5, stats: { hp: 460, vo: 84, tri: 52, chinh: 66, thong: 64 }, skills: ['HO_QUOC', 'LINH_UNG'] },
   HERO_6: { id: 'HERO_6', name: 'Vũ Thị Thục', faction: FACTIONS.DAI_VIET, maxHp: 2, stats: { hp: 450, vo: 80, tri: 55, chinh: 68, thong: 60 }, skills: ['TRINH_LIET', 'BAT_NA'] },
   HERO_7: { id: 'HERO_7', name: 'Nàng Nội', faction: FACTIONS.DAI_VIET, maxHp: 4, stats: { hp: 440, vo: 66, tri: 82, chinh: 58, thong: 42 }, skills: ['CAI_CONG', 'DEM_MO'] },
@@ -45,7 +45,7 @@ export const HEROES = {
   HERO_34: { id: 'HERO_34', name: 'Phạm Hạp', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DINH_MUU', 'TRU_GIAN'] },
   HERO_35: { id: 'HERO_35', name: 'Lê Hoàn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHA_TONG', 'THAN_CHINH_LE_HOAN'] },
   HERO_36: { id: 'HERO_36', name: 'Dương Vân Nga', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRAO_BAO', 'NHIEP_CHINH'] },
-  HERO_37: { id: 'HERO_37', name: 'Lê Long Đĩnh', faction: FACTIONS.DAI_VIET, maxHp: 6, skills: ['BAO_NO', 'TRAC_LAC', 'NGOA_TRIEU'] },
+  HERO_37: { id: 'HERO_37', name: 'Lê Long Đĩnh', faction: FACTIONS.DAI_VIET, maxHp: 6, skills: ['NAM_TRIEU_BENH', 'UNG_THIEN_BAO'] },
   HERO_38: { id: 'HERO_38', name: 'Đào Cam Mộc', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['PHO_TA', 'MUU_DINH'] },
   HERO_39: { id: 'HERO_39', name: 'Lý Công Uẩn', faction: FACTIONS.DAI_VIET, maxHp: 2, skills: ['DOI_DO', 'THAI_BINH_LY_CONG_UAN'] },
     HERO_40: { id: 'HERO_40', name: 'Lý Phật Mã', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['PHAT_CHAN', 'NGU_CHINH'] },
@@ -54,12 +54,12 @@ export const HEROES = {
   HERO_43: { id: 'HERO_43', name: 'Ỷ Lan', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['CAY_TICH', 'NHIEP_TRIEU'] },
   HERO_44: { id: 'HERO_44', name: 'Tông Đản', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['DAP_DAT', 'LEO_THANH'] },
   HERO_45: { id: 'HERO_45', name: 'Thân Cảnh Phúc', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['AO_CHAM', 'VUON_TRONG'] },
-  HERO_46: { id: 'HERO_46', name: 'Tô Hiến Thành', faction: FACTIONS.DAI_VIET, maxHp: 6, skills: ['THIET_DIEN', 'THANG_MOC', 'GIAI_ACH'] },
+  HERO_46: { id: 'HERO_46', name: 'Tô Hiến Thành', faction: FACTIONS.DAI_VIET, maxHp: 6, skills: ['THANH_LIEM_GIU', 'DD47_DI_CHIEU_VUA'] },
   HERO_47: { id: 'HERO_47', name: 'Lý Thường Kiệt', faction: FACTIONS.DAI_VIET, maxHp: 7, skills: ['TIEN_THOAI', 'NAM_QUOC_SON_HA'] },
   HERO_48: { id: 'HERO_48', name: 'Trần Cảnh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KHAI_TRIEU', 'NHUONG_NGOI'] },
   HERO_49: { id: 'HERO_49', name: 'Trần Thủ Độ', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['CHUYEN_CHE', 'DOAT_QUYEN'] },
   HERO_50: { id: 'HERO_50', name: 'Trần Liễu', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['OAN_HAN', 'DI_NGON'] },
-  HERO_51: { id: 'HERO_51', name: 'Trần Hoảng', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['HOI_NGHI', 'DIEN_HONG'] },
+  HERO_51: { id: 'HERO_51', name: 'Trần Thánh Tông', faction: FACTIONS.DAI_VIET, maxHp: 5, skills: ['KHANG_NGUYEN_HAI', 'DD47_THUONG_HOANG_TRI'] },
   HERO_52: { id: 'HERO_52', name: 'Trần Nhân Tông', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['XUAT_GIA', 'TU_BI'] },
   HERO_53: { id: 'HERO_53', name: 'Trần Quốc Tuấn', faction: FACTIONS.DAI_VIET, maxHp: 6, skills: ['HICH_TUONG', 'VAN_KIEP'] },
   HERO_54: { id: 'HERO_54', name: 'Trần Quang Khải', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['DOAT_SAO', 'TUNG_BINH'] },
@@ -326,6 +326,16 @@ export const SKILLS = {
   LUYEN_BINH: { id: 'LUYEN_BINH', name: 'Luyện Binh', type: 'TRIGGERED', description: 'Khi gây hoặc nhận sát thương, rút 1 lá bài và đeo 1 trang bị ngẫu nhiên từ chồng bài rút.' },
 GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description: 'Đầu lượt đặt tối đa 1 lá úp thành Lũy (tối đa 4); đồng đội đầu lượt có từ 5 lá cũng góp 1 lá. Khi bạn hoặc đồng đội bị Trảm chỉ định, lật 1 Lũy: Đỡ dùng như Đỡ, Trảm khiến kẻ tấn công bỏ 1 lá hoặc Trảm không gây sát thương, loại khác giảm 1 sát thương. Hết giờ mặc định không lật.' },
   TU_CHIEN: { id: 'TU_CHIEN', name: 'Tử Chiến', type: 'LIMITED', description: 'Hạn định: khi Lũy cuối cùng bị lật/hủy hoặc bạn hấp hối, tuyên bố Tử Chiến. Lượt hiện tại và lượt tiếp theo của bạn: Trảm không giới hạn khoảng cách, Trảm bị Đỡ thì mục tiêu bỏ thêm 1 lá, không hồi máu hay đặt Lũy. Cuối lượt tiếp theo nếu còn sống mất 1 máu tối đa.' },
+  DD47_AN_BIEN: { id: 'DD47_AN_BIEN', name: 'An Biên', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Lê Chân chọn mọi người cùng màu lá phán xét gần nhất đứng đất An Biên tới đầu lượt sau. Người đó khoảng cách tới địch +1, giới hạn trữ bài +1 và Trảm bỏ qua 1 khoảng cách.' },
+  SONG_BIEN: { id: 'SONG_BIEN', name: 'Sóng Biển', type: 'TRIGGERED', description: 'Khi địch dùng Trảm vào Lê Chân, bà có thể bỏ 1 lá để sóng biển đẩy đòn Trảm lệch hướng. Sát thương giảm 50, kẻ Trảm bị đẩy xa thêm 1 khoảng cách tới đầu lượt sau.' },
+  KHANG_NGUYEN_HAI: { id: 'KHANG_NGUYEN_HAI', name: 'Kháng Nguyên Hai', type: 'TRIGGERED', description: 'Trảm của Trần Thánh Tông gây thêm sát thương bằng một phần tư Thống. Khi Trảm trúng, binh lính cuối lượt tấn công thêm năm người.' },
+  DD47_THUONG_HOANG_TRI: { id: 'DD47_THUONG_HOANG_TRI', name: 'Thượng Hoàng Trị', type: 'TRIGGERED', description: 'Khi lá phán xét của một người chơi được lật, một lần mỗi vòng, chọn một người chơi khác hồi 50 máu hoặc rút một lá. Trần Thánh Tông không dùng Trảm trong lượt đã chọn hồi máu.' },
+  THI_SACH_CHU_DIEN: { id: 'THI_SACH_CHU_DIEN', name: 'Chu Diên', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Thi Sách chọn 1 địch trong khoảng cách 2 làm kẻ thù Chu Diên tới đầu lượt sau. Trảm của ông vào kẻ đó gây thêm 30 sát thương.' },
+  THI_SACH_TUAN_TIET: { id: 'THI_SACH_TUAN_TIET', name: 'Tuẫn Tiết', type: 'TRIGGERED', description: 'Khi Thi Sách sắp nhận sát thương chí tử, ông có thể chọn 1 địch trong khoảng cách 2. Ông còn 1 máu, địch đó nhận 70 sát thương và bỏ 1 trang bị.' },
+  NAM_TRIEU_BENH: { id: 'NAM_TRIEU_BENH', name: 'Nằm Triều Bệnh', type: 'ACTIVE', description: 'Lê Long Đĩnh vào trận với 82% máu tối đa. Giai đoạn ra bài, một lần mỗi lượt, ông hồi 30 máu nhưng lượt này không rút thêm bài nhờ Chính.' },
+  UNG_THIEN_BAO: { id: 'UNG_THIEN_BAO', name: 'Ứng Thiên Bạo', type: 'TRIGGERED', description: 'Khi ông gây sát thương, ông gây thêm 40 sát thương và tự mất 30 máu. Nếu mục tiêu chết, ông hồi 60 máu.' },
+  THANH_LIEM_GIU: { id: 'THANH_LIEM_GIU', name: 'Thanh Liêm Giữ', type: 'TRIGGERED', description: 'Tô Hiến Thành không nhận bài người khác đưa trong lượt địch. Mỗi vòng tối đa 1 lần từ chối, ông hồi 40 máu và rút 1 lá.' },
+  DD47_DI_CHIEU_VUA: { id: 'DD47_DI_CHIEU_VUA', name: 'Di Chiếu Vua', type: 'TRIGGERED', description: 'Khi 1 người sắp chết, ông bỏ 2 lá để người đó hồi 100 máu. Mỗi trận chỉ dùng 1 lần, giữ đúng di chiếu không đổi vua vì của hối lộ.' },
   MO_DAT: { id: 'MO_DAT', name: 'Mở Đất', type: 'TRIGGERED', description: 'Cuối lượt, nếu lượt này bạn gây sát thương, cứu người khỏi hấp hối hoặc đồng đội mất máu, đặt 1 lá úp thành Bãi (tối đa 3). Mỗi Bãi +1 giới hạn trữ bài. Khi sắp chịu sát thương, bỏ 1 Bãi chắc chắn giảm 1 sát thương; kẻ gây chọn bỏ 1 trang bị hoặc 1 lá, không bỏ thì tới đầu lượt sau của bạn khoảng cách từ họ tới bạn +1 và họ không dùng Trảm nhắm bạn.' },
   AN_BIEN: { id: 'AN_BIEN', name: 'An Biên', type: 'TRIGGERED', description: 'Giác tỉnh: đầu lượt đủ 3 Bãi, giảm 1 máu tối đa, nhận Tụ Dân. Đầu lượt đồng đội ít bài hơn số Bãi, họ nhận 1 Bãi vào tay; lượt đó khoảng cách từ địch tới họ +1, giới hạn trữ bài +1, Trảm của họ bỏ qua 1 khoảng cách. 1v1: đầu lượt bạn tự nhận 1 Bãi nhưng lượt đó không dùng Trảm.' },
   CAI_CONG: { id: 'CAI_CONG', name: 'Cài Cổng', type: 'TRIGGERED', description: 'Đầu trận và đầu lượt, nếu chưa có Cổng, đặt 1 lá úp trước một người khác. Khi người có Cổng dùng lá cơ bản hoặc Cẩm Nang đơn mục tiêu, lật Cổng: cùng màu chuyển mục tiêu sang người hợp lệ khác rồi lá Cổng về tay bạn; khác màu lá họ xử lý bình thường rồi vào tay bạn thay vì chồng bỏ. Mỗi vòng tối đa lật 1 Cổng, hết giờ mặc định không lật.' },
@@ -840,7 +850,7 @@ export function getHeroById(heroId) {
 export function normalizeHeroId(heroId, generalName = "") {
   const rawId = String(heroId ?? "").trim();
   if (rawId.startsWith("BOSS_")) return rawId;
-  if (/^HERO_\d+$/.test(rawId)) return rawId; // đường tắt: id chuẩn không qua bảng alias
+  if (/^HERO_\d+$/.test(rawId)) return HEROES[rawId] ? rawId : null; // fail-closed: HERO_0/HERO_149+ khong gan sai tuong
   const aliases = {
     CAO_LO: "HERO_1",
     DAO_HAN: "HERO_2",
@@ -848,14 +858,15 @@ export function normalizeHeroId(heroId, generalName = "") {
     LE_CHAN: "HERO_4",
     "47": "HERO_47",
     LY_THUONG_KIET: "HERO_47",
-    "53": "TRAN_HUNG_DAO",
-    "56": "TRAN_QUOC_TOAN",
     "81": "HERO_81", "82": "HERO_82", "83": "HERO_83", "84": "HERO_84", "85": "HERO_85",
     "86": "HERO_86", "87": "HERO_87", "88": "HERO_88", "89": "HERO_89", "90": "HERO_90",
     LE_LOI: "HERO_86",
     NGUYEN_TRAI: "HERO_87",
-    TRAN_QUOC_TUAN: "TRAN_HUNG_DAO",
-    QUANG_TRUNG: "NGUYEN_HUE",
+    TRAN_HUNG_DAO: "HERO_53",
+    TRAN_QUOC_TOAN: "HERO_56",
+    NGUYEN_HUE: "HERO_128",
+    QUANG_TRUNG: "HERO_128",
+    TRAN_THANH_TONG: "HERO_51",
     LA_DUONG: "HERO_29",
     DINH_BO_LINH: "HERO_30",
     DINH_LIEN: "HERO_31",
@@ -909,18 +920,32 @@ export function normalizeHeroId(heroId, generalName = "") {
   const byId = aliases[rawUpper] || aliases[numericWireId] || rawUpper;
   if (HEROES[byId]) return byId;
 
-  const numericId = Number(rawId);
-  if (Number.isInteger(numericId) && numericId >= 1 && numericId <= 100) {
-    return `HERO_${numericId}`;
+  if (/^\d+$/.test(rawId)) {
+    const numericId = Number(rawId);
+    const candidate = `HERO_${numericId}`;
+    return numericId >= 1 && numericId <= 148 && HEROES[candidate] ? candidate : null;
   }
 
-  const key = String(generalName ?? "")
+  const foldName = (value) => String(value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/Đ/g, "D")
     .replace(/đ/g, "d")
-    .toUpperCase();
-  if (key.includes("NGUYEN HUE") || key.includes("QUANG TRUNG")) return "NGUYEN_HUE";
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+  // Ten chuan/slug khop chinh xac truoc danh sach substring cu: du 100 tuong pool
+  // (gom 101-148, Tran Nhan Tong, Mac Dang Dung khong roi vao Dang Dung HERO_81).
+  // Chi xet entry HERO_<so> de alias trung nguoi khong thang tuong pool chuan.
+  const exactKeys = [foldName(generalName), foldName(rawId)];
+  for (const exactKey of exactKeys) {
+    if (!exactKey) continue;
+    for (const hero of Object.values(HEROES)) {
+      if (/^HERO_\d+$/.test(hero.id) && foldName(hero.name) === exactKey) return hero.id;
+    }
+  }
+  const key = foldName(generalName);
+  if (key.includes("NGUYEN HUE") || key.includes("QUANG TRUNG")) return "HERO_128";
   if (key.includes("CAO LO")) return "HERO_1";
   if (key.includes("DAO HAN")) return "HERO_2";
   if (key.includes("THI SACH")) return "HERO_3";
@@ -966,7 +991,7 @@ export function normalizeHeroId(heroId, generalName = "") {
   if (key.includes("TRAN CANH") || key.includes("TRAN THAI TONG")) return "HERO_48";
   if (key.includes("TRAN THU DO")) return "HERO_49";
   if (key.includes("TRAN LIEU")) return "HERO_50";
-  if (key.includes("TRAN HOANG")) return "HERO_51";
+  if (key.includes("TRAN THANH TONG") || key.includes("TRAN HOANG")) return "HERO_51";
   if (key.includes("TRAN KHAM")) return "HERO_52";
   if (key.includes("TRAN QUOC TUAN") || key.includes("TRAN HUNG DAO")) return "HERO_53";
   if (key.includes("TRAN QUANG KHAI")) return "HERO_54";
@@ -1006,9 +1031,8 @@ export function normalizeHeroId(heroId, generalName = "") {
   if (key.includes("BUI BI")) return "HERO_98";
   if (key.includes("LE KHOI")) return "HERO_99";
   if (key.includes("NGUYEN NHU LAM")) return "HERO_100";
-  if (key.includes("TRAN HUNG DAO") || key.includes("TRAN QUOC TUAN")) return "TRAN_HUNG_DAO";
   if (key.includes("LY THUONG KIET")) return "HERO_47";
-  if (key.includes("TRAN QUOC TOAN")) return "TRAN_QUOC_TOAN";
+  if (key.includes("TRAN QUOC TOAN")) return "HERO_56";
   if (key.includes("DANG DUNG")) return "HERO_81";
   if (key.includes("DANG TAT")) return "HERO_82";
   if (key.includes("NGUYEN CANH CHAN")) return "HERO_83";
@@ -1019,7 +1043,7 @@ export function normalizeHeroId(heroId, generalName = "") {
   if (key.includes("LUU NHAN CHU")) return "HERO_90";
   if (key.includes("LE LOI")) return "HERO_86";
   if (key.includes("NGUYEN TRAI")) return "HERO_87";
-  return "TRAN_HUNG_DAO";
+  return null; // fail-closed: khong nhan dien duoc thi khong gan TRAN_HUNG_DAO/sai tuong
 }
 
 export function getSkillById(skillId) {

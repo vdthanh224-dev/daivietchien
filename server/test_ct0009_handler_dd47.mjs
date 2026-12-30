@@ -1,6 +1,6 @@
 // Test adapter handler 41 skill đợt5 cụm02 — phủ 41/41 + ca biên fail-closed. Chạy: node test_adapter_handler_41.mjs
 import assert from 'node:assert/strict';
-import { MAPPING, SIDE, adaptSkill, scaleNumber, validateTarget, handlerDd47Enabled, configureHandlerDd47, configureHandlerDd47FromEnv, handlerDd47ConfigSummary, precheckHandlerDd47, findMappingByHandlerKey } from './functions/game-engine/src/handlerDd47.js';
+import { MAPPING, SIDE, adaptSkill, scaleNumber, validateTarget, handlerDd47Enabled, configureHandlerDd47, configureHandlerDd47FromEnv, handlerDd47ConfigSummary, precheckHandlerDd47, findMappingByHandlerKey, taoCongPrompt } from './functions/game-engine/src/handlerDd47.js';
 
 let groups = 0;
 const ok = (name, fn) => { fn(); groups++; console.log('ok -', name); };
@@ -19,7 +19,11 @@ function targetFor(side) {
 const actorFor=(skill)=>({...actor,heroCode:MAPPING.find(m=>m.skillNguon===skill).heroCodeDich});
 function optionsFor(m, targets) {
   const o = {};
-  if (m.hoiNguoiChoi) o.luaChonNguoiChoi = true;
+  if (m.hoiNguoiChoi) { // H5: vé prompt server một lần, đúng người A
+    o.luaChonNguoiChoi = true;
+    o.promptGate = taoCongPrompt();
+    o.promptTicket = o.promptGate.phat({ nguoiChon: actor.id, hetHan: Date.now() + 60000, skill: m.handlerDich }).ve;
+  }
   if (m.chonPhia) o.phiaChon = SIDE.ENEMY;
   return o;
 }
@@ -42,6 +46,7 @@ let covered = 0;
 for (const m of MAPPING) {
   const targets = {};
   for (const v of m.vaiTro) targets[v.role] = targetFor(v.side);
+  if (m.skillNguon === 'Hoa Lư Kế') targets['ke-tan-cong'] = { id: 'D', team: 2, alive: true }; // H4 hai vai hai người
   const r = adaptSkill({ skill: m.skillNguon, tuong: m.tuongNguon,
     actor: { ...actor, heroCode: m.heroCodeDich }, targets, options: optionsFor(m, targets) });
   assert.equal(r.ok, true, `${m.skillNguon}: ${JSON.stringify(r)}`);
@@ -65,8 +70,11 @@ ok('thang: tấn công x2.5, giảm/hồi/khác/tự-thang giữ nguyên', () =>
   assert.equal(scaleNumber({ ten: 'x', loai: 'TU_THANG', goc: 5 }).dich, 5);
   // ca hỗn hợp Hoa Lư Kế: nhận thay 50 giữ, phản 50 -> 125
   const m = MAPPING.find(x => x.skillNguon === 'Hoa Lư Kế');
-  const r = adaptSkill({ skill: 'Hoa Lư Kế', actor: actorFor('Hoa Lư Kế'), options: { luaChonNguoiChoi: true },
-    targets: Object.fromEntries(m.vaiTro.map(v => [v.role, enemy])) });
+  const gateHLK = taoCongPrompt();
+  const r = adaptSkill({ skill: 'Hoa Lư Kế', actor: actorFor('Hoa Lư Kế'),
+    options: { luaChonNguoiChoi: true, promptGate: gateHLK,
+      promptTicket: gateHLK.phat({ nguoiChon: actor.id, hetHan: Date.now() + 60000, skill: 'DD47_HOA_LU_KE' }).ve },
+    targets: { 'nguoi-duoc-nhan-thay': enemy, 'ke-tan-cong': { id: 'D', team: 2, alive: true } } });
   assert.deepEqual(r.so.map(s => s.dich), [50, 125]);
   // Khai Quốc Công: Võ +10 không nhân chồng, hồi 20 giữ
   const k = MAPPING.find(x => x.skillNguon === 'Khai Quốc Công');
@@ -95,9 +103,13 @@ ok('Hoa Lư Kế/Thái Phó Triều: thiếu lựa chọn fail-closed, có lựa
   for (const skill of ['Hoa Lư Kế', 'Thái Phó Triều']) {
     const m = MAPPING.find(x => x.skillNguon === skill);
     const targets = Object.fromEntries(m.vaiTro.map(v => [v.role, enemy]));
+    if (skill === 'Hoa Lư Kế') targets['ke-tan-cong'] = { id: 'D', team: 2, alive: true };
     assert.equal(adaptSkill({ skill, actor: actorFor(skill), targets }).code, 'CHO_NGUOI_CHOI_CHON', skill);
     assert.equal(adaptSkill({ skill, actor: actorFor(skill), targets, options: { luaChonNguoiChoi: false } }).code, 'CHO_NGUOI_CHOI_CHON', skill);
-    assert.equal(adaptSkill({ skill, actor: actorFor(skill), targets, options: { luaChonNguoiChoi: true } }).ok, true, skill);
+    const gate = taoCongPrompt();
+    assert.equal(adaptSkill({ skill, actor: actorFor(skill), targets,
+      options: { luaChonNguoiChoi: true, promptGate: gate,
+        promptTicket: gate.phat({ nguoiChon: actor.id, hetHan: Date.now() + 60000, skill: m.handlerDich }).ve } }).ok, true, skill);
   }
   assert.equal(validateTarget('Hoa Lư Kế', 'nguoi-duoc-nhan-thay', actor, self,
     { luaChonNguoiChoi: true }).code, 'SAI_PHIA_MUC_TIEU');
@@ -183,13 +195,16 @@ ok('CT0009 tiền-kiểm: đủ điều kiện mới chặn, đúng phía như�
   const hl = { skillId: 'DD47_HOA_LU_KE', actorHeroCode: 'HERO_31', actorAlive: true, targetAlive: true, relation: 'dich' };
   assert.equal(precheckHandlerDd47(hl).code, 'THIEU_VAI_TRO');
   assert.equal(precheckHandlerDd47({ ...hl, role: 'ke-tan-cong' }).code, 'CHO_NGUOI_CHOI_CHON');
-  assert.equal(precheckHandlerDd47({ ...hl, role: 'ke-tan-cong', options: { luaChonNguoiChoi: true } }), null);
+  const gateHl = taoCongPrompt();
+  assert.equal(precheckHandlerDd47({ ...hl, actorId: 1, role: 'ke-tan-cong',
+    options: { luaChonNguoiChoi: true, promptGate: gateHl,
+      promptTicket: gateHl.phat({ nguoiChon: 1, hetHan: Date.now() + 60000, skill: 'DD47_HOA_LU_KE' }).ve } }), null);
   assert.equal(precheckHandlerDd47({ ...hl, role: 'ke-tan-cong', relation: 'ban-than', options: { luaChonNguoiChoi: true } }).code, 'SAI_PHIA_MUC_TIEU');
   const dt = { skillId: 'DD47_DAP_TRIEU_NGUYEN', actorHeroCode: 'HERO_69', actorAlive: true, targetAlive: true, relation: 'dich' };
   assert.equal(precheckHandlerDd47(dt).code, 'CHO_NGUOI_CHOI_CHON');
   assert.equal(precheckHandlerDd47({ ...dt, options: { phiaChon: 'dong-minh-khac' } }).code, 'SAI_PHIA_DA_CHON');
   assert.equal(precheckHandlerDd47({ ...dt, options: { phiaChon: 'dich' } }), null);
-  assert.equal(precheckHandlerDd47({ ...dt, relation: 'nguoi-khac', options: { phiaChon: 'dong-minh-khac' } }), null); // Vương Triều ghế tự chọn
+  assert.equal(precheckHandlerDd47({ ...dt, relation: 'nguoi-khac', boiCanhVuongTrieu: true, options: { phiaChon: 'dong-minh-khac' } }), null); // Vương Triều ghế tự chọn, engine khẳng định
   configureHandlerDd47FromEnv({ CT0009_HANDLER_ENABLED: 'rac', CT0009_HANDLER_SKILLS: 'DD47_TO_LICH' });
   assert.equal(handlerDd47ConfigSummary().enabled, false); // env rác = tắt
   configureHandlerDd47(); // reset cho test khác cùng tiến trình

@@ -6,12 +6,20 @@
 // Mục tiêu theo phán 2026-12-30: Tô Lịch/Hoa Lư đồng minh khác; Quốc Hiệu Mới/Hai Triều Hậu/Chiếu Thiên Đô/Khuyến Lý Lên
 // giữ toàn bàn kể cả địch; Hoa Lư Kế/Thái Phó Triều hỏi người chơi; Đáp Triều Nguyên chọn địch/đồng minh mỗi lần.
 // Fail-closed mọi ca lạ/thiếu/sai phía/thiếu lựa chọn/chết/nhân thang hai lần.
+// CT0010 cum05 vá H1-H10,H12,H13: kiểm tra cứng ở vaLoCt0010.js (module thuần).
+import {
+  dongBangSau, quanHeCung, scaleNumberCung, kiemVaiTroThua,
+  kiemTrungNguoiHaiVai, kiemVePrompt, coTruongVePrompt, envBatCung,
+  nguoiKhacHopLe, timSoCongThuc, tinhGocCongThuc, kiemCucTriCung,
+  chuanHoaDanhSachId, chuanHoaDinhDanh, VE_PROMPT_DA_KIEM, CUC_TRI_DD202,
+} from "./vaLoCt0010.js";
+export { taoCongPrompt, DINH_NGHIA_TAN_CONG, SO_CONG_THUC_MOC } from "./vaLoCt0010.js";
 export const SIDE = Object.freeze({
   SELF:'ban-than', ALLY_OTHER:'dong-minh-khac', ALLY_OR_SELF:'dong-minh-hoac-ban-than',
   ENEMY:'dich', TOAN_BO:'toan-bo-khong-khoa-doi', ENEMY_OR_ALLY_OTHER:'dich-hoac-dong-minh-khac',
 });
 export const HE_SO_THEO_LOAI = Object.freeze({ TAN_CONG:2.5, GIAM:1, HOI:1, KHAC:1, TU_THANG:1 });
-export const MAPPING = Object.freeze([
+export const MAPPING = dongBangSau([ // H7 freeze sâu
  {
   "tuongNguon": "Lê Chân",
   "skillNguon": "An Biên",
@@ -1633,9 +1641,8 @@ export const MAPPING = Object.freeze([
 const bySkill = new Map(MAPPING.map(m=>[m.skillNguon,m]));
 export function findMapping(skill){ return bySkill.get(skill) ?? null; }
 export function relationOf(actor,target){
-  if(actor?.id==null || target?.id==null || actor.team==null || target.team==null) return null;
-  if(actor.id===target.id) return SIDE.SELF;
-  return String(actor.team)===String(target.team) ? SIDE.ALLY_OTHER : SIDE.ENEMY;
+  // H3: danh tính chuẩn hóa kiểu (1 == "1" là bản thân), id/team rác -> null.
+  return quanHeCung(actor,target);
 }
 function sideAllowed(side,relation){
   if(side===SIDE.ALLY_OR_SELF) return relation===SIDE.SELF||relation===SIDE.ALLY_OTHER;
@@ -1645,11 +1652,8 @@ function sideAllowed(side,relation){
 }
 // Nhân thang một số: chỉ TAN_CONG x2.5. Loại lạ/số không hữu hạn/đã nhân -> fail-closed.
 export function scaleNumber(so){
-  if(!so || !Object.hasOwn(HE_SO_THEO_LOAI, so.loai)) return {ok:false,code:'LOAI_SO_LA',loai:so?.loai ?? null};
-  if(typeof so.goc!=='number' || !Number.isFinite(so.goc) || so.goc<0) return {ok:false,code:'SO_KHONG_HUU_HAN',ten:so.ten ?? null};
-  if(so.daNhanThang===true) return {ok:false,code:'NHAN_THANG_HAI_LAN',ten:so.ten ?? null};
-  const heSo=HE_SO_THEO_LOAI[so.loai];
-  return {ok:true,ten:so.ten ?? null,loai:so.loai,goc:so.goc,heSo,dich:so.goc*heSo,daNhanThang:true};
+  // H1 tràn Infinity + H2 daNhanThang truthy + H13 giữ nguyên thập phân.
+  return scaleNumberCung(so, HE_SO_THEO_LOAI);
 }
 export function validateTarget(skill,role,actor,target,options={}){
   if(!options || typeof options!=='object') options={};
@@ -1672,9 +1676,17 @@ export function validateTarget(skill,role,actor,target,options={}){
   // Hoa Lư Kế: không nhận thay bản thân (điều kiện DD202), dù phía TOAN_BO.
   if(skill==='Hoa Lư Kế' && (role==='nguoi-duoc-nhan-thay'||role==='ke-tan-cong') && relation===SIDE.SELF)
     return {ok:false,code:'SAI_PHIA_MUC_TIEU',skill,role,side:spec.side,relation};
-  return sideAllowed(spec.side,relation)
-    ? {ok:true,code:'DAT',skill,role,side:spec.side,relation}
-    : {ok:false,code:'SAI_PHIA_MUC_TIEU',skill,role,side:spec.side,relation};
+  if(!sideAllowed(spec.side,relation))
+    return {ok:false,code:'SAI_PHIA_MUC_TIEU',skill,role,side:spec.side,relation};
+  // H5: skill hỏi người chơi phải có vé prompt server (nonce+hạn+đúng
+  // người+tiêu thụ 1 lần); adaptSkill kiểm 1 lần rồi đánh dấu Symbol nội bộ.
+  if(m.hoiNguoiChoi && options[VE_PROMPT_DA_KIEM]!==true){
+    const ve=kiemVePrompt(options,{nguoiChon:actor?.id,skill:m.handlerDich});
+    if(!ve.ok) return {ok:false,code:ve.code,skill,role,side:spec.side,relation};
+  }
+  if(!m.hoiNguoiChoi && coTruongVePrompt(options))
+    return {ok:false,code:'PROMPT_KHONG_DUNG_CHO_SKILL_NAY',skill,role,side:spec.side,relation};
+  return {ok:true,code:'DAT',skill,role,side:spec.side,relation};
 }
 // Điểm vào adapter: tên skill nguồn -> handler đích + neo tướng + số đã thang + kết quả khóa mục tiêu.
 // input: {skill, tuong?, actor, targets:{role:player}, options:{luaChonNguoiChoi,phiaChon}, soTuyChinh?}
@@ -1687,28 +1699,83 @@ export function adaptSkill(input={}){
   if(input.actor?.heroCode!==m.heroCodeDich)
     return {ok:false,code:'HERO_DICH_KHONG_KHOP',skill:m.skillNguon,heroCode:input.actor?.heroCode,heroCodeDung:m.heroCodeDich};
   const targets=input.targets ?? {};
-  const results=m.vaiTro.map(v=>validateTarget(m.skillNguon,v.role,input.actor,targets[v.role],input.options ?? {}));
+  const optionsAdapt=(input.options && typeof input.options==='object') ? input.options : {};
+  // H6 vai trò thừa lạ báo rõ, H4 một người không đóng hai vai.
+  const thua=kiemVaiTroThua(m.vaiTro,targets);
+  if(!thua.ok) return {ok:false,code:thua.code,skill:m.skillNguon,handlerDich:m.handlerDich,vaiTroThua:thua.vaiTroThua};
+  const trung=kiemTrungNguoiHaiVai(targets);
+  if(!trung.ok) return {ok:false,code:trung.code,skill:m.skillNguon,handlerDich:m.handlerDich,roles:trung.roles,role:trung.role};
+  const optionsKiem={...optionsAdapt,[VE_PROMPT_DA_KIEM]:true}; // vé kiểm 1 lần ở cuối adapt
+  const results=m.vaiTro.map(v=>validateTarget(m.skillNguon,v.role,input.actor,targets[v.role],optionsKiem));
   if(!results.every(r=>r.ok)){
     const code=results.find(r=>r.code==='CHO_NGUOI_CHOI_CHON')?.code ?? results.find(r=>!r.ok).code;
     return {ok:false,code,skill:m.skillNguon,handlerDich:m.handlerDich,results};
   }
+  // H8: soTuyChinh cấm nhận từ client/mạng — chỉ server tính từ chỉ số
+  // sống (nguonSoTuyChinh + chiSoSong), sàn goc>0, số thường phải đúng
+  // mapping, số công thức phải đúng phép tính (vượt mốc đóng băng được).
   let soNguon=m.so;
+  let soCongThucDungMoc=m.so.some(x=>timSoCongThuc(m.skillNguon,x.ten));
   if(input.soTuyChinh!=null){
-    if(!Array.isArray(input.soTuyChinh) || input.soTuyChinh.length!==m.so.length)
+    if(optionsAdapt.nguonSoTuyChinh!=='server-chi-so-song'
+      || !Array.isArray(input.soTuyChinh) || input.soTuyChinh.length!==m.so.length)
       return {ok:false,code:'SO_TUY_CHINH_LECH_MAPPING',skill:m.skillNguon};
     for(let i=0;i<m.so.length;i++){
       const c=input.soTuyChinh[i], g=m.so[i];
-      if(!c || c.ten!==g.ten || c.loai!==g.loai || typeof c.goc!=='number' || !Number.isFinite(c.goc) || c.goc<0 || c.goc>g.goc)
+      if(!c || c.ten!==g.ten || c.loai!==g.loai || typeof c.goc!=='number' || !Number.isFinite(c.goc) || c.goc<=0)
+        return {ok:false,code:'SO_TUY_CHINH_LECH_MAPPING',skill:m.skillNguon};
+      const congThuc=timSoCongThuc(m.skillNguon,g.ten);
+      const dung=congThuc ? tinhGocCongThuc(m.skillNguon,g.ten,optionsAdapt.chiSoSong) : g.goc;
+      if(dung===null || c.goc!==dung)
         return {ok:false,code:'SO_TUY_CHINH_LECH_MAPPING',skill:m.skillNguon};
     }
     soNguon=input.soTuyChinh;
+    soCongThucDungMoc=false;
+  } else if(optionsAdapt.chiSoSong!=null && soCongThucDungMoc){
+    soNguon=m.so.map(g=>{
+      if(!timSoCongThuc(m.skillNguon,g.ten)) return g;
+      const goc=tinhGocCongThuc(m.skillNguon,g.ten,optionsAdapt.chiSoSong);
+      return goc===null ? null : {...g,goc};
+    });
+    if(soNguon.includes(null))
+      return {ok:false,code:'SO_CONG_THUC_THIEU_CHI_SO_SONG',skill:m.skillNguon};
+    soCongThucDungMoc=false;
   }
   if(!Array.isArray(soNguon)) return {ok:false,code:'SO_KHONG_PHAI_MANG',skill:m.skillNguon};
   const so=soNguon.map(scaleNumber);
   if(!so.every(s=>s.ok)) return {ok:false,code:so.find(s=>!s.ok).code,skill:m.skillNguon,so};
+  // H12: adapter chỉ cưỡng chế cực trị/toàn bộ khi engine cấp snapshot
+  // players; không snapshot thì ghi rõ chưa kiểm (handler200 bắt buộc).
+  const specCucTri=Object.hasOwn(CUC_TRI_DD202,m.handlerDich) ? CUC_TRI_DD202[m.handlerDich] : null;
+  let cucTriChuaKiemOAdapter=!!specCucTri;
+  if(input.players!==undefined && specCucTri){
+    const role0=m.vaiTro[0].role;
+    const kiem=kiemCucTriCung(m.handlerDich,specCucTri,targets[role0]?.id,input.players);
+    if(!kiem.ok) return {ok:false,code:kiem.code,skill:m.skillNguon,handlerDich:m.handlerDich,cucTri:kiem.cucTri,nhomIds:kiem.nhomIds};
+    cucTriChuaKiemOAdapter=false;
+  }
+  if(input.players!==undefined && m.handlerDich==='DD47_QUOC_HIEU_MOI'){
+    const players=input.players;
+    const declared=chuanHoaDanhSachId(optionsAdapt.nguoiNhanIds ?? optionsAdapt.nguoiNhanSeats);
+    if(!Array.isArray(players) || declared===null
+      || players.some(x=>typeof x?.alive!=='boolean' || (x.alive && typeof x.coVuKhi!=='boolean')))
+      return {ok:false,code:'THIEU_DU_LIEU_VU_KHI',skill:m.skillNguon,handlerDich:m.handlerDich};
+    const expected=players.filter(x=>x.alive && x.coVuKhi).map(x=>chuanHoaDinhDanh(x.id));
+    if(expected.includes(null) || declared.length!==expected.length
+      || !expected.every(id=>declared.includes(id)))
+      return {ok:false,code:'THIEU_HOAC_THUA_NGUOI_NHAN_TOAN_BO',skill:m.skillNguon,handlerDich:m.handlerDich};
+  }
+  // H5: vé prompt tiêu thụ sau cùng, khi mọi kiểm khác đã đạt.
+  if(m.hoiNguoiChoi){
+    const ve=kiemVePrompt(optionsAdapt,{nguoiChon:input.actor?.id,skill:m.handlerDich});
+    if(!ve.ok) return {ok:false,code:ve.code,skill:m.skillNguon,handlerDich:m.handlerDich};
+  } else if(coTruongVePrompt(optionsAdapt)){
+    return {ok:false,code:'PROMPT_KHONG_DUNG_CHO_SKILL_NAY',skill:m.skillNguon,handlerDich:m.handlerDich};
+  }
   return {ok:true,code:'DAT',skillNguon:m.skillNguon,tuongNguon:m.tuongNguon,
     handlerDich:m.handlerDich,heroIdDich:m.heroIdDich,heroCodeDich:m.heroCodeDich,tenTuongDich:m.tenTuongDich,
-    skillIdDichHienHanh:m.skillIdDichHienHanh,hoiNguoiChoi:m.hoiNguoiChoi,chonPhia:m.chonPhia,so,results};
+    skillIdDichHienHanh:m.skillIdDichHienHanh,hoiNguoiChoi:m.hoiNguoiChoi,chonPhia:m.chonPhia,so,results,
+    soCongThucDungMoc,cucTriChuaKiemOAdapter};
 }
 
 
@@ -1717,9 +1784,7 @@ export function adaptSkill(input={}){
 // thi hành theo skillIdDichHienHanh — module này không tự thay slot/text/số đích.
 export const HANDLER_DD47_KEYS = Object.freeze(MAPPING.map((m) => m.handlerDich));
 export function handlerDd47Enabled(env = {}) {
-  const v = env.HANDLER_DD47_ENABLED ?? env.DD47_HANDLER_ENABLED ?? env.CT0009_HANDLER_ENABLED;
-  if (v === undefined || v === null || v === "") return false;
-  return ["1", "true", "on", "yes"].includes(String(v).trim().toLowerCase());
+  return envBatCung(env, ["HANDLER_DD47_ENABLED", "DD47_HANDLER_ENABLED", "CT0009_HANDLER_ENABLED"]); // H9 null-safe
 }
 export function handlerDd47Summary(env = {}) {
   return {
@@ -1746,7 +1811,8 @@ export function handlerDd47Summary(env = {}) {
 // đột biến. Đúng phía -> null nhường legacy (hiệu ứng từng skill chưa thi công đợt này).
 const byHandlerKey = new Map(MAPPING.map((m) => [m.handlerDich, m]));
 let ct0009Config = { enabled: false, allowlist: new Set() };
-export function configureHandlerDd47({ enabled = false, skills = null } = {}) {
+export function configureHandlerDd47(input = {}) {
+  const { enabled = false, skills = null } = (input && typeof input === "object") ? input : {};
   const raw = Array.isArray(skills) ? skills : String(skills ?? "").split(/[\s,;]+/);
   const allowlist = new Set();
   for (const item of raw) {
@@ -1757,9 +1823,10 @@ export function configureHandlerDd47({ enabled = false, skills = null } = {}) {
   return handlerDd47ConfigSummary();
 }
 export function configureHandlerDd47FromEnv(env = {}) {
+  const e = (env && typeof env === "object" && !Array.isArray(env)) ? env : {};
   return configureHandlerDd47({
-    enabled: handlerDd47Enabled(env),
-    skills: env.CT0009_HANDLER_SKILLS ?? env.HANDLER_DD47_SKILLS ?? "",
+    enabled: handlerDd47Enabled(e),
+    skills: e.CT0009_HANDLER_SKILLS ?? e.HANDLER_DD47_SKILLS ?? "",
   });
 }
 export function handlerDd47ConfigSummary() {
@@ -1791,7 +1858,17 @@ export function precheckHandlerDd47(input = {}) {
     return fail("THIEU_VAI_TRO");
   }
   if (m.hoiNguoiChoi && options.luaChonNguoiChoi !== true) return fail("CHO_NGUOI_CHOI_CHON");
+  if (!m.hoiNguoiChoi && coTruongVePrompt(options)) return fail("PROMPT_KHONG_DUNG_CHO_SKILL_NAY");
+  // H4/H6: engine cấp targetsByRole thì kiểm thừa vai + trùng người.
+  if (options.targetsByRole !== undefined) {
+    const thua = kiemVaiTroThua(m.vaiTro, options.targetsByRole);
+    if (!thua.ok) return fail(thua.code);
+    const trung = kiemTrungNguoiHaiVai(options.targetsByRole);
+    if (!trung.ok) return fail(trung.code);
+  }
   const relation = input.relation;
+  // H10: "nguoi-khac" chỉ tin khi engine khẳng định ghế Vương Triều.
+  if (!nguoiKhacHopLe(relation, input.boiCanhVuongTrieu)) return fail("NGUOI_KHAC_NGOAI_VUONG_TRIEU");
   if (m.chonPhia) {
     if (![SIDE.ENEMY, SIDE.ALLY_OTHER].includes(options.phiaChon)) return fail("CHO_NGUOI_CHOI_CHON");
     if (relation !== "nguoi-khac" && options.phiaChon !== relation) return fail("SAI_PHIA_DA_CHON");
@@ -1799,5 +1876,11 @@ export function precheckHandlerDd47(input = {}) {
   if (key === "DD47_HOA_LU_KE" && relation === SIDE.SELF) return fail("SAI_PHIA_MUC_TIEU");
   const okSide = specs.every((v) =>
     relation === "nguoi-khac" ? v.side !== SIDE.SELF : sideAllowed(v.side, relation));
-  return okSide ? null : fail("SAI_PHIA_MUC_TIEU");
+  if (!okSide) return fail("SAI_PHIA_MUC_TIEU");
+  // H5: vé prompt server tiêu thụ sau cùng (actorId do engine cấp).
+  if (m.hoiNguoiChoi) {
+    const ve = kiemVePrompt(options, { nguoiChon: input.actorId, skill: key });
+    if (!ve.ok) return fail(ve.code);
+  }
+  return null;
 }

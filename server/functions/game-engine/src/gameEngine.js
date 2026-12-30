@@ -7,7 +7,8 @@ import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash
 import { WEEKLY_MUTATORS, getActiveWeeklyMutator, createBrawlDeck, prepareBrawlPlayers, beginBrawlTurn, brawlSlash } from "./weeklyBrawl.js";
 import { aiCardKeepValue, aiEquipmentValue, buildAiTurnPlans, aiShouldCollectKhacBia, aiChooseRevealedCard, aiScrollValue } from "./aiPolicy.js";
 import { STAT_FIELDS, createBounty, evaluateBounty, buildMatchRewards } from "./rewardRegistry.js";
-import { precheckHandlerDd47 } from './handlerDd47.js'; // CT0009 tiền-kiểm, mặc định tắt
+import { precheckHandler200 } from './handler200.js'; // CT0010 handler200 tiền-kiểm, mặc định tắt (gồm rollback CT0009)
+import { consumePromptAnswer, publicPromptFor, publicCancelledFor } from './promptContract.js'; // CT0010 cum07 hợp đồng prompt v2, mặc định tắt
 import {cardTableTargets,putTableCard,tableCardResponse,settleTableCards} from './tableCards.js';
 
 // Give every AI-controlled action the same deliberate thinking window.
@@ -7988,6 +7989,15 @@ export function handleRespondAction(state, respondentSeat, accepted, cardId, tar
 
 function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, targetCardId = null, cardIds = null, targetSeat = null, payload = null) {
   if (state.status === "FINISHED") return { error: "Trận đấu đã kết thúc" };
+  // CT0010 cum07: trả lời prompt (có promptId) đi cổng hợp đồng v2 TRƯỚC mọi
+  // đường legacy — kể cả khi cờ tắt cũng chặn, không reinterpret thành Né/Cứu.
+  // Tiêu thụ đúng 1 lần vào state.pendingPromptAnswers; lớp hiệu ứng rút ra
+  // áp dụng (chưa nối hiệu ứng thì giữ cờ TẮT, xem hop-dong-v2.md).
+  if (payload && typeof payload === "object" && payload.promptId) {
+    const r = consumePromptAnswer(state, Number(respondentSeat), payload);
+    if (!r.ok) return { error: "Quyết định không còn hiệu lực", code: r.code, expired: !!r.expired };
+    return { success: true, state, promptConsumed: r.answer.promptId };
+  }
   respondentSeat = Number(respondentSeat);
   if (state.waitingTargetSeat !== respondentSeat) {
     return { error: "Không phải lượt phản ứng của bạn" };
@@ -15417,6 +15427,10 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       ? 0
       : state.waitingTargetSeat,
     waitingReactionType: state.waitingReactionType,
+    // CT0010 cum07: chỉ đầu hàng; nonce/display chỉ chủ prompt nhận,
+    // người khác nhận bản rút gọn (publicPromptFor tự lọc theo viewerSeat).
+    pendingPrompt: publicPromptFor(state, viewerSeat),
+    pendingPromptCancelled: publicCancelledFor(state),
     pendingThongSoai: state.phase === "AWAIT_THONG_SOAI_TARGET" && viewerSeat === state.waitingTargetSeat ? state.pendingThongSoai : null,
     waitingTimer: (state.waitingTargetSeat > 0) ? remaining : 0,
     nghiaTuTargetSeat: state.phase === "AWAIT_NGHIA_TU"
@@ -20098,22 +20112,53 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
   if (!player || player.hp <= 0) return { error: "Người chơi không hợp lệ" };
 
   const norm = String(skillId || "").trim().toLowerCase();
-  // CT0009: tiền-kiểm handler DD47_* sau norm, trước hbUseSkill. Mặc định tắt +
-  // allowlist rỗng -> null, legacy nguyên vẹn; chỉ chặn khi đủ điều kiện (handlerDd47.js).
-  const ct0009Target = state.players.find(p => p.seat === Number(targetSeat)) || player;
-  const ct0009Block = !norm.startsWith("dd47_") ? null : precheckHandlerDd47({
-    skillId: norm,
-    actorHeroCode: normalizeHeroId(player.heroId, player.generalName),
-    actorLost: Array.isArray(player.lostSkills) && player.lostSkills.includes(norm.toUpperCase()),
-    actorAlive: isLivingPlayer(player),
-    targetAlive: isLivingPlayer(ct0009Target),
-    relation: ct0009Target.seat === player.seat ? "ban-than"
-      : isDynastyMode(state) ? "nguoi-khac"
-      : areTeammatesInState(state, player.seat, ct0009Target.seat) ? "dong-minh-khac" : "dich",
-    role: extraData?.role ?? extraData?.vaiTro,
-    options: extraData || {},
-  });
-  if (ct0009Block) return ct0009Block;
+  // CT0010 handler200: tiền-kiểm sau norm, trước hbUseSkill, phủ 200 khóa
+  // DD47_* (41 policy chuẩn DD202) + CT0010_* (159 chưa policy/hiệu ứng).
+  // Mặc định tắt + allowlist rỗng -> null, legacy nguyên vẹn; tắt CT0010 mà
+  // còn CT0009 -> ủy quyền đúng hành vi CT0009 (handler200.js, rollback 2 nấc).
+  // Snapshot cực trị DD202: quan hệ ĐÃ BIẾT (Vương Triều dùng skillKnownAlly,
+  // không đọc vai ẩn); ghế người chơi tự chọn giữ "nguoi-khac" như CT0009.
+  const ct0010Target = state.players.find(p => p.seat === Number(targetSeat)) || player;
+  const ct0010KnownRelation = (p) => p.seat === player.seat ? "ban-than"
+    : isDynastyMode(state)
+      ? (skillKnownAlly(state, player, p) ? "dong-minh-khac" : "dich")
+      : areTeammatesInState(state, player.seat, p.seat) ? "dong-minh-khac" : "dich";
+  // CT0010 cum05: client không tự khai vé prompt/soTuyChinh/ngữ cảnh
+  // Vương Triều/targetsByRole qua extraData; engine khẳng định ngữ cảnh
+  // + actorId, vé prompt server tiêm riêng khi nối prompt (thiếu -> chặn
+  // skill hỏi người chơi, fail-closed H5/H8/H10).
+  const ct0010Options = { ...(extraData || {}) };
+  for (const k of ["promptId", "nonce", "hetHan", "nguoiChon", "promptTicket",
+    "promptGate", "soTuyChinh", "nguonSoTuyChinh", "chiSoSong",
+    "boiCanhVuongTrieu", "targetsByRole"]) delete ct0010Options[k];
+  const ct0010Block = !(norm.startsWith("dd47_") || norm.startsWith("ct0010_")) ? null
+    : precheckHandler200({
+      skillId: norm,
+      actorHeroCode: normalizeHeroId(player.heroId, player.generalName),
+      actorLost: Array.isArray(player.lostSkills) && player.lostSkills.includes(norm.toUpperCase()),
+      actorAlive: isLivingPlayer(player),
+      targetAlive: isLivingPlayer(ct0010Target),
+      targetId: ct0010Target.seat,
+      relation: ct0010Target.seat === player.seat ? "ban-than"
+        : isDynastyMode(state) ? "nguoi-khac"
+        : ct0010KnownRelation(ct0010Target),
+      role: extraData?.role ?? extraData?.vaiTro,
+      options: ct0010Options,
+      actorId: player.seat,
+      boiCanhVuongTrieu: isDynastyMode(state),
+      players: state.players.map((p) => ({
+        id: p.seat,
+        relation: ct0010KnownRelation(p),
+        alive: isLivingPlayer(p),
+        mau: p.hp,
+        soBaiTrenTay: Array.isArray(p.hand) ? p.hand.length : null,
+        soBinhLinh: soldiersTotalOf(p),
+        kcTuActor: p.seat === player.seat ? 0 : getDistance(state, player.seat, p.seat),
+        coVuKhi: (p.equipments || []).some((e) => e.subType === CARD_SUBTYPES.WEAPON),
+        coLaTay: Array.isArray(p.hand) ? p.hand.length > 0 : null,
+      })),
+    });
+  if (ct0010Block) return ct0010Block;
   const hbResult = hbUseSkill(state, player, norm, targetSeat, cardId, extraData);
   if (hbResult) return hbResult;
   const chua35Result = c35UseSkill(state, player, norm, targetSeat, cardId, extraData);

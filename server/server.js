@@ -22,7 +22,8 @@ import {
   normalizeHeroSkinId,
   AI_THINK_DELAY_MS,
 } from "./functions/game-engine/src/gameEngine.js";
-import { configureHandlerDd47FromEnv } from "./functions/game-engine/src/handlerDd47.js"; // CT0009
+import { configureHandler200FromEnv } from "./functions/game-engine/src/handler200.js"; // CT0010 handler200 (gồm rollback CT0009)
+import { configurePromptContractFromEnv, expirePrompts } from "./functions/game-engine/src/promptContract.js"; // CT0010 cum07 prompt v2, mặc định TẮT
 import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { applyBountyDayCap } from "./functions/game-engine/src/rewardRegistry.js"; // MATLENH
@@ -223,12 +224,20 @@ const legalGateEnabled = envGet("LEGAL_GATE_ENABLED") === "true" && !!otpWebhook
 //   CAPS_REQUEST/nhắc chỉ khi CAPS_REQUEST_ENABLED=1 (client chưa xử lý tin này).
 // - DD28: collectionEnabled=false CỨNG, env không bật được; chờ Lại Bộ ký
 //   contract mục 7 + nối điểm phát sự kiện mới xét bật.
-// CT0009 handler DD47_*: mặc định TẮT, allowlist rỗng; chỉ bật khi
-// CT0009_HANDLER_ENABLED đúng 1/true/on/yes + CT0009_HANDLER_SKILLS liệt kê khóa DD47_*.
-configureHandlerDd47FromEnv({
+// CT0010 handler200 (200 khóa DD47_*/CT0010_*): mặc định TẮT, allowlist rỗng;
+// chỉ bật khi CT0010_HANDLER_ENABLED đúng 1/true/on/yes + CT0010_HANDLER_SKILLS
+// liệt kê khóa. Rollback nấc 1: tắt CT0010, giữ CT0009_HANDLER_* -> đúng CT0009;
+// tắt cả hai -> legacy nguyên vẹn. Cực trị DD202 chỉ cưỡng chế ở cổng CT0010.
+configureHandler200FromEnv({
+  CT0010_HANDLER_ENABLED: envGet("CT0010_HANDLER_ENABLED") ?? envGet("HANDLER200_ENABLED"),
+  CT0010_HANDLER_SKILLS: envGet("CT0010_HANDLER_SKILLS") ?? envGet("HANDLER200_SKILLS"),
   CT0009_HANDLER_ENABLED: envGet("CT0009_HANDLER_ENABLED") ?? envGet("HANDLER_DD47_ENABLED"),
   CT0009_HANDLER_SKILLS: envGet("CT0009_HANDLER_SKILLS") ?? envGet("HANDLER_DD47_SKILLS"),
 });
+// CT0010 cum07: hợp đồng prompt v2 (nonce/hạn/đúng người/tiêu thụ 1 lần).
+// Chỉ bật khi CT0010_PROMPT_ENABLED đúng 1/true/on/yes; rollback = tắt cờ
+// (prompt đang chờ hết hạn phía server, client tự đóng khi không còn pendingPrompt).
+configurePromptContractFromEnv({ CT0010_PROMPT_ENABLED: envGet("CT0010_PROMPT_ENABLED") });
 const capsMeter = createCapsMeter({
   killSwitch: envGet("CAPS_REQUEST_ENABLED") !== "1",
   countingEnabled: envGet("CAPS_COUNTING_ENABLED") !== "0",
@@ -1486,6 +1495,7 @@ function mutateSharedState(roomId, seat, payload) {
     const before = { version: state.version, phase: state.phase, turnSeat: state.turnSeat,
       waiting: state.waitingTargetSeat, history: state.actionHistory?.length || 0,
       status: state.status };
+    expirePrompts(state); // CT0010 cum07: quét prompt hết hạn -> skip/timeout 1 lần
     tickRes = tickGameState(state, payload.connectedSeats);
     timerOnly = !!tickRes.important && state.version === before.version
       && state.phase === before.phase && state.turnSeat === before.turnSeat

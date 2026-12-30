@@ -1,0 +1,1891 @@
+{
+ "ma": "CT0010-cum04-phe4-policy",
+ "chuan": "25x2=50 trong 4x25x2=200, khong slot3",
+ "rows": [
+  {
+   "key": "CT0010_MO_GIA_DINH",
+   "legacySkillId": "MO_GIA_DINH",
+   "heroId": 124,
+   "heroKey": "HERO_124",
+   "heroName": "Nguyễn Hữu Cảnh",
+   "slot": 1,
+   "skillName": "Mở Gia Định",
+   "text": "Đầu trận, đặt hiệu ứng Đất Mới lên địch gần nhất. Người có Đất Mới được +1 khoảng cách thủ và giới hạn trữ bài +1.",
+   "trigger": "dau_tran",
+   "target": "dich_gan_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.98,
+   "targetConfidence": 0.93,
+   "phia": "dich",
+   "cucTri": {
+    "truong": "kcTuActor",
+    "chon": "it-nhat",
+    "phamVi": "dich"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_LAP_PHU",
+   "legacySkillId": "LAP_PHU",
+   "heroId": 124,
+   "heroKey": "HERO_124",
+   "heroName": "Nguyễn Hữu Cảnh",
+   "slot": 2,
+   "skillName": "Lập Phủ",
+   "text": "Cuối lượt, nếu người có Đất Mới còn sống, binh lính của Nguyễn Hữu Cảnh tấn công thêm một địch trong tầm. Mỗi vòng chỉ kích hoạt một lần.",
+   "trigger": "cuoi_luot",
+   "target": "nguoi_duoc_chon",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.87,
+   "phia": "nguoi-duoc-chon",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_LOAI_NGU",
+   "legacySkillId": "LOAI_NGU",
+   "heroId": 125,
+   "heroKey": "HERO_125",
+   "heroName": "Lê Quý Đôn",
+   "slot": 1,
+   "skillName": "Loại Ngữ",
+   "text": "Khi một người dùng Cẩm Nang, Lê Quý Đôn có thể bỏ 1 lá để xem 2 lá đầu chồng bài và xếp lại thứ tự. Kiến thức gom đủ loại giúp ông biết trước điều sắp tới.",
+   "trigger": "khi_dung_cam_nang",
+   "target": "mot_nguoi_choi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.92,
+   "targetConfidence": 0.86,
+   "phia": "nguoi-khac-bat-ky",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_KIEN_VAN",
+   "legacySkillId": "KIEN_VAN",
+   "heroId": 125,
+   "heroKey": "HERO_125",
+   "heroName": "Lê Quý Đôn",
+   "slot": 2,
+   "skillName": "Kiến Văn",
+   "text": "Khi lá phán xét của một người chơi được lật, một lần mỗi vòng, chọn một người và xem bài trên tay họ. Nếu họ có Cẩm Nang, Lê Quý Đôn rút 1 lá.",
+   "trigger": "khi_lat_phan_xet",
+   "target": "mot_nguoi_choi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.95,
+   "targetConfidence": 0.86,
+   "phia": "nguoi-khac-bat-ky",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_CHINH_PHU_NGAM",
+   "legacySkillId": "CHINH_PHU_NGAM",
+   "heroId": 126,
+   "heroKey": "HERO_126",
+   "heroName": "Đoàn Thị Điểm",
+   "slot": 1,
+   "skillName": "Chinh Phụ Ngâm",
+   "text": "Đầu lượt, chọn người ít máu nhất, người đó bỏ 1 lá rồi rút 2 lá. Lời ngâm tiễn chồng ra trận khiến người nghe đổi bài lấy cơ hội mới.",
+   "trigger": "dau_luot",
+   "target": "nguoi_it_mau_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.93,
+   "phia": "toan-ban",
+   "cucTri": {
+    "truong": "mau",
+    "chon": "it-nhat",
+    "phamVi": "toan-ban"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_HONG_HA",
+   "legacySkillId": "HONG_HA",
+   "heroId": 126,
+   "heroKey": "HERO_126",
+   "heroName": "Đoàn Thị Điểm",
+   "slot": 2,
+   "skillName": "Hồng Hà",
+   "text": "Khi Đoàn Thị Điểm bị Trảm, kẻ Trảm phải bỏ 1 lá nếu muốn gây đủ sát thương. Không bỏ thì sát thương giảm 30.",
+   "trigger": "khi_bi_tram",
+   "target": "ke_gay_sat_thuong",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.94,
+   "targetConfidence": 0.92,
+   "phia": "ke-gay-sat-thuong",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 30,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_AP_TAY_SON",
+   "legacySkillId": "AP_TAY_SON",
+   "heroId": 127,
+   "heroKey": "HERO_127",
+   "heroName": "Nguyễn Nhạc",
+   "slot": 1,
+   "skillName": "Ấp Tây Sơn",
+   "text": "Đầu trận, Nguyễn Nhạc nhận thêm 20 binh lính. Binh lính cuối lượt của ông gây thêm 10 sát thương.",
+   "trigger": "dau_tran",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.98,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 20,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 20,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 10,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 10,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_THAI_DUC_DE",
+   "legacySkillId": "THAI_DUC_DE",
+   "heroId": 127,
+   "heroKey": "HERO_127",
+   "heroName": "Nguyễn Nhạc",
+   "slot": 2,
+   "skillName": "Thái Đức Đế",
+   "text": "Khi người nhiều bài trên tay nhất sắp mất máu, Nguyễn Nhạc có thể bỏ 1 lá để giảm 40 sát thương đó. Mỗi vòng một lần.",
+   "trigger": "khi_nhan_sat_thuong",
+   "target": "nguoi_nhieu_bai_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.92,
+   "targetConfidence": 0.96,
+   "phia": "toan-ban",
+   "cucTri": {
+    "truong": "soBaiTrenTay",
+    "chon": "nhieu-nhat",
+    "phamVi": "toan-ban"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 40,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 40,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DONG_DA",
+   "legacySkillId": "DONG_DA",
+   "heroId": 128,
+   "heroKey": "HERO_128",
+   "heroName": "Nguyễn Huệ",
+   "slot": 1,
+   "skillName": "Đống Đa",
+   "text": "Trảm của Nguyễn Huệ gây thêm sát thương bằng một phần tư Võ Lực của ông, làm tròn xuống. Nếu Trảm hạ gục địch, ông được Trảm thêm một lần trong lượt.",
+   "trigger": "passive",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_HANH_QUAN_CHOP",
+   "legacySkillId": "HANH_QUAN_CHOP",
+   "heroId": 128,
+   "heroKey": "HERO_128",
+   "heroName": "Nguyễn Huệ",
+   "slot": 2,
+   "skillName": "Hành Quân Chớp",
+   "text": "Đầu lượt, Nguyễn Huệ rút thêm 1 lá và Trảm bỏ qua 1 khoảng cách trong lượt này. Hành quân thần tốc khiến địch không kịp trở tay.",
+   "trigger": "dau_luot",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.8,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DONG_DINH_VUONG",
+   "legacySkillId": "DONG_DINH_VUONG",
+   "heroId": 129,
+   "heroKey": "HERO_129",
+   "heroName": "Nguyễn Lữ",
+   "slot": 1,
+   "skillName": "Đông Định Vương",
+   "text": "Khi Nguyễn Lữ dùng Trảm trúng địch, ông nhận 10 binh lính. Binh lính tối đa không vượt quá Thống Soái cộng 30.",
+   "trigger": "khi_tram_trung",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 10,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 10,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 30,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GIU_GIA_DINH",
+   "legacySkillId": "GIU_GIA_DINH",
+   "heroId": 129,
+   "heroKey": "HERO_129",
+   "heroName": "Nguyễn Lữ",
+   "slot": 2,
+   "skillName": "Giữ Gia Định",
+   "text": "Khi địch Trảm Nguyễn Lữ, khoảng cách từ địch tới ông +1 trong lượt đó. Nếu địch vẫn Trảm trúng, ông bỏ 1 lá để giảm 30 sát thương.",
+   "trigger": "khi_bi_tram",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.94,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 30,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_TUONG_CHIEN",
+   "legacySkillId": "TUONG_CHIEN",
+   "heroId": 130,
+   "heroKey": "HERO_130",
+   "heroName": "Bùi Thị Xuân",
+   "slot": 1,
+   "skillName": "Tượng Chiến",
+   "text": "Trảm của Bùi Thị Xuân bỏ qua 1 khoảng cách. Địch bị Trảm trúng phải bỏ 1 trang bị hoặc 1 lá trên tay.",
+   "trigger": "passive",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.8,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_VOI_CHIEN",
+   "legacySkillId": "VOI_CHIEN_BTX",
+   "heroId": 130,
+   "heroKey": "HERO_130",
+   "heroName": "Bùi Thị Xuân",
+   "slot": 2,
+   "skillName": "Voi Chiến",
+   "text": "Cuối lượt, voi chiến húc một địch trong tầm gây 40 sát thương. Địch đó lượt sau không thể dùng Trảm nhắm Bùi Thị Xuân.",
+   "trigger": "cuoi_luot",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 40,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 40,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_HO_TUONG",
+   "legacySkillId": "HO_TUONG",
+   "heroId": 131,
+   "heroKey": "HERO_131",
+   "heroName": "Trần Quang Diệu",
+   "slot": 1,
+   "skillName": "Hổ Tướng",
+   "text": "Trảm đầu tiên mỗi lượt của Trần Quang Diệu không thể bị Đỡ bằng lá Đỡ thường. Mục tiêu vẫn có thể bỏ 2 lá để Đỡ.",
+   "trigger": "passive",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.8,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GIU_QUY_NHON",
+   "legacySkillId": "GIU_QUY_NHON",
+   "heroId": 131,
+   "heroKey": "HERO_131",
+   "heroName": "Trần Quang Diệu",
+   "slot": 2,
+   "skillName": "Giữ Quy Nhơn",
+   "text": "Khi Trần Quang Diệu còn dưới nửa máu, ông giảm 30 sát thương mỗi lần bị Trảm, tối đa 2 lần mỗi vòng. Binh lính của ông cuối lượt tấn công địch ít máu nhất.",
+   "trigger": "khi_bi_tram",
+   "target": "nguoi_it_mau_nhat",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.89,
+   "targetConfidence": 0.96,
+   "phia": "toan-ban",
+   "cucTri": {
+    "truong": "mau",
+    "chon": "it-nhat",
+    "phamVi": "toan-ban"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GIU_THANG_LONG",
+   "legacySkillId": "GIU_THANG_LONG",
+   "heroId": 132,
+   "heroKey": "HERO_132",
+   "heroName": "Ngô Văn Sở",
+   "slot": 1,
+   "skillName": "Giữ Thăng Long",
+   "text": "Đầu trận, kích hoạt hiệu ứng Thành lên Ngô Văn Sở. Khi còn hiệu ứng Thành, ông giảm 20 sát thương mỗi lần bị đánh.",
+   "trigger": "dau_tran",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.98,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 20,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 20,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_LUI_BINH",
+   "legacySkillId": "LUI_BINH",
+   "heroId": 132,
+   "heroKey": "HERO_132",
+   "heroName": "Ngô Văn Sở",
+   "slot": 2,
+   "skillName": "Lui Binh",
+   "text": "Khi Ngô Văn Sở sắp nhận sát thương chí tử, bỏ hiệu ứng Thành để hồi 80 máu và rút 2 lá. Mỗi trận một lần, lui để bảo toàn quân chờ thời.",
+   "trigger": "hap_hoi",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.95,
+   "targetConfidence": 0.8,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 80,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 80,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GIA_LONG_DE",
+   "legacySkillId": "GIA_LONG_DE",
+   "heroId": 133,
+   "heroKey": "HERO_133",
+   "heroName": "Nguyễn Ánh",
+   "slot": 1,
+   "skillName": "Gia Long Đế",
+   "text": "Đầu lượt, người có trang bị vũ khí, mỗi người rút 1 lá rồi bỏ 1 lá. Nguyễn Ánh nhận 10 binh lính cho mỗi người đã chọn.",
+   "trigger": "dau_luot",
+   "target": "moi_nguoi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.91,
+   "phia": "toan-ban",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 10,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 10,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_THONG_NHAT",
+   "legacySkillId": "THONG_NHAT",
+   "heroId": 133,
+   "heroKey": "HERO_133",
+   "heroName": "Nguyễn Ánh",
+   "slot": 2,
+   "skillName": "Thống Nhất",
+   "text": "Khi một địch bị hạ gục, Nguyễn Ánh hồi 50 máu và nhận 15 binh lính. Sơn hà về một mối, quân lực càng đánh càng mạnh.",
+   "trigger": "khi_bi_ha_guc",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.93,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 50,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 50,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 15,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 15,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_TRUYEN_KIEU",
+   "legacySkillId": "TRUYEN_KIEU",
+   "heroId": 134,
+   "heroKey": "HERO_134",
+   "heroName": "Nguyễn Du",
+   "slot": 1,
+   "skillName": "Truyện Kiều",
+   "text": "Đầu lượt, xem 3 lá đầu chồng bài, lấy 1 lá, bỏ 2 lá còn lại xuống đáy chồng. Số phận Kiều mười lăm năm lưu lạc gói trong ba lá bài.",
+   "trigger": "dau_luot",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.55,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 3,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 3,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DOAN_TRUONG",
+   "legacySkillId": "DOAN_TRUONG",
+   "heroId": 134,
+   "heroKey": "HERO_134",
+   "heroName": "Nguyễn Du",
+   "slot": 2,
+   "skillName": "Đoạn Trường",
+   "text": "Khi người vừa gây sát thương gần nhất sắp mất máu chí tử, Nguyễn Du bỏ 2 lá để người đó hồi 60 máu. Mỗi vòng một lần.",
+   "trigger": "khi_gay_sat_thuong",
+   "target": "nguoi_duoc_chon",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.86,
+   "targetConfidence": 0.83,
+   "phia": "nguoi-duoc-chon",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 2,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 60,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 60,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_KIM_SON",
+   "legacySkillId": "KIM_SON",
+   "heroId": 135,
+   "heroKey": "HERO_135",
+   "heroName": "Nguyễn Công Trứ",
+   "slot": 1,
+   "skillName": "Kim Sơn",
+   "text": "Đầu lượt, đặt hiệu ứng Ruộng Mới lên mọi người cùng màu lá phán xét gần nhất, tối đa 3 hiệu ứng trên bàn. Cuối lượt, mỗi hiệu ứng Ruộng Mới cho chủ hiệu ứng rút 1 lá rồi bỏ hiệu ứng.",
+   "trigger": "dau_luot",
+   "target": "moi_nguoi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.91,
+   "phia": "toan-ban",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 3,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 3,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_NGAT_NGUONG",
+   "legacySkillId": "NGAT_NGUONG",
+   "heroId": 135,
+   "heroKey": "HERO_135",
+   "heroName": "Nguyễn Công Trứ",
+   "slot": 2,
+   "skillName": "Ngất Ngưởng",
+   "text": "Khi Nguyễn Công Trứ bị bỏ bài hoặc mất trang bị, ông rút 1 lá. Đời ngất ngưởng, mất mát chỉ làm ông thêm thong dong.",
+   "trigger": "khi_mat_trang_bi",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.88,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_MY_LUONG",
+   "legacySkillId": "MY_LUONG",
+   "heroId": 136,
+   "heroKey": "HERO_136",
+   "heroName": "Cao Bá Quát",
+   "slot": 1,
+   "skillName": "Mỹ Lương",
+   "text": "Pha hành động, bỏ 1 lá để một địch phải bỏ 1 lá trên tay hoặc mất 30 máu. Mỗi lượt một lần, hiệu triệu khởi nghĩa ép địch chọn đường thua.",
+   "trigger": "giai_doan_ra_bai",
+   "target": "dich",
+   "dictType": "ACTIVE",
+   "triggerConfidence": 0.97,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 30,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_CHU_THANH",
+   "legacySkillId": "CHU_THANH",
+   "heroId": 136,
+   "heroKey": "HERO_136",
+   "heroName": "Cao Bá Quát",
+   "slot": 2,
+   "skillName": "Chữ Thánh",
+   "text": "Khi Cao Bá Quát dùng Cẩm Nang, ông có thể chọn thêm một mục tiêu hợp lệ. Lá Cẩm Nang tác dụng lên cả hai mục tiêu.",
+   "trigger": "khi_dung_cam_nang",
+   "target": "muc_tieu",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.92,
+   "targetConfidence": 0.88,
+   "phia": "muc-tieu-hop-le",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_BINH_TAY",
+   "legacySkillId": "BINH_TAY",
+   "heroId": 137,
+   "heroKey": "HERO_137",
+   "heroName": "Trương Định",
+   "slot": 1,
+   "skillName": "Bình Tây",
+   "text": "Trảm của Trương Định vào địch có trang bị gây thêm 30 sát thương. Địch bị Trảm trúng phải bỏ 1 trang bị.",
+   "trigger": "passive",
+   "target": "dich",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GO_CONG",
+   "legacySkillId": "GO_CONG",
+   "heroId": 137,
+   "heroKey": "HERO_137",
+   "heroName": "Trương Định",
+   "slot": 2,
+   "skillName": "Gò Công",
+   "text": "Khi Trương Định còn dưới nửa máu, binh lính của ông cuối lượt tấn công hai địch khác nhau. Đất Gò Công càng nguy càng nhiều người theo.",
+   "trigger": "khi_binh_linh_tan_cong",
+   "target": "dich",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DOT_TAU",
+   "legacySkillId": "DOT_TAU",
+   "heroId": 138,
+   "heroKey": "HERO_138",
+   "heroName": "Nguyễn Trung Trực",
+   "slot": 1,
+   "skillName": "Đốt Tàu",
+   "text": "Pha hành động, bỏ 1 lá Đỏ để đốt một địch, gây 60 sát thương và hủy 1 trang bị của họ. Mỗi lượt một lần.",
+   "trigger": "giai_doan_ra_bai",
+   "target": "dich",
+   "dictType": "ACTIVE",
+   "triggerConfidence": 0.97,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 60,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 60,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_NHAT_TAO",
+   "legacySkillId": "NHAT_TAO",
+   "heroId": 138,
+   "heroKey": "HERO_138",
+   "heroName": "Nguyễn Trung Trực",
+   "slot": 2,
+   "skillName": "Nhật Tảo",
+   "text": "Khi Nguyễn Trung Trực Trảm trúng địch, địch đó lượt sau không thể dùng trang bị. Trận Nhật Tảo khiến địch mất khí giới trước khi kịp đánh.",
+   "trigger": "khi_tram_trung",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_GIU_DA_NANG",
+   "legacySkillId": "GIU_DA_NANG",
+   "heroId": 139,
+   "heroKey": "HERO_139",
+   "heroName": "Nguyễn Tri Phương",
+   "slot": 1,
+   "skillName": "Giữ Đà Nẵng",
+   "text": "Khi địch dùng Trảm nhắm Nguyễn Tri Phương, địch phải bỏ thêm 1 lá mới Trảm được. Không bỏ thì Trảm mất tác dụng.",
+   "trigger": "khi_tram_trung",
+   "target": "dich",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_THANH_HA_NOI",
+   "legacySkillId": "THANH_HA_NOI",
+   "heroId": 139,
+   "heroKey": "HERO_139",
+   "heroName": "Nguyễn Tri Phương",
+   "slot": 2,
+   "skillName": "Thành Hà Nội",
+   "text": "Khi Nguyễn Tri Phương sắp bị hạ gục, ông gây 80 sát thương lên kẻ gây sát thương chí tử. Mỗi trận một lần, thành mất người vẫn giữ khí tiết.",
+   "trigger": "hap_hoi",
+   "target": "ke_gay_sat_thuong",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.91,
+   "targetConfidence": 0.92,
+   "phia": "ke-gay-sat-thuong",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 80,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 80,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_TONG_DOC",
+   "legacySkillId": "TONG_DOC",
+   "heroId": 140,
+   "heroKey": "HERO_140",
+   "heroName": "Hoàng Diệu",
+   "slot": 1,
+   "skillName": "Tổng Đốc",
+   "text": "Đầu lượt, chọn địch xa nhất, người đó giảm 30 sát thương lần đầu bị đánh trong vòng này. Hoàng Diệu nhận 10 binh lính.",
+   "trigger": "dau_luot",
+   "target": "dich_xa_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.89,
+   "phia": "dich",
+   "cucTri": {
+    "truong": "kcTuActor",
+    "chon": "nhieu-nhat",
+    "phamVi": "dich"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 10,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 10,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_TUAN_THANH",
+   "legacySkillId": "TUAN_THANH",
+   "heroId": 140,
+   "heroKey": "HERO_140",
+   "heroName": "Hoàng Diệu",
+   "slot": 2,
+   "skillName": "Tuẫn Thành",
+   "text": "Khi Hoàng Diệu bị hạ gục, người ít binh lính nhất, mỗi người hồi 70 máu và rút 2 lá. Ông tuẫn tiết theo thành, để lại khí phách cho người còn sống.",
+   "trigger": "khi_bi_ha_guc",
+   "target": "nguoi_it_binh_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.93,
+   "targetConfidence": 0.93,
+   "phia": "toan-ban",
+   "cucTri": {
+    "truong": "soBinhLinh",
+    "chon": "it-nhat",
+    "phamVi": "toan-ban"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 70,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 70,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_LUC_VAN_TIEN",
+   "legacySkillId": "LUC_VAN_TIEN",
+   "heroId": 141,
+   "heroKey": "HERO_141",
+   "heroName": "Nguyễn Đình Chiểu",
+   "slot": 1,
+   "skillName": "Lục Vân Tiên",
+   "text": "Đầu lượt, chọn người nhiều binh lính nhất, người đó Trảm gây thêm 30 sát thương trong lượt của họ. Chữ nghĩa cứu người như Vân Tiên cứu nạn.",
+   "trigger": "dau_luot",
+   "target": "nguoi_nhieu_binh_nhat",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.93,
+   "phia": "toan-ban",
+   "cucTri": {
+    "truong": "soBinhLinh",
+    "chon": "nhieu-nhat",
+    "phamVi": "toan-ban"
+   },
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_VAN_TE",
+   "legacySkillId": "VAN_TE",
+   "heroId": 141,
+   "heroKey": "HERO_141",
+   "heroName": "Nguyễn Đình Chiểu",
+   "slot": 2,
+   "skillName": "Văn Tế",
+   "text": "Khi một người bị hạ gục, Nguyễn Đình Chiểu rút 3 lá và gây 50 sát thương lên kẻ hạ gục. Bài văn tế nghĩa sĩ khiến địch phải trả giá.",
+   "trigger": "khi_bi_ha_guc",
+   "target": "ke_gay_sat_thuong",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.93,
+   "targetConfidence": 0.85,
+   "phia": "ke-gay-sat-thuong",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 3,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 3,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 50,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 50,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_BA_DINH",
+   "legacySkillId": "BA_DINH",
+   "heroId": 142,
+   "heroKey": "HERO_142",
+   "heroName": "Đinh Công Tráng",
+   "slot": 1,
+   "skillName": "Ba Đình",
+   "text": "Đầu trận, kích hoạt hiệu ứng Đồn lên Đinh Công Tráng, tối đa 3 hiệu ứng. Mỗi hiệu ứng Đồn giảm 15 sát thương ông nhận, mất 1 hiệu ứng sau mỗi lần giảm.",
+   "trigger": "dau_tran",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.98,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 3,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 3,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 15,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 15,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_LUY_TRE",
+   "legacySkillId": "LUY_TRE",
+   "heroId": 142,
+   "heroKey": "HERO_142",
+   "heroName": "Đinh Công Tráng",
+   "slot": 2,
+   "skillName": "Lũy Tre",
+   "text": "Khi địch Trảm Đinh Công Tráng mà ông còn hiệu ứng Đồn, địch mất 30 máu. Lũy tre Ba Đình càng đánh càng đau tay địch.",
+   "trigger": "khi_bi_tram",
+   "target": "ban_than",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.94,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_VAN_THAN",
+   "legacySkillId": "VAN_THAN",
+   "heroId": 143,
+   "heroKey": "HERO_143",
+   "heroName": "Phạm Bành",
+   "slot": 1,
+   "skillName": "Văn Thân",
+   "text": "Đầu lượt, chọn tối đa 2 người, mỗi người rút 1 lá. Phạm Bành bỏ 1 lá cho mỗi người đã chọn.",
+   "trigger": "dau_luot",
+   "target": "moi_nguoi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.91,
+   "phia": "toan-ban",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_CAN_VUONG",
+   "legacySkillId": "CAN_VUONG",
+   "heroId": 143,
+   "heroKey": "HERO_143",
+   "heroName": "Phạm Bành",
+   "slot": 2,
+   "skillName": "Cần Vương",
+   "text": "Khi một người bị Trảm, Phạm Bành có thể bỏ 1 lá để người đó rút 1 lá Đỡ từ chồng bài nếu có. Hịch cần vương gọi người ứng cứu đúng lúc.",
+   "trigger": "khi_bi_tram",
+   "target": "mot_nguoi_choi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.94,
+   "targetConfidence": 0.86,
+   "phia": "nguoi-khac-bat-ky",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_PHAN_TRANH",
+   "legacySkillId": "PHAN_TRANH",
+   "heroId": 144,
+   "heroKey": "HERO_144",
+   "heroName": "Trịnh Tráng",
+   "slot": 1,
+   "skillName": "Phân Tranh",
+   "text": "Đầu lượt, chọn một địch, địch đó lượt này Trảm gây giảm 30 sát thương. Trịnh Tráng nhận 10 binh lính.",
+   "trigger": "dau_luot",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 30,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 10,
+     "loai": "GIAM",
+     "heSo": 1,
+     "dich": 10,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_THANH_DO",
+   "legacySkillId": "THANH_DO",
+   "heroId": 144,
+   "heroKey": "HERO_144",
+   "heroName": "Trịnh Tráng",
+   "slot": 2,
+   "skillName": "Thanh Đô",
+   "text": "Khi binh lính của Trịnh Tráng tấn công cuối lượt, chọn thêm một địch khác chịu một nửa sát thương đó. Quân chúa Trịnh đánh một nơi, uy lan hai nơi.",
+   "trigger": "khi_binh_linh_tan_cong",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_PHA_PHU_XUAN",
+   "legacySkillId": "PHA_PHU_XUAN",
+   "heroId": 145,
+   "heroKey": "HERO_145",
+   "heroName": "Trịnh Sâm",
+   "slot": 1,
+   "skillName": "Phá Phú Xuân",
+   "text": "Trảm của Trịnh Sâm vào địch còn đầy máu gây thêm 40 sát thương. Địch bị Trảm trúng bỏ 1 trang bị.",
+   "trigger": "passive",
+   "target": "dich",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 40,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 40,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_TINH_DO",
+   "legacySkillId": "TINH_DO",
+   "heroId": 145,
+   "heroKey": "HERO_145",
+   "heroName": "Trịnh Sâm",
+   "slot": 2,
+   "skillName": "Tĩnh Đô",
+   "text": "Đầu lượt, nếu Trịnh Sâm có nhiều binh lính nhất bàn, ông rút 2 lá. Thế chúa mạnh, triều thần tự tìm đến.",
+   "trigger": "dau_luot",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 2,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_VAO_PHU_XUAN",
+   "legacySkillId": "VAO_PHU_XUAN",
+   "heroId": 146,
+   "heroKey": "HERO_146",
+   "heroName": "Hoàng Ngũ Phúc",
+   "slot": 1,
+   "skillName": "Vào Phú Xuân",
+   "text": "Trảm của Hoàng Ngũ Phúc bỏ qua khoảng cách. Nếu mục tiêu có trang bị phòng thủ, trang bị đó mất tác dụng với Trảm này.",
+   "trigger": "passive",
+   "target": "muc_tieu",
+   "dictType": "PASSIVE",
+   "triggerConfidence": 0.74,
+   "targetConfidence": 0.88,
+   "phia": "muc-tieu-hop-le",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DANG_NGOAI",
+   "legacySkillId": "DANG_NGOAI",
+   "heroId": 146,
+   "heroKey": "HERO_146",
+   "heroName": "Hoàng Ngũ Phúc",
+   "slot": 2,
+   "skillName": "Đàng Ngoài",
+   "text": "Khi Hoàng Ngũ Phúc hạ gục địch, ông nhận 20 binh lính và hồi 40 máu. Danh tướng Đàng Ngoài càng thắng càng vững quân.",
+   "trigger": "khi_ha_guc",
+   "target": "ban_than",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.9,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 20,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 20,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 40,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 40,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_DIEU_TRAN",
+   "legacySkillId": "DIEU_TRAN",
+   "heroId": 147,
+   "heroKey": "HERO_147",
+   "heroName": "Nguyễn Trường Tộ",
+   "slot": 1,
+   "skillName": "Điều Trần",
+   "text": "Đầu lượt, xem bài trên tay một người, rồi đổi 1 lá của mình với 1 lá của họ nếu muốn. Điều trần đúng bệnh, đổi cái cũ lấy cái mới.",
+   "trigger": "dau_luot",
+   "target": "mot_nguoi_choi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.86,
+   "phia": "nguoi-khac-bat-ky",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_CANH_TAN",
+   "legacySkillId": "CANH_TAN",
+   "heroId": 147,
+   "heroKey": "HERO_147",
+   "heroName": "Nguyễn Trường Tộ",
+   "slot": 2,
+   "skillName": "Canh Tân",
+   "text": "Pha hành động, bỏ 1 trang bị của mình để rút 2 lá và hồi 40 máu. Mỗi lượt một lần, bỏ khí giới cũ học điều mới.",
+   "trigger": "giai_doan_ra_bai",
+   "target": "ban_than",
+   "dictType": "ACTIVE",
+   "triggerConfidence": 0.97,
+   "targetConfidence": 0.82,
+   "phia": "ban-than",
+   "cucTri": null,
+   "prompt": {
+    "can": false
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "KHAC",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 2,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 2,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 40,
+     "loai": "HOI",
+     "heSo": 1,
+     "dich": 40,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_KINH_LUOC",
+   "legacySkillId": "KINH_LUOC",
+   "heroId": 148,
+   "heroKey": "HERO_148",
+   "heroName": "Phan Thanh Giản",
+   "slot": 1,
+   "skillName": "Kinh Lược",
+   "text": "Đầu lượt, chọn một địch, địch đó phải đưa Phan Thanh Giản 1 lá trên tay hoặc mất 30 máu. Mỗi vòng một lần.",
+   "trigger": "dau_luot",
+   "target": "dich",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.96,
+   "targetConfidence": 0.9,
+   "phia": "dich",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [
+    {
+     "goc": 1,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 1,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    },
+    {
+     "goc": 30,
+     "loai": "TAN_CONG",
+     "heSo": 1,
+     "dich": 30,
+     "lyDo": "gia tri dich da nam trong text chuan + legacy engine; cam nhan chong x2.5 (H2/H13 chua chot phan loai TAN_CONG)"
+    }
+   ],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": false
+  },
+  {
+   "key": "CT0010_VINH_LONG",
+   "legacySkillId": "VINH_LONG",
+   "heroId": 148,
+   "heroKey": "HERO_148",
+   "heroName": "Phan Thanh Giản",
+   "slot": 2,
+   "skillName": "Vĩnh Long",
+   "text": "Khi Phan Thanh Giản bị hạ gục, chọn một người nhận toàn bộ bài trên tay và trang bị của ông. Mất thành Vĩnh Long, ông để lại mọi thứ cho người sau.",
+   "trigger": "khi_bi_ha_guc",
+   "target": "mot_nguoi_choi",
+   "dictType": "TRIGGERED",
+   "triggerConfidence": 0.93,
+   "targetConfidence": 0.86,
+   "phia": "nguoi-khac-bat-ky",
+   "cucTri": null,
+   "prompt": {
+    "can": true,
+    "nguoiChon": "actor",
+    "nonce": true,
+    "han": true,
+    "tieuThuMotLan": true
+   },
+   "so": [],
+   "hieuUng": "LEGACY_ENGINE_DA_CO_ID",
+   "lechText": true
+  }
+ ]
+}
