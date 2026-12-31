@@ -220,6 +220,10 @@ const HERO_SKILL_ACTIONS := {
 	,"TRE_NGA_CONVERT": {"name": "Tre Ngà"}
 	,"PHU_DONG_AWAKEN_PROMPT": {"name": "Ngựa Sắt"}
 	,"PHU_DONG_AWAKENED": {"name": "Ngựa Sắt"}
+	,"TIEN_DUNG_HEAL": {"name": "Tiên Dung"}
+	,"GAY_NON_PROMPT": {"name": "Gậy Nón"}
+	,"GAY_NON_REDUCED": {"name": "Gậy Nón"}
+	,"GAY_NON_DECLINED": {"name": "Gậy Nón"}
 	,"SONG_CUNG_PROMPT": {"name": "Song Cung Mường Nhạ"}
 	,"KHUYEN_NONG_PROMPT": {"name": "Khuyến Nông"}
 	,"KHUYEN_NONG_DRAW": {"name": "Khuyến Nông"}
@@ -462,6 +466,8 @@ var selected_thong_soai_target_seat: int = -1
 var is_targeting_ngua_sat: bool = false
 var is_targeting_tre_nga: bool = false
 var selected_phu_dong_allies: Array[int] = []
+var is_targeting_tien_dung: bool = false
+var selected_tien_dung_card_ids: Array[String] = []
 var current_round_number: int = 1
 var is_targeting_than_chinh: bool = false
 var is_targeting_nghich_y: bool = false
@@ -3106,6 +3112,8 @@ func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 		return hero_id == 105
 	if s_id in ["ngua_sat", "tre_nga"]:
 		return hero_id == 106
+	if s_id in ["tien_dung", "gay_non"]:
+		return hero_id == 107
 	if s_id == "chuyen_che":
 		return hero_id == 49
 	if hero_id == 37 and (s_id == "trac_lac" or s_id == "bao_no" or s_id == "ngoa_trieu"):
@@ -3283,6 +3291,9 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 		var ln_last := int(g.get("au_co_last_len_nui_round", 0))
 		var ln_ready := ln_last <= 0 or current_round_number - ln_last >= 3
 		buttons.append({"id": "len_nui", "text": "⛰️ LÊN NÚI" if ln_ready else "⛰️ LÊN NÚI (V%d)" % (ln_last + 3), "description": "Bỏ 1 lá chọn 1 người lên núi tới đầu lượt sau (KC thủ +1, trữ bài +1).", "selected": is_targeting_len_nui, "disabled": not ln_ready})
+	if seat == my_seat and _hero_has_skill(g, "tien_dung"):
+		var td_used := str(g.get("cdt_tien_dung_turn_key", "")).begins_with("%d:" % current_round_number) and str(g.get("cdt_tien_dung_turn_key", "")).ends_with(":%d" % my_seat)
+		buttons.append({"id": "tien_dung", "text": "💞 TIÊN DUNG" if not td_used else "💞 ĐÃ DÙNG TIÊN DUNG", "description": "Bỏ 2 lá cùng màu, hồi 214 máu cho 1 người tự chọn (1 lần/lượt).", "selected": is_targeting_tien_dung, "disabled": td_used})
 	if seat == my_seat and _hero_has_skill(g, "ngua_sat"):
 		var pd_marks := int(g.get("tg_phu_dong_marks", 0))
 		var pd_done := bool(g.get("tg_awakened", false))
@@ -3410,6 +3421,17 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		_clear_all_skill_targeting()
 		is_targeting_len_nui = not was_ln
 		desc_text.text = "⛰️ [LÊN NÚI] Chọn 1 lá bỏ trên tay + 1 tướng trên bàn, sau đó nhấn XÁC NHẬN." if is_targeting_len_nui else ""
+		_refresh_local_skill_buttons(my_seat)
+		return
+	if s_num == my_seat and skill_key == "tien_dung":
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "⚠️ [TIÊN DUNG] chỉ dùng trong lượt của bạn."
+			return
+		var was_td := is_targeting_tien_dung
+		_clear_all_skill_targeting()
+		is_targeting_tien_dung = not was_td
+		selected_tien_dung_card_ids.clear()
+		desc_text.text = "💞 [TIÊN DUNG] Chọn 2 lá cùng màu trên tay + 1 tướng cần hồi 214 máu." if is_targeting_tien_dung else ""
 		_refresh_local_skill_buttons(my_seat)
 		return
 	if s_num == my_seat and skill_key == "ngua_sat":
@@ -4044,6 +4066,8 @@ func _clear_all_skill_targeting() -> void:
 	is_targeting_ngua_sat = false
 	is_targeting_tre_nga = false
 	selected_phu_dong_allies.clear()
+	is_targeting_tien_dung = false
+	selected_tien_dung_card_ids.clear()
 	is_targeting_nghich_y = false
 	selected_nghich_y_card_id = ""
 	is_targeting_chinh_thong = false
@@ -5058,6 +5082,20 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 	card_inspect_overlay.visible = true
 
 func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> void:
+	if is_targeting_tien_dung and current_server_phase == "PLAY" and current_turn_seat == my_seat:
+		var cid := str(c_info.get("id", ""))
+		if cid.is_empty(): return
+		var idx := selected_tien_dung_card_ids.find(cid)
+		if idx >= 0:
+			selected_tien_dung_card_ids.remove_at(idx)
+			card_node.set_selected(false)
+		elif selected_tien_dung_card_ids.size() < 2:
+			selected_tien_dung_card_ids.append(cid)
+			card_node.set_selected(true)
+		card_play_btn.visible = true
+		card_play_btn.disabled = selected_tien_dung_card_ids.size() < 2 or selected_target_seat <= 0
+		card_play_btn.text = "💞 TIÊN DUNG (%d/2 LÁ)" % selected_tien_dung_card_ids.size()
+		return
 	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
 		return
 	if not pending_target_scroll.is_empty():
@@ -5605,6 +5643,15 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = selected_card_ui == null or not is_instance_valid(selected_card_ui)
 		card_play_btn.text = "⛰️ LÊN NÚI: %s" % str(g.get("name", "Ghế %d" % seat_num))
+		return
+	if is_targeting_tien_dung and current_server_phase == "PLAY" and current_turn_seat == my_seat:
+		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
+			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_target_seat = seat_num
+		g["avatar_node"].set_target_highlight(true)
+		card_play_btn.visible = true
+		card_play_btn.disabled = selected_tien_dung_card_ids.size() < 2
+		card_play_btn.text = "💞 TIÊN DUNG: %s (%d/2 LÁ)" % [str(g.get("name", "Ghế %d" % seat_num)), selected_tien_dung_card_ids.size()]
 		return
 	if (is_targeting_ngua_sat or is_targeting_tre_nga) and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		if seat_num == my_seat:
@@ -7263,7 +7310,16 @@ func _on_card_play_btn_clicked() -> void:
 		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_DANG_NUI", "AWAIT_TRANH_HON"] and current_waiting_seat == my_seat:
+	if is_targeting_tien_dung and current_server_phase == "PLAY" and current_turn_seat == my_seat:
+		if selected_tien_dung_card_ids.size() != 2 or selected_target_seat <= 0:
+			desc_text.text = "⚠️ Hãy chọn 2 lá cùng màu và 1 mục tiêu hồi 214 máu."
+			return
+		NetworkClient.send_use_skill("Tiên Dung", selected_target_seat, "|".join(selected_tien_dung_card_ids))
+		_clear_all_skill_targeting()
+		_clear_normal_hand_selection()
+		card_play_btn.disabled = true
+		return
+	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_DANG_NUI", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"] and current_waiting_seat == my_seat:
 		if not selected_card_ui or not is_instance_valid(selected_card_ui):
 			desc_text.text = "⚠️ Hãy chọn 1 lá bài trên tay để bỏ."
 			return
@@ -9691,6 +9747,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		g["tg_ngua_sat_hit_round"] = int(p.get("tgNguaSatHitRound", 0))
 		g["tg_ngua_sat_hits_this_round"] = int(p.get("tgNguaSatHitsThisRound", 0))
 		g["tg_tre_nga_turn_key"] = str(p.get("tgTreNgaTurnKey", ""))
+		g["cdt_tien_dung_turn_key"] = str(p.get("cdtTienDungTurnKey", ""))
+		g["cdt_gay_non_round"] = int(p.get("cdtGayNonRound", 0))
+		g["cdt_gay_non_count_this_round"] = int(p.get("cdtGayNonCountThisRound", 0))
 		if p.has("effectiveHandLimit") and p["effectiveHandLimit"] != null:
 			g["effective_hand_limit"] = int(p["effectiveHandLimit"])
 		if seat == my_seat:
@@ -10045,7 +10104,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		_clear_bon_phan_equipped_previews()
 	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"])
 	keep_reaction_hand_selection = keep_reaction_hand_selection or (server_phase == "AWAIT_TARGET_CARD" and server_waiting_seat == my_seat and is_targeting_tau_vi)
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
 		if not keep_reaction_hand_selection:
 			card_play_btn.visible = false
 			_clear_normal_hand_selection()
@@ -10053,7 +10112,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			_set_reaction_hand_focus(false)
 			if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
 				dodge_card_selector_scroll.visible = false
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN"]:
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"]:
 		is_player_turn = false
 		is_discard_phase = false
 		if not keep_reaction_hand_selection:
@@ -10523,7 +10582,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			var wait_name_ts = str(wait_gen_ts.get("name", "Ghế %d" % server_waiting_seat)) if wait_gen_ts is Dictionary else "Ghế %d" % server_waiting_seat
 			turn_indicator.text = "⚔️ ĐANG CHỜ %s CHỌN MỤC TIÊU LÍNH (%ds)..." % [wait_name_ts.to_upper(), server_waiting_timer]
 			desc_text.text = "⚔️ %s đang chọn mục tiêu cho binh lính cuối lượt..." % wait_name_ts
-	elif server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"]:
+	elif server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"]:
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
 			card_play_btn.visible = true
@@ -10543,6 +10602,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				card_play_btn.text = "🌊 DÂNG LŨ (28 ST THỦY)"
 				turn_indicator.text = "🌊 DÂNG LŨ (%ds)" % server_waiting_timer
 				desc_text.text = "🌊 [Dâng Lũ]: Chọn 1 lá bỏ + 1 tướng trong KC 2 gây 28 ST Thủy thường, hoặc Bỏ qua."
+			elif server_phase == "AWAIT_GAY_NON":
+				var gn_dmg := int(latest_server_state.get("pendingGayNon", {}).get("damage", 0)) if latest_server_state.get("pendingGayNon", null) is Dictionary else 0
+				card_play_btn.text = "🛖 GẬY NÓN (-147 ST)"
+				turn_indicator.text = "🛖 GẬY NÓN (%ds)" % server_waiting_timer
+				desc_text.text = "🛖 [Gậy Nón]: Chọn 1 lá KHÁC MÀU lá Trảm để giảm 147 ST (đòn %d ST), hoặc Bỏ qua." % gn_dmg
 			elif server_phase == "AWAIT_TRANH_HON":
 				card_play_btn.text = "🌊💍 TRANH HÔN (+26 MÁU)"
 				turn_indicator.text = "🌊💍 TRANH HÔN (%ds)" % server_waiting_timer
@@ -17867,7 +17931,7 @@ func _on_end_turn_btn_clicked() -> void:
 		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"] and current_waiting_seat == my_seat:
 		selected_van_lang_extra_seat = -1
 		NetworkClient.send_respond_action(false, "")
 		card_play_btn.disabled = true
