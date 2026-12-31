@@ -601,6 +601,8 @@ export function hydrateGameState(rawState, roomId = "") {
   state.dietYeuQueue = Array.isArray(state.dietYeuQueue) ? state.dietYeuQueue.map((item) => ({ ...item })) : [];
   state.pendingDietYeu = state.pendingDietYeu && typeof state.pendingDietYeu === "object" ? { ...state.pendingDietYeu } : null;
   state.pendingAfterDietYeu = state.pendingAfterDietYeu && typeof state.pendingAfterDietYeu === "object" ? { ...state.pendingAfterDietYeu } : null;
+  state.pendingVanLangScroll = state.pendingVanLangScroll && typeof state.pendingVanLangScroll === "object" ? { ...state.pendingVanLangScroll } : null;
+  state.pendingVanLangExtraTarget = state.pendingVanLangExtraTarget && typeof state.pendingVanLangExtraTarget === "object" ? { ...state.pendingVanLangExtraTarget } : null;
   state.pendingAntiStallQueue = Array.isArray(state.pendingAntiStallQueue) ? state.pendingAntiStallQueue.map(Number) : null;
   state.antiStallDamage = Math.max(0, Number(state.antiStallDamage) || 0);
   state.antiStallNextSeat = Math.max(0, Number(state.antiStallNextSeat) || 0);
@@ -672,7 +674,11 @@ export function hydrateGameState(rawState, roomId = "") {
         auCoAwakened: Boolean(rawPlayer.auCoAwakened),
         auCoLastLenNuiRound: Math.max(0, Number(rawPlayer.auCoLastLenNuiRound) || 0),
         lenNuiActive: Boolean(rawPlayer.lenNuiActive),
-        lenNuiSourceSeat: Math.max(0, Number(rawPlayer.lenNuiSourceSeat) || 0)
+        lenNuiSourceSeat: Math.max(0, Number(rawPlayer.lenNuiSourceSeat) || 0),
+        vanLangActive: Boolean(rawPlayer.vanLangActive),
+        vanLangSourceSeat: Math.max(0, Number(rawPlayer.vanLangSourceSeat) || 0),
+        hvLastVanLangRound: Math.max(0, Number(rawPlayer.hvLastVanLangRound) || 0),
+        hvLastTrongDongRound: Math.max(0, Number(rawPlayer.hvLastTrongDongRound) || 0)
       } : {}),
       teamId: resolveRoleTeamId(modeRules, role, seat) || resolvePlayerTeamId(modeRules, rawPlayer, seat),
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, rawPlayer, seat),
@@ -1063,7 +1069,11 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
         auCoAwakened: false,
         auCoLastLenNuiRound: 0,
         lenNuiActive: false,
-        lenNuiSourceSeat: 0
+        lenNuiSourceSeat: 0,
+        vanLangActive: false,
+        vanLangSourceSeat: 0,
+        hvLastVanLangRound: 0,
+        hvLastTrongDongRound: 0
       } : {}),
       role,
       teamId: resolveRoleTeamId(modeRules, role, p.seat || index + 1) || resolvePlayerTeamId(modeRules, p, p.seat || index + 1),
@@ -1147,6 +1157,8 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     dietYeuQueue: [],
     pendingDietYeu: null,
     pendingAfterDietYeu: null,
+    pendingVanLangScroll: null,
+    pendingVanLangExtraTarget: null,
     pendingAntiStallQueue: null,
     antiStallDamage: 0,
     antiStallNextSeat: 0,
@@ -1329,6 +1341,7 @@ function buildStateDelta(state) {
     stallStartRound: Math.max(0, Number(state.stallStartRound) || 0),
     soldierPending: state.soldierPending || null,
     pendingDietYeu: state.pendingDietYeu || null,
+    pendingVanLangScroll: state.pendingVanLangScroll || null,
     actionSeq: state.actionSeq,
     type: action.type,
     casterSeat: action.casterSeat !== undefined ? action.casterSeat : 0,
@@ -1443,6 +1456,10 @@ function buildStateDelta(state) {
         auCoLastLenNuiRound: Math.max(0, Number(p.auCoLastLenNuiRound) || 0),
         lenNuiActive: Boolean(p.lenNuiActive),
         lenNuiSourceSeat: Math.max(0, Number(p.lenNuiSourceSeat) || 0),
+        vanLangActive: Boolean(p.vanLangActive),
+        vanLangSourceSeat: Math.max(0, Number(p.vanLangSourceSeat) || 0),
+        hvLastVanLangRound: Math.max(0, Number(p.hvLastVanLangRound) || 0),
+        hvLastTrongDongRound: Math.max(0, Number(p.hvLastTrongDongRound) || 0),
         effectiveHandLimit: getHandLimit(p, state)
       } : {}),
       equipments: p.equipments || [],
@@ -1705,6 +1722,57 @@ function clearLenNuiMarksForSource(state, sourceSeat) {
       q.lenNuiActive = false;
       q.lenNuiSourceSeat = 0;
     }
+  }
+}
+
+function clearVanLangMarksForSource(state, sourceSeat) {
+  const src = Number(sourceSeat) || 0;
+  if (src <= 0) return;
+  for (const q of state.players || []) {
+    if (Number(q.vanLangSourceSeat) === src) {
+      q.vanLangActive = false;
+      q.vanLangSourceSeat = 0;
+    }
+  }
+}
+
+function getVanLangExtraTargets(state, casterSeat, card, primaryTargetSeat) {
+  if (!isPdf400State(state) || !card || (!requiresTarget(card) && card.subType !== CARD_SUBTYPES.IRON_CHAIN)) return [];
+  if (card.subType === CARD_SUBTYPES.DAI_HONG_THUY || card.subType === CARD_SUBTYPES.MUON_GUOM_DIET_DICH) return [];
+  if (card.subType === CARD_SUBTYPES.IRON_CHAIN && card.recast) return [];
+  const excluded = new Set([Number(primaryTargetSeat) || 0, ...((card.targetSeats || []).map(Number))]);
+  return (state.players || []).filter((cand) => {
+    if (!isLivingPlayer(cand) || excluded.has(cand.seat)) return false;
+    if (card.subType !== CARD_SUBTYPES.IRON_CHAIN && validateTarget(state, casterSeat, cand.seat, card)) return false;
+    if ([CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_SUBTYPES.ACEDIA, CARD_SUBTYPES.BAI_COC_BACH_DANG].includes(card.subType)
+        && (cand.judgements || []).some((j) => j.subType === card.subType)) {
+      return false;
+    }
+    if ([CARD_SUBTYPES.SNATCH, CARD_SUBTYPES.DISMANTLE].includes(card.subType)
+        && (cand.hand || []).length === 0 && (cand.equipments || []).length === 0 && (cand.judgements || []).length === 0) {
+      return false;
+    }
+    return true;
+  }).map((cand) => cand.seat);
+}
+
+function maybeFlushVanLangExtraTarget(state) {
+  const extra = state?.pendingVanLangExtraTarget;
+  if (!extra || state.phase !== "PLAY" || state.status === "FINISHED" || state._flushingVanLang) return null;
+  state.pendingVanLangExtraTarget = null;
+  const caster = state.players.find((p) => p.seat === Number(extra.casterSeat));
+  const tgt = state.players.find((p) => p.seat === Number(extra.extraSeat));
+  if (!isLivingPlayer(caster) || !isLivingPlayer(tgt)) return null;
+  state._flushingVanLang = true;
+  try {
+    const clone = { ...extra.card, id: `${extra.card.id}_VL2`, _vanLangBonusCopy: true };
+    const isDelayed = clone.category === CARD_CATEGORIES.DELAYED_SCROLL
+      || [CARD_SUBTYPES.DAI_HONG_THUY, CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_SUBTYPES.ACEDIA, CARD_SUBTYPES.BAI_COC_BACH_DANG].includes(clone.subType);
+    return isDelayed
+      ? executeCardEffect(state, clone, caster.seat, tgt.seat, { _vanLangResolved: true })
+      : startNullifyChain(state, clone, caster.seat, tgt.seat);
+  } finally {
+    state._flushingVanLang = false;
   }
 }
 
@@ -2226,6 +2294,7 @@ function resetWaitingState(state, clearActiveCard = true) {
   if (clearActiveCard) state.activeCard = null;
   maybeStartVanSachPrompt(state);
   startNextKhuyenNongPrompt(state);
+  if (clearActiveCard && state.phase === "PLAY") maybeFlushVanLangExtraTarget(state);
   refreshLastDelta(state);
 }
 
@@ -3701,6 +3770,39 @@ function handlePlayCardInner(state, casterSeat, cardId, targetSeat = 0, payload 
     const t = state.players.find(x => x.seat === targetSeat);
     if (t && (t.hand || []).length === 0 && (t.equipments || []).length === 0 && (t.judgements || []).length === 0) {
        return { error: "Mục tiêu không có bài để chọn!" };
+    }
+  }
+
+  if (isPdf400State(state) && !payload?._vanLangResolved && !card.recast && !card.isReplay
+      && (card.category === CARD_CATEGORIES.INSTANT_SCROLL || card.category === CARD_CATEGORIES.DELAYED_SCROLL)
+      && caster?.vanLangActive && Number(caster.vanLangSourceSeat) > 0) {
+    const hv = state.players.find((pl) => pl.seat === Number(caster.vanLangSourceSeat));
+    const validExtraTargets = getVanLangExtraTargets(state, casterSeat, card, targetSeat);
+    if (isLivingPlayer(hv) && heroHasSkill(hv, "VAN_LANG") && (hv.hand || []).length >= 1 && validExtraTargets.length > 0) {
+      state.pendingVanLangScroll = {
+        hvSeat: hv.seat,
+        casterSeat,
+        card: { ...card },
+        originalTargetSeat: targetSeat,
+        payload: { ...(payload || {}), _vanLangResolved: true },
+        validExtraTargets
+      };
+      state.phase = "AWAIT_VAN_LANG_SCROLL";
+      state.waitingTargetSeat = hv.seat;
+      state.waitingReactionType = "VAN_LANG_SCROLL";
+      state.waitingTimer = 30;
+      state.timerStartAt = Date.now();
+      recordAction(state, {
+        type: "VAN_LANG_SCROLL_PROMPT",
+        casterSeat: hv.seat,
+        targetSeat: casterSeat,
+        cardId: card.id,
+        cardName: card.name,
+        skillActivations: [{ name: "Văn Lang", seat: hv.seat }],
+        description: `🥁 <b>${hv.generalName}</b> có thể bỏ 1 lá kích hoạt [Văn Lang], giúp Cẩm Nang <b>[${card.name}]</b> của dân Văn Lang <b>${caster.generalName}</b> thêm 1 mục tiêu hợp lệ!`
+      });
+      refreshLastDelta(state);
+      return { success: true, state };
     }
   }
 
@@ -6406,11 +6508,14 @@ function finalizePlayerDeath(state, victim) {
   victim.isAlive = false;
   clearBachVietMarksForSource(state, victim.seat);
   clearLenNuiMarksForSource(state, victim.seat);
+  clearVanLangMarksForSource(state, victim.seat);
   victim.bachVietActive = false;
   victim.bachVietSourceSeat = 0;
   victim.bachVietTempSoldierGranted = 0;
   victim.lenNuiActive = false;
   victim.lenNuiSourceSeat = 0;
+  victim.vanLangActive = false;
+  victim.vanLangSourceSeat = 0;
   victim.isChained = false;
   victim.isWineBuffActive = false;
   victim.wineUsedThisTurn = false;
@@ -8422,6 +8527,77 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     return res;
   }
 
+  if (state.phase === "AWAIT_VAN_LANG_SCROLL") {
+    const pending = state.pendingVanLangScroll;
+    if (state.waitingTargetSeat !== respondentSeat || !pending || Number(pending.hvSeat) !== respondentSeat || !heroHasSkill(respondent, "VAN_LANG")) {
+      return { error: "Không phải lượt kích hoạt Văn Lang của bạn" };
+    }
+    state.pendingVanLangScroll = null;
+    const isDelayed = pending.card.category === CARD_CATEGORIES.DELAYED_SCROLL
+      || [CARD_SUBTYPES.DAI_HONG_THUY, CARD_SUBTYPES.SUPPLY_SHORTAGE, CARD_SUBTYPES.ACEDIA, CARD_SUBTYPES.BAI_COC_BACH_DANG].includes(pending.card.subType);
+    if (!accepted) {
+      recordAction(state, {
+        type: "VAN_LANG_SCROLL_DECLINED",
+        casterSeat: respondentSeat,
+        targetSeat: Number(pending.casterSeat) || 0,
+        skillActivations: [{ name: "Văn Lang", seat: respondentSeat }],
+        description: `🥁 <b>${respondent.generalName}</b> bỏ qua cơ hội thêm mục tiêu cho [Văn Lang].`
+      });
+      resetWaitingState(state, false);
+      const res = isDelayed
+        ? executeCardEffect(state, pending.card, pending.casterSeat, pending.originalTargetSeat, pending.payload)
+        : startNullifyChain(state, pending.card, pending.casterSeat, pending.originalTargetSeat);
+      refreshLastDelta(state);
+      return res;
+    }
+    const cardIdx = (respondent.hand || []).findIndex((c) => c && (c.id === cardId || c.name === cardId));
+    if (cardIdx < 0) return { error: "Cần chọn 1 lá bài trên tay để bỏ khi kích hoạt Văn Lang" };
+    const validExtra = Array.isArray(pending.validExtraTargets) ? pending.validExtraTargets.map(Number) : [];
+    const chosenExtra = validExtra.includes(Number(targetSeat)) ? Number(targetSeat) : validExtra[0];
+    if (!chosenExtra) return { error: "Không còn mục tiêu hợp lệ để thêm cho Văn Lang" };
+    const costCard = respondent.hand.splice(cardIdx, 1)[0];
+    discardCard(state, costCard);
+    const extraPlayer = state.players.find((pl) => pl.seat === chosenExtra);
+    const origCaster = state.players.find((pl) => pl.seat === Number(pending.casterSeat));
+    recordAction(state, {
+      type: "VAN_LANG_SCROLL_EXPANDED",
+      casterSeat: respondentSeat,
+      targetSeat: chosenExtra,
+      cardId: costCard.id,
+      cardName: costCard.name,
+      skillActivations: [{ name: "Văn Lang", seat: respondentSeat }],
+      description: `🥁 <b>${respondent.generalName}</b> bỏ ${formatCardText(costCard)} kích hoạt [Văn Lang], thêm <b>${extraPlayer?.generalName || `Ghế ${chosenExtra}`}</b> làm mục tiêu của <b>[${pending.card.name}]</b> (${origCaster?.generalName || ""})!`
+    });
+    resetWaitingState(state, false);
+    if (pending.card.subType === CARD_SUBTYPES.IRON_CHAIN) {
+      const nextSeats = [...new Set([Number(pending.originalTargetSeat), ...((pending.card.targetSeats || []).map(Number)), chosenExtra].filter((n) => n > 0))];
+      if (nextSeats.length <= 2) {
+        const expandedCard = { ...pending.card, targetSeats: nextSeats, targetSeat2: nextSeats[1] || 0 };
+        const res = executeCardEffect(state, expandedCard, pending.casterSeat, nextSeats[0], pending.payload);
+        refreshLastDelta(state);
+        return res;
+      }
+      const res = executeCardEffect(state, pending.card, pending.casterSeat, nextSeats[0], pending.payload);
+      if (extraPlayer && isLivingPlayer(extraPlayer)) extraPlayer.isChained = !extraPlayer.isChained;
+      refreshLastDelta(state);
+      return res;
+    }
+    if (isDelayed) {
+      const primaryRes = executeCardEffect(state, pending.card, pending.casterSeat, pending.originalTargetSeat, pending.payload);
+      const clone = { ...pending.card, id: `${pending.card.id}_VL2`, _vanLangBonusCopy: true };
+      executeCardEffect(state, clone, pending.casterSeat, chosenExtra, { _vanLangResolved: true });
+      refreshLastDelta(state);
+      return primaryRes;
+    }
+    state.pendingVanLangExtraTarget = { casterSeat: pending.casterSeat, extraSeat: chosenExtra, card: { ...pending.card } };
+    const primaryRes = startNullifyChain(state, pending.card, pending.casterSeat, pending.originalTargetSeat);
+    if (state.phase === "PLAY") {
+      maybeFlushVanLangExtraTarget(state);
+    }
+    refreshLastDelta(state);
+    return primaryRes;
+  }
+
   // --- 0. PHẢN HỒI CHUỖI DIỆU KẾ PHÁ MƯU (AWAIT_NULLIFY) ---
   if (state.phase === "AWAIT_NULLIFY" && state.nullifyChain) {
     const chain = state.nullifyChain;
@@ -10097,6 +10273,23 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       description: `🛡️ ${target.generalName} kích hoạt [Hồi Hồ], giảm 1 sát thương nhận.`
     });
   }
+  if (is400 && isDirectSlashDamage && finalDamage > 0 && !attackerHasQuyNam
+      && target.vanLangActive && Number(target.vanLangSourceSeat) > 0) {
+    const hv = state.players.find((pl) => pl.seat === Number(target.vanLangSourceSeat));
+    if (isLivingPlayer(hv) && heroHasSkill(hv, "TRONG_DONG")
+        && isRoundCooldownReady(hv, "hvLastTrongDongRound", state.roundNumber, 3)) {
+      hv.hvLastTrongDongRound = Math.max(1, Number(state.roundNumber) || 1);
+      const reduced = Math.min(finalDamage, 5);
+      finalDamage = Math.max(0, finalDamage - 5);
+      recordAction(state, {
+        type: "TRONG_DONG_REDUCED",
+        casterSeat: hv.seat,
+        targetSeat,
+        skillActivations: [{ name: "Trống Đồng", seat: hv.seat }],
+        description: `🥁 <b>${hv.generalName}</b> đánh [Trống Đồng], giảm <b>${reduced}</b> sát thương Trảm vào dân Văn Lang <b>${target.generalName}</b>!`
+      });
+    }
+  }
 
   // Step 4: Áo Bào Hoàng Tộc cumulative block (100 in pdf-400-v1, 2 in legacy-4hp).
   if (armorIndex >= 0 && rawDamage > 0 && !attackerHasThuanThien && !options.ignoreArmor) {
@@ -11056,6 +11249,7 @@ function beginNextPlayerTurnStart(state, nextPlayer) {
   const nextSeat = nextPlayer.seat;
   clearBachVietMarksForSource(state, nextSeat);
   clearLenNuiMarksForSource(state, nextSeat);
+  clearVanLangMarksForSource(state, nextSeat);
   if (isPdf400State(state) && isLivingPlayer(nextPlayer) && heroHasSkill(nextPlayer, "TRAM_TRUNG") && nextPlayer.auCoAwakened && (Number(nextPlayer.auCoHatched) || 0) > 0) {
     const healAmt = Math.min(16, Math.floor(Number(nextPlayer.auCoHatched) || 0));
     const healed = healPlayerHp(state, nextPlayer, healAmt);
@@ -12449,6 +12643,17 @@ function handleAIReactionWithSkills(state, aiSeat) {
     return handleRespondAction(state, aiSeat, false, null);
   }
 
+  if (state.phase === "AWAIT_VAN_LANG_SCROLL" && state.waitingTargetSeat === aiSeat) {
+    const validExtra = (state.pendingVanLangScroll?.validExtraTargets || [])
+      .map((seat) => state.players.find((pl) => pl.seat === Number(seat)))
+      .filter((pl) => isLivingPlayer(pl) && !areTeammatesInState(state, aiSeat, pl.seat));
+    const card = cheapest(ai.hand)[0];
+    if (card && validExtra.length > 0) {
+      return handleRespondAction(state, aiSeat, true, card.id, null, null, validExtra[0].seat);
+    }
+    return handleRespondAction(state, aiSeat, false, null);
+  }
+
   if (state.phase === "AWAIT_BORROW_SWORD" && state.waitingTargetSeat === aiSeat) {
     const forcedTargetSeat = Number(state.activeCard?.forcedTargetSeat) || 0;
     const forcedTarget = state.players.find((player) => player.seat === forcedTargetSeat);
@@ -12749,7 +12954,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
     return handleRespondAction(state, waitingSeat, false, null);
   } else if (state.phase === "AWAIT_HICH_NGHIA_REVIVE") {
     return handleRespondAction(state, waitingSeat, true, null);
-  } else if (["AWAIT_AN_TICH", "AWAIT_OAI_NHUOC", "AWAIT_CHUYEN_CHE_RESPOND", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_DIET_YEU",
+  } else if (["AWAIT_AN_TICH", "AWAIT_OAI_NHUOC", "AWAIT_CHUYEN_CHE_RESPOND", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL",
     "AWAIT_DAN_CAU", "AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_THANG_MOC", "AWAIT_TRUNG_KIEN",
     "AWAIT_CHINH_THONG_TARGET", "AWAIT_CHINH_THONG_GIVE", "AWAIT_KHOAN_HOA", "AWAIT_NGHIA_TU",
     "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_UAT_KHI_TARGET", "AWAIT_TRAN_TIEN",
@@ -13111,6 +13316,13 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       attackerSeat: Number(state.pendingDietYeu.attackerSeat) || 0,
       victimSeat: Number(state.pendingDietYeu.victimSeat) || 0
     } : null,
+    pendingVanLangScroll: (state.phase === "AWAIT_VAN_LANG_SCROLL" && state.pendingVanLangScroll) ? {
+      hvSeat: Number(state.pendingVanLangScroll.hvSeat) || 0,
+      casterSeat: Number(state.pendingVanLangScroll.casterSeat) || 0,
+      originalTargetSeat: Number(state.pendingVanLangScroll.originalTargetSeat) || 0,
+      cardName: state.pendingVanLangScroll.card?.name || "",
+      validExtraTargets: Array.isArray(state.pendingVanLangScroll.validExtraTargets) ? state.pendingVanLangScroll.validExtraTargets.map(Number) : []
+    } : null,
     roomId: state.roomId,
     modeId: state.modeId,
     mutatorId: state.mutatorId || "",
@@ -13315,10 +13527,14 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         auCoLastLenNuiRound: Math.max(0, Number(p.auCoLastLenNuiRound) || 0),
         lenNuiActive: Boolean(p.lenNuiActive),
         lenNuiSourceSeat: Math.max(0, Number(p.lenNuiSourceSeat) || 0),
+        vanLangActive: Boolean(p.vanLangActive),
+        vanLangSourceSeat: Math.max(0, Number(p.vanLangSourceSeat) || 0),
+        hvLastVanLangRound: Math.max(0, Number(p.hvLastVanLangRound) || 0),
+        hvLastTrongDongRound: Math.max(0, Number(p.hvLastTrongDongRound) || 0),
         effectiveHandLimit: getHandLimit(p, state)
       } : {}),
       skills: isPdf400State(state)
-        ? (heroHasSkill(p, "BACH_VIET") ? ["BACH_VIET", "DIET_YEU"] : (heroHasSkill(p, "TRAM_TRUNG") ? ["TRAM_TRUNG", "LEN_NUI"] : []))
+        ? (heroHasSkill(p, "BACH_VIET") ? ["BACH_VIET", "DIET_YEU"] : (heroHasSkill(p, "TRAM_TRUNG") ? ["TRAM_TRUNG", "LEN_NUI"] : (heroHasSkill(p, "VAN_LANG") ? ["VAN_LANG", "TRONG_DONG"] : [])))
         : [],
         activeSkillsKeys: p.activeSkills ? Object.keys(p.activeSkills) : [],
         activeSkillsValues: p.activeSkills ? Object.values(p.activeSkills) : [],
@@ -13464,6 +13680,43 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       cardName: costCard.name,
       skillActivations: [{ name: "Lên Núi", seat }],
       description: `⛰️ <b>${player.generalName}</b> bỏ ${formatCardText(costCard)} kích hoạt [Lên Núi], đưa <b>${target.generalName}</b> lên núi tới đầu lượt sau (khoảng cách từ người khác tới +1, giới hạn trữ bài +1).`
+    });
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
+
+  // Phe Hồng Bàng #3: Hùng Vương — Văn Lang (active, mỗi 6 vòng 1 lần, bỏ 1 lá: người ít máu nhất làm dân Văn Lang)
+  if (norm.includes("văn lang") || norm.includes("van lang") || norm === "van_lang") {
+    if (!isPdf400State(state)) return { error: "Văn Lang chỉ áp dụng trong luật 400 HP" };
+    if (!heroHasSkill(player, "VAN_LANG")) return { error: "Chỉ Hùng Vương mới có kỹ năng Văn Lang" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) {
+      return { error: "Văn Lang chỉ dùng trong Giai đoạn Ra bài của bạn" };
+    }
+    if (!isRoundCooldownReady(player, "hvLastVanLangRound", state.roundNumber, 6)) {
+      const readyAt = (Number(player.hvLastVanLangRound) || 0) + 6;
+      return { error: `Văn Lang đang hồi chiêu (mỗi 6 vòng 1 lần, dùng lại từ vòng ${readyAt})` };
+    }
+    const cardIdx = (player.hand || []).findIndex((c) => c && (c.id === cardId || c.name === cardId));
+    if (cardIdx < 0) return { error: "Cần chọn 1 lá bài trên tay để bỏ khi kích hoạt Văn Lang" };
+    const living = (state.players || []).filter(isLivingPlayer);
+    if (living.length === 0) return { error: "Không có tướng còn sống" };
+    const minHp = Math.min(...living.map((p) => Number(p.hp) || 0));
+    const lowest = living
+      .filter((p) => (Number(p.hp) || 0) === minHp)
+      .sort((a, b) => (areTeammatesInState(state, seat, b.seat) ? 1 : 0) - (areTeammatesInState(state, seat, a.seat) ? 1 : 0) || a.seat - b.seat)[0];
+    const costCard = player.hand.splice(cardIdx, 1)[0];
+    discardCard(state, costCard);
+    player.hvLastVanLangRound = Math.max(1, Number(state.roundNumber) || 1);
+    lowest.vanLangActive = true;
+    lowest.vanLangSourceSeat = seat;
+    recordAction(state, {
+      type: "VAN_LANG_ACTIVATED",
+      casterSeat: seat,
+      targetSeat: lowest.seat,
+      cardId: costCard.id,
+      cardName: costCard.name,
+      skillActivations: [{ name: "Văn Lang", seat }],
+      description: `🥁 <b>${player.generalName}</b> bỏ ${formatCardText(costCard)} kích hoạt [Văn Lang]: <b>${lowest.generalName}</b> (ít máu nhất: ${lowest.hp}/${lowest.maxHp}) trở thành dân Văn Lang tới đầu lượt sau!`
     });
     refreshLastDelta(state);
     return { success: true, state };

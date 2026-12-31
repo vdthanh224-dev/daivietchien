@@ -1505,6 +1505,8 @@ func get_hero_skills(hero_id: int) -> Array:
 				_id = "bach_viet" if i == 0 else "diet_yeu"
 			elif hero_id == 102 and _id.is_empty():
 				_id = "tram_trung" if i == 0 else "len_nui"
+			elif hero_id == 103 and _id.is_empty():
+				_id = "van_lang" if i == 0 else "trong_dong"
 			_out.append({"id": _id, "slot": i + 1, "name": str(_rows[i][0]), "desc": str(_rows[i][1]), "origin": str(_rows[i][2]) if _rows[i].size() > 2 else ""})
 		return _out
 	var _new_hero := _new_hong_bang_for_hero_id(hero_id)
