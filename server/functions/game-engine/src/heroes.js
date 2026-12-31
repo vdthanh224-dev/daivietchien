@@ -1,7 +1,7 @@
 // Kho Dữ Liệu Tướng & Kỹ Năng - Đại Việt Chiến
 import { SKILL_TEXTS_100_BY_NAME } from './skillTexts100.js';
 
-export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104', 'HERO_105']);
+export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104', 'HERO_105', 'HERO_106']);
 
 function _normalizeSkillTextKey(name) {
   return String(name || '')
@@ -768,8 +768,8 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
   TAN_VIEN: { id: 'TAN_VIEN', name: 'Tản Viên', type: 'PASSIVE', description: 'Sơn Tinh miễn nhiễm mọi sát thương Hỏa.' },
   DANG_LU: { id: 'DANG_LU', name: 'Dâng Lũ', type: 'TRIGGERED', description: 'Cuối lượt, mỗi 2 vòng 1 lần, có thể bỏ 1 lá để dâng lũ vào 1 người tự chọn trong khoảng cách 2. Người đó nhận 28 sát thương Thủy thường.' },
   TRANH_HON: { id: 'TRANH_HON', name: 'Tranh Hôn', type: 'TRIGGERED', description: '1 lần/vòng, khi 1 người khác hồi máu, Thủy Tinh có thể bỏ 1 lá để tranh phần lễ vật. Người hồi máu bỏ 1 lá trên tay, Thủy Tinh hồi 26 máu. Thủy Tinh miễn sát thương Thủy, gồm phạt Thủy của Giáp Đồng Sơn Ngự Chúng và Cẩm Nang Thủy. Đặc tính: giới hạn trữ bài −2; mỗi 7 vòng rút bài đầu lượt −1.' },
-  NGUA_SAT: { id: 'NGUA_SAT', name: 'Ngựa Sắt', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Thánh Gióng cưỡi ngựa sắt tới đầu lượt sau. Khoảng cách từ ông tới mọi địch là 1, Trảm đầu tiên trong lượt +40 sát thương (trước giảm Trí), Trảm trúng rút 1 lá, và tối đa 2 lần/vòng khi nhận sát thương ≥ 25 được giảm 30 sát thương.' },
-  TRE_NGA: { id: 'TRE_NGA', name: 'Tre Ngà', type: 'ACTIVE', description: 'Khi không còn lá Trảm trên tay, Thánh Gióng có thể dùng 1 lá bất kỳ như Trảm bằng tre ngà (tối đa 2 lần/lượt, mỗi lần dùng mất 20 máu).' },
+  NGUA_SAT: { id: 'NGUA_SAT', name: 'Ngựa Sắt', type: 'ACTIVE', description: 'Lá Đen dùng như Trảm Hỏa. Trảm Hỏa trúng gây thêm 200 sát thương, hồi 160 máu, rút 1 lá (tối đa 3 lần/vòng) và tích 1 dấu Phù Đổng; đủ 9 dấu, Giác Tỉnh: chọn tối đa 2 đồng minh rút 5 lá, hồi 300 máu, gây 260 sát thương Hỏa thường lên mỗi địch, rồi Thánh Gióng rời bàn, bị loại khỏi trận, đội còn lại chơi tiếp.' },
+  TRE_NGA: { id: 'TRE_NGA', name: 'Tre Ngà', type: 'ACTIVE', description: 'Hết Trảm, bỏ 1 lá bất kỳ dùng như Trảm thường, 1 lần/lượt. Đặc tính: bài khởi đầu +1; giới hạn trữ bài +1.' },
   TIEN_DUNG: { id: 'TIEN_DUNG', name: 'Tiên Dung', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, chọn 1 đồng đội kết duyên Tiên Dung tới đầu lượt sau và Chử Đồng Tử rút 1 lá. Khi một trong hai người hồi máu, người còn lại hồi 40 máu (không kích hoạt dây chuyền qua lại).' },
   GAY_NON: { id: 'GAY_NON', name: 'Gậy Nón', type: 'TRIGGERED', description: 'Tối đa 2 lần mỗi vòng, khi Chử Đồng Tử sắp nhận sát thương ≥ 20, ông có thể bỏ 1 lá để giảm 70 sát thương và rút 1 lá.' },
   DUA_HAU: { id: 'DUA_HAU', name: 'Dưa Hấu', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Mai An Tiêm chọn 1 đồng đội (hoặc chính mình) hồi 60 máu (nếu đầy máu thì chuyển sang rút 1 lá) hoặc rút 1 lá.' },
