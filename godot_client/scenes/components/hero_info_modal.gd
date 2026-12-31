@@ -39,7 +39,13 @@ const JUDGMENTS := {
 @onready var pages: TabContainer = %Pages
 @onready var skills_scroll: ScrollContainer = %SkillsPage
 @onready var level_badge: Label = LevelBadge.new()
+const SOLDIER_ICON_PATH := "res://assets/ui/icons/icon_linh.png"
 var transition: Tween
+var hp_bar: ProgressBar = null
+var attr_grid: GridContainer = null
+var attr_value_labels: Dictionary = {}
+var soldiers_card: PanelContainer = null
+var soldiers_value_label: Label = null
 
 func _ready() -> void:
 	hide()
@@ -57,6 +63,7 @@ func _ready() -> void:
 	pages.add_theme_stylebox_override("tab_unselected", _surface(INK, Color("#35473c"), 14, 7))
 	pages.add_theme_stylebox_override("panel", _surface(INK, Color("#3e5245"), 9, 9))
 	%HeroName.add_theme_font_override("font", BOLD)
+	_build_prominent_stats_widgets()
 	%Mask.gui_input.connect(_on_mask_input)
 	%CloseXBtn.pressed.connect(close_modal)
 	visibility_changed.connect(_reset_transition)
@@ -67,7 +74,7 @@ func _fit_panel() -> void:
 	var portrait_layout := size.x < 700 and size.y > size.x
 	var compact := size.y < 480 or size.x < 700
 	modal_box.custom_minimum_size = Vector2(minf(1096, size.x - 24), minf(638, size.y - 20))
-	%LeftCol.custom_minimum_size.x = clampf(size.x * 0.265, 142, 304)
+	%LeftCol.custom_minimum_size.x = clampf(size.x * (0.36 if compact else 0.285), 186, 326)
 	content_layout.vertical = portrait_layout
 	left_column.vertical = not portrait_layout
 	if portrait_layout:
@@ -81,7 +88,15 @@ func _fit_panel() -> void:
 	%HeroName.add_theme_font_size_override("font_size", 24 if compact else 34)
 	%CloseXBtn.custom_minimum_size = Vector2(48, 44) if compact else Vector2(88, 78)
 	%Identity.add_theme_font_size_override("font_size", 14 if compact else 19)
-	%Hp.add_theme_font_size_override("font_size", 19 if compact else 26)
+	%Hp.add_theme_font_size_override("font_size", 22 if compact else 30)
+	if is_instance_valid(hp_bar):
+		hp_bar.custom_minimum_size.y = 10 if compact else 13
+	for key in attr_value_labels:
+		var vl: Label = attr_value_labels[key]
+		if is_instance_valid(vl):
+			vl.add_theme_font_size_override("font_size", 18 if compact else 23)
+	if is_instance_valid(soldiers_value_label):
+		soldiers_value_label.add_theme_font_size_override("font_size", 16 if compact else 20)
 	%Hand.add_theme_font_size_override("font_size", 14 if compact else 19)
 	pages.add_theme_font_size_override("font_size", 16 if compact else 24)
 	for state in ["tab_selected", "tab_hovered", "tab_unselected"]:
@@ -166,9 +181,143 @@ func display_general(g: Dictionary, my_seat: int = 1, context: Dictionary = {}) 
 			transition.tween_property(self, "modulate:a", 1.0, 0.13)
 		AudioManager.play_card_select()
 
+func _build_prominent_stats_widgets() -> void:
+	var rows := %Stats.get_node_or_null("StatsRows") as VBoxContainer
+	if not rows:
+		return
+	var hp_title := rows.get_node_or_null("StatsLine/HpTitle") as Label
+	if hp_title:
+		hp_title.text = "MÁU"
+		hp_title.add_theme_font_override("font", BOLD)
+		hp_title.add_theme_color_override("font_color", Color("#b8f5d1"))
+		hp_title.add_theme_font_size_override("font_size", 14)
+	hp_bar = ProgressBar.new()
+	hp_bar.name = "HpProgressBar"
+	hp_bar.show_percentage = false
+	hp_bar.custom_minimum_size = Vector2(0, 12)
+	hp_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#05120d")
+	track.border_color = Color("#c9a65c88")
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(6)
+	hp_bar.add_theme_stylebox_override("background", track)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("#3ad67f")
+	fill.set_corner_radius_all(5)
+	hp_bar.add_theme_stylebox_override("fill", fill)
+	rows.add_child(hp_bar)
+	rows.move_child(hp_bar, 1)
+
+	attr_grid = GridContainer.new()
+	attr_grid.name = "CoreAttrGrid"
+	attr_grid.columns = 2
+	attr_grid.add_theme_constant_override("h_separation", 6)
+	attr_grid.add_theme_constant_override("v_separation", 6)
+	var defs := [
+		["vo", "VÕ", Color("#ff8f7a")],
+		["tri", "TRÍ", Color("#67e8df")],
+		["chinh", "CHÍNH", Color("#f8d474")],
+		["thong", "THỐNG", Color("#8ef2a4")],
+	]
+	for d in defs:
+		var ac: Color = d[2]
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		card.mouse_filter = MOUSE_FILTER_IGNORE
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color("#081913f2")
+		cs.border_color = Color(ac.r, ac.g, ac.b, 0.55)
+		cs.border_width_left = 3
+		cs.border_width_top = 1
+		cs.border_width_right = 1
+		cs.border_width_bottom = 1
+		cs.set_corner_radius_all(8)
+		cs.content_margin_left = 8; cs.content_margin_right = 8
+		cs.content_margin_top = 4; cs.content_margin_bottom = 4
+		card.add_theme_stylebox_override("panel", cs)
+		var hbox := HBoxContainer.new()
+		hbox.mouse_filter = MOUSE_FILTER_IGNORE
+		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		var k_lbl := Label.new()
+		k_lbl.text = str(d[1])
+		k_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+		k_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		k_lbl.add_theme_font_override("font", BOLD)
+		k_lbl.add_theme_font_size_override("font_size", 12)
+		k_lbl.add_theme_color_override("font_color", ac)
+		var v_lbl := Label.new()
+		v_lbl.text = "0"
+		v_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		v_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		v_lbl.add_theme_font_override("font", BOLD)
+		v_lbl.add_theme_font_size_override("font_size", 22)
+		v_lbl.add_theme_color_override("font_color", Color("#fff5d8"))
+		v_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		v_lbl.add_theme_constant_override("outline_size", 2)
+		hbox.add_child(k_lbl)
+		hbox.add_child(v_lbl)
+		card.add_child(hbox)
+		attr_grid.add_child(card)
+		attr_value_labels[str(d[0])] = v_lbl
+	rows.add_child(attr_grid)
+	rows.move_child(attr_grid, 3)
+
+	soldiers_card = PanelContainer.new()
+	soldiers_card.name = "SoldiersStatCard"
+	soldiers_card.mouse_filter = MOUSE_FILTER_IGNORE
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color("#122414f2")
+	ss.border_color = Color("#d9a441")
+	ss.set_border_width_all(1)
+	ss.set_corner_radius_all(8)
+	ss.content_margin_left = 10; ss.content_margin_right = 10
+	ss.content_margin_top = 4; ss.content_margin_bottom = 4
+	soldiers_card.add_theme_stylebox_override("panel", ss)
+	var srow := HBoxContainer.new()
+	srow.mouse_filter = MOUSE_FILTER_IGNORE
+	srow.add_theme_constant_override("separation", 6)
+	var sicon := TextureRect.new()
+	sicon.custom_minimum_size = Vector2(18, 18)
+	sicon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sicon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if ResourceLoader.exists(SOLDIER_ICON_PATH):
+		sicon.texture = load(SOLDIER_ICON_PATH) as Texture2D
+	sicon.visible = sicon.texture != null
+	var stitle := Label.new()
+	stitle.text = "Lính còn lại"
+	stitle.size_flags_horizontal = SIZE_EXPAND_FILL
+	stitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stitle.add_theme_font_override("font", BOLD)
+	stitle.add_theme_font_size_override("font_size", 13)
+	stitle.add_theme_color_override("font_color", Color("#efd296"))
+	soldiers_value_label = Label.new()
+	soldiers_value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	soldiers_value_label.add_theme_font_override("font", BOLD)
+	soldiers_value_label.add_theme_font_size_override("font_size", 19)
+	soldiers_value_label.add_theme_color_override("font_color", Color("#ffe9a8"))
+	srow.add_child(sicon)
+	srow.add_child(stitle)
+	srow.add_child(soldiers_value_label)
+	soldiers_card.add_child(srow)
+	rows.add_child(soldiers_card)
+	rows.move_child(soldiers_card, 4)
+
 func _populate_stats(g: Dictionary, context: Dictionary, hp: int, max_hp: int, own: bool, alive: bool) -> void:
-	%Hp.text = "%d/%d" % [maxi(0, hp), max_hp]
-	%Hp.add_theme_color_override("font_color", RED if hp <= 1 else GOLD)
+	var ratio := float(maxi(0, hp)) / float(maxi(1, max_hp))
+	var hp_col := Color("#ff6b6b") if (hp <= 0 or ratio <= 0.25) else (Color("#ffd166") if ratio <= 0.5 else Color("#5ef59b"))
+	%Hp.text = "%d/%d" % [hp, max_hp]
+	%Hp.add_theme_color_override("font_color", hp_col)
+	%Hp.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	%Hp.add_theme_constant_override("outline_size", 2)
+	if is_instance_valid(hp_bar):
+		hp_bar.max_value = maxi(1, max_hp)
+		hp_bar.value = clampf(float(hp), 0.0, float(maxi(1, max_hp)))
+		var fill := hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
+		if fill:
+			fill = fill.duplicate() as StyleBoxFlat
+			fill.bg_color = hp_col
+			hp_bar.add_theme_stylebox_override("fill", fill)
 	%Hand.text = "%d lá" % int(g.get("hand_count", 0))
 	_clear(%Lotuses)
 	if max_hp < 6:
@@ -181,11 +330,29 @@ func _populate_stats(g: Dictionary, context: Dictionary, hp: int, max_hp: int, o
 			blossom.mouse_filter = MOUSE_FILTER_IGNORE
 			%Lotuses.add_child(blossom)
 	%Lotuses.visible = %Lotuses.get_child_count() > 0
-	var status := "Tử trận" if not alive else "Cận tử" if hp <= 0 else "Nguy cấp" if hp == 1 else ""
+	var status := "Tử trận" if not alive else "Cận tử" if hp <= 0 else "Nguy cấp" if (hp == 1 or (max_hp > 10 and hp * 5 <= max_hp)) else ""
 	var chained := alive and bool(g.get("is_chained", false))
 	%Status.visible = not status.is_empty() or chained
 	%StatusText.text = " · ".join([status, "Đang bị xích" if chained else ""].filter(func(part): return not part.is_empty()))
 	%Chain.visible = chained
+	var hero_ref: Dictionary = g.get("hero_data", {})
+	var vo := int(g.get("vo_luc", hero_ref.get("vo", 0)))
+	var tri := int(g.get("tri_luc", hero_ref.get("tri", 0)))
+	var chinh := int(g.get("chinh_tri", hero_ref.get("chinh", 0)))
+	var thong := int(g.get("thong_soai", hero_ref.get("thong", 0)))
+	var soldiers := maxi(0, int(g.get("soldiers", g.get("troops_remaining", thong))))
+	var show_attrs := vo > 0 or tri > 0 or chinh > 0 or thong > 0
+	if is_instance_valid(attr_grid):
+		attr_grid.visible = show_attrs
+		if show_attrs:
+			(attr_value_labels["vo"] as Label).text = str(vo)
+			(attr_value_labels["tri"] as Label).text = str(tri)
+			(attr_value_labels["chinh"] as Label).text = str(chinh)
+			(attr_value_labels["thong"] as Label).text = str(thong)
+	if is_instance_valid(soldiers_card):
+		soldiers_card.visible = show_attrs or g.has("soldiers") or g.has("troops_remaining")
+		soldiers_value_label.text = "×%d" % soldiers
+		soldiers_value_label.add_theme_color_override("font_color", Color("#9aa39e") if soldiers == 0 else Color("#ffe9a8"))
 	%Range.visible = context.has("attack_range") and alive
 	var attack_range := int(context.get("attack_range", 1))
 	var range_text := "Tầm đánh  %s" % ("∞" if attack_range >= 999 else str(attack_range))

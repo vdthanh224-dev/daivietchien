@@ -2205,23 +2205,30 @@ func _ensure_hp_numeric_label() -> Label:
 	pill.name = "HPNumericPill"
 	pill.z_index = 42
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.position = Vector2(0, 22)
-	pill.custom_minimum_size = Vector2(22, 14)
-	pill.size = Vector2(22, 14)
+	pill.anchor_left = 0.0
+	pill.anchor_right = 0.0
+	pill.anchor_top = 1.0
+	pill.anchor_bottom = 1.0
+	pill.offset_left = 22.0
+	pill.offset_right = 80.0
+	pill.offset_top = -23.0
+	pill.offset_bottom = -4.0
+	pill.custom_minimum_size = Vector2(48, 19)
+	pill.size = Vector2(58, 19)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.06, 0.11, 0.88)
-	sb.border_color = Color(0.68, 0.54, 0.24, 0.72)
+	sb.bg_color = Color("#071a14eb")
+	sb.border_color = Color(0.85, 0.70, 0.34, 0.85)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 1
-	sb.content_margin_right = 1
+	sb.set_corner_radius_all(9)
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
 	pill.add_theme_stylebox_override("panel", sb)
 	hp_numeric_label = Label.new()
 	hp_numeric_label.name = "HPNumericLabel"
 	hp_numeric_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hp_numeric_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hp_numeric_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_numeric_label.add_theme_font_size_override("font_size", 9)
+	hp_numeric_label.add_theme_font_size_override("font_size", 11)
 	hp_numeric_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 	hp_numeric_label.add_theme_constant_override("outline_size", 2)
 	pill.add_child(hp_numeric_label)
@@ -2230,11 +2237,13 @@ func _ensure_hp_numeric_label() -> Label:
 
 func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 	var old_hp = current_hp
-	current_hp = clamp(p_hp, 0, p_max_hp)
+	current_hp = mini(p_hp, p_max_hp)
 	max_hp = p_max_hp
 	var hp_lbl := _ensure_hp_numeric_label()
 	hp_lbl.text = "%d/%d" % [current_hp, max_hp]
-	if current_hp <= 1:
+	if current_hp <= 0:
+		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25, 1.0))
+	elif current_hp <= 1 or (max_hp > 10 and current_hp * 5 <= max_hp):
 		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42, 1.0))
 	elif current_hp * 2 <= max_hp:
 		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35, 1.0))
@@ -2274,10 +2283,10 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 			boss_health_bar.anchor_bottom = 1.0
 			boss_health_bar.offset_left = 5
 			boss_health_bar.offset_right = 13
-			boss_health_bar.offset_top = 58
+			boss_health_bar.offset_top = 28
 			boss_health_bar.offset_bottom = -5
 		boss_health_bar.max_value = max_hp
-		boss_health_bar.value = current_hp
+		boss_health_bar.value = maxi(0, current_hp)
 	if is_instance_valid(boss_health_bar): boss_health_bar.visible = max_hp > 10
 	if is_instance_valid(lotus_container):
 		lotus_container.visible = max_hp <= 10

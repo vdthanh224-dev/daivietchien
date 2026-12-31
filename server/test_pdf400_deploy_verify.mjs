@@ -263,6 +263,7 @@ try {
   test('2v2 human end-of-turn soldier attack prompts AWAIT_THONG_SOAI_TARGET and honors chosen target', () => {
     const s = initGame('ts_2v2', make4(['HERO_101', 'HERO_106', 'HERO_107', 'HERO_108']), '2v2');
     const p1 = s.players[0]; // LLQ (Team A, seat 1)
+    p1.equipments = [...(Array.isArray(p1.equipments) ? p1.equipments : []).filter((e) => e.subType !== 6), { id: 'w_r2_ts', name: 'Đoản Đao Lam Sơn', category: 1, subType: 6, range: 2 }];
     p1.bachVietActive = true;
     p1.bachVietSourceSeat = 1;
     p1.llqLastDamagerSeat = 3;
