@@ -29,7 +29,7 @@ function card(id, name, subType, category = CARD_CATEGORIES.BASIC, suit = 'Spade
   return { id, name, subType, category, suit, rank, desc: name, ...extra };
 }
 
-function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_104', seat3Hero = 'HERO_103', seat4Hero = 'HERO_105') {
+function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_106', seat3Hero = 'HERO_107', seat4Hero = 'HERO_105') {
   return [
     { seat: 1, userId: 'u1', heroId: seat1Hero, generalName: HEROES[seat1Hero].name, isAI: false },
     { seat: 2, userId: 'u2', heroId: seat2Hero, generalName: HEROES[seat2Hero].name, isAI: true },
@@ -39,13 +39,14 @@ function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_104', seat3Her
 }
 
 // 1. Roster check: ONLY HERO_101 has runtime skills wired.
-test('HERO_101..103 skills wired; other 97 remain empty', () => {
+test('HERO_101..104 skills wired; other 96 remain empty', () => {
   assert.equal(HERO_ROSTER_100.length, 100);
   assert.deepEqual(HEROES.HERO_101.skills, ['BACH_VIET', 'DIET_YEU']);
   assert.deepEqual(HEROES.HERO_102.skills, ['TRAM_TRUNG', 'LEN_NUI']);
   assert.deepEqual(HEROES.HERO_103.skills, ['VAN_LANG', 'TRONG_DONG']);
+  assert.deepEqual(HEROES.HERO_104.skills, ['DANG_NUI', 'TAN_VIEN']);
   for (const h of HERO_ROSTER_100) {
-    if (!['HERO_101', 'HERO_102', 'HERO_103'].includes(h.heroId)) {
+    if (!['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104'].includes(h.heroId)) {
       assert.deepEqual(HEROES[h.heroId].skills, [], `${h.heroId} should still be deferred`);
     }
   }

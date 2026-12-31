@@ -26,7 +26,7 @@ function card(id, name, subType, category = CARD_CATEGORIES.BASIC, suit = 'Heart
   return { id, name, subType, category, suit, rank, desc: name, ...extra };
 }
 
-function make2v2Players(s1 = 'HERO_103', s2 = 'HERO_104', s3 = 'HERO_105', s4 = 'HERO_106') {
+function make2v2Players(s1 = 'HERO_103', s2 = 'HERO_107', s3 = 'HERO_105', s4 = 'HERO_106') {
   return [
     { seat: 1, userId: 'u1', heroId: s1, generalName: HEROES[s1].name, isAI: false },
     { seat: 2, userId: 'u2', heroId: s2, generalName: HEROES[s2].name, isAI: true },
@@ -35,13 +35,14 @@ function make2v2Players(s1 = 'HERO_103', s2 = 'HERO_104', s3 = 'HERO_105', s4 = 
   ];
 }
 
-test('Only HERO_101, HERO_102, HERO_103 have runtime skills; other 97 remain empty', () => {
+test('HERO_101..104 have runtime skills; other 96 remain empty', () => {
   assert.equal(HERO_ROSTER_100.length, 100);
   assert.deepEqual(HEROES.HERO_101.skills, ['BACH_VIET', 'DIET_YEU']);
   assert.deepEqual(HEROES.HERO_102.skills, ['TRAM_TRUNG', 'LEN_NUI']);
   assert.deepEqual(HEROES.HERO_103.skills, ['VAN_LANG', 'TRONG_DONG']);
+  assert.deepEqual(HEROES.HERO_104.skills, ['DANG_NUI', 'TAN_VIEN']);
   for (const h of HERO_ROSTER_100) {
-    if (!['HERO_101', 'HERO_102', 'HERO_103'].includes(h.heroId)) {
+    if (!['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104'].includes(h.heroId)) {
       assert.deepEqual(HEROES[h.heroId].skills, [], `${h.heroId} should stay empty`);
     }
   }

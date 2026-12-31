@@ -42,7 +42,7 @@ for (const entry of HERO_ROSTER_100) {
     triLuc: entry.triLuc,
     chinhTri: entry.chinhTri,
     thongSoai: entry.thongSoai,
-    skills: entry.heroId === "HERO_101" ? ["BACH_VIET", "DIET_YEU"] : (entry.heroId === "HERO_102" ? ["TRAM_TRUNG", "LEN_NUI"] : (entry.heroId === "HERO_103" ? ["VAN_LANG", "TRONG_DONG"] : [])), // HERO_101..103 wired so far; other 97 deferred.
+    skills: entry.heroId === "HERO_101" ? ["BACH_VIET", "DIET_YEU"] : (entry.heroId === "HERO_102" ? ["TRAM_TRUNG", "LEN_NUI"] : (entry.heroId === "HERO_103" ? ["VAN_LANG", "TRONG_DONG"] : (entry.heroId === "HERO_104" ? ["DANG_NUI", "TAN_VIEN"] : []))), // HERO_101..104 wired; other 96 deferred.
     skillTexts: (SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.skills || []),
     trait: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.trait || "",
     origin: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.origin || "",
@@ -79,6 +79,8 @@ export const SKILLS = {
   LEN_NUI: { id: 'LEN_NUI', name: 'Lên Núi', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1.' },
   VAN_LANG: { id: 'VAN_LANG', name: 'Văn Lang', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 6 vòng 1 lần, bỏ 1 lá: người ít máu nhất làm dân Văn Lang tới đầu lượt sau. Dân Văn Lang dùng Cẩm Nang, Hùng Vương có thể bỏ 1 lá để lá đó thêm 1 mục tiêu hợp lệ.' },
   TRONG_DONG: { id: 'TRONG_DONG', name: 'Trống Đồng', type: 'TRIGGERED', description: 'Mỗi 3 vòng 1 lần, khi 1 người dùng Trảm vào dân Văn Lang, Hùng Vương đánh trống đồng, sát thương Trảm đó giảm 5.' },
+  DANG_NUI: { id: 'DANG_NUI', name: 'Dâng Núi', type: 'OPTIONAL', description: '1 lần/vòng, khi Sơn Tinh hoặc 1 người tự chọn sắp nhận sát thương, Sơn Tinh có thể bỏ 1 lá để dựng núi chắn đòn, sát thương giảm 17.' },
+  TAN_VIEN: { id: 'TAN_VIEN', name: 'Tản Viên', type: 'PASSIVE', description: 'Sơn Tinh miễn sát thương Hỏa.' },
   CHE_NO: { id: 'CHE_NO', name: 'Chế Nỏ', type: 'TOGGLE', description: 'Bạn có thể dùng bất kỳ lá bài Đen như lá trang bị Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài.' },
   LIEN_CHAU: { id: 'LIEN_CHAU', name: 'Liên Châu', type: 'OPTIONAL', description: 'Bạn đánh ra lá Trảm khi đang đeo Nỏ Thần Kim Quy, bạn có thể bỏ thêm 1 lá bài trên tay để chọn thêm 1 mục tiêu khác trong Tầm đánh.' },
   XA_THUAN: { id: 'XA_THUAN', name: 'Xạ Thuẫn', type: 'PASSIVE', description: 'Bạn mặc định tăng 2 tầm Ngựa công.' },
