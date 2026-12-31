@@ -1,7 +1,7 @@
 // Kho Dữ Liệu Tướng & Kỹ Năng - Đại Việt Chiến
 import { SKILL_TEXTS_100_BY_NAME } from './skillTexts100.js';
 
-export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104']);
+export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104', 'HERO_105']);
 
 function _normalizeSkillTextKey(name) {
   return String(name || '')
@@ -766,8 +766,8 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
   TRONG_DONG: { id: 'TRONG_DONG', name: 'Trống Đồng', type: 'TRIGGERED', description: 'Mỗi 3 vòng 1 lần, khi 1 người đánh Trảm trực tiếp vào dân Văn Lang, đòn đó giảm 5 sát thương sau giảm Trí, trước Áo Bào (bỏ qua nếu có Quy Nam).' },
   DANG_NUI: { id: 'DANG_NUI', name: 'Dâng Núi', type: 'TRIGGERED', description: 'Mỗi vòng 1 lần, khi Sơn Tinh hoặc 1 người khác sắp chịu sát thương thường (không chuẩn), có thể bỏ 1 lá để giảm 17 sát thương sau giảm Trí/Hồi Hồ/Trống Đồng, trước Áo Bào.' },
   TAN_VIEN: { id: 'TAN_VIEN', name: 'Tản Viên', type: 'PASSIVE', description: 'Sơn Tinh miễn nhiễm mọi sát thương Hỏa.' },
-  DANG_LU: { id: 'DANG_LU', name: 'Dâng Lũ', type: 'TRIGGERED', description: 'Cuối lượt, Thủy Tinh dâng lũ vào 1 địch trong khoảng cách 2. Địch đó nhận 40 sát thương Thủy trực tiếp và lượt sau giới hạn trữ bài giảm 1.' },
-  TRANH_HON: { id: 'TRANH_HON', name: 'Tranh Hôn', type: 'TRIGGERED', description: 'Khi một người chơi khác phe hồi máu, Thủy Tinh có thể bỏ 1 lá để tranh phần lễ vật. Người hồi máu bỏ 1 lá trên tay, Thủy Tinh hồi 40 máu.' },
+  DANG_LU: { id: 'DANG_LU', name: 'Dâng Lũ', type: 'TRIGGERED', description: 'Cuối lượt, mỗi 2 vòng 1 lần, có thể bỏ 1 lá để dâng lũ vào 1 người tự chọn trong khoảng cách 2. Người đó nhận 28 sát thương Thủy thường.' },
+  TRANH_HON: { id: 'TRANH_HON', name: 'Tranh Hôn', type: 'TRIGGERED', description: '1 lần/vòng, khi 1 người khác hồi máu, Thủy Tinh có thể bỏ 1 lá để tranh phần lễ vật. Người hồi máu bỏ 1 lá trên tay, Thủy Tinh hồi 26 máu. Thủy Tinh miễn sát thương Thủy, gồm phạt Thủy của Giáp Đồng Sơn Ngự Chúng và Cẩm Nang Thủy. Đặc tính: giới hạn trữ bài −2; mỗi 7 vòng rút bài đầu lượt −1.' },
   NGUA_SAT: { id: 'NGUA_SAT', name: 'Ngựa Sắt', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Thánh Gióng cưỡi ngựa sắt tới đầu lượt sau. Khoảng cách từ ông tới mọi địch là 1, Trảm đầu tiên trong lượt +40 sát thương (trước giảm Trí), Trảm trúng rút 1 lá, và tối đa 2 lần/vòng khi nhận sát thương ≥ 25 được giảm 30 sát thương.' },
   TRE_NGA: { id: 'TRE_NGA', name: 'Tre Ngà', type: 'ACTIVE', description: 'Khi không còn lá Trảm trên tay, Thánh Gióng có thể dùng 1 lá bất kỳ như Trảm bằng tre ngà (tối đa 2 lần/lượt, mỗi lần dùng mất 20 máu).' },
   TIEN_DUNG: { id: 'TIEN_DUNG', name: 'Tiên Dung', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, chọn 1 đồng đội kết duyên Tiên Dung tới đầu lượt sau và Chử Đồng Tử rút 1 lá. Khi một trong hai người hồi máu, người còn lại hồi 40 máu (không kích hoạt dây chuyền qua lại).' },
