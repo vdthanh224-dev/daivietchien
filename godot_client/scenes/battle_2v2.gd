@@ -1,8 +1,12 @@
 extends Control
+const AccessibilityCard = preload("res://scripts/ui/accessibility_card.gd")
 
 const CardUIScene = preload("res://scenes/components/card_ui.tscn")
 const GeneralAvatarScene = preload("res://scenes/components/general_avatar_ui.tscn")
 const DynastyRoleInfo = preload("res://scripts/dynasty_roles.gd")
+const StarRowUI = preload("res://scripts/ui/star_row.gd")
+const CloseXButtonUI = preload("res://scripts/ui/close_x_button.gd")
+const IconButtonUI = preload("res://scripts/ui/icon_button.gd")
 const AI_CARD_PLAY_DELAY: float = 1.5
 const AI_TURN_WATCHDOG_TIMEOUT: float = 60.0
 const IRON_CHAIN_DESCRIPTION := "Chạm avatar để chọn tối đa 2 mục tiêu để đưa họ vào hoặc thoát trạng thái xích (cùng nhận sát thương nguyên tố), có thể đổi thành lá mới."
@@ -11,6 +15,8 @@ const HERO_SKILL_ACTIONS := {
 	"LIEN_CHAU_TRIGGERED": {"name": "Liên Châu"},
 	"XUNG_VUONG_DISCARD_PROMPT": {"name": "Xưng Vương"},
 	"PHU_TRAN_DRAW": {"name": "Phù Trấn"},
+	"PHU_TRAN_DISCARD_PROMPT": {"name": "Phù Trấn"},
+	"PHU_TRAN_DISCARD": {"name": "Phù Trấn"},
 	"UAT_KHI_DRAW": {"name": "Uất Khí"},
 	"UAT_KHI_TRIGGERED": {"name": "Uất Khí"},
 	"TRIEU_DANG_DESTROY": {"name": "Triều Dâng"},
@@ -102,6 +108,15 @@ const HERO_SKILL_ACTIONS := {
 	"PHO_TA_PROMPT": {"name": "Phò Tá"},
 	"PHO_TA_TRIGGERED": {"name": "Phò Tá"},
 	"PHO_TA_DECLINED": {"name": "Phò Tá"},
+	"HOA_LU_KE_PROMPT": {"name": "Hoa Lư Kế"},
+	"HOA_LU_KE_TRIGGERED": {"name": "Hoa Lư Kế"},
+	"HOA_LU_KE_DECLINED": {"name": "Hoa Lư Kế"},
+	"THAI_PHO_TRIEU_PROMPT": {"name": "Thái Phó Triều"},
+	"THAI_PHO_TRIEU_TRIGGERED": {"name": "Thái Phó Triều"},
+	"THAI_PHO_TRIEU_DECLINED": {"name": "Thái Phó Triều"},
+	"DAP_TRIEU_NGUYEN_PROMPT": {"name": "Đáp Triều Nguyên"},
+	"DAP_TRIEU_NGUYEN_TRIGGERED": {"name": "Đáp Triều Nguyên"},
+	"DAP_TRIEU_NGUYEN_DECLINED": {"name": "Đáp Triều Nguyên"},
 	"MUU_DINH_TRIGGERED": {"name": "Mưu Định"},
 	"DOI_DO_TRIGGERED": {"name": "Dời Đô"},
 	"THAI_BINH_TRIGGERED": {"name": "Thái Bình"},
@@ -110,7 +125,9 @@ const HERO_SKILL_ACTIONS := {
 	"GIAI_ACH_DRAW": {"name": "Giải Ách"},
 	"TIEN_THOAI_ACTIVATED": {"name": "Tiến Thoái"},
 	"NAM_QUOC_SON_HA_BUFF": {"name": "Nam Quốc Sơn Hà"},
-	"AN_TICH_HIDDEN": {"name": "Ẩn Tích"}
+	"AN_TICH_HIDDEN": {"name": "Ẩn Tích"},
+	"AN_TICH_DRAW": {"name": "Ẩn Tích"},
+	"COC_NGAM_DRAW": {"name": "Cọc Ngầm"}
 	,"AN_TICH_PROMPT": {"name": "Ẩn Tích"}
 	,"AP_PHU_TRIGGERED": {"name": "Ấp Phụ"}
 	,"BAO_QUOC_TRIGGERED": {"name": "Bảo Quốc"}
@@ -183,7 +200,7 @@ const HERO_SKILL_ACTIONS := {
 	,"UAT_KHI_TARGET_PROMPT": {"name": "Uất Khí"}
 	,"VAN_KIEP_TRIGGERED": {"name": "Vạn Kiếp"}
 	,"SLASH_BLOCKED_BY_GIAP_TAY_SON": {"name": "Giáp Tây Sơn"}
-	,"SLASH_BLOCKED_BY_ARMOR": {"name": "Giáp Đồng Sơn Vi"}
+	,"SLASH_BLOCKED_BY_ARMOR": {"name": "Giáp Đồng Sơn Ngự Chúng"}
 	,"SONG_CUNG_PROMPT": {"name": "Song Cung Mường Nhạ"}
 	,"KHUYEN_NONG_PROMPT": {"name": "Khuyến Nông"}
 	,"KHUYEN_NONG_DRAW": {"name": "Khuyến Nông"}
@@ -210,12 +227,326 @@ const HERO_SKILL_ACTIONS := {
 	,"SONG_CUNG_TRIGGERED": {"name": "Song Cung Mường Nhạ"}
 	,"TRUNG_KIEN_PROMPT": {"name": "Trung Kiên"}
 	,"NGHIA_TU_PROMPT": {"name": "Nghĩa Tử"}
+	,"DOAN_MENH_PROMPT": {"name": "Đoản Mệnh"}
+	,"DOAN_MENH_TRIGGERED": {"name": "Đoản Mệnh"}
+	,"DOAN_MENH_DECLINED": {"name": "Đoản Mệnh"}
 	,"DAI_VIET_PROMPT": {"name": "Đại Việt"}
 	,"CHINH_THONG_TARGETED": {"name": "Chính Thống"}
 	# Hổ Phù Trần Triều is equipment, not a hero skill.
 	,"MUU_DINH_PROMPT": {"name": "Mưu Định"}
+	,"HONG_HOC_PROMPT": {"name": "Hồng Hộc"}
+	,"HONG_HOC_TRIGGERED": {"name": "Hồng Hộc"}
+	,"HONG_HOC_ACTIVATED": {"name": "Hồng Hộc"}
+	,"HONG_HOC_RESOLVED": {"name": "Hồng Hộc"}
+	,"HONG_HOC_DECLINED": {"name": "Hồng Hộc"}
+	,"HONG_HOC_END": {"name": "Hồng Hộc"}
+	,"SAT_THAT_PROMPT": {"name": "Sát Thát"}
+	,"SAT_THAT_TRIGGERED": {"name": "Sát Thát"}
+	,"SAT_THAT_ACTIVATED": {"name": "Sát Thát"}
+	,"SAT_THAT_RESOLVED": {"name": "Sát Thát"}
+	,"SAT_THAT_DECLINED": {"name": "Sát Thát"}
+	,"SAT_THAT_END": {"name": "Sát Thát"}
+	,"THIEN_BINH_PROMPT": {"name": "Thiên Binh"}
+	,"THIEN_BINH_TRIGGERED": {"name": "Thiên Binh"}
+	,"THIEN_BINH_ACTIVATED": {"name": "Thiên Binh"}
+	,"THIEN_BINH_RESOLVED": {"name": "Thiên Binh"}
+	,"THIEN_BINH_DECLINED": {"name": "Thiên Binh"}
+	,"THIEN_BINH_END": {"name": "Thiên Binh"}
+	,"LAN_TRAI_PROMPT": {"name": "Lẫn Trại"}
+	,"LAN_TRAI_TRIGGERED": {"name": "Lẫn Trại"}
+	,"LAN_TRAI_ACTIVATED": {"name": "Lẫn Trại"}
+	,"LAN_TRAI_RESOLVED": {"name": "Lẫn Trại"}
+	,"LAN_TRAI_DECLINED": {"name": "Lẫn Trại"}
+	,"LAN_TRAI_END": {"name": "Lẫn Trại"}
+	,"HAM_TU_PROMPT": {"name": "Hàm Tử"}
+	,"HAM_TU_TRIGGERED": {"name": "Hàm Tử"}
+	,"HAM_TU_ACTIVATED": {"name": "Hàm Tử"}
+	,"HAM_TU_RESOLVED": {"name": "Hàm Tử"}
+	,"HAM_TU_DECLINED": {"name": "Hàm Tử"}
+	,"HAM_TU_END": {"name": "Hàm Tử"}
+	,"DU_CHAN_PROMPT": {"name": "Dự Chấn"}
+	,"DU_CHAN_TRIGGERED": {"name": "Dự Chấn"}
+	,"DU_CHAN_ACTIVATED": {"name": "Dự Chấn"}
+	,"DU_CHAN_RESOLVED": {"name": "Dự Chấn"}
+	,"DU_CHAN_DECLINED": {"name": "Dự Chấn"}
+	,"DU_CHAN_END": {"name": "Dự Chấn"}
+	,"TRUYEN_DAO_PROMPT": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_TRIGGERED": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_ACTIVATED": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_RESOLVED": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_DECLINED": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_END": {"name": "Truyền Đạo"}
+	,"KHAC_BIA_PROMPT": {"name": "Khắc Bia"}
+	,"KHAC_BIA_TRIGGERED": {"name": "Khắc Bia"}
+	,"KHAC_BIA_ACTIVATED": {"name": "Khắc Bia"}
+	,"KHAC_BIA_RESOLVED": {"name": "Khắc Bia"}
+	,"KHAC_BIA_DECLINED": {"name": "Khắc Bia"}
+	,"KHAC_BIA_END": {"name": "Khắc Bia"}
+	,"DOI_NAN_PROMPT": {"name": "Đối Nan"}
+	,"DOI_NAN_TRIGGERED": {"name": "Đối Nan"}
+	,"DOI_NAN_ACTIVATED": {"name": "Đối Nan"}
+	,"DOI_NAN_RESOLVED": {"name": "Đối Nan"}
+	,"DOI_NAN_DECLINED": {"name": "Đối Nan"}
+	,"DOI_NAN_END": {"name": "Đối Nan"}
+	,"CHIEU_DU_PROMPT": {"name": "Chiêu Dụ"}
+	,"CHIEU_DU_TRIGGERED": {"name": "Chiêu Dụ"}
+	,"CHIEU_DU_ACTIVATED": {"name": "Chiêu Dụ"}
+	,"CHIEU_DU_RESOLVED": {"name": "Chiêu Dụ"}
+	,"CHIEU_DU_DECLINED": {"name": "Chiêu Dụ"}
+	,"CHIEU_DU_END": {"name": "Chiêu Dụ"}
+	,"KHAC_BIA_COLLECT": {"name": "Khắc Bia"}
+	,"CHIEU_DU_PENALTY": {"name": "Chiêu Dụ"}
+	,"SAT_THAT_MARK": {"name": "Sát Thát"}
+	,"THIEN_BINH_PLACE": {"name": "Thiên Binh"}
+	,"THIEN_BINH_SUCCESS": {"name": "Thiên Binh"}
+	,"THIEN_BINH_FAILED": {"name": "Thiên Binh"}
+	,"LAN_TRAI_START": {"name": "Lẫn Trại"}
+	,"HAM_TU_PLACE": {"name": "Hàm Tử"}
+	,"DU_CHAN_SUCCESS": {"name": "Dự Chấn"}
+	,"DU_CHAN_FAIL": {"name": "Dự Chấn"}
+	,"TRUYEN_DAO_PLACE": {"name": "Truyền Đạo"}
+	,"TRUYEN_DAO_DODGE": {"name": "Truyền Đạo"}
+	,"KHAC_BIA_USE": {"name": "Khắc Bia"}
+	,"CHIEU_DU_START": {"name": "Chiêu Dụ"}
+	,"DOI_NAN_PAID": {"name": "Đối Nan"}
+	,"DOI_NAN_SCROLL_PROMPT": {"name": "Đối Nan"}
+	,"THUYET_KHACH_PROMPT": {"name": "Thuyết Khách"}
+	,"THUYET_KHACH_TRIGGERED": {"name": "Thuyết Khách"}
+	,"DA_TAP_PROMPT": {"name": "Dạ Tập"}
+	,"DA_TAP_TRIGGERED": {"name": "Dạ Tập"}
+	,"DA_TAP_ACTIVATED": {"name": "Dạ Tập"}
+	,"DA_TAP_RESOLVED": {"name": "Dạ Tập"}
+	,"DA_TAP_DECLINED": {"name": "Dạ Tập"}
+	,"DA_TAP_END": {"name": "Dạ Tập"}
+	,"VAY_THANH_PROMPT": {"name": "Vây Thành"}
+	,"VAY_THANH_TRIGGERED": {"name": "Vây Thành"}
+	,"VAY_THANH_ACTIVATED": {"name": "Vây Thành"}
+	,"VAY_THANH_RESOLVED": {"name": "Vây Thành"}
+	,"VAY_THANH_DECLINED": {"name": "Vây Thành"}
+	,"VAY_THANH_END": {"name": "Vây Thành"}
+	,"KHU_MAT_PROMPT": {"name": "Khu Mật"}
+	,"KHU_MAT_TRIGGERED": {"name": "Khu Mật"}
+	,"KHU_MAT_ACTIVATED": {"name": "Khu Mật"}
+	,"KHU_MAT_RESOLVED": {"name": "Khu Mật"}
+	,"KHU_MAT_DECLINED": {"name": "Khu Mật"}
+	,"KHU_MAT_END": {"name": "Khu Mật"}
+	,"MANG_GIAC_PROMPT": {"name": "Mắng Giặc"}
+	,"MANG_GIAC_TRIGGERED": {"name": "Mắng Giặc"}
+	,"MANG_GIAC_ACTIVATED": {"name": "Mắng Giặc"}
+	,"MANG_GIAC_RESOLVED": {"name": "Mắng Giặc"}
+	,"MANG_GIAC_DECLINED": {"name": "Mắng Giặc"}
+	,"MANG_GIAC_END": {"name": "Mắng Giặc"}
+	,"CAU_PHONG_PROMPT": {"name": "Cầu Phong"}
+	,"CAU_PHONG_TRIGGERED": {"name": "Cầu Phong"}
+	,"CAU_PHONG_ACTIVATED": {"name": "Cầu Phong"}
+	,"CAU_PHONG_RESOLVED": {"name": "Cầu Phong"}
+	,"CAU_PHONG_DECLINED": {"name": "Cầu Phong"}
+	,"CAU_PHONG_END": {"name": "Cầu Phong"}
+	,"CHI_LINH_PROMPT": {"name": "Chí Linh"}
+	,"CHI_LINH_TRIGGERED": {"name": "Chí Linh"}
+	,"CHI_LINH_ACTIVATED": {"name": "Chí Linh"}
+	,"CHI_LINH_RESOLVED": {"name": "Chí Linh"}
+	,"CHI_LINH_DECLINED": {"name": "Chí Linh"}
+	,"CHI_LINH_END": {"name": "Chí Linh"}
+	,"TAM_CONG_PROMPT": {"name": "Tâm Công"}
+	,"TAM_CONG_TRIGGERED": {"name": "Tâm Công"}
+	,"TAM_CONG_ACTIVATED": {"name": "Tâm Công"}
+	,"TAM_CONG_RESOLVED": {"name": "Tâm Công"}
+	,"TAM_CONG_DECLINED": {"name": "Tâm Công"}
+	,"TAM_CONG_END": {"name": "Tâm Công"}
+	,"AO_BAO_PROMPT": {"name": "Áo Bào"}
+	,"AO_BAO_TRIGGERED": {"name": "Áo Bào"}
+	,"AO_BAO_ACTIVATED": {"name": "Áo Bào"}
+	,"AO_BAO_RESOLVED": {"name": "Áo Bào"}
+	,"AO_BAO_DECLINED": {"name": "Áo Bào"}
+	,"AO_BAO_END": {"name": "Áo Bào"}
+	,"DIA_DAO_PROMPT": {"name": "Địa Đạo"}
+	,"DIA_DAO_TRIGGERED": {"name": "Địa Đạo"}
+	,"DIA_DAO_ACTIVATED": {"name": "Địa Đạo"}
+	,"DIA_DAO_RESOLVED": {"name": "Địa Đạo"}
+	,"DIA_DAO_DECLINED": {"name": "Địa Đạo"}
+	,"DIA_DAO_END": {"name": "Địa Đạo"}
+	,"MA_YEN_PROMPT": {"name": "Mã Yên"}
+	,"MA_YEN_TRIGGERED": {"name": "Mã Yên"}
+	,"MA_YEN_ACTIVATED": {"name": "Mã Yên"}
+	,"MA_YEN_RESOLVED": {"name": "Mã Yên"}
+	,"MA_YEN_DECLINED": {"name": "Mã Yên"}
+	,"MA_YEN_END": {"name": "Mã Yên"}
+	,"DA_TAP_BURN": {"name": "Dạ Tập"}
+	,"VAY_THANH_BREAK": {"name": "Vây Thành"}
+	,"KHU_MAT_FLIP": {"name": "Khu Mật"}
+	,"CAU_PHONG_ACCEPT": {"name": "Cầu Phong"}
+	,"CAU_PHONG_REFUSE": {"name": "Cầu Phong"}
+	,"TAM_CONG_FULL": {"name": "Tâm Công"}
+	,"DIA_DAO_FILL": {"name": "Địa Đạo"}
+	,"MA_YEN_FLIP": {"name": "Mã Yên"}
 
 	# DODGE_SUCCESS, RESCUE_SUCCESS and NULLIFY_PLAYED are card responses.
+}
+# Skill tướng 61-70: active = nút bấm trong lượt; needs_card/needs_target cho luồng chọn;
+# prompt_card = loại bài phải chọn khi server hỏi AWAIT_SKILL_6170 (NONE = chỉ xác nhận/bỏ qua).
+const SKILL_6170 := {
+	"hong_hoc": {"name": "Hồng Hộc", "icon": "🦢", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài Đen", "desc": ""},
+	"sat_that": {"name": "Sát Thát", "icon": "🗡️", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 lá, chọn 1 địch để xem bài tay và bí mật đánh dấu 1 lá."},
+	"thien_binh": {"name": "Thiên Binh", "icon": "🗿", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Đặt lá trên cùng của chồng bài úp xuống làm Hình Nộm (tối đa 2)."},
+	"lan_trai": {"name": "Lẫn Trại", "icon": "🎭", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 lá, chọn 1 địch: khoảng cách hai chiều tính là 1 đến đầu lượt sau."},
+	"ham_tu": {"name": "Hàm Tử", "icon": "🏹", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Đặt 1 lá Trảm úp xuống làm Phục Binh (tối đa 1)."},
+	"du_chan": {"name": "Dự Chấn", "icon": "🔮", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 1 lá rồi đoán màu lá trên cùng chồng bài (Đỏ/Cam/Đen/Xanh Dương)."},
+	"truyen_dao": {"name": "Truyền Đạo", "icon": "📖", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Đặt 1 lá trên tay úp xuống trước 1 người bạn tự chọn làm Sách (tối đa 1)."},
+	"khac_bia": {"name": "Khắc Bia", "icon": "🪨", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 Bia để dùng Bia còn lại như lá Cẩm Nang gốc; chọn mục tiêu nếu cần."},
+	"doi_nan": {"name": "Đối Nan", "icon": "⚖️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài", "desc": ""},
+	"thuyet_khach": {"name": "Thuyết Khách", "icon": "🗣️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Cẩm Nang", "desc": ""},
+	"do_gia": {"name": "Đỗ Gia", "icon": "⚔️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Trảm", "desc": ""},
+	"an_binh": {"name": "Án Binh", "icon": "🛡️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": ""},
+	"nghiem_hinh": {"name": "Nghiêm Hình", "icon": "⚖️", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 lá Đen, chọn 1 địch để thẩm vấn và niêm phong 1 loại bài."},
+	"du_hang": {"name": "Dụ Hàng", "icon": "🏳️", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Đặt 1 dấu Hàng lên 1 địch (tối đa 2)."},
+	"da_vu": {"name": "Dạ Vũ", "icon": "🌧️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài", "desc": ""},
+	"ai_lao": {"name": "Ai Lao", "icon": "🐘", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 1 lá cầu viện, lật 3 lá chọn Cẩm Nang/trang bị."},
+	"nghe_an": {"name": "Nghệ An", "icon": "🏯", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Đặt úp 1 lá làm Căn Cứ (tối đa 3); đủ 3 bấm để mở rộng và tự chọn 1 người cùng rút 2."},
+	"cap_tap": {"name": "Cấp Tập", "icon": "🐎", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài", "desc": ""},
+	"thuan_hoa": {"name": "Thuận Hóa", "icon": "🌾", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Tiêu 3 dấu Dân: chọn rút 2 lá hoặc hồi 1 Máu cho 1 người bạn tự chọn."},
+	"tiep_luong": {"name": "Tiếp Lương", "icon": "⛵", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Đặt úp 1 lá làm Thuyền Lương cho 1 người bạn tự chọn."},
+	"mat_vu": {"name": "Mật Vũ", "icon": "🌫️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài", "desc": ""},
+	"chieu_du": {"name": "Chiêu Dụ", "icon": "🕊️", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 lá, chọn 1 địch đến đầu lượt sau của bạn."},
+	"lap_quan": {"name": "Lập Quân", "icon": "👑", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Đưa 1 lá, đặt dấu Tân Quân lên 1 người đến đầu lượt sau."},
+	"do_ban": {"name": "Đồ Bàn", "icon": "⚔️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "Bài", "desc": ""},
+	"mat_hieu": {"name": "Mật Hiệu", "icon": "🎆", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Đặt 1 lá úp dưới người trong khoảng cách 2; đầu lượt sau phát hiệu hoặc hoãn. Người bị đặt có thể bỏ 1 trang bị mình chọn để gỡ."},
+	"giau_vang": {"name": "Giấu Vàng", "icon": "🪙", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Đặt lá úp làm Mâm Vàng (tối đa 2, chọn được lá thứ hai); đủ 2 bấm để chọn Mâm lật trước."},
+	"truyen_nghe": {"name": "Truyền Nghệ", "icon": "🥋", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Tự chọn 1 người rồi chọn thế Công (+1 tầm Trảm đầu) hoặc thế Thủ (giảm 1 sát thương Trảm đầu); vẫn dùng Trảm bình thường."},
+	"cai_che": {"name": "Cải Chế", "icon": "🪙", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 1 lá lấy 1 Trảm hoặc Đỡ từ xấp bỏ."},
+	"tay_do": {"name": "Tây Đô", "icon": "🏯", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 lá đổi vị trí tính khoảng cách với 1 người đến đầu lượt sau."},
+	"khai_hoang": {"name": "Khai Hoang", "icon": "🌾", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Đặt 1 lá úp làm Đất Mới trước 1 người."},
+	"than_co": {"name": "Thần Cơ", "icon": "🔥", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "NONE", "desc": "Dùng 1 lá Đen như Trảm Hỏa."},
+	"mong_luc": {"name": "Mộng Lục", "icon": "📖", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Chọn cặp Trang Sách sẽ lật: cùng màu rút 2, khác màu rút 1."},
+	"trong_tran": {"name": "Trống Trận", "icon": "🥁", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Đủ 3 Nhịp: tự chọn 1 người rút 1 lá, hoặc giữ Nhịp chưa gõ."},
+	"giu_lang": {"name": "Giữ Làng", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Đặt 1 lá úp thành Lũy (tối đa 3)."},
+	"tu_chien": {"name": "Tử Chiến", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Hạn định: tuyên bố Tử Chiến khi Lũy cuối mất hoặc hấp hối."},
+	"mo_dat": {"name": "Mở Đất", "icon": "✦", "active": false, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Cuối lượt đặt Bãi (tối đa 3); bỏ Bãi giảm chắc chắn 1 sát thương."},
+	"an_bien": {"name": "An Biên", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Giác tỉnh đủ 3 Bãi: đồng đội nhận Bãi, +1 trữ bài, Trảm xa thêm 1."},
+	"cai_cong": {"name": "Cài Cổng", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Đặt 1 lá úp làm Cổng; lật đúng hoàn lá Cổng, lật sai lấy lá địch vừa dùng."},
+	"dem_mo": {"name": "Đêm Mở", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Hạn định: đầu lượt chính, nhận lá Cổng vào tay; mọi lá tay dùng như Trảm, không giới hạn, không bỏ thêm."},
+	"lap_trieu": {"name": "Lập Triều", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Bỏ 1 lá bãi chức/phong chức Quan Văn/Quan Võ cho đồng đội (không phong chính Lý Bí). Quan Văn: Cẩm Nang đơn mục tiêu chọn thêm 1 mục tiêu."},
+	"phong_quan": {"name": "Lập Triều", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Bỏ 1 lá bãi chức/phong chức Quan Văn/Quan Võ cho đồng đội (không phong chính Lý Bí)."},
+	"van_xuan": {"name": "Vạn Xuân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Lần đầu hai chức cùng kích hoạt: +1 máu tối đa, hồi 1; vòng sau chỉ hồi 1. Chức ngửa: địch xa Lý Bí thêm 1, trữ bài +1/chức. Lật úp chức giảm 1 sát thương cho vua."},
+	"nam_de": {"name": "Vạn Xuân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Lần đầu hai chức cùng kích hoạt: +1 máu tối đa, hồi 1; vòng sau chỉ hồi 1."},
+	"tam_tich": {"name": "Tam Tích", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Đặt 1 lá úp thành Cốc/Y/Khí theo loại lá."},
+	"tran_nam": {"name": "Trấn Nam", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Kho đủ 3 loại thành pháo đài hậu cần."},
+	"binh_thue": {"name": "Bình Thuế", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "San bài giữa hai người chênh lệch ít nhất 2 lá, có thể chọn chính Khúc Hạo. Người thu thuế chọn lá úp như cướp; Khoan Giản tối đa 3 lần/vòng."},
+	"giap_xa": {"name": "Giáp Xã", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Bỏ 1 lá chuyển dấu Giáp."},
+	"phan_chinh": {"name": "Phản Chính", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Địch gây sát thương cho đội bạn nhận Nghịch tối đa 2. Không bỏ Nghịch để vẫn tấn công: Ngô chọn 1 người và chính mình, người có Nghịch đưa mỗi người 1 lá; không đủ 2 lá không được chọn."},
+	"khoan_tha": {"name": "Khoan Tha", "icon": "✦", "active": false, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Tha người có Nghịch: lấy trang bị về cho chính Ngô hoặc đồng đội, hủy thêm 1 lá trên tay họ, đặt Ân/nhận Nhân. Ân đưa lá cho Ngô, Ngô có thể cho người mình chỉ định."},
+	"doc_nhi": {"name": "Độc Nhĩ", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Đầu lượt người chơi khác, hỏi có sử dụng Độc Nhĩ không; nếu dùng, đoán loại lá đầu tiên họ dùng."},
+	"do_dong": {"name": "Đỗ Động", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 2 Thành giảm 1 sát thương sắp nhận."},
+	"chan_luong": {"name": "Chặn Lương", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Chọn người bị chặn lương: đưa 1 lá úp đặt Lương trên bàn (tối đa 3) hoặc bỏ trang bị."},
+	"doat_trai": {"name": "Đoạt Trại", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trảm gây sát thương có thể lật Lương trên bàn; đủ 3 Kho Lương đưa 1 Lương cho 1 người chọn, có thể chính mình."},
+	"co_lau_nguyen_bac": {"name": "Cờ Lau", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Chọn thế Công/Thủ/Mưu cho Nguyễn Bặc và tối đa 2 người bạn; Thủ tối đa 1 lần/vòng."},
+	"dinh_quoc_nguyen_bac": {"name": "Định Quốc", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Giác tỉnh: đổi thế giữa pha hoặc cứu đồng đội hấp hối."},
+	# Chữa skill đợt 2 (10 tướng): active = nút chủ động server-first, prompt AWAIT_SKILL_DOT2.
+	"dinh_muu": {"name": "Định Mưu", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Đầu lượt bỏ 1 lá chuyển Kẻ Tiếm sang người bạn chọn (2v2 không chọn đồng minh)."},
+	"tru_gian": {"name": "Trừ Gian", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Hạn định: đủ ít nhất 2 Chứng, lật Mưu bỏ toàn bộ Chứng trừ Kẻ Tiếm."},
+	"phat_chan": {"name": "Phát Chẩn", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Bỏ 1 lá cho người ít bài hơn hoặc hồi máu cho người mất máu bằng lá Đỏ/Cam; nhận Ân."},
+	"ngu_chinh": {"name": "Ngự Chinh", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trảm gây sát thương bỏ 1 Ân; tha kẻ hấp hối; đủ 3 Ân Ân Xá."},
+	"cay_tich": {"name": "Cày Tịch", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Đặt 1 lá úp thành Ruộng (tối đa 3)."},
+	"nhiep_trieu": {"name": "Nhiếp Triều", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 1 Mùa đổi mục tiêu Cẩm Nang hoặc ép bỏ thêm lá cùng màu; hết giờ không phát động."},
+	"dap_dat": {"name": "Đắp Đất", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "Đặt 1 lá úp thành Bao Đất trước địch làm Thành (tối đa 3)."},
+	"leo_thanh": {"name": "Leo Thành", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Đủ 3 Bao Đất: lật toàn bộ leo thành đánh Thành."},
+	"ao_cham": {"name": "Áo Chàm", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Chọn Trong Rừng (không Trảm, đặt Bẫy) hoặc Ra Bìa Rừng (Trảm người có Bẫy không giới hạn khoảng cách)."},
+	"vuon_trong": {"name": "Vườn Trống", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trang bị sắp mất thành Kho Rừng tối đa 2."},
+	"khai_trieu": {"name": "Khai Triều", "icon": "✦", "active": false, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Ban Quan Văn/Quan Võ cho hai người bạn; tích Triều tối đa 3."},
+	"nhuong_ngoi": {"name": "Nhường Ngôi", "icon": "✦", "active": false, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Giác tỉnh đủ 3 Triều: chuyển Quan sang Tân Vương, không dùng Trảm nữa."},
+	"oan_han": {"name": "Oán Hận", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Bỏ 2 Oán, dùng 1 lá tay như Trảm không giới hạn khoảng cách vào người gây Oán gần nhất."},
+	"di_ngon": {"name": "Di Ngôn", "icon": "✦", "active": false, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Hấp hối/chết chọn người bạn nhận Di Ngôn báo thù."},
+	"doat_sao": {"name": "Đoạt Sáo", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Địch đeo trang bị mới hoặc Trảm bị Đỡ nhận Sáo tối đa 2."},
+	"tung_binh": {"name": "Tụng Bình", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "Bỏ 1 Sáo trên địch chọn: người bạn hồi 1 máu hoặc địch bỏ 1 trang bị (1 lần/lượt)."},
+	"nat_cam": {"name": "Nát Cam", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Bỏ 1 Chí Trảm không giới hạn khoảng cách; đầu lượt bỏ 2 Chí thêm 1 Trảm."},
+	"co_nghia": {"name": "Cờ Nghĩa", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Đủ 3 Chí dựng Cờ Nghĩa cả trận, giảm 1 máu tối đa."},
+	"ban_than": {"name": "Bán Than", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "Hết Than: bỏ 1 lá tay đặt lại 2 Than (tối đa 3)."},
+	"van_don_dot2": {"name": "Vân Đồn", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Địch mua Than rồi lộ đường lương nhận Thuyền Lương."},
+	# Chữa skill 35 tướng (đợt 3-6): active = nút chủ động server-first, prompt AWAIT_SKILL_35.
+	"dan_sot": {"name": "Đan Sọt", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một người bạn, họ trữ bài +1 tới đầu lượt sau của bạn."},
+	"pha_tran": {"name": "Phá Trận", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trảm của bạn bị Đỡ, bạn bỏ 1 lá để Trảm đó vẫn gây 1 sát thương."},
+	"bac_phat": {"name": "Bắc Phạt", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một địch làm mục tiêu Bắc Phạt, Trảm của bạn vào họ không giới hạn khoảng cách."},
+	"tu_tiet": {"name": "Tử Tiết", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn sắp chết, gây 1 sát thương cho mục tiêu Bắc Phạt rồi mới xử lý hấp hối."},
+	"giu_thanh": {"name": "Giữ Thành", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch Trảm bạn, họ bỏ 1 lá mới được gây sát thương."},
+	"tuan_tiet": {"name": "Tuẫn Tiết", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn chết, chọn một địch bỏ toàn bộ trang bị."},
+	"ho_quoc": {"name": "Hộ Quốc", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn sắp chịu sát thương, bạn bỏ 1 lá Đỏ để giảm sát thương đó đi 1."},
+	"linh_ung": {"name": "Linh Ứng", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn hồi máu cho người khác, người đó nhận thêm 1 lá từ tay bạn."},
+	"song_lon": {"name": "Sóng Lớn", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt, mọi người khoảng cách 1 với bạn bỏ 1 lá hoặc lùi xa bạn 1 khoảng cách tới đầu lượt sau."},
+	"cuoi_song": {"name": "Cưỡi Sóng", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn gây sát thương, bạn có thể đổi vị trí khoảng cách với mục tiêu tới đầu lượt sau."},
+	"tu_chu": {"name": "Tự Chủ", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu trận chọn một người bạn làm đất tự chủ, địch dùng Cẩm Nang đơn mục tiêu vào họ phải bỏ thêm 1 lá."},
+	"an_dan": {"name": "An Dân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt người đó, họ có thể đưa bạn 1 lá để hồi 1 máu."},
+	"hoi_huong": {"name": "Hồi Hương", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn bị địch lấy hoặc hủy bài, bạn nhận 1 Nghĩa tối đa 3."},
+	"nghia_quan": {"name": "Nghĩa Quân", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "bỏ 2 Nghĩa để dùng 1 lá như Trảm không giới hạn khoảng cách."},
+	"can_gian": {"name": "Can Gián", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn dùng Cẩm Nang gây sát thương, bạn có thể hủy lá đó để họ hồi 1 máu."},
+	"thanh_liem": {"name": "Thanh Liêm", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn không nhận bài từ người khác; mỗi vòng đầu tiên bạn từ chối nhận bài, bạn hồi 1 máu."},
+	"xuat_gia": {"name": "Xuất Gia", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt chọn Tu hoặc Tục tới đầu lượt sau; Tu thì không Trảm nhưng giảm 1 sát thương nhận vào, Tục thì Trảm không giới hạn khoảng cách."},
+	"tu_bi": {"name": "Từ Bi", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn cứu người hấp hối, bạn hồi 1 máu."},
+	"lan_nuoc": {"name": "Lặn Nước", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch Trảm bạn ở khoảng cách trên 1, Trảm đó mất tác dụng."},
+	"duc_thuyen": {"name": "Đục Thuyền", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "pha hành động, bỏ 1 lá Đen để hủy 1 trang bị của địch khoảng cách trên 1."},
+	"voi_chien": {"name": "Voi Chiến", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trảm của bạn gây sát thương, mục tiêu bỏ 1 trang bị hoặc 2 lá tay."},
+	"giam_tran": {"name": "Giẫm Trận", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt, địch khoảng cách 1 với bạn không dùng Trảm vào người bạn trong vòng này trừ khi bỏ 1 trang bị."},
+	"giu_so": {"name": "Giữ Sổ", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu trận xem bài tay một địch, ghi nhớ một lá trong đó."},
+	"doi_chieu": {"name": "Đối Chiếu", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch đó dùng đúng lá đã ghi, bạn hủy lá đó và họ bỏ 1 lá khác."},
+	"nhiep_chinh": {"name": "Nhiếp Chính", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một người bạn, lượt này họ dùng thêm 1 Trảm."},
+	"thoai_vi": {"name": "Thoái Vị", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn sắp chịu sát thương chí tử, chuyển sát thương đó sang người bạn đã chọn gần nhất nếu họ còn trên 1 máu."},
+	"ho_gia": {"name": "Hộ Giá", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn sắp chịu sát thương Trảm, bạn bỏ 1 lá để nhận sát thương đó thay họ."},
+	"trung_nghia": {"name": "Trung Nghĩa", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn nhận sát thương thay người khác, bạn nhận 1 Nghĩa tối đa 3; bỏ 2 Nghĩa hồi 1 máu."},
+	"cai_cach": {"name": "Cải Cách", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt, mọi người bỏ 1 lá rồi nhận 1 lá từ tay người bên trái."},
+	"tien_giay": {"name": "Tiền Giấy", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "pha hành động, bỏ 2 lá cùng màu để dùng như một Cẩm Nang đơn mục tiêu bất kỳ đã xuất hiện trong trận."},
+	"phuc_quoc": {"name": "Phục Quốc", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn ở thế yếu máu nhất bàn, Trảm của bạn +1 sát thương."},
+	"hich_van": {"name": "Hịch Văn", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "đầu lượt bỏ 1 lá, người bạn chọn dùng thêm 1 Trảm trong lượt của họ."},
+	"thuan_thien": {"name": "Thuận Thiên", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu trận nhận Kiếm Thuận Thiên; Trảm bằng kiếm này bị Đỡ thì mục tiêu bỏ 1 lá."},
+	"binh_ngo": {"name": "Bình Ngô", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn gây sát thương cho địch máu cao nhất bàn, người bạn hồi 1 máu."},
+	"lieu_than": {"name": "Liều Thân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn sắp chịu sát thương chí tử, bạn nhận toàn bộ sát thương đó thay họ."},
+	"phuc_binh": {"name": "Phục Binh", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "đầu lượt đặt 1 lá úp; địch Trảm người bạn, lật lá úp, cùng màu lá Trảm thì hủy Trảm đó."},
+	"dem_tap": {"name": "Đêm Tập", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "lá úp bị lật mà không hủy được Trảm, bạn dùng lá đó như Trảm vào kẻ tấn công."},
+	"tien_phong": {"name": "Tiên Phong", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "lượt đầu tiên của bạn, Trảm không giới hạn khoảng cách và dùng thêm 1 Trảm."},
+	"doat_co": {"name": "Đoạt Cờ", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn gây sát thương cho địch có trang bị, lấy 1 trang bị của họ đưa cho một người bạn."},
+	"vay_thanh_xao": {"name": "Vây Thành", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một địch, vòng này họ không nhận bài từ người khác."},
+	"tuyet_luong": {"name": "Tuyệt Lương", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch đó đầu lượt không bỏ 1 trang bị thì lượt này không dùng Cẩm Nang."},
+	"giu_ai": {"name": "Giữ Ải", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch khoảng cách 1 với bạn dùng Trảm vào người khác phải bỏ 1 lá."},
+	"chan_duong": {"name": "Chặn Đường", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn bị Trảm, kẻ tấn công lượt sau không dùng Trảm."},
+	"bach_dang": {"name": "Bạch Đằng", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch dùng trang bị ngựa hoặc thuyền, bạn hủy trang bị đó."},
+	"tho_phu": {"name": "Thơ Phú", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "đầu lượt bỏ 1 lá, một người bạn trữ bài +1 và khoảng cách địch tới họ +1 tới đầu lượt sau của bạn."},
+	"su_bo": {"name": "Sứ Bộ", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một địch, xem 1 lá bài tay của họ."},
+	"doi_dap": {"name": "Đối Đáp", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch đó dùng lá bạn đã xem, bạn bỏ 1 lá cùng màu để hủy lá đó."},
+	"tran_bien": {"name": "Trấn Biên", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch khoảng cách xa nhất với bạn dùng Cẩm Nang đơn mục tiêu vào đội bạn phải bỏ thêm 1 lá."},
+	"tuan_tra": {"name": "Tuần Tra", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt, bạn đổi khoảng cách với một địch tới đầu lượt sau."},
+	"mat_thu": {"name": "Mật Thư", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "đầu lượt đặt 1 lá úp; bạn sắp chịu sát thương, lật lá úp, là lá Đỏ thì giảm 1 sát thương."},
+	"giau_tin": {"name": "Giấu Tin", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "lá úp không phải Đỏ, đưa lá đó cho một người bạn."},
+	"ky_binh": {"name": "Kỳ Binh", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn Trảm địch khoảng cách trên 1, Trảm đó không thể bị Đỡ bằng lá Đen."},
+	"danh_up": {"name": "Đánh Úp", "icon": "✦", "active": true, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "đầu lượt bỏ 1 trang bị, lượt này Trảm của bạn không giới hạn khoảng cách."},
+	"thuy_quan": {"name": "Thủy Quân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn đeo trang bị, khoảng cách địch tới bạn +1 tới đầu lượt sau."},
+	"dot_thuyen": {"name": "Đốt Thuyền", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "pha hành động, hủy 1 trang bị của địch, địch đó bỏ 1 lá tay."},
+	"dung_tuong": {"name": "Dũng Tướng", "icon": "✦", "active": true, "needs_card": true, "needs_target": true, "prompt_card": "Bài", "desc": "lá Đen của bạn dùng như Trảm không giới hạn khoảng cách."},
+	"quyet_chien": {"name": "Quyết Chiến", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một địch, vòng này bạn và họ chỉ Trảm được nhau."},
+	"an_than": {"name": "Ẩn Thân", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "lá úp không dùng được, bạn nhận lại lá đó và khoảng cách địch tới bạn +1 tới đầu lượt sau."},
+	"khuyen_doi": {"name": "Khuyển Đội", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "Trảm của bạn gây sát thương, lấy 1 lá bài tay của mục tiêu."},
+	"san_moi": {"name": "Săn Mồi", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "địch máu thấp nhất bàn, khoảng cách từ bạn tới họ luôn là 1."},
+	"lao_tuong": {"name": "Lão Tướng", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn máu càng thấp, trữ bài càng nhiều, mỗi máu đã mất trữ bài +1."},
+	"tran_quan": {"name": "Trấn Quân", "icon": "✦", "active": true, "needs_card": true, "needs_target": false, "prompt_card": "Bài", "desc": "đầu lượt, người bạn máu thấp nhất hồi 1 máu nếu bạn bỏ 1 lá."},
+	"du_kich": {"name": "Du Kích", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn gây sát thương, khoảng cách địch tới bạn +1 tới đầu lượt sau."},
+	"rut_lui": {"name": "Rút Lui", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "bạn sắp chịu sát thương, bỏ 1 lá để hủy sát thương đó và lượt sau không Trảm."},
+	"nghia_binh": {"name": "Nghĩa Binh", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn gây sát thương, bạn nhận 1 Nghĩa tối đa 3."},
+	"pha_vay": {"name": "Phá Vây", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "bỏ 2 Nghĩa, một người bạn dùng thêm 1 Trảm không giới hạn khoảng cách trong lượt của họ."},
+	"ho_tong": {"name": "Hộ Tống", "icon": "✦", "active": true, "needs_card": false, "needs_target": true, "prompt_card": "NONE", "desc": "đầu lượt chọn một người bạn, địch Trảm họ phải bỏ 1 lá."},
+	"mo_duong": {"name": "Mở Đường", "icon": "✦", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": "người bạn đó Trảm, Trảm bỏ qua 1 khoảng cách."},
+	"anh_linh": {"name": "Anh Linh", "icon": "🕯️", "active": false, "needs_card": false, "needs_target": false, "prompt_card": "NONE", "desc": ""},
+}
+# Skill tướng 81-90: active = nút bấm trong lượt; needs_card/needs_target/allow_self cho luồng chọn;
+# card_kind = loại lá bắt buộc khi chọn trên tay (cam_nang/tram); prompt_card = loại bài phải chọn khi
+# server hỏi AWAIT_SKILL_8190 (NONE = chỉ xác nhận/bỏ qua; server ghi đè bằng promptCard/requiredType).
+const SKILL_8190 := {
+	"da_tap": {"name": "Dạ Tập", "icon": "🔥", "active": true, "needs_card": true, "needs_target": true, "allow_self": false, "card_kind": "cam_nang", "prompt_card": "Bài", "desc": "Bỏ 1 Cẩm Nang, chọn 1 trang bị của địch trong khoảng cách 2 bí mật đặt dấu Lửa (1 lần/lượt)."},
+	"vay_thanh": {"name": "Vây Thành", "icon": "🏯", "active": true, "needs_card": true, "needs_target": true, "allow_self": false, "card_kind": "", "prompt_card": "NONE", "desc": "Bỏ 1 lá, đặt dấu Vây lên 1 địch (tối đa 2 dấu/người; 1 lần/lượt)."},
+	"khu_mat": {"name": "Khu Mật", "icon": "📜", "active": true, "needs_card": true, "needs_target": true, "allow_self": true, "card_kind": "", "prompt_card": "NONE", "desc": "Đặt 1 lá úp làm Mật Lệnh cho 1 người bạn tự chọn (bấm avatar của mình để chọn chính mình)."},
+	"mang_giac": {"name": "Mắng Giặc", "icon": "🗣️", "active": false, "needs_card": false, "needs_target": false, "allow_self": false, "card_kind": "", "prompt_card": "NONE", "desc": ""},
+	"cau_phong": {"name": "Cầu Phong", "icon": "✉️", "active": true, "needs_card": true, "needs_target": true, "allow_self": false, "card_kind": "", "prompt_card": "NONE", "desc": "Đưa 1 lá úp cho 1 địch làm Quốc Thư (1 lần/lượt)."},
+	"chi_linh": {"name": "Chí Linh", "icon": "⛰️", "active": false, "needs_card": false, "needs_target": false, "allow_self": false, "card_kind": "", "prompt_card": "Bài", "desc": ""},
+	"tam_cong": {"name": "Tâm Công", "icon": "🕊️", "active": true, "needs_card": false, "needs_target": true, "allow_self": false, "card_kind": "", "prompt_card": "Bài", "desc": "Chọn 1 địch đặt dấu Dụ Hàng (tối đa 3 dấu/người; 1 lần/lượt, không dùng cùng lượt với Bình Ngô)."},
+	"ao_bao": {"name": "Áo Bào", "icon": "🧥", "active": false, "needs_card": false, "needs_target": false, "allow_self": false, "card_kind": "", "prompt_card": "NONE", "desc": ""},
+	"dia_dao": {"name": "Địa Đạo", "icon": "🕳️", "active": true, "needs_card": true, "needs_target": true, "allow_self": false, "card_kind": "", "prompt_card": "Cẩm Nang", "desc": "Bỏ 1 lá đào Hầm dưới 1 người trong khoảng cách 2 (tối đa 2 Hầm). Có Hầm dưới mình thì bấm để chọn Cẩm Nang lấp Hầm."},
+	"ma_yen": {"name": "Mã Yên", "icon": "🐎", "active": true, "needs_card": true, "needs_target": false, "allow_self": false, "card_kind": "tram", "prompt_card": "NONE", "desc": "Đặt 1 lá Trảm úp làm Phục Binh (tối đa 1; 1 lần/vòng)."},
 }
 # UI Node References
 @onready var table_top: Control = $TableTop
@@ -235,6 +566,10 @@ var action_btn_box: HBoxContainer = null
 @onready var hich_recast_btn: Button = ($TableTop/ActionButtonsBar/HichRecastBtn if has_node("TableTop/ActionButtonsBar/HichRecastBtn") else $TableTop/HichRecastBtn) as Button
 @onready var end_turn_btn: Button = ($TableTop/ActionButtonsBar/EndTurnBtn if has_node("TableTop/ActionButtonsBar/EndTurnBtn") else $TableTop/EndTurnBtn) as Button
 @onready var turn_indicator: Label = $TableTop/TurnInfoBar/TurnLabel
+var _afk_banner: PanelContainer = null
+var _afk_back_btn: Button = null
+var _afk_im_back_busy: bool = false
+var _afk_streak_known: int = -1
 
 @onready var center_showcase: Control = $CenterArea/CardShowcase
 @onready var showcase_card_slot: Control = $CenterArea/CardShowcase/CardSlot
@@ -296,24 +631,228 @@ var my_team_is_dragon: bool = true
 var current_turn_seat: int = 1
 var turn_generation: int = 0
 var battle_seat_count: int = 4
-var campaign_attack_panel: PanelContainer
-var campaign_attack_rows: VBoxContainer
-var campaign_wait_status: Label
-var campaign_view_seat := -1
-var campaign_queue_panel: PanelContainer = null
-var campaign_queue_rows: VBoxContainer = null
-var campaign_poll_at := 0
-var campaign_queue_signature := ""
+# Pháp lý trong trận: panel legal_email_panel (thẻ #16), chỉ hiện khi máy chủ trả cờ.
+var _legal_panel: Control = null
+var _legal_heartbeat_at := 0
+var _legal_warned := {}
+var _legal_overlay_shown := false
 var battle_seat_nodes: Dictionary = {}
+var ally_hand_panels: Dictionary = {}
+var ally_hand_expanded_seat: int = 0
+var ally_hand_strip: PanelContainer = null
+var ally_hand_signature: String = ""
+var ally_hand_refresh_timer: float = 0.0
+var ally_hand_last_toggle_ms: int = 0
+var _battle_original_canvas := Vector2i(1280, 720) # GIAM-GIAO-DIEN-CUM-B-20261228
+var _battle_exiting := false # SUA-LOI-B-20261231: chan resize khi _exit_tree
+func _is_compact_canvas() -> bool:
+	return get_window().size.y < 560
+func _resize_battle_canvas() -> void:
+	if _battle_exiting or not is_inside_tree():
+		return
+	var window_size := get_window().size
+	if window_size.x < 320 or window_size.y < 180:
+		window_size = Vector2i(get_viewport_rect().size)
+	var height := clampi(window_size.y, 360, 720)
+	var target := Vector2i(roundi(float(window_size.x) * height / maxf(1, window_size.y)), height)
+	if get_window().content_scale_size != target:
+		get_window().content_scale_size = target
+	_apply_compact_battle_layout.call_deferred()
+func _apply_compact_battle_layout() -> void:
+	if _battle_exiting or not is_inside_tree():
+		return
+	# GIAM-GIAO-DIEN-CUM-B-20261228: nut quyet dinh/X/tab >=44px vat ly o canvas 1:1,
+	# goc phai khong chong/cat, popup phan ung khong che tay bai.
+	var compact := _is_compact_canvas()
+	for btn in [dodge_confirm_btn, dodge_pass_btn, rescue_confirm_btn, rescue_pass_btn]:
+		if is_instance_valid(btn):
+			btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 48.0)
+			btn.add_theme_font_size_override("font_size", 15)
+	if is_instance_valid(dodge_khien_may_btn):
+		dodge_khien_may_btn.custom_minimum_size = Vector2(190, 48)
+	if is_instance_valid(thien_tam_btn):
+		thien_tam_btn.custom_minimum_size.y = maxf(thien_tam_btn.custom_minimum_size.y, 48.0)
+	if is_instance_valid(victory_return_btn):
+		victory_return_btn.custom_minimum_size = Vector2(200, 48)
+	for modal in [dodge_modal, rescue_modal]:
+		var dim := modal.get_node_or_null("Dim") as Control
+		if is_instance_valid(dim):
+			if compact:
+				# SUA-LOI-B: modal phan ung neo cao hon, day khong de tay bai.
+				dim.anchor_top = 0.02
+				dim.anchor_bottom = 0.64
+			else:
+				dim.anchor_top = 0.53 if modal == dodge_modal else 0.50
+				dim.anchor_bottom = 0.77
+		var box := modal.get_node_or_null("Dim/Box") as Control
+		if is_instance_valid(box) and compact:
+			box.custom_minimum_size.x = minf(540.0, get_viewport_rect().size.x - 32.0)
+	if is_instance_valid(battle_util_bar):
+		# GIAO-DIEN-1421-D: 1280 thanh util cu (-284..-90) de ten ghe
+		# tren-phai VT8; gon nhu compact, nut can phai khe deck 8px.
+		battle_util_bar.offset_left = -216.0
+		battle_util_bar.offset_right = -66.0
+		battle_util_bar.offset_top = 8.0
+		battle_util_bar.offset_bottom = 56.0
+	if is_instance_valid(deck_hud):
+		deck_hud.offset_left = -58.0
+		deck_hud.offset_right = -10.0
+		deck_hud.offset_top = 8.0
+		deck_hud.offset_bottom = 64.0
+	if is_instance_valid(history_button):
+		history_button.custom_minimum_size = Vector2(98, 44)
+		history_button.size = Vector2(98, 44)
+		history_button.position = Vector2(10, 8)
+		history_button.add_theme_font_size_override("font_size", 12)
+	if is_instance_valid(bounty_chip):
+		# Truoc day de (222,10) chong nut THOAI; compact dua xuong duoi
+		# thanh tien ich goc phai, cao 44.
+		bounty_chip.custom_minimum_size = Vector2(132, 44)
+		bounty_chip.size = Vector2(132, 44)
+		# GIAO-DIEN-1421-D: chip cu (W-252,60) de ghe tren-phai VT5/8
+		# moi kho compact; 1280 VT5 de ghe tren-trai, VT8 khong con khe
+		# hang tren nen xuong giua ban duoi hang ghe tren (y248).
+		var bounty_vp := get_viewport_rect().size
+		if compact and bounty_vp.x < 760.0 and battle_seat_count >= 5:
+			bounty_chip.custom_minimum_size = Vector2(96, 44)
+			bounty_chip.size = Vector2(96, 44)
+			bounty_chip.position = Vector2(326, 8)
+		elif compact and bounty_vp.x < 760.0 and battle_seat_count == 4:
+			bounty_chip.custom_minimum_size = Vector2(124, 44)
+			bounty_chip.size = Vector2(124, 44)
+			bounty_chip.position = Vector2(112, 8)
+		elif compact and battle_seat_count >= 5:
+			bounty_chip.position = Vector2(bounty_vp.x * 0.5 - 66.0, 8)
+		elif not compact and battle_seat_count == 8:
+			bounty_chip.position = Vector2(bounty_vp.x * 0.5 - 66.0, 248)
+		elif not compact and battle_seat_count == 5:
+			bounty_chip.position = Vector2(bounty_vp.x * 0.5 - 66.0, 8)
+		elif compact:
+			bounty_chip.position = Vector2(bounty_vp.x - 252.0, 60.0)
+		else:
+			bounty_chip.position = Vector2(222, 10)
+		bounty_chip.add_theme_font_size_override("font_size", 12)
+	if is_instance_valid(desc_text):
+		# FIX1091/DD101: desc can tren, khong ellipsis mat nghia.
+		# DD162: bo tran 2 dong (DD130: Mieng/Thuy/Xich mat dong 3+);
+		# bar cao theo so dong o _relayout_hand_cards, vuot tran thi cuon.
+		desc_text.add_theme_font_size_override("font_size", 10 if compact else 17)
+		desc_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if compact else VERTICAL_ALIGNMENT_CENTER
+		desc_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_text.clip_text = false
+		desc_text.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		desc_text.max_lines_visible = -1
+	for child in get_children():
+		if child.get_script() and "chat_panel" in str(child.get_script().resource_path):
+			var chat_toggle = child.get("toggle_button") as Control
+			if is_instance_valid(chat_toggle):
+				# DD101: cao 48 de motion scale 0,96 van >=44px vat ly.
+				chat_toggle.custom_minimum_size = Vector2(99, 48)
+				chat_toggle.size = Vector2(99, 48)
+				# SUA-LOI-B: compact 2v2 ghe tren y30, chat xuong duoi lich su
+				# (x118 khe 8 voi ghe dong minh x<=110); 5/8 ghe tren y>=78
+				# nen giu hang tren. Ngoai compact tra ve cho cu.
+				# GIAO-DIEN-1421-D: 1v1 compact chat/thoai hang tren de
+				# ten doi thu giua; 1280 VT8 de ten ghe tren-trai.
+				# Xep cot trai duoi NHAT KY khi khong compact, cot
+				# x118 khi compact 2/4 ghe (ghe dong minh chiem x<=110).
+				if compact and battle_seat_count in [2, 4]:
+					chat_toggle.position = Vector2(118, 56)
+				elif compact:
+					chat_toggle.position = Vector2(118, 6)
+				else:
+					chat_toggle.position = Vector2(10, 56)
+		if child.get_script() and "quick_phrase" in str(child.get_script().resource_path):
+			for qp_node in child.find_children("*", "Button", true, false):
+				var qp_btn := qp_node as Button
+				if "THOẠI" in qp_btn.text.to_upper():
+					qp_btn.custom_minimum_size = Vector2(99, 48)
+					qp_btn.size = Vector2(99, 48)
+					if compact and battle_seat_count in [2, 4]:
+						# SUA-LOI-B: THOAI duoi CHAT moi kho compact 2v2;
+						# (225,56) o 844 cham goc ten ghe tren (x315).
+						qp_btn.position = Vector2(118, 108)
+					elif compact:
+						qp_btn.position = Vector2(225, 6)
+					else:
+						qp_btn.position = Vector2(10, 108)
+					break
+	# SUA-LOI-B: kho <760 nut hanh dong gon de CardDescBar con >=150px.
+	if is_instance_valid(card_play_btn):
+		card_play_btn.custom_minimum_size.x = 132.0 if compact and get_viewport_rect().size.x < 760.0 else 192.0
+	if is_instance_valid(end_turn_btn):
+		end_turn_btn.custom_minimum_size.x = 108.0 if compact and get_viewport_rect().size.x < 760.0 else 159.0
+	# DD101 (phieu DD32-1): CardDescBar chi hien chu, khong duoc an cham.
+	# Scroll mac dinh STOP nen chan tam CardPlayBtn o 844x390 (hover trung
+	# TableTop/CardDescBar/Margin/Scroll, khong gui send_play_card).
+	var dd101_desc_bar := get_node_or_null("TableTop/CardDescBar") as Control
+	if is_instance_valid(dd101_desc_bar):
+		dd101_desc_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for dd101_n in dd101_desc_bar.find_children("*", "Control", true, false):
+			(dd101_n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# DD162/DD208: Scroll chi STOP khi desc that su vuot tran cao bar
+		# (_relayout_hand_cards bat/tat theo so dong); mac dinh IGNORE de
+		# click xuyen qua bar chon muc tieu avatar vung chong (DD181).
+		# _relayout giu bar dung truoc nut hanh dong khe 8px (DD101) nen
+		# rect Scroll khong giao CardPlayBtn ke ca khi STOP.
+		dd101_desc_bar.z_as_relative = false
+		dd101_desc_bar.z_index = 0
+		var dd162_scroll := dd101_desc_bar.get_node_or_null("Margin/Scroll") as ScrollContainer
+		if is_instance_valid(dd162_scroll):
+			dd162_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dd162_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+			dd162_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if is_instance_valid(card_play_btn):
+		card_play_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_relayout_hand_cards()
 var ai_turn_watchdog_seat: int = -1
 var ai_turn_watchdog_elapsed: float = 0.0
 var ai_turn_watchdog_active: bool = false
 var ai_turn_watchdog_recovering: bool = false
 
+func _uses_2v2_portrait_layout() -> bool:
+	return battle_seat_count == 4 and battle_mode_id == "2v2"
+
+func _uses_dynasty_portrait_layout(seat_count: int) -> bool:
+	return seat_count in [5, 8] and battle_mode_id in ["dynasty_5", "dynasty_8", "quoc_chien", "4v4", "ffa_8"]
+
+# Một nguồn số ghế theo mode (gương modeRegistry server): Quốc Chiến/4v4/
+# Loạn Chiến 8 luôn 8 ghế kể cả draft về ít hơn vì ghế máy lấp chỗ.
+func _mode_seat_count(mode_id: String, draft_size: int) -> int:
+	match mode_id:
+		"guild_boss_solo", "1v1": return 2
+		"dynasty_5": return 5
+		"dynasty_8", "quoc_chien", "4v4", "ffa_8": return 8
+		"ffa_4", "boss_coop", "brawl_weekly", "2v2": return 4
+	return maxi(4, draft_size)
+
+func _apply_seat_touch_and_status(avatar: Control, holder: Control, compact_fit: float) -> void:
+	# GIAO-DIEN-1421-D: (1) nhan XICH/HAP HOI trong khung cho ghe ma
+	# nhan tren khung de hang HUD hoac cat dinh (ghe tren/canh/dong
+	# minh, dinh khung <100px); (2) bu hitbox nut ten/"?"/ky nang
+	# len >=44px vat ly sau scale ghe x compact_fit (640: 27-38px).
+	if not is_instance_valid(avatar):
+		return
+	var vp_y := get_viewport_rect().size.y
+	var holder_top := holder.anchor_top * vp_y + holder.offset_top
+	if avatar.has_method("set_status_inside_frame"):
+		avatar.set_status_inside_frame(holder_top < 100.0)
+	if avatar.has_method("set_touch_min_units"):
+		var seat_scale := maxf(0.4, holder.size.x / 166.0)
+		avatar.set_touch_min_units(44.0 / (seat_scale * maxf(0.5, compact_fit)))
+
 func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 	var map: Dictionary = {}
 	var base_nodes: Array = [seat_bottom_right, seat_top_right, seat_top_left, seat_mid_left]
 	var seats_root: Control = $TableTop/Seats
+	# SUA-LOI-B: compact duoi chuan 844x390 thu ghe tai cho theo viewport
+	# (640x360 -> 0,68) de ghe tren/canh khong de nhau; 844/932 giu 1,0.
+	var compact_fit := 1.0
+	var fit_vp := get_viewport_rect().size
+	if _is_compact_canvas() and fit_vp.x > 100.0:
+		# SUA-LOI-B: tinh theo viewport canvas (seats_root.size luc init
+		# co the con la kich thuoc scene cu, lam 640x360 khong thu ghe).
+		compact_fit = clampf(minf((fit_vp.x - 206.0) / 640.0, fit_vp.y / 390.0), 0.62, 1.0) # GIAO-DIEN-1421-D: khe goc ghe canh/tren 640
 	var center := Vector2(640.0, 355.0)
 	var radius := Vector2(470.0, 220.0)
 	# Eight players need separate slots around the table instead of sharing
@@ -339,19 +878,100 @@ func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 			holder = Control.new()
 			holder.name = "DynastySeat%d" % (offset + 1)
 			holder.set_meta("dynamic_battle_seat", true)
-			holder.custom_minimum_size = Vector2(114, 158) if seat_count == 8 else Vector2(126, 174)
+			holder.custom_minimum_size = Vector2(160, 219)
 			seats_root.add_child(holder)
 			avatar = GeneralAvatarScene.instantiate()
 			holder.add_child(avatar)
+		avatar.scale = Vector2.ONE
+		if _uses_dynasty_portrait_layout(seat_count):
+			# Vương Triều dùng chung khung dọc gọn của 2v2: bản thân lớn nhất
+			# góc dưới-phải, người khác thu nhỏ theo số người (8: 124x172,
+			# 5: 140x194) bằng cách scale nguyên khung 166x230.
+			# HINH-BO-VUONG-TRIEU-COMPACT-20261229: compact dien thoai thu frame
+			# nhu 2v2; san scale 0.60 de nut ten tuong cao 74 don vi >=44px vat ly.
+			var dynasty_frame := Vector2(166, 230) if offset == 0 else (Vector2(124, 172) if seat_count == 8 else Vector2(140, 194))
+			if _is_compact_canvas():
+				# FIX1091: ghe minh cung khung compact, cot phai het chong/cat day.
+				dynasty_frame = Vector2(100, 139) if seat_count == 8 else Vector2(104, 144)
+			holder.custom_minimum_size = dynasty_frame
+			holder.size = dynasty_frame
+			avatar.custom_minimum_size = Vector2(166, 230)
+			avatar.enable_portrait_table_layout(offset == 0)
+		if _uses_2v2_portrait_layout() and seat_count == 4:
+			var bottom_right := Vector2(holder.offset_right, holder.offset_bottom)
+			# Ally (offset 3 in A-B-B-A) sits smaller at middle-left.
+			# GIAM-GIAO-DIEN-CUM-B-20261228: compact 844x390 ghe vua than man 1:1.
+			var frame_size := Vector2(140, 194) if offset == 3 else Vector2(166, 230)
+			if _is_compact_canvas():
+				frame_size = Vector2(124, 172) if offset == 0 else (Vector2(100, 139) if offset == 3 else Vector2(112, 155))
+			holder.custom_minimum_size = frame_size
+			holder.size = frame_size
+			avatar.custom_minimum_size = Vector2(166, 230) if offset == 3 else frame_size
+			if offset == 0:
+				if _is_compact_canvas():
+					bottom_right = Vector2(-8.0, -14.0) # GIAO-DIEN-1421-D plaque khong cat day
+				holder.offset_right = bottom_right.x
+				holder.offset_bottom = bottom_right.y
+				holder.offset_left = bottom_right.x - frame_size.x
+				holder.offset_top = bottom_right.y - frame_size.y
+			avatar.enable_portrait_table_layout(offset == 0)
 		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if _uses_2v2_portrait_layout() and seat_count == 4 and (offset == 3 or _is_compact_canvas()):
+			avatar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			avatar.position = Vector2.ZERO
+			avatar.size = Vector2(166, 230)
+			avatar.pivot_offset = Vector2.ZERO
+			var seat_scale := (140.0 / 166.0) if offset == 3 else 1.0
+			if _is_compact_canvas():
+				seat_scale = (124.0 / 166.0) if offset == 0 else ((100.0 / 166.0) if offset == 3 else (112.0 / 166.0))
+			if avatar.has_method("set_table_rest_scale"):
+				avatar.set_table_rest_scale(Vector2.ONE * seat_scale)
+			else:
+				avatar.scale = Vector2.ONE * seat_scale
+			# Vung cham ten tuong cao 74 don vi avatar (general_avatar_ui),
+			# >=44px vat ly o moi ti le ghe compact.
+		if _uses_dynasty_portrait_layout(seat_count) and (_is_compact_canvas() or offset > 0):
+			avatar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			avatar.position = Vector2.ZERO
+			avatar.size = Vector2(166, 230)
+			avatar.pivot_offset = Vector2.ZERO
+			var dynasty_scale := (124.0 / 166.0) if seat_count == 8 else (140.0 / 166.0)
+			if _is_compact_canvas():
+				dynasty_scale = (100.0 / 166.0) if seat_count == 8 else (104.0 / 166.0)
+			if avatar.has_method("set_table_rest_scale"):
+				avatar.set_table_rest_scale(Vector2.ONE * dynasty_scale)
+			else:
+				avatar.scale = Vector2.ONE * dynasty_scale
 		if avatar.has_method("set_compact_table_layout"):
-			avatar.set_compact_table_layout(seat_count == 8)
+			avatar.set_compact_table_layout(false)
 		# The local player keeps the existing lower-right 2v2 position. Other seats
 		# use the open upper and side arc so the lower area remains exclusively ours.
 		if offset == 0:
+			if _uses_dynasty_portrait_layout(seat_count):
+				holder.anchor_left = 1.0
+				holder.anchor_top = 1.0
+				holder.anchor_right = 1.0
+				holder.anchor_bottom = 1.0
+				if _is_compact_canvas():
+					holder.offset_left = -110.0 if seat_count == 8 else -114.0
+					# GIAO-DIEN-1421-D: day -14 de plaque duoi khung
+					# (17 don vi) khong cat day man; ghe canh nang day
+					# tuong ung de khong de ghe minh.
+					holder.offset_top = -153.0 if seat_count == 8 else -158.0
+					holder.offset_right = -10.0
+					holder.offset_bottom = -14.0
+				else:
+					holder.offset_left = -184.0
+					holder.offset_top = -252.0
+					holder.offset_right = -18.0
+					holder.offset_bottom = -22.0
 			var player_seat := ((my_seat - 1 + offset) % seat_count) + 1
 			map[player_seat] = avatar
 			battle_seat_nodes[player_seat] = avatar
+			_apply_seat_touch_and_status(avatar, holder, compact_fit)
+			if compact_fit < 1.0:
+				holder.pivot_offset = holder.size * 0.5
+				holder.scale = Vector2.ONE * compact_fit
 			continue
 		var other_index := offset - 1
 		var other_count := seat_count - 1
@@ -359,44 +979,178 @@ func _build_battle_seat_avatar_map(seat_count: int) -> Dictionary:
 		# continue counter-clockwise toward the left side.
 		var angle := -0.35 - 2.50 * float(other_index) / float(maxi(1, other_count - 1))
 		holder.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		if seat_count == 8:
+		if _uses_dynasty_portrait_layout(seat_count) and seat_count == 8 and _is_compact_canvas():
+			# 5 ghe tren y26 (100x139), 2 ghe giua tam 0.42H tranh tay bai/util.
+			if other_index == 0 or other_index == 6:
+				var on_right_c := other_index == 0
+				holder.anchor_left = 1.0 if on_right_c else 0.0
+				holder.anchor_right = holder.anchor_left
+				holder.anchor_top = 0.42
+				holder.anchor_bottom = 0.42
+				holder.offset_left = -110.0 if on_right_c else 10.0
+				holder.offset_right = -10.0 if on_right_c else 110.0
+				holder.offset_top = -69.0
+				holder.offset_bottom = 66.0 # GIAO-DIEN-1421-D khe ghe minh sau khi nang plaque
+			else:
+				var anchor_x_c: float = [0.80, 0.65, 0.5, 0.35, 0.20][other_index - 1]
+				holder.anchor_left = anchor_x_c
+				holder.anchor_right = anchor_x_c
+				holder.anchor_top = 0.0
+				holder.anchor_bottom = 0.0
+				holder.offset_left = -50.0
+				holder.offset_right = 50.0
+				# FIX1091 + GIAO-DIEN-1421-D: y80 de ten nguoi choi
+				# (y57..79) khe hang HUD day 54-56.
+				holder.offset_top = 80.0
+				holder.offset_bottom = 219.0
+			holder.size = Vector2(100, 139)
+		elif _uses_dynasty_portrait_layout(seat_count) and seat_count == 8:
+			# 5 ghế hàng trên cân xứng + giữa phải/trái; giữa bàn thoáng,
+			# đáy dành cho bài tay của bản thân.
+			if other_index == 0 or other_index == 6:
+				var on_right := other_index == 0
+				holder.anchor_left = 1.0 if on_right else 0.0
+				holder.anchor_right = holder.anchor_left
+				holder.anchor_top = 0.5
+				holder.anchor_bottom = 0.5
+				holder.offset_left = -138.0 if on_right else 14.0
+				holder.offset_right = -14.0 if on_right else 138.0
+				holder.offset_top = -86.0
+				holder.offset_bottom = 86.0
+			else:
+				var anchor_x: float = [0.79, 0.645, 0.5, 0.355, 0.21][other_index - 1]
+				holder.anchor_left = anchor_x
+				holder.anchor_right = anchor_x
+				holder.anchor_top = 0.0
+				holder.anchor_bottom = 0.0
+				holder.offset_left = -62.0
+				holder.offset_right = 62.0
+				# SUA-LOI-B: y62 duoi util/chat (day 56) khe 6, khong de goc ghe 3/7.
+				holder.offset_top = 62.0
+				holder.offset_bottom = 234.0
+			holder.size = Vector2(124, 172)
+		elif _uses_dynasty_portrait_layout(seat_count) and seat_count == 5 and _is_compact_canvas():
+			if other_index == 0 or other_index == 3:
+				var on_right5_c := other_index == 0
+				holder.anchor_left = 1.0 if on_right5_c else 0.0
+				holder.anchor_right = holder.anchor_left
+				holder.anchor_top = 0.44
+				holder.anchor_bottom = 0.44
+				holder.offset_left = -114.0 if on_right5_c else 10.0
+				holder.offset_right = -10.0 if on_right5_c else 114.0
+				# DD101: nang ghe canh len 10px (844: day 233,6, ghe minh
+				# bat dau 240, khe 6,4; truoc day day 243,6 de len ghe minh).
+				holder.offset_top = -82.0
+				holder.offset_bottom = 58.0 # GIAO-DIEN-1421-D khe ghe minh
+			else:
+				var anchor_x5_c: float = 0.68 if other_index == 1 else 0.32
+				holder.anchor_left = anchor_x5_c
+				holder.anchor_right = anchor_x5_c
+				holder.anchor_top = 0.0
+				holder.anchor_bottom = 0.0
+				holder.offset_left = -52.0
+				holder.offset_right = 52.0
+				holder.offset_top = 82.0
+				holder.offset_bottom = 226.0
+			holder.size = Vector2(104, 144)
+		elif _uses_dynasty_portrait_layout(seat_count) and seat_count == 5:
+			# Arc gọn: giữa phải, hai ghế trên, giữa trái.
+			if other_index == 0 or other_index == 3:
+				var on_right5 := other_index == 0
+				holder.anchor_left = 1.0 if on_right5 else 0.0
+				holder.anchor_right = holder.anchor_left
+				holder.anchor_top = 0.5
+				holder.anchor_bottom = 0.5
+				holder.offset_left = -154.0 if on_right5 else 14.0
+				holder.offset_right = -14.0 if on_right5 else 154.0
+				holder.offset_top = -97.0
+				holder.offset_bottom = 97.0
+			else:
+				var anchor_x5: float = 0.68 if other_index == 1 else 0.32
+				holder.anchor_left = anchor_x5
+				holder.anchor_right = anchor_x5
+				holder.anchor_top = 0.0
+				holder.anchor_bottom = 0.0
+				holder.offset_left = -70.0
+				holder.offset_right = 70.0
+				holder.offset_top = 46.0
+				holder.offset_bottom = 240.0
+			holder.size = Vector2(140, 194)
+		elif seat_count == 8:
 			var side_seat := other_index == 0 or other_index == 6
 			var anchor_x := lerpf(0.78, 0.22, (other_index - 1) / 4.0)
 			var inset := -57.0
 			if side_seat:
 				anchor_x = 1.0 if other_index == 0 else 0.0
-				inset = -132.0 if other_index == 0 else 16.0
+				inset = -176.0 if other_index == 0 else 16.0
 			holder.anchor_left = anchor_x
 			holder.anchor_right = anchor_x
 			holder.anchor_top = 0.23 if side_seat else 0.0
 			holder.anchor_bottom = holder.anchor_top
 			holder.offset_left = inset
 			holder.offset_top = 0.0 if side_seat else 34.0 + 6.0 * absi(other_index - 3)
-			holder.size = Vector2(114, 158)
+			holder.size = Vector2(160, 219)
 		elif seat_count == 4 and other_index < four_player_positions.size():
 			var horizontal_anchor: float = [0.61, 0.42, 0.0][other_index]
+			if _is_compact_canvas():
+				# GIAO-DIEN-1421-D: 640 dich phai 0,60 de khe util/ten.
+				horizontal_anchor = [0.60 if get_viewport_rect().size.x < 760.0 else 0.63, 0.44, 0.0][other_index]
 			holder.anchor_left = horizontal_anchor
 			holder.anchor_right = horizontal_anchor
-			if other_index == 2:
-				holder.anchor_top = 0.25
-				holder.anchor_bottom = 0.25
-			holder.position = four_player_positions[other_index]
-			holder.size = Vector2(126, 174)
+			if _uses_2v2_portrait_layout() and other_index == 2:
+				# Ally: middle-left, vertically centred, clear of the hand.
+				holder.anchor_top = 0.5
+				holder.anchor_bottom = 0.5
+				if _is_compact_canvas():
+					# GIAO-DIEN-1421-D: 0,39 de ten dong minh tren
+					# khung khe NHAT KY (truoc de 3,5px o 844).
+					holder.anchor_top = 0.39
+					holder.anchor_bottom = 0.39
+					holder.offset_left = 10.0
+					holder.offset_right = 110.0
+					holder.offset_top = -69.0
+					holder.offset_bottom = 70.0
+				else:
+					holder.offset_left = 14.0
+					holder.offset_right = 154.0
+					holder.offset_top = -97.0
+					holder.offset_bottom = 97.0
+			else:
+				if other_index == 2:
+					holder.anchor_top = 0.25
+					holder.anchor_bottom = 0.25
+				holder.position = four_player_positions[other_index]
+				if _uses_2v2_portrait_layout() and other_index < 2:
+					holder.position.x -= (holder.size.x - 126.0) * 0.5
+					if _is_compact_canvas():
+						holder.position = Vector2(seats_root.size.x * horizontal_anchor - holder.size.x * 0.5, 30.0)
+				else:
+					holder.size = Vector2(160, 219)
 		elif seat_count == 2:
 			holder.anchor_left = 0.5
 			holder.anchor_right = 0.5
-			holder.offset_left = -63.0
+			holder.offset_left = -80.0
 			holder.offset_top = 40.0
-			holder.size = Vector2(126, 174)
+			holder.size = Vector2(160, 219)
 		else:
-			holder.position = center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y) - Vector2(63, 87)
-			holder.size = Vector2(126, 174)
+			holder.position = center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y) - Vector2(80, 110)
+			holder.size = Vector2(160, 219)
 		var seat_number := other_seat_order[other_index]
 		map[seat_number] = avatar
 		battle_seat_nodes[seat_number] = avatar
+		_apply_seat_touch_and_status(avatar, holder, compact_fit)
+		if compact_fit < 1.0:
+			holder.pivot_offset = holder.size * 0.5
+			holder.scale = Vector2.ONE * compact_fit
 	return map
 var current_turn_timer: float = 40.0
 var current_server_phase: String = "PLAY"
+var battle_rules_version: String = "pdf-400-v1"
+var server_round_number: int = 1
+var server_shuffle_count: int = 0
+var server_stall_start_round: int = 0
+var server_soldier_pending: Dictionary = {}
+var selected_soldier_target_seat: int = -1
 var is_player_turn: bool = false
 var slashes_used_this_turn: int = 0
 var is_wine_buff_active: bool = false
@@ -405,6 +1159,7 @@ var deck_count: int = 80
 var selected_card_ui: Control = null
 var selected_target_seat: int = -1
 var uat_khi_pending: bool = false
+var doan_menh_prompt_open: bool = false
 var uat_khi_target_seat: int = -1
 var uat_khi_submission_pending: bool = false
 var is_targeting_trieu_dang: bool = false
@@ -419,6 +1174,7 @@ var is_targeting_coc_ngam: bool = false
 var is_targeting_son_chien: bool = false
 var is_targeting_than_chinh: bool = false
 var is_targeting_nghich_y: bool = false
+var is_targeting_bach_viet: bool = false
 var selected_nghich_y_card_id: String = ""
 var is_targeting_thien_cam: bool = false
 var is_targeting_co_bien: bool = false
@@ -434,6 +1190,13 @@ var is_targeting_nhiep_chinh_y_lan: bool = false
 var is_targeting_dien_hong: bool = false
 var is_targeting_dinh_trieu: bool = false
 var is_targeting_chuyen_che: bool = false
+var targeting_skill_8190: String = ""
+var skill_8190_prompt_signature: String = ""
+var targeting_skill_6170: String = ""
+var skill_6170_prompt_signature: String = ""
+var du_chan_pending_card_id: String = ""
+var an_binh_enabled: bool = true
+var skill_choice_pending: Dictionary = {}
 var selected_two_card_skill_nodes: Array[Control] = []
 var is_targeting_chinh_thong: bool = false
 var is_targeting_khoan_hoa: bool = false
@@ -469,6 +1232,7 @@ var mutator_button: Button
 const Season = preload("res://scripts/resources/season_database.gd")
 var match_entry_stake_recorded: bool = false
 var match_entry_star_amount: int = 0
+var match_rank_eligible: bool = false
 var match_damage_dealt: int = 0
 var match_cards_used: int = 0
 var match_turns_played: int = 0
@@ -512,6 +1276,10 @@ var lien_chau_cost_card: Control = null
 var is_selecting_lien_chau_target: bool = false
 var lien_chau_prompt_decided: bool = false
 var lien_chau_prompt: ConfirmationDialog = null
+# HB101-110 Van Lang: prompt chon muc tieu phu truoc khi gui PLAY_CARD.
+var hb_extra_prompt: ConfirmationDialog = null
+var hb_extra_pending: Dictionary = {}
+var is_selecting_hb_extra_target: bool = false
 
 # Card Pick (Steal / Destroy) State
 var card_pick_is_steal: bool = false
@@ -520,6 +1288,7 @@ var selected_card_pick_option: Dictionary = {}
 var card_pick_source_card_id: String = ""
 var card_pick_source_card_name: String = ""
 var card_pick_effect_type: String = ""
+var card_pick_decline_respond: bool = false # prompt lựa chọn skill: hủy = gửi từ chối cho server
 var pending_pha_tong_data: Dictionary = {}
 var local_card_pick_completed: bool = true
 var card_pick_submission_pending: bool = false
@@ -548,12 +1317,23 @@ var damage_feedback_room := ""
 var damage_feedback_seq := -1
 var pending_major_damage: Dictionary = {}
 var bai_coc_judgement_visual_until_msec: int = 0
-const BAI_COC_JUDGEMENT_VISUAL_MSEC := 4300
+const BAI_COC_JUDGEMENT_VISUAL_MSEC := 5900
 const BAI_COC_JUDGEMENT_DEDUPE_MSEC := 8000
 var last_bai_coc_judgement_signature: String = ""
 var last_bai_coc_judgement_at_msec: int = -BAI_COC_JUDGEMENT_DEDUPE_MSEC
 var pending_bai_coc_state: Dictionary = {}
 var bai_coc_state_sync_until_msec: int = 0
+# Cổng trình tự: phán xét diễn xong -> hiệu ứng mất máu hiện xong -> mới hỏi cứu.
+var judgement_visual_until_msec: int = 0
+const LOCAL_BATTLE_SAVE_PATH := "user://local_battle_save.json"
+var local_battle_restored: bool = false
+var last_judgement_signature: String = ""
+var last_judgement_at_msec: int = -100000
+var damage_visual_until_msec: int = 0
+var pending_rescue_prompt: Dictionary = {}
+var rescue_prompt_defer_scheduled: bool = false
+var pending_near_death_victim: int = -1
+var near_death_defer_scheduled: bool = false
 var hand_sync_recovery_sent: bool = false
 
 # Card showcase, history, and draw/discard VFX
@@ -614,7 +1394,7 @@ var is_giac_toi_reaction: bool = false
 var current_waiting_seat: int = 0
 var current_waiting_timer: float = 0.0
 
-# Waiting for Rescue (Bánh Chưng / Hủ Rượu)
+# Waiting for Rescue (Bánh Chưng / Miếng Trầu)
 var is_waiting_rescue: bool = false
 var rescue_victim_seat: int = -1
 var rescue_time_left: float = 40.0
@@ -638,6 +1418,11 @@ var harvest_choice_sent: bool = false
 var harvest_modal_signature: String = ""
 var harvest_waiting_seat: int = 0
 var harvest_picked_card_ids: Array[String] = []
+var harvest_picker_names: Dictionary = {}
+var harvest_pool_signature: String = ""
+var harvest_can_choose: bool = false
+var harvest_status_override: String = ""
+var harvest_last_waiting_seat: int = 0
 
 # Phòng Duyện Modal (Kiều Thuận - lật 6 lá, chọn các lá khác màu nhau trong 4 màu)
 signal phong_duyen_local_resolved(result: Dictionary)
@@ -681,6 +1466,21 @@ var last_processed_history_seq: int = -1
 var last_nullify_feedback_seq: int = -1
 
 # Dynamic Background & Embers
+const BATTLE_BACKGROUNDS := [
+	{"id": "sa_truong", "name": "Sa trường ngọc vàng", "faction": "", "path": "res://assets/ui/battle_bg/battle_bg_01_sa_truong.jpg"},
+	{"id": "bach_dang", "name": "Bãi cọc Bạch Đằng · Đông A", "faction": "Đông A", "path": "res://assets/ui/battle_bg/battle_bg_02_bach_dang.jpg"},
+	{"id": "nhu_nguyet", "name": "Sông Như Nguyệt · Thăng Long", "faction": "Thăng Long", "path": "res://assets/ui/battle_bg/battle_bg_03_nhu_nguyet.jpg"},
+	{"id": "co_loa", "name": "Thành Cổ Loa · Hồng Bàng", "faction": "Hồng Bàng", "path": "res://assets/ui/battle_bg/battle_bg_04_co_loa.jpg"},
+	{"id": "thang_long", "name": "Cổng thành Thăng Long · Thăng Long", "faction": "Thăng Long", "path": "res://assets/ui/battle_bg/battle_bg_05_thang_long.jpg"},
+	{"id": "nui_nua", "name": "Núi Nưa mây phủ · Hồng Bàng", "faction": "Hồng Bàng", "path": "res://assets/ui/battle_bg/battle_bg_06_nui_nua.jpg"},
+	{"id": "me_linh", "name": "Đền Mê Linh · Hồng Bàng", "faction": "Hồng Bàng", "path": "res://assets/ui/battle_bg/battle_bg_07_me_linh.jpg"},
+	{"id": "bien_dong", "name": "Biển Đông bình minh", "faction": "", "path": "res://assets/ui/battle_bg/battle_bg_08_bien_dong.jpg"},
+	{"id": "rung_tre", "name": "Rừng tre biên ải", "faction": "", "path": "res://assets/ui/battle_bg/battle_bg_09_rung_tre.jpg"},
+	{"id": "van_kiep", "name": "Vạn Kiếp sông Lục · Đông A", "faction": "Đông A", "path": "res://assets/ui/battle_bg/battle_bg_10_van_kiep.jpg"},
+	{"id": "tay_son", "name": "Thành Tây Sơn · Cận Đại", "faction": "Cận Đại", "path": "res://assets/ui/battle_bg/battle_bg_11_tay_son.jpg"},
+]
+const BATTLE_BG_CFG_PATH := "user://battle_background.cfg"
+var battle_bg_id: String = "sa_truong"
 var ember_particles: Array = []
 var bg_anim_timer: float = 0.0
 
@@ -708,7 +1508,7 @@ func _show_no_server_modal(message: String = "") -> void:
 	var panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(480, 240)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.10, 0.16, 0.98)
+	style.bg_color = Color("#0a241af5")
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
@@ -733,14 +1533,14 @@ func _show_no_server_modal(message: String = "") -> void:
 	margin.add_child(vbox)
 
 	var title_lbl = Label.new()
-	title_lbl.text = "⚠️ MẤT KẾT NỐI MÁY CHỦ TRẬN ĐẤU"
+	title_lbl.text = "MẤT KẾT NỐI MÁY CHỦ TRẬN ĐẤU"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
 	vbox.add_child(title_lbl)
 
 	var desc_lbl = Label.new()
-	desc_lbl.text = message if message != "" else "Không thể kết nối Máy Chủ Trận Đấu (Render Cloud).\nTrận đấu đã bị dừng do không có máy chủ điều phối."
+	desc_lbl.text = message if message != ""else "Không thể kết nối Máy Chủ Trận Đấu (Render Cloud).\nTrận đấu đã bị dừng do không có máy chủ điều phối."
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.add_theme_font_size_override("font_size", 13)
@@ -748,16 +1548,18 @@ func _show_no_server_modal(message: String = "") -> void:
 	vbox.add_child(desc_lbl)
 
 	var btn = Button.new()
-	btn.text = "↩️ QUAY VỀ SẢNH CHÍNH"
-	btn.custom_minimum_size = Vector2(200, 44)
+	btn.text = "QUAY VỀ SẢNH CHÍNH"
+	btn.tooltip_text = "Quay về sảnh chính"
+	btn.custom_minimum_size = Vector2(232, 44)
 	btn.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var btn_style = StyleBoxFlat.new()
-	btn_style.bg_color = Color(0.2, 0.25, 0.35, 1.0)
+	btn_style.bg_color = Color("#1c4634")
 	btn_style.corner_radius_top_left = 8
 	btn_style.corner_radius_top_right = 8
 	btn_style.corner_radius_bottom_left = 8
 	btn_style.corner_radius_bottom_right = 8
 	btn.add_theme_stylebox_override("normal", btn_style)
+	IconButtonUI.decorate(btn, "back")
 	btn.pressed.connect(func():
 		if NetworkClient:
 			NetworkClient.room_id = ""
@@ -791,7 +1593,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	var panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(1020, 540)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.05, 0.09, 0.98)
+	style.bg_color = Color("#071711f5")
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
@@ -820,7 +1622,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	# Header bar with Title & Close button
 	var top_bar = HBoxContainer.new()
 	var title_lbl = Label.new()
-	title_lbl.text = "📜 HỒ SƠ TƯỚNG QUÂN"
+	title_lbl.text = "HỒ SƠ TƯỚNG QUÂN"
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 	top_bar.add_child(title_lbl)
@@ -829,9 +1631,9 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(spacer)
 
-	var close_x = Button.new()
-	close_x.text = "✕"
-	close_x.custom_minimum_size = Vector2(32, 32)
+	var close_x = CloseXButtonUI.new()
+	close_x.name = "ProfileCloseX"
+	close_x.custom_minimum_size = Vector2(44, 44)
 	close_x.pressed.connect(func(): if is_instance_valid(dim): dim.queue_free())
 	top_bar.add_child(close_x)
 	vbox.add_child(top_bar)
@@ -855,7 +1657,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 
 	var banner_panel = PanelContainer.new()
 	var bp_style = StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.06, 0.08, 0.14, 0.95)
+	bp_style.bg_color = Color("#0a241ae6")
 	bp_style.border_width_left = 1
 	bp_style.border_width_top = 1
 	bp_style.border_width_right = 1
@@ -884,7 +1686,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	var p_rank_idx = int(player_data.get("rank_index", 0))
 
 	var av_lbl = Label.new()
-	av_lbl.text = "👑"
+	av_lbl.text = ""
 	av_lbl.add_theme_font_size_override("font_size", 32)
 	b_hbox.add_child(av_lbl)
 	if player_data.get("avatar_frame",player_data.get("avatarFrame","")) == "avatar_frame_bach_dang":
@@ -895,6 +1697,17 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 		av_lbl.add_child(rim)
 		rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
+	var opp_back_id: String = str(player_data.get("cardBack", player_data.get("card_back", ""))) if bool(player_data.get("cardBackVerified", false)) else ""
+	var opp_parsed: Dictionary = AuthManager.Rewards.parse_event_back_id(opp_back_id)
+	if not opp_parsed.is_empty():
+		var opp_back := TextureRect.new()
+		opp_back.name = "OpponentEventCardBack"
+		opp_back.texture = AuthManager.Rewards.event_back_texture(str(opp_parsed.get("kind", "")), int(opp_parsed.get("rank", 0)))
+		opp_back.custom_minimum_size = Vector2(42, 58)
+		opp_back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		opp_back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		opp_back.tooltip_text = AuthManager.Rewards.event_back_name(str(opp_parsed.get("kind", "")), int(opp_parsed.get("rank", 0)))
+		b_hbox.add_child(opp_back)
 	var name_box = VBoxContainer.new()
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_box.add_theme_constant_override("separation", 3)
@@ -916,7 +1729,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	name_box.add_child(name_row)
 
 	var sub_lbl = Label.new()
-	sub_lbl.text = "Cấp độ %d • Đại Tướng Quân Đại Việt" % p_lvl
+	sub_lbl.text = "Cấp độ %d • Đại Tướng Quân Đại Việt"% p_lvl
 	sub_lbl.add_theme_font_size_override("font_size", 11)
 	sub_lbl.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
 	name_box.add_child(sub_lbl)
@@ -955,7 +1768,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	var r_info = RankSystem.get_rank_info(p_rank_idx) if RankSystem else {}
 	var r_name = RankSystem.get_rank_name(p_rank_idx) if RankSystem else "Dân Binh"
 	var r_badge = str(r_info.get("badge", "🛡️"))
-	stats_grid.add_child(_create_battle_profile_stat_card("⚔️ THỨ HẠNG 2v2", "%s %s" % [r_badge, r_name], "%d/5 ⭐ · Tích lũy: %d/100đ" % [p_stars, p_acc]))
+	stats_grid.add_child(_create_battle_profile_stat_card("THỨ HẠNG 2v2", r_name, "Tích lũy: %d/100đ" % p_acc, p_stars, -1 if p_rank_idx >= 11 else 5, p_rank_idx))
 	stats_grid.add_child(_create_battle_profile_stat_card("⭐ CẤP ĐỘ CHIẾN TƯỚNG", "Cấp %d" % p_lvl, "Tiến độ: %d/%d EXP" % [p_exp, max(10, (p_lvl + 1) * 10)]))
 
 	var bg_hero_id: int = int(player_data.get("profile_bg", player_data.get("profileBg", 0)))
@@ -981,9 +1794,9 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	btm_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var close_btn = Button.new()
 	close_btn.text = "ĐÓNG HỒ SƠ"
-	close_btn.custom_minimum_size = Vector2(160, 36)
+	close_btn.custom_minimum_size = Vector2(160, 44)
 	var cb_style = StyleBoxFlat.new()
-	cb_style.bg_color = Color(0.20, 0.25, 0.35, 1.0)
+	cb_style.bg_color = Color("#1c4634")
 	cb_style.corner_radius_top_left = 6
 	cb_style.corner_radius_top_right = 6
 	cb_style.corner_radius_bottom_right = 6
@@ -1003,7 +1816,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	right_panel.clip_contents = true
 
 	var rp_style = StyleBoxFlat.new()
-	rp_style.bg_color = Color(0.04, 0.05, 0.09, 0.98)
+	rp_style.bg_color = Color("#071711f5")
 	rp_style.border_width_left = 2
 	rp_style.border_width_top = 2
 	rp_style.border_width_right = 2
@@ -1028,7 +1841,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	var hd: Dictionary = HeroDatabase.get_hero(display_hero_id) if HeroDatabase else {}
 	var hero_name: String = str(hd.get("name", "Lý Thường Kiệt"))
 	var hero_title: String = str(hd.get("title", "Nam Quốc Sơn Hà"))
-	var hero_faction: String = str(hd.get("faction", "Đại Việt"))
+	var hero_faction: String = str(hd.get("faction", ""))
 
 	var hero_tex: Texture2D = null
 	if HeroDatabase:
@@ -1049,20 +1862,14 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	right_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_panel.add_child(right_stack)
 
-	var faction_path = "res://assets/ui/hero_backgrounds/bg_hero_yellow.png"
-	if hero_faction == "Hậu Lê":
-		faction_path = "res://assets/ui/hero_backgrounds/bg_hero_red.png"
-	elif hero_faction == "Nguyễn":
-		faction_path = "res://assets/ui/hero_backgrounds/bg_hero_green.png"
-	elif hero_faction == "Tây Sơn":
-		faction_path = "res://assets/ui/hero_backgrounds/bg_hero_blue.png"
+	var faction_path: String = HeroDatabase.get_faction_bg_path(hero_faction)
 	if ResourceLoader.exists(faction_path):
 		var f_rect = TextureRect.new()
 		f_rect.texture = load(faction_path)
 		f_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		f_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		f_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		f_rect.modulate = Color(1.0, 1.0, 1.0, 0.40)
+		f_rect.modulate = HeroDatabase.get_faction_bg_tint(hero_faction)
 		right_stack.add_child(f_rect)
 
 	if hero_tex:
@@ -1084,7 +1891,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	top_badge.offset_top = 10
 	top_badge.offset_bottom = 34
 	var tb_st = StyleBoxFlat.new()
-	tb_st.bg_color = Color(0.04, 0.06, 0.12, 0.85)
+	tb_st.bg_color = Color("#0a241ad9")
 	tb_st.border_width_left = 1
 	tb_st.border_width_top = 1
 	tb_st.border_width_right = 1
@@ -1097,7 +1904,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	top_badge.add_theme_stylebox_override("panel", tb_st)
 
 	var tb_lbl = Label.new()
-	tb_lbl.text = "🖼️ HÌNH NỀN HỒ SƠ"
+	tb_lbl.text = "HÌNH NỀN HỒ SƠ"
 	tb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tb_lbl.add_theme_font_size_override("font_size", 10)
 	tb_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
@@ -1127,7 +1934,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	t_vbox.add_theme_constant_override("separation", 2)
 
 	var h_name_lbl = Label.new()
-	h_name_lbl.text = "⚔️ " + hero_name.to_upper()
+	h_name_lbl.text = ""+ hero_name.to_upper()
 	h_name_lbl.add_theme_font_size_override("font_size", 15)
 	h_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.40))
 	h_name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -1135,7 +1942,7 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 	t_vbox.add_child(h_name_lbl)
 
 	var h_sub_lbl = Label.new()
-	h_sub_lbl.text = "%s • %s" % [hero_faction, hero_title]
+	h_sub_lbl.text = "%s • %s"% [hero_faction, hero_title]
 	h_sub_lbl.add_theme_font_size_override("font_size", 11)
 	h_sub_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.92, 0.85))
 	t_vbox.add_child(h_sub_lbl)
@@ -1143,12 +1950,12 @@ func _show_battle_player_profile(player_data: Dictionary) -> void:
 
 	right_stack.add_child(btm_plaque)
 
-func _create_battle_profile_stat_card(title: String, val_str: String, sub: String) -> PanelContainer:
+func _create_battle_profile_stat_card(title: String, val_str: String, sub: String, star_filled: int = -999, star_total: int = 5, rank_idx: int = -1) -> PanelContainer:
 	var pc = PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var ps = StyleBoxFlat.new()
-	ps.bg_color = Color(0.08, 0.10, 0.16, 0.88)
+	ps.bg_color = Color("#0a241ae0")
 	ps.border_width_left = 1
 	ps.border_width_top = 1
 	ps.border_width_right = 1
@@ -1177,41 +1984,469 @@ func _create_battle_profile_stat_card(title: String, val_str: String, sub: Strin
 	t_lbl.add_theme_color_override("font_color", Color(0.65, 0.75, 0.90))
 	vb.add_child(t_lbl)
 
-	var v_lbl = Label.new()
-	v_lbl.text = val_str
-	v_lbl.add_theme_font_size_override("font_size", 16)
-	v_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
-	vb.add_child(v_lbl)
+	if rank_idx >= 0:
+		var rb_info: Dictionary = RankSystem.get_rank_info(rank_idx) if RankSystem else {}
+		vb.add_child(preload("res://scripts/ui/rank_badge.gd").new(rank_idx, val_str, RankSystem.get_rank_icon_path(rank_idx) if RankSystem else "", rb_info.get("color", Color(1.0, 0.92, 0.65)), 54.0, 20, true, true))
+	else:
+		var v_lbl = Label.new()
+		v_lbl.text = val_str
+		v_lbl.add_theme_font_size_override("font_size", 16)
+		v_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
+		vb.add_child(v_lbl)
 
-	var s_lbl = Label.new()
-	s_lbl.text = sub
-	s_lbl.add_theme_font_size_override("font_size", 10)
-	s_lbl.add_theme_color_override("font_color", Color(0.50, 0.55, 0.65))
-	vb.add_child(s_lbl)
+	if star_filled > -999:
+		var sub_row := HBoxContainer.new()
+		sub_row.add_theme_constant_override("separation", 6)
+		sub_row.add_child(StarRowUI.new(star_filled, star_total, 16.0))
+		var s_lbl2 = Label.new()
+		s_lbl2.text = sub
+		s_lbl2.add_theme_font_size_override("font_size", 10)
+		s_lbl2.add_theme_color_override("font_color", Color(0.50, 0.55, 0.65))
+		sub_row.add_child(s_lbl2)
+		vb.add_child(sub_row)
+	else:
+		var s_lbl = Label.new()
+		s_lbl.text = sub
+		s_lbl.add_theme_font_size_override("font_size", 10)
+		s_lbl.add_theme_color_override("font_color", Color(0.50, 0.55, 0.65))
+		vb.add_child(s_lbl)
 
 	return pc
 
+func _battle_reduced_motion() -> bool:
+	return AudioManager != null and bool(AudioManager.get("reduced_motion"))
+
+func _accessibility_label_size() -> int:
+	var level: int = 0
+	if AudioManager != null:
+		level = clampi(int(AudioManager.get("text_scale_level")), 0, 2)
+	return [11, 13, 15][level]
+
+func _accessibility_role_text(seat: int, is_ally: bool) -> String:
+	# Đội phân biệt bằng hình + chữ, không chỉ màu.
+	if seat == my_seat:
+		return "★ (Bạn)"
+	return "◆ (Đồng Đội)" if is_ally else "▲ (Đối Thủ)"
+
+func _accessibility_hp_text(hp: int, max_hp: int) -> String:
+	if hp <= 1:
+		return "⚠ %d/%d Máu · MÁU THẤP" % [hp, max_hp]
+	return "%d/%d Máu" % [hp, max_hp]
+
+func _premium_panel_style(bg: Color, border: Color, radius: int = 14) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 16
+	style.shadow_offset = Vector2(0, 6)
+	return style
+
+func _attach_battle_button_motion(button: Button) -> void:
+	if button == null or button.has_meta("battle_motion"):
+		return
+	button.set_meta("battle_motion", true)
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.mouse_entered.connect(func() -> void:
+		if _battle_reduced_motion() or button.disabled:
+			return
+		button.pivot_offset = button.size * 0.5
+		create_tween().tween_property(button, "scale", Vector2(1.04, 1.04), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	)
+	button.mouse_exited.connect(func() -> void:
+		if _battle_reduced_motion():
+			return
+		create_tween().tween_property(button, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	)
+	button.button_down.connect(func() -> void:
+		if _battle_reduced_motion() or button.disabled:
+			return
+		button.pivot_offset = button.size * 0.5
+		create_tween().tween_property(button, "scale", Vector2(0.96, 0.96), 0.07)
+	)
+	button.button_up.connect(func() -> void:
+		if _battle_reduced_motion():
+			return
+		var target := Vector2(1.04, 1.04) if button.is_hovered() and not button.disabled else Vector2.ONE
+		create_tween().tween_property(button, "scale", target, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
+
+func _style_battle_button(button: Button, kind: String) -> void:
+	if button == null:
+		return
+	var colors := {
+		"gold": [Color("#d9a441"), Color("#eabd5f"), Color("#b9852f"), Color("#ffedb9"), Color("#14291c")],
+		"emerald": [Color("#0e2a20e6"), Color("#1c4634"), Color("#081a13"), Color("#c9a65c88"), Color("#f2e9d0")],
+		"red": [Color("#3d1418e6"), Color("#5c1a20"), Color("#2a0e12"), Color("#c96a5e88"), Color("#f3d9d2")],
+		"jade": [Color("#123527e6"), Color("#1c4634"), Color("#0a241a"), Color("#9fd3ae"), Color("#eaffef")],
+	}
+	var palette: Array = colors.get(kind, colors["emerald"])
+	button.add_theme_stylebox_override("normal", _premium_panel_style(palette[0], palette[3], 12))
+	button.add_theme_stylebox_override("hover", _premium_panel_style(palette[1], Color("#ffedb9"), 12))
+	button.add_theme_stylebox_override("pressed", _premium_panel_style(palette[2], palette[3], 12))
+	var disabled := _premium_panel_style(Color("#3c4a3e"), Color("#6d7a68"), 12)
+	disabled.shadow_size = 0
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_color_override("font_color", palette[4])
+	button.add_theme_color_override("font_hover_color", palette[4])
+	button.add_theme_color_override("font_pressed_color", palette[4])
+	button.add_theme_color_override("font_disabled_color", Color("#c8d2bd"))
+	button.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	_attach_battle_button_motion(button)
+
+
+# --- Nâng cấp giao diện lần 2-10: helper dùng chung (không đổi logic/node) ---
+func _ui_feedback(kind: String, silent: bool = false) -> void:
+	if not silent and AudioManager != null:
+		match kind:
+			"danger":
+				if AudioManager.has_method("play_sfx"): AudioManager.play_sfx("sfx_damage", -6.0)
+			"reward", "lock":
+				if AudioManager.has_method("play_exp_tick"): AudioManager.play_exp_tick(1.18, -6.0)
+			"close":
+				if AudioManager.has_method("play_card_select"): AudioManager.play_card_select()
+			_:
+				if AudioManager.has_method("play_card_draw"): AudioManager.play_card_draw()
+	if AudioManager != null and AudioManager.has_method("vibrate_handheld"):
+		AudioManager.vibrate_handheld(28 if kind == "danger" else 16)
+
+func _ui_pulse(ctrl: Control, peak: float = 1.04) -> void:
+	if ctrl == null or not is_instance_valid(ctrl) or (_battle_reduced_motion()):
+		return
+	ctrl.pivot_offset = ctrl.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(ctrl, "scale", Vector2.ONE * peak, 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctrl, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _ui_skeleton(parent: Node, rows: int = 3) -> Control:
+	_ui_clear_skeleton(parent)
+	var box := VBoxContainer.new()
+	box.name = "UiSkeleton"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 7)
+	parent.add_child(box)
+	for i in range(maxi(1, rows)):
+		var row := PanelContainer.new()
+		row.custom_minimum_size = Vector2(0, 30 if i == 0 else 22)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#1c4634aa")
+		style.border_color = Color("#c9a65c55")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(9)
+		row.add_theme_stylebox_override("panel", style)
+		box.add_child(row)
+	if not (_battle_reduced_motion()):
+		var tw := create_tween().set_loops().bind_node(box)
+		tw.tween_property(box, "modulate:a", 0.45, 0.55).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(box, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+	return box
+
+func _ui_clear_skeleton(parent: Node) -> void:
+	if parent == null:
+		return
+	var old := parent.get_node_or_null("UiSkeleton")
+	if old != null:
+		parent.remove_child(old)
+		old.queue_free()
+
+func _ui_empty_state(parent: Node, title_text: String, body_text: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "UiEmptyState"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0e2a20e6")
+	style.border_color = Color("#c9a65c88")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(14)
+	style.set_content_margin_all(14)
+	panel.add_theme_stylebox_override("panel", style)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 5)
+	panel.add_child(col)
+	var title := Label.new()
+	title.text = title_text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.clip_text = true
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Color("#ffedb9"))
+	col.add_child(title)
+	var body := Label.new()
+	body.text = body_text
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("font_size", 13)
+	body.add_theme_color_override("font_color", Color("#b7c8a9"))
+	col.add_child(body)
+	parent.add_child(panel)
+	return panel
+
+func _ui_group_int(value: int) -> String:
+	var sign_text := "-" if value < 0 else ""
+	var digits := str(absi(value))
+	var out := ""
+	for i in range(digits.length()):
+		if i > 0 and (digits.length() - i) % 3 == 0:
+			out += "."
+		out += digits[i]
+	return sign_text + out
+
+func _ui_count_step(value: float, label: Label, prefix: String, suffix: String) -> void:
+	if is_instance_valid(label):
+		label.text = prefix + _ui_group_int(int(round(value))) + suffix
+
+func _ui_count_label(label: Label, from_value: int, to_value: int, prefix: String = "", suffix: String = "") -> void:
+	if label == null or not is_instance_valid(label):
+		return
+	if (_battle_reduced_motion()) or from_value == to_value:
+		_ui_count_step(float(to_value), label, prefix, suffix)
+		return
+	var tw := create_tween().bind_node(label)
+	tw.tween_method(Callable(self, "_ui_count_step").bind(label, prefix, suffix), float(from_value), float(to_value), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _ui_fly_step(t: float, chip: Control, start: Vector2, mid: Vector2, finish: Vector2) -> void:
+	if is_instance_valid(chip):
+		var a := start.lerp(mid, t)
+		var b := mid.lerp(finish, t)
+		chip.global_position = a.lerp(b, t)
+
+func _ui_fly_chip(text: String, from_global: Vector2, to_global: Vector2, accent: Color = Color("#e6c477")) -> void:
+	if (_battle_reduced_motion()):
+		return
+	var chip := Label.new()
+	chip.name = "UiFlyChip"
+	chip.text = text
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.z_index = 900
+	chip.z_as_relative = false
+	chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	chip.clip_text = true
+	chip.add_theme_font_size_override("font_size", 15)
+	chip.add_theme_color_override("font_color", Color("#14291c"))
+	var style := StyleBoxFlat.new()
+	style.bg_color = accent
+	style.border_color = Color("#ffedb9")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(999)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("normal", style)
+	add_child(chip)
+	chip.global_position = from_global
+	var mid := (from_global + to_global) * 0.5 + Vector2(0, -72)
+	var tw := create_tween().bind_node(chip)
+	tw.tween_method(Callable(self, "_ui_fly_step").bind(chip, from_global, mid, to_global), 0.0, 1.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(chip, "modulate:a", 0.0, 0.18).set_delay(0.44)
+	tw.tween_callback(chip.queue_free)
+
+
+const UI_LAYER_DECISION := 760
+const UI_LAYER_CINEMATIC := 880
+const UI_LAYER_RESULT := 1000
+
+func _decision_severity(required_type: String, title_text: String) -> String:
+	var probe := (required_type + " " + title_text).to_upper()
+	if probe.contains("CỨU") or probe.contains("HẤP HỐI") or probe.contains("NEAR"):
+		return "danger"
+	if probe.contains("ĐỠ") or probe.contains("TRẢM") or probe.contains("PHẢN"):
+		return "warning"
+	return "info"
+
+func _apply_decision_hierarchy(modal: Control, box_path: String, severity: String) -> void:
+	if modal == null or not is_instance_valid(modal):
+		return
+	modal.z_index = UI_LAYER_DECISION
+	modal.z_as_relative = false
+	var box := modal.get_node_or_null(box_path) as Control
+	if box == null:
+		return
+	var accent := Color("#ff775e") if severity == "danger" else (Color("#e6c477") if severity == "warning" else Color("#9fd3ae"))
+	if box is PanelContainer:
+		var current := (box as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+		if current != null:
+			var dup := current.duplicate() as StyleBoxFlat
+			dup.border_color = accent
+			dup.set_border_width_all(2 if severity == "danger" else 1)
+			dup.shadow_color = Color(accent.r, accent.g, accent.b, 0.38)
+			dup.shadow_size = 24
+			(box as PanelContainer).add_theme_stylebox_override("panel", dup)
+	_ui_feedback("danger" if severity == "danger" else "open", true)
+
+func _cinematic_banner(text: String, accent: Color = Color("#e6c477")) -> void:
+	# Lần 9: dải tên điện ảnh dùng chung cho kỹ năng/phán xét/hướng dẫn; không chặn thao tác.
+	var old := get_node_or_null("UiCinematicBanner")
+	if old != null:
+		old.queue_free()
+	var banner := Label.new()
+	banner.name = "UiCinematicBanner"
+	banner.text = text
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.z_index = UI_LAYER_CINEMATIC
+	banner.z_as_relative = false
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.autowrap_mode = TextServer.AUTOWRAP_OFF
+	banner.clip_text = true
+	banner.add_theme_font_size_override("font_size", 24)
+	banner.add_theme_color_override("font_color", Color("#ffedb9"))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0a241ae8")
+	style.border_color = accent
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(14)
+	style.content_margin_left = 22
+	style.content_margin_right = 22
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	style.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+	style.shadow_size = 18
+	banner.add_theme_stylebox_override("normal", style)
+	add_child(banner)
+	var view := get_viewport_rect().size
+	banner.size = Vector2(minf(560.0, view.x - 32.0), 52)
+	banner.position = Vector2((view.x - banner.size.x) * 0.5, view.y * 0.16)
+	if _battle_reduced_motion():
+		var timer := get_tree().create_timer(1.4)
+		timer.timeout.connect(banner.queue_free)
+		return
+	banner.modulate.a = 0.0
+	banner.position.x -= 36.0
+	var tw := create_tween().bind_node(banner)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.22)
+	tw.parallel().tween_property(banner, "position:x", banner.position.x + 36.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.15)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(banner.queue_free)
+
+var _tutorial_shown: Dictionary = {}
+
+func _tutorial_hook(topic: String) -> void:
+	if _tutorial_shown.has(topic):
+		return
+	_tutorial_shown[topic] = true
+	# Lần 9: móc hướng dẫn 2.0 — chỉ hiện dải nhắc ngắn, không đổi luồng trận.
+	var hints := {"skill": "Kỹ năng: đọc điều kiện kích hoạt trước khi chọn mục tiêu", "chain": "Xích: sát thương lan sang tướng đang bị xích", "judgement": "Phán xét: lá lật quyết định hiệu ứng đầu lượt", "near_death": "Hấp hối: đồng đội có thể dùng Đào để cứu"}
+	if hints.has(topic):
+		_cinematic_banner(str(hints[topic]), Color("#9fd3ae"))
+
+func _pop_battle_modal(modal: Control, box_path: String) -> void:
+	if _battle_reduced_motion() or modal == null or not modal.visible:
+		return
+	var box := modal.get_node_or_null(box_path) as Control
+	if box == null:
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(box) or not modal.visible:
+		return
+	box.pivot_offset = box.size * 0.5
+	box.scale = Vector2(0.94, 0.94)
+	box.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(box, "modulate:a", 1.0, 0.22)
+
+func _apply_battle_premium_theme() -> void:
+	var shade := get_node_or_null("DarkShade") as ColorRect
+	if shade:
+		shade.color = Color("#03120f73")
+	var panel_paths := [
+		"TableTop/LogPanel", "TableTop/CardDescBar", "TableTop/TurnInfoBar",
+		"TableTop/DeckHUD", "CenterArea/CardShowcase/ActionBanner",
+		"DodgeModal/Dim/Box", "RescueModal/Dim/Box", "IronChainModal/Dim/Box",
+		"CardPickModal/Dim/Box", "VictoryDefeatModal/Dim/Box",
+	]
+	for path in panel_paths:
+		var panel := get_node_or_null(path) as PanelContainer
+		if panel:
+			var radius := 18 if path.ends_with("Dim/Box") else 14
+			panel.add_theme_stylebox_override("panel", _premium_panel_style(Color("#0a241ae6"), Color("#c9a65c88"), radius))
+	var banner := get_node_or_null("CenterArea/CardShowcase/ActionBanner") as PanelContainer
+	if banner:
+		banner.add_theme_stylebox_override("panel", _premium_panel_style(Color("#071711e6"), Color("#d9a441"), 999))
+	for label_path in ["TableTop/TurnInfoBar/TurnLabel", "CenterArea/CardShowcase/ActionBanner/ShowcaseName", "TableTop/DeckHUD/DeckPlaque/DeckLabel"]:
+		var label := get_node_or_null(label_path) as Label
+		if label:
+			label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+			label.add_theme_color_override("font_color", Color("#ffedb9"))
+	if is_instance_valid(turn_indicator):
+		turn_indicator.add_theme_font_size_override("font_size", 15)
+	if is_instance_valid(showcase_label):
+		showcase_label.add_theme_font_size_override("font_size", 18)
+	if is_instance_valid(desc_text):
+		desc_text.add_theme_color_override("font_color", Color("#efe6cf"))
+	_style_battle_button(victory_return_btn, "gold")
+	_style_battle_button(rescue_confirm_btn, "gold")
+	_style_battle_button(rescue_pass_btn, "red")
+	_style_battle_button(iron_chain_confirm_btn, "gold")
+	_style_battle_button(iron_chain_cancel_btn, "emerald")
+	_style_battle_button(card_pick_confirm_btn, "gold")
+	_style_battle_button(card_pick_cancel_btn, "emerald")
+	# Nothing in the card-pick modal may swallow clicks meant for the cards.
+	card_pick_modal.mouse_filter = MOUSE_FILTER_IGNORE
+	var pick_dim := card_pick_modal.get_node_or_null("Dim") as Control
+	if pick_dim:
+		pick_dim.mouse_filter = MOUSE_FILTER_IGNORE
+	var pick_box := card_pick_modal.get_node_or_null("Dim/Box") as Control
+	if pick_box:
+		pick_box.mouse_filter = MOUSE_FILTER_PASS
+	for scroll_node in [card_pick_hand_scroll, card_pick_equip_scroll]:
+		if is_instance_valid(scroll_node):
+			scroll_node.mouse_filter = MOUSE_FILTER_PASS
+	for row_node in [card_pick_options_hbox, card_pick_equipment_hbox]:
+		if is_instance_valid(row_node):
+			row_node.mouse_filter = MOUSE_FILTER_PASS
+	if is_instance_valid(info_close_btn):
+		_style_battle_button(info_close_btn, "emerald")
+	# Reaction / card-pick modals must stay instantly clickable: no pop layer on them.
+	for modal in [iron_chain_modal, victory_defeat_modal]:
+		if is_instance_valid(modal):
+			var captured: Control = modal
+			captured.visibility_changed.connect(func() -> void:
+				if captured.visible:
+					_pop_battle_modal(captured, "Dim/Box")
+			)
+
 func _ready() -> void:
+	# GIAM-GIAO-DIEN-CUM-B-20261228: canvas compact nhu auth/home truoc khi dung ghe/bai.
+	_battle_original_canvas = get_window().content_scale_size
+	_resize_battle_canvas()
+	get_window().size_changed.connect(_resize_battle_canvas)
 	randomize()
+	_apply_saved_battle_background()
 	AudioManager.play_bgm("bgm_battle")
-	if NetworkClient and NetworkClient.campaign_mode:
-		is_network_mode = true
 	_setup_history_ui()
 	var chat = preload("res://scenes/components/chat_panel.gd").new()
 	chat.channel = "battle"
-	chat.z_index = 40
+	chat.z_index = 80  # DD101: tren huy hieu avatar, duoi nut hanh dong/modal
 	chat.player_profile_requested.connect(_show_battle_player_profile)
 	add_child(chat)
+	# Thoại nhanh: nút THOẠI cạnh CHAT TRẬN + bong bóng trên avatar ghế gửi.
+	var quick_phrase = preload("res://scripts/ui/quick_phrase.gd").new()
+	quick_phrase.setup(self)
+	add_child(quick_phrase)
 	for reaction in [dodge_modal, rescue_modal]:
 		reaction.visibility_changed.connect(func():
 			var waiting: bool = dodge_modal.visible or rescue_modal.visible
 			chat.toggle_button.disabled = waiting
+			quick_phrase.set_blocked(waiting)
 			if waiting and chat.panel.visible:
 				chat._set_open(false)
 		)
 	for overlay in [dodge_modal, rescue_modal, general_info_modal, victory_defeat_modal, iron_chain_modal, card_pick_modal]:
 		overlay.z_as_relative = false
 		overlay.z_index = 320
+	# Modal phản ứng (Đỡ/Cứu) phải nằm trên mọi lớp hiệu ứng/chọn bài để chạm điện thoại không bị lớp khác chặn.
+	for reaction_modal in [dodge_modal, rescue_modal]:
+		reaction_modal.z_index = 950
+	for reaction_btn in [dodge_confirm_btn, dodge_pass_btn, rescue_confirm_btn, rescue_pass_btn]:
+		if is_instance_valid(reaction_btn):
+			reaction_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	# The reaction panels deliberately leave the hand area uncovered so cards stay selectable.
 	dodge_modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rescue_modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1236,62 +2471,34 @@ func _ready() -> void:
 	var dodge_btn_hbox = dodge_confirm_btn.get_parent()
 	if dodge_btn_hbox:
 		dodge_khien_may_btn = Button.new()
-		dodge_khien_may_btn.custom_minimum_size = Vector2(170, 36)
-		dodge_khien_may_btn.text = "🎲 LẬT KHIÊN MÂY (ĐỎ = ĐỠ)"
+		dodge_khien_may_btn.custom_minimum_size = Vector2(170, 44)
+		dodge_khien_may_btn.text = "LẬT KHIÊN MÂY (>7 = ĐỠ)"
 		dodge_khien_may_btn.add_theme_font_size_override("font_size", 11)
 
-		var km_style = StyleBoxFlat.new()
-		km_style.bg_color = Color(0.10, 0.22, 0.35, 0.96)
-		km_style.border_width_left = 2
-		km_style.border_width_top = 2
-		km_style.border_width_right = 2
-		km_style.border_width_bottom = 2
-		km_style.border_color = Color(0.35, 0.75, 1.0, 0.95)
-		km_style.corner_radius_top_left = 6
-		km_style.corner_radius_top_right = 6
-		km_style.corner_radius_bottom_right = 6
-		km_style.corner_radius_bottom_left = 6
-		dodge_khien_may_btn.add_theme_stylebox_override("normal", km_style)
-		dodge_khien_may_btn.add_theme_color_override("font_color", Color(0.75, 0.92, 1.0, 1.0))
+		dodge_khien_may_btn.add_theme_stylebox_override("normal", _premium_panel_style(Color("#123527e6"), Color("#9fd3ae"), 12))
+		dodge_khien_may_btn.add_theme_stylebox_override("hover", _premium_panel_style(Color("#1c4634"), Color("#ffedb9"), 12))
+		dodge_khien_may_btn.add_theme_color_override("font_color", Color("#eaffef"))
+		_attach_battle_button_motion(dodge_khien_may_btn)
 
-		var dodge_style := StyleBoxFlat.new()
-		dodge_style.bg_color = Color(0.08, 0.26, 0.16, 0.96)
-		dodge_style.border_width_left = 2
-		dodge_style.border_width_top = 2
-		dodge_style.border_width_right = 2
-		dodge_style.border_width_bottom = 2
-		dodge_style.border_color = Color(0.35, 0.88, 0.50, 0.95)
-		dodge_style.corner_radius_top_left = 6
-		dodge_style.corner_radius_top_right = 6
-		dodge_style.corner_radius_bottom_right = 6
-		dodge_style.corner_radius_bottom_left = 6
-		var dodge_hover := dodge_style.duplicate() as StyleBoxFlat
-		dodge_hover.bg_color = Color(0.12, 0.36, 0.22, 1.0)
-		dodge_hover.border_color = Color(0.52, 0.98, 0.65, 1.0)
-		var dodge_disabled := dodge_style.duplicate() as StyleBoxFlat
-		dodge_disabled.bg_color = Color(0.13, 0.15, 0.20, 0.94)
-		dodge_disabled.border_color = Color(0.42, 0.46, 0.55, 0.82)
+		var dodge_style := _premium_panel_style(Color("#d9a441"), Color("#ffedb9"), 12)
+		var dodge_hover := _premium_panel_style(Color("#eabd5f"), Color("#fff3cf"), 12)
+		var dodge_disabled := _premium_panel_style(Color("#3c4a3e"), Color("#6d7a68"), 12)
+		dodge_disabled.shadow_size = 0
 		dodge_confirm_btn.add_theme_stylebox_override("normal", dodge_style)
 		dodge_confirm_btn.add_theme_stylebox_override("hover", dodge_hover)
 		dodge_confirm_btn.add_theme_stylebox_override("pressed", dodge_style)
 		dodge_confirm_btn.add_theme_stylebox_override("disabled", dodge_disabled)
-		dodge_confirm_btn.add_theme_color_override("font_color", Color(0.85, 1.0, 0.90, 1.0))
-		dodge_confirm_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-		dodge_confirm_btn.add_theme_color_override("font_disabled_color", Color(0.82, 0.86, 0.92, 0.98))
+		dodge_confirm_btn.add_theme_color_override("font_color", Color("#14291c"))
+		dodge_confirm_btn.add_theme_color_override("font_hover_color", Color("#0c1f14"))
+		dodge_confirm_btn.add_theme_color_override("font_disabled_color", Color("#c8d2bd"))
+		dodge_confirm_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		_attach_battle_button_motion(dodge_confirm_btn)
 
-		var pass_style := StyleBoxFlat.new()
-		pass_style.bg_color = Color(0.26, 0.08, 0.08, 0.96)
-		pass_style.border_width_left = 2
-		pass_style.border_width_top = 2
-		pass_style.border_width_right = 2
-		pass_style.border_width_bottom = 2
-		pass_style.border_color = Color(0.92, 0.35, 0.30, 0.95)
-		pass_style.corner_radius_top_left = 6
-		pass_style.corner_radius_top_right = 6
-		pass_style.corner_radius_bottom_right = 6
-		pass_style.corner_radius_bottom_left = 6
-		dodge_pass_btn.add_theme_stylebox_override("normal", pass_style)
-		dodge_pass_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.85, 1.0))
+		dodge_pass_btn.add_theme_stylebox_override("normal", _premium_panel_style(Color("#3d1418e6"), Color("#c96a5e88"), 12))
+		dodge_pass_btn.add_theme_stylebox_override("hover", _premium_panel_style(Color("#5c1a20"), Color("#ff8a7a"), 12))
+		dodge_pass_btn.add_theme_color_override("font_color", Color("#f3d9d2"))
+		dodge_pass_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		_attach_battle_button_motion(dodge_pass_btn)
 
 		dodge_btn_hbox.add_child(dodge_khien_may_btn)
 		dodge_btn_hbox.move_child(dodge_khien_may_btn, 0)
@@ -1313,8 +2520,20 @@ func _ready() -> void:
 	card_pick_confirm_btn.pressed.connect(_on_card_pick_confirmed)
 	card_pick_cancel_btn.pressed.connect(_hide_card_pick_modal)
 	_setup_lien_chau_prompt()
+	_setup_hb_extra_prompt()
 	_setup_action_button_styles()
 	_setup_battle_utility_bar()
+	_apply_compact_battle_layout()
+	var action_bar := get_node_or_null("TableTop/ActionButtonsBar") as Control
+	if action_bar:
+		action_bar.offset_top -= 10.0
+		action_bar.offset_bottom -= 10.0
+	var desc_bar := get_node_or_null("TableTop/CardDescBar") as Control
+	if desc_bar:
+		desc_bar.offset_top -= 10.0
+		desc_bar.offset_bottom -= 10.0
+	desc_text.add_theme_font_size_override("font_size", 17)
+	_apply_battle_premium_theme()
 
 	dodge_modal.visible = false
 	if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
@@ -1348,9 +2567,10 @@ func _ready() -> void:
 			slots.append({"seat": i + 1, "role": roles[i]})
 		AppwriteMatchmaking.current_room = {"modeId": "dynasty_8", "slots": slots}
 	_init_generals_from_draft()
-	if NetworkClient and NetworkClient.campaign_mode:
-		_campaign_build_queue()
-		call_deferred("_campaign_start")
+	# SUA-LOI-B: battle_seat_count chi dung sau init; ap lai HUD/chat/
+	# thoai theo so ghe that (5/8 ghe khong dung vi tri compact 2v2).
+	_apply_compact_battle_layout()
+	_init_legal_overlay()
 	chat.set_battle_seat_count(battle_seat_count)
 	if not boss_id.is_empty(): _show_mutator_rule()
 	if not mutator_id.is_empty(): _prepare_brawl_local()
@@ -1369,10 +2589,14 @@ func _ready() -> void:
 		NetworkClient.pending_draft_opening = false
 		if not is_screenshot_test:
 			_show_battle_opening()
-	if not is_screenshot_test and not NetworkClient.campaign_mode:
+	if not is_screenshot_test:
 		_apply_match_entry_stake()
 
-	if AuthManager.equipped_card_back == "card_back_dong_son":
+	AuthManager.prune_expired_event_card_back()
+	var event_back: Dictionary = AuthManager.Rewards.parse_event_back_id(AuthManager.equipped_card_back)
+	if not event_back.is_empty():
+		$TableTop/DeckHUD/CardBack.texture = AuthManager.Rewards.event_back_texture(str(event_back.get("kind", "")), int(event_back.get("rank", 0)))
+	elif AuthManager.equipped_card_back == "card_back_dong_son":
 		$TableTop/DeckHUD/CardBack.texture = preload("res://assets/ui/card_back_dong_son.png")
 	elif AuthManager.equipped_card_back == "season_back":
 		$TableTop/DeckHUD/CardBack.texture = preload("res://assets/ui/card_back_chieu_chi.png")
@@ -1390,37 +2614,39 @@ func _ready() -> void:
 			NetworkClient.player_joined.connect(_on_network_player_joined)
 		if not NetworkClient.game_state_updated.is_connected(_on_network_game_state_updated):
 			NetworkClient.game_state_updated.connect(_on_network_game_state_updated)
+		if NetworkClient.has_signal("timer_updated") and not NetworkClient.timer_updated.is_connected(_on_network_timer_updated):
+			NetworkClient.timer_updated.connect(_on_network_timer_updated)
 		if not NetworkClient.error_received.is_connected(_on_network_error_received):
 			NetworkClient.error_received.connect(_on_network_error_received)
 		var is_online_match = (
 			(AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary and not AppwriteMatchmaking.current_room.is_empty())
 			or (NetworkClient and not NetworkClient.room_id.is_empty())
 			or (NetworkClient and NetworkClient.has_active_match())
-			or (NetworkClient and (NetworkClient.is_connected_to_server or NetworkClient.is_connecting()))
 		)
 		if is_online_match:
 			is_network_mode = true
-			if NetworkClient.campaign_mode:
-				pass
-			elif NetworkClient.is_connected_to_server:
+			if NetworkClient.is_connected_to_server:
 				_on_network_connected()
 			else:
 				_show_reconnect_banner(true, "🌐 Đang kết nối máy chủ để đồng bộ trận đấu...")
 
-	if NetworkClient and NetworkClient.campaign_mode:
-		_add_log("⚔️ Xuất chinh: bạn đánh trước lính đóng tỉnh.")
-	else:
-		_add_log("⚔️ Đấu Trường Đại Việt: vai trò Vương Triều được giữ bí mật.")
-		_add_log("📜 Thứ tự ra bài bắt đầu từ Quân Vương rồi lần lượt theo ghế.")
+	_add_log("⚔️ Đấu Trường Đại Việt: vai trò Vương Triều được giữ bí mật.")
+	_add_log("📜 Thứ tự ra bài bắt đầu từ Quân Vương rồi lần lượt theo ghế.")
 
 	if not is_network_mode:
 		local_bounty = Rewards.create_bounty(local_reward_id, my_seat, battle_mode_id)
 		_refresh_local_bounty()
 	if not is_network_mode and (not is_screenshot_test or not mutator_id.is_empty() or not boss_id.is_empty()):
-		_add_log("⚔️ Chế độ Đấu Trường Cục Bộ.")
-		_show_battle_opening()
-		_deal_initial_hands()
-		_start_turn(1)
+		var resume_seat := 0 if is_screenshot_test else _try_restore_local_battle()
+		if resume_seat > 0:
+			_add_log("💾 Đã khôi phục trận đánh máy đang dở. Tiếp tục từ lượt của %s." % generals_data[resume_seat].get("name", "tướng"))
+			desc_text.text = "Đã khôi phục trận đang dở — tiếp tục chiến đấu!"
+			_start_turn(resume_seat)
+		else:
+			_add_log("⚔️ Chế độ Đấu Trường Cục Bộ.")
+			_show_battle_opening()
+			_deal_initial_hands()
+			_start_turn(1)
 	if "--screenshot-delayed-tricks" in cmd_args:
 		# Chờ đồng bộ mạng ổn định
 		await get_tree().create_timer(0.8).timeout
@@ -1543,7 +2769,7 @@ func _ready() -> void:
 				break
 		var equipped_badge = equipped_preview.get_node_or_null("EquippedBadge") if is_instance_valid(equipped_preview) else null
 		var equipped_preview_ok = is_instance_valid(equipped_preview) and is_instance_valid(equipped_badge) \
-			and equipped_badge.text == "ĐANG MANG" and equipped_badge.get_theme_color("font_color") == Color(1.0, 0.08, 0.08, 1.0)
+			and equipped_badge.text == "ĐANG MANG"and equipped_badge.get_theme_color("font_color") == Color(1.0, 0.08, 0.08, 1.0)
 		hung_suc_submission_pending = true
 		selected_target_seat = 2
 		_on_network_action_received({
@@ -1607,13 +2833,13 @@ func _ready() -> void:
 		var avatar = generals_data[my_seat].get("avatar_node")
 		var armor_label = avatar.get_node_or_null("Frame/EquipContainer/ArmorSlot/Label") if is_instance_valid(avatar) else null
 		var equipment_preserved = generals_data[my_seat].get("equipment_cards", []).size() == 1 \
-			and is_instance_valid(armor_label) and "Giáp Đồng Sơn Vi" in armor_label.text
+			and is_instance_valid(armor_label) and "Giáp Đồng Sơn Vi"in armor_label.text
 		if preview_ok and preview_removed_after_cancel and equipment_preserved and not is_targeting_cai_cach:
 			print("[TEST PASS] Cải Cách chọn được Trang bị đang mang và hủy không làm mất Trang bị")
 			await get_tree().create_timer(2.5).timeout
 			get_tree().quit(0)
 		else:
-			push_error("[TEST FAIL] Cải Cách: preview=%s removed=%s preserved=%s targeting=%s equips=%s equipped_armor=%s armor=%s" % [preview_ok, preview_removed_after_cancel, equipment_preserved, is_targeting_cai_cach, generals_data[my_seat].get("equipment_cards", []).size(), generals_data[my_seat].get("equipped_armor", "<missing>"), armor_label.text if is_instance_valid(armor_label) else "<missing>"])
+			push_error("[TEST FAIL] Cải Cách: preview=%s removed=%s preserved=%s targeting=%s equips=%s equipped_armor=%s armor=%s"% [preview_ok, preview_removed_after_cancel, equipment_preserved, is_targeting_cai_cach, generals_data[my_seat].get("equipment_cards", []).size(), generals_data[my_seat].get("equipped_armor", "<missing>"), armor_label.text if is_instance_valid(armor_label) else "<missing>"])
 			get_tree().quit(1)
 
 	if "--test-chinh-thong-button" in cmd_args:
@@ -1634,7 +2860,7 @@ func _ready() -> void:
 		_on_general_avatar_clicked(chinh_thong_target)
 		_update_action_btn()
 		_update_action_btn()
-		var selected_button_ok = card_play_btn.visible and not card_play_btn.disabled and selected_target_seat == chinh_thong_target and card_play_btn.text == "📜 DÙNG CHÍNH THỐNG"
+		var selected_button_ok = card_play_btn.visible and not card_play_btn.disabled and selected_target_seat == chinh_thong_target and card_play_btn.text == "DÙNG CHÍNH THỐNG"
 		if initial_button_ok and selected_button_ok:
 			print("[TEST PASS] Nút Chính Thống giữ nguyên sau khi chọn mục tiêu và cập nhật UI")
 			await get_tree().create_timer(2.5).timeout
@@ -1806,7 +3032,7 @@ func _ready() -> void:
 		_on_network_action_received({"type": "USE_SKILL", "casterSeat": 2, "actionSeq": 101,
 			"skillActivations": [{"name": "Tiến Thoái", "seat": 2}, {"name": "Tiến Thoái", "seat": 3}]})
 		AudioManager.play_voice("Trảm")
-		checks["owners"] = player.stream != null and player.stream.resource_path.ends_with("/ly_thuong_kiet.ogg") and male.skill_banner.text == "TIẾN THOÁI" and female.skill_banner.text == "TIẾN THOÁI"
+		checks["owners"] = player.stream != null and player.stream.resource_path.ends_with("/ly_thuong_kiet.ogg") and male.skill_banner.text == "TIẾN THOÁI"and female.skill_banner.text == "TIẾN THOÁI"
 		checks["legacy_defense"] = _get_skill_activations({"type": "DODGE_SUCCESS", "targetSeat": 3, "defenseSkill": "Ẩn Tích"}) == [{"name": "Ẩn Tích", "seat": 3}]
 		var deadline := Time.get_ticks_msec() + 3500
 		while Time.get_ticks_msec() < deadline and not (player.stream and player.stream.resource_path.ends_with("/le_chan.ogg")):
@@ -1844,11 +3070,11 @@ func _ready() -> void:
 		is_network_mode = false
 		if NetworkClient and NetworkClient.action_received.is_connected(_on_network_action_received):
 			NetworkClient.action_received.disconnect(_on_network_action_received)
-		var equipment_labels_are_correct = _get_equipment_slot_title({"subType": 6}, "Nỏ Thần Kim Quy") == "🗡️ VŨ KHÍ" \
-			and _get_equipment_slot_title({"subType": 7}, "Giáp Đồng Sơn Vi") == "🛡️ ÁO GIÁP" \
-			and _get_equipment_slot_title({"subType": 8}, "Ngựa Trắng Thuần Nông") == "🐎 NGỰA CÔNG" \
-			and _get_equipment_slot_title({"subType": 9}, "Voi Chiến Đại Việt") == "🐘 NGỰA THỦ" \
-			and _get_equipment_slot_title({"subType": 27}, "Trống Đồng Đông Sơn") == "🥁 BẢO VẬT"
+		var equipment_labels_are_correct = _get_equipment_slot_title({"subType": 6}, "Nỏ Thần Kim Quy") == "VŨ KHÍ"\
+			and _get_equipment_slot_title({"subType": 7}, "Giáp Đồng Sơn Vi") == "ÁO GIÁP"\
+			and _get_equipment_slot_title({"subType": 8}, "Ngựa Trắng Thuần Nông") == "NGỰA CÔNG"\
+			and _get_equipment_slot_title({"subType": 9}, "Voi Chiến Đại Việt") == "NGỰA THỦ"\
+			and _get_equipment_slot_title({"subType": 27}, "Trống Đồng Đông Sơn") == "BẢO VẬT"
 		var old_judgement = get_node_or_null("JudgementRevealRoot")
 		if old_judgement and is_instance_valid(old_judgement):
 			old_judgement.queue_free()
@@ -1961,7 +3187,7 @@ func _ready() -> void:
 			if first_card.has_method("set_selected"):
 				first_card.set_selected(true)
 			if drum_reveal_status_lbl:
-				drum_reveal_status_lbl.text = "👉 [10 Đỏ Trảm - Hỏa]: Tấn công 1 tướng trong tầm gây 1 sát thương Hỏa, lan qua Xích Tâm Tỏa."
+				drum_reveal_status_lbl.text = "[10 Đỏ Trảm - Hỏa]: Tấn công 1 tướng trong tầm gây 1 sát thương Hỏa, lan qua Xích Tâm Tỏa."
 		await get_tree().create_timer(0.6).timeout
 		_save_viewport_screenshot("res://battle_2v2_drum_reveal_screenshot.png")
 		get_tree().quit()
@@ -2524,18 +3750,10 @@ func _ready() -> void:
 		get_tree().quit()
 
 func _process(delta: float) -> void:
-	_campaign_read_only()
-	if NetworkClient and NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("needsHero", false)):
-		_show_campaign_battle_result({"result":{"isWinner":false}})
-	if NetworkClient and NetworkClient.campaign_mode and not is_game_over and NetworkClient.campaign_state.has("battleState") and not (NetworkClient.campaign_state.get("battleState") is Dictionary) and not (NetworkClient.campaign_state.get("completedBattle") is Dictionary):
-		var can_continue := NetworkClient.campaign_state.get("player", {}).get("assault") is Dictionary
-		NetworkClient.campaign_mode = false
-		NetworkClient.room_id = ""
-		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue else "res://scenes/north_map.tscn")
-		return
-	if NetworkClient and NetworkClient.campaign_mode and not is_game_over and Time.get_ticks_msec() >= campaign_poll_at:
-		campaign_poll_at = Time.get_ticks_msec() + 5000
-		NetworkClient.send_get_state()
+	# Nhịp pháp lý 30 giây: máy chủ tính phút, client chỉ hiện overlay khi máy chủ trả cờ.
+	if Time.get_ticks_msec() >= _legal_heartbeat_at:
+		_legal_heartbeat_at = Time.get_ticks_msec() + 30000
+		_legal_heartbeat()
 	# Subtle background breathing animation
 	if not AudioManager.reduced_motion:
 		bg_anim_timer += delta * 0.35
@@ -2559,6 +3777,12 @@ func _process(delta: float) -> void:
 			p.position = pos
 
 	_process_showcase_queue()
+	if is_instance_valid(_ct0010_prompt):
+		_ct0010_prompt.process_prompt(delta)
+	ally_hand_refresh_timer -= delta
+	if ally_hand_refresh_timer <= 0.0:
+		ally_hand_refresh_timer = 0.25
+		_refresh_ally_hand_panels()
 	hand_layout_refresh_timer -= delta
 	if hand_layout_refresh_timer <= 0.0:
 		hand_layout_refresh_timer = 0.1
@@ -2575,7 +3799,8 @@ func _process(delta: float) -> void:
 			or (card_pick_modal != null and card_pick_modal.visible) \
 			or (is_instance_valid(harvest_modal) and harvest_modal.visible) \
 			or (is_instance_valid(phong_duyen_modal) and phong_duyen_modal.visible) \
-			or (victory_defeat_modal != null and victory_defeat_modal.visible)
+			or (victory_defeat_modal != null and victory_defeat_modal.visible) \
+			or (is_instance_valid(_ct0010_prompt) and _ct0010_prompt.visible)
 		card_desc_bar.visible = not modal_active and not is_instance_valid(drag_active_card) and not desc_text.text.is_empty()
 
 	if is_game_over:
@@ -2587,11 +3812,11 @@ func _process(delta: float) -> void:
 		current_waiting_timer -= delta
 		var sec_wait = max(0, int(ceil(current_waiting_timer)))
 		if card_pick_modal.visible and card_pick_effect_type == "AN_DAN":
-			card_pick_status_lbl.text = "%s · %ds" % ["Chuyển đến" if not selected_card_pick_option.is_empty() else "Chuyển từ", sec_wait]
+			card_pick_status_lbl.text = "%s · %ds"% ["Chuyển đến"if not selected_card_pick_option.is_empty() else "Chuyển từ", sec_wait]
 		if generals_data.has(current_waiting_seat) and generals_data[current_waiting_seat].has("avatar_node") and is_instance_valid(generals_data[current_waiting_seat]["avatar_node"]):
 			generals_data[current_waiting_seat]["avatar_node"].update_turn_timer(sec_wait)
 		if is_instance_valid(phong_duyen_modal) and phong_duyen_modal.visible and not phong_duyen_is_local and is_instance_valid(phong_duyen_timer_lbl):
-			phong_duyen_timer_lbl.text = "⏳ %ds" % sec_wait
+			phong_duyen_timer_lbl.text = "⏳ %ds"% sec_wait
 
 		if current_waiting_seat == my_seat:
 			if uat_khi_pending:
@@ -2600,25 +3825,26 @@ func _process(delta: float) -> void:
 			elif is_waiting_dodge:
 				dodge_time_left = current_waiting_timer
 				if dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-					dodge_timer_lbl.text = "⏳ Còn lại: %ds" % sec_wait
+					dodge_timer_lbl.text = "⏳ Còn lại: %ds"% sec_wait
+					dodge_timer_lbl.add_theme_color_override("font_color", Color("#ff775e") if sec_wait <= 5 else Color("#ffedb9"))
 				if current_waiting_timer <= 0:
 					_on_dodge_passed()
 			elif is_waiting_thuy_trieu_rut_give:
 				dodge_time_left = current_waiting_timer
 				if dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-					dodge_timer_lbl.text = "⏳ Còn lại: %ds" % sec_wait
+					dodge_timer_lbl.text = "⏳ Còn lại: %ds"% sec_wait
 				if current_waiting_timer <= 0:
 					_on_dodge_confirmed()
 			elif is_waiting_rescue:
 				rescue_time_left = current_waiting_timer
 				if rescue_timer_lbl and is_instance_valid(rescue_timer_lbl):
-					rescue_timer_lbl.text = "⏳ Còn lại: %ds" % sec_wait
+					rescue_timer_lbl.text = "⏳ Còn lại: %ds"% sec_wait
 				if current_waiting_timer <= 0:
 					_on_rescue_passed()
 			elif is_waiting_song_cung:
 				dodge_time_left = current_waiting_timer
 				if dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-					dodge_timer_lbl.text = "⏳ Còn lại: %ds" % sec_wait
+					dodge_timer_lbl.text = "⏳ Còn lại: %ds"% sec_wait
 				if current_waiting_timer <= 0:
 					_on_song_cung_passed()
 		else:
@@ -2634,7 +3860,7 @@ func _process(delta: float) -> void:
 		dodge_time_left -= delta
 		var sec = max(0, int(ceil(dodge_time_left)))
 		if dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-			dodge_timer_lbl.text = "⏳ Còn lại: %ds" % sec
+			dodge_timer_lbl.text = "⏳ Còn lại: %ds"% sec
 		if generals_data.has(my_seat) and generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 			generals_data[my_seat]["avatar_node"].update_turn_timer(sec)
 		if dodge_time_left <= 0:
@@ -2645,7 +3871,7 @@ func _process(delta: float) -> void:
 		dodge_time_left -= delta
 		var sec = max(0, int(ceil(dodge_time_left)))
 		if dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-			dodge_timer_lbl.text = "⏳ Còn lại: %ds" % sec
+			dodge_timer_lbl.text = "⏳ Còn lại: %ds"% sec
 		if generals_data.has(my_seat) and generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 			generals_data[my_seat]["avatar_node"].update_turn_timer(sec)
 		if dodge_time_left <= 0:
@@ -2656,7 +3882,7 @@ func _process(delta: float) -> void:
 		rescue_time_left -= delta
 		var sec = max(0, int(ceil(rescue_time_left)))
 		if rescue_timer_lbl and is_instance_valid(rescue_timer_lbl):
-			rescue_timer_lbl.text = "⏳ Còn lại: %ds" % sec
+			rescue_timer_lbl.text = "⏳ Còn lại: %ds"% sec
 		if generals_data.has(my_seat) and generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 			generals_data[my_seat]["avatar_node"].update_turn_timer(sec)
 		if rescue_time_left <= 0:
@@ -2666,10 +3892,11 @@ func _process(delta: float) -> void:
 	elif is_player_turn:
 		current_turn_timer -= delta
 		var sec = max(0, int(ceil(current_turn_timer)))
+		var afk_suffix := " · lần 2, hết giờ AI thay" if _afk_streak_known >= 1 else ""
 		if is_discard_phase:
-			turn_indicator.text = "⏳ BỎ %d LÁ BÀI THỪA (%ds)!" % [cards_to_discard_count, sec]
+			turn_indicator.text = "⏳ BỎ %d LÁ BÀI THỪA (%ds)%s!"% [cards_to_discard_count, sec, afk_suffix]
 		else:
-			turn_indicator.text = "⏳ LƯỢT CỦA BẠN (%ds)" % sec
+			turn_indicator.text = "⏳ LƯỢT CỦA BẠN (%ds)%s"% [sec, afk_suffix]
 		if generals_data.has(my_seat) and generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 			generals_data[my_seat]["avatar_node"].update_turn_timer(sec)
 		if current_turn_timer <= 0:
@@ -2682,7 +3909,7 @@ func _process(delta: float) -> void:
 		generals_data[current_turn_seat]["avatar_node"].update_turn_timer(sec_remote)
 		var turn_gen = generals_data.get(current_turn_seat, {})
 		var turn_gen_name = turn_gen.get("name", "Ghế %d" % current_turn_seat)
-		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..." % [turn_gen_name, current_turn_seat, sec_remote]
+		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..."% [turn_gen_name, current_turn_seat, sec_remote]
 
 func _start_ambient_effects() -> void:
 	if not is_instance_valid(embers_layer):
@@ -2733,7 +3960,7 @@ func _init_deck() -> void:
 
 func _update_deck_hud() -> void:
 	if deck_label:
-		deck_label.text = "🎴 %d" % deck_count
+		deck_label.text = "%d"% deck_count
 
 func _draw_card_from_pile() -> Dictionary:
 	if card_deck_pile.is_empty():
@@ -2744,12 +3971,7 @@ func _draw_card_from_pile() -> Dictionary:
 
 func _init_generals_from_draft() -> void:
 	var draft = []
-	if NetworkClient and NetworkClient.campaign_mode:
-		for player in NetworkClient.last_state.get("players", []):
-			if player is Dictionary:
-				var hid := int(str(player.get("heroId", "")).trim_prefix("HERO_"))
-				draft.append({"seatNumber": int(player.get("seat", 0)), "heroId": hid, "heroName": str(player.get("generalName", "")), "heroLevel": int(player.get("heroLevel", 1)), "maxHp": int(player.get("maxHp", 3)), "hp": int(player.get("hp", 3)), "isAI": bool(player.get("isAI", false)), "isSoldier": str(player.get("heroId", "")) == "SOLDIER", "isPlayer": int(player.get("seat", 0)) == NetworkClient.my_seat, "userName": str(player.get("userName", player.get("generalName", "")))})
-	elif AppwriteMatchmaking and AppwriteMatchmaking.draft_slots is Array and not AppwriteMatchmaking.draft_slots.is_empty():
+	if AppwriteMatchmaking and AppwriteMatchmaking.draft_slots is Array and not AppwriteMatchmaking.draft_slots.is_empty():
 		draft = AppwriteMatchmaking.draft_slots
 	elif AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary:
 		var room_draft = AppwriteMatchmaking.current_room.get("draft_slots", [])
@@ -2767,18 +3989,11 @@ func _init_generals_from_draft() -> void:
 		my_name = AuthManager.current_user_name
 
 	my_seat = NetworkClient.my_seat if NetworkClient and NetworkClient.my_seat >= 1 and NetworkClient.my_seat <= 8 else 1
-	var mode_id: String = "campaign_1v1" if NetworkClient and NetworkClient.campaign_mode else (str(AppwriteMatchmaking.current_room.get("modeId", "2v2")) if (AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary and not AppwriteMatchmaking.current_room.is_empty()) else (NetworkClient.active_mode_id if NetworkClient and not NetworkClient.active_mode_id.is_empty() else "2v2"))
+	var mode_id: String = str(AppwriteMatchmaking.current_room.get("modeId", "2v2")) if (AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary and not AppwriteMatchmaking.current_room.is_empty()) else (NetworkClient.active_mode_id if NetworkClient and not NetworkClient.active_mode_id.is_empty() else "2v2")
 	battle_mode_id = mode_id
-	if mode_id == "boss_coop" and boss_id.is_empty(): boss_id = Boss.active()
-	if mode_id == "campaign_1v1":
-		battle_seat_count = 2
-	elif mode_id == "dynasty_5" and draft.size() < 5:
-		battle_seat_count = 5
-	elif mode_id == "dynasty_8" and draft.size() < 8:
-		battle_seat_count = 8
-	else:
-		battle_seat_count = maxi(4, draft.size())
-	dodge_modal.position.y = 32.0 if battle_seat_count == 8 else 0.0
+	if mode_id in ["boss_coop", "guild_boss_solo"] and boss_id.is_empty(): boss_id = Boss.active()
+	battle_seat_count = _mode_seat_count(mode_id, draft.size())
+	dodge_modal.position.y = 0.0 # SUA-LOI-B: bo day +32 lam modal de bai/ghe tren o 8 ghe
 	if mode_id.begins_with("dynasty_") and battle_seat_count > 4:
 		print("[Battle] Khởi tạo Vương Triều %d người với state %d ghế" % [battle_seat_count, battle_seat_count])
 	var matching_seats: Array[int] = []
@@ -2796,16 +4011,17 @@ func _init_generals_from_draft() -> void:
 	if matching_seats.size() == 1:
 		my_seat = matching_seats[0]
 	if NetworkClient:
-		if not NetworkClient.campaign_mode:
-			NetworkClient.my_seat = my_seat
+		NetworkClient.my_seat = my_seat
 		NetworkClient.update_debug_window_title(my_name)
 
 	print("[Battle 2v2] Xác định Ghế người chơi tại máy: Ghế %d (UID: %s, Tên: %s)" % [my_seat, session_uid, my_name])
 
-	my_team_is_dragon = (my_seat == 1 or my_seat == 3)
+	my_team_is_dragon = (my_seat == 1 or my_seat == 4) # A-B-B-A fallback; draft/state isDragon wins
+	var my_team_id := ""
 	for slot in draft:
-		if int(slot.get("seatNumber", slot.get("seat", 0))) == my_seat:
+		if slot is Dictionary and int(slot.get("seatNumber", slot.get("seat", 0))) == my_seat:
 			my_team_is_dragon = bool(slot.get("isDragon", my_team_is_dragon))
+			my_team_id = str(slot.get("teamId", slot.get("team_id", "")))
 			break
 
 	var fallback_hero_ids = [53, 1, 3, 47, 2, 4, 5, 6]
@@ -2813,12 +4029,9 @@ func _init_generals_from_draft() -> void:
 	# Ánh xạ layout bàn cờ theo chuẩn Unity:
 	# Bạn (Người chơi tại máy) luôn ngồi góc Dưới Phải (SeatBottomRight)
 	# Offset 1 (seat + 1): Top-Right
-	# Offset 2 (seat + 2): Top-Left (Đồng Đội)
+	# Offset 2 (seat + 2): Top-Left; teammate is seat 1<->4 / 2<->3 (A-B-B-A), labelled by isDragon
 	# Offset 3 (seat + 3): Mid-Left
 	var seat_to_avatar = _build_battle_seat_avatar_map(battle_seat_count)
-	if mode_id == "campaign_1v1":
-		seat_top_left.get_parent().hide()
-		seat_mid_left.get_parent().hide()
 	var seat_count := battle_seat_count
 	var local_dynasty_role := ""
 	if mode_id.begins_with("dynasty_"):
@@ -2835,8 +4048,13 @@ func _init_generals_from_draft() -> void:
 				slot_data = candidate
 				break
 
-		var is_p = (s_num == my_seat) and not (NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)))
-		var is_drag = (s_num != 4) if mode_id == "boss_coop" else bool(slot_data.get("isDragon", s_num == 1 or s_num == 3))
+		var is_p = (s_num == my_seat)
+		var slot_team_id := str(slot_data.get("teamId", slot_data.get("team_id", "")))
+		# SUA-LOI-B: isDragon/teamId server thang; thieu ca hai moi fallback ghe.
+		var team_fallback_drag: bool = (s_num % 2 == 1) if mode_id in ["quoc_chien", "4v4"] else (s_num == 1 or s_num == 4)
+		if not slot_data.has("isDragon") and not slot_team_id.is_empty() and not my_team_id.is_empty():
+			team_fallback_drag = my_team_is_dragon if slot_team_id == my_team_id else not my_team_is_dragon
+		var is_drag = (s_num == 1) if mode_id == "guild_boss_solo" else ((s_num != 4) if mode_id == "boss_coop" else bool(slot_data.get("isDragon", team_fallback_drag)))
 		var slot_uid = slot_data.get("userId", "")
 		var is_ai = false
 		if is_p:
@@ -2877,17 +4095,18 @@ func _init_generals_from_draft() -> void:
 		if hero_info == null or not (hero_info is Dictionary) or hero_info.is_empty():
 			hero_info = HeroDatabase.get_hero(fallback_hero_ids[i % fallback_hero_ids.size()])
 
-		if mode_id == "boss_coop" and s_num == 4:
+		if mode_id in ["boss_coop", "guild_boss_solo"] and s_num == (2 if mode_id == "guild_boss_solo" else 4):
 			hero_info = {"id":0,"name":Boss.BOSSES[boss_id][0],"slug":"thu_linh_son_tac","faction":"Chủ tướng địch","hp":Boss.BOSSES[boss_id][1],"skills":[]}
-		if mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)):
-			hero_info = {"id":0,"name":str(slot_data.get("heroName", "Lính đóng tỉnh")),"slug":"campaign_soldier","faction":"Quân đóng tỉnh","maxHp":3,"skills":[]}
 		var h_id_resolved := int(hero_info.get("id", s_num))
-		var slot_hero_lv := int(slot_data.get("heroLevel", slot_data.get("hero_level", 0)))
+		# Online: cap/skin chi theo server, thieu thi Lv1/default.
+		var slot_hero_lv := clampi(int(slot_data.get("heroLevel", slot_data.get("hero_level", 0))), 0, 2)
 		if slot_hero_lv <= 0:
-			slot_hero_lv = HeroDatabase.get_hero_level(h_id_resolved) if (is_p and HeroDatabase and HeroDatabase.has_method("get_hero_level")) else 1
+			slot_hero_lv = HeroDatabase.get_hero_level(h_id_resolved) if (not is_network_mode and is_p and HeroDatabase and HeroDatabase.has_method("get_hero_level")) else 1
 		var slot_skin_id := str(slot_data.get("skinId", slot_data.get("skin_id", ""))).strip_edges()
-		if slot_skin_id.is_empty():
+		if slot_skin_id.is_empty() and not is_network_mode:
 			slot_skin_id = HeroDatabase.get_equipped_skin_id(h_id_resolved) if (is_p and HeroDatabase and HeroDatabase.has_method("get_equipped_skin_id")) else "default"
+		if slot_skin_id.is_empty() or (h_id_resolved > 0 and HeroDatabase and HeroDatabase.has_method("skin_exists_for_hero") and not HeroDatabase.skin_exists_for_hero(h_id_resolved, slot_skin_id)):
+			slot_skin_id = "default"
 		var lv_hp_stats: Dictionary = HeroDatabase.get_hero_hp_stats(h_id_resolved, slot_hero_lv) if (HeroDatabase and HeroDatabase.has_method("get_hero_hp_stats")) else {}
 		var h_name = hero_info.get("name", "Tướng %d" % s_num)
 		var h_faction = hero_info.get("faction", "Thăng Long")
@@ -2908,8 +4127,6 @@ func _init_generals_from_draft() -> void:
 		var is_dynasty := mode_id.begins_with("dynasty_")
 		var role_code := str(slot_data.get("role", ""))
 		var role_str = (DynastyRoleInfo.display_name(role_code) if is_p or role_code == "KING" else "?") if is_dynasty else ("RỒNG" if is_drag else "PHƯỢNG")
-		if mode_id == "campaign_1v1":
-			role_str = "CÔNG" if s_num == 1 else "THỦ"
 
 		var slot_user_name := str(slot_data.get("userName", "")).strip_edges()
 		if is_p:
@@ -2934,6 +4151,8 @@ func _init_generals_from_draft() -> void:
 		if start_hp <= 0:
 			start_hp = h_hp
 		var relics := Boss.select_relics(AuthManager.boss_loadout,AuthManager.boss_points) if mode_id == "boss_coop" and is_p else []
+		if mode_id == "guild_boss_solo":
+			role_str = "KHIÊU CHIẾN" if is_drag else "BOSS QUÂN ĐOÀN"
 		if mode_id == "boss_coop":
 			role_str = "HỘ QUỐC" if is_drag else "CHỦ TƯỚNG"
 			if not is_drag:
@@ -2949,15 +4168,14 @@ func _init_generals_from_draft() -> void:
 
 		# Explicitly verify portrait texture with skin support
 		avatar_node.set_hero_portrait(slug, slot_skin_id, h_id_resolved)
-		if mode_id == "boss_coop" and s_num == 4: avatar_node.portrait_rect.texture = preload("res://assets/ui/thu_linh_son_tac.png")
-		if mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)): avatar_node.portrait_rect.texture = preload("res://assets/ui/campaign_soldier.svg")
+		if (mode_id == "boss_coop" and s_num == 4) or (mode_id == "guild_boss_solo" and s_num == 2): avatar_node.portrait_rect.texture = preload("res://assets/ui/thu_linh_son_tac.png")
 		var mastery: Dictionary = AuthManager.mastery_display(h_id_resolved) if is_p and not slot_data.has("masteryTier") else slot_data
 		avatar_node.set_mastery_frame(int(mastery.get("masteryTier", 0)), str(mastery.get("frameId", "default")))
 
 		# Every active skill is rendered in the avatar's left-side button stack.
 		var skill_btn = avatar_node.skill_btn
 		if skill_btn:
-			skill_btn.custom_minimum_size = Vector2(92, 24)
+			skill_btn.custom_minimum_size = Vector2(124, 48)  # LE-BO-NUT44-20261229
 
 		avatar_node.set_skill("")
 
@@ -2969,17 +4187,18 @@ func _init_generals_from_draft() -> void:
 
 		generals_data[s_num] = {
 			"seat": s_num,
-			"is_campaign_soldier": mode_id == "campaign_1v1" and bool(slot_data.get("isSoldier", false)),
 			"isPlayer": is_p,
+			"user_id": str(slot_uid),
 			"isAI": is_ai,
 			"isDragon": is_drag,
+			"teamId": slot_team_id,
 			"role": role_code,
 			"role_guess": "?" if (is_dynasty and not is_p and role_code.is_empty()) else "",
 			"name": h_name,
 			"player_name": slot_user_name,
 			"hero_id": int(hero_info.get("id", s_num)),
 			"hero_level": slot_hero_lv,
-			"masteryTier": int(mastery.get("masteryTier", 0)), "frameId": str(mastery.get("frameId", "default")),
+			"masteryTier": int(mastery.get("masteryTier", 0)), "frameId": str(mastery.get("frameId", "default")), "cardBack": str(slot_data.get("cardBack", slot_data.get("card_back", "default"))) if bool(slot_data.get("cardBackVerified", false)) else ("default" if not is_p else AuthManager.equipped_card_back), "cardBackVerified": bool(slot_data.get("cardBackVerified", false)) or is_p,
 			"skin_id": slot_skin_id,
 			"faction": h_faction,
 			"hp": start_hp,
@@ -3012,9 +4231,239 @@ func _init_generals_from_draft() -> void:
 		}
 		_refresh_local_skill_buttons(s_num)
 
+
+# --- Bài đồng minh: khung tên từng hàng cạnh avatar, ấn mở dải ngang hình bài ---
+func _ally_hand_cards_for(seat: int) -> Array:
+	if not generals_data.has(seat):
+		return []
+	var g: Dictionary = generals_data[seat]
+	var cards: Array = []
+	var src: Array = []
+	if is_network_mode:
+		src = g.get("ally_hand_cards", []) if g.get("ally_hand_cards", []) is Array else []
+	else:
+		src = g.get("hand_cards", []) if g.get("hand_cards", []) is Array else []
+	for c in src:
+		if c is Dictionary and not str(c.get("name", "")).is_empty() and str(c.get("name", "")) != "Ẩn":
+			cards.append(c)
+	return cards
+
+func _is_ally_hand_visible_seat(seat: int) -> bool:
+	if seat == my_seat or not generals_data.has(seat):
+		return false
+	if battle_mode_id not in ["2v2", "brawl_weekly", "boss_coop", "guild_boss_solo", "4v4", "quoc_chien"]:
+		return false
+	var g: Dictionary = generals_data[seat]
+	if not bool(g.get("is_alive", true)):
+		return false
+	if battle_mode_id == "guild_boss_solo":
+		return false
+	if battle_mode_id == "boss_coop":
+		return seat != 4 and my_seat != 4
+	# SUA-LOI-B: teamId/isDragon tu state server la nguon su that;
+	# chi fallback A-B-B-A (2v2) / le-chan (quoc_chien) khi thieu du lieu.
+	var my_g: Dictionary = generals_data.get(my_seat, {})
+	var seat_team := str(g.get("teamId", g.get("team_id", "")))
+	var my_team := str(my_g.get("teamId", my_g.get("team_id", "")))
+	if not seat_team.is_empty() and not my_team.is_empty():
+		return seat_team == my_team
+	if g.has("isDragon") and my_g.has("isDragon"):
+		return bool(g.get("isDragon")) == bool(my_g.get("isDragon"))
+	if g.has("isDragon"):
+		return bool(g.get("isDragon")) == my_team_is_dragon
+	if battle_mode_id in ["4v4", "quoc_chien"]:
+		return (seat % 2) == (my_seat % 2)
+	return (seat in [1, 4]) == (my_seat in [1, 4])
+
+func _ally_hand_style() -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.02, 0.16, 0.14, 0.88)
+	st.border_color = Color(0.95, 0.78, 0.35, 0.95)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 6
+	st.content_margin_right = 6
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	return st
+
+func _refresh_ally_hand_panels() -> void:
+	if generals_data.is_empty() or size.x < 100.0:
+		return
+	var seats: Array[int] = []
+	var sig_parts: Array[String] = ["%dx%d" % [int(size.x), int(size.y)], str(ally_hand_expanded_seat)]
+	for seat_v in generals_data.keys():
+		var seat := int(seat_v)
+		if _is_ally_hand_visible_seat(seat):
+			seats.append(seat)
+			var names: Array[String] = []
+			for c in _ally_hand_cards_for(seat):
+				names.append(str(c.get("id", "")) + ":" + str(c.get("name", "")))
+			var av: Control = generals_data[seat].get("avatar_node")
+			var rect_s := ""
+			if is_instance_valid(av):
+				var r := av.get_global_rect()
+				rect_s = "%d,%d,%d,%d" % [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
+			sig_parts.append("%d|%s|%s" % [seat, ",".join(names), rect_s])
+	var sig := ";".join(sig_parts)
+	if sig == ally_hand_signature:
+		return
+	ally_hand_signature = sig
+	for seat_v in ally_hand_panels.keys():
+		if int(seat_v) not in seats and is_instance_valid(ally_hand_panels[seat_v]):
+			ally_hand_panels[seat_v].queue_free()
+			ally_hand_panels.erase(seat_v)
+	if ally_hand_expanded_seat != 0 and ally_hand_expanded_seat not in seats:
+		ally_hand_expanded_seat = 0
+	for seat in seats:
+		_build_ally_hand_panel(seat)
+	_build_ally_hand_strip()
+
+func _build_ally_hand_panel(seat: int) -> void:
+	var cards := _ally_hand_cards_for(seat)
+	var panel: PanelContainer = ally_hand_panels.get(seat)
+	if not is_instance_valid(panel):
+		panel = PanelContainer.new()
+		panel.name = "AllyHandPanel%d" % seat
+		panel.z_index = 60
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		panel.add_theme_stylebox_override("panel", _ally_hand_style())
+		add_child(panel)
+		ally_hand_panels[seat] = panel
+		panel.gui_input.connect(func(event: InputEvent):
+			var pressed: bool = false
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				pressed = true
+			elif event is InputEventScreenTouch and event.pressed:
+				pressed = true
+			if pressed and Time.get_ticks_msec() - ally_hand_last_toggle_ms > 350:
+				ally_hand_last_toggle_ms = Time.get_ticks_msec()
+				panel.accept_event()
+				ally_hand_expanded_seat = 0 if ally_hand_expanded_seat == seat else seat
+				ally_hand_signature = ""
+				_refresh_ally_hand_panels()
+		)
+	for child in panel.get_children():
+		child.queue_free()
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 0)
+	panel.add_child(vbox)
+	var title := Label.new()
+	title.text = "🃏 Bài đồng minh"
+	vbox.add_child(title)
+	if battle_seat_count == 8 or _is_compact_canvas():
+		# SUA-LOI-B + GIAO-DIEN-1421-D: compact moi che do khong bung
+		# panel chu rong canh ghe (2v2 panel x114 de kin CHAT/THOAI,
+		# VT5 de ghe ke); badge gon so la o goc duoi-trong khung
+		# avatar, bam mo AllyHandStrip giua ban (co che san co).
+		# Ban day du chi o kho lon (1280) con cho trong.
+		title.text = "🃏 %d" % cards.size()
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.custom_minimum_size = Vector2(46, 36)
+		title.add_theme_font_size_override("font_size", 14)
+		title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.4))
+		panel.size = Vector2(58, 44)
+		var badge_av: Control = generals_data[seat].get("avatar_node")
+		if is_instance_valid(badge_av):
+			var badge_r := badge_av.get_global_rect()
+			var badge_local := badge_r.position - get_global_rect().position
+			panel.position = Vector2(clampf(badge_local.x + 4.0, 4.0, maxf(4.0, size.x - 62.0)), clampf(badge_local.y + badge_r.size.y - 48.0, 4.0, maxf(4.0, size.y - 48.0)))
+		panel.visible = true
+		panel.z_index = 35
+		return
+	if cards.is_empty():
+		var empty := Label.new()
+		empty.text = "(trống)"
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		empty.add_theme_font_size_override("font_size", 11)
+		empty.add_theme_color_override("font_color", Color(0.75, 0.8, 0.78))
+		vbox.add_child(empty)
+	var longest_name := 132.0
+	for c in cards:
+		var row := Label.new()
+		row.text = "• " + str(c.get("name", "Bài"))
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.clip_text = false
+		row.custom_minimum_size = Vector2(132, 20)
+		row.add_theme_font_size_override("font_size", 13)
+		longest_name = maxf(longest_name, row.get_theme_font("font").get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+		row.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82))
+		vbox.add_child(row)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.clip_text = true
+	title.custom_minimum_size = Vector2(132, 20)
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.4))
+	var rows := maxi(1, cards.size())
+	# GIAM-GIAO-DIEN-CUM-B-20261228: panel rong theo ten bai dai nhat, khong cat ten.
+	panel.size = Vector2(clampf(longest_name + 22.0, 154.0, 184.0), 30 + rows * 20)
+	var av: Control = generals_data[seat].get("avatar_node")
+	if is_instance_valid(av):
+		var r := av.get_global_rect()
+		var local_pos := r.position - get_global_rect().position
+		var px := local_pos.x + r.size.x + 4.0
+		if px + panel.size.x > size.x - 4.0:
+			px = local_pos.x - panel.size.x - 4.0
+		panel.position = Vector2(clampf(px, 4.0, maxf(4.0, size.x - panel.size.x - 4.0)), clampf(local_pos.y, 40.0, maxf(40.0, size.y - panel.size.y - 4.0)))
+	panel.visible = true
+	# HINH-BO-UI-CHAM: chat tran (z40) tren panel bai dong minh, khong chong chat.
+	panel.z_index = 35
+
+func _build_ally_hand_strip() -> void:
+	if is_instance_valid(ally_hand_strip):
+		ally_hand_strip.queue_free()
+	ally_hand_strip = null
+	if ally_hand_expanded_seat == 0 or not _is_ally_hand_visible_seat(ally_hand_expanded_seat):
+		return
+	var cards := _ally_hand_cards_for(ally_hand_expanded_seat)
+	ally_hand_strip = PanelContainer.new()
+	ally_hand_strip.name = "AllyHandStrip"
+	ally_hand_strip.z_index = 61
+	ally_hand_strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	ally_hand_strip.add_theme_stylebox_override("panel", _ally_hand_style())
+	add_child(ally_hand_strip)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ally_hand_strip.add_child(scroll)
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	scroll.add_child(hbox)
+	if cards.is_empty():
+		var empty := Label.new()
+		empty.text = "Đồng minh đang không cầm lá nào"
+		empty.add_theme_font_size_override("font_size", 12)
+		hbox.add_child(empty)
+	for c in cards:
+		var card_ui = CardUIScene.instantiate()
+		card_ui.custom_minimum_size = Vector2(92, 132)
+		card_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_child(card_ui)
+		card_ui.setup_card_data(str(c.get("id", "")), str(c.get("name", "Bài")), c.get("rank", 0), str(c.get("suit", "Spade")), int(c.get("category", c.get("cat", 0))), str(c.get("desc", "")), int(c.get("subType", -1)), true)
+		card_ui.scale = Vector2(0.8, 0.8)
+	var strip_w := minf(size.x - 16.0, 24.0 + maxi(1, cards.size()) * 98.0)
+	# SUA-LOI-B: compact strip gon, day tren thanh hanh dong/tay bai.
+	var strip_h := 124.0 if _is_compact_canvas() else 150.0
+	ally_hand_strip.size = Vector2(strip_w, strip_h)
+	ally_hand_strip.position = Vector2((size.x - strip_w) * 0.5, clampf(size.y * 0.34, 56.0, maxf(56.0, size.y - strip_h - (118.0 if _is_compact_canvas() else 190.0))))
+	ally_hand_strip.gui_input.connect(func(event: InputEvent):
+		var pressed: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
+		if pressed and Time.get_ticks_msec() - ally_hand_last_toggle_ms > 350:
+			ally_hand_last_toggle_ms = Time.get_ticks_msec()
+			ally_hand_strip.accept_event()
+			ally_hand_expanded_seat = 0
+			ally_hand_signature = ""
+			_refresh_ally_hand_panels()
+	)
+	ally_hand_strip.move_to_front()
+
 func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 	if not boss_id.is_empty() and int(g.get("seat",0)) == 4: return false
-	if bool(g.get("is_campaign_soldier", false)): return false
 	var hero = g.get("hero_data", {})
 	# The numeric hero_id is authoritative.  hero_data may be retained from an
 	# older draft snapshot (for example Dương Vân Nga data on an Ỷ Lan slot).
@@ -3049,6 +4498,8 @@ func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 		return hero_id == 36
 	if s_id == "chuyen_che":
 		return hero_id == 49
+	if hero_id == 101 and s_id in ["bach_viet", "diet_yeu"]:
+		return true
 	if hero_id == 37 and (s_id == "trac_lac" or s_id == "bao_no" or s_id == "ngoa_trieu"):
 		return true
 	var skills_arr = g.get("skills", [])
@@ -3125,6 +4576,121 @@ func _is_server_skill_active(player: Dictionary, skill_name: String) -> bool:
 	var index = keys.find(skill_name)
 	return index >= 0 and index < values.size() and bool(values[index])
 
+
+# --- Chữa skill đợt 1: chip trạng thái server-first (không tự cấp local) ---
+func _dot1_chips_for(g: Dictionary) -> Array:
+	var chips: Array = []
+	var st: Dictionary = g.get("skill_state_dot1", {}) if g.get("skill_state_dot1", {}) is Dictionary else {}
+	var raw_chips: Array = st.get("chips", []) if st.get("chips", []) is Array else []
+	for c in raw_chips:
+		if c is Dictionary and not str(c.get("label", c.get("text", ""))).is_empty():
+			chips.append({"text": str(c.get("label", c.get("text", ""))), "tooltip": str(c.get("tooltip", c.get("desc", ""))), "tone": str(c.get("tone", "gold"))})
+	var specs: Array = [
+		["luy", "◆ Lũy", 3], ["bai", "◆ Bãi", 3], ["cong", "◆ Cổng", 1],
+		["kho", "◆ Kho", 3], ["giap", "◆ Giáp", 1], ["nghich", "◆ Nghịch", 2],
+		["an", "◆ Ân", 1], ["nhan", "◆ Nhân", 1], ["thanh", "◆ Thành", 3],
+		["luong", "◆ Lương", 3], ["luongHeld", "◆ Lương trên bàn", 3],
+	]
+	for spec in specs:
+		var v: Variant = st.get(str(spec[0]), null)
+		var n: int = 0
+		if v is Array: n = (v as Array).size()
+		elif v is Dictionary: n = (v as Dictionary).size()
+		elif v != null: n = int(v)
+		if n > 0:
+			chips.append({"text": "%s %d/%d" % [str(spec[1]), n, int(spec[2])], "tooltip": "%s: %d/%d (máy chủ xác nhận)" % [str(spec[1]), n, int(spec[2])], "tone": "jade" if n >= int(spec[2]) else "gold"})
+	var quan_van: bool = bool(st.get("quanVan", st.get("anVan", false)))
+	var quan_vo: bool = bool(st.get("quanVo", st.get("anVo", false)))
+	var quan_van_up: bool = bool(st.get("quanVanFlipped", st.get("anVanFlipped", false)))
+	var quan_vo_up: bool = bool(st.get("quanVoFlipped", st.get("anVoFlipped", false)))
+	if quan_van: chips.append({"text": "◆ Quan Văn" + (" úp" if quan_van_up else ""), "tooltip": "Đang giữ chức Quan Văn" + (" (đang úp)" if quan_van_up else ""), "tone": "dim" if quan_van_up else "jade"})
+	if quan_vo: chips.append({"text": "◆ Quan Võ" + (" úp" if quan_vo_up else ""), "tooltip": "Đang giữ chức Quan Võ" + (" (đang úp)" if quan_vo_up else ""), "tone": "dim" if quan_vo_up else "red"})
+	var kho_types: Array = st.get("khoTypes", []) if st.get("khoTypes", []) is Array else []
+	if not kho_types.is_empty():
+		chips.append({"text": "◆ %s" % "/".join(kho_types), "tooltip": "Kho Tam Tích: %s" % ", ".join(kho_types), "tone": "gold"})
+	var the: String = str(st.get("the", st.get("stance", ""))).strip_edges()
+	if not the.is_empty():
+		chips.append({"text": "◆ Thế %s" % the, "tooltip": "Cờ Lau: thế %s cho Nguyễn Bặc và tối đa 2 người bạn; Thủ tối đa 1 lần/vòng" % the, "tone": "jade"})
+	if bool(st.get("awakened", false)): chips.append({"text": "✦ Giác tỉnh", "tooltip": "Đã giác tỉnh", "tone": "jade"})
+	if bool(st.get("limitedUsed", false)): chips.append({"text": "Hạn định đã dùng", "tooltip": "Hạn định kỹ đã dùng trong trận", "tone": "dim"})
+	return chips
+
+# --- Chữa skill đợt 2: chip trạng thái server-first ---
+func _dot2_chips_for(g: Dictionary) -> Array:
+	var chips: Array = []
+	var st: Dictionary = g.get("skill_state_dot2", {}) if g.get("skill_state_dot2", {}) is Dictionary else {}
+	var raw_chips: Array = st.get("chips", []) if st.get("chips", []) is Array else []
+	for c in raw_chips:
+		if c is Dictionary and not str(c.get("label", c.get("text", ""))).is_empty():
+			chips.append({"text": str(c.get("label", c.get("text", ""))), "tooltip": str(c.get("tooltip", c.get("desc", ""))), "tone": str(c.get("tone", "gold"))})
+	var specs: Array = [
+		["chung", "◆ Chứng", 3], ["anDot2", "◆ Ân", 3], ["ruong", "◆ Ruộng", 3],
+		["mua", "◆ Mùa", 2], ["baoDat", "◆ Bao Đất", 3], ["bay", "◆ Bẫy", 2],
+		["khoRung", "◆ Kho Rừng", 2], ["trieu", "◆ Triều", 3], ["oan", "◆ Oán", 3],
+		["sao", "◆ Sáo", 2], ["chi", "◆ Chí", 3], ["than", "◆ Than", 3],
+		["thuyenLuong", "◆ Thuyền Lương", 2],
+	]
+	for spec in specs:
+		var v: Variant = st.get(str(spec[0]), null)
+		var n: int = 0
+		if v is Array: n = (v as Array).size()
+		elif v is Dictionary: n = (v as Dictionary).size()
+		elif v != null: n = int(v)
+		n = clampi(n, 0, int(spec[2]))
+		if n > 0:
+			chips.append({"text": "%s %d/%d" % [str(spec[1]), n, int(spec[2])], "tooltip": "%s: %d/%d (máy chủ xác nhận)" % [str(spec[1]), n, int(spec[2])], "tone": "jade" if n >= int(spec[2]) else "gold"})
+	var flags: Array = [
+		["keTiem", "◆ Kẻ Tiếm", "red"], ["thanhDot2", "◆ Thành", "red"],
+		["trongRung", "◆ Trong Rừng", "jade"], ["raBiaRung", "◆ Ra Bìa Rừng", "red"],
+		["tanVuong", "◆ Tân Vương", "jade"], ["coNghia", "✦ Cờ Nghĩa", "jade"],
+		["diNgon", "◆ Di Ngôn", "red"], ["onDot2", "◆ Ơn", "gold"],
+		["nguyenPhi", "✦ Nguyên Phi", "jade"], ["nhuongNgoi", "✦ Đã nhường ngôi", "dim"],
+	]
+	for flag in flags:
+		if bool(st.get(str(flag[0]), false)):
+			chips.append({"text": str(flag[1]), "tooltip": str(flag[1]) + " (máy chủ xác nhận)", "tone": str(flag[2])})
+	return chips
+
+# --- Chữa skill 35 tướng: chip trạng thái server-first ---
+func _skill35_chips_for(g: Dictionary) -> Array:
+	var chips: Array = []
+	var st: Dictionary = g.get("skill_state_35", {}) if g.get("skill_state_35", {}) is Dictionary else {}
+	var raw_chips: Array = st.get("chips", []) if st.get("chips", []) is Array else []
+	for c in raw_chips:
+		if c is Dictionary and not str(c.get("label", c.get("text", ""))).is_empty():
+			chips.append({"text": str(c.get("label", c.get("text", ""))), "tooltip": str(c.get("tooltip", c.get("desc", ""))), "tone": str(c.get("tone", "gold"))})
+	var specs: Array = [["nghia", "◆ Nghĩa", 3], ["nghiaQuan", "◆ Nghĩa", 3]]
+	for spec in specs:
+		var v: Variant = st.get(str(spec[0]), null)
+		var n: int = 0
+		if v is Array: n = (v as Array).size()
+		elif v != null: n = int(v)
+		n = clampi(n, 0, int(spec[2]))
+		if n > 0:
+			chips.append({"text": "%s %d/%d" % [str(spec[1]), n, int(spec[2])], "tooltip": "%s: %d/%d (máy chủ xác nhận)" % [str(spec[1]), n, int(spec[2])], "tone": "jade" if n >= int(spec[2]) else "gold"})
+			break
+	var flags: Array = [
+		["mucTieuBacPhat", "◆ Mục tiêu Bắc Phạt", "red"], ["datTuChu", "◆ Đất tự chủ", "jade"],
+		["trangThaiTu", "◆ Tu", "jade"], ["trangThaiTuc", "◆ Tục", "red"],
+		["kiemThuanThien", "✦ Kiếm Thuận Thiên", "gold"], ["laUp35", "◆ Lá úp", "gold"],
+		["vayThanh", "◆ Bị vây thành", "red"], ["quyetChien", "◆ Quyết Chiến", "red"],
+		["hoTong", "◆ Được hộ tống", "jade"], ["danSot", "◆ Được Đan Sọt", "jade"],
+	]
+	for flag in flags:
+		if bool(st.get(str(flag[0]), false)):
+			chips.append({"text": str(flag[1]), "tooltip": str(flag[1]) + " (máy chủ xác nhận)", "tone": str(flag[2])})
+	return chips
+
+func _refresh_dot1_chips(seat: int) -> void:
+	if not generals_data.has(seat): return
+	var g: Dictionary = generals_data[seat]
+	var av: Variant = g.get("avatar_node", null)
+	if av != null and is_instance_valid(av) and av.has_method("set_skill_state_chips"):
+		var extra_chips: Array = []
+		if bool(g.get("bach_viet_active", false)):
+			extra_chips.append({"text": "◆ Bách Việt", "tooltip": "Con cháu Bách Việt (+1 Thống tạm thời; binh lính +74 sát thương vào kẻ vừa gây sát thương cho Lạc Long Quân).", "tone": "jade"})
+		av.set_skill_state_chips(_dot1_chips_for(g) + _dot2_chips_for(g) + _skill35_chips_for(g) + extra_chips)
+
 func _refresh_local_skill_buttons(seat: int) -> void:
 	if not generals_data.has(seat):
 		return
@@ -3139,9 +4705,6 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 			buttons.append({"id": "hich_tuong", "text": "Hịch Tướng", "disabled": used.has("HichTuong")})
 		if _hero_has_skill(g, "bon_toc"):
 			buttons.append({"id": "bon_toc", "text": "Bổn Tộc", "selected": target_skill == "bon_toc"})
-		if _hero_has_skill(g, "van_don"):
-			var count := int(used.get("VanDonThisTurn", 0))
-			buttons.append({"id": "van_don", "text": "Vân Đồn (%d/2)" % count, "selected": target_skill == "van_don", "disabled": count >= 2})
 		if _hero_has_skill(g, "thau_thuy"):
 			buttons.append({"id": "thau_thuy", "text": "Thấu Thủy", "selected": target_skill == "thau_thuy", "disabled": slashes_used_this_turn >= _get_max_slashes_allowed(g)})
 		if _hero_has_skill(g, "phuc_kich"):
@@ -3155,13 +4718,13 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 				has_delayed_scroll = true
 				break
 	if seat == my_seat and _hero_has_skill(g, "an_tich") and has_an_tich and current_server_phase == "AWAIT_SLASH_DEFENSE" and current_waiting_seat == my_seat:
-		buttons.append({"id": "an_tich", "text": "🌫️ ẨN TÍCH (%d)" % int(g.get("an_tich_count", 0)), "description": "Chọn 1 lá Ẩn để dùng như Đỡ cho đòn Trảm."})
-	if seat == my_seat and _hero_has_skill(g, "thien_cam") and int(g.get("hp", 0)) <= 1 and current_server_phase == "PLAY" and current_turn_seat == my_seat and has_delayed_scroll:
+		buttons.append({"id": "an_tich", "text": "🌫️ ẨN TÍCH (%d)" % int(g.get("an_tich_count", 0)), "description": "Chọn 1 lá Ẩn để dùng như Đỡ cho đòn Trảm, sau đó rút 1 lá."})
+	if seat == my_seat and _hero_has_skill(g, "thien_cam") and current_server_phase == "PLAY" and current_turn_seat == my_seat and has_delayed_scroll:
 		buttons.append({"id": "thien_cam", "text": "🌙 THIÊN CẢM", "description": "Bỏ 1 Cẩm Nang Trì Hoãn trên tay để rút 2 lá mới.", "selected": is_targeting_thien_cam})
 	if seat == my_seat and _hero_has_skill(g, "phu_tran") and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		buttons.append({"id": "phu_tran", "text": "🏹 PHÙ TRẤN", "description": "Đổi 1 lá Vũ Khí trên tay hoặc đang mang lấy 1 lá mới.", "selected": is_targeting_phu_tran})
 	if seat == my_seat and _hero_has_skill(g, "che_no"):
-		buttons.append({"id": "che_no", "text": "🎯 CHẾ NỎ", "description": "Bật: mọi lá bài Đen trên tay trở thành Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài.", "selected": bool(g.get("che_no_active", false))})
+		buttons.append({"id": "che_no", "text": "🎯 CHẾ NỎ", "description": "Sau giai đoạn rút bài, nếu trên tay dưới 2 lá bài Đen thì rút thêm 1 lá. Bật: mọi lá bài Đen trên tay trở thành Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài.", "selected": bool(g.get("che_no_active", false))})
 	if seat == my_seat and _hero_has_skill(g, "co_bien") and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		buttons.append({"id": "co_bien", "text": "🔄 CƠ BIẾN", "description": "Đổi 1 lá bài Đen trên tay hoặc đang mang lấy 1 lá mới.", "selected": is_targeting_co_bien})
 	if seat == my_seat and _hero_has_skill(g, "trieu_dang"):
@@ -3175,35 +4738,29 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 		else:
 			buttons.append({"id": "hung_suc", "text": "💪 HÙNG SỨC", "description": "Giai đoạn ra bài, giới hạn 1 lần, bỏ 1 Vũ Khí trên tay hoặc đang trang bị để gây 1 sát thương cho mục tiêu trong Tầm 1, sau đó rút 1 lá.", "selected": is_targeting_hung_suc})
 	if seat == my_seat and _hero_has_skill(g, "van_an"):
-		buttons.append({"id": "van_an", "text": "🏯 VẠN AN", "description": "Giới hạn mỗi lượt 2 lần: bỏ 2 lá bài bất kỳ trên tay để dùng Bãi Cọc Bạch Đằng. Lần đầu mỗi lượt, rút 1 lá.", "selected": is_targeting_van_an})
+		buttons.append({"id": "van_an", "text": "🏯 VẠN AN", "description": "Giới hạn mỗi lượt 2 lần: bỏ 2 lá bài bất kỳ trên tay để dùng Bãi Cọc Bạch Đằng. Mỗi lần dùng, rút 1 lá.", "selected": is_targeting_van_an})
 	if seat == my_seat and _hero_has_skill(g, "cai_cach"):
 		buttons.append({"id": "cai_cach", "text": "🔄 CẢI CÁCH", "description": "Mỗi lượt 1 lần: đổi 2 lá bài trên tay hoặc đang mang lấy 2 lá mới.", "selected": is_targeting_cai_cach})
 	if seat == my_seat and _hero_has_skill(g, "binh_san"):
 		buttons.append({"id": "binh_san", "text": "🪨 BÌNH SẠN", "description": "Bỏ 1 lá trang bị để hủy 1 lá trong vùng chơi của mục tiêu, sau đó, rút 1 lá.", "selected": is_targeting_binh_san})
 	if seat == my_seat and _hero_has_skill(g, "tay_phu"):
-		buttons.append({"id": "tay_phu", "text": "⚔️ TÂY PHU", "description": "Bỏ 2 lá trên tay để dùng như Huyết Chiến.", "selected": is_targeting_tay_phu})
+		buttons.append({"id": "tay_phu", "text": "⚔️ TÂY PHU", "description": "Bỏ 1 lá trên tay để dùng như Huyết Chiến, rút 2 lá.", "selected": is_targeting_tay_phu})
 	if seat == my_seat and _hero_has_skill(g, "dan_cau"):
 		buttons.append({"id": "dan_cau", "text": "🌉 DẪN CẦU", "description": "Mỗi lượt 1 lần: trao 1 lá, ép Trảm mục tiêu chỉ định hoặc cướp 2 lá.", "selected": is_targeting_dan_cau})
 	if seat == my_seat and _hero_has_skill(g, "thuy_chien"):
-		buttons.append({"id": "thuy_chien", "text": "🌊 THỦY CHIẾN", "description": "Dùng bài Trắng hoặc bài Vàng như Bãi Cọc Bạch Đằng.", "selected": is_targeting_thuy_chien})
+		buttons.append({"id": "thuy_chien", "text": "🌊 THỦY CHIẾN", "description": "Dùng lá Cam hoặc lá Xanh Dương như Bãi Cọc Bạch Đằng.", "selected": is_targeting_thuy_chien})
 	if seat == my_seat and _hero_has_skill(g, "coc_ngam"):
 		buttons.append({"id": "coc_ngam", "text": "🪵 CỌC NGẦM", "description": "Dùng lá bài Đen bất kỳ như Trảm Thủy.", "selected": is_targeting_coc_ngam})
-	if seat == my_seat and _hero_has_skill(g, "son_chien"):
-		buttons.append({"id": "son_chien", "text": "🔥 SƠN CHIẾN", "description": "Dùng bất cứ lá Trang Bị nào trên tay hoặc đang đeo như Trảm Hỏa.", "selected": is_targeting_son_chien})
-	if seat == my_seat and _hero_has_skill(g, "than_chinh_ly_phat_ma"):
-		buttons.append({"id": "than_chinh_ly_phat_ma", "text": "⚔️ THÂN CHINH", "description": "Dùng bất cứ lá bài nào trên tay như Trảm thường.", "selected": is_targeting_than_chinh})
 	if seat == my_seat and _hero_has_skill(g, "trac_lac"):
 		var cur_hp = int(g.get("hp", 4))
 		if cur_hp <= 2:
-			buttons.append({"id": "trac_lac", "text": "🍶 TRÁC LẠC", "description": "Khi <= 2 Máu, mọi lá Đen trên tay có thể xem như lá Rượu.", "selected": is_using_trac_lac})
+			buttons.append({"id": "trac_lac", "text": "🌿 TRÁC LẠC", "description": "Khi <= 2 Máu, mọi lá Đen trên tay có thể xem như lá Miếng Trầu.", "selected": is_using_trac_lac})
 		else:
-			buttons.append({"id": "trac_lac", "text": "🍶 TRÁC LẠC (≤2 MÁU)", "description": "Chỉ kích hoạt khi bạn có <= 2 Máu.", "disabled": true})
+			buttons.append({"id": "trac_lac", "text": "🌿 TRÁC LẠC (≤2 MÁU)", "description": "Chỉ kích hoạt khi bạn có <= 2 Máu.", "disabled": true})
 	if seat == my_seat and _hero_has_skill(g, "dinh_quoc"):
 		buttons.append({"id": "dinh_quoc", "text": "⚔️ ĐỊNH QUỐC", "description": "Dùng bất kỳ lá bài Đen nào như Huyết Chiến.", "selected": is_targeting_dinh_quoc})
 	if seat == my_seat and _hero_has_skill(g, "trao_bao"):
 		buttons.append({"id": "trao_bao", "text": "👑 TRAO BÀO", "description": "Chuyển 1 trang bị cho người khác: hồi 1 máu, bạn rút 1 lá.", "selected": is_targeting_trao_bao})
-	if seat == my_seat and _hero_has_skill(g, "nhiep_chinh_y_lan"):
-		buttons.append({"id": "nhiep_chinh_y_lan", "text": "👑 NHIẾP CHÍNH", "description": "Tặng 1 lá bài trên tay cho người khác trong lượt của bạn.", "selected": is_targeting_nhiep_chinh_y_lan})
 	if seat == my_seat and _hero_has_skill(g, "dien_hong"):
 		buttons.append({"id": "dien_hong", "text": "📜 DIÊN HỒNG", "description": "Bỏ 1 Cẩm Nang tăng +1 sát thương cho Trảm kế tiếp của người khác, rồi xem như dùng Mở Kho Cứu Tế.", "selected": is_targeting_dien_hong})
 	if seat == my_seat and _hero_has_skill(g, "muu_dinh"):
@@ -3240,8 +4797,64 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 			buttons.append({"id": "chuyen_che", "text": "⚔️ CHUYÊN CHẾ", "description": "Không có người chơi nào khác đang có trang bị.", "disabled": true})
 		else:
 			buttons.append({"id": "chuyen_che", "text": "⚔️ CHUYÊN CHẾ", "description": "Bỏ 1 lá bài trên tay để hủy 1 trang bị của người khác; họ phải ra 1 Trảm hoặc mất 1 Máu.", "selected": is_targeting_chuyen_che})
+	if seat == my_seat and _hero_has_skill(g, "tien_phong"):
+		if bool(g.get("tien_phong_used", false)):
+			buttons.append({"id": "tien_phong", "text": "⚔️ ĐÃ DÙNG TIÊN PHONG", "description": "Hạn Định Kỹ: chỉ dùng một lần trong cả trận.", "disabled": true})
+		elif current_server_phase == "PLAY" and current_turn_seat == my_seat:
+			buttons.append({"id": "tien_phong", "text": "⚔️ TIÊN PHONG (HẠN ĐỊNH)", "description": "Hạn Định Kỹ: chỉ dùng một lần trong cả trận, rút thêm 4 lá bài và Trảm không giới hạn trong lượt này."})
+		else:
+			buttons.append({"id": "tien_phong", "text": "⚔️ TIÊN PHONG (HẠN ĐỊNH)", "description": "Chỉ kích hoạt trong lượt của bạn: rút thêm 4 lá, Trảm không giới hạn trong lượt.", "disabled": true})
+	if seat == my_seat and _hero_has_skill(g, "bach_viet"):
+		var last_bv_round := int(g.get("llq_last_bach_viet_round", 0))
+		var bv_ready := last_bv_round <= 0 or (server_round_number - last_bv_round >= 2)
+		var has_hand_bv := (g.get("hand_cards", []) as Array).size() > 0 or int(g.get("hand_count", 0)) > 0
+		var bv_disabled := not (current_server_phase == "PLAY" and current_turn_seat == my_seat and bv_ready and has_hand_bv)
+		var bv_text := "🌊 BÁCH VIỆT" if bv_ready else "🌊 BÁCH VIỆT (V%d)" % (last_bv_round + 2)
+		buttons.append({"id": "bach_viet", "text": bv_text, "description": "Giai đoạn ra bài, mỗi 2 vòng 1 lần, bỏ 1 lá: đồng đội trong khoảng cách 2 làm con cháu Bách Việt tới đầu lượt sau (+1 Thống tạm thời, binh lính +74 ST vào kẻ vừa đánh Lạc Long Quân). Miễn sát thương Thủy.", "selected": is_targeting_bach_viet, "disabled": bv_disabled})
 	if seat == my_seat and (int(g.get("hero_id", 0)) == 47 or _hero_has_skill(g, "tien_thoai")):
 		buttons.append({"id": "tien_thoai", "text": "⚡ TIẾN THOÁI", "description": "Hoán chuyển Trảm ⟷ Đỡ trên tay để sử dụng."})
+	if seat == my_seat and current_server_phase == "AWAIT_SLASH_DEFENSE" and current_waiting_seat == my_seat:
+		for other_seat in generals_data.keys():
+			var other_public: Dictionary = generals_data[other_seat].get("s6170_public", {})
+			if int(other_public.get("truyenDaoAllySeat", 0)) == my_seat:
+				buttons.append({"id": "truyen_dao_book", "text": "📖 LẬT SÁCH TRUYỀN ĐẠO", "description": "Lật Sách úp trước bạn dùng như Đỡ; nếu Sách vốn không phải Đỡ, bạn bỏ 1 lá trên tay."})
+				break
+	if seat == my_seat:
+		for sid_6170 in SKILL_6170.keys():
+			var info_6170: Dictionary = SKILL_6170[sid_6170]
+			if bool(info_6170.get("active", false)) and _hero_has_skill(g, sid_6170):
+				var public_6170: Dictionary = g.get("s6170_public", {})
+				var disabled_6170 := false
+				match sid_6170:
+					"thien_binh": disabled_6170 = int(public_6170.get("thienBinhCount", 0)) >= 2
+					"ham_tu": disabled_6170 = bool(public_6170.get("hamTuPlaced", false))
+					"khac_bia": disabled_6170 = int(public_6170.get("khacBiaCount", 0)) < 2
+					"truyen_dao": disabled_6170 = int(public_6170.get("truyenDaoAllySeat", 0)) > 0
+					"lan_trai": disabled_6170 = int(public_6170.get("lanTraiTargetSeat", 0)) > 0
+					"chieu_du": disabled_6170 = int(public_6170.get("chieuDuTargetSeat", 0)) > 0
+					"trong_tran": disabled_6170 = int(g.get("s7180_public", {}).get("nhip", 0)) < 3
+					"mong_luc": disabled_6170 = int(g.get("s7180_public", {}).get("trangSachCount", 0)) < 2
+				buttons.append({"id": sid_6170, "text": "%s %s" % [str(info_6170.get("icon", "")), str(info_6170.get("name", "")).to_upper()], "description": str(info_6170.get("desc", "")), "selected": targeting_skill_6170 == sid_6170, "disabled": disabled_6170})
+	if seat == my_seat:
+		for sid_8190 in SKILL_8190.keys():
+			var info_8190: Dictionary = SKILL_8190[sid_8190]
+			if bool(info_8190.get("active", false)) and _hero_has_skill(g, sid_8190):
+				buttons.append({"id": sid_8190, "text": "%s %s" % [str(info_8190.get("icon", "")), str(info_8190.get("name", "")).to_upper()], "description": str(info_8190.get("desc", "")), "selected": targeting_skill_8190 == sid_8190})
+	if seat == my_seat and current_server_phase == "PLAY":
+		var my_public_6170: Dictionary = g.get("s6170_public", {})
+		if _hero_has_skill(g, "an_binh") and int(my_public_6170.get("theMarks", 0)) >= 2:
+			buttons.append({"id": "an_binh_toggle", "text": "🛡️ ÁN BINH: %s" % ("TIÊU DẤU" if an_binh_enabled else "GIỮ DẤU"), "description": "Bật: Trảm kế tiếp tiêu 2 dấu Thế không thể Đỡ. Tắt: giữ dấu, Trảm thường.", "selected": an_binh_enabled})
+		var mat_hieu_owner := 0
+		for other_seat_mh in generals_data.keys():
+			var other_pub_mh: Dictionary = generals_data[other_seat_mh].get("s7180_public", {})
+			if int(other_pub_mh.get("matHieuTargetSeat", 0)) == my_seat:
+				mat_hieu_owner = int(other_seat_mh)
+				break
+		if mat_hieu_owner > 0 and (g.get("equipment_cards", []) as Array).size() > 0:
+			buttons.append({"id": "mat_hieu_remove", "text": "🎆 GỠ MẬT HIỆU", "description": "Bỏ 1 trang bị bạn chọn để gỡ Mật Hiệu đang đặt dưới bạn."})
+		var my_ham = g.get("skill_state_8190", {}).get("ham", null)
+		if my_ham is Dictionary and current_turn_seat == my_seat:
+			buttons.append({"id": "dia_dao_fill", "text": "🕳️ LẤP HẦM ĐỊA ĐẠO", "description": "Chọn 1 Cẩm Nang trên tay bỏ để lấp Hầm dưới bạn."})
 	var treasure = str(g.get("equipped_treasure", ""))
 	if seat == my_seat and treasure == "Trống Đồng Đông Sơn":
 		var drum_used := bool(g.get("diem_trong_used", false)) or ("DiemTrong" in (g.get("used_skills_keys", []) as Array))
@@ -3263,6 +4876,7 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 		avatar.set_skill_button_selected("van_an", is_targeting_van_an)
 		avatar.set_skill_button_selected("cai_cach", is_targeting_cai_cach)
 		avatar.set_skill_button_selected("binh_san", is_targeting_binh_san)
+		avatar.set_skill_button_selected("bach_viet", is_targeting_bach_viet)
 		avatar.set_skill_button_selected("tay_phu", is_targeting_tay_phu)
 		avatar.set_skill_button_selected("dinh_quoc", is_targeting_dinh_quoc)
 		avatar.set_skill_button_selected("trao_bao", is_targeting_trao_bao)
@@ -3275,6 +4889,10 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 		avatar.set_skill_button_selected("coc_ngam", is_targeting_coc_ngam)
 		avatar.set_skill_button_selected("son_chien", is_targeting_son_chien)
 		avatar.set_skill_button_selected("than_chinh_ly_phat_ma", is_targeting_than_chinh)
+		for sid_8190 in SKILL_8190.keys():
+			avatar.set_skill_button_selected(sid_8190, targeting_skill_8190 == sid_8190)
+		for sid_6170 in SKILL_6170.keys():
+			avatar.set_skill_button_selected(sid_6170, targeting_skill_6170 == sid_6170)
 	if avatar.has_method("set_treasure_skill_selected"):
 		avatar.set_treasure_skill_selected(is_targeting_drum_skill or is_targeting_ho_phu_skill)
 	_relayout_hand_cards()
@@ -3300,9 +4918,122 @@ func _set_local_che_no_hand(active: bool) -> void:
 				card_ui.remove_meta("che_no_original")
 				card_ui.setup_card_data(str(original.get("id", "")), str(original.get("name", "Bài")), original.get("rank", 0), str(original.get("suit", "Spade")), int(original.get("cat", 0)), str(original.get("desc", "")), int(original.get("subType", -1)), true)
 
-func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
-	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
+func _skill_choice_modal(title: String, desc: String, confirm_text: String, options: Array, pending: Dictionary) -> void:
+	skill_choice_pending = pending.duplicate()
+	du_chan_pending_card_id = ""
+	_show_card_pick_modal(false, my_seat, {"effectType": "DU_CHAN_COLOR", "options": options,
+		"promptTitle": title, "promptDesc": desc, "confirmText": confirm_text, "passText": "HỦY, CHƯA DÙNG"})
+
+func _hand_card_infos() -> Array:
+	var result: Array = []
+	if is_instance_valid(hand_container):
+		for child in hand_container.get_children():
+			var info = _get_card_info_from_ui(child)
+			if not str(info.get("id", "")).is_empty():
+				result.append(info)
+	return result
+
+func _ally_seats() -> Array:
+	# Vương Triều ẩn vai: skill ghi đồng minh = tự chọn đúng số người đó,
+	# không tự chọn theo vai ẩn (Bệ hạ chốt 2026-12-28).
+	var result: Array = []
+	for seat_key in generals_data.keys():
+		var gg = generals_data[seat_key]
+		if int(seat_key) != my_seat and bool(gg.get("is_alive", false)) and (_is_dynasty_battle() or bool(gg.get("isDragon", false)) == my_team_is_dragon):
+			result.append(int(seat_key))
+	result.sort()
+	return result
+
+
+# SKILL-10-HONG-BANG-20261228: prompt chon muc tieu + AI local cho 20 skill chot Iter 6C.
+# Vuong Trieu: nguoi choi/AI tu chon dung so nguoi ghi trong skill, TUYET DOI khong doc vai an
+# (role) de loc/cham muc tieu o day; danh sach ung vien hop le do server/luat local cap.
+const NEW_HONG_BANG_SKILL_PROMPTS := {
+	"bach_viet": {"hero": "Lạc Long Quân", "name": "Bách Việt", "min_targets": 0, "max_targets": 2, "kind": "chosen", "prompt": "Chọn tối đa 2 người chơi làm con cháu Bách Việt tới đầu lượt sau."},
+	"diet_yeu": {"hero": "Lạc Long Quân", "name": "Diệt Yêu", "min_targets": 1, "max_targets": 1, "kind": "enemy", "prompt": "Bỏ 1 lá để Trảm kẻ vừa gây sát thương cho người Bách Việt, không tính khoảng cách, gây thêm 55 sát thương."},
+	"boc_trung": {"hero": "Âu Cơ", "name": "Bọc Trứng", "min_targets": 2, "max_targets": 2, "kind": "chosen", "prompt": "Đặt 2 dấu Trứng lên 2 người chơi khác nhau."},
+	"len_nui": {"hero": "Âu Cơ", "name": "Lên Núi", "min_targets": 1, "max_targets": 1, "kind": "chosen", "prompt": "Chọn 1 người chơi lên núi cùng Âu Cơ tới đầu lượt sau."},
+	"van_lang": {"hero": "Hùng Vương", "name": "Văn Lang", "min_targets": 0, "max_targets": 2, "kind": "chosen", "prompt": "Chọn tối đa 2 người chơi làm dân Văn Lang tới đầu lượt sau."},
+	"trong_dong": {"hero": "Hùng Vương", "name": "Trống Đồng", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Bỏ 1 lá đánh trống đồng: kẻ Trảm dân Văn Lang chịu 60 sát thương phản chấn và phải bỏ thêm 1 lá nếu muốn đòn Trảm tiếp tục."},
+	"dang_nui": {"hero": "Sơn Tinh", "name": "Dâng Núi", "min_targets": 1, "max_targets": 1, "kind": "chosen", "prompt": "Chọn người được dựng núi chắn đòn: sát thương giảm 35, kẻ gây sát thương chịu 65 sát thương đá lăn phản chấn."},
+	"tan_vien": {"hero": "Sơn Tinh", "name": "Tản Viên", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Đứng trên núi Tản Viên tới đầu lượt sau; Trảm đầu tiên mỗi lượt gây thêm 85 sát thương."},
+	"dang_lu": {"hero": "Thủy Tinh", "name": "Dâng Lũ", "min_targets": 1, "max_targets": 1, "kind": "enemy", "prompt": "Chọn 1 địch trong khoảng cách 2 nhận 55 sát thương Thủy."},
+	"tranh_hon": {"hero": "Thủy Tinh", "name": "Tranh Hôn", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Bỏ 1 lá tranh phần lễ vật: người hồi máu khác phe bỏ 1 lá, chịu 40 sát thương; Thủy Tinh hồi 20 máu."},
+	"ngua_sat": {"hero": "Thánh Gióng", "name": "Ngựa Sắt", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Cưỡi ngựa sắt tới đầu lượt sau; Trảm đầu tiên gây thêm 140 sát thương."},
+	"tre_nga": {"hero": "Thánh Gióng", "name": "Tre Ngà", "min_targets": 0, "max_targets": 0, "kind": "card", "prompt": "Dùng 1 lá bất kỳ như Trảm bằng tre ngà, gây thêm 80 sát thương."},
+	"tien_dung": {"hero": "Chử Đồng Tử", "name": "Tiên Dung", "min_targets": 1, "max_targets": 1, "kind": "chosen", "prompt": "Chọn 1 người chơi kết duyên Tiên Dung tới đầu lượt sau."},
+	"gay_non": {"hero": "Chử Đồng Tử", "name": "Gậy Nón", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Bỏ 1 lá hóa thành quách: sát thương giảm 35, rút 1 lá, phản 40 sát thương."},
+	"dua_hau": {"hero": "Mai An Tiêm", "name": "Dưa Hấu", "min_targets": 1, "max_targets": 1, "kind": "chosen", "prompt": "Trồng 1 dấu Dưa trước một người chơi."},
+	"dao_hoang": {"hero": "Mai An Tiêm", "name": "Đảo Hoang", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Cuối lượt: đã gây sát thương thì gây thêm 60 lên địch ít máu nhất; chưa thì hồi 20 máu (dưới 50%) và gây 35 lên địch nhiều máu nhất."},
+	"chan_tinh": {"hero": "Thạch Sanh", "name": "Chằn Tinh", "min_targets": 0, "max_targets": 0, "kind": "none", "prompt": "Trảm vào địch máu lớn hơn hoặc bằng Thạch Sanh gây thêm 80 sát thương."},
+	"dan_than": {"hero": "Thạch Sanh", "name": "Đàn Thần", "min_targets": 1, "max_targets": 1, "kind": "chosen", "prompt": "Chọn người được Đàn Thần bảo vệ khỏi Cẩm Nang, hoặc địch trong khoảng cách 2 chịu 35 sát thương cuối lượt nếu cả vòng chưa kích hoạt."},
+	"co_loa": {"hero": "An Dương Vương", "name": "Cổ Loa", "min_targets": 0, "max_targets": 2, "kind": "chosen", "prompt": "Chọn tối đa 2 người chơi vào thành Cổ Loa tới đầu lượt sau."},
+	"no_than": {"hero": "An Dương Vương", "name": "Nỏ Thần", "min_targets": 1, "max_targets": 1, "kind": "enemy", "prompt": "Bỏ 1 lá bắn nỏ thần vào 1 địch trong khoảng cách 3: nhận 85 sát thương, bỏ 1 trang bị thì chỉ nhận 50."},
+}
+
+func _new_hong_bang_skill_prompt(skill_id: String) -> String:
+	var spec: Dictionary = NEW_HONG_BANG_SKILL_PROMPTS.get(skill_id, {})
+	if spec.is_empty():
+		return ""
+	var text := "[%s] %s" % [str(spec.get("name", "")).to_upper(), str(spec.get("prompt", ""))]
+	if _is_dynasty_battle() and str(spec.get("kind", "")) == "chosen":
+		text += " Tự chọn đúng số người ghi trong skill; không tự chọn theo vai ẩn."
+	return text
+
+# AI local chon muc tieu skill moi: chi dung mau/bai/trang bi nhin thay duoc, khong dung role/phe an.
+func _choose_ai_new_hong_bang_targets(ai_seat: int, skill_id: String, candidates: Array) -> Array[int]:
+	var spec: Dictionary = NEW_HONG_BANG_SKILL_PROMPTS.get(skill_id, {})
+	var result: Array[int] = []
+	if spec.is_empty():
+		return result
+	var max_targets := int(spec.get("max_targets", 0))
+	if max_targets <= 0:
+		return result
+	var kind := str(spec.get("kind", "chosen"))
+	var scored: Array = []
+	for raw_seat in candidates:
+		var seat := int(raw_seat)
+		if seat == ai_seat or not generals_data.has(seat):
+			continue
+		var g: Dictionary = generals_data[seat]
+		if not bool(g.get("is_alive", false)):
+			continue
+		var hp := float(g.get("hp", 0))
+		var max_hp := maxf(1.0, float(g.get("max_hp", 1)))
+		var hp_ratio := hp / max_hp
+		var hand_count := float(g.get("hand_count", 0))
+		var equip_count := float(g.get("equipment_cards", []).size())
+		var score := 0.0
+		if kind == "enemy":
+			score = (1.0 - hp_ratio) * 1000.0 + equip_count * 60.0 + hand_count * 10.0
+		else:
+			score = (1.0 - hp_ratio) * 1000.0 - hand_count * 15.0 + equip_count * 10.0
+		scored.append({"seat": seat, "score": score})
+	scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("score", 0.0)) > float(b.get("score", 0.0)) if not is_equal_approx(float(a.get("score", 0.0)), float(b.get("score", 0.0))) else int(a.get("seat", 0)) < int(b.get("seat", 0)))
+	for entry in scored.slice(0, mini(max_targets, scored.size())):
+		result.append(int(entry.get("seat", 0)))
+	return result
+
+# Prompt nguoi choi tu chon muc tieu skill moi, dung modal ngoc-vang san co (nut 148x56).
+# Skill toi da 2 nguoi: goi lai sau khi chon nguoi thu nhat neu muon chon tiep; token SEAT:<ghe>.
+func _prompt_new_hong_bang_skill(skill_id: String, candidates: Array) -> void:
+	var spec: Dictionary = NEW_HONG_BANG_SKILL_PROMPTS.get(skill_id, {})
+	if spec.is_empty():
 		return
+	var options: Array = []
+	for raw_seat in candidates:
+		var seat := int(raw_seat)
+		if generals_data.has(seat) and bool(generals_data[seat].get("is_alive", false)):
+			options.append({"zone": "CHOICE", "token": "SEAT:%d" % seat, "label": "%s · Ghế %d" % [str(generals_data[seat].get("name", "Người chơi")), seat]})
+	if options.is_empty():
+		return
+	_skill_choice_modal("✦ %s: TỰ CHỌN MỤC TIÊU" % str(spec.get("name", "")).to_upper(), _new_hong_bang_skill_prompt(skill_id), "✦ CHỌN NGƯỜI NÀY", options, {"kind": "new_hong_bang_skill", "skill_id": skill_id})
+func _card_label_client(info: Dictionary) -> String:
+	var suit_name: String = _get_suit_name(str(info.get("suit", "")))
+	if suit_name.is_empty(): suit_name = str(info.get("suit", ""))
+	return "%s · %s %s" % [str(info.get("name", "Bài")), suit_name, str(info.get("rank", ""))]
+
+func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 	if not generals_data.has(s_num):
 		return
 	if s_num == my_seat and skill_key != "trao_bao" and is_targeting_trao_bao:
@@ -3314,6 +5045,10 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		is_targeting_dinh_trieu = false
 	if s_num == my_seat and skill_key != "chuyen_che" and is_targeting_chuyen_che:
 		is_targeting_chuyen_che = false
+	if s_num == my_seat and not SKILL_8190.has(skill_key) and not targeting_skill_8190.is_empty():
+		targeting_skill_8190 = ""
+	if s_num == my_seat and not SKILL_6170.has(skill_key) and not targeting_skill_6170.is_empty():
+		targeting_skill_6170 = ""
 	var g = generals_data[s_num]
 	var h_data = g.get("hero_data", {})
 	if not (h_data is Dictionary):
@@ -3322,7 +5057,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 	if h_id <= 0:
 		h_id = int(h_data.get("id", 0))
 	var h_name = g.get("name", "")
-	if s_num == my_seat and skill_key in ["hich_tuong", "bon_toc", "van_don", "phuc_kich", "thau_thuy"] and is_network_mode:
+	if s_num == my_seat and skill_key in ["hich_tuong", "bon_toc", "phuc_kich", "thau_thuy"] and is_network_mode:
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat or not _hero_has_skill(g, skill_key):
 			return
 		var previous := target_skill
@@ -3334,7 +5069,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			target_skill = skill_key
 			if skill_key == "van_don":
 				_refresh_son_chien_equipped_previews()
-			desc_text.text = "Chọn một người trong tầm ngựa 1 để xem bài." if skill_key == "bon_toc" else "Chọn một trang bị, rồi chọn người nhận Cắt Đường Lương."
+			desc_text.text = "Chọn một người trong tầm ngựa 1 để xem bài."if skill_key == "bon_toc"else "Chọn một trang bị, rồi chọn người nhận Cắt Đường Lương."
 			if skill_key == "thau_thuy":
 				desc_text.text = "Chọn một lá Trảm và mục tiêu để đánh Trảm Thủy."
 			if skill_key == "phuc_kich":
@@ -3345,11 +5080,11 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 	if s_num == my_seat and not target_skill.is_empty():
 		_clear_all_skill_targeting()
 	if s_num == my_seat and skill_key == "thang_moc":
-		desc_text.text = "📜 [THANG MỘC]: Vào cuối lượt của người chơi khác, bạn có thể rút 2 lá bài và tự gài 1 Cẩm Nang Trì Hoãn lên bản thân."
+		desc_text.text = "[THANG MỘC]: Vào cuối lượt của người chơi khác, bạn có thể rút 2 lá bài và tự gài 1 Cẩm Nang Trì Hoãn lên bản thân."
 		return
 	if s_num == my_seat and skill_key == "an_tich":
 		if current_server_phase != "AWAIT_SLASH_DEFENSE" or current_waiting_seat != my_seat or int(g.get("an_tich_count", 0)) <= 0:
-			desc_text.text = "⚠️ Không có lá Ẩn để dùng lúc này."
+			desc_text.text = "Không có lá Ẩn để dùng lúc này."
 			return
 		var hidden_options: Array = []
 		for hidden in g.get("an_tich_cards", []):
@@ -3359,57 +5094,73 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			NetworkClient.send_respond_action(true, "AN_TICH:%s" % str(hidden_options[0].get("card", {}).get("id", "")))
 		else:
 			_show_card_pick_modal(true, my_seat, {"effectType": "AN_TICH_DEFENSE", "options": hidden_options})
-		desc_text.text = "🌫️ Chọn 1 lá Ẩn để Đỡ đòn."
+		desc_text.text = "Chọn 1 lá Ẩn để Đỡ đòn."
+		return
+	if s_num == my_seat and skill_key == "tien_phong":
+		if bool(g.get("tien_phong_used", false)):
+			desc_text.text = "[TIÊN PHONG] Hạn Định Kỹ đã dùng trong trận này."
+			return
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[TIÊN PHONG] chỉ kích hoạt trong lượt của bạn."
+			return
+		if is_network_mode:
+			NetworkClient.send_use_skill("Tiên Phong", 0)
+		else:
+			g["tien_phong_used"] = true
+			g["extra_slash_limit"] = int(g.get("extra_slash_limit", 0)) + 99
+			_give_local_drawn_cards(my_seat, 4)
+			_add_log("⚔️ [TIÊN PHONG] Hạn Định Kỹ: rút thêm 4 lá, Trảm không giới hạn trong lượt này!")
+			_refresh_local_skill_buttons(my_seat)
 		return
 	if s_num == my_seat and skill_key == "thien_cam":
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat or int(g.get("hp", 0)) > 1:
-			desc_text.text = "⚠️ [THIÊN CẢM] chỉ dùng khi còn không quá 1 Máu trong lượt của bạn."
+			desc_text.text = "[THIÊN CẢM] chỉ dùng khi còn không quá 1 Máu trong lượt của bạn."
 			return
 		is_targeting_thien_cam = not is_targeting_thien_cam
 		selected_card_ui = null
 		if is_targeting_thien_cam:
-			desc_text.text = "🌙 [THIÊN CẢM] Chọn 1 Cẩm Nang Trì Hoãn trên tay để đổi thành 2 lá mới."
-			turn_indicator.text = "🌙 THIÊN CẢM: CHỌN CẨM NANG TRÌ HOÃN"
+			desc_text.text = "[THIÊN CẢM] Chọn 1 Cẩm Nang Trì Hoãn trên tay để đổi thành 2 lá mới."
+			turn_indicator.text = "THIÊN CẢM: CHỌN CẨM NANG TRÌ HOÃN"
 		else:
-			desc_text.text = "🌙 Đã hủy chọn [THIÊN CẢM]."
+			desc_text.text = "Đã hủy chọn [THIÊN CẢM]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "phu_tran":
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
-			desc_text.text = "⚠️ [PHÙ TRẤN] chỉ dùng trong lượt của bạn."
+			desc_text.text = "[PHÙ TRẤN] chỉ dùng trong lượt của bạn."
 			return
 		is_targeting_phu_tran = not is_targeting_phu_tran
 		selected_card_ui = null
 		if is_targeting_phu_tran:
 			_refresh_hung_suc_equipped_weapon_previews()
-			desc_text.text = "🏹 [PHÙ TRẤN] Chọn 1 lá Vũ Khí trên tay hoặc đang mang để đổi thành lá mới."
-			turn_indicator.text = "🏹 PHÙ TRẤN: CHỌN 1 VŨ KHÍ"
+			desc_text.text = "[PHÙ TRẤN] Chọn 1 lá Vũ Khí trên tay hoặc đang mang để đổi thành lá mới."
+			turn_indicator.text = "PHÙ TRẤN: CHỌN 1 VŨ KHÍ"
 		else:
 			_clear_hung_suc_equipped_weapon_previews()
-			desc_text.text = "🏹 Đã hủy chọn [PHÙ TRẤN]."
+			desc_text.text = "Đã hủy chọn [PHÙ TRẤN]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "co_bien":
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
-			desc_text.text = "⚠️ [CƠ BIẾN] chỉ dùng trong lượt của bạn."
+			desc_text.text = "[CƠ BIẾN] chỉ dùng trong lượt của bạn."
 			return
 		is_targeting_co_bien = not is_targeting_co_bien
 		selected_card_ui = null
 		if is_targeting_co_bien:
 			_refresh_hung_suc_equipped_weapon_previews()
-			desc_text.text = "🔄 [CƠ BIẾN] Chọn 1 lá bài Đen trên tay hoặc đang mang để đổi thành lá khác."
-			turn_indicator.text = "🔄 CƠ BIẾN: CHỌN 1 LÁ BÀI ĐEN"
+			desc_text.text = "[CƠ BIẾN] Chọn 1 lá bài Đen trên tay hoặc đang mang để đổi thành lá khác."
+			turn_indicator.text = "CƠ BIẾN: CHỌN 1 LÁ BÀI ĐEN"
 		else:
 			_clear_hung_suc_equipped_weapon_previews()
-			desc_text.text = "🔄 Đã hủy chọn [CƠ BIẾN]."
+			desc_text.text = "Đã hủy chọn [CƠ BIẾN]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "binh_san":
 		if not is_player_turn or current_server_phase != "PLAY":
-			desc_text.text = "⚠️ [BÌNH SẠN] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[BÌNH SẠN] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_binh_san = not is_targeting_binh_san
 		is_targeting_tay_phu = false
@@ -3420,22 +5171,22 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			_refresh_hung_suc_equipped_weapon_previews()
 		else:
 			_clear_hung_suc_equipped_weapon_previews()
-		desc_text.text = "🪨 [BÌNH SẠN] Chọn 1 trang bị để bỏ và 1 mục tiêu."
-		turn_indicator.text = "🪨 BÌNH SẠN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
+		desc_text.text = "[BÌNH SẠN] Chọn 1 trang bị để bỏ và 1 mục tiêu."
+		turn_indicator.text = "BÌNH SẠN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "tay_phu":
 		if not is_player_turn or current_server_phase != "PLAY":
-			desc_text.text = "⚠️ [TÂY PHU] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[TÂY PHU] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_tay_phu = not is_targeting_tay_phu
 		is_targeting_binh_san = false
 		_clear_hung_suc_equipped_weapon_previews()
 		selected_two_card_skill_nodes.clear()
 		selected_target_seat = -1
-		desc_text.text = "⚔️ [TÂY PHU] Chọn 2 lá trên tay và 1 mục tiêu Huyết Chiến."
-		turn_indicator.text = "⚔️ TÂY PHU: CHỌN 2 LÁ VÀ MỤC TIÊU"
+		desc_text.text = "[TÂY PHU] Chọn 2 lá trên tay và 1 mục tiêu Huyết Chiến."
+		turn_indicator.text = "TÂY PHU: CHỌN 1 LÁ VÀ MỤC TIÊU"
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
@@ -3443,14 +5194,14 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		g["che_no_active"] = not bool(g.get("che_no_active", false))
 		_set_local_che_no_hand(g["che_no_active"])
 		_refresh_local_skill_buttons(s_num)
-		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 			NetworkClient.send_toggle_skill("Chế Nỏ")
 		var state_text = "bật" if g["che_no_active"] else "tắt"
-		desc_text.text = "🎯 [CHẾ NỎ] đã %s: lá bài Đen trên tay %s Nỏ Thần Kim Quy. Sử dụng để bốc 1 lá bài." % [state_text, "trở thành" if g["che_no_active"] else "trở lại"]
+		desc_text.text = "[CHẾ NỎ] đã %s: lá bài Đen trên tay %s Nỏ Thần Kim Quy. Sử dụng để bốc 1 lá bài."% [state_text, "trở thành"if g["che_no_active"] else "trở lại"]
 		return
 	if s_num == my_seat and (skill_key == "trieu_dang" or (skill_key.is_empty() and _hero_has_skill(g, "trieu_dang"))):
 		if not is_player_turn:
-			desc_text.text = "⚠️ [TRIỀU DÂNG] chỉ dùng trong lượt của bạn."
+			desc_text.text = "[TRIỀU DÂNG] chỉ dùng trong lượt của bạn."
 			return
 		if is_targeting_trieu_dang:
 			is_targeting_trieu_dang = false
@@ -3458,49 +5209,49 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 				generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 			selected_target_seat = -1
 			card_play_btn.visible = false
-			desc_text.text = "🌊 Đã hủy chọn [TRIỀU DÂNG]."
+			desc_text.text = "Đã hủy chọn [TRIỀU DÂNG]."
 		else:
 			_clear_treasure_targeting()
 			is_targeting_trieu_dang = true
-			desc_text.text = "🌊 [TRIỀU DÂNG] Chọn 1 người khác có trang bị để hủy 1 lá."
-			turn_indicator.text = "🌊 TRIỀU DÂNG: CHỌN TƯỚNG CÓ TRANG BỊ"
+			desc_text.text = "[TRIỀU DÂNG] Chọn 1 người khác có trang bị để hủy 1 lá."
+			turn_indicator.text = "TRIỀU DÂNG: CHỌN TƯỚNG CÓ TRANG BỊ"
 			AudioManager.play_card_select()
 		_refresh_local_skill_buttons(s_num)
 		return
 	if s_num == my_seat and (skill_key == "bat_na" or (skill_key.is_empty() and _hero_has_skill(g, "bat_na"))):
 		if not is_player_turn:
-			desc_text.text = "⚠️ [BÁT NẠ] chỉ dùng trong lượt của bạn."
+			desc_text.text = "[BÁT NẠ] chỉ dùng trong lượt của bạn."
 			return
 		is_targeting_bat_na = not is_targeting_bat_na
-		desc_text.text = "🎭 [BÁT NẠ] Chọn 1 lá bài và 1 mục tiêu (Cơ bản: rút 1; Cẩm nang: hủy 1; Vũ khí: vô hạn tầm; Giáp: bỏ qua giáp)."
-		turn_indicator.text = "🎭 BÁT NẠ: CHỌN BÀI VÀ MỤC TIÊU"
+		desc_text.text = "[BÁT NẠ] Chọn 1 lá bài và 1 mục tiêu (Cơ bản: rút 1; Cẩm nang: hủy 1; Vũ khí: vô hạn tầm; Giáp: bỏ qua giáp)."
+		turn_indicator.text = "BÁT NẠ: CHỌN BÀI VÀ MỤC TIÊU"
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "van_sach":
-		desc_text.text = "📚 [VĂN SÁCH] Tự kích hoạt sau khi bạn sử dụng lá Cẩm Nang thứ hai trong lượt để bỏ 1 lá rút 1 lá hoặc dùng lại cẩm nang."
+		desc_text.text = "[VĂN SÁCH] Tự kích hoạt sau khi bạn sử dụng lá Cẩm Nang thứ hai trong lượt để bỏ 1 lá, rút 3 lá và giữ lại 2 lá tốt nhất, hoặc dùng lại cẩm nang."
 		return
 	if s_num == my_seat and skill_key == "hung_suc":
 		if not is_player_turn or current_server_phase != "PLAY":
-			desc_text.text = "⚠️ [HÙNG SỨC] chỉ dùng trong Giai đoạn ra bài."
+			desc_text.text = "[HÙNG SỨC] chỉ dùng trong Giai đoạn ra bài."
 			return
 		var hung_suc_used = "HungSuc" in (g.get("used_skills_keys", []) as Array)
 		if hung_suc_used:
-			desc_text.text = "⚠️ [HÙNG SỨC] Giai đoạn ra bài, giới hạn 1 lần."
+			desc_text.text = "[HÙNG SỨC] Giai đoạn ra bài, giới hạn 1 lần."
 			return
 		is_targeting_hung_suc = not is_targeting_hung_suc
 		if is_targeting_hung_suc:
 			_refresh_hung_suc_equipped_weapon_previews()
 		else:
 			_clear_hung_suc_equipped_weapon_previews()
-		desc_text.text = "💪 [HÙNG SỨC] Chọn 1 Vũ Khí trên tay hoặc đang đeo và 1 mục tiêu trong Tầm 1."
-		turn_indicator.text = "💪 HÙNG SỨC: CHỌN VŨ KHÍ VÀ MỤC TIÊU"
+		desc_text.text = "[HÙNG SỨC] Chọn 1 Vũ Khí trên tay hoặc đang đeo và 1 mục tiêu trong Tầm 1."
+		turn_indicator.text = "HÙNG SỨC: CHỌN VŨ KHÍ VÀ MỤC TIÊU"
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key in ["van_an", "cai_cach", "dan_cau", "thuy_chien", "coc_ngam", "son_chien", "than_chinh_ly_phat_ma"]:
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ Kỹ năng này chỉ dùng trong Giai đoạn Ra bài."
+			desc_text.text = "Kỹ năng này chỉ dùng trong Giai đoạn Ra bài."
 			return
 		is_targeting_van_an = skill_key == "van_an" and not is_targeting_van_an
 		is_targeting_dan_cau = skill_key == "dan_cau" and not is_targeting_dan_cau
@@ -3519,81 +5270,81 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		if is_targeting_cai_cach:
 			_clear_son_chien_equipped_previews()
 			_refresh_hung_suc_equipped_weapon_previews()
-			desc_text.text = "🔄 [CẢI CÁCH] Chọn đúng 2 lá trên tay hoặc đang mang."
-			turn_indicator.text = "🔄 CẢI CÁCH: CHỌN 2 LÁ"
+			desc_text.text = "[CẢI CÁCH] Chọn đúng 2 lá trên tay hoặc đang mang."
+			turn_indicator.text = "CẢI CÁCH: CHỌN 2 LÁ"
 		elif is_targeting_van_an:
 			_clear_all_equipped_previews()
-			desc_text.text = "🏯 [VẠN AN] Chọn 2 lá bất kỳ và 1 mục tiêu."
-			turn_indicator.text = "🏯 VẠN AN: CHỌN 2 LÁ BẤT KỲ VÀ MỤC TIÊU"
+			desc_text.text = "[VẠN AN] Chọn 2 lá bất kỳ và 1 mục tiêu."
+			turn_indicator.text = "VẠN AN: CHỌN 2 LÁ BẤT KỲ VÀ MỤC TIÊU"
 		elif is_targeting_dan_cau:
 			_clear_all_equipped_previews()
-			desc_text.text = "🌉 [DẪN CẦU] Chọn 1 lá, người bị ép và mục tiêu Trảm."
-			turn_indicator.text = "🌉 DẪN CẦU: CHỌN BÀI VÀ 2 MỤC TIÊU"
+			desc_text.text = "[DẪN CẦU] Chọn 1 lá, người bị ép và mục tiêu Trảm."
+			turn_indicator.text = "DẪN CẦU: CHỌN BÀI VÀ 2 MỤC TIÊU"
 		elif is_targeting_thuy_chien:
 			_clear_all_equipped_previews()
-			desc_text.text = "🌊 [THỦY CHIẾN] Chọn 1 lá bài Trắng/bài Vàng và mục tiêu."
-			turn_indicator.text = "🌊 THỦY CHIẾN: CHỌN BÀI VÀ MỤC TIÊU"
+			desc_text.text = "[THỦY CHIẾN] Chọn 1 lá Cam/lá Xanh Dương và mục tiêu."
+			turn_indicator.text = "THỦY CHIẾN: CHỌN BÀI VÀ MỤC TIÊU"
 		elif is_targeting_coc_ngam:
 			_clear_all_equipped_previews()
-			desc_text.text = "🪵 [CỌC NGẦM] Chọn 1 lá bài Đen và mục tiêu trong tầm đánh."
-			turn_indicator.text = "🪵 CỌC NGẦM: CHỌN BÀI ĐEN VÀ MỤC TIÊU"
+			desc_text.text = "[CỌC NGẦM] Chọn 1 lá bài Đen và mục tiêu trong tầm đánh."
+			turn_indicator.text = "CỌC NGẦM: CHỌN BÀI ĐEN VÀ MỤC TIÊU"
 		elif is_targeting_son_chien:
 			_clear_hung_suc_equipped_weapon_previews()
 			_refresh_son_chien_equipped_previews()
-			desc_text.text = "🔥 [SƠN CHIẾN] Chọn 1 lá Trang Bị trên tay hoặc đang đeo và mục tiêu trong tầm đánh."
-			turn_indicator.text = "🔥 SƠN CHIẾN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
+			desc_text.text = "[SƠN CHIẾN] Chọn 1 lá Trang Bị trên tay hoặc đang đeo và mục tiêu trong tầm đánh."
+			turn_indicator.text = "SƠN CHIẾN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
 		elif is_targeting_than_chinh:
 			_clear_all_equipped_previews()
-			desc_text.text = "⚔️ [THÂN CHINH] Chọn 1 lá bài bất kỳ trên tay và mục tiêu trong tầm đánh."
-			turn_indicator.text = "⚔️ THÂN CHINH: CHỌN BÀI TRÊN TAY VÀ MỤC TIÊU"
+			desc_text.text = "[NGỰ GIÁ] Chọn 1 lá bài bất kỳ trên tay và mục tiêu trong tầm đánh."
+			turn_indicator.text = "NGỰ GIÁ: CHỌN BÀI TRÊN TAY VÀ MỤC TIÊU"
 		else:
 			_clear_all_equipped_previews()
-			desc_text.text = "🔄 Đã hủy chọn kỹ năng."
+			desc_text.text = "Đã hủy chọn kỹ năng."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "doi_do":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [DỜI ĐÔ] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[DỜI ĐÔ] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		if doi_do_used_this_turn:
-			desc_text.text = "⚠️ [DỜI ĐÔ] chỉ dùng 1 lần mỗi lượt."
+			desc_text.text = "[DỜI ĐÔ] chỉ dùng 1 lần mỗi lượt."
 			return
 		_show_doi_do_modal()
 		return
 	if s_num == my_seat and skill_key == "muu_dinh":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [MƯU ĐỊNH] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[MƯU ĐỊNH] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		if muu_dinh_used_this_turn:
-			desc_text.text = "⚠️ [MƯU ĐỊNH] chỉ dùng 1 lần mỗi lượt."
+			desc_text.text = "[MƯU ĐỊNH] chỉ dùng 1 lần mỗi lượt."
 			return
-		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 			NetworkClient.send_use_skill("Mưu Định", 0)
-			desc_text.text = "📜 Đang phát động [MƯU ĐỊNH]..."
+			desc_text.text = "Đang phát động [MƯU ĐỊNH]..."
 		else:
 			_execute_local_muu_dinh_start()
 		return
 	if s_num == my_seat and skill_key == "trac_lac":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [TRÁC LẠC] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[TRÁC LẠC] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		var cur_hp = int(generals_data.get(my_seat, {}).get("hp", 4))
 		if cur_hp > 2:
-			desc_text.text = "⚠️ [TRÁC LẠC] chỉ kích hoạt khi bạn còn <= 2 Máu."
+			desc_text.text = "[TRÁC LẠC] chỉ kích hoạt khi bạn còn <= 2 Máu."
 			return
 		is_using_trac_lac = not is_using_trac_lac
 		if is_using_trac_lac:
-			desc_text.text = "🍶 [TRÁC LẠC] Chọn 1 lá bài Đen trên tay để dùng như Hủ Rượu (+1 sát thương Trảm)."
-			turn_indicator.text = "🍶 TRÁC LẠC: CHỌN 1 LÁ ĐEN ĐỂ UỐNG RƯỢU"
+			desc_text.text = "[TRÁC LẠC] Chọn 1 lá bài Đen trên tay để dùng như Miếng Trầu (+1 sát thương Trảm)."
+			turn_indicator.text = "TRÁC LẠC: CHỌN 1 LÁ ĐEN ĐỂ DÙNG MIẾNG TRẦU"
 		else:
-			desc_text.text = "🍶 Đã hủy chọn [TRÁC LẠC]."
+			desc_text.text = "Đã hủy chọn [TRÁC LẠC]."
 		_update_action_btn()
 		_refresh_local_skill_buttons(s_num)
 		return
 	if s_num == my_seat and skill_key == "dinh_quoc":
 		if not is_player_turn or current_server_phase != "PLAY":
-			desc_text.text = "⚠️ [ĐỊNH QUỐC] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[ĐỊNH QUỐC] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_dinh_quoc = not is_targeting_dinh_quoc
 		is_targeting_trao_bao = false
@@ -3602,16 +5353,16 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		_clear_hung_suc_equipped_weapon_previews()
 		selected_target_seat = -1
 		if is_targeting_dinh_quoc:
-			desc_text.text = "⚔️ [ĐỊNH QUỐC] Chọn 1 lá bài Đen trên tay và 1 mục tiêu để Huyết Chiến."
-			turn_indicator.text = "⚔️ ĐỊNH QUỐC: CHỌN LÁ ĐEN VÀ MỤC TIÊU"
+			desc_text.text = "[ĐỊNH QUỐC] Chọn 1 lá bài Đen trên tay và 1 mục tiêu để Huyết Chiến."
+			turn_indicator.text = "ĐỊNH QUỐC: CHỌN LÁ ĐEN VÀ MỤC TIÊU"
 		else:
-			desc_text.text = "⚔️ Đã hủy chọn [ĐỊNH QUỐC]."
+			desc_text.text = "Đã hủy chọn [ĐỊNH QUỐC]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "trao_bao":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [TRAO BÀO] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[TRAO BÀO] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_trao_bao = not is_targeting_trao_bao
 		is_targeting_dinh_quoc = false
@@ -3624,17 +5375,17 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			selected_card_ui = null
 		if is_targeting_trao_bao:
 			_refresh_trao_bao_equipped_previews()
-			desc_text.text = "👑 [TRAO BÀO] Chọn 1 trang bị (trên tay hoặc đang đeo) và 1 người chơi nhận bài."
-			turn_indicator.text = "👑 TRAO BÀO: CHỌN TRANG BỊ VÀ NGƯỜI NHẬN"
+			desc_text.text = "[TRAO BÀO] Chọn 1 trang bị (trên tay hoặc đang đeo) và 1 người chơi nhận bài."
+			turn_indicator.text = "TRAO BÀO: CHỌN TRANG BỊ VÀ NGƯỜI NHẬN"
 		else:
 			_clear_trao_bao_equipped_previews()
-			desc_text.text = "👑 Đã hủy chọn [TRAO BÀO]."
+			desc_text.text = "Đã hủy chọn [TRAO BÀO]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "nhiep_chinh_y_lan":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] của Ỷ Lan chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[THÙY LIÊM] của Ỷ Lan chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_nhiep_chinh_y_lan = not is_targeting_nhiep_chinh_y_lan
 		is_targeting_dien_hong = false
@@ -3649,16 +5400,16 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
 		if is_targeting_nhiep_chinh_y_lan:
-			desc_text.text = "👑 [NHIẾP CHÍNH] Chọn 1 lá bài trên tay và 1 người chơi để tặng."
-			turn_indicator.text = "👑 NHIẾP CHÍNH: CHỌN BÀI VÀ NGƯỜI NHẬN"
+			desc_text.text = "[THÙY LIÊM] Chọn 1 lá bài trên tay và 1 người chơi để tặng."
+			turn_indicator.text = "THÙY LIÊM: CHỌN BÀI VÀ NGƯỜI NHẬN"
 		else:
-			desc_text.text = "👑 Đã hủy chọn [NHIẾP CHÍNH]."
+			desc_text.text = "Đã hủy chọn [THÙY LIÊM]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "dien_hong":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [DIÊN HỒNG] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[DIÊN HỒNG] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_dien_hong = not is_targeting_dien_hong
 		is_targeting_nhiep_chinh_y_lan = false
@@ -3673,20 +5424,20 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
 		if is_targeting_dien_hong:
-			desc_text.text = "📜 [DIÊN HỒNG] Chọn 1 lá Cẩm Nang trên tay để bỏ và 1 người chơi khác."
-			turn_indicator.text = "📜 DIÊN HỒNG: CHỌN CẨM NANG VÀ MỤC TIÊU"
+			desc_text.text = "[DIÊN HỒNG] Chọn 1 lá Cẩm Nang trên tay để bỏ và 1 người chơi khác."
+			turn_indicator.text = "DIÊN HỒNG: CHỌN CẨM NANG VÀ MỤC TIÊU"
 		else:
-			desc_text.text = "📜 Đã hủy chọn [DIÊN HỒNG]."
+			desc_text.text = "Đã hủy chọn [DIÊN HỒNG]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "dinh_trieu":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [ĐỊNH TRIỀU] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[ĐỊNH TRIỀU] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		var dinh_trieu_used = "DinhTrieu" in (g.get("used_skills_keys", []) as Array)
 		if dinh_trieu_used:
-			desc_text.text = "⚠️ [ĐỊNH TRIỀU] Bạn đã dùng Định Triều trong lượt này rồi."
+			desc_text.text = "[ĐỊNH TRIỀU] Bạn đã dùng Định Triều trong lượt này rồi."
 			return
 		is_targeting_dinh_trieu = not is_targeting_dinh_trieu
 		is_targeting_trao_bao = false
@@ -3700,16 +5451,16 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
 		if is_targeting_dinh_trieu:
-			desc_text.text = "📜 [ĐỊNH TRIỀU] Chọn 1 lá Bài Cẩm Nang trên tay và 1 người chơi để trao bài."
-			turn_indicator.text = "📜 ĐỊNH TRIỀU: CHỌN CẨM NANG VÀ NGƯỜI NHẬN"
+			desc_text.text = "[ĐỊNH TRIỀU] Chọn 1 lá Bài Cẩm Nang trên tay và 1 người chơi để trao bài."
+			turn_indicator.text = "ĐỊNH TRIỀU: CHỌN CẨM NANG VÀ NGƯỜI NHẬN"
 		else:
-			desc_text.text = "📜 Đã hủy chọn [ĐỊNH TRIỀU]."
+			desc_text.text = "Đã hủy chọn [ĐỊNH TRIỀU]."
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	if s_num == my_seat and skill_key == "chuyen_che":
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [CHUYÊN CHẾ] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[CHUYÊN CHẾ] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		is_targeting_chuyen_che = not is_targeting_chuyen_che
 		is_targeting_trao_bao = false
@@ -3725,53 +5476,193 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
 		if is_targeting_chuyen_che:
-			desc_text.text = "⚔️ [CHUYÊN CHẾ] Chọn 1 lá bài trên tay và 1 người chơi có trang bị."
-			turn_indicator.text = "⚔️ CHUYÊN CHẾ: CHỌN BÀI VÀ MỤC TIÊU CÓ TRANG BỊ"
+			desc_text.text = "[CHUYÊN CHẾ] Chọn 1 lá bài trên tay và 1 người chơi có trang bị."
+			turn_indicator.text = "CHUYÊN CHẾ: CHỌN BÀI VÀ MỤC TIÊU CÓ TRANG BỊ"
 			AudioManager.play_card_select()
 		else:
-			desc_text.text = "⚔️ Đã hủy chọn [CHUYÊN CHẾ]."
+			desc_text.text = "Đã hủy chọn [CHUYÊN CHẾ]."
+		_refresh_local_skill_buttons(s_num)
+		_update_action_btn()
+		return
+	if s_num == my_seat and skill_key == "truyen_dao_book":
+		if current_server_phase != "AWAIT_SLASH_DEFENSE" or current_waiting_seat != my_seat:
+			desc_text.text = "Không có Sách Truyền Đạo để lật lúc này."
+			return
+		NetworkClient.send_respond_action(true, "TRUYEN_DAO")
+		desc_text.text = "[TRUYỀN ĐẠO] Đang lật Sách dùng như Đỡ..."
+		return
+	if s_num == my_seat and skill_key == "an_binh_toggle":
+		an_binh_enabled = not an_binh_enabled
+		NetworkClient.send_use_skill("Án Binh", 0, "", {"enabled": an_binh_enabled})
+		desc_text.text = "[ÁN BINH] %s" % ("Trảm kế tiếp sẽ tiêu 2 dấu Thế, không thể Đỡ." if an_binh_enabled else "Giữ 2 dấu Thế, Trảm thường không tiêu dấu.")
+		_refresh_local_skill_buttons(my_seat)
+		return
+	if s_num == my_seat and skill_key == "mat_hieu_remove":
+		var mh_options: Array = []
+		for eq in g.get("equipment_cards", []):
+			if eq is Dictionary and not str(eq.get("id", "")).is_empty():
+				mh_options.append({"zone": "CHOICE", "token": "EQUIP:%s" % str(eq.get("id", "")), "label": "🛡️ Bỏ trang bị [%s] gỡ Mật Hiệu" % str(eq.get("name", "Trang bị"))})
+		if mh_options.is_empty():
+			desc_text.text = "[MẬT HIỆU] Cần có trang bị để bỏ gỡ hiệu."
+			return
+		_skill_choice_modal("🎆 GỠ MẬT HIỆU: CHỌN TRANG BỊ BỎ", "Chọn đúng trang bị sẽ bỏ để gỡ Mật Hiệu dưới bạn.", "🎆 BỎ TRANG BỊ NÀY GỠ HIỆU", mh_options, {"kind": "mat_hieu_remove"})
+		return
+	if s_num == my_seat and skill_key == "dia_dao_fill":
+		var dd_options: Array = []
+		for info in _hand_card_infos():
+			if int(info.get("cat", -1)) in [2, 3]:
+				dd_options.append({"zone": "CHOICE", "token": "HAND:%s" % str(info.get("id", "")), "label": "🕳️ Bỏ [%s] lấp Hầm" % _card_label_client(info)})
+		if dd_options.is_empty():
+			desc_text.text = "[ĐỊA ĐẠO] Cần 1 Cẩm Nang trên tay để lấp Hầm."
+			return
+		_skill_choice_modal("🕳️ ĐỊA ĐẠO: CHỌN CẨM NANG LẤP HẦM", "Chọn đúng Cẩm Nang sẽ bỏ để lấp Hầm dưới bạn.", "🕳️ BỎ LÁ NÀY LẤP HẦM", dd_options, {"kind": "dia_dao_fill"})
+		return
+	if s_num == my_seat and skill_key == "giau_vang" and int(g.get("s7180_public", {}).get("mamVangCount", 0)) >= 2:
+		var mam_options: Array = []
+		for mam in g.get("s7180_public", {}).get("mamVangCards", []):
+			if mam is Dictionary:
+				mam_options.append({"zone": "CHOICE", "token": "MAM:%s" % str(mam.get("id", "")), "label": "🪙 Lật trước [%s]" % _card_label_client(mam)})
+		if mam_options.size() >= 2:
+			_skill_choice_modal("🪙 GIẤU VÀNG: CHỌN MÂM LẬT TRƯỚC", "Khi nhận sát thương, Mâm bạn chọn sẽ lật trước.", "🪙 CHỌN MÂM NÀY LẬT TRƯỚC", mam_options, {"kind": "giau_vang_reorder"})
+			return
+	if s_num == my_seat and skill_key == "mong_luc":
+		var sach: Array = g.get("s7180_public", {}).get("trangSachCards", [])
+		if sach.size() < 2:
+			desc_text.text = "[MỘNG LỤC] Cần ít nhất 2 Trang Sách để lật."
+			return
+		var ml_options: Array = []
+		for i in range(sach.size()):
+			for j in range(i + 1, sach.size()):
+				ml_options.append({"zone": "CHOICE", "token": "PAIR:%s|%s" % [str(sach[i].get("id", "")), str(sach[j].get("id", ""))],
+					"label": "📖 Lật [%s] + [%s]" % [_card_label_client(sach[i]), _card_label_client(sach[j])]})
+		_skill_choice_modal("📖 MỘNG LỤC: CHỌN CẶP TRANG SÁCH", "Cùng màu rút 2 lá, khác màu rút 1 lá.", "📖 LẬT CẶP NÀY", ml_options, {"kind": "mong_luc"})
+		return
+	if s_num == my_seat and skill_key == "thuan_hoa":
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[THUẬN HÓA] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
+		var th_options: Array = [{"zone": "CHOICE", "token": "DRAW", "label": "🌾 Rút 2 lá"}]
+		for ally_seat in _ally_seats():
+			var ally_g = generals_data[ally_seat]
+			if int(ally_g.get("hp", 0)) < int(ally_g.get("max_hp", 0)):
+				th_options.append({"zone": "CHOICE", "token": "HEAL:%d" % ally_seat, "label": "🌾 Hồi 1 Máu cho %s" % str(ally_g.get("name", "đồng minh"))})
+		_skill_choice_modal("🌾 THUẬN HÓA: CHỌN PHÚC LỢI", "Tiêu 3 dấu Dân: rút 2 lá hoặc tự chọn 1 người hồi 1 Máu (Vương Triều không tự chọn theo vai ẩn).", "🌾 NHẬN PHÚC LỢI NÀY", th_options, {"kind": "thuan_hoa"})
+		return
+	if s_num == my_seat and skill_key == "nghe_an" and int(g.get("s6170_public", {}).get("baseCount", 0)) >= 3:
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[NGHỆ AN] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
+		var na_options: Array = []
+		for ally_seat in _ally_seats():
+			na_options.append({"zone": "CHOICE", "token": "SEAT:%d" % ally_seat, "label": "🏯 Mở rộng, %s cùng rút 2" % str(generals_data[ally_seat].get("name", "đồng minh"))})
+		if na_options.is_empty():
+			NetworkClient.send_use_skill("Nghệ An", 0, "", {"ngheAnExpand": true})
+		else:
+			_skill_choice_modal("🏯 NGHỆ AN: TỰ CHỌN 1 NGƯỜI", "Mở rộng Căn Cứ: bạn và 1 người bạn tự chọn mỗi người rút 2 lá (Vương Triều không tự chọn theo vai ẩn).", "🏯 MỞ RỘNG CÙNG NGƯỜI NÀY", na_options, {"kind": "nghe_an_expand"})
+		return
+	if s_num == my_seat and skill_key == "bach_viet":
+		if not is_network_mode or not is_player_turn or current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[BÁCH VIỆT] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
+		var g_bv: Dictionary = generals_data.get(my_seat, {})
+		var last_bv := int(g_bv.get("llq_last_bach_viet_round", 0))
+		if last_bv > 0 and server_round_number - last_bv < 2:
+			desc_text.text = "[BÁCH VIỆT] đang hồi chiêu (dùng lại từ vòng %d)." % (last_bv + 2)
+			return
+		is_targeting_bach_viet = not is_targeting_bach_viet
+		selected_target_seat = -1
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+			selected_card_ui = null
+		if is_targeting_bach_viet:
+			turn_indicator.text = "BÁCH VIỆT: CHỌN 1 LÁ ĐỂ BỎ"
+			desc_text.text = "[BÁCH VIỆT] Chọn 1 lá bài trên tay rồi bấm xác nhận để kích hoạt Bách Việt cho đồng đội trong khoảng cách 2."
+		else:
+			desc_text.text = "Đã hủy chọn [BÁCH VIỆT]."
+		_refresh_local_skill_buttons(s_num)
+		_update_action_btn()
+		return
+	if s_num == my_seat and SKILL_6170.has(skill_key) and bool(SKILL_6170[skill_key].get("active", false)):
+		var info_6170: Dictionary = SKILL_6170[skill_key]
+		var name_6170 := str(info_6170.get("name", ""))
+		if not is_network_mode or not is_player_turn or current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[%s] chỉ dùng trong Giai đoạn Ra bài của bạn." % name_6170.to_upper()
+			return
+		if skill_key == "thien_binh":
+			NetworkClient.send_use_skill(name_6170, 0, "")
+			desc_text.text = "[THIÊN BINH] Đang đặt Hình Nộm..."
+			return
+		targeting_skill_6170 = "" if targeting_skill_6170 == skill_key else skill_key
+		selected_target_seat = -1
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+			selected_card_ui = null
+		if targeting_skill_6170.is_empty():
+			desc_text.text = "Đã hủy chọn [%s]." % name_6170.to_upper()
+		else:
+			desc_text.text = "[%s] %s" % [name_6170.to_upper(), str(info_6170.get("desc", ""))]
+			turn_indicator.text = "%s: %s" % [name_6170.to_upper(), "CHỌN BÀI VÀ MỤC TIÊU" if bool(info_6170.get("needs_card", false)) and bool(info_6170.get("needs_target", false)) else ("CHỌN BÀI TRÊN TAY" if bool(info_6170.get("needs_card", false)) else "CHỌN MỤC TIÊU")]
+		_refresh_local_skill_buttons(s_num)
+		_update_action_btn()
+		return
+	if s_num == my_seat and SKILL_8190.has(skill_key) and bool(SKILL_8190[skill_key].get("active", false)):
+		var info_8190: Dictionary = SKILL_8190[skill_key]
+		var name_8190 := str(info_8190.get("name", ""))
+		if not is_network_mode or not is_player_turn or current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "[%s] chỉ dùng trong Giai đoạn Ra bài của bạn." % name_8190.to_upper()
+			return
+		targeting_skill_8190 = "" if targeting_skill_8190 == skill_key else skill_key
+		selected_target_seat = -1
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+			selected_card_ui = null
+		if targeting_skill_8190.is_empty():
+			desc_text.text = "Đã hủy chọn [%s]." % name_8190.to_upper()
+		else:
+			desc_text.text = "[%s] %s" % [name_8190.to_upper(), str(info_8190.get("desc", ""))]
+			turn_indicator.text = "%s: %s" % [name_8190.to_upper(), "CHỌN BÀI VÀ MỤC TIÊU" if bool(info_8190.get("needs_card", false)) and bool(info_8190.get("needs_target", false)) else ("CHỌN BÀI TRÊN TAY" if bool(info_8190.get("needs_card", false)) else "CHỌN MỤC TIÊU")]
 		_refresh_local_skill_buttons(s_num)
 		_update_action_btn()
 		return
 	var equipped_treasure_lower := str(g.get("equipped_treasure", "")).to_lower()
 	if s_num == my_seat and (skill_key == "treasure_ho_phu" or (skill_key in ["", "primary"] and "hổ phù" in equipped_treasure_lower and not ("trống đồng" in equipped_treasure_lower))):
 		if not ("hổ phù" in equipped_treasure_lower):
-			desc_text.text = "⚠️ Bạn chưa trang bị Hổ Phù Trần Triều."
+			desc_text.text = "Bạn chưa trang bị Hổ Phù Trần Triều."
 			return
 		if bool(g.get("ho_phu_used", false)) or ("HoPhu" in (g.get("used_skills_keys", []) as Array)):
-			desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
+			desc_text.text = "[HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
 			return
 		if not is_player_turn or (is_network_mode and current_server_phase != "PLAY"):
-			desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			desc_text.text = "[HỔ PHÙ] chỉ dùng trong Giai đoạn Ra bài của bạn."
 			return
 		if is_targeting_ho_phu_skill:
 			_clear_treasure_targeting()
-			desc_text.text = "🐯 Đã hủy kích hoạt Hổ Phù."
+			desc_text.text = "Đã hủy kích hoạt Hổ Phù."
 			return
 		_clear_treasure_targeting()
 		is_targeting_ho_phu_skill = true
 		_set_treasure_skill_selected(true)
-		desc_text.text = "🐯 Hổ Phù: Chọn 1 tướng khác, rồi chọn 1 lá trên tay để giao."
-		turn_indicator.text = "🐯 HỔ PHÙ: CHỌN TƯỚNG VÀ LÁ BÀI"
+		desc_text.text = "Hổ Phù: Chọn 1 tướng khác, rồi chọn 1 lá trên tay để giao."
+		turn_indicator.text = "HỔ PHÙ: CHỌN TƯỚNG VÀ LÁ BÀI"
 		_animate_showcase_card("Hổ Phù Trần Triều", "Chọn người nhận và 1 lá bài để giao.")
 		AudioManager.play_card_select()
 		_update_action_btn()
 		return
 	if s_num == my_seat and (skill_key == "treasure_drum" or (skill_key in ["", "primary"] and "trống đồng" in equipped_treasure_lower and not ("hổ phù" in equipped_treasure_lower))):
 		if not ("trống đồng" in equipped_treasure_lower):
-			desc_text.text = "⚠️ Bạn chưa trang bị Trống Đồng Đông Sơn."
+			desc_text.text = "Bạn chưa trang bị Trống Đồng Đông Sơn."
 			return
 		if is_targeting_drum_skill:
 			_clear_treasure_targeting()
-			desc_text.text = "🥁 Đã hủy kích hoạt Trống Đồng Đông Sơn."
+			desc_text.text = "Đã hủy kích hoạt Trống Đồng Đông Sơn."
 			return
 
 		_clear_treasure_targeting()
 		is_targeting_drum_skill = true
 		_set_treasure_skill_selected(true)
-		var drum_instruction = "🥁 Điểm Trống: Chọn 1 tướng khác có bài trên tay. Người đó phải tự bỏ 1 lá hoặc lộ toàn bộ bài trên tay cho bạn xem."
+		var drum_instruction = "Điểm Trống: Chọn 1 tướng khác có bài trên tay. Người đó phải tự bỏ 1 lá hoặc lộ toàn bộ bài trên tay cho bạn xem."
 		desc_text.text = drum_instruction
-		turn_indicator.text = "🥁 ĐIỂM TRỐNG: CHỌN 1 TƯỚNG CÓ BÀI TRÊN TAY"
+		turn_indicator.text = "ĐIỂM TRỐNG: CHỌN 1 TƯỚNG CÓ BÀI TRÊN TAY"
 		_animate_showcase_card("Trống Đồng Đông Sơn", drum_instruction)
 		AudioManager.play_card_select()
 
@@ -3782,15 +5673,15 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 
 		if selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false):
 			var tgt = generals_data[selected_target_seat]
-			card_play_btn.text = "🥁 DÙNG TRỐNG ĐỒNG → %s" % tgt["name"]
+			card_play_btn.text = "DÙNG TRỐNG ĐỒNG → %s"% tgt["name"]
 			card_play_btn.disabled = false
 			card_play_btn.visible = true
-			desc_text.text = "🥁 [TRỐNG ĐỒNG ĐÔNG SƠN - ĐIỂM TRỐNG]: Đã chọn %s. Nhấn nút kích hoạt để bắt đầu!" % tgt["name"]
+			desc_text.text = "[TRỐNG ĐỒNG ĐÔNG SƠN - ĐIỂM TRỐNG]: Đã chọn %s. Nhấn nút kích hoạt để bắt đầu!"% tgt["name"]
 		else:
-			card_play_btn.text = "🥁 DÙNG TRỐNG ĐỒNG: CHỌN MỤC TIÊU..."
+			card_play_btn.text = "DÙNG TRỐNG ĐỒNG: CHỌN MỤC TIÊU..."
 			card_play_btn.disabled = true
 			card_play_btn.visible = true
-			desc_text.text = "🥁 [TRỐNG ĐỒNG ĐÔNG SƠN - ĐIỂM TRỐNG]: Hãy chọn 1 Tướng trên bàn để kích hoạt! Mục tiêu phải chọn bỏ 1 lá bài hoặc lộ toàn bộ bài trên tay."
+			desc_text.text = "[TRỐNG ĐỒNG ĐÔNG SƠN - ĐIỂM TRỐNG]: Hãy chọn 1 Tướng trên bàn để kích hoạt! Mục tiêu phải chọn bỏ 1 lá bài hoặc lộ toàn bộ bài trên tay."
 		return
 	if s_num == my_seat and (skill_key == "tien_thoai" or (skill_key.is_empty() and (h_id == 47 or "Lý Thường Kiệt" in h_name or _hero_has_skill(g, "tien_thoai")))):
 		var converted_count = 0
@@ -3833,7 +5724,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			var morph_to = sample_to if sample_to != "" else "Đỡ"
 			_animate_tien_thoai_morph(my_seat, morph_from, morph_to, sample_card_info)
 			_add_log("✨ [TIẾN THOÁI] Lý Thường Kiệt đã hoán chuyển %d lá Trảm ⟷ Đỡ trên tay!" % converted_count)
-			if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+			if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 				NetworkClient.send_use_skill("Tiến Thoái", 0)
 			if is_waiting_dodge:
 				_set_reaction_hand_focus(true, current_reaction_required_type, dodge_attacker_seat if is_current_reaction_slash else 0, current_reaction_allow_dodge_as_slash, is_current_reaction_slash)
@@ -3841,11 +5732,11 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 			elif selected_card_ui:
 				_update_action_btn()
 		else:
-			desc_text.text = "💡 [Tiến Thoái]: Không có lá Trảm hoặc Đỡ nào trên tay để hoán đổi!"
+			desc_text.text = "[Tiến Thoái]: Không có lá Trảm hoặc Đỡ nào trên tay để hoán đổi!"
 		return
 
 	if s_num == my_seat and skill_key == "nam_quoc_son_ha":
-		desc_text.text = "📜 [NAM QUỐC SƠN HÀ]: Khi bạn gây sát thương, bạn có thể chọn tùy ý số lượng người để tăng 1 tầm đánh trong vòng 1 lượt."
+		desc_text.text = "[NAM QUỐC SƠN HÀ]: Khi bạn gây sát thương, bạn có thể chọn tùy ý số lượng người để tăng 1 tầm đánh trong vòng 1 lượt."
 		return
 
 	var skill_name = ""
@@ -3855,7 +5746,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		selected_skill = skills[0]
 	if not selected_skill.is_empty():
 		skill_name = str(selected_skill.get("name", ""))
-	if is_network_mode and s_num == my_seat and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and s_num == my_seat and NetworkClient and NetworkClient.is_connected_to_server:
 		if "Chế Nỏ" in skill_name or "Chế Nỏ" in h_name:
 			NetworkClient.send_toggle_skill(skill_name if not skill_name.is_empty() else "Chế Nỏ")
 		else:
@@ -3864,7 +5755,7 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		var skill_desc = ""
 		if not selected_skill.is_empty():
 			skill_desc = selected_skill.get("desc", "")
-		desc_text.text = "📜 Kỹ năng của %s: %s" % [g.get("name", ""), skill_desc]
+		desc_text.text = "Kỹ năng của %s: %s"% [g.get("name", ""), skill_desc]
 		desc_text.get_parent().scroll_vertical = 0
 
 func _set_treasure_skill_selected(selected: bool) -> void:
@@ -3883,6 +5774,8 @@ func _clear_treasure_targeting() -> void:
 
 func _clear_all_skill_targeting() -> void:
 	target_skill = ""
+	targeting_skill_8190 = ""
+	targeting_skill_6170 = ""
 	if is_targeting_ho_phu_skill or is_targeting_drum_skill:
 		_clear_treasure_targeting()
 	is_targeting_trieu_dang = false
@@ -3908,6 +5801,7 @@ func _clear_all_skill_targeting() -> void:
 	is_targeting_son_chien = false
 	is_targeting_than_chinh = false
 	is_targeting_nghich_y = false
+	is_targeting_bach_viet = false
 	selected_nghich_y_card_id = ""
 	is_targeting_chinh_thong = false
 	is_targeting_khoan_hoa = false
@@ -3965,7 +5859,7 @@ func _boss_peach(card: Dictionary) -> void:
 
 func _show_boss_rule() -> void:
 	var box := AcceptDialog.new()
-	box.title = "Hộ Quốc · " + str(Boss.BOSSES[boss_id][0])
+	box.title = "Hộ Quốc · "+ str(Boss.BOSSES[boss_id][0])
 	box.dialog_text = str(Boss.BOSSES[boss_id][2]) + "\nCắt Đường Lương giảm 1 lá rút. Trầm Ảo giảm 1 sát thương đòn kế tiếp. Phe ta thắng khi hạ Boss."
 	box.min_size = Vector2i(440,200)
 	add_child(box)
@@ -3985,9 +5879,16 @@ func _show_mutator_rule() -> void:
 		mutator_button = Button.new()
 		mutator_button.name = "WeeklyRule"
 		mutator_button.position = Vector2(412, 10)
-		mutator_button.custom_minimum_size = Vector2(218, 31)
+		# THE37: khoa icon_max_width TRUOC khi gan icon lon, neu khong min-size
+		# theo icon goc keo nut thanh 617x528 phu man. Cao 44 cho cham.
+		mutator_button.custom_minimum_size = Vector2(218, 44)
+		mutator_button.size = Vector2(218, 44)
 		mutator_button.toggle_mode = true
-		mutator_button.expand_icon = true
+		mutator_button.expand_icon = false
+		mutator_button.add_theme_constant_override("icon_max_width", 18)
+		mutator_button.clip_text = true
+		mutator_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		mutator_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		mutator_button.add_theme_font_size_override("font_size", 12)
 		mutator_button.pressed.connect(func():
 			if not boss_id.is_empty(): _show_boss_rule()
@@ -3995,8 +5896,17 @@ func _show_mutator_rule() -> void:
 		)
 		add_child(mutator_button)
 	mutator_button.show()
+	# THE37: ep lai moi lan hien (nut cu da phinh/icon doi) truoc nhanh boss return.
+	mutator_button.add_theme_constant_override("icon_max_width", 18)
+	mutator_button.custom_minimum_size = Vector2(218, 44)
+	mutator_button.clip_text = true
+	mutator_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	mutator_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var _the37_view := get_viewport_rect().size
+	mutator_button.position = Vector2(clampf(412.0, 8.0, maxf(8.0, _the37_view.x - 226.0)), 10.0)
+	mutator_button.size = Vector2(218, 44)
 	if not boss_id.is_empty():
-		mutator_button.text = "Hộ Quốc · " + str(Boss.BOSSES[boss_id][0])
+		mutator_button.text = "Hộ Quốc · "+ str(Boss.BOSSES[boss_id][0])
 		mutator_button.icon = Rewards.item_texture("icon_duel")
 		mutator_button.tooltip_text = str(Boss.BOSSES[boss_id][2])
 		return
@@ -4694,7 +6604,7 @@ func _drag_target_issue(seat: int) -> String:
 		if not delayed_slot.is_empty():
 			if target.get(delayed_slot, false):
 				return "Đã có lá này"
-			if target.hp <= 1 and _hero_has_skill(target, "thien_cam"):
+			if target.hp <= 2 and _hero_has_skill(target, "thien_cam"):
 				return "Miễn nhiễm · Thiên Cảm"
 			if card_name == "Bãi Cọc Bạch Đằng" and _hero_has_skill(target, "thuy_chien"):
 				return "Miễn nhiễm · Thủy Chiến"
@@ -4799,13 +6709,13 @@ func _on_hand_card_drag_moved(card_ui: Control, gpos: Vector2) -> void:
 			elif drop_mode == DropMode.SLASH and _is_da_trach_slash_blocked(hit):
 				hint = "%s · Dạ Trạch" % hero_name
 			else:
-				var action: String = card_play_btn.text if not target_skill.is_empty() else ("Trảm" if drop_mode == DropMode.SLASH else card_ui.card_name)
+				var action: String = card_play_btn.text if not target_skill.is_empty() else ("Trảm"if drop_mode == DropMode.SLASH else card_ui.card_name)
 				hint = "%s → %s" % [action, hero_name]
 		else:
 			hint = "Thả giữa bàn để dùng lá"
 	elif _over_open_table(gpos):
 		if drop_mode == DropMode.TABLE or drop_mode == DropMode.MULTIPLE:
-			hint = card_play_btn.text if card_play_btn.disabled else "Thả · %s" % card_play_btn.text
+			hint = card_play_btn.text if card_play_btn.disabled else "Thả · %s"% card_play_btn.text
 			if not card_play_btn.disabled:
 				color = Color("#ffda79")
 		else:
@@ -4859,7 +6769,7 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 		if card_inspect_overlay and is_instance_valid(card_inspect_overlay):
 			card_inspect_overlay.visible = false
 		return
-	if not is_instance_valid(card_ui) or dodge_modal.visible or rescue_modal.visible:
+	if not is_instance_valid(card_ui) or dodge_modal.visible or rescue_modal.visible or card_pick_modal.visible:
 		return
 	var info := _get_card_info_from_ui(card_ui)
 	if not card_inspect_overlay or not is_instance_valid(card_inspect_overlay):
@@ -4878,7 +6788,7 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.04, 0.06, 0.12, 0.96)
+	bs.bg_color = Color("#071711f2")
 	bs.border_color = Color(1.0, 0.85, 0.35, 0.95)
 	bs.set_border_width_all(2)
 	bs.set_corner_radius_all(14)
@@ -4918,11 +6828,16 @@ func _on_hand_card_hold_inspect(card_ui: Control, active: bool) -> void:
 	d_lbl.add_theme_font_size_override("font_size", 13)
 	d_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 1.0))
 	txt_col.add_child(d_lbl)
+	var inspect_stack: Array = [card_inspect_overlay]
+	while not inspect_stack.is_empty():
+		var inspect_node: Node = inspect_stack.pop_back()
+		for inspect_child in inspect_node.get_children():
+			inspect_stack.append(inspect_child)
+		if inspect_node is Control:
+			(inspect_node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_inspect_overlay.visible = true
 
 func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> void:
-	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
-		return
 	if not pending_target_scroll.is_empty():
 		card_node.set_selected(card_node == selected_card_ui)
 		return
@@ -4947,7 +6862,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		_update_action_btn()
 		return
 	if generals_data.has(my_seat) and bool(generals_data[my_seat].get("che_no_active", false)) and _get_card_color(str(c_info.get("suit", ""))) != "BLACK" and not is_discard_phase:
-		desc_text.text = "⚠️ [CHẾ NỎ] Đang kích hoạt: Các lá không phải màu Đen bị tối. Tắt Chế Nỏ để sử dụng lá này."
+		desc_text.text = "[CHẾ NỎ] Đang kích hoạt: Các lá không phải màu Đen bị tối. Tắt Chế Nỏ để sử dụng lá này."
 		return
 	if is_waiting_song_cung:
 		_handle_song_cung_card_selection(card_node)
@@ -4976,13 +6891,25 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 	if is_waiting_dodge:
 		_handle_dodge_hand_card_selection(card_node, c_info)
 		return
-	if is_network_mode and current_server_phase not in ["PLAY", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_TARGET_CARD"] and not is_discard_phase:
+	if is_network_mode and current_server_phase not in ["PLAY", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_DIET_YEU", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_TARGET_CARD"] and not is_discard_phase:
 		card_play_btn.visible = false
 		_clear_normal_hand_selection()
 		return
 	if not is_player_turn and not is_discard_phase:
-		if current_server_phase not in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_TARGET_CARD"] or current_waiting_seat != my_seat:
+		if current_server_phase not in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_DIET_YEU", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_TARGET_CARD"] or current_waiting_seat != my_seat:
 			return
+	if current_server_phase == "AWAIT_DIET_YEU" and current_waiting_seat == my_seat:
+		if bool(c_info.get("is_equipped", false)):
+			desc_text.text = "[DIỆT YÊU] chỉ bỏ bài trên tay."
+			return
+		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
+			selected_card_ui.set_selected(false)
+		selected_card_ui = card_node
+		card_node.set_selected(true)
+		card_play_btn.visible = true
+		card_play_btn.disabled = false
+		card_play_btn.text = "🐉 DIỆT YÊU (BỎ [%s])" % str(c_info.get("name", "Bài")).to_upper()
+		return
 	if current_server_phase in ["AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN"] and current_waiting_seat == my_seat:
 		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
 			selected_card_ui.set_selected(false)
@@ -4991,16 +6918,16 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		card_play_btn.visible = true
 		if current_server_phase == "AWAIT_NHIEP_CHINH":
 			if selected_target_seat > 0 and generals_data.has(selected_target_seat):
-				card_play_btn.text = "👑 ĐẤU ĐIỂM → %s" % generals_data[selected_target_seat]["name"].to_upper()
+				card_play_btn.text = "ĐẤU ĐIỂM → %s"% generals_data[selected_target_seat]["name"].to_upper()
 				card_play_btn.disabled = false
 			else:
-				card_play_btn.text = "👑 CHỌN ĐỐI THỦ ĐẤU ĐIỂM"
+				card_play_btn.text = "CHỌN ĐỐI THỦ ĐẤU ĐIỂM"
 				card_play_btn.disabled = true
 		elif current_server_phase == "AWAIT_NHIEP_CHINH_DUEL_OPPONENT":
-			card_play_btn.text = "👑 RA LÁ ĐẤU ĐIỂM: [%s]" % str(c_info.get("name", "Bài")).to_upper()
+			card_play_btn.text = "RA LÁ ĐẤU ĐIỂM: [%s]"% str(c_info.get("name", "Bài")).to_upper()
 			card_play_btn.disabled = false
 		elif current_server_phase == "AWAIT_THAN_CHINH_LE_HOAN":
-			card_play_btn.text = "⚔️ GIAO LÁ [%s]" % str(c_info.get("name", "Bài")).to_upper()
+			card_play_btn.text = "GIAO LÁ [%s]"% str(c_info.get("name", "Bài")).to_upper()
 			card_play_btn.disabled = false
 		return
 	if current_server_phase == "AWAIT_DA_TRACH_DISCARD" and current_waiting_seat == my_seat:
@@ -5022,11 +6949,35 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		card_node.set_selected(true)
 		_update_action_btn()
 		return
-	if current_server_phase == "AWAIT_THU_PHAP_DISCARD" and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"] and current_waiting_seat == my_seat:
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
 			_update_action_btn()
+			return
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+		selected_card_ui = card_node
+		card_node.set_selected(true)
+		_update_action_btn()
+		return
+	if not targeting_skill_6170.is_empty():
+		if targeting_skill_6170 == "ham_tu" and not str(c_info.get("name", "")).begins_with("Trảm"):
+			desc_text.text = "[HÀM TỬ] chỉ đặt lá Trảm làm Phục Binh."
+			return
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+		selected_card_ui = card_node
+		card_node.set_selected(true)
+		_update_action_btn()
+		return
+	if not targeting_skill_8190.is_empty():
+		var kind_8190 := str(SKILL_8190[targeting_skill_8190].get("card_kind", ""))
+		if kind_8190 == "tram" and not str(c_info.get("name", "")).begins_with("Trảm"):
+			desc_text.text = "[MÃ YÊN] chỉ đặt lá Trảm làm Phục Binh."
+			return
+		if kind_8190 == "cam_nang" and int(c_info.get("cat", c_info.get("category", -1))) != 2:
+			desc_text.text = "[DẠ TẬP] phải bỏ 1 lá Cẩm Nang."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui):
 			selected_card_ui.set_selected(false)
@@ -5044,7 +6995,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 	if is_targeting_thuy_chien:
 		var suit = str(c_info.get("suit", ""))
 		if _get_card_color(suit) not in ["WHITE", "YELLOW"]:
-			desc_text.text = "⚠️ Thủy Chiến chỉ dùng lá bài Trắng hoặc bài Vàng."
+			desc_text.text = "Thủy Chiến chỉ dùng lá Cam hoặc lá Xanh Dương."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui): selected_card_ui.set_selected(false)
 		selected_card_ui = card_node
@@ -5054,7 +7005,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 	if is_targeting_coc_ngam:
 		var suit = str(c_info.get("suit", ""))
 		if _get_card_color(suit) != "BLACK":
-			desc_text.text = "⚠️ Cọc Ngầm chỉ dùng lá bài Đen."
+			desc_text.text = "Cọc Ngầm chỉ dùng lá bài Đen."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui): selected_card_ui.set_selected(false)
 		selected_card_ui = card_node
@@ -5085,12 +7036,24 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		return
 	if is_targeting_than_chinh:
 		if bool(c_info.get("is_equipped", false)):
-			desc_text.text = "⚠️ [THÂN CHINH] chỉ dùng các lá bài trên tay."
+			desc_text.text = "[THÂN CHINH] chỉ dùng các lá bài trên tay."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui): selected_card_ui.set_selected(false)
 		selected_card_ui = card_node
 		card_node.set_selected(true)
 		_update_action_btn()
+		return
+	if is_targeting_bach_viet:
+		if bool(c_info.get("is_equipped", false)):
+			desc_text.text = "[BÁCH VIỆT] chỉ bỏ bài trên tay."
+			return
+		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
+			selected_card_ui.set_selected(false)
+		selected_card_ui = card_node
+		card_node.set_selected(true)
+		card_play_btn.visible = true
+		card_play_btn.disabled = false
+		card_play_btn.text = "🌊 BÁCH VIỆT (BỎ [%s])" % str(c_info.get("name", "Bài")).to_upper()
 		return
 	if is_targeting_nghich_y:
 		if selected_card_ui and is_instance_valid(selected_card_ui): selected_card_ui.set_selected(false)
@@ -5101,7 +7064,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		return
 	if is_targeting_thien_cam:
 		if int(c_info.get("cat", c_info.get("category", -1))) != 3:
-			desc_text.text = "⚠️ [THIÊN CẢM] chỉ chọn Cẩm Nang Trì Hoãn."
+			desc_text.text = "[THIÊN CẢM] chỉ chọn Cẩm Nang Trì Hoãn."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui):
 			selected_card_ui.set_selected(false)
@@ -5111,12 +7074,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		return
 	if is_targeting_phu_tran:
 		if not _is_weapon_card_item(c_info, card_node):
-			desc_text.text = "⚠️ [PHÙ TRẤN] chỉ chọn lá Vũ Khí."
+			desc_text.text = "[PHÙ TRẤN] chỉ chọn lá Vũ Khí."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
-			desc_text.text = "🏹 [PHÙ TRẤN] Chọn 1 lá Vũ Khí trên tay hoặc đang mang để đổi thành lá mới."
+			desc_text.text = "[PHÙ TRẤN] Chọn 1 lá Vũ Khí trên tay hoặc đang mang để đổi thành lá mới."
 			_update_action_btn()
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui):
@@ -5128,12 +7091,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		return
 	if is_targeting_co_bien:
 		if not _is_black_card(c_info):
-			desc_text.text = "⚠️ [CƠ BIẾN] chỉ chọn lá bài Đen."
+			desc_text.text = "[CƠ BIẾN] chỉ chọn lá bài Đen."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
-			desc_text.text = "🔄 [CƠ BIẾN] Chọn 1 lá bài Đen trên tay hoặc đang mang để đổi thành lá khác."
+			desc_text.text = "[CƠ BIẾN] Chọn 1 lá bài Đen trên tay hoặc đang mang để đổi thành lá khác."
 			_update_action_btn()
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui):
@@ -5146,12 +7109,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 	if is_targeting_trao_bao:
 		var is_eq = int(c_info.get("cat", c_info.get("category", -1))) == 1 or card_node.has_meta("trao_bao_equipped_preview") or card_node.has_meta("hung_suc_equipped_preview")
 		if not is_eq:
-			desc_text.text = "⚠️ [TRAO BÀO] chỉ chọn lá Trang Bị trên tay hoặc đang đeo."
+			desc_text.text = "[TRAO BÀO] chỉ chọn lá Trang Bị trên tay hoặc đang đeo."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
-			desc_text.text = "👑 [TRAO BÀO] Chọn 1 trang bị (trên tay hoặc đang đeo) và 1 người chơi nhận bài."
+			desc_text.text = "[TRAO BÀO] Chọn 1 trang bị (trên tay hoặc đang đeo) và 1 người chơi nhận bài."
 			_update_action_btn()
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
@@ -5160,7 +7123,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		card_node.set_selected(true)
 		AudioManager.play_card_select()
 		var c_name = c_info.get("name", "")
-		desc_text.text = "👑 [TRAO BÀO] Đã chọn [%s]%s. Chọn 1 người chơi nhận bài." % [c_name, " (Đang mang)" if card_node.has_meta("trao_bao_equipped_preview") else ""]
+		desc_text.text = "[TRAO BÀO] Đã chọn [%s]%s. Chọn 1 người chơi nhận bài."% [c_name, "(Đang mang)"if card_node.has_meta("trao_bao_equipped_preview") else ""]
 		_update_action_btn()
 		return
 	if current_server_phase == "AWAIT_BON_PHAN" and current_waiting_seat == my_seat:
@@ -5173,13 +7136,13 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			selected_card_ui = card_node
 			card_node.set_selected(true)
 		AudioManager.play_card_select()
-		desc_text.text = "📜 [BỔN PHẬN] Đã chọn [%s]%s. Chọn 1 người chơi khác nhận bài." % [str(c_info.get("name", "Bài")), " (Đang mang)" if card_node.has_meta("bon_phan_equipped_preview") else ""] if selected_card_ui else "📜 [BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác."
+		desc_text.text = "[BỔN PHẬN] Đã chọn [%s]%s. Chọn 1 người chơi khác nhận bài."% [str(c_info.get("name", "Bài")), "(Đang mang)"if card_node.has_meta("bon_phan_equipped_preview") else ""] if selected_card_ui else "[BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác."
 		_update_action_btn()
 		return
 	if is_targeting_dien_hong:
 		var is_dh_scroll := int(c_info.get("cat", c_info.get("category", -1))) in [2, 3] or _is_scroll_card_name(str(c_info.get("name", "")))
 		if bool(c_info.get("is_equipped", false)) or not is_dh_scroll:
-			desc_text.text = "⚠️ [DIÊN HỒNG] chỉ bỏ được lá Cẩm Nang trên tay."
+			desc_text.text = "[DIÊN HỒNG] chỉ bỏ được lá Cẩm Nang trên tay."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
@@ -5190,12 +7153,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			selected_card_ui = card_node
 			card_node.set_selected(true)
 		AudioManager.play_card_select()
-		desc_text.text = "📜 [DIÊN HỒNG] Đã chọn [%s]. Chọn 1 người chơi khác để tăng +1 sát thương Trảm." % str(c_info.get("name", "Cẩm Nang")) if selected_card_ui else "📜 [DIÊN HỒNG] Chọn 1 lá Cẩm Nang trên tay để bỏ và 1 người chơi khác."
+		desc_text.text = "[DIÊN HỒNG] Đã chọn [%s]. Chọn 1 người chơi khác để tăng +1 sát thương Trảm."% str(c_info.get("name", "Cẩm Nang")) if selected_card_ui else "[DIÊN HỒNG] Chọn 1 lá Cẩm Nang trên tay để bỏ và 1 người chơi khác."
 		_update_action_btn()
 		return
 	if is_targeting_nhiep_chinh_y_lan:
 		if card_node.has_meta("trao_bao_equipped_preview") or card_node.has_meta("hung_suc_equipped_preview"):
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] của Ỷ Lan chỉ tặng lá bài trên tay."
+			desc_text.text = "[NHIẾP CHÍNH] của Ỷ Lan chỉ tặng lá bài trên tay."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
@@ -5206,18 +7169,18 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			selected_card_ui = card_node
 			card_node.set_selected(true)
 		AudioManager.play_card_select()
-		desc_text.text = "👑 [NHIẾP CHÍNH] Đã chọn [%s]. Chọn 1 người chơi nhận bài." % str(c_info.get("name", "Bài")) if selected_card_ui else "👑 [NHIẾP CHÍNH] Chọn 1 lá bài trên tay và 1 người chơi để tặng."
+		desc_text.text = "[NHIẾP CHÍNH] Đã chọn [%s]. Chọn 1 người chơi nhận bài."% str(c_info.get("name", "Bài")) if selected_card_ui else "[NHIẾP CHÍNH] Chọn 1 lá bài trên tay và 1 người chơi để tặng."
 		_update_action_btn()
 		return
 	if is_targeting_dinh_trieu:
 		var is_scroll = int(c_info.get("cat", c_info.get("category", -1))) in [2, 3] or _is_scroll_card_name(str(c_info.get("name", "")))
 		if not is_scroll:
-			desc_text.text = "⚠️ [ĐỊNH TRIỀU] chỉ chọn lá Bài Cẩm Nang trên tay."
+			desc_text.text = "[ĐỊNH TRIỀU] chỉ chọn lá Bài Cẩm Nang trên tay."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
 			selected_card_ui = null
-			desc_text.text = "📜 [ĐỊNH TRIỀU] Chọn 1 lá Bài Cẩm Nang trên tay và 1 người chơi để trao bài."
+			desc_text.text = "[ĐỊNH TRIỀU] Chọn 1 lá Bài Cẩm Nang trên tay và 1 người chơi để trao bài."
 			_update_action_btn()
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
@@ -5226,12 +7189,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		card_node.set_selected(true)
 		AudioManager.play_card_select()
 		var c_name_dt = c_info.get("name", "")
-		desc_text.text = "📜 [ĐỊNH TRIỀU] Đã chọn [%s]. Chọn 1 người chơi nhận bài." % c_name_dt
+		desc_text.text = "[ĐỊNH TRIỀU] Đã chọn [%s]. Chọn 1 người chơi nhận bài."% c_name_dt
 		_update_action_btn()
 		return
 	if is_targeting_chuyen_che:
 		if card_node.has_meta("trao_bao_equipped_preview") or card_node.has_meta("hung_suc_equipped_preview"):
-			desc_text.text = "⚠️ [CHUYÊN CHẾ] chỉ bỏ lá bài trên tay."
+			desc_text.text = "[CHUYÊN CHẾ] chỉ bỏ lá bài trên tay."
 			return
 		if selected_card_ui == card_node:
 			selected_card_ui.set_selected(false)
@@ -5242,12 +7205,12 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			selected_card_ui = card_node
 			card_node.set_selected(true)
 		AudioManager.play_card_select()
-		desc_text.text = "⚔️ [CHUYÊN CHẾ] Đã chọn [%s]. Chọn 1 người chơi có trang bị." % str(c_info.get("name", "Bài")) if selected_card_ui else "⚔️ [CHUYÊN CHẾ] Chọn 1 lá bài trên tay và 1 người chơi có trang bị."
+		desc_text.text = "[CHUYÊN CHẾ] Đã chọn [%s]. Chọn 1 người chơi có trang bị."% str(c_info.get("name", "Bài")) if selected_card_ui else "[CHUYÊN CHẾ] Chọn 1 lá bài trên tay và 1 người chơi có trang bị."
 		_update_action_btn()
 		return
 	if is_targeting_binh_san:
 		if int(c_info.get("cat", c_info.get("category", -1))) != 1 and not card_node.has_meta("hung_suc_equipped_preview"):
-			desc_text.text = "⚠️ [BÌNH SẠN] chỉ bỏ được lá trang bị."
+			desc_text.text = "[BÌNH SẠN] chỉ bỏ được lá trang bị."
 			return
 		if selected_card_ui and is_instance_valid(selected_card_ui) and selected_card_ui != card_node:
 			selected_card_ui.set_selected(false)
@@ -5257,7 +7220,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 		return
 	if is_targeting_tay_phu:
 		if card_node.has_meta("hung_suc_equipped_preview"):
-			desc_text.text = "⚠️ [TÂY PHU] chỉ chọn lá đang có trên tay."
+			desc_text.text = "[TÂY PHU] chỉ chọn lá đang có trên tay."
 			return
 		if card_node in selected_two_card_skill_nodes:
 			selected_two_card_skill_nodes.erase(card_node)
@@ -5266,7 +7229,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			selected_two_card_skill_nodes.append(card_node)
 			card_node.set_selected(true)
 		else:
-			desc_text.text = "⚠️ [TÂY PHU] chỉ chọn đúng 2 lá."
+			desc_text.text = "[TÂY PHU] chỉ chọn đúng 2 lá."
 		_update_action_btn()
 		return
 	if is_targeting_van_an or is_targeting_cai_cach:
@@ -5278,7 +7241,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			card_node.set_selected(true)
 		else:
 			card_node.set_selected(false)
-			desc_text.text = "⚠️ Kỹ năng này chỉ chọn đúng 2 lá."
+			desc_text.text = "Kỹ năng này chỉ chọn đúng 2 lá."
 			return
 		_update_action_btn()
 		return
@@ -5287,13 +7250,13 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 			card_node.set_selected(card_node == selected_card_ui)
 			return
 		if card_node == selected_card_ui:
-			desc_text.text = "🏹 Liên Châu cần chọn 1 lá khác để bỏ."
+			desc_text.text = "Liên Châu cần chọn 1 lá khác để bỏ."
 			return
 		if lien_chau_cost_card and is_instance_valid(lien_chau_cost_card):
 			lien_chau_cost_card.set_selected(false)
 		lien_chau_cost_card = card_node
 		card_node.set_selected(true)
-		desc_text.text = "🏹 Đã chọn lá phí Liên Châu. Nhấn nút để Trảm 2 mục tiêu."
+		desc_text.text = "Đã chọn lá phí Liên Châu. Nhấn nút để Trảm 2 mục tiêu."
 		_update_action_btn()
 		return
 
@@ -5344,7 +7307,7 @@ func _on_player_hand_card_clicked(card_node: Control, c_info: Dictionary) -> voi
 	var s_name = _get_suit_name(suit)
 	var r_str = _format_rank(rank)
 	var card_color_tag = "%s %s" % [r_str, s_name] if not s_name.is_empty() else r_str
-	desc_text.text = "🎴 [%s] %s: %s" % [card_color_tag, c_name, c_desc]
+	desc_text.text = "[%s] %s: %s"% [card_color_tag, c_name, c_desc]
 	desc_text.get_parent().scroll_vertical = 0
 
 	_update_action_btn()
@@ -5386,12 +7349,12 @@ func _handle_dodge_hand_card_selection(card_node: Control, _c_info: Dictionary) 
 					is_tho_binh_active = true
 
 		if is_current_reaction_slash and is_tho_binh_active and card_rank >= 0 and card_rank <= 5:
-			desc_text.text = "❌ Do kỹ năng [Thổ Binh] của Tông Đản (Cự ly ≤ 2), không thể dùng lá Đỡ từ 0 đến 5!"
+			desc_text.text = "Do kỹ năng [Thổ Binh] của Tông Đản (Cự ly ≤ 2), không thể dùng lá Đỡ từ 0 đến 5!"
 		elif is_current_reaction_slash and _has_equipped_weapon_name(atk, "Súng Thần Công Hồ Triều") and card_rank >= 0 and card_rank < 5:
-			desc_text.text = "❌ Súng Thần Công chỉ cho phép dùng lá Đỡ từ 5 trở lên!"
+			desc_text.text = "Súng Thần Công chỉ cho phép dùng lá Đỡ từ 5 trở lên!"
 		else:
 			var required_label = _get_reaction_required_label(current_reaction_required_type)
-			desc_text.text = "❌ Lá [%s] không thể dùng cho phản ứng này! Hãy chạm lá [%s] hợp lệ trên tay." % [c_name, required_label]
+			desc_text.text = "Lá [%s] không thể dùng cho phản ứng này! Hãy chạm lá [%s] hợp lệ trên tay."% [c_name, required_label]
 		AudioManager.play_skill()
 
 func _on_thien_tam_toggled(active: bool) -> void:
@@ -5401,8 +7364,8 @@ func _on_thien_tam_toggled(active: bool) -> void:
 		if card.has_method("set_selected"):
 			card.set_selected(false)
 	rescue_confirm_btn.disabled = true
-	rescue_confirm_btn.text = "Thiền Tâm · 0/2" if active else "Chọn lá cứu"
-	desc_text.text = "Chọn hai lá trên tay để bỏ và hồi 1 máu." if active else _get_rescue_requirement_text(rescue_victim_seat)
+	rescue_confirm_btn.text = "Thiền Tâm · 0/2"if active else "Chọn lá cứu"
+	desc_text.text = "Chọn hai lá trên tay để bỏ và hồi 1 máu."if active else _get_rescue_requirement_text(rescue_victim_seat)
 	_set_reaction_hand_focus(true, "Cứu", rescue_victim_seat)
 
 func _handle_rescue_hand_card_selection(card_node: Control, _c_info: Dictionary) -> void:
@@ -5415,7 +7378,7 @@ func _handle_rescue_hand_card_selection(card_node: Control, _c_info: Dictionary)
 			thien_tam_cards.append(card_node)
 		card_node.set_selected(card_node in thien_tam_cards)
 		rescue_confirm_btn.disabled = thien_tam_cards.size() != 2
-		rescue_confirm_btn.text = "Thiền Tâm · %d/2" % thien_tam_cards.size()
+		rescue_confirm_btn.text = "Thiền Tâm · %d/2"% thien_tam_cards.size()
 		return
 	var info = _get_card_info_from_ui(card_node)
 	var c_name = info.get("name", "")
@@ -5431,28 +7394,61 @@ func _handle_rescue_hand_card_selection(card_node: Control, _c_info: Dictionary)
 		AudioManager.play_card_select()
 		var suit_sym = _get_suit_icon(info.get("suit", ""))
 		var rank_str = _format_rank(info.get("rank", 0))
-		var is_tl_rescue = (c_name != "Bánh Chưng" and c_name != "Hủ Rượu" and _hero_has_skill(generals_data.get(my_seat, {}), "trac_lac") and _is_black_card(info))
+		var is_tl_rescue = (c_name != "Bánh Chưng" and c_name != "Miếng Trầu" and _hero_has_skill(generals_data.get(my_seat, {}), "trac_lac") and _is_black_card(info))
 		if is_tl_rescue:
-			rescue_confirm_btn.text = "🍶 TỰ CỨU (TRÁC LẠC) [%s %s]" % [suit_sym, c_name.to_upper()]
+			rescue_confirm_btn.text = "TỰ CỨU (TRÁC LẠC) [%s %s]"% [suit_sym, c_name.to_upper()]
 		else:
-			rescue_confirm_btn.text = "🍲 DÙNG [%s %s %s]" % [suit_sym, rank_str, c_name.to_upper()]
+			rescue_confirm_btn.text = "DÙNG [%s %s %s]"% [suit_sym, rank_str, c_name.to_upper()]
 		rescue_confirm_btn.disabled = false
 		var req_msg = _get_rescue_requirement_text(rescue_victim_seat)
-		rescue_desc_lbl.text = "%s\n👉 Đã chọn lá [%s %s %s]. Bấm nút CỨU để xác nhận!" % [req_msg, suit_sym, rank_str, c_name]
-		desc_text.text = "🍲 Đã chọn lá [%s %s %s]. Bấm nút CỨU để xác nhận!" % [suit_sym, rank_str, c_name]
+		rescue_desc_lbl.text = "%s\n Đã chọn lá [%s %s %s]. Bấm nút CỨU để xác nhận!"% [req_msg, suit_sym, rank_str, c_name]
+		desc_text.text = "Đã chọn lá [%s %s %s]. Bấm nút CỨU để xác nhận!"% [suit_sym, rank_str, c_name]
 	else:
 		if card_node.has_method("set_selected"):
 			card_node.set_selected(false)
-		var req_label = "Bánh Chưng hoặc Hủ Rượu" if rescue_victim_seat == my_seat else "Bánh Chưng"
-		desc_text.text = "❌ Lá [%s] không thể dùng để cứu! Hãy chọn lá [%s] trên tay." % [c_name, req_label]
+		var req_label = "Bánh Chưng hoặc Miếng Trầu" if rescue_victim_seat == my_seat else "Bánh Chưng"
+		desc_text.text = "Lá [%s] không thể dùng để cứu! Hãy chọn lá [%s] trên tay."% [c_name, req_label]
 		AudioManager.play_skill()
 
 func _on_general_avatar_clicked(seat_num: int) -> void:
+	if is_selecting_hb_extra_target and not hb_extra_pending.is_empty():
+		var primary_seat := int(hb_extra_pending.get("target_seat", 0))
+		var extra_g = generals_data.get(seat_num, null)
+		if seat_num == my_seat or seat_num == primary_seat or not extra_g or not extra_g.get("is_alive", false):
+			desc_text.text = "[VĂN LANG] hãy chọn một người còn sống khác mục tiêu chính."
+			return
+		is_selecting_hb_extra_target = false
+		var pending := hb_extra_pending.duplicate()
+		hb_extra_pending.clear()
+		desc_text.text = "[VĂN LANG] thêm mục tiêu %s." % str(extra_g.get("name", ""))
+		_broadcast_player_battle_action(str(pending.get("act_type", "PLAY_CARD")), str(pending.get("card_id", "")), int(pending.get("target_seat", 0)), int(pending.get("caster_seat", 0)), int(pending.get("target_seat2", 0)), pending.get("target_seats", []), bool(pending.get("recast", false)), str(pending.get("lien_chau_card_id", "")), str(pending.get("pha_tong_card_id", "")), seat_num)
+		return
 	if is_game_over or not pending_target_scroll.is_empty():
 		return
 
 	var g = generals_data.get(seat_num, null)
 	if not g or not g["is_alive"]:
+		return
+	if current_server_phase == "AWAIT_SOLDIER_TARGET" and current_waiting_seat == my_seat:
+		var valid_targets: Array = server_soldier_pending.get("validTargets", []) if server_soldier_pending.get("validTargets", []) is Array else []
+		var is_valid_soldier_target := false
+		for vt in valid_targets:
+			if int(vt) == seat_num:
+				is_valid_soldier_target = true
+				break
+		if not is_valid_soldier_target:
+			desc_text.text = "🪖 Mục tiêu binh lính phải là địch còn sống trong tầm đánh."
+			return
+		if selected_soldier_target_seat > 0 and generals_data.has(selected_soldier_target_seat):
+			var prev_n = generals_data[selected_soldier_target_seat].get("avatar_node", null)
+			if is_instance_valid(prev_n): prev_n.set_target_highlight(false)
+		selected_soldier_target_seat = seat_num
+		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+			g["avatar_node"].set_target_highlight(true)
+		var deployed_n := int(server_soldier_pending.get("deployed", 0))
+		card_play_btn.text = "🪖 XUẤT KÍCH %d LÍNH → %s" % [deployed_n, str(g.get("name", "Ghế %d" % seat_num))]
+		card_play_btn.visible = true
+		card_play_btn.disabled = false
 		return
 	if not target_skill.is_empty():
 		if _skill_target_cue(seat_num).is_empty():
@@ -5472,9 +7468,9 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 				g["avatar_node"].set_target_highlight(true)
 		AudioManager.play_card_select()
 		if selected_nam_quoc_targets.size() > 0:
-			card_play_btn.text = "⚔️ TĂNG TẦM: %d TƯỚNG (+1 TẦM)" % selected_nam_quoc_targets.size()
+			card_play_btn.text = "TĂNG TẦM: %d TƯỚNG (+1 TẦM)"% selected_nam_quoc_targets.size()
 		else:
-			card_play_btn.text = "📜 TĂNG TẦM: TẤT CẢ ĐỒNG MINH (+1 TẦM)"
+			card_play_btn.text = "TĂNG TẦM: TẤT CẢ ĐỒNG MINH (+1 TẦM)"
 		card_play_btn.visible = true
 		card_play_btn.disabled = false
 		return
@@ -5482,10 +7478,10 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		var nghich_active_card = NetworkClient.last_state.get("activeCard", {}) if NetworkClient and NetworkClient.last_state is Dictionary else {}
 		var nghich_caster_seat = int(nghich_active_card.get("casterSeat", 0)) if nghich_active_card is Dictionary else 0
 		if seat_num == my_seat or seat_num == nghich_caster_seat or _calculate_distance(my_seat, seat_num) > _get_attack_range(my_seat):
-			desc_text.text = "⚠️ [NGHỊCH Ý] phải chọn người khác (không phải người ra Trảm) trong Tầm đánh."
+			desc_text.text = "[NGHỊCH Ý] phải chọn người khác (không phải người ra Trảm) trong Tầm đánh."
 			return
 		if _is_da_trach_slash_blocked(seat_num):
-			desc_text.text = "🌙 [DẠ TRẠCH] mục tiêu không có bài trên tay nên không thể bị Trảm chỉ định."
+			desc_text.text = "[DẠ TRẠCH] mục tiêu không có bài trên tay nên không thể bị Trảm chỉ định."
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5495,7 +7491,7 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		return
 	if current_server_phase == "AWAIT_VAN_SACH" and current_waiting_seat == my_seat:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Hãy chọn một người chơi khác."
+			desc_text.text = "Hãy chọn một người chơi khác."
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5507,7 +7503,7 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		var tgt_hp = int(g.get("hp", 0))
 		var tgt_max = int(g.get("max_hp", 3))
 		if tgt_hp >= tgt_max:
-			desc_text.text = "⚠️ %s đang đầy máu (%d/%d), không thể hồi máu!" % [g["name"], tgt_hp, tgt_max]
+			desc_text.text = "%s đang đầy máu (%d/%d), không thể hồi máu!"% [g["name"], tgt_hp, tgt_max]
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5515,17 +7511,17 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		g["avatar_node"].set_target_highlight(true)
 		card_play_btn.visible = true
 		card_play_btn.disabled = false
-		card_play_btn.text = "👑 HỒI 1 MÁU → %s" % g["name"].to_upper()
+		card_play_btn.text = "HỒI 1 MÁU → %s"% g["name"].to_upper()
 		return
 	if is_targeting_chinh_thong or is_targeting_khoan_hoa or current_server_phase in ["AWAIT_AN_DAN_DUEL", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_COT_KINH_TARGET", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_NHIEP_CHINH"]:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Hãy chọn một người chơi khác."
+			desc_text.text = "Hãy chọn một người chơi khác."
 			return
 		if current_server_phase == "AWAIT_THU_PHUC":
 			var my_hp = int(generals_data[my_seat].get("hp", 0))
 			var tgt_hp = int(g.get("hp", 0))
 			if tgt_hp < my_hp:
-				desc_text.text = "⚠️ [THU PHỤC] mục tiêu phải có số Máu (%d) không ít hơn bạn (%d)!" % [tgt_hp, my_hp]
+				desc_text.text = "[THU PHỤC] mục tiêu phải có số Máu (%d) không ít hơn bạn (%d)!"% [tgt_hp, my_hp]
 				return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5534,57 +7530,81 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = false
 		if is_targeting_chinh_thong:
-			card_play_btn.text = "📜 DÙNG CHÍNH THỐNG"
+			card_play_btn.text = "DÙNG CHÍNH THỐNG"
 		elif is_targeting_khoan_hoa:
-			card_play_btn.text = "🤝 CÙNG RÚT BÀI"
+			card_play_btn.text = "CÙNG RÚT BÀI"
 		elif current_server_phase == "AWAIT_AN_DAN_DUEL":
-			card_play_btn.text = "🏘️ CHỌN MỤC TIÊU HUYẾT CHIẾN"
+			card_play_btn.text = "CHỌN MỤC TIÊU HUYẾT CHIẾN"
 		elif current_server_phase == "AWAIT_COT_KINH_TARGET":
-			card_play_btn.text = "🏛️ ÉP %s BỎ 1 LÁ" % g["name"].to_upper()
-			desc_text.text = "🏛️ [Cột Kinh]: Đã chọn %s. Nhấn [Ép %s Bỏ 1 Lá] để bắt người này bỏ 1 lá bài trên tay." % [g["name"], g["name"].to_upper()]
+			card_play_btn.text = "ÉP %s BỎ 1 LÁ"% g["name"].to_upper()
+			desc_text.text = "[Cột Kinh]: Đã chọn %s. Nhấn [Ép %s Bỏ 1 Lá] để bắt người này bỏ 1 lá bài trên tay."% [g["name"], g["name"].to_upper()]
 		elif current_server_phase == "AWAIT_THU_PHUC":
-			card_play_btn.text = "👑 THU PHỤC → %s" % g["name"].to_upper()
+			card_play_btn.text = "THU PHỤC → %s"% g["name"].to_upper()
 		elif current_server_phase == "AWAIT_PHO_TA":
-			card_play_btn.text = "📜 PHÒ TÁ → %s" % g["name"].to_upper()
+			card_play_btn.text = "PHÒ TÁ → %s"% g["name"].to_upper()
 		elif current_server_phase == "AWAIT_NHIEP_CHINH":
-			card_play_btn.text = "👑 ĐẤU ĐIỂM → %s" % g["name"].to_upper()
+			card_play_btn.text = "ĐẤU ĐIỂM → %s"% g["name"].to_upper()
 		else:
-			card_play_btn.text = "👑 YÊU CẦU BỎ BÀI"
+			card_play_btn.text = "YÊU CẦU BỎ BÀI"
+		return
+
+	if not targeting_skill_6170.is_empty() and bool(SKILL_6170[targeting_skill_6170].get("needs_target", false)):
+		if seat_num == my_seat:
+			desc_text.text = "[%s] phải chọn một người khác." % str(SKILL_6170[targeting_skill_6170].get("name", "")).to_upper()
+			return
+		if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
+			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_target_seat = seat_num
+		g["avatar_node"].set_target_highlight(true)
+		AudioManager.play_card_select()
+		_update_action_btn()
+		return
+
+	if not targeting_skill_8190.is_empty() and bool(SKILL_8190[targeting_skill_8190].get("needs_target", false)):
+		if seat_num == my_seat and not bool(SKILL_8190[targeting_skill_8190].get("allow_self", false)):
+			desc_text.text = "[%s] phải chọn một người khác." % str(SKILL_8190[targeting_skill_8190].get("name", "")).to_upper()
+			return
+		if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
+			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_target_seat = seat_num
+		g["avatar_node"].set_target_highlight(true)
+		AudioManager.play_card_select()
+		_update_action_btn()
 		return
 
 	if is_targeting_trieu_dang:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ [TRIỀU DÂNG] phải chọn một người khác."
+			desc_text.text = "[TRIỀU DÂNG] phải chọn một người khác."
 			AudioManager.play_skill()
 			return
 		var has_equipment = not str(g.get("equipped_weapon", "")).is_empty() or not str(g.get("equipped_armor", "")).is_empty() or not str(g.get("equipped_def_horse", "")).is_empty() or not str(g.get("equipped_off_horse", "")).is_empty() or not str(g.get("equipped_treasure", "")).is_empty()
 		if not has_equipment:
-			desc_text.text = "⚠️ %s không có trang bị để [TRIỀU DÂNG] hủy." % g["name"]
+			desc_text.text = "%s không có trang bị để [TRIỀU DÂNG] hủy."% g["name"]
 			AudioManager.play_skill()
 			return
 		if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 		selected_target_seat = seat_num
 		g["avatar_node"].set_target_highlight(true)
-		card_play_btn.text = "🌊 HỦY TRANG BỊ CỦA %s" % g["name"].to_upper()
+		card_play_btn.text = "HỦY TRANG BỊ CỦA %s"% g["name"].to_upper()
 		card_play_btn.disabled = false
 		card_play_btn.visible = true
-		desc_text.text = "🌊 [TRIỀU DÂNG] Chọn 1 trang bị của %s để hủy." % g["name"]
+		desc_text.text = "[TRIỀU DÂNG] Chọn 1 trang bị của %s để hủy."% g["name"]
 		AudioManager.play_card_select()
 		return
 
 	if is_targeting_chuyen_che:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ [CHUYÊN CHẾ] phải chọn một người khác."
+			desc_text.text = "[CHUYÊN CHẾ] phải chọn một người khác."
 			AudioManager.play_skill()
 			return
 		if not g.get("is_alive", false):
-			desc_text.text = "⚠️ Không thể chọn người chơi đã tử trận."
+			desc_text.text = "Không thể chọn người chơi đã tử trận."
 			AudioManager.play_skill()
 			return
 		var has_equipment = not str(g.get("equipped_weapon", "")).is_empty() or not str(g.get("equipped_armor", "")).is_empty() or not str(g.get("equipped_def_horse", "")).is_empty() or not str(g.get("equipped_off_horse", "")).is_empty() or not str(g.get("equipped_treasure", "")).is_empty() or (g.get("equipment_cards", []) is Array and g.get("equipment_cards", []).size() > 0)
 		if not has_equipment:
-			desc_text.text = "⚠️ %s không có trang bị nào để hủy." % g.get("name", "Người chơi")
+			desc_text.text = "%s không có trang bị nào để hủy."% g.get("name", "Người chơi")
 			AudioManager.play_skill()
 			return
 		if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
@@ -5597,12 +7617,12 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 
 	if is_targeting_dan_cau:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Dẫn Cầu phải chọn người khác."
+			desc_text.text = "Dẫn Cầu phải chọn người khác."
 			return
 		if selected_target_seat <= 0:
 			selected_target_seat = seat_num
 			g["avatar_node"].set_target_highlight(true)
-			desc_text.text = "🌉 Đã chọn người bị ép. Chọn tiếp mục tiêu Trảm."
+			desc_text.text = "Đã chọn người bị ép. Chọn tiếp mục tiêu Trảm."
 		else:
 			if seat_num == selected_target_seat:
 				g["avatar_node"].set_target_highlight(false)
@@ -5610,35 +7630,35 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 					generals_data[dan_cau_forced_target_seat]["avatar_node"].set_target_highlight(false)
 				dan_cau_forced_target_seat = -1
 				selected_target_seat = -1
-				desc_text.text = "🌉 Đã hủy người bị ép. Chọn lại mục tiêu."
+				desc_text.text = "Đã hủy người bị ép. Chọn lại mục tiêu."
 				_update_action_btn()
 				return
 			if seat_num == dan_cau_forced_target_seat:
 				g["avatar_node"].set_target_highlight(false)
 				dan_cau_forced_target_seat = -1
-				desc_text.text = "🌉 Đã hủy mục tiêu Trảm. Chọn lại mục tiêu."
+				desc_text.text = "Đã hủy mục tiêu Trảm. Chọn lại mục tiêu."
 				_update_action_btn()
 				return
 			if dan_cau_forced_target_seat > 0 and generals_data.has(dan_cau_forced_target_seat):
 				generals_data[dan_cau_forced_target_seat]["avatar_node"].set_target_highlight(false)
 			dan_cau_forced_target_seat = seat_num
 			g["avatar_node"].set_target_highlight(true)
-			desc_text.text = "🌉 Đã chọn mục tiêu Trảm."
+			desc_text.text = "Đã chọn mục tiêu Trảm."
 		_update_action_btn()
 		return
 
 	if is_targeting_thuy_chien:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Thủy Chiến phải chọn người khác."
+			desc_text.text = "Thủy Chiến phải chọn người khác."
 			return
 		if _hero_has_skill(g, "thuy_chien"):
-			desc_text.text = "⚠️ %s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!" % g["name"]
+			desc_text.text = "%s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!"% g["name"]
 			return
-		if g.get("hp", 0) <= 1 and _hero_has_skill(g, "thien_cam"):
-			desc_text.text = "⚠️ %s có [Thiên Cảm] (Máu ≤ 1), miễn nhiễm Cẩm Nang Trì Hoãn!" % g["name"]
+		if g.get("hp", 0) <= 2 and _hero_has_skill(g, "thien_cam"):
+			desc_text.text = "%s có [Thiên Cảm] (Máu ≤ 2), miễn nhiễm Cẩm Nang Trì Hoãn!"% g["name"]
 			return
 		if g.get("has_bai_coc", false):
-			desc_text.text = "⚠️ %s đã có Bãi Cọc Bạch Đằng!" % g["name"]
+			desc_text.text = "%s đã có Bãi Cọc Bạch Đằng!"% g["name"]
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5649,53 +7669,53 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 
 	if is_targeting_coc_ngam or is_targeting_son_chien or is_targeting_than_chinh:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Không thể nhắm đòn Trảm vào chính mình."
+			desc_text.text = "Không thể nhắm đòn Trảm vào chính mình."
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 		selected_target_seat = seat_num
 		g["avatar_node"].set_target_highlight(true)
 		if is_targeting_son_chien:
-			desc_text.text = "🔥 Đã chọn mục tiêu %s cho Trảm Hỏa [Sơn Chiến]." % g["name"]
+			desc_text.text = "Đã chọn mục tiêu %s cho Trảm Hỏa [Sơn Chiến]."% g["name"]
 		elif is_targeting_than_chinh:
-			desc_text.text = "⚔️ Đã chọn mục tiêu %s cho Trảm thường [Thân Chinh]." % g["name"]
+			desc_text.text = "Đã chọn mục tiêu %s cho Trảm thường [Thân Chinh]."% g["name"]
 		else:
-			desc_text.text = "🪵 Đã chọn mục tiêu %s cho Trảm Thủy [Cọc Ngầm]." % g["name"]
+			desc_text.text = "Đã chọn mục tiêu %s cho Trảm Thủy [Cọc Ngầm]."% g["name"]
 		_update_action_btn()
 		return
 
 	if is_targeting_bat_na or is_targeting_hung_suc or is_targeting_van_an or is_targeting_binh_san or is_targeting_tay_phu or is_targeting_dinh_quoc or is_targeting_trao_bao or is_targeting_nhiep_chinh_y_lan or is_targeting_dien_hong or is_targeting_dinh_trieu or huynh_truong_pending or (current_server_phase == "AWAIT_BON_PHAN" and current_waiting_seat == my_seat):
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Kỹ năng này phải chọn một người khác."
+			desc_text.text = "Kỹ năng này phải chọn một người khác."
 			return
 		if is_targeting_hung_suc and _calculate_distance(my_seat, seat_num) > 1:
-			desc_text.text = "⚠️ [HÙNG SỨC] mục tiêu phải ở trong Tầm 1."
+			desc_text.text = "[HÙNG SỨC] mục tiêu phải ở trong Tầm 1."
 			return
 		if is_targeting_nhiep_chinh_y_lan:
 			if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-				desc_text.text = "⚠️ [NHIẾP CHÍNH] của Ỷ Lan cần chọn 1 lá bài trên tay trước."
+				desc_text.text = "[NHIẾP CHÍNH] của Ỷ Lan cần chọn 1 lá bài trên tay trước."
 				return
 			if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
 				generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 			selected_target_seat = seat_num
 			g["avatar_node"].set_target_highlight(true)
-			card_play_btn.text = "👑 TẶNG BÀI CHO %s" % g["name"].to_upper()
+			card_play_btn.text = "TẶNG BÀI CHO %s"% g["name"].to_upper()
 			card_play_btn.disabled = false
 			card_play_btn.visible = true
-			desc_text.text = "👑 [NHIẾP CHÍNH] Tặng lá đã chọn cho %s." % g["name"]
+			desc_text.text = "[NHIẾP CHÍNH] Tặng lá đã chọn cho %s."% g["name"]
 			_update_action_btn()
 			return
 		if is_targeting_van_an and selected_two_card_skill_nodes.size() != 2:
-			desc_text.text = "⚠️ [VẠN AN] cần chọn đúng 2 lá bài trước."
+			desc_text.text = "[VẠN AN] cần chọn đúng 2 lá bài trước."
 			return
 		if is_targeting_van_an and _hero_has_skill(g, "thuy_chien"):
-			desc_text.text = "⚠️ %s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!" % g["name"]
+			desc_text.text = "%s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!"% g["name"]
 			return
-		if is_targeting_van_an and g.get("hp", 0) <= 1 and _hero_has_skill(g, "thien_cam"):
-			desc_text.text = "⚠️ %s có [Thiên Cảm] (Máu ≤ 1), miễn nhiễm Cẩm Nang Trì Hoãn!" % g["name"]
+		if is_targeting_van_an and g.get("hp", 0) <= 2 and _hero_has_skill(g, "thien_cam"):
+			desc_text.text = "%s có [Thiên Cảm] (Máu ≤ 2), miễn nhiễm Cẩm Nang Trì Hoãn!"% g["name"]
 			return
 		if is_targeting_van_an and g.get("has_bai_coc", false):
-			desc_text.text = "⚠️ %s đã có Bãi Cọc Bạch Đằng!" % g["name"]
+			desc_text.text = "%s đã có Bãi Cọc Bạch Đằng!"% g["name"]
 			return
 		if selected_target_seat > 0 and selected_target_seat != seat_num and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
@@ -5706,21 +7726,21 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 
 	if uat_khi_pending:
 		if seat_num == my_seat or int(g.get("hp", 0)) <= 0 or not g.get("is_alive", false):
-			desc_text.text = "⚠️ Chỉ có thể chọn người chơi khác còn sống!"
+			desc_text.text = "Chỉ có thể chọn người chơi khác còn sống!"
 			return
 		_clear_uat_khi_selection()
 		uat_khi_target_seat = seat_num
 		g["avatar_node"].set_target_highlight(true)
-		card_play_btn.text = "💢 CHO %s HỒI 1 MÁU & RÚT 2 LÁ" % g["name"].to_upper()
+		card_play_btn.text = "CHO %s HỒI 1 MÁU & RÚT 2 LÁ"% g["name"].to_upper()
 		card_play_btn.disabled = false
 		card_play_btn.visible = true
-		desc_text.text = "💢 [UẤT KHÍ] Chọn %s hồi 1 máu và rút 2 lá bài." % g["name"]
+		desc_text.text = "[UẤT KHÍ] Chọn %s hồi 1 máu và rút 2 lá bài."% g["name"]
 		AudioManager.play_card_select()
 		return
 
 	if is_targeting_ho_phu_skill:
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Hổ Phù phải giao bài cho một tướng khác."
+			desc_text.text = "Hổ Phù phải giao bài cho một tướng khác."
 			AudioManager.play_skill()
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
@@ -5728,39 +7748,39 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		selected_target_seat = seat_num
 		g["avatar_node"].set_target_highlight(true)
 		AudioManager.play_card_select()
-		desc_text.text = "🐯 Đã chọn %s. Chọn 1 lá trên tay để giao, rồi nhấn [GIAO BÀI]." % g["name"]
+		desc_text.text = "Đã chọn %s. Chọn 1 lá trên tay để giao, rồi nhấn [GIAO BÀI]."% g["name"]
 		_update_action_btn()
 		return
 
 	if is_targeting_drum_skill:
 		if bool(g.get("diem_trong_used", false)) or ("DiemTrong" in (g.get("used_skills_keys", []) as Array)):
-			desc_text.text = "⚠️ [ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
+			desc_text.text = "[ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
 			return
 		if seat_num == my_seat:
-			desc_text.text = "⚠️ Không thể tự dùng Điểm Trống lên chính mình!"
+			desc_text.text = "Không thể tự dùng Điểm Trống lên chính mình!"
 			AudioManager.play_skill()
 			return
 		if not g["is_alive"]:
-			desc_text.text = "⚠️ Mục tiêu đã tử trận!"
+			desc_text.text = "Mục tiêu đã tử trận!"
 			AudioManager.play_skill()
 			return
 		var h_count = int(g.get("hand_count", 0))
 		if h_count <= 0 and g.get("hand_cards", []).is_empty():
-			desc_text.text = "⚠️ %s không có bài trên tay để Điểm Trống!" % g["name"]
+			desc_text.text = "%s không có bài trên tay để Điểm Trống!"% g["name"]
 			AudioManager.play_skill()
 			return
 		if selected_target_seat == seat_num:
-			desc_text.text = "🥁 Đã chọn %s. Bấm [DÙNG TRỐNG ĐỒNG] để kích hoạt." % g["name"]
+			desc_text.text = "Đã chọn %s. Bấm [DÙNG TRỐNG ĐỒNG] để kích hoạt."% g["name"]
 			return
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 		selected_target_seat = seat_num
 		g["avatar_node"].set_target_highlight(true)
 		AudioManager.play_card_select()
-		card_play_btn.text = "🥁 DÙNG TRỐNG ĐỒNG → %s" % g["name"]
+		card_play_btn.text = "DÙNG TRỐNG ĐỒNG → %s"% g["name"]
 		card_play_btn.disabled = false
 		card_play_btn.visible = true
-		desc_text.text = "🥁 [TRỐNG ĐỒNG]: Đã chọn %s. Nhấn [DÙNG TRỐNG ĐỒNG] để kích hoạt." % g["name"]
+		desc_text.text = "[TRỐNG ĐỒNG]: Đã chọn %s. Nhấn [DÙNG TRỐNG ĐỒNG] để kích hoạt."% g["name"]
 		return
 
 	# Handle Xích Tâm Tỏa direct targeting on the battlefield (Unity Battle2v2UI.cs:9808-9828)
@@ -5787,7 +7807,7 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 			_update_action_btn()
 			if not replaced_name.is_empty():
 				var change := "Đã thay %s bằng %s." % [replaced_name, g["name"]]
-				desc_text.text = change + " " + desc_text.text
+				desc_text.text = change + ""+ desc_text.text
 				_add_log(change)
 			return
 
@@ -5841,7 +7861,7 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 				return
 			lien_chau_target_seat = seat_num
 			g["avatar_node"].set_target_highlight(true)
-			desc_text.text = "Đã chọn hai mục tiêu của Vạn Kiếp." if _can_use_van_kiep(me) else "Liên Châu: chọn 1 lá khác trên tay để bỏ."
+			desc_text.text = "Đã chọn hai mục tiêu của Vạn Kiếp."if _can_use_van_kiep(me) else "Liên Châu: chọn 1 lá khác trên tay để bỏ."
 			_update_action_btn()
 			return
 
@@ -5928,7 +7948,8 @@ func _is_scroll_card_name(cname: String) -> bool:
 		"Vô Trung Sinh Hữu", "Hoán Đổi Càn Khôn", "Đào Tẩu", "Giặc Tới",
 		"Mưa Tên Liên Châu", "Huyết Chiến", "Bãi Cọc Bạch Đằng", "Đột Kích Trộm Lương",
 		"Vườn Không Nhà Trống", "Cắt Đường Lương", "Trầm Ảo Sa Bẫy", "Thủy Triều Rút",
-		"Xích Tâm Tỏa", "Hỏa Công", "Đại Hồng Thủy", "Hịch Tướng Sĩ", "Mượn Kiếm Giết Người"
+		"Xích Tâm Tỏa", "Hỏa Công", "Đại Hồng Thủy", "Hịch Tướng Sĩ", "Mượn Kiếm Giết Người",
+		"Trống Đồng Đông Sơn", "Hổ Phù Trần Triều", "Khổ Nhục Kế", "Tẩu Vi Thượng Sách", "Phủ Để Trừu Tân"
 	]
 	return cname in scrolls
 
@@ -5977,8 +7998,8 @@ func _ensure_action_buttons_bar() -> void:
 		action_btn_box.add_theme_constant_override("separation", 8)
 		action_btn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		action_btn_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		action_btn_box.offset_left = 640.0
-		action_btn_box.offset_right = 1110.0
+		action_btn_box.offset_left = 614.0
+		action_btn_box.offset_right = 1096.0
 		action_btn_box.offset_top = 524.0
 		action_btn_box.offset_bottom = 556.0
 		action_btn_box.custom_minimum_size = Vector2(460, 32)
@@ -5987,8 +8008,8 @@ func _ensure_action_buttons_bar() -> void:
 		action_btn_box.alignment = BoxContainer.ALIGNMENT_END
 		action_btn_box.add_theme_constant_override("separation", 8)
 		action_btn_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		action_btn_box.offset_left = 640.0
-		action_btn_box.offset_right = 1110.0
+		action_btn_box.offset_left = 614.0
+		action_btn_box.offset_right = 1096.0
 		action_btn_box.offset_top = 524.0
 		action_btn_box.offset_bottom = 556.0
 	action_btn_box.z_as_relative = false
@@ -6007,16 +8028,16 @@ func _setup_action_button_styles() -> void:
 
 	# 1. Nút Xuất bài / Tấn công / Ra đòn (Crimson Vermilion & Gold)
 	var play_normal := StyleBoxFlat.new()
-	play_normal.bg_color = Color(0.68, 0.16, 0.14, 0.98)
+	play_normal.bg_color = Color("#8c241d")
 	play_normal.border_width_left = 2
 	play_normal.border_width_top = 2
 	play_normal.border_width_right = 2
 	play_normal.border_width_bottom = 2
 	play_normal.border_color = Color(1.0, 0.86, 0.38, 1.0)
-	play_normal.corner_radius_top_left = 8
-	play_normal.corner_radius_top_right = 8
-	play_normal.corner_radius_bottom_right = 8
-	play_normal.corner_radius_bottom_left = 8
+	play_normal.corner_radius_top_left = 12
+	play_normal.corner_radius_top_right = 12
+	play_normal.corner_radius_bottom_right = 12
+	play_normal.corner_radius_bottom_left = 12
 	play_normal.shadow_color = Color(0.7, 0.15, 0.1, 0.45)
 	play_normal.shadow_size = 6
 	play_normal.shadow_offset = Vector2(0, 2)
@@ -6027,19 +8048,19 @@ func _setup_action_button_styles() -> void:
 	card_play_btn.add_theme_stylebox_override("normal", play_normal)
 
 	var play_hover := play_normal.duplicate() as StyleBoxFlat
-	play_hover.bg_color = Color(0.80, 0.22, 0.18, 1.0)
+	play_hover.bg_color = Color("#a82e24")
 	play_hover.border_color = Color(1.0, 0.94, 0.60, 1.0)
 	play_hover.shadow_size = 9
 	card_play_btn.add_theme_stylebox_override("hover", play_hover)
 
 	var play_pressed := play_normal.duplicate() as StyleBoxFlat
-	play_pressed.bg_color = Color(0.50, 0.10, 0.08, 1.0)
+	play_pressed.bg_color = Color("#641711")
 	play_pressed.border_color = Color(0.85, 0.68, 0.25, 1.0)
 	card_play_btn.add_theme_stylebox_override("pressed", play_pressed)
 
 	var play_disabled := play_normal.duplicate() as StyleBoxFlat
-	play_disabled.bg_color = Color(0.18, 0.16, 0.16, 0.75)
-	play_disabled.border_color = Color(0.42, 0.42, 0.42, 0.55)
+	play_disabled.bg_color = Color("#3c4a3e")
+	play_disabled.border_color = Color("#6d7a68")
 	play_disabled.shadow_size = 0
 	card_play_btn.add_theme_stylebox_override("disabled", play_disabled)
 
@@ -6049,16 +8070,16 @@ func _setup_action_button_styles() -> void:
 
 	# 2. Nút Kết thúc lượt (Obsidian Bronze & Royal Gold)
 	var end_normal := StyleBoxFlat.new()
-	end_normal.bg_color = Color(0.08, 0.12, 0.19, 0.96)
+	end_normal.bg_color = Color("#0e2a20f2")
 	end_normal.border_width_left = 2
 	end_normal.border_width_top = 2
 	end_normal.border_width_right = 2
 	end_normal.border_width_bottom = 2
 	end_normal.border_color = Color(0.88, 0.72, 0.28, 0.95)
-	end_normal.corner_radius_top_left = 8
-	end_normal.corner_radius_top_right = 8
-	end_normal.corner_radius_bottom_right = 8
-	end_normal.corner_radius_bottom_left = 8
+	end_normal.corner_radius_top_left = 12
+	end_normal.corner_radius_top_right = 12
+	end_normal.corner_radius_bottom_right = 12
+	end_normal.corner_radius_bottom_left = 12
 	end_normal.shadow_color = Color(0, 0, 0, 0.55)
 	end_normal.shadow_size = 5
 	end_normal.shadow_offset = Vector2(0, 2)
@@ -6069,36 +8090,36 @@ func _setup_action_button_styles() -> void:
 	end_turn_btn.add_theme_stylebox_override("normal", end_normal)
 
 	var end_hover := end_normal.duplicate() as StyleBoxFlat
-	end_hover.bg_color = Color(0.14, 0.20, 0.30, 1.0)
+	end_hover.bg_color = Color("#1c4634")
 	end_hover.border_color = Color(1.0, 0.88, 0.45, 1.0)
 	end_hover.shadow_size = 8
 	end_turn_btn.add_theme_stylebox_override("hover", end_hover)
 
 	var end_pressed := end_normal.duplicate() as StyleBoxFlat
-	end_pressed.bg_color = Color(0.05, 0.08, 0.12, 1.0)
+	end_pressed.bg_color = Color("#081a13")
 	var end_disabled := end_normal.duplicate() as StyleBoxFlat
-	end_disabled.bg_color = Color(0.11, 0.13, 0.18, 0.90)
-	end_disabled.border_color = Color(0.38, 0.42, 0.50, 0.65)
+	end_disabled.bg_color = Color("#3c4a3e")
+	end_disabled.border_color = Color("#6d7a68")
 	end_disabled.shadow_size = 0
 	end_turn_btn.add_theme_stylebox_override("pressed", end_pressed)
 	end_turn_btn.add_theme_stylebox_override("disabled", end_disabled)
 
-	end_turn_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55, 1.0))
+	end_turn_btn.add_theme_color_override("font_color", Color("#ffedb9"))
 	end_turn_btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	end_turn_btn.add_theme_color_override("font_disabled_color", Color(0.74, 0.78, 0.86, 0.92))
 
 	# 3. Nút Đổi Hịch / Tái Thi Triển (Teal Azure & Gold)
 	var recast_normal := StyleBoxFlat.new()
-	recast_normal.bg_color = Color(0.10, 0.18, 0.26, 0.96)
+	recast_normal.bg_color = Color("#123527f2")
 	recast_normal.border_width_left = 2
 	recast_normal.border_width_top = 2
 	recast_normal.border_width_right = 2
 	recast_normal.border_width_bottom = 2
-	recast_normal.border_color = Color(0.38, 0.76, 0.98, 0.95)
-	recast_normal.corner_radius_top_left = 8
-	recast_normal.corner_radius_top_right = 8
-	recast_normal.corner_radius_bottom_right = 8
-	recast_normal.corner_radius_bottom_left = 8
+	recast_normal.border_color = Color("#9fd3ae")
+	recast_normal.corner_radius_top_left = 12
+	recast_normal.corner_radius_top_right = 12
+	recast_normal.corner_radius_bottom_right = 12
+	recast_normal.corner_radius_bottom_left = 12
 	recast_normal.shadow_color = Color(0, 0, 0, 0.55)
 	recast_normal.shadow_size = 5
 	recast_normal.shadow_offset = Vector2(0, 2)
@@ -6109,37 +8130,41 @@ func _setup_action_button_styles() -> void:
 	hich_recast_btn.add_theme_stylebox_override("normal", recast_normal)
 
 	var recast_hover := recast_normal.duplicate() as StyleBoxFlat
-	recast_hover.bg_color = Color(0.16, 0.28, 0.40, 1.0)
-	recast_hover.border_color = Color(0.60, 0.90, 1.0, 1.0)
+	recast_hover.bg_color = Color("#1c4634")
+	recast_hover.border_color = Color("#ffedb9")
 	var recast_disabled := recast_normal.duplicate() as StyleBoxFlat
-	recast_disabled.bg_color = Color(0.12, 0.14, 0.19, 0.90)
-	recast_disabled.border_color = Color(0.38, 0.44, 0.52, 0.65)
+	recast_disabled.bg_color = Color("#3c4a3e")
+	recast_disabled.border_color = Color("#6d7a68")
 	recast_disabled.shadow_size = 0
 	hich_recast_btn.add_theme_stylebox_override("hover", recast_hover)
 	hich_recast_btn.add_theme_stylebox_override("disabled", recast_disabled)
-	hich_recast_btn.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0, 1.0))
-	hich_recast_btn.add_theme_color_override("font_disabled_color", Color(0.74, 0.78, 0.86, 0.92))
+	hich_recast_btn.add_theme_color_override("font_color", Color("#eaffef"))
+	hich_recast_btn.add_theme_color_override("font_disabled_color", Color("#c8d2bd"))
+	for action_btn in [card_play_btn, end_turn_btn, hich_recast_btn]:
+		action_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		action_btn.add_theme_font_size_override("font_size", 14)
+		_attach_battle_button_motion(action_btn)
 
 func _apply_action_buttons_layout(is_van_sach: bool = false) -> void:
 	if not is_instance_valid(card_play_btn) or not is_instance_valid(end_turn_btn) or not is_instance_valid(hich_recast_btn):
 		return
 	_ensure_action_buttons_bar()
 	if is_van_sach:
-		card_play_btn.custom_minimum_size = Vector2(156.0, 32.0)
-		hich_recast_btn.custom_minimum_size = Vector2(166.0, 32.0)
-		end_turn_btn.custom_minimum_size = Vector2(96.0, 32.0)
+		card_play_btn.custom_minimum_size = Vector2(156.0, 48.0)
+		hich_recast_btn.custom_minimum_size = Vector2(166.0, 48.0)
+		end_turn_btn.custom_minimum_size = Vector2(140.0, 48.0)
 	else:
 		if card_play_btn.visible:
-			card_play_btn.custom_minimum_size = Vector2(156.0, 32.0)
-			end_turn_btn.custom_minimum_size = Vector2(118.0, 32.0)
+			card_play_btn.custom_minimum_size = Vector2(156.0, 48.0)
+			end_turn_btn.custom_minimum_size = Vector2(140.0, 48.0)
 			if hich_recast_btn.visible:
-				hich_recast_btn.custom_minimum_size = Vector2(106.0, 32.0)
+				hich_recast_btn.custom_minimum_size = Vector2(140.0, 48.0)
 		else:
 			if hich_recast_btn.visible:
-				hich_recast_btn.custom_minimum_size = Vector2(112.0, 32.0)
-				end_turn_btn.custom_minimum_size = Vector2(122.0, 32.0)
+				hich_recast_btn.custom_minimum_size = Vector2(112.0, 44)
+				end_turn_btn.custom_minimum_size = Vector2(122.0, 44)
 			else:
-				end_turn_btn.custom_minimum_size = Vector2(128.0, 32.0)
+				end_turn_btn.custom_minimum_size = Vector2(128.0, 44)
 	if action_btn_box and is_instance_valid(action_btn_box):
 		action_btn_box.queue_sort()
 
@@ -6152,6 +8177,28 @@ func _update_action_btn() -> void:
 		card_play_btn.visible = true
 		card_play_btn.text = {"bon_toc": "Xem bài", "van_don": "Dùng Vân Đồn", "phuc_kich": "Dùng Phục Kích", "thau_thuy": "Đánh Trảm Thủy"}[target_skill]
 		card_play_btn.disabled = selected_target_seat <= 0 or _skill_target_cue(selected_target_seat).is_empty()
+		return
+	if not targeting_skill_6170.is_empty():
+		var info_6170: Dictionary = SKILL_6170[targeting_skill_6170]
+		var ready_6170 := true
+		if bool(info_6170.get("needs_card", false)) and not (selected_card_ui != null and is_instance_valid(selected_card_ui)):
+			ready_6170 = false
+		if bool(info_6170.get("needs_target", false)) and not (selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat)):
+			ready_6170 = false
+		card_play_btn.visible = true
+		card_play_btn.disabled = not ready_6170
+		card_play_btn.text = "DÙNG %s" % str(info_6170.get("name", "")).to_upper() if ready_6170 else "%s: %s" % [str(info_6170.get("name", "")).to_upper(), "CHỌN BÀI VÀ MỤC TIÊU" if bool(info_6170.get("needs_card", false)) and bool(info_6170.get("needs_target", false)) else ("CHỌN BÀI TRÊN TAY" if bool(info_6170.get("needs_card", false)) else "CHỌN MỤC TIÊU")]
+		return
+	if not targeting_skill_8190.is_empty():
+		var info_8190: Dictionary = SKILL_8190[targeting_skill_8190]
+		var ready_8190 := true
+		if bool(info_8190.get("needs_card", false)) and not (selected_card_ui != null and is_instance_valid(selected_card_ui)):
+			ready_8190 = false
+		if bool(info_8190.get("needs_target", false)) and not (selected_target_seat > 0 and (bool(info_8190.get("allow_self", false)) or selected_target_seat != my_seat) and generals_data.has(selected_target_seat)):
+			ready_8190 = false
+		card_play_btn.visible = true
+		card_play_btn.disabled = not ready_8190
+		card_play_btn.text = "DÙNG %s" % str(info_8190.get("name", "")).to_upper() if ready_8190 else "%s: %s" % [str(info_8190.get("name", "")).to_upper(), "CHỌN BÀI VÀ MỤC TIÊU" if bool(info_8190.get("needs_card", false)) and bool(info_8190.get("needs_target", false)) else ("CHỌN BÀI TRÊN TAY" if bool(info_8190.get("needs_card", false)) else "CHỌN MỤC TIÊU")]
 		return
 	if not pending_target_scroll.is_empty():
 		card_play_btn.text = "Đang gửi…"
@@ -6166,11 +8213,11 @@ func _update_action_btn() -> void:
 		if discard_submission_pending:
 			card_play_btn.text = "Đang gửi…"
 		elif chosen_count == 0:
-			card_play_btn.text = "Chọn %d lá để bỏ" % cards_to_discard_count
+			card_play_btn.text = "Chọn %d lá để bỏ"% cards_to_discard_count
 		elif chosen_count < cards_to_discard_count:
-			card_play_btn.text = "Bỏ %d lá · còn %d lá" % [chosen_count, cards_to_discard_count - chosen_count]
+			card_play_btn.text = "Bỏ %d lá · còn %d lá"% [chosen_count, cards_to_discard_count - chosen_count]
 		else:
-			card_play_btn.text = "Bỏ đủ %d lá" % chosen_count
+			card_play_btn.text = "Bỏ đủ %d lá"% chosen_count
 		return
 	var in_van_sach := (current_server_phase == "AWAIT_VAN_SACH" and current_waiting_seat == my_seat)
 	_apply_action_buttons_layout(in_van_sach)
@@ -6181,27 +8228,27 @@ func _update_action_btn() -> void:
 		var da_trach_ready := selected_card_ui != null and is_instance_valid(selected_card_ui)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not da_trach_ready
-		card_play_btn.text = "🌙 BỎ 1 LÁ" if da_trach_ready else "🌙 CHỌN 1 LÁ ĐỂ BỎ"
+		card_play_btn.text = "BỎ 1 LÁ"if da_trach_ready else "CHỌN 1 LÁ ĐỂ BỎ"
 		return
 	if in_van_sach:
 		var van_sach_card_valid := selected_card_ui != null and is_instance_valid(selected_card_ui)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not van_sach_card_valid
-		card_play_btn.text = "📚 BỎ LÁ ĐỂ RÚT 1 LÁ" if van_sach_card_valid else "📚 CHỌN 1 LÁ ĐỂ BỎ"
+		card_play_btn.text = "BỎ LÁ, RÚT 3 GIỮ 2"if van_sach_card_valid else "CHỌN 1 LÁ ĐỂ BỎ"
 		hich_recast_btn.visible = true
 		hich_recast_btn.disabled = not van_sach_card_valid
 		hich_recast_btn.tooltip_text = "Bỏ 1 lá trên tay để sử dụng lại lá Cẩm Nang gần nhất vừa dùng."
 		var last_name = _get_van_sach_last_scroll_name()
 		if last_name != "":
 			if selected_target_seat > 0 and generals_data.has(selected_target_seat):
-				hich_recast_btn.text = "📜 DÙNG LẠI [%s] → %s" % [last_name.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+				hich_recast_btn.text = "DÙNG LẠI [%s] → %s"% [last_name.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 			else:
-				hich_recast_btn.text = "📜 DÙNG LẠI [%s]" % last_name.to_upper()
+				hich_recast_btn.text = "DÙNG LẠI [%s]"% last_name.to_upper()
 		else:
 			if selected_target_seat > 0 and generals_data.has(selected_target_seat):
-				hich_recast_btn.text = "📜 DÙNG LẠI CẨM NANG → %s" % generals_data[selected_target_seat]["name"].to_upper()
+				hich_recast_btn.text = "DÙNG LẠI CẨM NANG → %s"% generals_data[selected_target_seat]["name"].to_upper()
 			else:
-				hich_recast_btn.text = "📜 DÙNG LẠI CẨM NANG"
+				hich_recast_btn.text = "DÙNG LẠI CẨM NANG"
 		end_turn_btn.visible = true
 		end_turn_btn.disabled = false
 		end_turn_btn.text = "BỎ QUA"
@@ -6212,46 +8259,47 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not can_gian_valid
 		if can_gian_valid:
 			var c_info = _get_card_info_from_ui(selected_card_ui)
-			card_play_btn.text = "📜 CAN GIÁN BẰNG [%s]" % str(c_info.get("name", "Bài Đỏ")).to_upper()
+			card_play_btn.text = "CAN GIÁN BẰNG [%s]"% str(c_info.get("name", "Bài Đỏ")).to_upper()
 		else:
-			card_play_btn.text = "📜 CHỌN 1 LÁ ĐỎ ĐỂ CAN GIÁN"
+			card_play_btn.text = "CHỌN 1 LÁ ĐỎ ĐỂ CAN GIÁN"
 		return
-	if current_server_phase == "AWAIT_THU_PHAP_DISCARD" and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"] and current_waiting_seat == my_seat:
 		var thu_phap_valid := selected_card_ui != null and is_instance_valid(selected_card_ui)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not thu_phap_valid
 		if thu_phap_valid:
 			var c_info = _get_card_info_from_ui(selected_card_ui)
-			card_play_btn.text = "🗑️ BỎ [%s] (THỦ PHÁP)" % str(c_info.get("name", "Bài")).to_upper()
+			var skill_label = "PHÙ TRẤN" if current_server_phase == "AWAIT_PHU_TRAN_DISCARD" else "THỦ PHÁP"
+			card_play_btn.text = "BỎ [%s] (%s)"% [str(c_info.get("name", "Bài")).to_upper(), skill_label]
 		else:
-			card_play_btn.text = "📜 CHỌN 1 LÁ ĐỂ BỎ"
+			card_play_btn.text = "CHỌN 1 LÁ ĐỂ BỎ"
 		return
 	if is_targeting_chinh_thong and current_server_phase == "AWAIT_CHINH_THONG_TARGET" and current_waiting_seat == my_seat:
 		var chinh_thong_ready: bool = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
 		card_play_btn.visible = true
 		card_play_btn.disabled = not chinh_thong_ready
-		card_play_btn.text = "📜 DÙNG CHÍNH THỐNG" if chinh_thong_ready else "📜 CHÍNH THỐNG: CHỌN 1 NGƯỜI"
+		card_play_btn.text = "DÙNG CHÍNH THỐNG"if chinh_thong_ready else "CHÍNH THỐNG: CHỌN 1 NGƯỜI"
 		return
 	if is_targeting_khoan_hoa and current_server_phase == "AWAIT_KHOAN_HOA" and current_waiting_seat == my_seat:
 		var khoan_hoa_ready: bool = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
 		card_play_btn.visible = true
 		card_play_btn.disabled = not khoan_hoa_ready
-		card_play_btn.text = "🤝 CÙNG RÚT BÀI" if khoan_hoa_ready else "🤝 KHOAN HÒA: CHỌN 1 NGƯỜI"
+		card_play_btn.text = "CÙNG RÚT BÀI"if khoan_hoa_ready else "KHOAN HÒA: CHỌN 1 NGƯỜI"
 		return
 	if current_server_phase == "AWAIT_XUNG_VUONG_TARGET" and current_waiting_seat == my_seat:
 		var xung_vuong_ready: bool = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
 		card_play_btn.visible = true
 		card_play_btn.disabled = not xung_vuong_ready
-		card_play_btn.text = "👑 YÊU CẦU BỎ BÀI" if xung_vuong_ready else "👑 XƯNG VƯƠNG: CHỌN 1 NGƯỜI"
+		card_play_btn.text = "YÊU CẦU BỎ BÀI"if xung_vuong_ready else "XƯNG VƯƠNG: CHỌN 1 NGƯỜI"
 		return
 	if current_server_phase == "AWAIT_COT_KINH_TARGET" and current_waiting_seat == my_seat:
 		var cot_kinh_ready: bool = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
 		card_play_btn.visible = true
 		card_play_btn.disabled = not cot_kinh_ready
 		if cot_kinh_ready:
-			card_play_btn.text = "🏛️ ÉP %s BỎ 1 LÁ" % generals_data[selected_target_seat]["name"].to_upper()
+			card_play_btn.text = "ÉP %s BỎ 1 LÁ"% generals_data[selected_target_seat]["name"].to_upper()
 		else:
-			card_play_btn.text = "🏛️ CỘT KINH: CHỌN 1 MỤC TIÊU"
+			card_play_btn.text = "CỘT KINH: CHỌN 1 MỤC TIÊU"
 		end_turn_btn.visible = true
 		end_turn_btn.disabled = false
 		end_turn_btn.text = "BỎ QUA"
@@ -6260,7 +8308,7 @@ func _update_action_btn() -> void:
 		var van_an_ready := selected_two_card_skill_nodes.size() == 2 and selected_target_seat > 0 and selected_target_seat != my_seat
 		card_play_btn.visible = true
 		card_play_btn.disabled = not van_an_ready
-		card_play_btn.text = "🏯 DÙNG VẠN AN" if van_an_ready else "🏯 VẠN AN: CHỌN 2 LÁ VÀ MỤC TIÊU"
+		card_play_btn.text = "DÙNG VẠN AN"if van_an_ready else "VẠN AN: CHỌN 2 LÁ VÀ MỤC TIÊU"
 		return
 	if is_targeting_dan_cau:
 		var dan_target_in_range := false
@@ -6269,13 +8317,13 @@ func _update_action_btn() -> void:
 		var dan_ready := selected_card_ui != null and is_instance_valid(selected_card_ui) and selected_target_seat > 0 and dan_cau_forced_target_seat > 0 and dan_target_in_range
 		card_play_btn.visible = true
 		card_play_btn.disabled = not dan_ready
-		card_play_btn.text = "🌉 DÙNG DẪN CẦU" if dan_ready else "🌉 DẪN CẦU: MỤC TIÊU 2 PHẢI TRONG TẦM NGƯỜI BỊ ÉP"
+		card_play_btn.text = "DÙNG DẪN CẦU"if dan_ready else "DẪN CẦU: MỤC TIÊU 2 PHẢI TRONG TẦM NGƯỜI BỊ ÉP"
 		return
 	if is_targeting_thuy_chien:
 		var thuy_ready := selected_card_ui != null and is_instance_valid(selected_card_ui) and selected_target_seat > 0
 		card_play_btn.visible = true
 		card_play_btn.disabled = not thuy_ready
-		card_play_btn.text = "🌊 DÙNG THỦY CHIẾN" if thuy_ready else "🌊 THỦY CHIẾN: CHỌN BÀI VÀ MỤC TIÊU"
+		card_play_btn.text = "DÙNG THỦY CHIẾN"if thuy_ready else "THỦY CHIẾN: CHỌN BÀI VÀ MỤC TIÊU"
 		return
 	if is_targeting_coc_ngam:
 		var coc_card_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
@@ -6289,14 +8337,14 @@ func _update_action_btn() -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = not coc_ready
 		if not is_black:
-			card_play_btn.text = "🪵 CỌC NGẦM: CHỌN LÁ BÀI ĐEN"
+			card_play_btn.text = "CỌC NGẦM: CHỌN LÁ BÀI ĐEN"
 		elif selected_target_seat <= 0:
-			card_play_btn.text = "🪵 CỌC NGẦM: CHỌN MỤC TIÊU"
+			card_play_btn.text = "CỌC NGẦM: CHỌN MỤC TIÊU"
 		elif not in_range:
-			card_play_btn.text = "🪵 CỌC NGẦM: MỤC TIÊU NGOÀI TẦM ĐÁNH"
+			card_play_btn.text = "CỌC NGẦM: MỤC TIÊU NGOÀI TẦM ĐÁNH"
 		else:
 			var tgt_name = generals_data[selected_target_seat]["name"] if generals_data.has(selected_target_seat) else "Mục tiêu"
-			card_play_btn.text = "🌊 TRẢM THỦY [CỌC NGẦM] → %s" % tgt_name
+			card_play_btn.text = "TRẢM THỦY [CỌC NGẦM] → %s"% tgt_name
 		return
 	if is_targeting_son_chien:
 		var son_card_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
@@ -6312,14 +8360,14 @@ func _update_action_btn() -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = not son_ready
 		if not is_eq:
-			card_play_btn.text = "🔥 SƠN CHIẾN: CHỌN TRANG BỊ"
+			card_play_btn.text = "SƠN CHIẾN: CHỌN TRANG BỊ"
 		elif selected_target_seat <= 0:
-			card_play_btn.text = "🔥 SƠN CHIẾN: CHỌN MỤC TIÊU"
+			card_play_btn.text = "SƠN CHIẾN: CHỌN MỤC TIÊU"
 		elif not target_issue.is_empty():
 			card_play_btn.text = target_issue
 		else:
 			var tgt_name = generals_data[selected_target_seat]["name"] if generals_data.has(selected_target_seat) else "Mục tiêu"
-			card_play_btn.text = "🔥 TRẢM HỎA [SƠN CHIẾN] → %s" % tgt_name
+			card_play_btn.text = "TRẢM HỎA [SƠN CHIẾN] → %s"% tgt_name
 		return
 	if is_targeting_than_chinh:
 		var tc_card_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
@@ -6335,41 +8383,47 @@ func _update_action_btn() -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = not tc_ready
 		if not is_hand_card:
-			card_play_btn.text = "⚔️ THÂN CHINH: CHỌN BÀI TRÊN TAY"
+			card_play_btn.text = "THÂN CHINH: CHỌN BÀI TRÊN TAY"
 		elif selected_target_seat <= 0:
-			card_play_btn.text = "⚔️ THÂN CHINH: CHỌN MỤC TIÊU"
+			card_play_btn.text = "THÂN CHINH: CHỌN MỤC TIÊU"
 		elif not target_issue.is_empty():
 			card_play_btn.text = target_issue
 		else:
 			var tgt_name = generals_data[selected_target_seat]["name"] if generals_data.has(selected_target_seat) else "Mục tiêu"
-			card_play_btn.text = "⚔️ TRẢM THƯỜNG [THÂN CHINH] → %s" % tgt_name
+			card_play_btn.text = "TRẢM THƯỜNG [THÂN CHINH] → %s"% tgt_name
+		return
+	if is_targeting_bach_viet:
+		var bv_ready := selected_card_ui != null and is_instance_valid(selected_card_ui)
+		card_play_btn.visible = true
+		card_play_btn.disabled = not bv_ready
+		card_play_btn.text = ("🌊 BÁCH VIỆT (BỎ [%s])" % str(_get_card_info_from_ui(selected_card_ui).get("name", "Bài")).to_upper()) if bv_ready else "BÁCH VIỆT: CHỌN 1 LÁ ĐỂ BỎ"
 		return
 	if is_targeting_nghich_y:
 		var nghich_ready := not selected_nghich_y_card_id.is_empty() and selected_target_seat > 0
 		card_play_btn.visible = true
 		card_play_btn.disabled = not nghich_ready
-		card_play_btn.text = "🌀 DÙNG NGHỊCH Ý" if nghich_ready else "🌀 NGHỊCH Ý: CHỌN BÀI VÀ MỤC TIÊU"
+		card_play_btn.text = "DÙNG NGHỊCH Ý"if nghich_ready else "NGHỊCH Ý: CHỌN BÀI VÀ MỤC TIÊU"
 		return
 	if is_targeting_thien_cam:
 		var thien_cam_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
 		var thien_cam_ready := not thien_cam_info.is_empty() and int(thien_cam_info.get("cat", thien_cam_info.get("category", -1))) == 3
 		card_play_btn.visible = true
 		card_play_btn.disabled = not thien_cam_ready
-		card_play_btn.text = "🌙 ĐỔI TRÌ HOÃN LẤY 2 LÁ" if thien_cam_ready else "🌙 THIÊN CẢM: CHỌN 1 CẨM NANG TRÌ HOÃN"
+		card_play_btn.text = "ĐỔI TRÌ HOÃN LẤY 2 LÁ"if thien_cam_ready else "THIÊN CẢM: CHỌN 1 CẨM NANG TRÌ HOÃN"
 		return
 	if is_targeting_phu_tran:
 		var pt_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
 		var is_weapon_card := not pt_info.is_empty() and _is_weapon_card_item(pt_info, selected_card_ui)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not is_weapon_card
-		card_play_btn.text = "🏹 ĐỔI VŨ KHÍ" if is_weapon_card else "🏹 PHÙ TRẤN: CHỌN 1 VŨ KHÍ"
+		card_play_btn.text = "ĐỔI VŨ KHÍ"if is_weapon_card else "PHÙ TRẤN: CHỌN 1 VŨ KHÍ"
 		return
 	if is_targeting_co_bien:
 		var co_bien_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
 		var is_black_card := not co_bien_info.is_empty() and _is_black_card(co_bien_info)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not is_black_card
-		card_play_btn.text = "🔄 ĐỔI LÁ ĐEN" if is_black_card else "🔄 CƠ BIẾN: CHỌN 1 LÁ BÀI ĐEN"
+		card_play_btn.text = "ĐỔI LÁ ĐEN"if is_black_card else "CƠ BIẾN: CHỌN 1 LÁ BÀI ĐEN"
 		return
 	if is_targeting_binh_san:
 		var binh_san_info := _get_card_info_from_ui(selected_card_ui) if selected_card_ui and is_instance_valid(selected_card_ui) else {}
@@ -6378,26 +8432,26 @@ func _update_action_btn() -> void:
 		var binh_san_ready := binh_san_card_valid and binh_san_target_valid
 		card_play_btn.visible = true
 		card_play_btn.disabled = not binh_san_ready
-		card_play_btn.text = "🪨 DÙNG BÌNH SẠN" if binh_san_ready else "🪨 BÌNH SẠN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
+		card_play_btn.text = "DÙNG BÌNH SẠN"if binh_san_ready else "BÌNH SẠN: CHỌN TRANG BỊ VÀ MỤC TIÊU"
 		return
 	if is_targeting_tay_phu:
-		var tay_phu_ready := selected_two_card_skill_nodes.size() == 2 and selected_target_seat > 0 and selected_target_seat != my_seat
+		var tay_phu_ready := selected_two_card_skill_nodes.size() == 1 and selected_target_seat > 0 and selected_target_seat != my_seat
 		card_play_btn.visible = true
 		card_play_btn.disabled = not tay_phu_ready
-		card_play_btn.text = "⚔️ DÙNG TÂY PHU" if tay_phu_ready else "⚔️ TÂY PHU: CHỌN 2 LÁ VÀ MỤC TIÊU"
+		card_play_btn.text = "DÙNG TÂY PHU"if tay_phu_ready else "TÂY PHU: CHỌN 1 LÁ VÀ MỤC TIÊU"
 		return
 	if is_targeting_tau_vi:
 		var tau_vi_info := _get_card_info_from_ui(selected_card_ui) if is_instance_valid(selected_card_ui) else {}
 		var tau_vi_ready := int(tau_vi_info.get("cat", -1)) == 1 and not card_pick_submission_pending
 		card_play_btn.visible = true
 		card_play_btn.disabled = not tau_vi_ready
-		card_play_btn.text = "Đang xác nhận..." if card_pick_submission_pending else ("🏃 BỎ TRANG BỊ VÀ RÚT 2 LÁ" if tau_vi_ready else "🏃 TẨU VI: CHỌN TRANG BỊ")
+		card_play_btn.text = "Đang xác nhận..."if card_pick_submission_pending else ("BỎ TRANG BỊ VÀ RÚT 2 LÁ"if tau_vi_ready else "TẨU VI: CHỌN TRANG BỊ")
 		return
 	if is_targeting_cai_cach:
 		var cai_cach_ready := selected_two_card_skill_nodes.size() == 2
 		card_play_btn.visible = true
 		card_play_btn.disabled = not cai_cach_ready
-		card_play_btn.text = "🔄 ĐỔI 2 LÁ" if cai_cach_ready else "🔄 CẢI CÁCH: CHỌN 2 LÁ TRÊN TAY/ĐANG MANG"
+		card_play_btn.text = "ĐỔI 2 LÁ"if cai_cach_ready else "CẢI CÁCH: CHỌN 2 LÁ TRÊN TAY/ĐANG MANG"
 		return
 	if is_targeting_hung_suc:
 		var hung_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false) and _calculate_distance(my_seat, selected_target_seat) <= 1
@@ -6407,7 +8461,7 @@ func _update_action_btn() -> void:
 			hung_card_valid = int(hung_card.get("cat", -1)) == 1 and int(hung_card.get("subType", -1)) == 6
 		card_play_btn.visible = true
 		card_play_btn.disabled = not (hung_target_valid and hung_card_valid)
-		card_play_btn.text = "💪 HÙNG SỨC → %s" % generals_data[selected_target_seat]["name"] if hung_target_valid and hung_card_valid else "💪 HÙNG SỨC: CHỌN VŨ KHÍ VÀ MỤC TIÊU"
+		card_play_btn.text = "HÙNG SỨC → %s"% generals_data[selected_target_seat]["name"] if hung_target_valid and hung_card_valid else "HÙNG SỨC: CHỌN VŨ KHÍ VÀ MỤC TIÊU"
 		return
 
 	if huynh_truong_pending:
@@ -6415,7 +8469,7 @@ func _update_action_btn() -> void:
 		var huynh_card_valid = selected_card_ui != null and is_instance_valid(selected_card_ui)
 		card_play_btn.visible = true
 		card_play_btn.disabled = not (huynh_target_valid and huynh_card_valid)
-		card_play_btn.text = "🤝 ĐƯA BÀI → %s" % generals_data[selected_target_seat]["name"] if huynh_target_valid and huynh_card_valid else "🤝 HUYNH TRƯỞNG: CHỌN TƯỚNG VÀ BÀI"
+		card_play_btn.text = "ĐƯA BÀI → %s"% generals_data[selected_target_seat]["name"] if huynh_target_valid and huynh_card_valid else "HUYNH TRƯỞNG: CHỌN TƯỚNG VÀ BÀI"
 		return
 	if is_targeting_bat_na:
 		var bat_na_card = _get_card_info_from_ui(selected_card_ui) if (selected_card_ui != null and is_instance_valid(selected_card_ui)) else {}
@@ -6445,12 +8499,12 @@ func _update_action_btn() -> void:
 				effect_suffix = " (VÔ HẠN TẦM)"
 			elif is_armor:
 				effect_suffix = " (BỎ QUA GIÁP)"
-			card_play_btn.text = "🎭 BÁT NẠ%s → %s" % [effect_suffix, generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "BÁT NẠ%s → %s"% [effect_suffix, generals_data[selected_target_seat]["name"].to_upper()]
 		else:
 			if selected_target_seat > 0 and not target_in_range:
-				card_play_btn.text = "⚠️ MỤC TIÊU NGOÀI TẦM ĐÁNH"
+				card_play_btn.text = "MỤC TIÊU NGOÀI TẦM ĐÁNH"
 			else:
-				card_play_btn.text = "🎭 BÁT NẠ: CHỌN BÀI VÀ MỤC TIÊU"
+				card_play_btn.text = "BÁT NẠ: CHỌN BÀI VÀ MỤC TIÊU"
 		return
 	if is_targeting_dinh_quoc:
 		var dq_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false)
@@ -6458,7 +8512,7 @@ func _update_action_btn() -> void:
 		var dq_card_valid = not dq_card_info.is_empty() and _get_card_color(str(dq_card_info.get("suit", ""))) == "BLACK"
 		card_play_btn.visible = true
 		card_play_btn.disabled = not (dq_target_valid and dq_card_valid)
-		card_play_btn.text = "⚔️ ĐỊNH QUỐC → %s" % generals_data[selected_target_seat]["name"] if dq_target_valid and dq_card_valid else "⚔️ ĐỊNH QUỐC: CHỌN LÁ ĐEN VÀ MỤC TIÊU"
+		card_play_btn.text = "ĐỊNH QUỐC → %s"% generals_data[selected_target_seat]["name"] if dq_target_valid and dq_card_valid else "ĐỊNH QUỐC: CHỌN LÁ ĐEN VÀ MỤC TIÊU"
 		return
 	if current_server_phase == "AWAIT_BON_PHAN" and current_waiting_seat == my_seat:
 		var bp_target_valid := selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
@@ -6467,13 +8521,13 @@ func _update_action_btn() -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = not (bp_target_valid and bp_card_valid)
 		if bp_target_valid and bp_card_valid:
-			card_play_btn.text = "📜 BỔN PHẬN [%s] → %s" % [str(bp_card_info.get("name", "BÀI")).to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "BỔN PHẬN [%s] → %s"% [str(bp_card_info.get("name", "BÀI")).to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 		elif bp_card_valid:
-			card_play_btn.text = "📜 BỔN PHẬN: CHỌN NGƯỜI NHẬN..."
+			card_play_btn.text = "BỔN PHẬN: CHỌN NGƯỜI NHẬN..."
 		elif bp_target_valid:
-			card_play_btn.text = "📜 BỔN PHẬN: CHỌN 1 LÁ BÀI..."
+			card_play_btn.text = "BỔN PHẬN: CHỌN 1 LÁ BÀI..."
 		else:
-			card_play_btn.text = "📜 BỔN PHẬN: CHỌN BÀI & NGƯỜI NHẬN"
+			card_play_btn.text = "BỔN PHẬN: CHỌN BÀI & NGƯỜI NHẬN"
 		return
 	if is_targeting_dien_hong:
 		var dh_target_valid := selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and bool(generals_data[selected_target_seat].get("is_alive", false))
@@ -6483,13 +8537,13 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not (dh_target_valid and dh_card_valid)
 		var dh_card_name := str(dh_card_info.get("name", "CẨM NANG"))
 		if dh_target_valid and dh_card_valid:
-			card_play_btn.text = "📜 DIÊN HỒNG [%s] → %s" % [dh_card_name.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "DIÊN HỒNG [%s] → %s"% [dh_card_name.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 		elif dh_card_valid:
-			card_play_btn.text = "📜 DIÊN HỒNG: CHỌN MỤC TIÊU..."
+			card_play_btn.text = "DIÊN HỒNG: CHỌN MỤC TIÊU..."
 		elif dh_target_valid:
-			card_play_btn.text = "📜 DIÊN HỒNG: CHỌN CẨM NANG..."
+			card_play_btn.text = "DIÊN HỒNG: CHỌN CẨM NANG..."
 		else:
-			card_play_btn.text = "📜 DIÊN HỒNG: CHỌN CẨM NANG VÀ MỤC TIÊU"
+			card_play_btn.text = "DIÊN HỒNG: CHỌN CẨM NANG VÀ MỤC TIÊU"
 		return
 	if is_targeting_trao_bao:
 		var tb_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false)
@@ -6499,13 +8553,13 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not (tb_target_valid and tb_card_valid)
 		var card_name_str = str(tb_card_info.get("name", "TRANG BỊ"))
 		if tb_target_valid and tb_card_valid:
-			card_play_btn.text = "👑 TRAO [%s] → %s" % [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "TRAO [%s] → %s"% [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 		elif tb_card_valid:
-			card_play_btn.text = "👑 TRAO BÀO: CHỌN NGƯỜI NHẬN..."
+			card_play_btn.text = "TRAO BÀO: CHỌN NGƯỜI NHẬN..."
 		elif tb_target_valid:
-			card_play_btn.text = "👑 TRAO BÀO: CHỌN TRANG BỊ..."
+			card_play_btn.text = "TRAO BÀO: CHỌN TRANG BỊ..."
 		else:
-			card_play_btn.text = "👑 TRAO BÀO: CHỌN TRANG BỊ VÀ MỤC TIÊU"
+			card_play_btn.text = "TRAO BÀO: CHỌN TRANG BỊ VÀ MỤC TIÊU"
 		return
 	if is_targeting_dinh_trieu:
 		var dt_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false)
@@ -6515,13 +8569,13 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not (dt_target_valid and dt_card_valid)
 		var card_name_str = str(dt_card_info.get("name", "CẨM NANG"))
 		if dt_target_valid and dt_card_valid:
-			card_play_btn.text = "📜 ĐỊNH TRIỀU [%s] → %s" % [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "ĐỊNH TRIỀU [%s] → %s"% [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 		elif dt_card_valid:
-			card_play_btn.text = "📜 ĐỊNH TRIỀU: CHỌN NGƯỜI NHẬN..."
+			card_play_btn.text = "ĐỊNH TRIỀU: CHỌN NGƯỜI NHẬN..."
 		elif dt_target_valid:
-			card_play_btn.text = "📜 ĐỊNH TRIỀU: CHỌN CẨM NANG..."
+			card_play_btn.text = "ĐỊNH TRIỀU: CHỌN CẨM NANG..."
 		else:
-			card_play_btn.text = "📜 ĐỊNH TRIỀU: CHỌN CẨM NANG VÀ NGƯỜI NHẬN"
+			card_play_btn.text = "ĐỊNH TRIỀU: CHỌN CẨM NANG VÀ NGƯỜI NHẬN"
 		return
 	if is_targeting_chuyen_che:
 		var cc_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false)
@@ -6536,13 +8590,13 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not (cc_target_valid and cc_card_valid)
 		var card_name_str = str(cc_card_info.get("name", "BÀI"))
 		if cc_target_valid and cc_card_valid:
-			card_play_btn.text = "⚔️ CHUYÊN CHẾ [%s] → %s" % [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
+			card_play_btn.text = "CHUYÊN CHẾ [%s] → %s"% [card_name_str.to_upper(), generals_data[selected_target_seat]["name"].to_upper()]
 		elif cc_card_valid:
-			card_play_btn.text = "⚔️ CHUYÊN CHẾ: CHỌN MỤC TIÊU CÓ TRANG BỊ..."
+			card_play_btn.text = "CHUYÊN CHẾ: CHỌN MỤC TIÊU CÓ TRANG BỊ..."
 		elif cc_target_valid:
-			card_play_btn.text = "⚔️ CHUYÊN CHẾ: CHỌN 1 LÁ BÀI TRÊN TAY..."
+			card_play_btn.text = "CHUYÊN CHẾ: CHỌN 1 LÁ BÀI TRÊN TAY..."
 		else:
-			card_play_btn.text = "⚔️ CHUYÊN CHẾ: CHỌN 1 LÁ VÀ MỤC TIÊU"
+			card_play_btn.text = "CHUYÊN CHẾ: CHỌN 1 LÁ VÀ MỤC TIÊU"
 		return
 	if is_targeting_ho_phu_skill:
 		var ho_phu_target_valid = selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false)
@@ -6551,21 +8605,21 @@ func _update_action_btn() -> void:
 		card_play_btn.disabled = not (ho_phu_target_valid and ho_phu_card_valid)
 		if ho_phu_target_valid and ho_phu_card_valid:
 			var given_name = str(_get_card_info_from_ui(selected_card_ui).get("name", "lá bài"))
-			card_play_btn.text = "🐯 GIAO [%s] → %s" % [given_name.to_upper(), generals_data[selected_target_seat]["name"]]
+			card_play_btn.text = "GIAO [%s] → %s"% [given_name.to_upper(), generals_data[selected_target_seat]["name"]]
 		elif not ho_phu_target_valid:
-			card_play_btn.text = "🐯 HỔ PHÙ: CHỌN TƯỚNG..."
+			card_play_btn.text = "HỔ PHÙ: CHỌN TƯỚNG..."
 		else:
-			card_play_btn.text = "🐯 HỔ PHÙ: CHỌN 1 LÁ BÀI..."
+			card_play_btn.text = "HỔ PHÙ: CHỌN 1 LÁ BÀI..."
 		return
 	if is_targeting_drum_skill:
 		if selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat):
 			var tgt = generals_data[selected_target_seat]
 			if tgt.get("is_alive", false):
-				card_play_btn.text = "🥁 DÙNG TRỐNG ĐỒNG → %s" % tgt["name"]
+				card_play_btn.text = "DÙNG TRỐNG ĐỒNG → %s"% tgt["name"]
 				card_play_btn.disabled = false
 				card_play_btn.visible = true
 				return
-		card_play_btn.text = "🥁 DÙNG TRỐNG ĐỒNG: CHỌN MỤC TIÊU..."
+		card_play_btn.text = "DÙNG TRỐNG ĐỒNG: CHỌN MỤC TIÊU..."
 		card_play_btn.disabled = true
 		card_play_btn.visible = true
 		return
@@ -6587,14 +8641,14 @@ func _update_action_btn() -> void:
 		hich_recast_btn.visible = false
 		if card_is_black:
 			card_play_btn.disabled = false
-			card_play_btn.text = "🍶 UỐNG RƯỢU [TRÁC LẠC]"
+			card_play_btn.text = "DÙNG MIẾNG TRẦU [TRÁC LẠC]"
 			card_play_btn.visible = true
-			desc_text.text = "🍶 Dùng lá Đen [%s] như Hủ Rượu (+1 sát thương cho đòn Trảm kế tiếp)." % c_name
+			desc_text.text = "Dùng lá Đen [%s] như Miếng Trầu (+1 sát thương cho đòn Trảm kế tiếp)."% c_name
 		else:
 			card_play_btn.disabled = true
-			card_play_btn.text = "⚠️ CHỌN LÁ MÀU ĐEN"
+			card_play_btn.text = "CHỌN LÁ MÀU ĐEN"
 			card_play_btn.visible = true
-			desc_text.text = "⚠️ [TRÁC LẠC] chỉ dùng cho lá bài màu Đen!"
+			desc_text.text = "[TRÁC LẠC] chỉ dùng cho lá bài màu Đen!"
 		return
 
 	drop_mode = DropMode.TABLE
@@ -6613,14 +8667,14 @@ func _update_action_btn() -> void:
 			drop_mode = DropMode.NONE
 			card_play_btn.visible = false
 			card_play_btn.disabled = true
-			desc_text.text = "⚠️ Bạn đã hết lượt Trảm trong lượt này."
+			desc_text.text = "Bạn đã hết lượt Trảm trong lượt này."
 			return
 		if tien_thoai or coc_ngam:
-			desc_text.text = "Đỡ dùng như Trảm nhờ Tiến Thoái." if tien_thoai else "Đỡ đen dùng như Trảm Thủy nhờ Cọc Ngầm."
+			desc_text.text = "Đỡ dùng như Trảm nhờ Tiến Thoái."if tien_thoai else "Đỡ đen dùng như Trảm Thủy nhờ Cọc Ngầm."
 		if lien_chau_target_seat > 0 and generals_data.has(lien_chau_target_seat):
 			drop_mode = DropMode.NONE
 			var van_kiep := _can_use_van_kiep(p_gen)
-			card_play_btn.text = "%s → %s & %s" % ["Vạn Kiếp" if van_kiep else "Liên Châu", generals_data[selected_target_seat]["name"], generals_data[lien_chau_target_seat]["name"]]
+			card_play_btn.text = "%s → %s & %s"% ["Vạn Kiếp"if van_kiep else "Liên Châu", generals_data[selected_target_seat]["name"], generals_data[lien_chau_target_seat]["name"]]
 			card_play_btn.disabled = not van_kiep and not is_instance_valid(lien_chau_cost_card)
 			card_play_btn.visible = true
 			return
@@ -6634,16 +8688,10 @@ func _update_action_btn() -> void:
 				return
 			if tgt["is_alive"]:
 				var slash_suffix = ""
-				if _hero_has_skill(p_gen, "tien_phong") and int(p_gen.get("turns_taken", 0)) <= 1:
-					var hand_slashes = _count_hand_slashes()
-					if hand_slashes >= 3:
-						slash_suffix = " (RÚT 1 LÁ)"
-					else:
-						slash_suffix = " (KHÔNG THỂ NÉ)"
-				elif _hero_has_skill(p_gen, "tran_nam") and c_name == "Trảm" and _get_card_color(c_info.get("suit", "")) in ["BLACK", "YELLOW"]:
+				if _hero_has_skill(p_gen, "tran_nam") and c_name == "Trảm" and _get_card_color(c_info.get("suit", "")) in ["BLACK", "YELLOW"]:
 					slash_suffix = " (KHÔNG THỂ ĐỠ)"
 				var action: String = "Trảm · Tiến Thoái" if tien_thoai else ("Trảm Thủy · Cọc Ngầm" if coc_ngam else c_name)
-				card_play_btn.text = "%s%s → %s" % [action, slash_suffix, tgt["name"]]
+				card_play_btn.text = "%s%s → %s"% [action, slash_suffix, tgt["name"]]
 				card_play_btn.visible = true
 				return
 		card_play_btn.text = "Chọn tướng để Trảm"
@@ -6652,108 +8700,108 @@ func _update_action_btn() -> void:
 	elif c_name == "Bánh Chưng":
 		var p_gen = generals_data[my_seat]
 		if p_gen["hp"] < p_gen["max_hp"]:
-			card_play_btn.text = "🍲 DÙNG BÁNH CHƯNG (HỒI 1 MÁU)"
+			card_play_btn.text = "DÙNG BÁNH CHƯNG (HỒI 1 MÁU)"
 			card_play_btn.visible = true
 		else:
 			card_play_btn.text = "MÁU ĐÃ ĐẦY (KHÔNG THỂ DÙNG)"
 			card_play_btn.disabled = true
 			card_play_btn.visible = true
-	elif c_name == "Hủ Rượu":
+	elif c_name == "Miếng Trầu":
 		var can_unlimited_wine = _hero_has_skill(generals_data.get(my_seat, {}), "bao_no")
 		card_play_btn.disabled = wine_used_this_turn and not can_unlimited_wine
-		card_play_btn.text = "🍶 ĐÃ UỐNG RƯỢU TRONG LƯỢT" if (wine_used_this_turn and not can_unlimited_wine) else "🍶 UỐNG RƯỢU (+1 SÁT THƯƠNG)"
+		card_play_btn.text = "ĐÃ DÙNG MIẾNG TRẦU TRONG LƯỢT"if (wine_used_this_turn and not can_unlimited_wine) else "DÙNG MIẾNG TRẦU (+1 SÁT THƯƠNG)"
 		card_play_btn.visible = true
 	elif c_name == "Đỡ":
 		if is_trac_lac_hero and card_is_black:
 			card_play_btn.disabled = false
-			card_play_btn.text = "🍶 UỐNG RƯỢU [TRÁC LẠC]"
+			card_play_btn.text = "DÙNG MIẾNG TRẦU [TRÁC LẠC]"
 			card_play_btn.visible = true
-			desc_text.text = "🍶 [TRÁC LẠC] Dùng lá Đỡ màu Đen [%s] như Hủ Rượu (+1 sát thương cho đòn Trảm kế tiếp)." % c_name
+			desc_text.text = "[TRÁC LẠC] Dùng lá Đỡ màu Đen [%s] như Miếng Trầu (+1 sát thương cho đòn Trảm kế tiếp)."% c_name
 		else:
 			# Đỡ chỉ hợp lệ trong pha phản ứng; trong lượt thường không có hành động để dùng.
 			card_play_btn.visible = false
-			desc_text.text = "🛡️ Lá Đỡ chỉ dùng khi bạn đang bị yêu cầu phản ứng."
+			desc_text.text = "Lá Đỡ chỉ dùng khi bạn đang bị yêu cầu phản ứng."
 		return
 	elif c_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều"]:
-		card_play_btn.text = "🗡️ TRANG BỊ VŨ KHÍ [%s]" % c_name
+		card_play_btn.text = "TRANG BỊ VŨ KHÍ [%s]"% c_name
 		card_play_btn.visible = true
-	elif c_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc"]:
-		card_play_btn.text = "🛡️ TRANG BỊ ÁO GIÁP [%s]" % c_name
+	elif c_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Khiên Mây Bện", "Áo Bào Hoàng Tộc"]:
+		card_play_btn.text = "TRANG BỊ ÁO GIÁP [%s]"% c_name
 		card_play_btn.visible = true
 	elif c_name == "Voi Chiến Đại Việt":
-		card_play_btn.text = "🐘 TRANG BỊ NGỰA THỦ (+1 K/CÁCH)"
+		card_play_btn.text = "TRANG BỊ NGỰA THỦ (+1 K/CÁCH)"
 		card_play_btn.visible = true
 	elif c_name == "Ngựa Trắng Thuần Nông":
-		card_play_btn.text = "🐎 TRANG BỊ NGỰA CÔNG (-1 K/CÁCH)"
+		card_play_btn.text = "TRANG BỊ NGỰA CÔNG (-1 K/CÁCH)"
 		card_play_btn.visible = true
 	elif c_name == "Xích Tâm Tỏa":
 		card_play_btn.visible = true
 		if selected_chain_seats.is_empty():
 			card_play_btn.disabled = false
-			card_play_btn.text = "🔄 ĐỔI LÁ XÍCH (RÚT 1)"
-			desc_text.text = "⛓️ " + IRON_CHAIN_DESCRIPTION
+			card_play_btn.text = "ĐỔI LÁ XÍCH (RÚT 1)"
+			desc_text.text = ""+ IRON_CHAIN_DESCRIPTION
 		elif selected_chain_seats.size() == 1:
 			card_play_btn.disabled = false
 			var n1 = generals_data[selected_chain_seats[0]]["name"].to_upper() if generals_data.has(selected_chain_seats[0]) else "TƯỚNG"
-			card_play_btn.text = "⚔️ KHÓA/GỠ XÍCH [%s] (1/2)" % n1
-			desc_text.text = "⛓️ %s Đã chọn 1 mục tiêu; chạm thêm tướng hoặc xác nhận." % IRON_CHAIN_DESCRIPTION
+			card_play_btn.text = "KHÓA/GỠ XÍCH [%s] (1/2)"% n1
+			desc_text.text = "%s Đã chọn 1 mục tiêu; chạm thêm tướng hoặc xác nhận."% IRON_CHAIN_DESCRIPTION
 		else:
 			card_play_btn.disabled = false
 			var n1 = generals_data[selected_chain_seats[0]]["name"].to_upper() if generals_data.has(selected_chain_seats[0]) else "TƯỚNG 1"
 			var n2 = generals_data[selected_chain_seats[1]]["name"].to_upper() if generals_data.has(selected_chain_seats[1]) else "TƯỚNG 2"
-			card_play_btn.text = "⚔️ KHÓA/GỠ XÍCH [%s & %s] (2/2)" % [n1, n2]
-			desc_text.text = "⛓️ %s Đã chọn 2 mục tiêu; nhấn xác nhận hoặc chạm avatar để đổi." % IRON_CHAIN_DESCRIPTION
+			card_play_btn.text = "KHÓA/GỠ XÍCH [%s & %s] (2/2)"% [n1, n2]
+			desc_text.text = "%s Đã chọn 2 mục tiêu; nhấn xác nhận hoặc chạm avatar để đổi."% IRON_CHAIN_DESCRIPTION
 	elif _is_dai_hong_thuy_name(c_name):
-		card_play_btn.text = "🌊 ĐẶT [ĐẠI HỒNG THỦY] (VÀO BẢN THÂN)"
+		card_play_btn.text = "ĐẶT [ĐẠI HỒNG THỦY] (VÀO BẢN THÂN)"
 		card_play_btn.visible = true
 	elif c_name == "Diệu Kế Phá Mưu":
-		card_play_btn.text = "📜 CHỈ DÙNG KHI ĐƯỢC HỎI"
+		card_play_btn.text = "CHỈ DÙNG KHI ĐƯỢC HỎI"
 		card_play_btn.disabled = true
 		card_play_btn.visible = true
 	elif c_name in CARD_REMOVAL_SCROLLS:
 		var issue := _removal_target_issue(c_name, selected_target_seat)
 		var verb := "Cướp" if c_name == "Đột Kích Trộm Lương" else "Phá"
 		card_play_btn.disabled = not issue.is_empty()
-		card_play_btn.text = "Chọn tướng để %s bài" % verb.to_lower() if card_play_btn.disabled else "%s bài · %s" % [verb, generals_data[selected_target_seat].name]
+		card_play_btn.text = "Chọn tướng để %s bài"% verb.to_lower() if card_play_btn.disabled else "%s bài · %s"% [verb, generals_data[selected_target_seat].name]
 		card_play_btn.visible = true
 	elif c_name == "Giặc Tới":
-		card_play_btn.text = "🪵 GIẶC TỚI (TẤT CẢ NGƯỜI KHÁC)"
+		card_play_btn.text = "GIẶC TỚI (TẤT CẢ NGƯỜI KHÁC)"
 		card_play_btn.visible = true
 	elif c_name == "Bãi Cọc Bạch Đằng":
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
-			card_play_btn.text = "🪵 BÃI CỌC BẠCH ĐẰNG → %s" % generals_data[selected_target_seat]["name"]
+			card_play_btn.text = "BÃI CỌC BẠCH ĐẰNG → %s"% generals_data[selected_target_seat]["name"]
 		else:
-			card_play_btn.text = "🪵 CHỌN MỤC TIÊU ĐỂ GÀI BÃI CỌC..."
+			card_play_btn.text = "CHỌN MỤC TIÊU ĐỂ GÀI BÃI CỌC..."
 		card_play_btn.visible = true
 	elif c_name == "Mưa Tên Liên Châu":
-		card_play_btn.text = "🏹 MƯA TÊN LIÊN CHÂU (TẤT CẢ NGƯỜI KHÁC)"
+		card_play_btn.text = "MƯA TÊN LIÊN CHÂU (TẤT CẢ NGƯỜI KHÁC)"
 		card_play_btn.visible = true
 	elif c_name == "Huyết Chiến":
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			var tgt = generals_data[selected_target_seat]
 			if tgt["seat"] != my_seat and tgt["is_alive"]:
-				card_play_btn.text = "⚔️ HUYẾT CHIẾN → %s" % tgt["name"]
+				card_play_btn.text = "HUYẾT CHIẾN → %s"% tgt["name"]
 				card_play_btn.visible = true
 				return
-		card_play_btn.text = "⚔️ CHỌN MỤC TIÊU HUYẾT CHIẾN..."
+		card_play_btn.text = "CHỌN MỤC TIÊU HUYẾT CHIẾN..."
 		card_play_btn.visible = true
 	elif c_name == "Mở Kho Cứu Tế":
-		card_play_btn.text = "🌾 MỞ KHO CỨU TẾ (CHIA ĐỀU BÀI)"
+		card_play_btn.text = "MỞ KHO CỨU TẾ (CHIA ĐỀU BÀI)"
 		card_play_btn.visible = true
 	elif c_name == "Dụng Binh Như Thần":
-		card_play_btn.text = "📜 RÚT 2 LÁ BÀI (DỤNG BINH)"
+		card_play_btn.text = "RÚT 2 LÁ BÀI (DỤNG BINH)"
 		card_play_btn.visible = true
 	elif c_name == "Thủy Triều Rút":
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 			var tide_target = generals_data[selected_target_seat]
 			if selected_target_seat != my_seat and tide_target.get("is_alive", false) and int(tide_target.get("hand_count", 0)) > 0:
-				card_play_btn.text = "🌊 THỦY TRIỀU RÚT → %s" % tide_target["name"]
+				card_play_btn.text = "THỦY TRIỀU RÚT → %s"% tide_target["name"]
 			else:
 				card_play_btn.disabled = true
-				card_play_btn.text = "🌊 CHỌN MỤC TIÊU CÒN BÀI TAY..."
+				card_play_btn.text = "CHỌN MỤC TIÊU CÒN BÀI TAY..."
 		else:
 			card_play_btn.disabled = true
-			card_play_btn.text = "🌊 CHỌN MỤC TIÊU THỦY TRIỀU RÚT..."
+			card_play_btn.text = "CHỌN MỤC TIÊU THỦY TRIỀU RÚT..."
 		card_play_btn.visible = true
 	elif c_name == BORROW_SWORD:
 		if borrow_sword_owner_seat > 0 and not _sword_owner_issue(borrow_sword_owner_seat).is_empty():
@@ -6767,28 +8815,28 @@ func _update_action_btn() -> void:
 			desc_text.text = "Chọn tướng khác đang có vũ khí."
 		elif borrow_sword_target_seat < 0:
 			card_play_btn.text = "2/2 · Chọn đích Trảm"
-			desc_text.text = "Chọn người trong tầm đánh của %s." % generals_data[borrow_sword_owner_seat].name
+			desc_text.text = "Chọn người trong tầm đánh của %s."% generals_data[borrow_sword_owner_seat].name
 		else:
 			card_play_btn.text = "Dùng Mượn Gươm"
-			desc_text.text = "%s Trảm %s. Chạm lại chân dung để đổi." % [generals_data[borrow_sword_owner_seat].name, generals_data[borrow_sword_target_seat].name]
+			desc_text.text = "%s Trảm %s. Chạm lại chân dung để đổi."% [generals_data[borrow_sword_owner_seat].name, generals_data[borrow_sword_target_seat].name]
 		card_play_btn.visible = true
 	elif c_name == "Hịch Tướng Sĩ":
 		hich_recast_btn.visible = true
 		hich_recast_btn.disabled = false
 		if selected_target_seat > 0 and selected_target_seat != my_seat and generals_data.has(selected_target_seat) and generals_data[selected_target_seat].get("is_alive", false):
-			card_play_btn.text = "📣 HỊCH TƯỚNG SĨ → %s" % generals_data[selected_target_seat]["name"]
+			card_play_btn.text = "HỊCH TƯỚNG SĨ → %s"% generals_data[selected_target_seat]["name"]
 		else:
 			card_play_btn.disabled = true
-			card_play_btn.text = "📣 CHỌN 1 NGƯỜI KHÁC CÒN SỐNG..."
+			card_play_btn.text = "CHỌN 1 NGƯỜI KHÁC CÒN SỐNG..."
 		card_play_btn.visible = true
 	elif c_name == "Mở Yến Tiệc":
-		card_play_btn.text = "🍽️ MỞ YẾN TIỆC (HỒI 1 MÁU TOÀN BÀN)"
+		card_play_btn.text = "MỞ YẾN TIỆC (HỒI 1 MÁU TOÀN BÀN)"
 		card_play_btn.visible = true
 	elif c_name == "Trống Đồng Đông Sơn":
-		card_play_btn.text = "🥁 TRANG BỊ TRỐNG ĐỒNG ĐÔNG SƠN"
+		card_play_btn.text = "TRANG BỊ TRỐNG ĐỒNG ĐÔNG SƠN"
 		card_play_btn.visible = true
 	else:
-		card_play_btn.text = "DÙNG [%s]" % c_name
+		card_play_btn.text = "DÙNG [%s]"% c_name
 		card_play_btn.visible = true
 	_apply_action_buttons_layout(false)
 
@@ -6802,7 +8850,7 @@ func _reset_player_turn_timer() -> void:
 func _on_hich_recast_btn_clicked() -> void:
 	if current_server_phase == "AWAIT_VAN_SACH" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [VĂN SÁCH] hãy chọn 1 lá trên tay để bỏ."
+			desc_text.text = "[VĂN SÁCH] hãy chọn 1 lá trên tay để bỏ."
 			return
 		var discard_id = str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		var tgt_seat = selected_target_seat if selected_target_seat > 0 and selected_target_seat != my_seat else 0
@@ -6820,7 +8868,7 @@ func _on_hich_recast_btn_clicked() -> void:
 	if c_info.get("name", "") != "Hịch Tướng Sĩ":
 		return
 	if c_id.is_empty():
-		desc_text.text = "⚠️ Không xác định được lá Hịch Tướng Sĩ để đổi."
+		desc_text.text = "Không xác định được lá Hịch Tướng Sĩ để đổi."
 		return
 
 	_discard_player_card(selected_card_ui)
@@ -6875,6 +8923,45 @@ func _resolve_local_hich_tuong_si(target_seat: int) -> void:
 			_add_log("📣 %s không có bài để nhận [SỤC SÔI]." % target.get("name", "Mục tiêu"))
 
 func _on_card_play_btn_clicked() -> void:
+	if current_server_phase == "AWAIT_SOLDIER_TARGET" and current_waiting_seat == my_seat:
+		if selected_soldier_target_seat <= 0:
+			desc_text.text = "🪖 Hãy chọn 1 địch còn sống trong tầm đánh hoặc bấm BỎ QUA."
+			return
+		NetworkClient.send_respond_action(true, "", "", [], selected_soldier_target_seat)
+		if generals_data.has(selected_soldier_target_seat):
+			var sn = generals_data[selected_soldier_target_seat].get("avatar_node", null)
+			if is_instance_valid(sn): sn.set_target_highlight(false)
+		selected_soldier_target_seat = -1
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
+	if current_server_phase == "AWAIT_DIET_YEU" and current_waiting_seat == my_seat:
+		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+			desc_text.text = "🐉 Hãy chọn 1 lá bài trên tay để bỏ khi kích hoạt [Diệt Yêu], hoặc bấm BỎ QUA."
+			return
+		var dy_info := _get_card_info_from_ui(selected_card_ui)
+		var dy_card_id := str(dy_info.get("id", ""))
+		if dy_card_id.is_empty():
+			return
+		NetworkClient.send_respond_action(true, dy_card_id)
+		_clear_normal_hand_selection()
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
+	if is_targeting_bach_viet:
+		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+			desc_text.text = "🌊 Hãy chọn 1 lá bài trên tay để bỏ khi kích hoạt [Bách Việt]."
+			return
+		var bv_info := _get_card_info_from_ui(selected_card_ui)
+		var bv_card_id := str(bv_info.get("id", ""))
+		if bv_card_id.is_empty():
+			return
+		NetworkClient.send_use_skill("Bách Việt", 0, bv_card_id)
+		is_targeting_bach_viet = false
+		_clear_normal_hand_selection()
+		_refresh_local_skill_buttons(my_seat)
+		card_play_btn.disabled = true
+		return
 	if current_server_phase == "AWAIT_WATER_WEAPON" and current_waiting_seat == my_seat:
 		NetworkClient.send_respond_action(true, "")
 		card_play_btn.disabled = true
@@ -6884,10 +8971,93 @@ func _on_card_play_btn_clicked() -> void:
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat or selected_target_seat <= 0 or _skill_target_cue(selected_target_seat).is_empty():
 			return
 		var cost := str(_get_card_info_from_ui(selected_card_ui).get("id", "")) if target_skill != "bon_toc" else ""
-		NetworkClient.send_use_skill({"bon_toc": "Bổn Tộc", "van_don": "Vân Đồn", "phuc_kich": "Phục Kích", "thau_thuy": "Thấu Thủy"}[target_skill], selected_target_seat, cost)
+		NetworkClient.send_use_skill({"bon_toc": "Bổn Tộc", "phuc_kich": "Phục Kích", "thau_thuy": "Thấu Thủy"}[target_skill], selected_target_seat, cost)
 		_clear_all_skill_targeting()
 		_clear_normal_hand_selection()
 		_update_action_btn()
+		return
+	if not targeting_skill_6170.is_empty():
+		var sid_6170 := targeting_skill_6170
+		var info_6170: Dictionary = SKILL_6170[sid_6170]
+		var card_id_6170 := ""
+		if bool(info_6170.get("needs_card", false)):
+			if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+				desc_text.text = "[%s] cần chọn 1 lá bài trên tay." % str(info_6170.get("name", "")).to_upper()
+				return
+			card_id_6170 = str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
+		if bool(info_6170.get("needs_target", false)) and (selected_target_seat <= 0 or selected_target_seat == my_seat):
+			desc_text.text = "[%s] cần chọn 1 mục tiêu." % str(info_6170.get("name", "")).to_upper()
+			return
+		var target_6170 := selected_target_seat if bool(info_6170.get("needs_target", false)) else 0
+		targeting_skill_6170 = ""
+		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
+			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_target_seat = -1
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+			selected_card_ui = null
+		card_play_btn.disabled = true
+		card_play_btn.visible = false
+		if sid_6170 == "truyen_nghe":
+			_skill_choice_modal("🥋 TRUYỀN NGHỆ: CHỌN THẾ DẠY", "Thế Công: đồng minh +1 tầm Trảm đầu. Thế Thủ: giảm 1 sát thương Trảm đầu nhận. Lượt này bạn không dùng Trảm.",
+				"🥋 DẠY THẾ NÀY",
+				[{"zone": "CHOICE", "token": "CONG", "label": "🥋 Thế Công: +1 tầm Trảm đầu"},
+				 {"zone": "CHOICE", "token": "THU", "label": "🥋 Thế Thủ: giảm 1 sát thương Trảm đầu"}],
+				{"kind": "truyen_nghe", "target": target_6170})
+		elif sid_6170 == "giau_vang" and int(generals_data[my_seat].get("s7180_public", {}).get("mamVangCount", 0)) == 0 and _hand_card_infos().size() >= 2:
+			var gv_options: Array = [{"zone": "CHOICE", "token": "ONLY", "label": "🪙 Chỉ đặt 1 Mâm này"}]
+			for info in _hand_card_infos():
+				if str(info.get("id", "")) != card_id_6170:
+					gv_options.append({"zone": "CHOICE", "token": "SECOND:%s" % str(info.get("id", "")), "label": "🪙 Đặt thêm [%s] làm Mâm thứ hai" % _card_label_client(info)})
+			_skill_choice_modal("🪙 GIẤU VÀNG: ĐẶT MÂM THỨ HAI?", "Chọn lá đặt thêm làm Mâm Vàng thứ hai, hoặc chỉ đặt 1 Mâm.", "🪙 XÁC NHẬN MÂM VÀNG", gv_options, {"kind": "giau_vang_place", "firstId": card_id_6170})
+		elif sid_6170 == "du_chan":
+			du_chan_pending_card_id = card_id_6170
+			_show_card_pick_modal(false, my_seat, {"effectType": "DU_CHAN_COLOR", "options": [{"zone": "CHOICE", "token": "RED", "label": "◆ ĐỎ"}, {"zone": "CHOICE", "token": "BLACK", "label": "■ ĐEN"}, {"zone": "CHOICE", "token": "WHITE", "label": "▲ CAM"}, {"zone": "CHOICE", "token": "YELLOW", "label": "● XANH DƯƠNG"}]})
+		else:
+			NetworkClient.send_use_skill(str(info_6170.get("name", "")), target_6170, card_id_6170)
+		_refresh_local_skill_buttons(my_seat)
+		return
+	if not targeting_skill_8190.is_empty():
+		var sid_8190 := targeting_skill_8190
+		var info_8190: Dictionary = SKILL_8190[sid_8190]
+		var card_id_8190 := ""
+		if bool(info_8190.get("needs_card", false)):
+			if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+				desc_text.text = "[%s] cần chọn 1 lá bài trên tay." % str(info_8190.get("name", "")).to_upper()
+				return
+			card_id_8190 = str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
+		if bool(info_8190.get("needs_target", false)) and (selected_target_seat <= 0 or (selected_target_seat == my_seat and not bool(info_8190.get("allow_self", false)))):
+			desc_text.text = "[%s] cần chọn 1 mục tiêu." % str(info_8190.get("name", "")).to_upper()
+			return
+		# Khu Mật chọn chính mình gửi target 0 (server mặc định là bản thân); đồng minh gửi ghế của họ.
+		var target_8190 := 0
+		if bool(info_8190.get("needs_target", false)) and selected_target_seat != my_seat:
+			target_8190 = selected_target_seat
+		targeting_skill_8190 = ""
+		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
+			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_target_seat = -1
+		if selected_card_ui and is_instance_valid(selected_card_ui):
+			selected_card_ui.set_selected(false)
+			selected_card_ui = null
+		card_play_btn.disabled = true
+		card_play_btn.visible = false
+		if sid_8190 == "da_tap" and target_8190 > 0:
+			var dt_equips: Array = generals_data[target_8190].get("equipment_cards", [])
+			if dt_equips.size() > 1:
+				var dt_options: Array = []
+				for eq in dt_equips:
+					if eq is Dictionary and not str(eq.get("id", "")).is_empty():
+						dt_options.append({"zone": "CHOICE", "token": "EQUIP:%s" % str(eq.get("id", "")), "label": "🔥 Đặt Lửa lên [%s]" % str(eq.get("name", "Trang bị"))})
+				_skill_choice_modal("🔥 DẠ TẬP: CHỌN TRANG BỊ ĐẶT LỬA", "Dấu Lửa bí mật đặt lên đúng trang bị bạn chọn của địch.", "🔥 ĐẶT LỬA LÊN TRANG BỊ NÀY", dt_options, {"kind": "da_tap", "target": target_8190, "cardId": card_id_8190})
+				_refresh_local_skill_buttons(my_seat)
+				return
+			elif dt_equips.size() == 1:
+				NetworkClient.send_use_skill(str(info_8190.get("name", "")), target_8190, card_id_8190, {"equipId": str(dt_equips[0].get("id", ""))})
+				_refresh_local_skill_buttons(my_seat)
+				return
+		NetworkClient.send_use_skill(str(info_8190.get("name", "")), target_8190, card_id_8190)
+		_refresh_local_skill_buttons(my_seat)
 		return
 	if not pending_target_scroll.is_empty():
 		return
@@ -6934,14 +9104,14 @@ func _on_card_play_btn_clicked() -> void:
 
 	if is_targeting_nhiep_chinh_y_lan:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] của Ỷ Lan cần chọn 1 lá bài trên tay và 1 người nhận."
+			desc_text.text = "[NHIẾP CHÍNH] của Ỷ Lan cần chọn 1 lá bài trên tay và 1 người nhận."
 			return
 		var gift_id := str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		if gift_id.is_empty():
-			desc_text.text = "⚠️ Không tìm thấy lá bài cần tặng."
+			desc_text.text = "Không tìm thấy lá bài cần tặng."
 			return
 		if is_network_mode:
-			NetworkClient.send_use_skill("Nhiếp Chính", selected_target_seat, gift_id)
+			NetworkClient.send_use_skill("Thùy Liêm", selected_target_seat, gift_id)
 		else:
 			_execute_local_nhiep_chinh_y_lan(selected_target_seat, selected_card_ui, _get_card_info_from_ui(selected_card_ui))
 		is_targeting_nhiep_chinh_y_lan = false
@@ -6957,13 +9127,13 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_dien_hong:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ [DIÊN HỒNG] cần chọn 1 lá Cẩm Nang trên tay và 1 người chơi khác."
+			desc_text.text = "[DIÊN HỒNG] cần chọn 1 lá Cẩm Nang trên tay và 1 người chơi khác."
 			return
 		var dh_card_node := selected_card_ui
 		var dh_card := _get_card_info_from_ui(dh_card_node)
 		var dh_is_scroll := int(dh_card.get("cat", dh_card.get("category", -1))) in [2, 3] or _is_scroll_card_name(str(dh_card.get("name", "")))
 		if bool(dh_card.get("is_equipped", false)) or not dh_is_scroll:
-			desc_text.text = "⚠️ [DIÊN HỒNG] chỉ bỏ được lá Cẩm Nang trên tay."
+			desc_text.text = "[DIÊN HỒNG] chỉ bỏ được lá Cẩm Nang trên tay."
 			return
 		var dh_target_seat := selected_target_seat
 		var dh_card_id := str(dh_card.get("id", dh_card.get("name", "")))
@@ -7005,14 +9175,20 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_CHINH_THONG_TARGET" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0:
-			desc_text.text = "⚠️ [CHÍNH THỐNG] cần chọn 1 người khác."
+			desc_text.text = "[CHÍNH THỐNG] cần chọn 1 người khác."
 			return
 		NetworkClient.send_use_skill("Chính Thống", selected_target_seat)
 		card_play_btn.disabled = true
 		return
+	if current_server_phase == "AWAIT_DIET_YEU" and current_waiting_seat == my_seat:
+		NetworkClient.send_respond_action(false, "")
+		_clear_normal_hand_selection()
+		card_play_btn.visible = false
+		end_turn_btn.disabled = true
+		return
 	if current_server_phase == "AWAIT_NGHICH_Y" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0 or selected_nghich_y_card_id.is_empty():
-			desc_text.text = "⚠️ [NGHỊCH Ý] cần chọn 1 lá bỏ và 1 mục tiêu khác trong tầm đánh."
+			desc_text.text = "[NGHỊCH Ý] cần chọn 1 lá bỏ và 1 mục tiêu khác trong tầm đánh."
 			return
 		var nghich_card_id := selected_nghich_y_card_id
 		if selected_card_ui and is_instance_valid(selected_card_ui):
@@ -7032,11 +9208,11 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_thien_cam:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [THIÊN CẢM] hãy chọn 1 Cẩm Nang Trì Hoãn trên tay."
+			desc_text.text = "[THIÊN CẢM] hãy chọn 1 Cẩm Nang Trì Hoãn trên tay."
 			return
 		var thien_card = _get_card_info_from_ui(selected_card_ui)
 		if int(thien_card.get("cat", thien_card.get("category", -1))) != 3:
-			desc_text.text = "⚠️ [THIÊN CẢM] chỉ chọn Cẩm Nang Trì Hoãn."
+			desc_text.text = "[THIÊN CẢM] chỉ chọn Cẩm Nang Trì Hoãn."
 			return
 		NetworkClient.send_use_skill("Thiên Cảm", 0, str(thien_card.get("id", "")))
 		is_targeting_thien_cam = false
@@ -7047,11 +9223,11 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_phu_tran:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [PHÙ TRẤN] hãy chọn 1 lá Vũ Khí."
+			desc_text.text = "[PHÙ TRẤN] hãy chọn 1 lá Vũ Khí."
 			return
 		var pt_card = _get_card_info_from_ui(selected_card_ui)
 		if not _is_weapon_card_item(pt_card, selected_card_ui):
-			desc_text.text = "⚠️ [PHÙ TRẤN] chỉ chọn lá Vũ Khí."
+			desc_text.text = "[PHÙ TRẤN] chỉ chọn lá Vũ Khí."
 			return
 		var card_id_to_send := str(pt_card.get("id", ""))
 		if is_network_mode:
@@ -7085,11 +9261,11 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_co_bien:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [CƠ BIẾN] hãy chọn 1 lá bài Đen."
+			desc_text.text = "[CƠ BIẾN] hãy chọn 1 lá bài Đen."
 			return
 		var cb_card = _get_card_info_from_ui(selected_card_ui)
 		if not _is_black_card(cb_card):
-			desc_text.text = "⚠️ [CƠ BIẾN] chỉ chọn lá bài Đen."
+			desc_text.text = "[CƠ BIẾN] chỉ chọn lá bài Đen."
 			return
 		NetworkClient.send_use_skill("Cơ Biến", 0, str(cb_card.get("id", "")))
 		if selected_card_ui.has_meta("hung_suc_equipped_preview"):
@@ -7105,17 +9281,17 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_binh_san:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0:
-			desc_text.text = "⚠️ [BÌNH SẠN] cần chọn 1 trang bị để bỏ và 1 mục tiêu."
+			desc_text.text = "[BÌNH SẠN] cần chọn 1 trang bị để bỏ và 1 mục tiêu."
 			return
 		var binh_san_cost_info := _get_card_info_from_ui(selected_card_ui)
 		var binh_san_cost_id := str(binh_san_cost_info.get("id", ""))
 		if not is_network_mode:
 			var target_gen: Dictionary = generals_data.get(selected_target_seat, {})
 			if target_gen.is_empty() or not bool(target_gen.get("is_alive", false)):
-				desc_text.text = "⚠️ [BÌNH SẠN] mục tiêu không hợp lệ."
+				desc_text.text = "[BÌNH SẠN] mục tiêu không hợp lệ."
 				return
 			if not _has_cards_in_play(target_gen):
-				desc_text.text = "⚠️ Mục tiêu không có bài trong vùng chơi để Bình Sạn!"
+				desc_text.text = "Mục tiêu không có bài trong vùng chơi để Bình Sạn!"
 				return
 			if selected_card_ui.has_meta("hung_suc_equipped_preview"):
 				var local_owner = generals_data.get(my_seat, {})
@@ -7164,11 +9340,11 @@ func _on_card_play_btn_clicked() -> void:
 		if card_pick_submission_pending:
 			return
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [TẨU VI] hãy chọn 1 trang bị trên tay hoặc đang mang để bỏ."
+			desc_text.text = "[TẨU VI] hãy chọn 1 trang bị trên tay hoặc đang mang để bỏ."
 			return
 		var tau_vi_card = _get_card_info_from_ui(selected_card_ui)
 		if int(tau_vi_card.get("cat", tau_vi_card.get("category", -1))) != 1:
-			desc_text.text = "⚠️ [TẨU VI] chỉ được chọn trang bị."
+			desc_text.text = "[TẨU VI] chỉ được chọn trang bị."
 			return
 		var tau_vi_token := "EQUIPMENT:%s" % str(tau_vi_card.get("id", ""))
 		if not selected_card_ui.has_meta("tau_vi_equipped_preview"):
@@ -7212,8 +9388,8 @@ func _on_card_play_btn_clicked() -> void:
 		_update_action_btn()
 		return
 	if is_targeting_tay_phu:
-		if selected_two_card_skill_nodes.size() != 2 or selected_target_seat <= 0:
-			desc_text.text = "⚠️ [TÂY PHU] cần chọn đúng 2 lá trên tay và 1 mục tiêu."
+		if selected_two_card_skill_nodes.size() != 1 or selected_target_seat <= 0:
+			desc_text.text = "[TÂY PHU] cần chọn đúng 1 lá trên tay và 1 mục tiêu."
 			return
 		var tay_ids: Array[String] = []
 		for card_node in selected_two_card_skill_nodes:
@@ -7227,33 +9403,45 @@ func _on_card_play_btn_clicked() -> void:
 		_refresh_local_skill_buttons(my_seat)
 		card_play_btn.disabled = true
 		return
+	if current_server_phase == "AWAIT_SOLDIER_TARGET" and current_waiting_seat == my_seat:
+		if selected_soldier_target_seat <= 0:
+			desc_text.text = "🪖 Hãy chọn 1 địch còn sống trong tầm đánh hoặc bấm BỎ QUA."
+			return
+		NetworkClient.send_respond_action(true, "", "", [], selected_soldier_target_seat)
+		if generals_data.has(selected_soldier_target_seat):
+			var sn = generals_data[selected_soldier_target_seat].get("avatar_node", null)
+			if is_instance_valid(sn): sn.set_target_highlight(false)
+		selected_soldier_target_seat = -1
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
 	if current_server_phase == "AWAIT_AN_TICH" and current_waiting_seat == my_seat:
 		NetworkClient.send_respond_action(false, "")
 		return
 	if current_server_phase == "AWAIT_KHOAN_HOA" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0:
-			desc_text.text = "⚠️ [KHOAN HÒA] cần chọn 1 người khác."
+			desc_text.text = "[KHOAN HÒA] cần chọn 1 người khác."
 			return
 		NetworkClient.send_use_skill("Khoan Hòa", selected_target_seat)
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_XUNG_VUONG_TARGET" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0:
-			desc_text.text = "⚠️ [XƯNG VƯƠNG] cần chọn 1 người khác."
+			desc_text.text = "[XƯNG VƯƠNG] cần chọn 1 người khác."
 			return
 		NetworkClient.send_respond_action(true, str(selected_target_seat))
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_AN_DAN_DUEL" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [AN DÂN] cần chọn 1 mục tiêu khác."
+			desc_text.text = "[AN DÂN] cần chọn 1 mục tiêu khác."
 			return
 		NetworkClient.send_respond_action(true, str(selected_target_seat))
 		card_play_btn.disabled = true
 		return
 	if is_targeting_dan_cau:
 		if selected_card_ui == null or selected_target_seat <= 0 or dan_cau_forced_target_seat <= 0:
-			desc_text.text = "⚠️ Dẫn Cầu cần chọn 1 lá và 2 mục tiêu."
+			desc_text.text = "Dẫn Cầu cần chọn 1 lá và 2 mục tiêu."
 			return
 		var dan_card_id = str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		NetworkClient.send_use_skill("Dẫn Cầu", selected_target_seat, dan_card_id + "|" + str(dan_cau_forced_target_seat))
@@ -7272,25 +9460,25 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_thuy_chien:
 		if selected_card_ui == null or selected_target_seat <= 0:
-			desc_text.text = "⚠️ Thủy Chiến cần chọn 1 lá và mục tiêu."
+			desc_text.text = "Thủy Chiến cần chọn 1 lá và mục tiêu."
 			return
 		var tgt_gen = generals_data.get(selected_target_seat, {})
 		if _hero_has_skill(tgt_gen, "thuy_chien"):
-			desc_text.text = "⚠️ %s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!" % tgt_gen.get("name", "Mục tiêu")
+			desc_text.text = "%s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!"% tgt_gen.get("name", "Mục tiêu")
 			return
 		NetworkClient.send_use_skill("Thủy Chiến", selected_target_seat, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		is_targeting_thuy_chien = false
 		return
 	if is_targeting_coc_ngam:
 		if selected_card_ui == null or selected_target_seat <= 0:
-			desc_text.text = "⚠️ [CỌC NGẦM] cần chọn 1 lá bài Đen và 1 mục tiêu."
+			desc_text.text = "[CỌC NGẦM] cần chọn 1 lá bài Đen và 1 mục tiêu."
 			return
 		var coc_card_info := _get_card_info_from_ui(selected_card_ui)
 		if _get_card_color(str(coc_card_info.get("suit", ""))) != "BLACK":
-			desc_text.text = "⚠️ [CỌC NGẦM] chỉ dùng được lá bài Đen."
+			desc_text.text = "[CỌC NGẦM] chỉ dùng được lá bài Đen."
 			return
 		if _calculate_distance(my_seat, selected_target_seat) > _get_attack_range(my_seat):
-			desc_text.text = "⚠️ [CỌC NGẦM] mục tiêu ngoài tầm đánh."
+			desc_text.text = "[CỌC NGẦM] mục tiêu ngoài tầm đánh."
 			return
 		NetworkClient.send_use_skill("Cọc Ngầm", selected_target_seat, str(coc_card_info.get("id", "")))
 		is_targeting_coc_ngam = false
@@ -7301,16 +9489,16 @@ func _on_card_play_btn_clicked() -> void:
 		var use_son_chien := is_targeting_son_chien
 		var skill_label := "Sơn Chiến" if use_son_chien else "Thân Chinh"
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ [%s] cần chọn 1 lá bài phù hợp và 1 mục tiêu." % skill_label.to_upper()
+			desc_text.text = "[%s] cần chọn 1 lá bài phù hợp và 1 mục tiêu."% skill_label.to_upper()
 			return
 		var chosen_node := selected_card_ui
 		var sc_info := _get_card_info_from_ui(chosen_node)
 		var is_eq_preview := chosen_node.has_meta("son_chien_equipped_preview") or bool(sc_info.get("is_equipped", false))
 		if use_son_chien and int(sc_info.get("cat", sc_info.get("category", -1))) != 1 and not chosen_node.has_meta("son_chien_equipped_preview"):
-			desc_text.text = "⚠️ [SƠN CHIẾN] chỉ dùng được lá Trang Bị trên tay hoặc đang đeo."
+			desc_text.text = "[SƠN CHIẾN] chỉ dùng được lá Trang Bị trên tay hoặc đang đeo."
 			return
 		if not use_son_chien and is_eq_preview:
-			desc_text.text = "⚠️ [THÂN CHINH] chỉ dùng được lá bài trên tay."
+			desc_text.text = "[THÂN CHINH] chỉ dùng được lá bài trên tay."
 			return
 		var sc_slash_name := "Trảm Hỏa" if use_son_chien else "Trảm"
 		var sc_issue := _slash_target_issue(sc_slash_name, selected_target_seat)
@@ -7318,12 +9506,12 @@ func _on_card_play_btn_clicked() -> void:
 			desc_text.text = sc_issue
 			return
 		if _is_da_trach_slash_blocked(selected_target_seat):
-			desc_text.text = "🌙 [DẠ TRẠCH] mục tiêu không có bài trên tay nên không thể bị Trảm chỉ định."
+			desc_text.text = "[DẠ TRẠCH] mục tiêu không có bài trên tay nên không thể bị Trảm chỉ định."
 			return
 		var sc_target_seat := selected_target_seat
 		var sc_card_id := str(sc_info.get("id", sc_info.get("name", "")))
 		if slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]):
-			desc_text.text = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
+			desc_text.text = "Bạn đã hết số lần Trảm trong lượt này!"
 			return
 		if is_network_mode:
 			NetworkClient.send_use_skill(skill_label, sc_target_seat, sc_card_id)
@@ -7341,15 +9529,15 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_van_an or is_targeting_cai_cach:
 		if selected_two_card_skill_nodes.size() != 2:
-			desc_text.text = "⚠️ Cần chọn đúng 2 lá bài."
+			desc_text.text = "Cần chọn đúng 2 lá bài."
 			return
 		if is_targeting_van_an and selected_target_seat <= 0:
-			desc_text.text = "⚠️ [VẠN AN] cần chọn 1 người chơi khác."
+			desc_text.text = "[VẠN AN] cần chọn 1 người chơi khác."
 			return
 		if is_targeting_van_an:
 			var tgt_gen = generals_data.get(selected_target_seat, {})
 			if _hero_has_skill(tgt_gen, "thuy_chien"):
-				desc_text.text = "⚠️ %s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!" % tgt_gen.get("name", "Mục tiêu")
+				desc_text.text = "%s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!"% tgt_gen.get("name", "Mục tiêu")
 				return
 		var skill_card_ids: Array[String] = []
 		for card_node in selected_two_card_skill_nodes:
@@ -7368,46 +9556,46 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_DA_TRACH_DISCARD" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [DẠ TRẠCH] hãy chọn 1 lá trên tay."
+			desc_text.text = "[DẠ TRẠCH] hãy chọn 1 lá trên tay."
 			return
 		NetworkClient.send_respond_action(true, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		card_play_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_CAN_VE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_CAN_VE", "AWAIT_DOAN_MENH", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
 		NetworkClient.send_respond_action(true, "")
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_COT_KINH_TARGET" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [CỘT KINH] hãy chọn 1 người chơi khác."
+			desc_text.text = "[CỘT KINH] hãy chọn 1 người chơi khác."
 			return
 		NetworkClient.send_respond_action(true, str(selected_target_seat))
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_THU_PHUC" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [THU PHỤC] hãy chọn 1 người chơi có số Máu không ít hơn bạn."
+			desc_text.text = "[THU PHỤC] hãy chọn 1 người chơi có số Máu không ít hơn bạn."
 			return
 		NetworkClient.send_respond_action(true, "", "", [], selected_target_seat)
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_PHO_TA" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [PHÒ TÁ] hãy chọn 1 người chơi khác để nhận bài."
+			desc_text.text = "[PHÒ TÁ] hãy chọn 1 người chơi khác để nhận bài."
 			return
 		NetworkClient.send_respond_action(true, "", "", [], selected_target_seat)
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_THAN_CHINH_LE_HOAN" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [THÂN CHINH] hãy chọn 1 lá bài trên tay để giao cho Lê Hoàn."
+			desc_text.text = "[THÂN CHINH] hãy chọn 1 lá bài trên tay để giao cho Lê Hoàn."
 			return
 		NetworkClient.send_respond_action(true, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		card_play_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_BON_PHAN" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [BỔN PHẬN] hãy chọn 1 lá bài trên tay hoặc đang đeo và 1 người chơi khác."
+			desc_text.text = "[BỔN PHẬN] hãy chọn 1 lá bài trên tay hoặc đang đeo và 1 người chơi khác."
 			return
 		var bp_card_node := selected_card_ui
 		var bp_card_info := _get_card_info_from_ui(bp_card_node)
@@ -7448,10 +9636,10 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_NHIEP_CHINH" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] hãy chọn 1 lá bài trên tay để đấu điểm."
+			desc_text.text = "[NHIẾP CHÍNH] hãy chọn 1 lá bài trên tay để đấu điểm."
 			return
 		if selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] hãy chọn 1 người chơi khác để đấu điểm."
+			desc_text.text = "[NHIẾP CHÍNH] hãy chọn 1 người chơi khác để đấu điểm."
 			return
 		var card_id_to_send := str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		NetworkClient.send_respond_action(true, card_id_to_send, "", [], selected_target_seat)
@@ -7459,7 +9647,7 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_NHIEP_CHINH_DUEL_OPPONENT" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] hãy chọn 1 lá bài trên tay để ra đấu điểm."
+			desc_text.text = "[NHIẾP CHÍNH] hãy chọn 1 lá bài trên tay để ra đấu điểm."
 			return
 		var card_id_to_send := str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		NetworkClient.send_respond_action(true, card_id_to_send)
@@ -7467,7 +9655,7 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_NHIEP_CHINH_HEAL" and current_waiting_seat == my_seat:
 		if selected_target_seat <= 0:
-			desc_text.text = "⚠️ [NHIẾP CHÍNH] hãy chọn 1 người đang mất máu để hồi 1 Máu."
+			desc_text.text = "[NHIẾP CHÍNH] hãy chọn 1 người đang mất máu để hồi 1 Máu."
 			return
 		NetworkClient.send_respond_action(true, "", "", [], selected_target_seat)
 		card_play_btn.disabled = true
@@ -7478,7 +9666,7 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_VAN_SACH" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [VĂN SÁCH] hãy chọn 1 lá trên tay để bỏ."
+			desc_text.text = "[VĂN SÁCH] hãy chọn 1 lá trên tay để bỏ."
 			return
 		var discard_id = str(_get_card_info_from_ui(selected_card_ui).get("id", ""))
 		NetworkClient.send_respond_action(true, discard_id, "DRAW", [], 0, {"choice": "DRAW"})
@@ -7487,19 +9675,19 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_CAN_GIAN" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [CAN GIÁN] hãy chọn 1 lá bài màu ĐỎ trên tay để bỏ."
+			desc_text.text = "[CAN GIÁN] hãy chọn 1 lá bài màu ĐỎ trên tay để bỏ."
 			return
 		var c_info = _get_card_info_from_ui(selected_card_ui)
 		var suit = str(c_info.get("suit", ""))
 		if _get_card_color(suit) != "RED":
-			desc_text.text = "⚠️ [CAN GIÁN] chỉ chấp nhận lá bài màu Đỏ."
+			desc_text.text = "[CAN GIÁN] chỉ chấp nhận lá bài màu Đỏ."
 			return
 		NetworkClient.send_respond_action(true, str(c_info.get("id", "")))
 		card_play_btn.disabled = true
 		return
-	if current_server_phase == "AWAIT_THU_PHAP_DISCARD" and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"] and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [THỦ PHÁP] hãy chọn 1 lá bài trên tay để bỏ."
+			desc_text.text = "[PHÙ TRẤN] hãy chọn 1 lá bài trên tay để bỏ." if current_server_phase == "AWAIT_PHU_TRAN_DISCARD" else "[THỦ PHÁP] hãy chọn 1 lá bài trên tay để bỏ."
 			return
 		var c_info = _get_card_info_from_ui(selected_card_ui)
 		var c_id = str(c_info.get("id", ""))
@@ -7508,21 +9696,21 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if huynh_truong_pending:
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [HUYNH TRƯỞNG] cần chọn một người khác và 1 lá bài."
+			desc_text.text = "[HUYNH TRƯỞNG] cần chọn một người khác và 1 lá bài."
 			return
 		NetworkClient.send_use_skill("Huynh Trưởng", selected_target_seat, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		card_play_btn.disabled = true
 		return
 	if is_targeting_bat_na:
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [BÁT NẠ] cần chọn 1 lá bài và 1 mục tiêu."
+			desc_text.text = "[BÁT NẠ] cần chọn 1 lá bài và 1 mục tiêu."
 			return
 		var bat_na_card = _get_card_info_from_ui(selected_card_ui)
 		var card_cat = int(bat_na_card.get("cat", -1))
 		var card_sub = int(bat_na_card.get("subType", -1))
 		var is_weapon = (card_cat == 1 and card_sub == 6)
 		if not is_weapon and _calculate_distance(my_seat, selected_target_seat) > _get_attack_range(my_seat):
-			desc_text.text = "⚠️ [BÁT NẠ] mục tiêu ngoài tầm đánh (chỉ bài Vũ Khí mới không giới hạn khoảng cách)."
+			desc_text.text = "[BÁT NẠ] mục tiêu ngoài tầm đánh (chỉ bài Vũ Khí mới không giới hạn khoảng cách)."
 			return
 		NetworkClient.send_use_skill("Bát Nạ", selected_target_seat, str(bat_na_card.get("id", "")))
 		is_targeting_bat_na = false
@@ -7531,11 +9719,11 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_dinh_quoc:
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [ĐỊNH QUỐC] cần chọn 1 lá bài Đen và 1 mục tiêu."
+			desc_text.text = "[ĐỊNH QUỐC] cần chọn 1 lá bài Đen và 1 mục tiêu."
 			return
 		var dq_card = _get_card_info_from_ui(selected_card_ui)
 		if _get_card_color(str(dq_card.get("suit", ""))) != "BLACK":
-			desc_text.text = "⚠️ [ĐỊNH QUỐC] chỉ dùng được lá bài Đen."
+			desc_text.text = "[ĐỊNH QUỐC] chỉ dùng được lá bài Đen."
 			return
 		NetworkClient.send_use_skill("Định Quốc", selected_target_seat, str(dq_card.get("id", "")))
 		is_targeting_dinh_quoc = false
@@ -7544,12 +9732,12 @@ func _on_card_play_btn_clicked() -> void:
 		return
 	if is_targeting_trao_bao:
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [TRAO BÀO] cần chọn 1 trang bị và 1 mục tiêu."
+			desc_text.text = "[TRAO BÀO] cần chọn 1 trang bị và 1 mục tiêu."
 			return
 		var tb_card = _get_card_info_from_ui(selected_card_ui)
 		var is_tb_eq = int(tb_card.get("cat", tb_card.get("category", -1))) == 1 or selected_card_ui.has_meta("trao_bao_equipped_preview") or selected_card_ui.has_meta("hung_suc_equipped_preview")
 		if not is_tb_eq:
-			desc_text.text = "⚠️ [TRAO BÀO] chỉ trao được lá Trang Bị trên tay hoặc đang đeo."
+			desc_text.text = "[TRAO BÀO] chỉ trao được lá Trang Bị trên tay hoặc đang đeo."
 			return
 		var card_id_to_send := str(tb_card.get("id", ""))
 		if is_network_mode:
@@ -7568,12 +9756,12 @@ func _on_card_play_btn_clicked() -> void:
 
 	if is_targeting_dinh_trieu:
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [ĐỊNH TRIỀU] cần chọn 1 lá Bài Cẩm Nang và 1 người chơi nhận bài."
+			desc_text.text = "[ĐỊNH TRIỀU] cần chọn 1 lá Bài Cẩm Nang và 1 người chơi nhận bài."
 			return
 		var dt_card = _get_card_info_from_ui(selected_card_ui)
 		var is_dt_scroll = int(dt_card.get("cat", dt_card.get("category", -1))) in [2, 3] or _is_scroll_card_name(str(dt_card.get("name", "")))
 		if not is_dt_scroll:
-			desc_text.text = "⚠️ [ĐỊNH TRIỀU] chỉ đưa được lá Bài Cẩm Nang trên tay."
+			desc_text.text = "[ĐỊNH TRIỀU] chỉ đưa được lá Bài Cẩm Nang trên tay."
 			return
 		var card_id_to_send := str(dt_card.get("id", ""))
 		if is_network_mode:
@@ -7591,14 +9779,14 @@ func _on_card_play_btn_clicked() -> void:
 
 	if is_targeting_chuyen_che:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0 or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ [CHUYÊN CHẾ] cần chọn 1 lá bài trên tay và 1 người chơi có trang bị."
+			desc_text.text = "[CHUYÊN CHẾ] cần chọn 1 lá bài trên tay và 1 người chơi có trang bị."
 			return
 		var cc_card_info = _get_card_info_from_ui(selected_card_ui)
 		var cost_card_id := str(cc_card_info.get("id", ""))
 		if cost_card_id.is_empty():
 			cost_card_id = str(cc_card_info.get("name", ""))
 		if cost_card_id.is_empty():
-			desc_text.text = "⚠️ Không tìm thấy lá bài cần bỏ."
+			desc_text.text = "Không tìm thấy lá bài cần bỏ."
 			return
 		var cc_target_seat := selected_target_seat
 		var tgt_g = generals_data.get(cc_target_seat, {})
@@ -7609,7 +9797,7 @@ func _on_card_play_btn_clicked() -> void:
 			or not str(tgt_g.get("equipped_treasure", "")).is_empty() \
 			or (tgt_g.get("equipment_cards", []) is Array and tgt_g.get("equipment_cards", []).size() > 0)
 		if not has_eq:
-			desc_text.text = "⚠️ %s không có trang bị nào để hủy." % tgt_g.get("name", "Người chơi")
+			desc_text.text = "%s không có trang bị nào để hủy."% tgt_g.get("name", "Người chơi")
 			return
 
 		var cost_node = selected_card_ui
@@ -7636,24 +9824,24 @@ func _on_card_play_btn_clicked() -> void:
 		if hung_suc_submission_pending:
 			return
 		if selected_target_seat <= 0 or selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [HÙNG SỨC] cần chọn 1 Vũ Khí và 1 mục tiêu trong Tầm 1."
+			desc_text.text = "[HÙNG SỨC] cần chọn 1 Vũ Khí và 1 mục tiêu trong Tầm 1."
 			return
 		var hung_card = _get_card_info_from_ui(selected_card_ui)
 		if int(hung_card.get("cat", -1)) != 1 or int(hung_card.get("subType", -1)) != 6:
-			desc_text.text = "⚠️ [HÙNG SỨC] chỉ bỏ được lá Vũ Khí trên tay hoặc đang đeo."
+			desc_text.text = "[HÙNG SỨC] chỉ bỏ được lá Vũ Khí trên tay hoặc đang đeo."
 			return
 		NetworkClient.send_use_skill("Hùng Sức", selected_target_seat, str(hung_card.get("id", "")))
 		hung_suc_submission_pending = true
 		card_play_btn.disabled = true
-		card_play_btn.text = "💪 ĐANG KÍCH HOẠT HÙNG SỨC..."
+		card_play_btn.text = "ĐANG KÍCH HOẠT HÙNG SỨC..."
 		return
 	if uat_khi_pending:
 		if uat_khi_target_seat <= 0 or not generals_data.has(uat_khi_target_seat):
-			desc_text.text = "⚠️ [UẤT KHÍ] hãy chọn một người còn sống."
+			desc_text.text = "[UẤT KHÍ] hãy chọn một người còn sống."
 			return
 		var uat_target = generals_data[uat_khi_target_seat]
 		if not uat_target.get("is_alive", false) or int(uat_target.get("hp", 0)) <= 0:
-			desc_text.text = "⚠️ Mục tiêu [UẤT KHÍ] không hợp lệ."
+			desc_text.text = "Mục tiêu [UẤT KHÍ] không hợp lệ."
 			_clear_uat_khi_selection()
 			return
 		if is_network_mode:
@@ -7683,12 +9871,12 @@ func _on_card_play_btn_clicked() -> void:
 
 	if is_targeting_trieu_dang:
 		if selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ [TRIỀU DÂNG] hãy chọn một người khác có trang bị."
+			desc_text.text = "[TRIỀU DÂNG] hãy chọn một người khác có trang bị."
 			return
 		var trieu_target = generals_data[selected_target_seat]
 		var target_has_equipment = not str(trieu_target.get("equipped_weapon", "")).is_empty() or not str(trieu_target.get("equipped_armor", "")).is_empty() or not str(trieu_target.get("equipped_def_horse", "")).is_empty() or not str(trieu_target.get("equipped_off_horse", "")).is_empty() or not str(trieu_target.get("equipped_treasure", "")).is_empty()
 		if not target_has_equipment:
-			desc_text.text = "⚠️ %s không còn trang bị để hủy." % trieu_target["name"]
+			desc_text.text = "%s không còn trang bị để hủy."% trieu_target["name"]
 			return
 		var trieu_target_seat = selected_target_seat
 		if generals_data.has(trieu_target_seat):
@@ -7706,11 +9894,11 @@ func _on_card_play_btn_clicked() -> void:
 	if is_targeting_drum_skill:
 		var drum_owner = generals_data.get(my_seat, {})
 		if bool(drum_owner.get("diem_trong_used", false)) or ("DiemTrong" in (drum_owner.get("used_skills_keys", []) as Array)):
-			desc_text.text = "⚠️ [ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
+			desc_text.text = "[ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
 			_clear_treasure_targeting()
 			return
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "🥁 Vui lòng chọn 1 Tướng trên bàn để phát động Điểm Trống!"
+			desc_text.text = "Vui lòng chọn 1 Tướng trên bàn để phát động Điểm Trống!"
 			return
 		_activate_drum_skill(selected_target_seat)
 		return
@@ -7733,14 +9921,14 @@ func _on_card_play_btn_clicked() -> void:
 	var p_gen_play = generals_data.get(my_seat, {})
 	var is_trac_lac_hero_play = _hero_has_skill(p_gen_play, "trac_lac") and int(p_gen_play.get("hp", 4)) <= 2
 	var card_is_black_play = _is_black_card(c_info)
-	var is_trac_lac_play = is_using_trac_lac or (is_trac_lac_hero_play and card_is_black_play and (c_name == "Đỡ" or card_play_btn.text.begins_with("🍶 UỐNG RƯỢU")))
+	var is_trac_lac_play = is_using_trac_lac or (is_trac_lac_hero_play and card_is_black_play and (c_name == "Đỡ"or card_play_btn.text.begins_with("DÙNG MIẾNG TRẦU")))
 
 	if is_trac_lac_play:
 		if not card_is_black_play:
-			desc_text.text = "⚠️ [TRÁC LẠC] chỉ dùng cho lá bài màu Đen!"
+			desc_text.text = "[TRÁC LẠC] chỉ dùng cho lá bài màu Đen!"
 			return
 		is_using_trac_lac = false
-		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 			NetworkClient.send_use_skill("Trác Lạc", 0, c_id)
 		else:
 			_execute_local_trac_lac(c_id, selected_card_ui, c_info)
@@ -7761,7 +9949,7 @@ func _on_card_play_btn_clicked() -> void:
 	var is_coc_ngam_hero = _hero_has_skill(p_gen, "coc_ngam") and _get_card_color(c_info.get("suit", "")) == "BLACK"
 	if "Trảm" in c_name or (c_name == "Đỡ" and is_tien_thoai_hero) or (c_name == "Đỡ" and is_coc_ngam_hero):
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ Vui lòng nhấp chọn 1 Tướng còn sống trên bàn để Trảm!"
+			desc_text.text = "Vui lòng nhấp chọn 1 Tướng còn sống trên bàn để Trảm!"
 			return
 		var tgt = generals_data[selected_target_seat]
 		var issue := _slash_target_issue(c_name, selected_target_seat)
@@ -7772,17 +9960,17 @@ func _on_card_play_btn_clicked() -> void:
 		if da_trach_blocks:
 			if is_network_mode:
 				card_play_btn.disabled = true
-				card_play_btn.text = "🌙 ĐANG KIỂM TRA DẠ TRẠCH..."
+				card_play_btn.text = "ĐANG KIỂM TRA DẠ TRẠCH..."
 				_broadcast_player_battle_action("PLAY_CARD", c_id, tgt["seat"], my_seat)
 			else:
 				_show_hero_skill(tgt["seat"], "Dạ Trạch")
-				desc_text.text = "🌙 [DẠ TRẠCH] %s không thể trở thành mục tiêu của Trảm khi không có bài trên tay." % tgt["name"]
+				desc_text.text = "[DẠ TRẠCH] %s không thể trở thành mục tiêu của Trảm khi không có bài trên tay."% tgt["name"]
 			return
 
 		var max_slashes = _get_max_slashes_allowed(p_gen)
 		# Network server owns the Slash limit; local cached counters must not block Bát Nạ follow-ups.
 		if not is_network_mode and slashes_used_this_turn >= max_slashes:
-			desc_text.text = "⚠️ Bạn đã hết số lần Trảm trong lượt này!"
+			desc_text.text = "Bạn đã hết số lần Trảm trong lượt này!"
 			return
 		if _offer_lien_chau_after_first_target():
 			return
@@ -7809,10 +9997,10 @@ func _on_card_play_btn_clicked() -> void:
 			card_play_btn.visible = false
 			_reset_player_turn_timer()
 			_broadcast_player_battle_action("PLAY_CARD", c_id, tgt["seat"], my_seat, 0, lien_targets, false, lien_cost_id)
-			desc_text.text = "🪵 Đang phán xét [Bãi Cọc Bạch Đằng] trước khi tung Trảm..."
+			desc_text.text = "Đang phán xét [Bãi Cọc Bạch Đằng] trước khi tung Trảm..."
 			return
 
-		# Chỉ tiêu lượt Trảm và hiệu lực Hủ Rượu sau khi Bãi Cọc đã phán xét xong.
+		# Chỉ tiêu lượt Trảm và hiệu lực Miếng Trầu sau khi Bãi Cọc đã phán xét xong.
 		var slash_dmg = 1 + int(p_gen.get("dien_hong_buff", 0))
 		p_gen["dien_hong_buff"] = 0
 		var is_wine = is_wine_buff_active
@@ -7822,7 +10010,7 @@ func _on_card_play_btn_clicked() -> void:
 		var elem = _brawl_element(my_seat)
 		if "Hỏa" in c_name: elem = "FIRE"
 		elif "Thủy" in c_name or "Lôi" in c_name or is_coc_ngam_hero: elem = "WATER" # Accept old card names.
-		slashes_used_this_turn += 1
+		_consume_local_slash_limit(p_gen)
 		var lien_targets: Array = [tgt["seat"]]
 		var lien_cost_id := ""
 		if lien_chau_target_seat > 0:
@@ -7834,7 +10022,8 @@ func _on_card_play_btn_clicked() -> void:
 		if not is_network_mode and _hero_has_skill(p_gen, "phu_tran") and str(p_gen.get("equipped_weapon", "")).is_empty():
 			for _d in range(3):
 				_add_card_to_player_hand(_draw_card_from_pile())
-			_add_log("🏹 [PHÙ TRẤN] %s không đeo vũ khí, rút 3 lá khi dùng Trảm." % p_gen["name"])
+			_add_log("🏹 [PHÙ TRẤN] %s không đeo vũ khí, rút 3 lá khi dùng Trảm, sau đó bỏ 1 lá." % p_gen["name"])
+			await _resolve_local_phu_tran_discard(selected_card_ui)
 
 		var can_pha_tong: bool = _hero_has_skill(p_gen, "pha_tong") or int(p_gen.get("hero_id", 0)) == 35 or "Lê Hoàn" in str(p_gen.get("name", ""))
 		var slash_rank = int(c_info.get("rank", 0))
@@ -7877,7 +10066,7 @@ func _on_card_play_btn_clicked() -> void:
 	elif c_name == "Bánh Chưng":
 		p_gen = generals_data[my_seat]
 		if p_gen["hp"] >= p_gen["max_hp"]:
-			desc_text.text = "⚠️ Máu của bạn đã đầy (%d/%d)!" % [p_gen["hp"], p_gen["max_hp"]]
+			desc_text.text = "Máu của bạn đã đầy (%d/%d)!"% [p_gen["hp"], p_gen["max_hp"]]
 			return
 		recent_heal_seats[my_seat] = Time.get_ticks_msec()
 		_discard_player_card(selected_card_ui)
@@ -7891,14 +10080,14 @@ func _on_card_play_btn_clicked() -> void:
 		_broadcast_player_battle_action("PLAY_CARD", c_id, my_seat)
 		_animate_showcase_card(c_name, "Bạn ăn Bánh Chưng hồi 1 Máu!", c_info)
 		_add_log("🍲 Bạn hồi phục 1 Máu bằng [Bánh Chưng] (%d/%d)." % [p_gen["hp"], p_gen["max_hp"]])
-		desc_text.text = "🍲 Đã dùng [Bánh Chưng] hồi 1 Máu (%d/%d)!" % [p_gen["hp"], p_gen["max_hp"]]
+		desc_text.text = "Đã dùng [Bánh Chưng] hồi 1 Máu (%d/%d)!"% [p_gen["hp"], p_gen["max_hp"]]
 		if DailyQuestSystem:
 			DailyQuestSystem.record_progress("heal", 1)
 
-	elif c_name == "Hủ Rượu":
+	elif c_name == "Miếng Trầu":
 		var can_unlimited_wine = _hero_has_skill(generals_data.get(my_seat, {}), "bao_no")
 		if wine_used_this_turn and not can_unlimited_wine:
-			desc_text.text = "⚠️ Mỗi lượt chỉ được dùng 1 Hủ Rượu để tăng sát thương."
+			desc_text.text = "Mỗi lượt chỉ được dùng 1 Miếng Trầu để tăng sát thương."
 			return
 		is_wine_buff_active = true
 		wine_used_this_turn = true
@@ -7909,8 +10098,8 @@ func _on_card_play_btn_clicked() -> void:
 		AudioManager.play_voice(c_name)
 		AudioManager.play_skill()
 		_broadcast_player_battle_action("PLAY_CARD", c_id, my_seat)
-		_animate_showcase_card(c_name, "Bạn uống Hủ Rượu (+1 Sát Thương)!", c_info)
-		_add_log("🍶 Bạn đã uống [Hủ Rượu], đòn Trảm kế tiếp được +1 Sát Thương!")
+		_animate_showcase_card(c_name, "Bạn dùng Miếng Trầu (+1 Sát Thương)!", c_info)
+		_add_log("🌿 Bạn đã dùng [Miếng Trầu], đòn Trảm kế tiếp được +1 Sát Thương!")
 
 	elif c_name == "Xích Tâm Tỏa":
 		var is_chain_recast = selected_chain_seats.is_empty()
@@ -7985,7 +10174,7 @@ func _on_card_play_btn_clicked() -> void:
 		return
 
 	elif c_name == "Diệu Kế Phá Mưu":
-		desc_text.text = "⚠️ Diệu Kế Phá Mưu chỉ được dùng khi bảng phản ứng đang hỏi."
+		desc_text.text = "Diệu Kế Phá Mưu chỉ được dùng khi bảng phản ứng đang hỏi."
 		return
 
 	elif c_name == "Giặc Tới":
@@ -7999,7 +10188,7 @@ func _on_card_play_btn_clicked() -> void:
 		_broadcast_player_battle_action("PLAY_CARD", c_id, 0)
 		_animate_showcase_card(c_name, "Giặc Tới: Toàn bộ người chơi khác phải đánh 1 Trảm!", c_info)
 		_add_log("🪵 Bạn phát động [Giặc Tới]! Toàn bộ người chơi khác phải đánh 1 lá Trảm hoặc mất 1 Máu.")
-		desc_text.text = "🪵 Đã phát động [Giặc Tới]! Đang chờ người chơi khác phản hồi..."
+		desc_text.text = "Đã phát động [Giặc Tới]! Đang chờ người chơi khác phản hồi..."
 		if not is_network_mode:
 			_execute_aoe_attack(my_seat, "Giặc Tới", "Trảm")
 
@@ -8014,20 +10203,20 @@ func _on_card_play_btn_clicked() -> void:
 		_broadcast_player_battle_action("PLAY_CARD", c_id, 0)
 		_animate_showcase_card(c_name, "Mưa Tên Liên Châu: Toàn bộ người chơi khác phải đánh 1 Đỡ!", c_info)
 		_add_log("🏹 Bạn thi triển [Mưa Tên Liên Châu]! Toàn bộ người chơi khác phải đánh 1 lá Đỡ hoặc mất 1 Máu.")
-		desc_text.text = "🏹 Đã thi triển [Mưa Tên Liên Châu]! Đang chờ người chơi khác phản hồi..."
+		desc_text.text = "Đã thi triển [Mưa Tên Liên Châu]! Đang chờ người chơi khác phản hồi..."
 		if not is_network_mode:
 			_execute_aoe_attack(my_seat, "Mưa Tên Liên Châu", "Đỡ")
 
 	elif c_name == "Huyết Chiến":
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ Vui lòng nhấp chọn 1 Tướng trên bàn để Huyết Chiến!"
+			desc_text.text = "Vui lòng nhấp chọn 1 Tướng trên bàn để Huyết Chiến!"
 			return
 		if selected_target_seat == my_seat:
-			desc_text.text = "⚠️ Không thể tự Huyết Chiến chính mình!"
+			desc_text.text = "Không thể tự Huyết Chiến chính mình!"
 			return
 		var tgt = generals_data[selected_target_seat]
 		if not tgt["is_alive"]:
-			desc_text.text = "⚠️ Mục tiêu đã tử trận!"
+			desc_text.text = "Mục tiêu đã tử trận!"
 			return
 		_play_smart_card_rays(c_name, my_seat, [tgt["seat"]], selected_card_ui)
 		_discard_player_card(selected_card_ui)
@@ -8039,17 +10228,17 @@ func _on_card_play_btn_clicked() -> void:
 		_broadcast_player_battle_action("PLAY_CARD", c_id, tgt["seat"])
 		_animate_showcase_card(c_name, "Bạn huyết chiến %s!" % tgt["name"], c_info)
 		_add_log("⚔️ Bạn phát động [Huyết Chiến] lên %s (Ghế %d)!" % [tgt["name"], tgt["seat"]])
-		desc_text.text = "⚔️ Đã phát động [Huyết Chiến] lên %s! Đang chờ phản hồi..." % tgt["name"]
+		desc_text.text = "Đã phát động [Huyết Chiến] lên %s! Đang chờ phản hồi..."% tgt["name"]
 		if not is_network_mode:
 			_trigger_local_cat_cu(my_seat, c_name)
 			_execute_duel(my_seat, selected_target_seat)
 
 	elif c_name == "Bãi Cọc Bạch Đằng":
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ Vui lòng chọn 1 Tướng trên bàn để gài [Bãi Cọc Bạch Đằng]!"
+			desc_text.text = "Vui lòng chọn 1 Tướng trên bàn để gài [Bãi Cọc Bạch Đằng]!"
 			return
 		if selected_target_seat == my_seat:
-			desc_text.text = "⚠️ Không thể tự gài Bãi Cọc Bạch Đằng lên mình!"
+			desc_text.text = "Không thể tự gài Bãi Cọc Bạch Đằng lên mình!"
 			return
 		var trap_target = generals_data[selected_target_seat]
 		_play_smart_card_rays(c_name, my_seat, [trap_target["seat"]], selected_card_ui)
@@ -8070,11 +10259,11 @@ func _on_card_play_btn_clicked() -> void:
 
 	elif c_name == "Thủy Triều Rút":
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat) or selected_target_seat == my_seat:
-			desc_text.text = "⚠️ Vui lòng chọn 1 Tướng khác để dùng Thủy Triều Rút!"
+			desc_text.text = "Vui lòng chọn 1 Tướng khác để dùng Thủy Triều Rút!"
 			return
 		var tide_target = generals_data[selected_target_seat]
 		if not tide_target.get("is_alive", false) or int(tide_target.get("hand_count", 0)) <= 0:
-			desc_text.text = "⚠️ Mục tiêu Thủy Triều Rút phải còn sống và có ít nhất 1 lá trên tay!"
+			desc_text.text = "Mục tiêu Thủy Triều Rút phải còn sống và có ít nhất 1 lá trên tay!"
 			return
 		_play_smart_card_rays(c_name, my_seat, [tide_target["seat"]], selected_card_ui)
 		_discard_player_card(selected_card_ui)
@@ -8133,7 +10322,7 @@ func _on_card_play_btn_clicked() -> void:
 				has_hand_equipment = true
 				break
 		if str(generals_data[my_seat].get("equipped_weapon", "")).is_empty() and str(generals_data[my_seat].get("equipped_armor", "")).is_empty() and str(generals_data[my_seat].get("equipped_off_horse", "")).is_empty() and str(generals_data[my_seat].get("equipped_def_horse", "")).is_empty() and str(generals_data[my_seat].get("equipped_treasure", "")).is_empty() and not has_hand_equipment:
-			desc_text.text = "⚠️ Cần có ít nhất 1 Trang bị để dùng Tẩu Vi Thượng Sách!"
+			desc_text.text = "Cần có ít nhất 1 Trang bị để dùng Tẩu Vi Thượng Sách!"
 			return
 		if is_network_mode:
 			is_targeting_tau_vi = true
@@ -8156,11 +10345,11 @@ func _on_card_play_btn_clicked() -> void:
 
 	elif c_name == "Phủ Để Trừu Tân":
 		if selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ Phủ Để Trừu Tân cần chọn 1 tướng khác có Trang bị!"
+			desc_text.text = "Phủ Để Trừu Tân cần chọn 1 tướng khác có Trang bị!"
 			return
 		var phu_de_target = generals_data[selected_target_seat]
 		if str(phu_de_target.get("equipped_weapon", "")).is_empty() and str(phu_de_target.get("equipped_armor", "")).is_empty() and str(phu_de_target.get("equipped_off_horse", "")).is_empty() and str(phu_de_target.get("equipped_def_horse", "")).is_empty() and str(phu_de_target.get("equipped_treasure", "")).is_empty():
-			desc_text.text = "⚠️ Mục tiêu không có Trang bị để trả về tay!"
+			desc_text.text = "Mục tiêu không có Trang bị để trả về tay!"
 			return
 		_play_smart_card_rays(c_name, my_seat, [selected_target_seat], selected_card_ui)
 		_discard_player_card(selected_card_ui)
@@ -8174,7 +10363,7 @@ func _on_card_play_btn_clicked() -> void:
 
 	elif c_name == "Hịch Tướng Sĩ":
 		if selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat) or not generals_data[selected_target_seat].get("is_alive", false):
-			desc_text.text = "⚠️ Hịch Tướng Sĩ cần chọn đúng 1 người chơi khác còn sống!"
+			desc_text.text = "Hịch Tướng Sĩ cần chọn đúng 1 người chơi khác còn sống!"
 			return
 		var hich_targets: Array = [selected_target_seat]
 		_play_smart_card_rays(c_name, my_seat, hich_targets, selected_card_ui)
@@ -8259,10 +10448,10 @@ func _on_card_play_btn_clicked() -> void:
 
 	elif c_name in ["Cắt Đường Lương", "Trầm Ảo Sa Bẫy"]:
 		if selected_target_seat <= 0 or not generals_data.has(selected_target_seat):
-			desc_text.text = "⚠️ Vui lòng nhấp chọn 1 Tướng trên bàn để dán [Cẩm Nang Trì Hoãn]!"
+			desc_text.text = "Vui lòng nhấp chọn 1 Tướng trên bàn để dán [Cẩm Nang Trì Hoãn]!"
 			return
 		if c_name == "Cắt Đường Lương" and _calculate_distance(my_seat, selected_target_seat) > 1:
-			desc_text.text = "⚠️ Lá bài này cần dùng trong tầm Ngựa."
+			desc_text.text = "Lá bài này cần dùng trong tầm Ngựa."
 			return
 		var tgt = generals_data[selected_target_seat]
 		if c_name == "Cắt Đường Lương":
@@ -8305,7 +10494,7 @@ func _on_card_play_btn_clicked() -> void:
 			_animate_draw_to_seat(my_seat)
 			_add_log("🎯 [CHẾ NỎ] Cao Lỗ sử dụng [Nỏ Thần Kim Quy], bốc 1 lá bài!")
 
-	elif c_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
+	elif c_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
 		p_gen = generals_data[my_seat]
 		p_gen["equipped_armor"] = c_name
 		_record_local_equipment_card(c_info)
@@ -8363,7 +10552,7 @@ func _on_card_play_btn_clicked() -> void:
 		_add_log("🎴 Bạn đã dùng [%s]." % c_name)
 
 func _submit_target_scroll(info: Dictionary, target: int, victim := 0) -> void:
-	if not NetworkClient or (not NetworkClient.campaign_mode and not NetworkClient.is_connected_to_server):
+	if not NetworkClient or not NetworkClient.is_connected_to_server:
 		desc_text.text = "Chờ kết nối lại để dùng lá."
 		return
 	var card := info.duplicate()
@@ -8372,9 +10561,17 @@ func _submit_target_scroll(info: Dictionary, target: int, victim := 0) -> void:
 	_update_action_btn()
 	_broadcast_player_battle_action("PLAY_CARD", card.id, target, my_seat, victim)
 
-func _broadcast_player_battle_action(act_type: String, card_id: String, target_seat: int = 0, caster_seat: int = 0, target_seat2: int = 0, target_seats: Array = [], recast: bool = false, lien_chau_card_id: String = "", pha_tong_card_id: String = "") -> void:
+func _broadcast_player_battle_action(act_type: String, card_id: String, target_seat: int = 0, caster_seat: int = 0, target_seat2: int = 0, target_seats: Array = [], recast: bool = false, lien_chau_card_id: String = "", pha_tong_card_id: String = "", hb_extra_target_seat: int = 0) -> void:
 	var c_seat = caster_seat if caster_seat > 0 else my_seat
 	var is_my_action := (caster_seat == 0 or caster_seat == my_seat)
+	# HB101-110 Van Lang: dan Van Lang dung Cam Nang don muc tieu thi hoi
+	# chon muc tieu phu (Hung Vuong bo 1 la) truoc khi gui; bo qua = gui nhu cu.
+	if act_type == "PLAY_CARD" and is_my_action and is_network_mode and hb_extra_target_seat == 0 and hb_extra_pending.is_empty() and _hb_van_lang_offer(card_id, target_seat, recast):
+		hb_extra_pending = {"act_type": act_type, "card_id": card_id, "target_seat": target_seat, "caster_seat": caster_seat, "target_seat2": target_seat2, "target_seats": target_seats.duplicate(), "recast": recast, "lien_chau_card_id": lien_chau_card_id, "pha_tong_card_id": pha_tong_card_id}
+		if is_instance_valid(hb_extra_prompt):
+			hb_extra_prompt.popup_centered()
+			return
+		hb_extra_pending.clear()
 	if act_type == "PLAY_CARD" and not is_network_mode and not is_my_action:
 		_add_bounty_stat(c_seat, "cardsPlayed")
 	if act_type == "PLAY_CARD" and is_my_action:
@@ -8389,9 +10586,9 @@ func _broadcast_player_battle_action(act_type: String, card_id: String, target_s
 		if is_trick and DailyQuestSystem:
 			DailyQuestSystem.record_progress("trick", 1)
 
-	if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if NetworkClient and is_network_mode and NetworkClient.is_connected_to_server:
 		if act_type == "PLAY_CARD":
-			NetworkClient.send_play_card_for_seat(c_seat, card_id, target_seat, target_seat2, target_seats, recast, lien_chau_card_id, pha_tong_card_id)
+			NetworkClient.send_play_card_for_seat(c_seat, card_id, target_seat, target_seat2, target_seats, recast, lien_chau_card_id, pha_tong_card_id, hb_extra_target_seat)
 		elif act_type == "END_TURN":
 			NetworkClient.send_end_turn_for_seat(c_seat)
 		elif act_type == "DODGE_RESPONSE":
@@ -8437,11 +10634,11 @@ func _execute_slash_attack_action(tgt_seat: int, slash_card_ui: Control, c_info:
 		_add_log("⚔️ [PHÁ TỐNG] Bạn bỏ thêm lá bài kích hoạt [Phá Tống], đòn Trảm không thể bị Đỡ!")
 	if is_tien_thoai_slash:
 		_animate_tien_thoai_morph(my_seat, "Đỡ", "Trảm", c_info)
-		_add_log("⚡ [TIẾN THOÁI] Bạn dùng [Đỡ] như [Trảm]%s lên %s (Ghế %d)%s." % [" (kèm Hủ Rượu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt["seat"], " [KÈM PHÁ TỐNG: KHÔNG THỂ ĐỠ]" if not pha_tong_card_id.is_empty() else ""])
+		_add_log("⚡ [TIẾN THOÁI] Bạn dùng [Đỡ] như [Trảm]%s lên %s (Ghế %d)%s." % [" (kèm Miếng Trầu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt["seat"], " [KÈM PHÁ TỐNG: KHÔNG THỂ ĐỠ]" if not pha_tong_card_id.is_empty() else ""])
 	else:
 		_animate_showcase_card(c_name, "Bạn dùng [%s] tấn công %s!" % [c_name, tgt["name"]], c_info, -1.0, my_seat)
-		_add_log("⚔️ Bạn dùng [%s]%s lên %s (Ghế %d)%s." % [c_name, " (kèm Hủ Rượu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt["seat"], " [KÈM PHÁ TỐNG: KHÔNG THỂ ĐỠ]" if not pha_tong_card_id.is_empty() else ""])
-	desc_text.text = "⚔️ Đã xuất Trảm lên %s! Đang chờ đối phương phản hồi..." % tgt["name"]
+		_add_log("⚔️ Bạn dùng [%s]%s lên %s (Ghế %d)%s." % [c_name, " (kèm Miếng Trầu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt["seat"], " [KÈM PHÁ TỐNG: KHÔNG THỂ ĐỠ]" if not pha_tong_card_id.is_empty() else ""])
+	desc_text.text = "Đã xuất Trảm lên %s! Đang chờ đối phương phản hồi..."% tgt["name"]
 	if DailyQuestSystem:
 		DailyQuestSystem.record_progress("slash", 1)
 
@@ -8481,21 +10678,96 @@ func _build_initial_server_players() -> Array:
 		if u_id.is_empty():
 			u_id = ("user_%d" % seat) if not is_ai else ("bot_%d" % seat)
 
+		# BA-LO-TRAN: không tự khai máu/cấp/skin/vai; server draft quyết.
 		players.append({
 			"seat": seat,
 			"userId": u_id,
 			"heroId": "HERO_" + h_id if not h_id.begins_with("HERO_") else h_id,
-			"heroLevel": int(g.get("hero_level", 1)),
-			"masteryTier": g.get("masteryTier", 0), "frameId": g.get("frameId", "default"),
-			"skinId": str(g.get("skin_id", "default")),
-			"generalName": g.get("name", "Tướng %d" % seat),
-			"maxHp": g.get("max_hp", 4),
-			"hp": g.get("hp", 4),
-			"isAlly": bool(g.get("isDragon", false)),
-			"isAI": is_ai,
-			"role": str(g.get("role", ""))
+			"isAI": is_ai
 		})
 	return players
+
+func _refresh_afk_banner() -> void:
+	# AI thay vì AFK (40s -> 15s -> takeover): hiện nút lấy lại quyền.
+	# Rớt mạng ân hạn/abandoned/AI thật không hiện; server IM_BACK chỉ gỡ
+	# afkTakeover nên suy luận fallback (còn kết nối + takeover) vô hại.
+	var show := false
+	if is_network_mode and not is_game_over and generals_data.has(my_seat):
+		var g: Dictionary = generals_data[my_seat]
+		var afk_takeover: bool = bool(g.get("afkTakeover", false)) if g.has("afkTakeover") else (bool(g.get("isAiTakeover", false)) and not bool(g.get("isDisconnected", false)))
+		show = bool(g.get("is_alive", true)) and not bool(g.get("isAI", false)) \
+			and bool(g.get("isAiTakeover", false)) and not bool(g.get("abandoned", false)) and afk_takeover
+	if not show:
+		_afk_im_back_busy = false
+		if _afk_banner != null and is_instance_valid(_afk_banner):
+			_afk_banner.visible = false
+		return
+	if _afk_banner == null or not is_instance_valid(_afk_banner):
+		_afk_banner = PanelContainer.new()
+		_afk_banner.name = "AfkTakeoverBanner"
+		_afk_banner.z_as_relative = false
+		_afk_banner.z_index = 360
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#07231bf2")
+		st.border_color = Color("#e6c477")
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(14)
+		st.shadow_color = Color(0.85, 0.65, 0.2, 0.5)
+		st.shadow_size = 10
+		st.content_margin_left = 16
+		st.content_margin_right = 16
+		st.content_margin_top = 8
+		st.content_margin_bottom = 8
+		_afk_banner.add_theme_stylebox_override("panel", st)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var lbl := Label.new()
+		lbl.text = "AI đang đánh thay vì bạn treo máy quá lâu."
+		lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl.clip_text = true
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_color_override("font_color", Color("#ffedb9"))
+		row.add_child(lbl)
+		_afk_back_btn = Button.new()
+		_afk_back_btn.text = "Tôi đã trở lại"
+		_afk_back_btn.custom_minimum_size = Vector2(220, 48)
+		_afk_back_btn.add_theme_font_size_override("font_size", 17)
+		var bst := StyleBoxFlat.new()
+		bst.bg_color = Color("#7a5410")
+		bst.border_color = Color("#ffe27a")
+		bst.set_border_width_all(2)
+		bst.set_corner_radius_all(12)
+		_afk_back_btn.add_theme_stylebox_override("normal", bst)
+		_afk_back_btn.add_theme_stylebox_override("hover", bst)
+		_afk_back_btn.add_theme_stylebox_override("pressed", bst)
+		_afk_back_btn.add_theme_color_override("font_color", Color("#fff3c4"))
+		_afk_back_btn.pressed.connect(_on_afk_im_back_pressed)
+		row.add_child(_afk_back_btn)
+		_afk_banner.add_child(row)
+		add_child(_afk_banner)
+	_afk_banner.reset_size()
+	_afk_banner.position = Vector2(maxf(8.0, (size.x - _afk_banner.size.x) * 0.5), 46.0)
+	_afk_banner.visible = true
+
+func _on_afk_im_back_pressed() -> void:
+	if _afk_im_back_busy:
+		return
+	_afk_im_back_busy = true
+	if _afk_back_btn != null and is_instance_valid(_afk_back_btn):
+		_afk_back_btn.disabled = true
+		_afk_back_btn.text = "Đang lấy lại quyền..."
+	if NetworkClient and NetworkClient.has_method("send_im_back"):
+		NetworkClient.send_im_back()
+	elif NetworkClient:
+		NetworkClient.send_json({"action": "IM_BACK", "roomId": NetworkClient.room_id, "seat": my_seat})
+	# Chưa được state xác nhận sau 3s thì cho bấm lại, không kẹt busy.
+	get_tree().create_timer(3.0).timeout.connect(func() -> void:
+		if _afk_im_back_busy and _afk_back_btn != null and is_instance_valid(_afk_back_btn) and _afk_banner != null and is_instance_valid(_afk_banner) and _afk_banner.visible:
+			_afk_im_back_busy = false
+			_afk_back_btn.disabled = false
+			_afk_back_btn.text = "Tôi đã trở lại"
+	)
 
 func _show_reconnect_banner(show: bool, text: String = "") -> void:
 	if show:
@@ -8529,7 +10801,7 @@ func _show_reconnect_banner(show: bool, text: String = "") -> void:
 			reconnect_banner_panel.add_child(reconnect_banner_label)
 			add_child(reconnect_banner_panel)
 			
-		reconnect_banner_label.text = text if not text.is_empty() else "⚠️ MẤT KẾT NỐI MẠNG! Bot AI đang tự động đánh thay... Đang kết nối lại..."
+		reconnect_banner_label.text = text if not text.is_empty() else "MẤT KẾT NỐI MẠNG! Ân hạn 120 giây: quay lại trong ân hạn không bị phạt. Đang kết nối lại..." # PHAT-BO-PVP-20261228
 		reconnect_banner_panel.reset_size()
 		reconnect_banner_panel.position = Vector2((size.x - reconnect_banner_panel.size.x) * 0.5, 0)
 		reconnect_banner_panel.visible = true
@@ -8552,19 +10824,18 @@ func _show_reconnect_success_toast(text: String = "⚡ ĐÃ KẾT NỐI LẠI TH
 		desc_text.text = text
 
 func _on_network_connection_closed() -> void:
-	if NetworkClient and NetworkClient.campaign_mode:
-		return
 	if not pending_target_scroll.is_empty():
 		pending_target_scroll.clear()
 		_update_action_btn()
 	if not is_game_over:
-		_show_reconnect_banner(true, "⚠️ MẤT KẾT NỐI MẠNG! Bot AI đang tự động đánh thay... Đang kết nối lại...")
+		_show_reconnect_banner(true, "⚠️ MẤT KẾT NỐI MẠNG! Ân hạn 120 giây: quay lại trong ân hạn không bị phạt. Đang kết nối lại...")
 		_add_log("⚠️ [MẤT KẾT NỐI] Đã ngắt kết nối với máy chủ! Bot AI đang đánh thay tạm thời...")
 
 func _on_network_connected() -> void:
 	if not NetworkClient:
 		return
-	if NetworkClient.campaign_mode:
+	var has_room := (AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary and not AppwriteMatchmaking.current_room.is_empty()) or not NetworkClient.room_id.is_empty() or NetworkClient.has_active_match()
+	if not has_room:
 		return
 	is_network_mode = true
 	var r_id = "room_1"
@@ -8576,7 +10847,7 @@ func _on_network_connected() -> void:
 		r_id = NetworkClient.room_id
 	var mode_id: String = str(AppwriteMatchmaking.current_room.get("modeId", "2v2")) if (AppwriteMatchmaking and AppwriteMatchmaking.current_room is Dictionary and not AppwriteMatchmaking.current_room.is_empty()) else (NetworkClient.active_mode_id if NetworkClient and not NetworkClient.active_mode_id.is_empty() else "2v2")
 	var initial_players = _build_initial_server_players()
-	NetworkClient.send_join_room(r_id, my_seat, initial_players, mode_id)
+	NetworkClient.send_join_room(r_id, my_seat, initial_players, mode_id, last_server_version >= 0)
 	var s_name = NetworkClient.active_server_name if ("active_server_name" in NetworkClient and not NetworkClient.active_server_name.is_empty()) else "Game Server"
 	var s_url = NetworkClient.active_server_url if ("active_server_url" in NetworkClient and not NetworkClient.active_server_url.is_empty()) else NetworkClient.server_url
 	_add_log("🌐 [ĐỒNG BỘ MẠNG] Ưu tiên: Đã kết nối %s (%s)! Phòng: %s, Ghế: %d" % [s_name, s_url, r_id, my_seat])
@@ -8628,8 +10899,8 @@ func _on_network_error_received(err_msg: String) -> void:
 		Engine.time_scale = 1.0
 		if exit_battle_btn and is_instance_valid(exit_battle_btn):
 			exit_battle_btn.disabled = false
-			exit_battle_btn.text = "🚪 THOÁT TRẬN (TUA NHANH)"
-		desc_text.text = "⚠️ " + err_msg
+			exit_battle_btn.text = "THOÁT TRẬN (TUA NHANH)"
+		desc_text.text = ""+ err_msg
 
 	if err_msg.contains("Không phải lượt phản ứng") or err_msg.contains("Chưa tới lượt"):
 		_close_dodge_reaction_state()
@@ -8682,7 +10953,7 @@ func _sync_player_hand_from_server(server_hand: Array) -> void:
 			generals_data[my_seat]["hand_count"] = server_hand.size()
 			if generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 				generals_data[my_seat]["avatar_node"].update_hand_count(server_hand.size())
-		if not hand_sync_recovery_sent and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if not hand_sync_recovery_sent and NetworkClient and NetworkClient.is_connected_to_server:
 			hand_sync_recovery_sent = true
 			NetworkClient.send_get_state()
 		return
@@ -8703,6 +10974,8 @@ func _sync_player_hand_from_server(server_hand: Array) -> void:
 		server_cards.append([str(c.get("id", "")), str(c.get("name", "")), int(c.get("subType", -1))])
 
 	if current_cards == server_cards:
+		if generals_data.has(my_seat):
+			generals_data[my_seat]["hand_count"] = server_hand.size()
 		return
 	var selected_card_id := ""
 	if selected_card_ui and is_instance_valid(selected_card_ui):
@@ -8820,9 +11093,9 @@ func _sync_player_hand_from_server(server_hand: Array) -> void:
 				var reaction_name := str(reaction_info.get("name", "Bài"))
 				var card_tag := "%s %s" % [rank_str, suit_name] if not suit_name.is_empty() else rank_str
 				dodge_confirm_btn.disabled = false
-				dodge_confirm_btn.text = "%s [%s %s]" % [current_reaction_confirm_prefix, card_tag, reaction_name]
+				dodge_confirm_btn.text = "%s [%s %s]"% [current_reaction_confirm_prefix, card_tag, reaction_name]
 				if dodge_selected_lbl:
-					dodge_selected_lbl.text = "👉 Đang chọn: [%s %s] (Bấm nút để xác nhận)" % [card_tag, reaction_name]
+					dodge_selected_lbl.text = "Đang chọn: [%s %s] (Bấm nút để xác nhận)"% [card_tag, reaction_name]
 				break
 	_update_action_btn()
 
@@ -8870,14 +11143,14 @@ func _begin_uat_khi_prompt() -> void:
 
 func _choose_ai_uat_khi_targets(ai_seat: int) -> Array[int]:
 	var ai_gen = generals_data.get(ai_seat, {})
-	var ai_team = ai_gen.get("isDragon", (ai_seat == 1 or ai_seat == 3))
+	var ai_team = ai_gen.get("isDragon", (ai_seat == 1 or ai_seat == 4))
 	var other_allies: Array[int] = []
 	for s in generals_data.keys():
 		var s_num = int(s)
 		if s_num != ai_seat and generals_data.has(s_num):
 			var g = generals_data[s_num]
 			if g.get("is_alive", false) and int(g.get("hp", 0)) > 0:
-				var s_team = g.get("isDragon", (s_num == 1 or s_num == 3))
+				var s_team = g.get("isDragon", (s_num == 1 or s_num == 4))
 				if s_team == ai_team:
 					other_allies.append(s_num)
 	if other_allies.is_empty():
@@ -8914,7 +11187,7 @@ func _clear_lien_chau_selection() -> void:
 
 func _setup_lien_chau_prompt() -> void:
 	lien_chau_prompt = ConfirmationDialog.new()
-	lien_chau_prompt.title = "🏹 LIÊN CHÂU"
+	lien_chau_prompt.title = "LIÊN CHÂU"
 	lien_chau_prompt.dialog_text = "Bỏ 1 lá bài khác để chọn thêm 1 mục tiêu trong tầm đánh?"
 	lien_chau_prompt.ok_button_text = "DÙNG LIÊN CHÂU"
 	lien_chau_prompt.cancel_button_text = "BỎ QUA"
@@ -8941,7 +11214,7 @@ func _offer_lien_chau_after_first_target() -> bool:
 	for seat in generals_data:
 		var target = generals_data[seat]
 		if seat != selected_target_seat and target.get("is_alive", false) and _slash_target_issue(str(card_info.get("name", "")), seat).is_empty() and not _is_da_trach_slash_blocked(seat):
-			lien_chau_prompt.title = "Vạn Kiếp" if van_kiep else "Liên Châu"
+			lien_chau_prompt.title = "Vạn Kiếp"if van_kiep else "Liên Châu"
 			lien_chau_prompt.dialog_text = "Chọn thêm một mục tiêu cho lá Trảm này?" if van_kiep else "Bỏ 1 lá khác để chọn thêm một mục tiêu trong tầm đánh?"
 			lien_chau_prompt.ok_button_text = "Chọn mục tiêu"
 			lien_chau_prompt.popup_centered()
@@ -8953,12 +11226,60 @@ func _on_lien_chau_prompt_confirmed() -> void:
 		return
 	lien_chau_prompt_decided = true
 	is_selecting_lien_chau_target = true
-	desc_text.text = "%s · Chọn thêm một mục tiêu trong tầm đánh." % lien_chau_prompt.title
+	desc_text.text = "%s · Chọn thêm một mục tiêu trong tầm đánh."% lien_chau_prompt.title
 
 func _on_lien_chau_prompt_canceled() -> void:
 	lien_chau_prompt_decided = true
 	is_selecting_lien_chau_target = false
-	desc_text.text = "Bấm Trảm để tấn công %s." % generals_data.get(selected_target_seat, {}).get("name", "mục tiêu")
+	desc_text.text = "Bấm Trảm để tấn công %s."% generals_data.get(selected_target_seat, {}).get("name", "mục tiêu")
+
+# HB101-110 Van Lang (Hung Vuong 103): server chi them muc tieu khi client
+# gui payload.hbExtraTargetSeat; nguoi that khong gui thi khong kich hoat.
+const HB_VAN_LANG_SINGLE_SCROLLS := ["Diệu Kế Phá Mưu", "Đột Kích Trộm Lương", "Vườn Không Nhà Trống", "Huyết Chiến", "Thủy Triều Rút", "Mượn Kiếm Giết Người", "Khổ Nhục Kế", "Tẩu Vi Thượng Sách", "Phủ Để Trừu Tân", "Xích Tâm Tỏa"]
+func _setup_hb_extra_prompt() -> void:
+	hb_extra_prompt = ConfirmationDialog.new()
+	hb_extra_prompt.title = "VĂN LANG"
+	hb_extra_prompt.dialog_text = "Hùng Vương bỏ 1 lá để lá Cẩm Nang này thêm một mục tiêu hợp lệ?"
+	hb_extra_prompt.ok_button_text = "Chọn mục tiêu phụ"
+	hb_extra_prompt.cancel_button_text = "BỎ QUA"
+	hb_extra_prompt.exclusive = true
+	hb_extra_prompt.confirmed.connect(_on_hb_extra_prompt_confirmed)
+	hb_extra_prompt.canceled.connect(_on_hb_extra_prompt_canceled)
+	add_child(hb_extra_prompt)
+
+func _hb_van_lang_offer(card_id: String, target_seat: int, recast: bool) -> bool:
+	if recast or target_seat <= 0 or target_seat == my_seat:
+		return false
+	var me: Dictionary = generals_data.get(my_seat, {})
+	if not bool(me.get("hb_van_lang", false)):
+		return false
+	var card_name := str(last_played_card_info.get("name", "")) if last_played_card_info is Dictionary else ""
+	if not card_name in HB_VAN_LANG_SINGLE_SCROLLS:
+		return false
+	var hv_alive_with_hand := false
+	var has_candidate := false
+	for seat in generals_data:
+		var g: Dictionary = generals_data[seat]
+		if int(g.get("hero_id", 0)) == 103 and g.get("is_alive", false) and int(g.get("hand_count", 0)) > 0:
+			hv_alive_with_hand = true
+		if int(seat) != my_seat and int(seat) != target_seat and g.get("is_alive", false):
+			has_candidate = true
+	return hv_alive_with_hand and has_candidate
+
+func _on_hb_extra_prompt_confirmed() -> void:
+	if hb_extra_pending.is_empty():
+		return
+	is_selecting_hb_extra_target = true
+	desc_text.text = "[VĂN LANG] chạm chọn mục tiêu phụ cho lá Cẩm Nang."
+
+func _on_hb_extra_prompt_canceled() -> void:
+	if hb_extra_pending.is_empty():
+		return
+	is_selecting_hb_extra_target = false
+	var pending := hb_extra_pending.duplicate()
+	hb_extra_pending.clear()
+	# Gui lai voi hb_extra_target_seat = -1 de khong hoi lai (server khong nhan).
+	_broadcast_player_battle_action(str(pending.get("act_type", "PLAY_CARD")), str(pending.get("card_id", "")), int(pending.get("target_seat", 0)), int(pending.get("caster_seat", 0)), int(pending.get("target_seat2", 0)), pending.get("target_seats", []), bool(pending.get("recast", false)), str(pending.get("lien_chau_card_id", "")), str(pending.get("pha_tong_card_id", "")), -1)
 
 func _sync_player_equipments_from_server(seat: int, equips: Array) -> void:
 	if not generals_data.has(seat) or not generals_data[seat].has("avatar_node"):
@@ -9032,7 +11353,7 @@ func _sync_player_equipments_from_server(seat: int, equips: Array) -> void:
 		# Resolve the known equipment names before using stale subtype metadata.
 		if e_name in ["Kiếm Thuận Thiên", "Song Cung Mường Nhạ", "Nỏ Thần Kim Quy", "Trường Đao Nam Sơn", "Thương Ngâu Lãng Bạc", "Súng Thần Công Hồ Triều", "Thủy Kích Bạch Đằng", "Liêm Đao Đống Đa", "Đoản Đao Lam Sơn"]:
 			st = 6
-		elif e_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
+		elif e_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
 			st = 7
 		elif e_name == "Ngựa Trắng Thuần Nông":
 			st = 8
@@ -9102,9 +11423,11 @@ func _enter_discard_phase(excess: int) -> void:
 	cards_to_discard_count = excess
 	selected_discard_nodes.clear()
 	pending_discard_card_ids.clear()
-	current_turn_timer = 40.0
-	turn_indicator.text = "⏳ BỎ %d LÁ BÀI THỪA (40s)!" % cards_to_discard_count
-	_set_action_clock(my_seat, 40, "Bỏ bài")
+	# AFK lần 2 giới hạn 15s phía server: không gán cứng 40.
+	var discard_limit := 15.0 if _afk_streak_known >= 1 else 40.0
+	current_turn_timer = minf(discard_limit, current_waiting_timer) if current_waiting_timer > 0.0 else discard_limit
+	turn_indicator.text = "⏳ BỎ %d LÁ BÀI THỪA (%ds)!"% [cards_to_discard_count, int(ceil(current_turn_timer))]
+	_set_action_clock(my_seat, int(ceil(current_turn_timer)), "Bỏ bài")
 
 	# Bỏ hoàn toàn nút BỎ HẾT & KẾT THÚC
 	end_turn_btn.visible = false
@@ -9119,19 +11442,35 @@ func _enter_discard_phase(excess: int) -> void:
 	_update_action_btn()
 	_add_log("⚠️ [BỎ BÀI]: Bạn cần chọn %d lá bài thừa trên tay để bỏ và kết thúc lượt!" % cards_to_discard_count)
 
+func _on_network_timer_updated(turn_timer: int, waiting_timer: int, _version: int) -> void:
+	# Gói TIMER ~87B/giây: chỉ đồng bộ số giây theo server, không dựng lại
+	# giao diện/prompt. Hết giờ vẫn do state server quyết như trước.
+	if is_game_over or not is_network_mode:
+		return
+	if not latest_server_state.is_empty():
+		latest_server_state["turnTimer"] = turn_timer
+		latest_server_state["waitingTimer"] = waiting_timer
+	if current_waiting_seat > 0 and waiting_timer > 0:
+		current_waiting_timer = float(waiting_timer)
+		if is_discard_phase:
+			current_turn_timer = float(waiting_timer)
+	elif turn_timer > 0:
+		if is_player_turn:
+			current_turn_timer = float(turn_timer)
+		else:
+			remote_turn_timer = float(turn_timer)
+
 func _on_network_game_state_updated(state: Dictionary) -> void:
-	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("needsHero", false)):
-		_show_campaign_battle_result({"result":{"isWinner":false}})
-		return
-	if NetworkClient.campaign_mode and campaign_view_seat >= 0 and campaign_view_seat != NetworkClient.my_seat:
-		campaign_view_seat = -1
-		get_tree().call_deferred("reload_current_scene")
-		return
-	if NetworkClient and NetworkClient.campaign_mode:
-		_campaign_refresh_queue()
 	if not is_network_mode:
 		return
 	if state == null or not (state is Dictionary) or state.is_empty():
+		return
+	# Lính tấn công (DD01): sự kiện lính trong state.delta cũng diễn trước,
+	# trạng thái kế tiếp chỉ áp sau khi animation xong (tránh máu tụt trước hình).
+	var _troop_delta: Dictionary = state.get("delta", {}) if state.get("delta", {}) is Dictionary else {}
+	if _is_troop_attack_delta(_troop_delta):
+		_enqueue_troop_attack(_troop_delta, int(state.get("version", -1)))
+	if _queue_after_troop("state", state):
 		return
 	if str(state.get("status", "")) == "FINISHED":
 		pending_bai_coc_state.clear()
@@ -9144,14 +11483,17 @@ func _on_network_game_state_updated(state: Dictionary) -> void:
 		str(state_delta.get("type", "")).begins_with("BAI_COC_BACH_DANG")
 		or (state_delta.get("baiCocJudgeCard", {}) is Dictionary and not state_delta.get("baiCocJudgeCard", {}).is_empty())
 	)
-	if has_bai_coc_judgement or now_msec < bai_coc_state_sync_until_msec:
+	var judgement_until: int = maxi(bai_coc_judgement_visual_until_msec, judgement_visual_until_msec)
+	var near_death_during_judgement: bool = str(state.get("phase", "")) == "AWAIT_NEAR_DEATH" and now_msec < judgement_until
+	if has_bai_coc_judgement or now_msec < bai_coc_state_sync_until_msec or now_msec < judgement_until or near_death_during_judgement:
 		pending_bai_coc_state = state.duplicate(true)
 		if now_msec >= bai_coc_state_sync_until_msec:
-			bai_coc_state_sync_until_msec = now_msec + BAI_COC_JUDGEMENT_VISUAL_MSEC
-			get_tree().create_timer(float(BAI_COC_JUDGEMENT_VISUAL_MSEC) / 1000.0).timeout.connect(_apply_pending_bai_coc_state_sync, CONNECT_ONE_SHOT)
+			# Đồng bộ trạng thái (mất máu, cận tử, hỏi cứu) chỉ áp sau khi phán xét diễn xong.
+			bai_coc_state_sync_until_msec = maxi(judgement_until, now_msec + BAI_COC_JUDGEMENT_VISUAL_MSEC) if has_bai_coc_judgement and now_msec >= judgement_until else maxi(judgement_until, now_msec + 50)
+			var defer_sec: float = float(maxi(50, bai_coc_state_sync_until_msec - now_msec)) / 1000.0
+			get_tree().create_timer(defer_sec).timeout.connect(_apply_pending_bai_coc_state_sync, CONNECT_ONE_SHOT)
 		return
 	_apply_network_game_state(state)
-	_campaign_read_only()
 
 func _on_role_guess_changed(seat: int, guess: String) -> void:
 	if not generals_data.has(seat):
@@ -9194,17 +11536,6 @@ func _get_han_lam_revealed_card(state: Dictionary, current_delta: Dictionary) ->
 func _apply_network_game_state(state: Dictionary) -> void:
 	if state == null or not (state is Dictionary) or state.is_empty():
 		return
-	if NetworkClient.campaign_mode and str(state.get("phase", "")) == "PLAY" and not latest_server_state.is_empty():
-		var previous := latest_server_state.duplicate()
-		var incoming := state.duplicate()
-		for timer_key in ["turnTimer", "waitingTimer"]:
-			previous.erase(timer_key)
-			incoming.erase(timer_key)
-		if previous == incoming:
-			latest_server_state = state
-			current_turn_timer = float(state.get("turnTimer", 40))
-			remote_turn_timer = current_turn_timer
-			return
 	is_network_mode = true
 	if Boss.BOSSES.has(state.get("bossId","")): boss_id = str(state.bossId)
 	if state.has("mutatorId"):
@@ -9216,8 +11547,17 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	var previous_server_phase = current_server_phase
 	var server_version = int(state.get("version", -1))
 	if server_version >= 0 and server_version < last_server_version:
-		return
-	if NetworkClient.campaign_mode and not latest_server_state.is_empty() and str(state.get("roomId", "")) != str(latest_server_state.get("roomId", "")):
+		# Máy chủ đã khởi động lại / trận được dựng lại: snapshot là sự thật mới.
+		# Bỏ qua nó khiến giao diện kẹt ở trạng thái cũ, AI đánh thay mà người
+		# chơi không lấy lại được quyền. Resync toàn bộ theo snapshot.
+		last_server_version = -1
+		latest_server_state = {}
+		reaction_submission_pending = false
+		reaction_submission_version = -1
+		discard_submission_pending = false
+		pending_discard_card_ids.clear()
+		_add_log("⚡ [ĐỒNG BỘ LẠI] Đã lấy lại quyền điều khiển theo trạng thái máy chủ.")
+	if not latest_server_state.is_empty() and str(state.get("roomId", "")) != str(latest_server_state.get("roomId", "")):
 		_clear_all_skill_targeting()
 		_clear_single_target()
 		selected_card_ui = null
@@ -9240,7 +11580,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			opponent.erase("permanent_hand_limit")
 			if is_instance_valid(opponent.get("avatar_node")):
 				opponent.avatar_node.set_defeated(false)
-		desc_text.text = str(state.get("delta", {}).get("description", "Đối thủ tiếp theo · Bạn đã rút 3 lá."))
+		desc_text.text = _troop_display_text(str(state.get("delta", {}).get("description", "Đối thủ tiếp theo · Bạn đã rút 3 lá.")), state.get("delta", {}) if state.get("delta", {}) is Dictionary else {})
 	if server_version > last_server_version:
 		last_server_version = server_version
 	latest_server_state = state
@@ -9266,6 +11606,13 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if NetworkClient:
 			NetworkClient.clear_active_match()
 
+	battle_rules_version = str(state.get("rulesVersion", "legacy-4hp"))
+	server_round_number = maxi(1, int(state.get("roundNumber", server_round_number)))
+	server_shuffle_count = maxi(0, int(state.get("shuffleCount", server_shuffle_count)))
+	server_stall_start_round = maxi(0, int(state.get("stallStartRound", server_stall_start_round)))
+	var sp_raw = state.get("soldierPending", null)
+	server_soldier_pending = sp_raw if sp_raw is Dictionary else {}
+
 	# 1. Đồng bộ người chơi (HP, MaxHP, Chained, Equipments, Hand)
 	var players = state.get("players", [])
 	if not (players is Array):
@@ -9289,17 +11636,17 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		history_entries.clear()
 		for history_item in server_history:
 			if history_item is Dictionary:
-				var desc_str = str(history_item.get("description", ""))
+				var desc_str = _troop_display_text(str(history_item.get("description", "")), history_item)
 				if not desc_str.is_empty():
 					history_entries.append(desc_str)
 				var h_seq = int(history_item.get("seq", -1))
 				if h_seq > last_processed_history_seq:
 					last_processed_history_seq = h_seq
 					var h_type = str(history_item.get("type", ""))
-					var has_skill_feedback := not _get_skill_activations(history_item).is_empty()
+					var has_skill_feedback := not _get_skill_activations(history_item).is_empty() or _is_troop_attack_delta(history_item)
 					var should_replay_skill := has_skill_feedback and (not initial_history_sync or h_seq == newest_history_seq)
 					var is_judgement_or_discard: bool = h_type in [
-						"DISCARD_CARDS", "THU_PHAP_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD",
+						"DISCARD_CARDS", "THU_PHAP_DISCARD", "PHU_TRAN_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD",
 						"DAI_HONG_THUY_HIT", "DAI_HONG_THUY_PASSED",
 						"LIGHTNING_HIT", "LIGHTNING_PASSED",
 						"SUPPLY_SHORTAGE_TRIGGERED", "SUPPLY_SHORTAGE_PASSED",
@@ -9324,12 +11671,21 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if not generals_data.has(seat):
 			continue
 		var g = generals_data[seat]
-		if p.get("pveRelics") is Array: g.pve_relics = p.pveRelics
+		if p.get("pveRelics") is Array: g.pve_relics = Boss.select_relics(p.pveRelics, 1000000000) # THANH-VAT-0-DIEM-20261227: sanitize trang thai server
 		if seat == 4 and not boss_id.is_empty(): g.name = Boss.BOSSES[boss_id][0]
-		var p_is_takeover = bool(p.get("isDisconnected", false)) or bool(p.get("isAiTakeover", false))
+		# Mất kết nối trong ân hạn 120s chưa phải AI đánh thay (trận tạm dừng chờ
+		# vào lại); chỉ takeover/abandoned mới hiện AI thay. Ghế abandoned giữ
+		# takeover qua restart phía server (5ce8305), client hiện đúng trạng thái.
+		var p_is_takeover = bool(p.get("isAiTakeover", false)) or bool(p.get("abandoned", false))
 		g["isAI"] = bool(p.get("isAI", g.get("isAI", false)))
 		g["isAiTakeover"] = p_is_takeover
 		g["isDisconnected"] = bool(p.get("isDisconnected", false))
+		g["abandoned"] = bool(p.get("abandoned", false))
+		if p.has("afkStreak"): g["afkStreak"] = int(p.get("afkStreak", 0))
+		if p.has("afkTakeover"): g["afkTakeover"] = bool(p.get("afkTakeover", false))
+		if seat == my_seat:
+			_afk_streak_known = int(p.get("afkStreak", _afk_streak_known))
+			_refresh_afk_banner()
 		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 			if g["avatar_node"].has_method("set_ai_takeover"):
 				g["avatar_node"].set_ai_takeover(p_is_takeover)
@@ -9343,14 +11699,22 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			_show_reconnect_banner(false)
 		g["che_no_active"] = _is_server_skill_active(p, "Chế Nỏ")
 		var old_hand_count = int(g.get("hand_count", 0))
-		if p.has("isAlly"):
+		# SUA-LOI-B: isDragon/teamId tu state server la nguon su that;
+		# isAlly chi la fallback legacy khi state thieu ca hai.
+		if p.has("teamId") or p.has("team_id"):
+			g["teamId"] = str(p.get("teamId", p.get("team_id", "")))
+		if p.has("isDragon"):
+			g["isDragon"] = bool(p.get("isDragon"))
+			if seat == my_seat:
+				my_team_is_dragon = g["isDragon"]
+		elif p.has("isAlly"):
 			g["isDragon"] = bool(p.get("isAlly", g.get("isDragon", false)))
 			if seat == my_seat:
 				my_team_is_dragon = g["isDragon"]
 		var server_hp = int(p.get("hp", g["hp"]))
 		var server_max_hp = int(p.get("maxHp", g["max_hp"]))
 		if p.has("heroLevel"):
-			g["hero_level"] = int(p.get("heroLevel", g.get("hero_level", 1)))
+			g["hero_level"] = clampi(int(p.get("heroLevel", g.get("hero_level", 1))), 1, 2)
 		# The server hides other players' roles. Do not erase a role already
 		# received from the private draft snapshot when the incoming value is empty.
 		# 2v2 is team based; any legacy server fallback role must never replace
@@ -9376,6 +11740,13 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		g["dien_hong_buff"] = max(0, int(p.get("dienHongBuff", g.get("dien_hong_buff", 0))))
 		g["extra_slash_limit"] = max(0, int(p.get("extraSlashLimit", g.get("extra_slash_limit", 0))))
 		g["level2_hand_limit_bonus"] = max(0, int(p.get("level2HandLimitBonus", g.get("level2_hand_limit_bonus", 0))))
+		g["bach_viet_active"] = bool(p.get("bachVietActive", false))
+		g["bach_viet_source_seat"] = int(p.get("bachVietSourceSeat", 0))
+		g["llq_last_damager_seat"] = int(p.get("llqLastDamagerSeat", 0))
+		g["llq_last_bach_viet_round"] = int(p.get("llqLastBachVietRound", 0))
+		g["llq_last_diet_yeu_round"] = int(p.get("llqLastDietYeuRound", 0))
+		if p.has("effectiveHandLimit") and p["effectiveHandLimit"] != null:
+			g["effective_hand_limit"] = int(p["effectiveHandLimit"])
 		if seat == my_seat:
 			g["than_chinh_slash_bonus"] = g["extra_slash_limit"] > 0
 		g["is_wine_buff_active"] = bool(p.get("isWineBuffActive", g.get("is_wine_buff_active", false)))
@@ -9392,6 +11763,20 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if bool(p.get("hichNghiaLost", false)):
 			g["hich_nghia_lost"] = true
 		g["an_tich_count"] = int(p.get("anTichCount", 1 if bool(p.get("hasAnTich", false)) else 0))
+		var s6170_public = p.get("s6170Public", {})
+		g["s6170_public"] = s6170_public if s6170_public is Dictionary else {}
+		var s7180_public = p.get("s7180Public", {})
+		g["s7180_public"] = s7180_public if s7180_public is Dictionary else {}
+		var skill_state_8190 = p.get("skillState8190", {})
+		g["skill_state_8190"] = skill_state_8190 if skill_state_8190 is Dictionary else {}
+		var skill_state_dot1: Variant = p.get("skillStateDot1", p.get("skill_state_dot1", p.get("dot1State", {})))
+		g["skill_state_dot1"] = skill_state_dot1 if skill_state_dot1 is Dictionary else {}
+		var skill_state_35: Variant = p.get("skillState35", p.get("skill_state_35", p.get("dot35State", {})))
+		g["skill_state_35"] = skill_state_35 if skill_state_35 is Dictionary else {}
+		var skill_state_dot2: Variant = p.get("skillStateDot2", p.get("skill_state_dot2", p.get("dot2State", {})))
+		g["skill_state_dot2"] = skill_state_dot2 if skill_state_dot2 is Dictionary else {}
+		_refresh_dot1_chips(int(g.get("seat", 0)))
+		g["tien_phong_used"] = bool(p.get("tienPhongUsed", false))
 		g["an_tich_cards"] = p.get("anTichCards", []) if p.get("anTichCards", []) is Array else []
 		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 			g["avatar_node"].update_an_tich_count(g["an_tich_count"])
@@ -9437,18 +11822,54 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 				g["avatar_node"].update_hp(g["hp"], server_max_hp, is_first_sync)
 
+		# Lính tấn công & 5 chỉ số 400-HP (pdf-400-v1).
+		g["rules_version"] = battle_rules_version
+		if p.has("faction") and not str(p.get("faction", "")).is_empty(): g["faction"] = str(p.get("faction", ""))
+		if p.has("voLuc"): g["vo_luc"] = int(p.get("voLuc", 70))
+		if p.has("triLuc"): g["tri_luc"] = int(p.get("triLuc", 50))
+		if p.has("chinhTri"): g["chinh_tri"] = int(p.get("chinhTri", 50))
+		if p.has("thongSoai"): g["thong_soai"] = int(p.get("thongSoai", 50))
+		if p.has("soldierLossRemainder"): g["soldier_loss_remainder"] = int(p.get("soldierLossRemainder", 0))
+		var _max_ao_bao := 100 if battle_rules_version == "pdf-400-v1" else 2
+		if p.has("aoBaoCharges"):
+			g["ao_bao_charges"] = clampi(int(p.get("aoBaoCharges", _max_ao_bao)), 0, _max_ao_bao)
+		var _troops := -1
+		if p.has("soldiers") or p.has("tempSoldiers"):
+			g["soldiers"] = maxi(0, int(p.get("soldiers", 0)))
+			g["temp_soldiers"] = maxi(0, int(p.get("tempSoldiers", 0)))
+			_troops = g["soldiers"] + g["temp_soldiers"]
+		elif p.has("soldiersRemaining"):
+			_troops = int(p["soldiersRemaining"])
+		elif p.has("troopsRemaining"):
+			_troops = int(p["troopsRemaining"])
+		elif p.has("soldiersReal") or p.has("soldiersTemp"):
+			_troops = int(p.get("soldiersReal", 0)) + int(p.get("soldiersTemp", 0))
+		g["troops_remaining"] = _troops
+		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+			if battle_rules_version == "pdf-400-v1" and g["avatar_node"].has_method("set_hero_stats_tooltip"):
+				g["avatar_node"].set_hero_stats_tooltip({
+					"hp": g.get("hp", server_hp),
+					"maxHp": g.get("max_hp", server_max_hp),
+					"voLuc": g.get("vo_luc", 70),
+					"triLuc": g.get("tri_luc", 50),
+					"chinhTri": g.get("chinh_tri", 50),
+					"thongSoai": g.get("thong_soai", 50),
+					"soldiers": maxi(0, _troops)
+				})
+			if g["avatar_node"].has_method("set_soldiers"):
+				g["avatar_node"].set_soldiers(_troops)
+			if p.has("aoBaoCharges") and g["avatar_node"].has_method("set_ao_bao_charges"):
+				g["avatar_node"].set_ao_bao_charges(int(g.get("ao_bao_charges", _max_ao_bao)), _max_ao_bao)
 		# Đồng bộ danh tướng (Tên, Ảnh chân dung, Trang phục, Kỹ năng) từ Server
 		var s_hero_name = str(p.get("generalName", ""))
 		var s_hero_id = str(p.get("heroId", ""))
-		if battle_mode_id == "campaign_1v1":
-			g["is_campaign_soldier"] = s_hero_id == "SOLDIER"
-			g["isAI"] = bool(p.get("isAI", false))
-			g["isPlayer"] = seat == NetworkClient.my_seat
-			g["player_name"] = str(p.get("userName", ""))
 		var resolved_skin_id := str(g.get("skin_id", "default"))
 		if p.has("skinId") or p.has("skin_id"):
 			var incoming_skin_id := str(p.get("skinId", p.get("skin_id", "default"))).strip_edges()
-			resolved_skin_id = incoming_skin_id if not incoming_skin_id.is_empty() else "default"
+			var g_hid := int(g.get("hero_id", 0))
+			if incoming_skin_id.is_empty() or (g_hid > 0 and HeroDatabase and HeroDatabase.has_method("skin_exists_for_hero") and not HeroDatabase.skin_exists_for_hero(g_hid, incoming_skin_id)):
+				incoming_skin_id = "default"
+			resolved_skin_id = incoming_skin_id
 		var skin_changed := resolved_skin_id != str(g.get("skin_id", "default"))
 		g["skin_id"] = resolved_skin_id
 		var incoming_hero_num := 0
@@ -9462,12 +11883,6 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		var h_data: Dictionary = {}
 		if seat == 4 and not boss_id.is_empty():
 			h_data = {"id":0,"name":Boss.BOSSES[boss_id][0],"slug":"","skills":[]}
-		elif battle_mode_id == "campaign_1v1" and s_hero_id == "SOLDIER":
-			h_data = {"id":0,"name":s_hero_name,"slug":"campaign_soldier","faction":"Quân đóng tỉnh","skills":[]}
-			g["is_campaign_soldier"] = true
-			g["elite"] = bool(p.get("elite", false))
-			g["skills"] = []
-			g["faction"] = "Quân đóng tỉnh"
 		elif HeroDatabase and incoming_hero_num > 0:
 			h_data = HeroDatabase.get_hero(incoming_hero_num)
 		elif HeroDatabase and not s_hero_name.is_empty():
@@ -9484,11 +11899,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					g.frameId = str(p.get("frameId", "default"))
 					g.avatar_node.set_mastery_frame(g.masteryTier, g.frameId)
 				var slug = str(h_data.get("slug", ""))
-				if bool(g.get("is_campaign_soldier", false)):
-					g["avatar_node"].general_id = "campaign_soldier"
-					g["avatar_node"].current_hero_num_id = 0
-					g["avatar_node"].portrait_rect.texture = preload("res://assets/ui/campaign_soldier.svg")
-				elif slug != "":
+				if slug != "":
 					var cur_portrait_missing: bool = (not is_instance_valid(g["avatar_node"].portrait_rect)) or g["avatar_node"].portrait_rect.texture == null
 					if hero_id_changed or skin_changed or g["avatar_node"].general_id != slug or g["avatar_node"].current_skin_id != resolved_skin_id or cur_portrait_missing:
 						g["avatar_node"].set_hero_portrait(slug, resolved_skin_id, int(g["hero_id"]))
@@ -9504,6 +11915,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		_refresh_local_skill_buttons(seat)
 
 		g["turns_taken"] = int(p.get("turnsTaken", g.get("turns_taken", 0)))
+		var hb_public: Dictionary = p.get("hbPublic", {}) if p.get("hbPublic", {}) is Dictionary else {}
+		g["hb_public"] = hb_public
+		g["hb_van_lang"] = bool(hb_public.get("vanLang", false))
 		var is_chained = bool(p.get("isChained", false))
 		if is_chained != g.get("is_chained", false):
 			g["is_chained"] = is_chained
@@ -9512,6 +11926,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 
 		# Đồng bộ bài
 		if seat != my_seat:
+			var incoming_hand = p.get("hand", [])
+			if incoming_hand is Array:
+				g["ally_hand_cards"] = incoming_hand.filter(func(c): return c is Dictionary and str(c.get("name", "")) != "Ẩn" and str(c.get("id", "")) != "HIDDEN")
 			var server_hand_count = int(p.get("handCount", g["hand_count"]))
 			if server_hand_count > old_hand_count:
 				_animate_draw_to_seat(seat, server_hand_count - old_hand_count)
@@ -9574,7 +11991,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	_sync_damage_feedback(state)
 	pending_damage_elements.clear()
 	pending_major_damage.clear()
-	# Resolve response owners after hero/name sync, including reconnect and campaign chaining.
+	# Resolve response owners after hero/name sync, including reconnect.
 	_sync_table_cards(state)
 	for response in nullify_feedback:
 		_on_network_action_received(response)
@@ -9628,14 +12045,6 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	current_turn_seat = server_turn_seat
 	current_waiting_seat = server_waiting_seat
 	current_waiting_timer = float(server_waiting_timer)
-	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
-		_campaign_read_only()
-		var active_seat: int = server_waiting_seat if server_waiting_seat > 0 else server_turn_seat
-		var seconds: int = server_waiting_timer if server_waiting_seat > 0 else server_turn_timer
-		_set_action_clock(active_seat, seconds, _phase_clock_label(server_phase, state))
-		turn_indicator.text = "%s · %s · %ds" % [str(generals_data.get(active_seat, {}).get("name", "")), _phase_clock_label(server_phase, state), seconds]
-		desc_text.text = "Bạn đang xem trận. Bài trên tay hai bên được giữ kín."
-		return
 	if server_phase != "AWAIT_TARGET_CARD" and is_targeting_tau_vi:
 		is_targeting_tau_vi = false
 		_clear_normal_hand_selection()
@@ -9656,7 +12065,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		_clear_uat_khi_selection()
 		uat_khi_pending = false
 		uat_khi_submission_pending = false
-	if server_phase != "AWAIT_HARVEST" and harvest_modal and harvest_modal.visible:
+	if server_phase not in ["AWAIT_HARVEST", "AWAIT_NULLIFY"] and harvest_modal and harvest_modal.visible:
 		_hide_harvest_modal()
 	if server_phase != "AWAIT_NEAR_DEATH" and is_waiting_rescue:
 		_close_rescue_modal()
@@ -9686,7 +12095,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		reaction_submission_pending = false
 	elif previous_server_phase != server_phase and server_phase in ["AWAIT_NEAR_DEATH", "AWAIT_BORROW_SWORD", "AWAIT_WATER_WEAPON"]:
 		_close_dodge_reaction_state()
-	elif previous_server_phase in ["AWAIT_SLASH_DEFENSE", "AWAIT_OAI_NHUOC", "AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD", "AWAIT_DRUM_CHOICE", "AWAIT_SONG_CUNG_FOLLOW_UP", "AWAIT_DAN_CAU", "AWAIT_CAN_GIAN", "AWAIT_THU_PHAP_DISCARD"] and server_phase != previous_server_phase and (is_waiting_dodge or is_waiting_song_cung):
+	elif previous_server_phase in ["AWAIT_SLASH_DEFENSE", "AWAIT_OAI_NHUOC", "AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD", "AWAIT_DRUM_CHOICE", "AWAIT_SONG_CUNG_FOLLOW_UP", "AWAIT_DAN_CAU", "AWAIT_CAN_GIAN", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"] and server_phase != previous_server_phase and (is_waiting_dodge or is_waiting_song_cung):
 		_close_song_cung_modal()
 		_close_dodge_reaction_state()
 	if previous_server_phase != server_phase and server_phase == "AWAIT_THANG_MOC":
@@ -9706,25 +12115,32 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		reaction_submission_pending = false
 	if server_phase != "AWAIT_AOE":
 		is_giac_toi_reaction = false
+	if server_phase != "AWAIT_SKILL_8190":
+		skill_8190_prompt_signature = ""
+	if server_phase not in ["AWAIT_SKILL_6170", "AWAIT_SKILL_7180"]:
+		skill_6170_prompt_signature = ""
 	if server_phase != "AWAIT_THUY_TRIEU_RUT_GIVE":
 		thuy_trieu_rut_give_sent = false
 		if is_waiting_thuy_trieu_rut_give:
 			_close_thuy_trieu_rut_give_prompt()
-	if server_phase != "AWAIT_HARVEST":
+	if server_phase not in ["AWAIT_HARVEST", "AWAIT_NULLIFY"]:
 		harvest_choice_sent = false
 		harvest_modal_signature = ""
 		harvest_waiting_seat = 0
+		harvest_last_waiting_seat = 0
 		_hide_harvest_modal()
-	elif server_waiting_seat != harvest_waiting_seat:
+	elif server_phase == "AWAIT_HARVEST" and server_waiting_seat != harvest_waiting_seat:
 		harvest_choice_sent = false
 		harvest_modal_signature = ""
 	if server_phase != "AWAIT_NAM_QUOC_SON_HA" and not selected_nam_quoc_targets.is_empty():
 		_clear_nam_quoc_son_ha_selection()
 	if server_phase != "AWAIT_BON_PHAN" or server_waiting_seat != my_seat:
 		_clear_bon_phan_equipped_previews()
-	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN"])
+	if previous_server_phase == "PLAY" and server_phase != "PLAY":
+		is_targeting_bach_viet = false
+	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_DIET_YEU", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN"])
 	keep_reaction_hand_selection = keep_reaction_hand_selection or (server_phase == "AWAIT_TARGET_CARD" and server_waiting_seat == my_seat and is_targeting_tau_vi)
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_DIET_YEU", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
 		if not keep_reaction_hand_selection:
 			card_play_btn.visible = false
 			_clear_normal_hand_selection()
@@ -9732,7 +12148,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			_set_reaction_hand_focus(false)
 			if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
 				dodge_card_selector_scroll.visible = false
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE"]:
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_DIET_YEU", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE"]:
 		is_player_turn = false
 		is_discard_phase = false
 		if not keep_reaction_hand_selection:
@@ -9795,15 +12211,15 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "KẾT THÚC LƯỢT"
-			turn_indicator.text = "⏳ LƯỢT CỦA BẠN (%ds)" % server_turn_timer
+			turn_indicator.text = "⏳ LƯỢT CỦA BẠN (%ds)"% server_turn_timer
 			if not card_play_btn.visible:
-				desc_text.text = "💡 Lượt của bạn: Hãy chọn bài trên tay và mục tiêu để tấn công!"
+				desc_text.text = "Lượt của bạn: Hãy chọn bài trên tay và mục tiêu để tấn công!"
 		else:
 			is_player_turn = false
 			remote_turn_timer = float(server_turn_timer)
 			end_turn_btn.visible = false
 			card_play_btn.visible = false
-			turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..." % [turn_gen_name, server_turn_seat, server_turn_timer]
+			turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..."% [turn_gen_name, server_turn_seat, server_turn_timer]
 			desc_text.text = ""
 			if selected_card_ui and is_instance_valid(selected_card_ui):
 				if selected_card_ui.has_method("set_selected"):
@@ -9818,7 +12234,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "TỪ CHỐI"
-			turn_indicator.text = "📜 CHÍNH THỐNG: CHỌN NGƯỜI (%ds)" % server_waiting_timer
+			turn_indicator.text = "CHÍNH THỐNG: CHỌN NGƯỜI (%ds)"% server_waiting_timer
 			desc_text.text = "Chọn 1 người khác; họ phải giao 1 lá hoặc lộ toàn bộ bài trên tay."
 		else:
 			is_targeting_chinh_thong = false
@@ -9841,7 +12257,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "CHỈ MÌNH RÚT"
-			turn_indicator.text = "🤝 KHOAN HÒA: CHỌN THÊM 1 NGƯỜI (%ds)" % server_waiting_timer
+			turn_indicator.text = "KHOAN HÒA: CHỌN THÊM 1 NGƯỜI (%ds)"% server_waiting_timer
 			desc_text.text = "Chọn tối đa 2 người khác, mỗi người rút 1 lá; hoặc bấm bỏ qua để kết thúc."
 		else:
 			is_targeting_khoan_hoa = false
@@ -9855,7 +12271,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			card_play_btn.visible = true
 			end_turn_btn.visible = true
 			end_turn_btn.text = "BỎ QUA"
-			turn_indicator.text = "👑 XƯNG VƯƠNG: CHỌN NGƯỜI (%ds)" % server_waiting_timer
+			turn_indicator.text = "XƯNG VƯƠNG: CHỌN NGƯỜI (%ds)"% server_waiting_timer
 			desc_text.text = "Chọn tối đa 2 người chơi khác để họ tự bỏ 1 lá trên tay hoặc trang bị."
 		else:
 			card_play_btn.visible = false
@@ -9877,10 +12293,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			is_waiting_nghia_tu = true
 			_prompt_oai_nhuoc(state.get("activeCard", {}), server_waiting_timer)
 			is_waiting_nghia_tu = true
-			dodge_title_lbl.text = "🛡️ NGHĨA TỬ"
-			dodge_desc_lbl.text = "Chọn 1 lá để chịu thay 1 sát thương cho %s rồi rút 3 lá; hoặc từ chối." % protected_name
+			dodge_title_lbl.text = "NGHĨA TỬ"
+			dodge_desc_lbl.text = "Chọn 1 lá để chịu thay 1 sát thương cho %s rồi rút 3 lá; hoặc từ chối."% protected_name
 			dodge_pass_btn.text = "TỪ CHỐI"
-			turn_indicator.text = "🛡️ NGHĨA TỬ: CHỊU THAY CHO %s? (%ds)" % [protected_name.to_upper(), server_waiting_timer]
+			turn_indicator.text = "NGHĨA TỬ: CHỊU THAY CHO %s? (%ds)"% [protected_name.to_upper(), server_waiting_timer]
 			_update_oai_nhuoc_selection()
 
 	elif server_phase in ["AWAIT_UAT_KHI", "AWAIT_UAT_KHI_TARGET"]:
@@ -9891,31 +12307,31 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				_begin_uat_khi_prompt()
 			uat_khi_pending = true
 			end_turn_btn.visible = true
-			end_turn_btn.text = "BỎ QUA"
+			end_turn_btn.text = "BỎ QUA CHỌN TRƯỚC" if server_phase == "AWAIT_UAT_KHI_PRESELECT" else "BỎ QUA"
 			end_turn_btn.disabled = uat_khi_submission_pending
-			turn_indicator.text = "💢 UẤT KHÍ: CHỌN MỤC TIÊU (%ds)" % server_waiting_timer
+			turn_indicator.text = ("UẤT KHÍ: CHỌN 1 NGƯỜI TRƯỚC KHI HÀNH ĐỘNG (%ds)" if server_phase == "AWAIT_UAT_KHI_PRESELECT" else "UẤT KHÍ: CHỌN MỤC TIÊU (%ds)")% server_waiting_timer
 			card_play_btn.visible = true
 			card_play_btn.disabled = uat_khi_submission_pending or uat_khi_target_seat <= 0
-			card_play_btn.text = "💢 CHỌN MỤC TIÊU UẤT KHÍ" if uat_khi_target_seat <= 0 else "💢 CHO %s HỒI 1 MÁU & RÚT 2 LÁ" % generals_data[uat_khi_target_seat]["name"].to_upper()
-			desc_text.text = "💢 [UẤT KHÍ] Chọn người còn sống (tối đa 2 người) để hồi 1 máu và rút 2 lá."
+			card_play_btn.text = "CHỌN MỤC TIÊU UẤT KHÍ"if uat_khi_target_seat <= 0 else "CHO %s HỒI 1 MÁU & RÚT 2 LÁ"% generals_data[uat_khi_target_seat]["name"].to_upper()
+			desc_text.text = "[UẤT KHÍ] Trước khi mọi người hành động, tự chọn 1 người; khi Thi Sách tử trận người đó hồi 1 máu và rút 2 lá. Vương Triều không tự chọn theo vai ẩn." if server_phase == "AWAIT_UAT_KHI_PRESELECT" else "[UẤT KHÍ] Chọn người còn sống để hồi 1 máu và rút 2 lá."
 		else:
 			end_turn_btn.visible = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "💢 ĐANG CHỜ %s DÙNG UẤT KHÍ (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-			desc_text.text = "💢 %s đang chọn mục tiêu [UẤT KHÍ]." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s DÙNG UẤT KHÍ (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang chọn mục tiêu [UẤT KHÍ]."% wait_name
 
 	elif server_phase == "AWAIT_KHOI_BINH":
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
 			card_play_btn.visible = true
 			card_play_btn.disabled = false
-			card_play_btn.text = "⚔️ PHÁT ĐỘNG KHỞI BINH"
+			card_play_btn.text = "PHÁT ĐỘNG KHỞI BINH"
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "TỪ CHỐI"
-			turn_indicator.text = "⚔️ KHỞI BINH: QUYẾT ĐỊNH (%ds)" % server_waiting_timer
-			desc_text.text = "⚔️ [KHỞI BINH]: Cho bạn và người dùng Trảm rút 1 lá (nếu bạn rút bài Đỏ tiếp tục rút)."
+			turn_indicator.text = "KHỞI BINH: QUYẾT ĐỊNH (%ds)"% server_waiting_timer
+			desc_text.text = "[KHỞI BINH]: Cho bạn và người dùng Trảm rút 1 lá (nếu bạn rút bài Đỏ tiếp tục rút)."
 		else:
 			card_play_btn.visible = false
 			end_turn_btn.visible = false
@@ -9927,8 +12343,8 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "TỪ CHỐI"
-			turn_indicator.text = "🤝 HUYNH TRƯỞNG: CHỌN TƯỚNG VÀ BÀI (%ds)" % server_waiting_timer
-			desc_text.text = "🤝 [HUYNH TRƯỞNG]: Đưa 1 lá trên tay cho người khác, sau đó rút 2 lá; hoặc từ chối."
+			turn_indicator.text = "HUYNH TRƯỞNG: CHỌN TƯỚNG VÀ BÀI (%ds)"% server_waiting_timer
+			desc_text.text = "[HUYNH TRƯỞNG]: Đưa 1 lá trên tay cho người khác, sau đó rút 2 lá; hoặc từ chối."
 			_update_action_btn()
 		else:
 			huynh_truong_pending = false
@@ -9948,11 +12364,36 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			card_play_btn.visible = is_targeting_nghich_y
 			end_turn_btn.visible = is_targeting_nghich_y
 			end_turn_btn.text = "BỎ QUA"
-			turn_indicator.text = "🌀 NGHỊCH Ý: CHỌN BÀI VÀ MỤC TIÊU (%ds)" % server_waiting_timer
+			turn_indicator.text = "NGHỊCH Ý: CHỌN BÀI VÀ MỤC TIÊU (%ds)"% server_waiting_timer
 			desc_text.text = "Chọn 1 lá bỏ và 1 người khác trong tầm đánh để chuyển Trảm."
 			_update_action_btn()
 		else:
 			is_targeting_nghich_y = false
+			card_play_btn.visible = false
+			end_turn_btn.visible = false
+
+	elif server_phase == "AWAIT_DIET_YEU":
+		is_player_turn = false
+		var dy_prompt: Dictionary = state.get("pendingDietYeu", {}) if state.get("pendingDietYeu", {}) is Dictionary else {}
+		var dy_att_seat := int(dy_prompt.get("attackerSeat", 0))
+		var dy_att_name := str(generals_data.get(dy_att_seat, {}).get("name", "Ghế %d" % dy_att_seat))
+		if server_waiting_seat == my_seat:
+			var has_dy_card := selected_card_ui != null and is_instance_valid(selected_card_ui)
+			card_play_btn.visible = has_dy_card
+			card_play_btn.disabled = not has_dy_card
+			if has_dy_card:
+				var sel_dy_info := _get_card_info_from_ui(selected_card_ui)
+				card_play_btn.text = "🐉 DIỆT YÊU (BỎ [%s])" % str(sel_dy_info.get("name", "Bài")).to_upper()
+			end_turn_btn.visible = true
+			end_turn_btn.disabled = false
+			end_turn_btn.text = "BỎ QUA"
+			turn_indicator.text = "🐉 DIỆT YÊU: CHỌN 1 LÁ ĐỂ BỎ (%ds)" % server_waiting_timer
+			desc_text.text = "%s vừa gây sát thương cho người Bách Việt! Chọn 1 lá trên tay bỏ để Trảm %s (không tính khoảng cách, +69 sát thương), hoặc bấm BỎ QUA." % [dy_att_name, dy_att_name]
+		else:
+			var wait_gen_dy = generals_data.get(server_waiting_seat, {})
+			var wait_name_dy = str(wait_gen_dy.get("name", "Ghế %d" % server_waiting_seat)) if wait_gen_dy is Dictionary else "Ghế %d" % server_waiting_seat
+			turn_indicator.text = "🐉 ĐANG CHỜ %s PHẢN ỨNG DIỆT YÊU (%ds)..." % [wait_name_dy.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang quyết định có bỏ 1 lá kích hoạt [Diệt Yêu] Trảm %s hay không..." % [wait_name_dy, dy_att_name]
 			card_play_btn.visible = false
 			end_turn_btn.visible = false
 
@@ -9965,8 +12406,8 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "🌉 ĐANG CHỜ %s PHẢN ỨNG DẪN CẦU (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-			desc_text.text = "🌉 %s đang chọn Trảm mục tiêu chỉ định hoặc chấp nhận để Kiều Công Tiễn cướp 2 lá..." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s PHẢN ỨNG DẪN CẦU (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang chọn Trảm mục tiêu chỉ định hoặc chấp nhận để Kiều Công Tiễn cướp 2 lá..."% wait_name
 
 	elif server_phase == "AWAIT_WATER_WEAPON":
 		is_player_turn = false
@@ -9974,10 +12415,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		end_turn_btn.visible = server_waiting_seat == my_seat
 		card_play_btn.disabled = false
 		end_turn_btn.disabled = false
-		card_play_btn.text = "🌊 KÍCH TRẢM THỦY"
+		card_play_btn.text = "KÍCH TRẢM THỦY"
 		end_turn_btn.text = "GIỮ TRẢM THƯỜNG"
-		turn_indicator.text = "🌊 THỦY KÍCH BẠCH ĐẰNG (%ds)" % server_waiting_timer
-		desc_text.text = "Có muốn đổi đòn Trảm thường này thành Trảm Thủy không?" if server_waiting_seat == my_seat else "Đang chờ người dùng chọn thuộc tính Trảm."
+		turn_indicator.text = "THỦY KÍCH BẠCH ĐẰNG (%ds)"% server_waiting_timer
+		desc_text.text = "Có muốn đổi đòn Trảm thường này thành Trảm Thủy không?"if server_waiting_seat == my_seat else "Đang chờ người dùng chọn thuộc tính Trảm."
 
 	elif server_phase == "AWAIT_OAI_NHUOC":
 		is_player_turn = false
@@ -9985,11 +12426,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		card_play_btn.visible = false
 		if server_waiting_seat == my_seat and not is_waiting_dodge:
 			_prompt_oai_nhuoc(state.get("activeCard", {}), server_waiting_timer)
-			turn_indicator.text = "🐘 OAI NHƯỢC: BỎ 1 LÁ + ĐỠ HOẶC CHỊU ĐÒN (%ds)" % server_waiting_timer
+			turn_indicator.text = "OAI NHƯỢC: BỎ 1 LÁ + ĐỠ HOẶC CHỊU ĐÒN (%ds)"% server_waiting_timer
 		elif server_waiting_seat != my_seat:
-			turn_indicator.text = "🐘 ĐANG CHỜ MỤC TIÊU CHỌN OAI NHƯỢC (%ds)..." % server_waiting_timer
+			turn_indicator.text = "ĐANG CHỜ MỤC TIÊU CHỌN OAI NHƯỢC (%ds)..."% server_waiting_timer
 
-	elif server_phase in ["AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_HICH_NGHIA_REVIVE"]:
+	elif server_phase in ["AWAIT_AN_DAN", "AWAIT_AN_DAN_DUEL", "AWAIT_DA_TRACH_DISCARD", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_VAN_SACH", "AWAIT_TRUNG_KIEN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_DOAN_MENH", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_HICH_NGHIA_REVIVE"]:
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
 			card_play_btn.visible = true
@@ -10002,157 +12443,166 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				if state.has("pendingTraoBao") and state["pendingTraoBao"] is Dictionary:
 					var eq_card = state["pendingTraoBao"].get("card", {})
 					eq_name = str(eq_card.get("name", "Trang bị"))
-				card_play_btn.text = "👑 ĐEO NGAY"
+				card_play_btn.text = "ĐEO NGAY"
 				end_turn_btn.text = "GIỮ TRÊN TAY"
-				turn_indicator.text = "👑 TRAO BÀO: ĐEO NGAY TRANG BỊ? (%ds)" % server_waiting_timer
-				desc_text.text = "Dương Vân Nga trao [%s] cho bạn. Chọn ĐEO NGAY hoặc GIỮ TRÊN TAY (sau đó hồi 1 Máu)." % eq_name
+				turn_indicator.text = "TRAO BÀO: ĐEO NGAY TRANG BỊ? (%ds)"% server_waiting_timer
+				desc_text.text = "Dương Vân Nga trao [%s] cho bạn. Chọn ĐEO NGAY hoặc GIỮ TRÊN TAY (sau đó hồi 1 Máu)."% eq_name
 			elif server_phase == "AWAIT_DA_TRACH_DISCARD":
-				card_play_btn.text = "🌙 BỎ 1 LÁ"
+				card_play_btn.text = "BỎ 1 LÁ"
 				end_turn_btn.text = "BỎ QUA"
-				turn_indicator.text = "🌙 DẠ TRẠCH: BỎ THÊM 1 LÁ? (%ds)" % server_waiting_timer
+				turn_indicator.text = "DẠ TRẠCH: BỎ THÊM 1 LÁ? (%ds)"% server_waiting_timer
 				desc_text.text = "Bạn có muốn bỏ 1 lá bài không?"
 				_update_action_btn()
 			elif server_phase == "AWAIT_AN_DAN_DUEL":
-				card_play_btn.text = "🏘️ CHỌN MỤC TIÊU HUYẾT CHIẾN"
-				turn_indicator.text = "🏘️ AN DÂN: CHỌN MỤC TIÊU HUYẾT CHIẾN (%ds)" % server_waiting_timer
+				card_play_btn.text = "CHỌN MỤC TIÊU HUYẾT CHIẾN"
+				turn_indicator.text = "AN DÂN: CHỌN MỤC TIÊU HUYẾT CHIẾN (%ds)"% server_waiting_timer
 				desc_text.text = "Sau khi di chuyển Cẩm Nang Trì Hoãn, chọn 1 mục tiêu để xem như sử dụng Huyết Chiến."
 			elif server_phase == "AWAIT_AN_DAN":
-				card_play_btn.text = "🏘️ PHÁT ĐỘNG AN DÂN"
-				turn_indicator.text = "🏘️ AN DÂN: QUYẾT ĐỊNH (%ds)" % server_waiting_timer
+				card_play_btn.text = "PHÁT ĐỘNG AN DÂN"
+				turn_indicator.text = "AN DÂN: QUYẾT ĐỊNH (%ds)"% server_waiting_timer
 				desc_text.text = "Bỏ qua rút bài để chuyển 1 Cẩm Nang Trì Hoãn đang đặt lên một người sang người khác."
 			elif server_phase == "AWAIT_HOA_DAN":
-				card_play_btn.text = "🌾 PHÁT ĐỘNG HÓA DÂN"
-				turn_indicator.text = "🌾 HÓA DÂN: QUYẾT ĐỊNH (%ds)" % server_waiting_timer
-				desc_text.text = "Bỏ 1 Trang bị bất kỳ để hồi 1 Máu."
+				card_play_btn.text = "PHÁT ĐỘNG HÓA DÂN"
+				turn_indicator.text = "HÓA DÂN: QUYẾT ĐỊNH (%ds)"% server_waiting_timer
+				desc_text.text = "Bỏ 1 Trang bị bất kỳ của bạn hoặc đồng minh để hồi 1 Máu và rút 2 lá."
 			elif server_phase == "AWAIT_DUNG_NUOC":
-				card_play_btn.text = "🏯 PHÁT ĐỘNG DỰNG NƯỚC"
-				turn_indicator.text = "🏯 DỰNG NƯỚC: QUYẾT ĐỊNH (%ds)" % server_waiting_timer
+				card_play_btn.text = "PHÁT ĐỘNG DỰNG NƯỚC"
+				turn_indicator.text = "DỰNG NƯỚC: QUYẾT ĐỊNH (%ds)"% server_waiting_timer
 				desc_text.text = "Bỏ qua rút 2 lá để hồi 1 Máu và lấy ngẫu nhiên 1 lá bài Đỏ từ xấp bỏ nếu có."
 			elif server_phase == "AWAIT_HAN_LAM":
 				var han_card = _get_han_lam_revealed_card(state, current_delta)
 				var han_name = str(han_card.get("name", "lá trên cùng")) if han_card is Dictionary else "lá trên cùng"
-				card_play_btn.text = "📖 ĐỂ TRÊN CÙNG [%s]" % han_name.to_upper()
+				card_play_btn.text = "ĐỂ TRÊN CÙNG [%s]"% han_name.to_upper()
 				end_turn_btn.text = "ĐẶT XUỐNG ĐÁY"
-				turn_indicator.text = "📖 HÁN LÂM: ĐỂ TRÊN CÙNG HAY XUỐNG ĐÁY? (%ds)" % server_waiting_timer
-				desc_text.text = "Lá trên cùng là [%s]. Chọn để trên cùng hoặc xuống đáy, sau đó rút 1 lá." % han_name
+				turn_indicator.text = "HÁN LÂM: ĐỂ TRÊN CÙNG HAY XUỐNG ĐÁY? (%ds)"% server_waiting_timer
+				desc_text.text = "Lá trên cùng là [%s]. Chọn để trên cùng hoặc xuống đáy, sau đó rút 1 lá."% han_name
 			elif server_phase == "AWAIT_VAN_SACH":
-				card_play_btn.text = "📚 BỎ LÁ ĐỂ RÚT 1 LÁ"
+				card_play_btn.text = "BỎ LÁ, RÚT 3 GIỮ 2"
 				end_turn_btn.text = "BỎ QUA"
-				turn_indicator.text = "📚 VĂN SÁCH: BỎ 1 LÁ ĐỂ RÚT HOẶC DÙNG LẠI (%ds)" % server_waiting_timer
-				desc_text.text = "Sau khi dùng Cẩm Nang thứ hai trong lượt, chọn 1 lá trên tay để bỏ rồi chọn Rút 1 lá hoặc Dùng lại cẩm nang vừa dùng."
+				turn_indicator.text = "VĂN SÁCH: BỎ 1 LÁ ĐỂ RÚT HOẶC DÙNG LẠI (%ds)"% server_waiting_timer
+				desc_text.text = "Văn Sách tối đa 2 lần/lượt (sau Cẩm Nang thứ hai và thứ tư): chọn 1 lá trên tay để bỏ rồi chọn Rút 3 giữ 2 lá tốt nhất hoặc Dùng lại cẩm nang vừa dùng."
 				_update_action_btn()
 			elif server_phase == "AWAIT_TRU_QUAN":
-				card_play_btn.text = "👑 GIẢM 1 MÁU RÚT 3 LÁ"
-				turn_indicator.text = "👑 TRỮ QUÂN: RÚT THÊM 3 LÁ? (%ds)" % server_waiting_timer
+				card_play_btn.text = "GIẢM 1 MÁU RÚT 3 LÁ"
+				turn_indicator.text = "TRỮ QUÂN: RÚT THÊM 3 LÁ? (%ds)"% server_waiting_timer
 				desc_text.text = "Tự giảm 1 Máu để được rút thêm 3 lá bài ở đầu giai đoạn rút bài."
 			elif server_phase == "AWAIT_COT_KINH_TARGET":
-				card_play_btn.text = "🏛️ CHỌN MỤC TIÊU BỎ BÀI"
-				turn_indicator.text = "🏛️ CỘT KINH: CHỌN NGƯỜI CHƠI BỎ BÀI (%ds)" % server_waiting_timer
-				desc_text.text = "🏛️ [Cột Kinh]: Bạn vừa mất máu! Hãy chọn 1 người chơi khác để bắt người đó phải bỏ 1 lá bài trên tay (hoặc bấm [Từ Chối] để bỏ qua)."
+				card_play_btn.text = "CHỌN MỤC TIÊU BỎ BÀI"
+				turn_indicator.text = "CỘT KINH: CHỌN NGƯỜI CHƠI BỎ BÀI (%ds)"% server_waiting_timer
+				desc_text.text = "[Cột Kinh]: Bạn vừa mất máu! Hãy chọn 1 người chơi khác để bắt người đó phải bỏ 1 lá bài trên tay (hoặc bấm [Từ Chối] để bỏ qua)."
+			elif server_phase == "AWAIT_DOAN_MENH":
+				var dm_target_seat := int(state.get("doanMenhTargetSeat", 0))
+				var dm_damage := int(state.get("doanMenhDamage", 1))
+				var dm_target = generals_data.get(dm_target_seat, {})
+				var dm_name := str(dm_target.get("name", "một người")) if dm_target is Dictionary else "một người"
+				card_play_btn.text = "NHẬN THAY %d SÁT THƯƠNG"% dm_damage
+				end_turn_btn.text = "KHÔNG NHẬN THAY"
+				turn_indicator.text = "ĐOẢN MỆNH: NHẬN THAY CHO %s? (%ds)"% [dm_name.to_upper(), server_waiting_timer]
+				desc_text.text = "%s sắp nhận %d sát thương. Bạn có thể nhận thay toàn bộ sát thương này."% [dm_name, dm_damage]
 			elif server_phase == "AWAIT_CAN_VE":
-				card_play_btn.text = "🛡️ RÚT 2 LÁ & ĐỠ THAY"
-				turn_indicator.text = "🛡️ CẬN VỆ: RÚT 2 LÁ & ĐỔI MỤC TIÊU (%ds)" % server_waiting_timer
+				card_play_btn.text = "RÚT 2 LÁ & ĐỠ THAY"
+				turn_indicator.text = "CẬN VỆ: RÚT 2 LÁ & ĐỔI MỤC TIÊU (%ds)"% server_waiting_timer
 				desc_text.text = "Khi có người bị tấn công bởi Trảm: bạn có thể rút 2 lá bài và thay đổi mục tiêu bị Trảm thành bản thân."
 			elif server_phase == "AWAIT_THU_PHUC":
-				card_play_btn.text = "👑 CHỌN MỤC TIÊU THU PHỤC"
-				turn_indicator.text = "👑 THU PHỤC: LẤY 1 LÁ BÀI TỪ TAY (%ds)" % server_waiting_timer
+				card_play_btn.text = "CHỌN MỤC TIÊU THU PHỤC"
+				turn_indicator.text = "THU PHỤC: LẤY 1 LÁ BÀI TỪ TAY (%ds)"% server_waiting_timer
 				desc_text.text = "Chọn 1 người chơi có số Máu không ít hơn bạn để lấy 1 lá bài ngẫu nhiên từ tay họ."
 			elif server_phase == "AWAIT_PHO_TA":
-				card_play_btn.text = "📜 CHỌN NGƯỜI NHẬN BÀI"
-				turn_indicator.text = "📜 PHÒ TÁ: CHO NGƯỜI KHÁC RÚT 2 LÁ (%ds)" % server_waiting_timer
+				card_play_btn.text = "CHỌN NGƯỜI NHẬN BÀI"
+				turn_indicator.text = "PHÒ TÁ: CHO NGƯỜI KHÁC RÚT 2 LÁ (%ds)"% server_waiting_timer
 				desc_text.text = "Chọn 1 người chơi khác để họ rút 2 lá thay bạn, bản thân bạn rút 1 lá."
 			elif server_phase == "AWAIT_THAN_CHINH_LE_HOAN":
-				card_play_btn.text = "⚔️ GIAO 1 LÁ BÀI"
+				card_play_btn.text = "GIAO 1 LÁ BÀI"
 				end_turn_btn.text = "CHỊU 1 SÁT THƯƠNG"
-				turn_indicator.text = "⚔️ THÂN CHINH: GIAO BÀI HOẶC CHỊU ĐÒN (%ds)" % server_waiting_timer
+				turn_indicator.text = "THÂN CHINH: GIAO BÀI HOẶC CHỊU ĐÒN (%ds)"% server_waiting_timer
 				desc_text.text = "Chọn 1 lá bài trên tay để giao cho Lê Hoàn, hoặc chọn chịu thêm 1 sát thương."
 			elif server_phase == "AWAIT_BON_PHAN":
 				end_turn_btn.text = "BỎ QUA"
-				turn_indicator.text = "📜 BỔN PHẬN: TRAO BÀI & LẬT PHÁN XÉT (%ds)" % server_waiting_timer
-				desc_text.text = "📜 [BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác để trao; lật >5 rút 3 lá, <3 hồi 1 máu."
+				turn_indicator.text = "BỔN PHẬN: TRAO BÀI & LẬT PHÁN XÉT (%ds)"% server_waiting_timer
+				desc_text.text = "[BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác để trao; lật >5 rút 3 lá, <3 hồi 1 máu."
 				_refresh_bon_phan_equipped_previews()
 				_update_action_btn()
 			elif server_phase == "AWAIT_NHIEP_CHINH":
 				end_turn_btn.text = "BỎ QUA"
-				turn_indicator.text = "👑 NHIẾP CHÍNH: ĐẤU ĐIỂM HỒI MÁU (%ds)" % server_waiting_timer
+				turn_indicator.text = "NHIẾP CHÍNH: ĐẤU ĐIỂM HỒI MÁU (%ds)"% server_waiting_timer
 				if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 					var opp_name = generals_data[selected_target_seat]["name"]
-					card_play_btn.text = "👑 ĐẤU ĐIỂM → %s" % opp_name.to_upper()
+					card_play_btn.text = "ĐẤU ĐIỂM → %s"% opp_name.to_upper()
 					card_play_btn.disabled = (selected_card_ui == null)
 				else:
-					card_play_btn.text = "👑 CHỌN ĐỐI THỦ & 1 LÁ"
+					card_play_btn.text = "CHỌN ĐỐI THỦ & 1 LÁ"
 					card_play_btn.disabled = true
 				desc_text.text = "Chọn 1 lá bài trên tay và 1 người chơi khác để đấu điểm rank; nếu thắng giúp 1 người mất máu hồi 1 Máu."
 			elif server_phase == "AWAIT_NHIEP_CHINH_DUEL_OPPONENT":
 				end_turn_btn.visible = false
-				turn_indicator.text = "👑 NHIẾP CHÍNH: CHỌN 1 LÁ ĐẤU ĐIỂM (%ds)" % server_waiting_timer
+				turn_indicator.text = "NHIẾP CHÍNH: CHỌN 1 LÁ ĐẤU ĐIỂM (%ds)"% server_waiting_timer
 				if selected_card_ui != null and is_instance_valid(selected_card_ui):
 					var opp_card_info = _get_card_info_from_ui(selected_card_ui)
-					card_play_btn.text = "👑 RA LÁ: [%s]" % str(opp_card_info.get("name", "Bài")).to_upper()
+					card_play_btn.text = "RA LÁ: [%s]"% str(opp_card_info.get("name", "Bài")).to_upper()
 					card_play_btn.disabled = false
 				else:
-					card_play_btn.text = "👑 CHỌN 1 LÁ TRÊN TAY"
+					card_play_btn.text = "CHỌN 1 LÁ TRÊN TAY"
 					card_play_btn.disabled = true
 				desc_text.text = "Dương Vân Nga kích hoạt [Nhiếp Chính] đấu điểm! Hãy chọn 1 lá bài trên tay để so điểm rank."
 			elif server_phase == "AWAIT_NHIEP_CHINH_HEAL":
 				end_turn_btn.visible = false
-				turn_indicator.text = "👑 NHIẾP CHÍNH THẮNG: CHỌN NGƯỜI HỒI MÁU (%ds)" % server_waiting_timer
+				turn_indicator.text = "NHIẾP CHÍNH THẮNG: CHỌN NGƯỜI HỒI MÁU (%ds)"% server_waiting_timer
 				if selected_target_seat > 0 and generals_data.has(selected_target_seat):
 					var heal_name = generals_data[selected_target_seat]["name"]
-					card_play_btn.text = "👑 HỒI 1 MÁU → %s" % heal_name.to_upper()
+					card_play_btn.text = "HỒI 1 MÁU → %s"% heal_name.to_upper()
 					card_play_btn.disabled = false
 				else:
-					card_play_btn.text = "👑 CHỌN NGƯỜI ĐANG MẤT MÁU"
+					card_play_btn.text = "CHỌN NGƯỜI ĐANG MẤT MÁU"
 					card_play_btn.disabled = true
 				desc_text.text = "Bạn đã thắng đấu điểm! Hãy nhấp chọn 1 người đang bị mất máu để hồi 1 Máu."
 			elif server_phase == "AWAIT_HICH_NGHIA_REVIVE":
 				card_play_btn.visible = true
 				card_play_btn.disabled = false
-				card_play_btn.text = "✨ HỒI 4 MÁU"
+				card_play_btn.text = "HỒI 4 MÁU"
 				end_turn_btn.visible = true
 				end_turn_btn.disabled = false
 				end_turn_btn.text = "TỪ CHỐI"
-				turn_indicator.text = "✨ HỊCH NGHĨA: HỒI 4 MÁU? (%ds)" % server_waiting_timer
+				turn_indicator.text = "HỊCH NGHĨA: HỒI 4 MÁU? (%ds)"% server_waiting_timer
 				desc_text.text = "Máu của bạn về 0. Bạn có thể chọn hồi lên đến 4 máu và mất kỹ năng này (giới hạn trữ bài vĩnh viễn là 4)."
 			elif server_phase == "AWAIT_TRUNG_KIEN":
-				card_play_btn.text = "🛡️ PHÁT ĐỘNG TRUNG KIÊN (RÚT 3 LÁ)"
-				turn_indicator.text = "🛡️ TRUNG KIÊN: CỨU NGƯỜI SẮP TỬ TRẬN (%ds)" % server_waiting_timer
+				card_play_btn.text = "PHÁT ĐỘNG TRUNG KIÊN (RÚT 3 LÁ)"
+				turn_indicator.text = "TRUNG KIÊN: CỨU NGƯỜI SẮP TỬ TRẬN (%ds)"% server_waiting_timer
 				desc_text.text = "Tự giảm 1 Máu để giúp người đó hồi đến 1 Máu. Sau đó, bạn rút 3 lá bài."
 			else:
-				card_play_btn.text = "🛡️ PHÁT ĐỘNG TRUNG KIÊN"
-				turn_indicator.text = "🛡️ TRUNG KIÊN: CỨU NGƯỜI SẮP TỬ TRẬN (%ds)" % server_waiting_timer
+				card_play_btn.text = "PHÁT ĐỘNG TRUNG KIÊN"
+				turn_indicator.text = "TRUNG KIÊN: CỨU NGƯỜI SẮP TỬ TRẬN (%ds)"% server_waiting_timer
 		else:
 			card_play_btn.visible = false
 			end_turn_btn.visible = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
 			if server_phase == "AWAIT_COT_KINH_TARGET":
-				turn_indicator.text = "🏛️ ĐANG CHỜ %s PHÁT ĐỘNG CỘT KINH (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-				desc_text.text = "🏛️ %s vừa mất máu, đang phát động [Cột Kinh] để chỉ định 1 người chơi khác phải tự bỏ 1 lá trên tay..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s PHÁT ĐỘNG CỘT KINH (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+				desc_text.text = "%s vừa mất máu, đang phát động [Cột Kinh] để chỉ định 1 người chơi khác phải tự bỏ 1 lá trên tay..."% wait_name
 			elif server_phase == "AWAIT_BON_PHAN":
-				turn_indicator.text = "📜 ĐANG CHỜ %s DÙNG BỔN PHẬN (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-				desc_text.text = "📜 %s đang chọn trao 1 lá bài theo [Bổn Phận]..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s DÙNG BỔN PHẬN (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+				desc_text.text = "%s đang chọn trao 1 lá bài theo [Bổn Phận]..."% wait_name
 			elif server_phase == "AWAIT_NHIEP_CHINH":
-				turn_indicator.text = "👑 ĐANG CHỜ %s PHÁT ĐỘNG NHIẾP CHÍNH (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "👑 %s đang quyết định đấu điểm [Nhiếp Chính]..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s PHÁT ĐỘNG NHIẾP CHÍNH (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s đang quyết định đấu điểm [Nhiếp Chính]..."% wait_name
 			elif server_phase == "AWAIT_HICH_NGHIA_REVIVE":
-				turn_indicator.text = "✨ ĐANG CHỜ %s QUYẾT ĐỊNH HỊCH NGHĨA (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-				desc_text.text = "✨ %s đang chọn hồi 4 Máu bằng [Hịch Nghĩa]..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s QUYẾT ĐỊNH HỊCH NGHĨA (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+				desc_text.text = "%s đang chọn hồi 4 Máu bằng [Hịch Nghĩa]..."% wait_name
 			elif server_phase == "AWAIT_NHIEP_CHINH_DUEL_OPPONENT":
-				turn_indicator.text = "👑 ĐANG CHỜ %s RA LÁ ĐẤU ĐIỂM (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "👑 %s đang chọn 1 lá trên tay để đấu điểm..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s RA LÁ ĐẤU ĐIỂM (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s đang chọn 1 lá trên tay để đấu điểm..."% wait_name
 			elif server_phase == "AWAIT_NHIEP_CHINH_HEAL":
-				turn_indicator.text = "👑 ĐANG CHỜ %s CHỌN NGƯỜI HỒI MÁU (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "👑 %s đang chọn người mất máu để hồi 1 Máu..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s CHỌN NGƯỜI HỒI MÁU (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s đang chọn người mất máu để hồi 1 Máu..."% wait_name
 			elif server_phase == "AWAIT_TRAO_BAO_EQUIP":
-				turn_indicator.text = "👑 ĐANG CHỜ %s CHỌN TRANG BỊ (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "👑 %s đang quyết định trang bị [Trao Bào]..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s CHỌN TRANG BỊ (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s đang quyết định trang bị [Trao Bào]..."% wait_name
 			elif server_phase == "AWAIT_THAN_CHINH_LE_HOAN":
-				turn_indicator.text = "⚔️ ĐANG CHỜ %s PHẢN HỒI THÂN CHINH (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "⚔️ %s đang chọn giao 1 lá bài hoặc chịu 1 sát thương..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s PHẢN HỒI THÂN CHINH (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s đang chọn giao 1 lá bài hoặc chịu 1 sát thương..."% wait_name
 			else:
-				turn_indicator.text = "⏳ ĐANG CHỜ %s QUYẾT ĐỊNH (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "⏳ Đang chờ %s phản hồi..." % wait_name
+				turn_indicator.text = "⏳ ĐANG CHỜ %s QUYẾT ĐỊNH (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "⏳ Đang chờ %s phản hồi..."% wait_name
 
 	elif server_phase == "AWAIT_NAM_QUOC_SON_HA":
 		is_player_turn = false
@@ -10163,28 +12613,29 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "BỎ QUA"
 			if selected_nam_quoc_targets.size() > 0:
-				card_play_btn.text = "⚔️ TĂNG TẦM: %d TƯỚNG (+1 TẦM)" % selected_nam_quoc_targets.size()
+				card_play_btn.text = "TĂNG TẦM: %d TƯỚNG (+1 TẦM)"% selected_nam_quoc_targets.size()
 			else:
-				card_play_btn.text = "📜 TĂNG TẦM: TẤT CẢ ĐỒNG MINH (+1 TẦM)"
-			turn_indicator.text = "📜 NAM QUỐC SƠN HÀ: CHỌN MỤC TIÊU TĂNG TẦM (%ds)" % server_waiting_timer
-			desc_text.text = "📜 [Nam Quốc Sơn Hà]: Nhấp vào các tướng trên bàn để chọn ai được tăng 1 tầm đánh trong 1 lượt, rồi nhấn nút Xác nhận (hoặc nhấn nút luôn để tăng tầm cho toàn đội, hoặc Bỏ qua)."
+				card_play_btn.text = "TĂNG TẦM: TẤT CẢ ĐỒNG MINH (+1 TẦM)"
+			turn_indicator.text = "NAM QUỐC SƠN HÀ: CHỌN MỤC TIÊU TĂNG TẦM (%ds)"% server_waiting_timer
+			desc_text.text = "[Nam Quốc Sơn Hà]: Nhấp vào các tướng trên bàn để chọn ai được tăng 1 tầm đánh trong 1 lượt, rồi nhấn nút Xác nhận (hoặc nhấn nút luôn để tăng tầm cho toàn đội, hoặc Bỏ qua)."
 		else:
 			card_play_btn.visible = false
 			end_turn_btn.visible = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "📜 ĐANG CHỜ %s CHỌN MỤC TIÊU NAM QUỐC SƠN HÀ (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-			desc_text.text = "📜 %s đang chọn mục tiêu để tăng 1 tầm đánh theo [Nam Quốc Sơn Hà]..." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s CHỌN MỤC TIÊU NAM QUỐC SƠN HÀ (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang chọn mục tiêu để tăng 1 tầm đánh theo [Nam Quốc Sơn Hà]..."% wait_name
 
-	elif server_phase == "AWAIT_THU_PHAP_DISCARD":
+	elif server_phase in ["AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"]:
 		is_player_turn = false
 		card_play_btn.visible = false
 		end_turn_btn.visible = false
 		if server_waiting_seat == my_seat:
 			if not is_waiting_dodge:
+				var is_phu_tran = server_phase == "AWAIT_PHU_TRAN_DISCARD"
 				_prompt_reaction_modal(
-					"📜 THỦ PHÁP (LÝ NHẬT TÔN)",
-					"Bạn đã kích hoạt [Thủ Pháp] và rút 3 lá bài.\nHãy chọn 1 lá bài trên tay để bỏ hoàn tất lượt:",
+					"🏹 PHÙ TRẤN (ĐÀO HÃN)" if is_phu_tran else "📜 THỦ PHÁP (LÝ NHẬT TÔN)",
+					"Bạn đã kích hoạt [Phù Trấn] và rút 3 lá bài.\nHãy chọn 1 lá bài trên tay để bỏ, rồi đòn Trảm sẽ tiếp tục:" if is_phu_tran else "Bạn đã kích hoạt [Thủ Pháp] và rút 3 lá bài.\nHãy chọn 1 lá bài trên tay để bỏ hoàn tất lượt:",
 					"Bỏ bài",
 					"",
 					"🗑️ BỎ LÁ",
@@ -10198,12 +12649,13 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					var cid = str(card_info.get("id", ""))
 					NetworkClient.send_respond_action(true, cid)
 			elif dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
 		else:
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "📜 ĐANG CHỜ %s BỎ BÀI THEO THỦ PHÁP (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "📜 %s đang chọn 1 lá trên tay để bỏ theo kỹ năng [Thủ Pháp]..." % wait_name
+			var wait_skill = "PHÙ TRẤN" if server_phase == "AWAIT_PHU_TRAN_DISCARD" else "THỦ PHÁP"
+			turn_indicator.text = "ĐANG CHỜ %s BỎ BÀI THEO %s (%ds)..."% [wait_name, wait_skill, server_waiting_timer]
+			desc_text.text = "%s đang chọn 1 lá trên tay để bỏ theo kỹ năng [%s]..."% [wait_name, wait_skill]
 
 	elif server_phase == "AWAIT_THANG_MOC":
 		is_player_turn = false
@@ -10218,16 +12670,16 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			var available_scrolls = thang_moc_data.get("availableScrolls", [])
 			if not card_pick_modal.visible or card_pick_effect_type != "THANG_MOC":
 				_show_thang_moc_modal(caster_s, available_scrolls)
-			turn_indicator.text = "📜 THANG MỘC: CHỌN CẨM NANG (%ds)" % server_waiting_timer
-			desc_text.text = "📜 Kích hoạt [Thang Mộc] để rút 2 lá và tự gài 1 Cẩm Nang Trì Hoãn, hoặc bấm [TỪ CHỐI]."
+			turn_indicator.text = "THANG MỘC: CHỌN CẨM NANG (%ds)"% server_waiting_timer
+			desc_text.text = "Kích hoạt [Thang Mộc] để rút 2 lá và tự gài 1 Cẩm Nang Trì Hoãn, hoặc bấm [TỪ CHỐI]."
 		else:
 			if card_pick_modal.visible and card_pick_effect_type == "THANG_MOC":
 				card_pick_modal.visible = false
 				card_pick_effect_type = ""
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "📜 ĐANG CHỜ %s QUYẾT ĐỊNH THANG MỘC (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "📜 %s đang xem xét kích hoạt kỹ năng [Thang Mộc]..." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s QUYẾT ĐỊNH THANG MỘC (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "%s đang xem xét kích hoạt kỹ năng [Thang Mộc]..."% wait_name
 
 	elif server_phase == "AWAIT_CAN_GIAN":
 		is_player_turn = false
@@ -10250,27 +12702,56 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					var cid = str(card_info.get("id", "")) if accepted else ""
 					NetworkClient.send_respond_action(accepted, cid)
 			elif dodge_timer_lbl and is_instance_valid(dodge_timer_lbl):
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
 		else:
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "📜 ĐANG CHỜ %s QUYẾT ĐỊNH CAN GIÁN (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "📜 %s đang xem xét kích hoạt kỹ năng [Can Gián]..." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s QUYẾT ĐỊNH CAN GIÁN (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "%s đang xem xét kích hoạt kỹ năng [Can Gián]..."% wait_name
 
 	elif server_phase == "AWAIT_AN_TICH":
 		is_player_turn = false
 		if server_waiting_seat == my_seat and not is_waiting_dodge:
-			_prompt_reaction_modal("🌫️ ẨN TÍCH", "Chọn 1 lá trên tay để đặt úp làm Đỡ, hoặc bỏ qua.", "Bài", "BỎ QUA", "🌫️ ĐẶT ẨN", server_waiting_timer, false, true, false, false)
+			_prompt_reaction_modal("🌫️ ẨN TÍCH", "Chọn 1 lá trên tay để đặt úp làm Ẩn (tối đa 2 lá), dùng như Đỡ sau này, hoặc bỏ qua.", "Bài", "BỎ QUA", "🌫️ ĐẶT ẨN", server_waiting_timer, false, true, false, false)
 			custom_reaction_callback = func(accepted: bool, card_info: Dictionary):
 				NetworkClient.send_respond_action(accepted, str(card_info.get("id", "")))
 		else:
 			card_play_btn.visible = false
 			end_turn_btn.visible = false
 
+	elif server_phase == "AWAIT_SOLDIER_TARGET":
+		is_player_turn = false
+		var deployed_cnt := int(server_soldier_pending.get("deployed", 0))
+		var valid_list: Array = server_soldier_pending.get("validTargets", []) if server_soldier_pending.get("validTargets", []) is Array else []
+		if server_waiting_seat == my_seat:
+			turn_indicator.text = "🪖 BINH LÍNH XUẤT KÍCH (%d LÍNH) — %ds" % [deployed_cnt, server_waiting_timer]
+			desc_text.text = "Chọn 1 địch còn sống trong tầm đánh để tấn công, hoặc bấm BỎ QUA (lính vẫn tiêu hao, 0 sát thương)." if not valid_list.is_empty() else "Không có địch trong tầm đánh — bấm BỎ QUA để tiêu hao %d lính và kết thúc lượt." % deployed_cnt
+			for seat_k in generals_data.keys():
+				var gn = generals_data[seat_k].get("avatar_node", null)
+				if is_instance_valid(gn):
+					gn.set_target_highlight(int(seat_k) == selected_soldier_target_seat)
+			card_play_btn.visible = selected_soldier_target_seat > 0
+			card_play_btn.disabled = selected_soldier_target_seat <= 0
+			if selected_soldier_target_seat > 0:
+				var llq_bonus_seat := int(server_soldier_pending.get("llqBonusTargetSeat", 0))
+				var bv_tag := " (+74 BÁCH VIỆT)" if llq_bonus_seat > 0 and llq_bonus_seat == selected_soldier_target_seat else ""
+				card_play_btn.text = "🪖 XUẤT KÍCH %d LÍNH%s → GHẾ %d" % [deployed_cnt, bv_tag, selected_soldier_target_seat]
+			end_turn_btn.visible = true
+			end_turn_btn.disabled = false
+			end_turn_btn.text = "BỎ QUA (0 ST)"
+		else:
+			selected_soldier_target_seat = -1
+			var wait_gen_s = generals_data.get(server_waiting_seat, {})
+			var wait_name_s = wait_gen_s.get("name", "Ghế %d" % server_waiting_seat) if wait_gen_s is Dictionary else "Ghế %d" % server_waiting_seat
+			turn_indicator.text = "🪖 ĐANG CHỜ %s CHỌN MỤC TIÊU BINH LÍNH (%ds)..." % [wait_name_s, server_waiting_timer]
+			desc_text.text = "%s đang chọn mục tiêu cho %d binh lính cuối lượt..." % [wait_name_s, deployed_cnt]
+			card_play_btn.visible = false
+			end_turn_btn.visible = false
+
 	elif server_phase == "AWAIT_THU_MUC":
 		is_player_turn = false
 		if server_waiting_seat == my_seat and not is_waiting_dodge:
-			_prompt_reaction_modal("🛡️ THỦ MỤC", "Bỏ 1 lá bài Đỏ hoặc bài Trắng để giảm 1 sát thương Trảm, hoặc bỏ qua.", "Bỏ bài Đỏ/Trắng", "BỎ QUA", "🛡️ BỎ LÁ ĐỎ/TRẮNG", server_waiting_timer, false, true, false, false)
+			_prompt_reaction_modal("🛡️ THỦ MỤC", "Bỏ 1 lá Đỏ hoặc lá Cam để giảm 1 sát thương Trảm, hoặc bỏ qua.", "Bỏ lá Đỏ/Cam", "BỎ QUA", "🛡️ BỎ LÁ ĐỎ/CAM", server_waiting_timer, false, true, false, false)
 			custom_reaction_callback = func(accepted: bool, card_info: Dictionary):
 				NetworkClient.send_respond_action(accepted, str(card_info.get("id", "")))
 		elif server_waiting_seat != my_seat:
@@ -10288,14 +12769,14 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			elif state.has("pendingMuuDinh") and state["pendingMuuDinh"] is Dictionary and state["pendingMuuDinh"].has("cards"):
 				cards_to_show = state["pendingMuuDinh"]["cards"]
 			_show_muu_dinh_modal(cards_to_show, "ĐANG CHỜ DỮ LIỆU 2 LÁ BÀI...")
-			turn_indicator.text = "📜 MƯU ĐỊNH: CHỌN 1 LÁ & 1 NGƯỜI (%ds)" % server_waiting_timer
-			desc_text.text = "📜 Đang xem 2 lá đầu xấp bài. Hãy chọn 1 lá để trao cho 1 người chơi!"
+			turn_indicator.text = "MƯU ĐỊNH: CHỌN 1 LÁ & 1 NGƯỜI (%ds)"% server_waiting_timer
+			desc_text.text = "Đang xem 2 lá đầu xấp bài. Hãy chọn 1 lá để trao cho 1 người chơi!"
 		else:
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
 			_show_muu_dinh_modal([], "ĐANG CHỜ %s CHỌN MƯU ĐỊNH..." % wait_name.to_upper())
-			turn_indicator.text = "📜 ĐANG CHỜ %s CHỌN MƯU ĐỊNH (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "📜 %s đang xem 2 lá đầu xấp bài để chọn Mưu Định..." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s CHỌN MƯU ĐỊNH (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "%s đang xem 2 lá đầu xấp bài để chọn Mưu Định..."% wait_name
 
 	elif server_phase == "AWAIT_PHONG_DUYEN":
 		is_player_turn = false
@@ -10309,12 +12790,12 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		var wait_name_pd = wait_gen_pd.get("name", "Ghế %d" % server_waiting_seat) if wait_gen_pd is Dictionary else "Ghế %d" % server_waiting_seat
 		if server_waiting_seat == my_seat:
 			_show_phong_duyen_modal(pd_cards, true, false, server_waiting_seat)
-			turn_indicator.text = "🛡️ PHÒNG DUYỆN: CHỌN LÁ KHÁC MÀU (%ds)" % server_waiting_timer
-			desc_text.text = "🛡️ Phòng Duyện: Lật %d lá trên cùng. Hãy chọn lấy các lá khác màu nhau (Đỏ / Trắng / Vàng / Đen)!" % pd_cards.size()
+			turn_indicator.text = "PHÒNG DUYỆN: CHỌN LÁ KHÁC MÀU (%ds)"% server_waiting_timer
+			desc_text.text = "Phòng Duyện: Lật %d lá trên cùng. Hãy chọn lấy các lá khác màu nhau (Đỏ / Cam / Đen / Xanh Dương)!"% pd_cards.size()
 		else:
 			_show_phong_duyen_modal(pd_cards, false, false, server_waiting_seat)
-			turn_indicator.text = "🛡️ ĐANG CHỜ %s CHỌN PHÒNG DUYỆN (%ds)..." % [wait_name_pd, server_waiting_timer]
-			desc_text.text = "🛡️ %s đang xem %d lá từ [Phòng Duyện]..." % [wait_name_pd, pd_cards.size()]
+			turn_indicator.text = "ĐANG CHỜ %s CHỌN PHÒNG DUYỆN (%ds)..."% [wait_name_pd, server_waiting_timer]
+			desc_text.text = "%s đang xem %d lá từ [Phòng Duyện]..."% [wait_name_pd, pd_cards.size()]
 
 	elif server_phase == "AWAIT_JUDGEMENT":
 		current_waiting_seat = 0
@@ -10323,8 +12804,8 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		card_play_btn.visible = false
 		end_turn_btn.visible = false
 		is_player_turn = false
-		turn_indicator.text = "📜 ĐANG PHÁN XÉT: %s..." % turn_gen_name.to_upper()
-		desc_text.text = "📜 Đang lật bài phán xét cẩm nang trì hoãn cho %s..." % turn_gen_name
+		turn_indicator.text = "ĐANG PHÁN XÉT: %s..."% turn_gen_name.to_upper()
+		desc_text.text = "Đang lật bài phán xét cẩm nang trì hoãn cho %s..."% turn_gen_name
 		if generals_data.has(server_turn_seat) and generals_data[server_turn_seat].has("avatar_node") and is_instance_valid(generals_data[server_turn_seat]["avatar_node"]):
 			generals_data[server_turn_seat]["avatar_node"].update_turn_timer(int(current_waiting_timer))
 
@@ -10354,16 +12835,16 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				)
 			dodge_time_left = float(server_waiting_timer)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "🗡️ BẠN PHẢI ĐÁNH %s HOẶC CHO VŨ KHÍ (%ds)!" % [target_name.to_upper(), server_waiting_timer]
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BẠN PHẢI ĐÁNH %s HOẶC CHO VŨ KHÍ (%ds)!"% [target_name.to_upper(), server_waiting_timer]
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "🗡️ ĐANG CHỜ %s QUYẾT ĐỊNH MƯỢN GƯƠM (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "🗡️ %s phải đánh Trảm hoặc cho vũ khí." % wait_name
+			turn_indicator.text = "ĐANG CHỜ %s QUYẾT ĐỊNH MƯỢN GƯƠM (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "%s phải đánh Trảm hoặc cho vũ khí."% wait_name
 
 	elif server_phase == "AWAIT_SLASH_DEFENSE":
 		_refresh_local_skill_buttons(my_seat)
@@ -10391,9 +12872,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				_prompt_dodge_reaction(atk_s, dmg, elem, slash_suit, server_waiting_timer)
 			dodge_time_left = float(server_waiting_timer)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
 			if is_tho_binh:
-				turn_indicator.text = "🛡️ [THỔ BINH] KHÔNG THỂ DÙNG ĐỠ 0->5 (%ds)" % server_waiting_timer
+				turn_indicator.text = "[THỔ BINH] KHÔNG THỂ DÙNG ĐỠ 0->5 (%ds)"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
@@ -10403,11 +12884,11 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				wait_gen = {}
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat)
 			if is_tho_binh:
-				turn_indicator.text = "🛡️ ĐANG CHỜ %s ĐỠ [THỔ BINH 0->5] (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "🛡️ %s bị Trảm bởi Tông Đản [Thổ Binh] (Cự ly ≤ 2: không thể dùng lá Đỡ từ 0 đến 5)..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s ĐỠ [THỔ BINH 0->5] (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "%s bị Trảm bởi Tông Đản [Thổ Binh] (Cự ly ≤ 2: không thể dùng lá Đỡ từ 0 đến 5)..."% wait_name
 			else:
-				turn_indicator.text = "🛡️ ĐANG CHỜ %s ĐỠ ĐÒN (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "🛡️ Đang chờ %s phản hồi đòn Trảm..." % wait_name
+				turn_indicator.text = "ĐANG CHỜ %s ĐỠ ĐÒN (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "Đang chờ %s phản hồi đòn Trảm..."% wait_name
 
 	elif server_phase == "AWAIT_AOE":
 		var active_c = state.get("activeCard", {})
@@ -10439,20 +12920,20 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				dodge_attacker_seat = atk_s
 				var is_giac_toi = "Giặc Tới" in aoe_name or "Bãi Cọc" in aoe_name
 				is_giac_toi_reaction = is_giac_toi
-				var prompt_title = "SÓNG DỮ" if aoe_name == "Sóng Dữ" else ("🪵 TRẢM GIẶC TỚI" if is_giac_toi else "🏹 NÉ MƯA TÊN LIÊN CHÂU")
+				var prompt_title = "SÓNG DỮ"if aoe_name == "Sóng Dữ"else ("TRẢM GIẶC TỚI"if is_giac_toi else "NÉ MƯA TÊN LIÊN CHÂU")
 				var prompt_desc = "⚠️ [%s] của %s đang tác động lên bạn!\nHãy chạm chọn 1 lá [Trảm] trên tay để Trảm Giặc hoặc bấm [CHỊU ĐÒN]:" % [aoe_name, atk_name] if is_giac_toi else "⚠️ [%s] của %s đang tác động lên bạn!\nHãy chạm chọn 1 lá [%s] trên tay để hóa giải hoặc bấm [CHỊU ĐÒN]:" % [aoe_name, atk_name, req_name]
 				var pass_txt = _format_damage_pass_text(_get_effect_damage(active_c))
 				var confirm_txt = "⚔️ DÙNG [TRẢM] TRẢM GIẶC" if is_giac_toi else "🛡️ ĐÁNH [%s] ĐỂ NÉ" % req_name.to_upper()
-				_prompt_reaction_modal(prompt_title, prompt_desc, req_name, pass_txt, confirm_txt, server_waiting_timer, (req_type == "DODGE" and not bool(active_c.get("bossWave", false))), true, true, false)
+				_prompt_reaction_modal(prompt_title, prompt_desc, req_name, pass_txt, confirm_txt, server_waiting_timer, (req_type == "DODGE"and not bool(active_c.get("bossWave", false))), true, true, false)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "⚠️ BẠN ĐANG BỊ TẤN CÔNG BỞI [%s] (%ds)!" % [aoe_name.to_upper(), server_waiting_timer]
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BẠN ĐANG BỊ TẤN CÔNG BỞI [%s] (%ds)!"% [aoe_name.to_upper(), server_waiting_timer]
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
-			turn_indicator.text = "🏹 [%s]: ĐANG CHỜ %s RA [%s] (%ds)..." % [aoe_name.to_upper(), wait_name, req_name.to_upper(), server_waiting_timer]
-			desc_text.text = "🏹 %s đang đợi %s ra lá [%s] để né..." % [aoe_name, wait_name, req_name]
+			turn_indicator.text = "[%s]: ĐANG CHỜ %s RA [%s] (%ds)..."% [aoe_name.to_upper(), wait_name, req_name.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang đợi %s ra lá [%s] để né..."% [aoe_name, wait_name, req_name]
 
 	elif server_phase == "AWAIT_DUEL":
 		var active_c = state.get("activeCard", {})
@@ -10480,7 +12961,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if server_waiting_seat == my_seat:
 			if not is_waiting_dodge:
 				dodge_attacker_seat = atk_s
-				var prompt_title = "⚔️ HUYẾT CHIẾN ĐỐI KHÁNG"
+				var prompt_title = "HUYẾT CHIẾN ĐỐI KHÁNG"
 				var prompt_desc = "⚠️ [Huyết Chiến] của %s đang đối kháng với bạn.\nHãy chạm chọn 1 lá Trảm để đáp trả hoặc bấm [NHẬN THUA]." % atk_name
 				if not phuc_ho_note.is_empty():
 					prompt_desc += "\n🐯 " + phuc_ho_note
@@ -10488,17 +12969,17 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				var confirm_txt = "⚔️ ĐÁP TRẢ [TRẢM]"
 				_prompt_reaction_modal(prompt_title, prompt_desc, "Trảm", pass_txt, confirm_txt, server_waiting_timer, false, true, true, false)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "⚔️ ĐẾN LƯỢT BẠN ĐÁNH TRẢM TRONG HUYẾT CHIẾN (%ds)!" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "ĐẾN LƯỢT BẠN ĐÁNH TRẢM TRONG HUYẾT CHIẾN (%ds)!"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
 			var slash_label = "%d lá Trảm" % remaining_slashes if remaining_slashes > 1 else "1 lá Trảm"
-			turn_indicator.text = "⚔️ HUYẾT CHIẾN: ĐANG CHỜ %s ĐÁNH %s (%ds)..." % [wait_name, slash_label, server_waiting_timer]
-			desc_text.text = "⚔️ Đang chờ %s đáp trả %s trong Huyết Chiến..." % [wait_name, slash_label]
+			turn_indicator.text = "HUYẾT CHIẾN: ĐANG CHỜ %s ĐÁNH %s (%ds)..."% [wait_name, slash_label, server_waiting_timer]
+			desc_text.text = "Đang chờ %s đáp trả %s trong Huyết Chiến..."% [wait_name, slash_label]
 			if not phuc_ho_note.is_empty():
-				desc_text.text += "\n🐯 " + phuc_ho_note
+				desc_text.text += "\n "+ phuc_ho_note
 
 	elif server_phase == "AWAIT_CHUYEN_CHE_RESPOND":
 		var caster_s = int(state.get("chuyenCheSourceSeat", 0))
@@ -10512,20 +12993,20 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if server_waiting_seat == my_seat:
 			if not is_waiting_dodge:
 				dodge_attacker_seat = caster_s
-				var prompt_title = "⚔️ CHUYÊN CHẾ ĐÒI TRẢM"
+				var prompt_title = "CHUYÊN CHẾ ĐÒI TRẢM"
 				var prompt_desc = "⚠️ [%s] vừa dùng [Chuyên Chế] hủy trang bị của bạn!\nHãy chạm chọn 1 lá Trảm để đáp trả hoặc bấm [CHỊU 1 SÁT THƯƠNG]." % caster_name
 				var pass_txt = "CHỊU 1 SÁT THƯƠNG"
 				var confirm_txt = "⚔️ ĐÁP TRẢ [TRẢM]"
 				_prompt_reaction_modal(prompt_title, prompt_desc, "Trảm", pass_txt, confirm_txt, server_waiting_timer, false, true, true, false)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "⚔️ CHUYÊN CHẾ: ĐÁP TRẢ 1 LÁ TRẢM HOẶC MẤT 1 MÁU (%ds)!" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "CHUYÊN CHẾ: ĐÁP TRẢ 1 LÁ TRẢM HOẶC MẤT 1 MÁU (%ds)!"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
-			turn_indicator.text = "⚔️ CHUYÊN CHẾ: ĐANG CHỜ %s ĐÁNH TRẢM (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "⚔️ Đang chờ %s ra 1 lá Trảm đối kháng [Chuyên Chế] của %s..." % [wait_name, caster_name]
+			turn_indicator.text = "CHUYÊN CHẾ: ĐANG CHỜ %s ĐÁNH TRẢM (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "Đang chờ %s ra 1 lá Trảm đối kháng [Chuyên Chế] của %s..."% [wait_name, caster_name]
 
 	elif server_phase == "AWAIT_NULLIFY":
 		var chain = state.get("nullifyChain", {})
@@ -10551,21 +13032,26 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		if server_waiting_seat == my_seat:
 			if not is_waiting_dodge:
 				dodge_attacker_seat = 0
-				var prompt_title = "📜 DIỆU KẾ PHÁ MƯU"
+				var prompt_title = "DIỆU KẾ PHÁ MƯU"
 				var action_intent = "phá bỏ hiệu ứng" if not is_canceled else "khôi phục hiệu lực"
 				var prompt_desc = "[%s] của %s đang tác động lên %s.\nHãy chạm chọn [Diệu Kế Phá Mưu] để %s [%s] lên %s, hoặc bấm [BỎ QUA]:" % [root_name, root_caster_name, root_target_name, action_intent, root_name, root_target_name]
 				var pass_txt = "BỎ QUA"
 				var confirm_txt = "📜 DÙNG DIỆU KẾ"
 				_prompt_reaction_modal(prompt_title, prompt_desc, "Diệu Kế", pass_txt, confirm_txt, server_waiting_timer, false, true, false, false)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "📜 BẠN CÓ MUỐN DÙNG DIỆU KẾ PHÁ MƯU KHÔNG (%ds)?" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BẠN CÓ MUỐN DÙNG DIỆU KẾ PHÁ MƯU KHÔNG (%ds)?"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
-			turn_indicator.text = "📜 ĐANG CÓ NGƯỜI SUY NGHĨ DÙNG DIỆU KẾ PHÁ MƯU (%ds)..." % server_waiting_timer
-			desc_text.text = "📜 Đang chờ một người chơi phản hồi Diệu Kế Phá Mưu..."
+			turn_indicator.text = "ĐANG CÓ NGƯỜI SUY NGHĨ DÙNG DIỆU KẾ PHÁ MƯU (%ds)..."% server_waiting_timer
+			desc_text.text = "Đang chờ một người chơi phản hồi Diệu Kế Phá Mưu..."
+		# Khung Kho Cứu Tế giữ nguyên trong lúc hỏi Diệu Kế, chỉ báo chung chung, không lộ ai đang được hỏi.
+		if is_instance_valid(harvest_modal) and harvest_modal.visible and "kho" in str(root_name).to_lower():
+			_harvest_set_status("📜 Đang hỏi Diệu Kế Phá Mưu cho lượt lấy bài của %s…" % root_target_name)
+			if harvest_timer_lbl:
+				harvest_timer_lbl.text = "%d giây"% server_waiting_timer
 
 	elif server_phase in ["AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD"]:
 		var active_hich = state.get("activeCard", {})
@@ -10593,15 +13079,15 @@ func _apply_network_game_state(state: Dictionary) -> void:
 					false
 				)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "📣 BỎ 1 LÁ NHẬN SỤC SÔI (+1 TẦM, TRẢM VÔ HẠN) (%ds)!" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BỎ 1 LÁ NHẬN SỤC SÔI (+1 TẦM, TRẢM VÔ HẠN) (%ds)!"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "📣 ĐANG CHỜ %s PHẢN HỒI HỊCH TƯỚNG SĨ (%ds)..." % [wait_name, server_waiting_timer]
+			turn_indicator.text = "ĐANG CHỜ %s PHẢN HỒI HỊCH TƯỚNG SĨ (%ds)..."% [wait_name, server_waiting_timer]
 
 	elif server_phase == "AWAIT_TARGET_CARD":
 		var sel = state.get("targetCardSelection", {})
@@ -10635,10 +13121,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			if effect_type == "COT_KINH_DISCARD":
 				var owner_seat_ck = int(sel.get("ownerSeat", 0))
 				var owner_name_ck = generals_data[owner_seat_ck].get("name", "Đinh Liễn") if generals_data.has(owner_seat_ck) else "Đinh Liễn"
-				turn_indicator.text = "🏛️ CỘT KINH: BỎ 1 LÁ TRÊN TAY (%ds)!" % server_waiting_timer
-				desc_text.text = "🏛️ [Cột Kinh]: Bạn bị %s chỉ định sau khi mất máu, bắt buộc phải chọn 1 lá bài trên tay để bỏ." % owner_name_ck
+				turn_indicator.text = "CỘT KINH: BỎ 1 LÁ TRÊN TAY (%ds)!"% server_waiting_timer
+				desc_text.text = "[Cột Kinh]: Bạn bị %s chỉ định sau khi mất máu, bắt buộc phải chọn 1 lá bài trên tay để bỏ."% owner_name_ck
 			else:
-				turn_indicator.text = "🗡️ BẠN ĐANG CHỌN BÀI MỤC TIÊU (%ds)!" % server_waiting_timer
+				turn_indicator.text = "BẠN ĐANG CHỌN BÀI MỤC TIÊU (%ds)!"% server_waiting_timer
 		else:
 			if card_pick_modal.visible:
 				card_pick_modal.visible = false
@@ -10647,11 +13133,109 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			if effect_type == "COT_KINH_DISCARD":
 				var owner_seat_ck = int(sel.get("ownerSeat", 0))
 				var owner_name_ck = generals_data[owner_seat_ck].get("name", "Đinh Liễn") if generals_data.has(owner_seat_ck) else "Đinh Liễn"
-				turn_indicator.text = "🏛️ %s ĐANG BỎ BÀI THEO CỘT KINH (%ds)..." % [wait_name.to_upper(), server_waiting_timer]
-				desc_text.text = "🏛️ %s bị %s chỉ định bởi [Cột Kinh], đang chọn 1 lá bài trên tay để tự bỏ..." % [wait_name, owner_name_ck]
+				turn_indicator.text = "%s ĐANG BỎ BÀI THEO CỘT KINH (%ds)..."% [wait_name.to_upper(), server_waiting_timer]
+				desc_text.text = "%s bị %s chỉ định bởi [Cột Kinh], đang chọn 1 lá bài trên tay để tự bỏ..."% [wait_name, owner_name_ck]
 			else:
-				turn_indicator.text = "🗡️ %s ĐANG CHỌN BÀI MỤC TIÊU (%ds)..." % [wait_name, server_waiting_timer]
-				desc_text.text = "🗡️ Đang chờ %s chọn lá bài để cướp hoặc phá..." % wait_name
+				turn_indicator.text = "%s ĐANG CHỌN BÀI MỤC TIÊU (%ds)..."% [wait_name, server_waiting_timer]
+				desc_text.text = "Đang chờ %s chọn lá bài để cướp hoặc phá..."% wait_name
+
+	elif server_phase in ["AWAIT_SKILL_6170", "AWAIT_SKILL_7180", "AWAIT_SKILL_DOT1", "AWAIT_SKILL_DOT2", "AWAIT_SKILL_35"]:
+		var prompt_6170 = state.get("skill7180Prompt", {}) if server_phase == "AWAIT_SKILL_7180" else (state.get("skillDot2Prompt", {}) if server_phase == "AWAIT_SKILL_DOT2" else (state.get("skillDot1Prompt", {}) if server_phase == "AWAIT_SKILL_DOT1" else (state.get("skill35Prompt", {}) if server_phase == "AWAIT_SKILL_35" else state.get("skill6170Prompt", {}))))
+		if not (prompt_6170 is Dictionary):
+			prompt_6170 = {}
+		var sid_6170 := str(prompt_6170.get("skill", state.get("waitingReactionType", ""))).to_lower()
+		if sid_6170 == "doi_nan_scroll":
+			sid_6170 = "doi_nan"
+		if sid_6170 == "da_vu_scroll":
+			sid_6170 = "da_vu"
+		if sid_6170 == "nghiem_hinh_choice":
+			sid_6170 = "nghiem_hinh"
+		if sid_6170 == "ai_lao_choice":
+			sid_6170 = "ai_lao"
+		if sid_6170 == "du_hang_open":
+			sid_6170 = "du_hang"
+		if sid_6170 == "mat_vu_place":
+			sid_6170 = "mat_vu"
+		if sid_6170 == "sat_that_mark":
+			sid_6170 = "sat_that"
+		if sid_6170 in ["khac_bia_collect", "khac_bia_use"]:
+			sid_6170 = "khac_bia"
+		if sid_6170 == "chieu_du_penalty":
+			sid_6170 = "chieu_du"
+		var info_6170: Dictionary = SKILL_6170.get(sid_6170, {})
+		var name_6170 := str(info_6170.get("name", sid_6170))
+		var desc_6170 := str(prompt_6170.get("description", ""))
+		if desc_6170.is_empty():
+			desc_6170 = "[%s] Bạn có muốn kích hoạt kỹ năng này không?" % name_6170
+		var signature_6170 := "%s|%d|%d|%s|%s" % [sid_6170, int(prompt_6170.get("ownerSeat", 0)), int(prompt_6170.get("targetSeat", 0)), desc_6170, str(prompt_6170.get("options", []))]
+		if server_waiting_seat == my_seat:
+			if signature_6170 != skill_6170_prompt_signature and not reaction_submission_pending:
+				skill_6170_prompt_signature = signature_6170
+				var options_91100: Array = prompt_6170.get("options", []) if prompt_6170.get("options", []) is Array else []
+				if not options_91100.is_empty():
+					du_chan_pending_card_id = ""
+					var pick_options: Array = []
+					for opt_91100 in options_91100:
+						if opt_91100 is Dictionary:
+							pick_options.append({"zone": "CHOICE", "token": str(opt_91100.get("id", "")), "label": str(opt_91100.get("label", ""))})
+					_show_card_pick_modal(false, my_seat, {"effectType": "DU_CHAN_COLOR", "options": pick_options,
+						"promptTitle": str(prompt_6170.get("title", "")), "promptDesc": desc_6170,
+						"confirmText": str(prompt_6170.get("confirmText", "")), "passText": str(prompt_6170.get("passText", ""))})
+				elif sid_6170 == "du_chan":
+					du_chan_pending_card_id = ""
+					_show_card_pick_modal(false, my_seat, {"effectType": "DU_CHAN_COLOR", "options": [{"zone": "CHOICE", "token": "RED", "label": "◆ ĐỎ"}, {"zone": "CHOICE", "token": "BLACK", "label": "■ ĐEN"}, {"zone": "CHOICE", "token": "WHITE", "label": "▲ CAM"}, {"zone": "CHOICE", "token": "YELLOW", "label": "● XANH DƯƠNG"}]})
+				else:
+					_prompt_reaction_modal("%s %s" % [str(info_6170.get("icon", "")), name_6170.to_upper()], desc_6170, str(info_6170.get("prompt_card", "NONE")), "BỎ QUA", "⚔️ KÍCH HOẠT %s" % name_6170.to_upper(), float(server_waiting_timer), false, true, false, false)
+					custom_reaction_callback = func(accepted: bool, card_info: Dictionary):
+						NetworkClient.send_respond_action(accepted, str(card_info.get("id", "")) if accepted else "")
+			turn_indicator.text = "%s: ĐẾN LƯỢT BẠN PHẢN HỒI (%ds)!" % [name_6170.to_upper(), server_waiting_timer]
+		else:
+			skill_6170_prompt_signature = ""
+			var wait_gen_6170 = generals_data.get(server_waiting_seat, {})
+			var wait_name_6170 = wait_gen_6170.get("name", "Ghế %d" % server_waiting_seat) if wait_gen_6170 is Dictionary else "Ghế %d" % server_waiting_seat
+			turn_indicator.text = "%s: ĐANG CHỜ %s PHẢN HỒI (%ds)..." % [name_6170.to_upper(), str(wait_name_6170).to_upper(), server_waiting_timer]
+			desc_text.text = desc_6170
+
+	elif server_phase == "AWAIT_SKILL_8190":
+		var prompt_8190 = state.get("skill8190Prompt", {})
+		if not (prompt_8190 is Dictionary):
+			prompt_8190 = {}
+		var sid_8190 := str(prompt_8190.get("skill", state.get("waitingReactionType", ""))).to_lower()
+		var info_8190: Dictionary = SKILL_8190.get(sid_8190, {})
+		var name_8190 := str(info_8190.get("name", sid_8190))
+		var desc_8190 := str(prompt_8190.get("description", ""))
+		if desc_8190.is_empty():
+			desc_8190 = "[%s] Bạn có muốn kích hoạt kỹ năng này không?" % name_8190
+		var req_8190 := str(prompt_8190.get("promptCard", prompt_8190.get("requiredType", "")))
+		if req_8190.is_empty():
+			req_8190 = str(info_8190.get("prompt_card", "NONE"))
+		var pass_8190 := str(prompt_8190.get("passText", "BỎ QUA"))
+		var confirm_8190 := str(prompt_8190.get("confirmText", "⚔️ KÍCH HOẠT %s" % name_8190.to_upper()))
+		var signature_8190 := "%s|%d|%d|%s|%s|%s" % [sid_8190, int(prompt_8190.get("ownerSeat", 0)), int(prompt_8190.get("targetSeat", 0)), desc_8190, req_8190, str(prompt_8190.get("options", []))]
+		if server_waiting_seat == my_seat:
+			if signature_8190 != skill_8190_prompt_signature and not reaction_submission_pending:
+				skill_8190_prompt_signature = signature_8190
+				var options_8190: Array = prompt_8190.get("options", []) if prompt_8190.get("options", []) is Array else []
+				if not options_8190.is_empty():
+					du_chan_pending_card_id = ""
+					var pick_options_8190: Array = []
+					for opt_8190 in options_8190:
+						if opt_8190 is Dictionary:
+							pick_options_8190.append({"zone": "CHOICE", "token": str(opt_8190.get("id", "")), "label": str(opt_8190.get("label", ""))})
+					_show_card_pick_modal(false, my_seat, {"effectType": "DU_CHAN_COLOR", "options": pick_options_8190,
+						"promptTitle": str(prompt_8190.get("title", "")), "promptDesc": desc_8190,
+						"confirmText": confirm_8190, "passText": pass_8190})
+				else:
+					_prompt_reaction_modal("%s %s" % [str(info_8190.get("icon", "")), name_8190.to_upper()], desc_8190, req_8190, pass_8190, confirm_8190, float(server_waiting_timer), false, true, false, false)
+					custom_reaction_callback = func(accepted: bool, card_info: Dictionary):
+						NetworkClient.send_respond_action(accepted, str(card_info.get("id", "")) if accepted else "")
+			turn_indicator.text = "%s: ĐẾN LƯỢT BẠN PHẢN HỒI (%ds)!" % [name_8190.to_upper(), server_waiting_timer]
+		else:
+			skill_8190_prompt_signature = ""
+			var wait_gen_8190 = generals_data.get(server_waiting_seat, {})
+			var wait_name_8190 = wait_gen_8190.get("name", "Ghế %d" % server_waiting_seat) if wait_gen_8190 is Dictionary else "Ghế %d" % server_waiting_seat
+			turn_indicator.text = "%s: ĐANG CHỜ %s PHẢN HỒI (%ds)..." % [name_8190.to_upper(), str(wait_name_8190).to_upper(), server_waiting_timer]
+			desc_text.text = desc_8190
 
 	elif server_phase == "AWAIT_TRAN_TIEN":
 		if server_waiting_seat == my_seat and not dodge_modal.visible:
@@ -10664,13 +13248,13 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				"❤️ HỒI 1 MÁU"
 			)
 			custom_reaction_callback = func(choose_heal: bool, _card_info: Dictionary):
-				if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+				if NetworkClient and NetworkClient.is_connected_to_server:
 					NetworkClient.send_respond_action(choose_heal, "HEAL_1" if choose_heal else "DRAW_2")
-			turn_indicator.text = "⚔️ TRẬN TIỀN: CHỌN RÚT 2 LÁ HOẶC HỒI 1 MÁU (%ds)!" % server_waiting_timer
+			turn_indicator.text = "TRẬN TIỀN: CHỌN RÚT 2 LÁ HOẶC HỒI 1 MÁU (%ds)!"% server_waiting_timer
 		else:
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "⚔️ ĐANG CHỜ %s CHỌN TRẬN TIỀN (%ds)..." % [wait_name, server_waiting_timer]
+			turn_indicator.text = "ĐANG CHỜ %s CHỌN TRẬN TIỀN (%ds)..."% [wait_name, server_waiting_timer]
 
 	elif server_phase == "AWAIT_DOAN_DAO_CHOICE":
 		if server_waiting_seat == my_seat and not dodge_modal.visible:
@@ -10689,11 +13273,11 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				"🗡️ HỦY 2 LÁ CỦA MỤC TIÊU"
 			)
 			custom_reaction_callback = func(use_dao: bool, _card_info: Dictionary):
-				if NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+				if NetworkClient and NetworkClient.is_connected_to_server:
 					NetworkClient.send_respond_action(use_dao, "")
-			turn_indicator.text = "🗡️ CHỌN HIỆU ỨNG ĐOẢN ĐAO (%ds)!" % server_waiting_timer
+			turn_indicator.text = "CHỌN HIỆU ỨNG ĐOẢN ĐAO (%ds)!"% server_waiting_timer
 		else:
-			turn_indicator.text = "🗡️ ĐANG CHỜ NGƯỜI ĐÁNH CHỌN HIỆU ỨNG ĐOẢN ĐAO (%ds)..." % server_waiting_timer
+			turn_indicator.text = "ĐANG CHỜ NGƯỜI ĐÁNH CHỌN HIỆU ỨNG ĐOẢN ĐAO (%ds)..."% server_waiting_timer
 
 	elif server_phase == "AWAIT_HARVEST":
 		var wait_gen = generals_data.get(server_waiting_seat, {})
@@ -10715,6 +13299,14 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			if pool_card is Dictionary:
 				pool_ids.append(str(pool_card.get("id", "")))
 		pool_signature = "%s|%s|%d" % [",".join(pool_ids), ",".join(picked_ids), server_waiting_seat]
+		if picked_ids.is_empty():
+			harvest_picker_names.clear()
+		# Lá vừa bị lấy thuộc về người vừa giữ lượt chọn trước đó: gắn tên lên lá.
+		for picked_id in picked_ids:
+			if not harvest_picker_names.has(picked_id) and harvest_last_waiting_seat > 0:
+				harvest_picker_names[picked_id] = str(generals_data.get(harvest_last_waiting_seat, {}).get("name", ""))
+		harvest_last_waiting_seat = server_waiting_seat
+		harvest_status_override = ""
 		var harvest_visible = is_instance_valid(harvest_modal) and harvest_modal.visible
 		var can_choose_harvest = server_waiting_seat == my_seat and not harvest_choice_sent
 		if pool.is_empty():
@@ -10722,12 +13314,12 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 		elif not harvest_visible or harvest_modal_signature != pool_signature:
 			_show_harvest_modal(pool, false, picked_ids, can_choose_harvest, server_waiting_seat)
 		if harvest_timer_lbl:
-			harvest_timer_lbl.text = "%d giây" % server_waiting_timer
+			harvest_timer_lbl.text = "%d giây"% server_waiting_timer
 
 		if server_waiting_seat == my_seat:
-			turn_indicator.text = "Kho Cứu Tế · %s" % ("Đã gửi lựa chọn" if harvest_choice_sent else "Đến lượt bạn")
+			turn_indicator.text = "Kho Cứu Tế · %s"% ("Đã gửi lựa chọn"if harvest_choice_sent else "Đến lượt bạn")
 		else:
-			turn_indicator.text = "Kho Cứu Tế · Lượt %s" % wait_name
+			turn_indicator.text = "Kho Cứu Tế · Lượt %s"% wait_name
 
 	elif server_phase == "AWAIT_THUY_TRIEU_RUT_GIVE":
 		var tide_selection = state.get("thuyTrieuRutSelection", {})
@@ -10750,13 +13342,13 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			if not is_waiting_thuy_trieu_rut_give and not thuy_trieu_rut_give_sent:
 				_prompt_thuy_trieu_rut_give(giver_seat, receiver_seat, server_waiting_timer)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "🌊 BẠN PHẢI ĐƯA 1 LÁ CHO %s (%ds)!" % [receiver_name.to_upper(), server_waiting_timer]
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BẠN PHẢI ĐƯA 1 LÁ CHO %s (%ds)!"% [receiver_name.to_upper(), server_waiting_timer]
 		else:
 			if is_waiting_thuy_trieu_rut_give:
 				_close_thuy_trieu_rut_give_prompt()
-			turn_indicator.text = "🌊 THỦY TRIỀU RÚT: ĐANG CHỜ %s ĐƯA 1 LÁ (%ds)..." % [giver_name, server_waiting_timer]
-			desc_text.text = "🌊 %s phải đưa 1 lá cho %s. Nếu lá đưa không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 1 sát thương Thủy." % [giver_name, receiver_name]
+			turn_indicator.text = "THỦY TRIỀU RÚT: ĐANG CHỜ %s ĐƯA 1 LÁ (%ds)..."% [giver_name, server_waiting_timer]
+			desc_text.text = "%s phải đưa 1 lá cho %s. Nếu lá đưa không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí."% [giver_name, receiver_name]
 
 	elif server_phase == "AWAIT_DRUM_CHOICE":
 		var drum_sel = state.get("drumSelection", {})
@@ -10771,11 +13363,11 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			if not is_waiting_dodge:
 				dodge_attacker_seat = owner_s
 				_prompt_reaction_modal(
-					"🥁 ĐIỂM TRỐNG - TRỐNG ĐỒNG",
-				"🥁 [Điểm Trống] của %s đang tác động lên %s.\nBạn phải chọn: chạm 1 lá bài trên tay để BỎ hoặc LỘ BÀI cho %s xem." % [owner_name, target_name, owner_name],
+					"ĐIỂM TRỐNG - TRỐNG ĐỒNG",
+				"[Điểm Trống] của %s đang tác động lên %s.\nBạn phải chọn: chạm 1 lá bài trên tay để BỎ hoặc LỘ BÀI cho %s xem." % [owner_name, target_name, owner_name],
 					"Bài",
-					"👁️ LỘ BÀI TRÊN TAY",
-					"🗑️ BỎ",
+					"LỘ BÀI TRÊN TAY",
+					"BỎ",
 					server_waiting_timer,
 					false,
 					true,
@@ -10783,14 +13375,14 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 					false
 				)
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "🥁 ĐIỂM TRỐNG: BẠN PHẢI BỎ 1 LÁ HOẶC LỘ BÀI (%ds)!" % server_waiting_timer
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "ĐIỂM TRỐNG: BẠN PHẢI BỎ 1 LÁ HOẶC LỘ BÀI (%ds)!"% server_waiting_timer
 		else:
 			if is_waiting_dodge:
 				dodge_modal.visible = false
 				is_waiting_dodge = false
-			turn_indicator.text = "🥁 ĐIỂM TRỐNG: ĐANG CHỜ %s CHỌN (%ds)..." % [target_name, server_waiting_timer]
-			desc_text.text = "🥁 %s đang chọn: bỏ 1 lá bài hoặc lộ toàn bộ bài trên tay cho %s xem..." % [target_name, owner_name]
+			turn_indicator.text = "ĐIỂM TRỐNG: ĐANG CHỜ %s CHỌN (%ds)..."% [target_name, server_waiting_timer]
+			desc_text.text = "%s đang chọn: bỏ 1 lá bài hoặc lộ toàn bộ bài trên tay cho %s xem..."% [target_name, owner_name]
 
 	elif server_phase == "AWAIT_SONG_CUNG_FOLLOW_UP":
 		card_play_btn.visible = false
@@ -10805,8 +13397,8 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			if not is_waiting_song_cung:
 				_prompt_song_cung_modal(target_s, server_waiting_timer, int(active_c.get("damage", 1)), str(active_c.get("element", "NORMAL")))
 			if dodge_timer_lbl:
-				dodge_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
-			turn_indicator.text = "🏹 BẠN CÓ MUỐN KÍCH HOẠT SONG CUNG ÉP %s CHỊU ĐÒN (%ds)?" % [tgt_name.to_upper(), server_waiting_timer]
+				dodge_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
+			turn_indicator.text = "BẠN CÓ MUỐN KÍCH HOẠT SONG CUNG ÉP %s CHỊU ĐÒN (%ds)?"% [tgt_name.to_upper(), server_waiting_timer]
 		else:
 			if is_waiting_song_cung:
 				_close_song_cung_modal()
@@ -10815,8 +13407,8 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				is_waiting_dodge = false
 			var wait_gen = generals_data.get(server_waiting_seat, {})
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat) if wait_gen is Dictionary else "Ghế %d" % server_waiting_seat
-			turn_indicator.text = "🏹 SONG CUNG: ĐANG CHỜ %s QUYẾT ĐỊNH (%ds)..." % [wait_name, server_waiting_timer]
-			desc_text.text = "🏹 %s đang chọn bỏ 2 lá trên tay hoặc đang mang để ép %s chịu sát thương..." % [wait_name, tgt_name]
+			turn_indicator.text = "SONG CUNG: ĐANG CHỜ %s QUYẾT ĐỊNH (%ds)..."% [wait_name, server_waiting_timer]
+			desc_text.text = "%s đang chọn bỏ 2 lá trên tay hoặc đang mang để ép %s chịu sát thương..."% [wait_name, tgt_name]
 
 	elif server_phase == "AWAIT_NEAR_DEATH":
 		var victim_seat = int(state.get("nearDeathVictimSeat", 0))
@@ -10829,7 +13421,7 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			if not is_waiting_rescue:
 				_prompt_rescue_reaction(victim_seat, server_waiting_timer)
 			if rescue_timer_lbl:
-				rescue_timer_lbl.text = "⏳ Còn lại: %ds" % server_waiting_timer
+				rescue_timer_lbl.text = "⏳ Còn lại: %ds"% server_waiting_timer
 		else:
 			if is_waiting_rescue:
 				_close_rescue_modal()
@@ -10839,8 +13431,8 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 			var wait_name = wait_gen.get("name", "Ghế %d" % server_waiting_seat)
 			var victim_gen = generals_data.get(victim_seat, {})
 			var victim_name = victim_gen.get("name", "Ghế %d" % victim_seat) if victim_gen is Dictionary else "Ghế %d" % victim_seat
-			turn_indicator.text = "💮 ĐANG CHỜ %s SUY NGHĨ CÓ CỨU %s HAY KHÔNG (%ds)..." % [wait_name.to_upper(), victim_name.to_upper(), server_waiting_timer]
-			desc_text.text = "%s đang quyết định tự cứu." % wait_name if server_waiting_seat == victim_seat else "%s đang quyết định cứu %s." % [wait_name, victim_name]
+			turn_indicator.text = "ĐANG CHỜ %s SUY NGHĨ CÓ CỨU %s HAY KHÔNG (%ds)..."% [wait_name.to_upper(), victim_name.to_upper(), server_waiting_timer]
+			desc_text.text = "%s đang quyết định tự cứu."% wait_name if server_waiting_seat == victim_seat else "%s đang quyết định cứu %s."% [wait_name, victim_name]
 
 	elif server_phase == "DISCARD":
 		_clear_all_skill_targeting()
@@ -10853,7 +13445,17 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 
 		if server_turn_seat == my_seat:
 			is_player_turn = true
-			var excess = max(0, generals_data[my_seat]["hand_count"] - _get_general_hand_limit(generals_data[my_seat]))
+			# Server la nguon su that: da vao DISCARD thi chac chan con bai thua,
+			# du gioi han client tinh lech (bonus cuc bo) cho excess=0. Dung so la
+			# that tren tay + excess server ghi trong lastAction, toi thieu 1;
+			# bo tung dot, state ke tiep se cap nhat so con lai.
+			var hand_now = maxi(int(generals_data[my_seat].get("hand_count", 0)), hand_container.get_child_count())
+			var excess = max(0, hand_now - _get_general_hand_limit(generals_data[my_seat]))
+			var last_act = state.get("lastAction", {})
+			if last_act is Dictionary and str(last_act.get("type", "")) == "DISCARD_PHASE":
+				excess = maxi(excess, int(last_act.get("excess", 0)))
+			if not discard_submission_pending:
+				excess = maxi(excess, 1)
 			if not is_discard_phase and excess > 0:
 				_enter_discard_phase(excess)
 			elif is_discard_phase:
@@ -10863,15 +13465,15 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 				_update_action_btn()
 				card_play_btn.visible = excess > 0 or discard_submission_pending
 			current_turn_timer = float(server_waiting_timer)
-			turn_indicator.text = "🗑️ BẠN CẦN BỎ %d LÁ BÀI THỪA (%ds)!" % [cards_to_discard_count, server_waiting_timer]
+			turn_indicator.text = "BẠN CẦN BỎ %d LÁ BÀI THỪA (%ds)!"% [cards_to_discard_count, server_waiting_timer]
 			if generals_data.has(my_seat) and generals_data[my_seat].has("avatar_node") and is_instance_valid(generals_data[my_seat]["avatar_node"]):
 				generals_data[my_seat]["avatar_node"].update_turn_timer(server_waiting_timer)
 		else:
 			is_player_turn = false
 			is_discard_phase = false
 			card_play_btn.visible = false
-			turn_indicator.text = "🗑️ %s ĐANG BỎ BÀI THỪA (%ds)..." % [turn_gen_name, server_waiting_timer]
-			desc_text.text = "🗑️ %s đang bỏ bớt bài thừa trên tay..." % turn_gen_name
+			turn_indicator.text = "%s ĐANG BỎ BÀI THỪA (%ds)..."% [turn_gen_name, server_waiting_timer]
+			desc_text.text = "%s đang bỏ bớt bài thừa trên tay..."% turn_gen_name
 			if generals_data.has(server_turn_seat) and generals_data[server_turn_seat].has("avatar_node") and is_instance_valid(generals_data[server_turn_seat]["avatar_node"]):
 				generals_data[server_turn_seat]["avatar_node"].update_turn_timer(server_waiting_timer)
 
@@ -10900,6 +13502,7 @@ Hãy chọn rút 2 lá bài hoặc hồi 1 Máu:",
 	if state.get("status") == "FINISHED" and not is_game_over:
 		is_game_over = true
 		_check_victory_condition()
+	_ct0010_sync_prompt(state)
 	_update_dead_exit_button_visibility()
 
 func _get_rescue_requirement_text(victim_seat: int) -> String:
@@ -10913,11 +13516,11 @@ func _get_rescue_requirement_text(victim_seat: int) -> String:
 		var card_sub_type = int(info.get("subType", -1))
 		if card_sub_type == 4 or "bánh chưng" in card_name:
 			banh_count += 1
-		elif card_sub_type == 5 or "hủ rượu" in card_name:
+		elif card_sub_type == 5 or ("hủ rượu" in card_name or "miếng trầu" in card_name):
 			ruou_count += 1
 
 	if victim_seat == my_seat:
-		return "Tự cứu cần %d lá. Bạn có %d Bánh Chưng và %d Hủ Rượu." % [cards_needed, banh_count, ruou_count]
+		return "Tự cứu cần %d lá. Bạn có %d Bánh Chưng và %d Miếng Trầu." % [cards_needed, banh_count, ruou_count]
 	return "Cứu cần %d Bánh Chưng. Bạn có %d." % [cards_needed, banh_count]
 
 func _get_valid_rescue_cards(victim_seat: int) -> Array:
@@ -10928,7 +13531,7 @@ func _get_valid_rescue_cards(victim_seat: int) -> Array:
 		var c_sub_type = int(info.get("subType", -1))
 		if c_sub_type == 4 or "bánh chưng" in c_name:
 			valid_list.append(card_ui)
-		elif (c_sub_type == 5 or "hủ rượu" in c_name) and victim_seat == my_seat:
+		elif (c_sub_type == 5 or ("hủ rượu" in c_name or "miếng trầu" in c_name)) and victim_seat == my_seat:
 			valid_list.append(card_ui)
 	return valid_list
 
@@ -10960,7 +13563,41 @@ func _close_rescue_modal() -> void:
 	thien_tam_btn.set_pressed_no_signal(false)
 	_set_reaction_hand_focus(false)
 
+func _rescue_gate_wait_msec() -> int:
+	if ai_fast_forward_active:
+		return 0
+	var until_msec: int = maxi(judgement_visual_until_msec, damage_visual_until_msec)
+	return maxi(0, until_msec - Time.get_ticks_msec())
+
+func _flush_pending_rescue_prompt() -> void:
+	rescue_prompt_defer_scheduled = false
+	if pending_rescue_prompt.is_empty():
+		return
+	var pending := pending_rescue_prompt
+	pending_rescue_prompt = {}
+	var waited_sec: int = int(ceil(float(Time.get_ticks_msec() - int(pending.get("requested_at", Time.get_ticks_msec()))) / 1000.0))
+	var remaining: int = maxi(1, int(pending.get("seconds", 40)) - waited_sec)
+	_prompt_rescue_reaction(int(pending.get("victim_seat", 0)), remaining)
+
+func _flush_pending_near_death() -> void:
+	near_death_defer_scheduled = false
+	var victim_seat := pending_near_death_victim
+	pending_near_death_victim = -1
+	if victim_seat > 0:
+		_prompt_near_death_check(victim_seat)
+
 func _prompt_rescue_reaction(victim_seat: int, seconds: int = 40) -> void:
+	var gate_wait := _rescue_gate_wait_msec()
+	if gate_wait > 0 and not ai_fast_forward_active:
+		# Phán xét / hiệu ứng mất máu chưa diễn xong: giữ hỏi cứu lại, trừ dần thời gian chờ vào đồng hồ cứu.
+		if pending_rescue_prompt.is_empty():
+			pending_rescue_prompt = {"victim_seat": victim_seat, "seconds": seconds, "requested_at": Time.get_ticks_msec()}
+		else:
+			pending_rescue_prompt["victim_seat"] = victim_seat
+		if not rescue_prompt_defer_scheduled:
+			rescue_prompt_defer_scheduled = true
+			get_tree().create_timer(float(gate_wait) / 1000.0).timeout.connect(_flush_pending_rescue_prompt, CONNECT_ONE_SHOT)
+		return
 	if ai_fast_forward_active or not generals_data.has(my_seat) or not bool(generals_data[my_seat].get("is_alive", true)):
 		_on_rescue_passed()
 		return
@@ -10985,19 +13622,24 @@ func _prompt_rescue_reaction(victim_seat: int, seconds: int = 40) -> void:
 	_set_action_clock(my_seat, seconds, "Cứu")
 
 	var who_text = "BẠN ĐANG HẤP HỐI!" if victim_seat == my_seat else ("TƯỚNG %s ĐANG CẬN TỬ!" % victim["name"])
-	var req_label = "Bánh Chưng hoặc Hủ Rượu" if victim_seat == my_seat else "Bánh Chưng"
-	rescue_desc_lbl.text = "%s\n%s" % [who_text, _get_rescue_requirement_text(victim_seat)]
+	var req_label = "Bánh Chưng hoặc Miếng Trầu" if victim_seat == my_seat else "Bánh Chưng"
+	rescue_desc_lbl.text = "%s\n%s"% [who_text, _get_rescue_requirement_text(victim_seat)]
 	rescue_pass_btn.text = "Bỏ lượt cứu"
-	rescue_confirm_btn.text = "✅ CHỌN LÁ TRÊN TAY ĐỂ CỨU"
+	rescue_pass_btn.disabled = false
+	rescue_pass_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	rescue_confirm_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	rescue_modal.move_to_front()
+	rescue_confirm_btn.text = "CHỌN LÁ TRÊN TAY ĐỂ CỨU"
 	rescue_confirm_btn.disabled = true
-	rescue_timer_lbl.text = "⏳ Còn lại: %ds" % seconds
+	rescue_timer_lbl.text = "⏳ Còn lại: %ds"% seconds
 
 	if rescue_card_selector_scroll and is_instance_valid(rescue_card_selector_scroll):
 		rescue_card_selector_scroll.visible = false
 
 	_set_reaction_hand_focus(true, "Cứu", victim_seat)
-	desc_text.text = "🆘 Hãy bấm trực tiếp lá [%s] sáng trên tay bạn để chọn cứu!" % req_label
+	desc_text.text = "Hãy bấm trực tiếp lá [%s] sáng trên tay bạn để chọn cứu!"% req_label
 
+	_lift_reaction_modal(rescue_modal)
 	rescue_modal.visible = true
 
 func _close_dodge_reaction_state() -> void:
@@ -11035,6 +13677,7 @@ func _prompt_oai_nhuoc(active_card_value: Variant, timeout_sec: float) -> void:
 	selected_dodge_card_ui = null
 	selected_oai_nhuoc_card_nodes.clear()
 	custom_reaction_callback = Callable()
+	_apply_decision_hierarchy(dodge_modal, "Dim/Box", _decision_severity("Bài", "Oai Nhược"))
 	dodge_time_left = timeout_sec
 	current_waiting_seat = my_seat
 	current_waiting_timer = timeout_sec
@@ -11045,12 +13688,12 @@ func _prompt_oai_nhuoc(active_card_value: Variant, timeout_sec: float) -> void:
 		generals_data[dodge_attacker_seat]["avatar_node"].set_turn_active(false)
 	current_reaction_required_type = "Bài"
 	current_reaction_allow_dodge_as_slash = false
-	current_reaction_pass_text = "💥 CHỊU %d SÁT THƯƠNG" % incoming_slash_damage
-	current_reaction_confirm_prefix = "🛡️ BỎ 1 LÁ + ĐỠ"
+	current_reaction_pass_text = "CHỊU %d SÁT THƯƠNG" % incoming_slash_damage
+	current_reaction_confirm_prefix = "BỎ 1 LÁ + ĐỠ"
 	if dodge_title_lbl and is_instance_valid(dodge_title_lbl):
-		dodge_title_lbl.text = "🐘 OAI NHƯỢC"
+		dodge_title_lbl.text = "OAI NHƯỢC"
 	dodge_desc_lbl.text = "Chọn đúng 2 lá trên tay, trong đó có ít nhất 1 lá Đỡ hợp lệ; hoặc chịu sát thương của đòn Trảm."
-	dodge_timer_lbl.text = "⏳ Còn lại: %ds" % int(timeout_sec)
+	dodge_timer_lbl.text = "⏳ Còn lại: %ds"% int(timeout_sec)
 	dodge_pass_btn.text = current_reaction_pass_text
 	dodge_pass_btn.visible = true
 	dodge_pass_btn.disabled = false
@@ -11085,7 +13728,7 @@ func _handle_oai_nhuoc_card_selection(card_node: Control) -> void:
 		if card_node.has_method("set_selected"):
 			card_node.set_selected(true)
 	else:
-		desc_text.text = "❌ Nghĩa Tử chỉ cho chọn 1 lá." if is_waiting_nghia_tu else "❌ Oai Nhược chỉ cho chọn đúng 2 lá. Bỏ chọn một lá trước."
+		desc_text.text = "Nghĩa Tử chỉ cho chọn 1 lá."if is_waiting_nghia_tu else "Oai Nhược chỉ cho chọn đúng 2 lá. Bỏ chọn một lá trước."
 		AudioManager.play_skill()
 		return
 	AudioManager.play_card_select()
@@ -11095,10 +13738,10 @@ func _update_oai_nhuoc_selection() -> void:
 	if is_waiting_nghia_tu:
 		var nghia_tu_valid := selected_oai_nhuoc_card_nodes.size() == 1
 		dodge_confirm_btn.disabled = not nghia_tu_valid
-		dodge_confirm_btn.text = "🛡️ CHỊU THAY (%d/1)" % selected_oai_nhuoc_card_nodes.size()
+		dodge_confirm_btn.text = "CHỊU THAY (%d/1)"% selected_oai_nhuoc_card_nodes.size()
 		if dodge_selected_lbl:
-			dodge_selected_lbl.text = "Đã chọn %d/1 lá" % selected_oai_nhuoc_card_nodes.size()
-		desc_text.text = "🛡️ Có thể xác nhận Nghĩa Tử." if nghia_tu_valid else "👉 Chọn 1 lá để chịu thay 1 sát thương."
+			dodge_selected_lbl.text = "Đã chọn %d/1 lá"% selected_oai_nhuoc_card_nodes.size()
+		desc_text.text = "Có thể xác nhận Nghĩa Tử."if nghia_tu_valid else "Chọn 1 lá để chịu thay 1 sát thương."
 		return
 	var has_valid_dodge := false
 	for card_node in selected_oai_nhuoc_card_nodes:
@@ -11107,11 +13750,11 @@ func _update_oai_nhuoc_selection() -> void:
 			break
 	var valid := selected_oai_nhuoc_card_nodes.size() == 2 and has_valid_dodge
 	dodge_confirm_btn.disabled = not valid
-	dodge_confirm_btn.text = "🛡️ BỎ 1 LÁ + ĐỠ (%d/2)" % selected_oai_nhuoc_card_nodes.size()
+	dodge_confirm_btn.text = "BỎ 1 LÁ + ĐỠ (%d/2)"% selected_oai_nhuoc_card_nodes.size()
 	dodge_confirm_btn.modulate = Color(0.65, 1.0, 0.65) if valid else Color.WHITE
 	if dodge_selected_lbl:
-		dodge_selected_lbl.text = "Đã chọn %d/2 lá%s" % [selected_oai_nhuoc_card_nodes.size(), " — hợp lệ" if valid else " — cần có 1 lá Đỡ hợp lệ"]
-	desc_text.text = "🛡️ Có thể xác nhận Oai Nhược." if valid else "👉 Chọn đúng 2 lá, trong đó có ít nhất 1 lá Đỡ hợp lệ."
+		dodge_selected_lbl.text = "Đã chọn %d/2 lá%s"% [selected_oai_nhuoc_card_nodes.size(), "— hợp lệ"if valid else "— cần có 1 lá Đỡ hợp lệ"]
+	desc_text.text = "Có thể xác nhận Oai Nhược."if valid else "Chọn đúng 2 lá, trong đó có ít nhất 1 lá Đỡ hợp lệ."
 
 func _close_oai_nhuoc_prompt() -> void:
 	_close_dodge_reaction_state()
@@ -11136,23 +13779,23 @@ func _test_scroll_aim() -> bool:
 	_on_general_avatar_clicked(2)
 	checks.hand_only = selected_target_seat == 2 and not card_play_btn.disabled
 	steal.card_drag_started.emit(steal, far_pos)
-	checks.range_hint = "Ngoài tầm" in drag_drop_hint_lbl.text
+	checks.range_hint = "Ngoài tầm"in drag_drop_hint_lbl.text
 	steal.card_drag_released.emit(steal, far_pos)
 	checks.no_stale_play = selected_card_ui == steal and selected_target_seat < 0 and card_play_btn.disabled and pending_target_scroll.is_empty()
 	_on_general_avatar_clicked(2)
 	near.hand_count = 0
 	_on_card_play_btn_clicked()
-	checks.final_guard = "Hết bài" in desc_text.text and selected_card_ui == steal and card_play_btn.disabled
+	checks.final_guard = "Hết bài"in desc_text.text and selected_card_ui == steal and card_play_btn.disabled
 	near.equipped_armor = "Giáp Đồng Sơn Vi"
 	_on_general_avatar_clicked(2)
 	checks.equipment_only = not card_play_btn.disabled
 	near.hero_id = 46
 	_on_general_avatar_clicked(2)
-	checks.thiet_dien = card_play_btn.disabled and "Thiết Diện" in desc_text.text
+	checks.thiet_dien = card_play_btn.disabled and "Thiết Diện"in desc_text.text
 	near.hero_id = 37
 	near.hp = 1
 	_on_general_avatar_clicked(2)
-	checks.ngoa_trieu = card_play_btn.disabled and "Ngọa Triều" in desc_text.text
+	checks.ngoa_trieu = card_play_btn.disabled and "Ngọa Triều"in desc_text.text
 	near.hp = 2
 	_on_general_avatar_clicked(2)
 	checks.ngoa_above_one = not card_play_btn.disabled
@@ -11168,7 +13811,7 @@ func _test_scroll_aim() -> bool:
 	_apply_network_game_state(state)
 	sword.click_button.pressed.emit()
 	sword.card_drag_started.emit(sword, near_pos)
-	checks.no_weapon = "Chưa có vũ khí" in drag_drop_hint_lbl.text
+	checks.no_weapon = "Chưa có vũ khí"in drag_drop_hint_lbl.text
 	sword.card_drag_released.emit(sword, near_pos)
 	checks.step_one = borrow_sword_owner_seat < 0 and card_play_btn.disabled
 	var weapon := _get_showcase_card_info("Nỏ Thần Kim Quy")
@@ -11178,12 +13821,12 @@ func _test_scroll_aim() -> bool:
 	_apply_network_game_state(state)
 	sword.card_drag_started.emit(sword, near_pos)
 	sword.card_drag_released.emit(sword, near_pos)
-	checks.step_two = borrow_sword_owner_seat == 2 and card_play_btn.disabled and "2/2" in card_play_btn.text
+	checks.step_two = borrow_sword_owner_seat == 2 and card_play_btn.disabled and "2/2"in card_play_btn.text
 	sword.card_drag_started.emit(sword, far_pos)
 	await get_tree().create_timer(0.25).timeout
 	checks.direction = drag_aim_line.points[0].distance_to(near_pos) < 1 and drag_aim_line.points[-1].distance_to(far_pos) < 1 and near.name in drag_drop_hint_lbl.text and far.name in drag_drop_hint_lbl.text
 	if battle_seat_count == 8:
-		checks.aim_badges = near.avatar_node.distance_label.text == "Chủ vũ khí" and far.avatar_node.distance_label.text == "Đang ngắm" and not near.avatar_node.player_name_label.visible
+		checks.aim_badges = near.avatar_node.distance_label.text == "Chủ vũ khí"and far.avatar_node.distance_label.text == "Đang ngắm"and not near.avatar_node.player_name_label.visible
 	if OS.has_environment("DVC_SCREENSHOT_DIR"):
 		_save_viewport_screenshot("res://muon-guom-%d-ghe.png" % battle_seat_count)
 	sword.card_drag_released.emit(sword, far_pos)
@@ -11199,11 +13842,11 @@ func _test_scroll_aim() -> bool:
 	_on_general_avatar_clicked(my_seat)
 	checks.self_victim = borrow_sword_target_seat == my_seat and not card_play_btn.disabled
 	_on_general_avatar_clicked(4)
-	checks.owner_range = card_play_btn.disabled and "Ngoài tầm" in desc_text.text
+	checks.owner_range = card_play_btn.disabled and "Ngoài tầm"in desc_text.text
 	far.hero_id = 14
 	far.hand_cards = [{"id": "stale-offline-card"}]
 	_on_general_avatar_clicked(3)
-	checks.da_trach = card_play_btn.disabled and "Dạ Trạch" in desc_text.text
+	checks.da_trach = card_play_btn.disabled and "Dạ Trạch"in desc_text.text
 	_on_general_avatar_clicked(my_seat)
 	state.players[1].equipments = []
 	_apply_network_game_state(state)
@@ -11244,7 +13887,7 @@ func _test_scroll_aim() -> bool:
 func _test_card_aim() -> bool:
 	var checks := {}
 	var hand := []
-	for card_name in ["Đỡ", "Xích Tâm Tỏa", "Hủ Rượu", "Trảm"]:
+	for card_name in ["Đỡ", "Xích Tâm Tỏa", "Miếng Trầu", "Trảm"]:
 		hand.append(_get_showcase_card_info(card_name))
 	var state := {"players": [{"seat": my_seat, "hand": hand, "hp": 4}], "turnSeat": my_seat, "phase": "PLAY", "turnTimer": 32}
 	_apply_network_game_state(state)
@@ -11261,7 +13904,7 @@ func _test_card_aim() -> bool:
 	_update_distance_labels()
 	var near_badge: Label = generals_data[near_seat].avatar_node.distance_label
 	var far_badge: Label = generals_data[far_seat].avatar_node.distance_label
-	checks.range = card_play_btn.disabled and near_badge.text == "Trong tầm" and far_badge.text == "Ngoài tầm" and near_badge.visible == (battle_seat_count != 8) and far_badge.visible == (battle_seat_count != 8)
+	checks.range = card_play_btn.disabled and near_badge.text.ends_with("Trong tầm") and far_badge.text.ends_with("Ngoài tầm") and near_badge.visible == (battle_seat_count != 8) and far_badge.visible == (battle_seat_count != 8)
 	checks.target_markers = generals_data[near_seat].avatar_node.target_marker.visible and not generals_data[far_seat].avatar_node.target_marker.visible
 	_on_general_avatar_clicked(near_seat)
 	checks.tap = not card_play_btn.disabled and generals_data[near_seat].name in card_play_btn.text
@@ -11277,7 +13920,7 @@ func _test_card_aim() -> bool:
 	move.index = 0
 	move.position = far_pos
 	get_viewport().push_input(move, true)
-	checks.touch = drag_active_card == slash and is_instance_valid(drag_drop_hint_lbl) and "Ngoài tầm" in drag_drop_hint_lbl.text
+	checks.touch = drag_active_card == slash and is_instance_valid(drag_drop_hint_lbl) and "Ngoài tầm"in drag_drop_hint_lbl.text
 	touch.pressed = false
 	touch.position = far_pos
 	get_viewport().push_input(touch, true)
@@ -11287,7 +13930,7 @@ func _test_card_aim() -> bool:
 		slash.card_drag_released.emit(slash, drop_pos)
 	checks.no_fallback = selected_card_ui == slash and slashes_used_this_turn == 0
 	_on_general_avatar_clicked(far_seat)
-	checks.bad_tap = selected_target_seat < 0 and card_play_btn.disabled and "Ngoài tầm" in desc_text.text
+	checks.bad_tap = selected_target_seat < 0 and card_play_btn.disabled and "Ngoài tầm"in desc_text.text
 	generals_data[my_seat].equipped_off_horse = "Thuyền Bạch Đằng"
 	generals_data[far_seat].equipped_def_horse = "Voi Chiến Đại Việt"
 	checks.boat = _slash_target_issue("Trảm Thủy", far_seat).is_empty() and not _slash_target_issue("Trảm", far_seat).is_empty()
@@ -11340,10 +13983,13 @@ func _test_card_aim() -> bool:
 		_relayout_hand_cards()
 		await get_tree().create_timer(0.24).timeout
 		var label: Label = middle.name_lbl
-		checks["title_%d" % count] = label.text == BORROW_SWORD and label.get_visible_line_count() == 2 and label.get_line_count() == 2
-		checks["hand_%d" % count] = hand_container.get_child_count() == count and hand_container.get_child(-1).position.x + 102 <= hand_container.size.x + 1
-		if count > 2 and hand_container.size.x >= 204 + (count - 2) * 36:
-			checks["selected_width_%d" % count] = hand_container.get_child(2).position.x - middle.position.x >= 101
+		checks["title_%d"% count] = label.text == BORROW_SWORD and label.get_visible_line_count() == 2 and label.get_line_count() == 2
+		var last := hand_container.get_child(-1) as CardUI
+		var displayed_width := last.size.x * last.hand_scale
+		checks["hand_%d" % count] = hand_container.get_child_count() == count and last.position.x + displayed_width <= hand_container.size.x + 1
+		if count > 2 and hand_container.size.x >= displayed_width * 2 + (count - 2) * 36:
+			var exposed_width: float = middle.position.x - hand_container.get_child(0).position.x if _uses_2v2_portrait_layout() else hand_container.get_child(2).position.x - middle.position.x
+			checks["selected_width_%d" % count] = exposed_width >= displayed_width - 1.0
 		if count == 12 and OS.has_environment("DVC_SCREENSHOT_DIR"):
 			_save_viewport_screenshot("res://tay-12-la-%d-ghe.png" % battle_seat_count)
 		hand_container.get_child(-1).click_button.pressed.emit()
@@ -11363,14 +14009,14 @@ func _test_action_clock() -> bool:
 	var original_scale: Vector2 = victim.scale
 	var state := {"phase": "AWAIT_SLASH_DEFENSE", "turnSeat": 3, "waitingTargetSeat": 2, "waitingTimer": 12, "activeCard": {"casterSeat": 3}}
 	_apply_network_game_state(state)
-	checks.remote_defense = other.turn_timer_badge.visible and other.turn_timer_label.text == "Đỡ · 12s" and not mine.turn_timer_badge.visible
+	checks.remote_defense = other.turn_timer_badge.visible and other.turn_timer_label.text == "Đỡ · 12s"and not mine.turn_timer_badge.visible
 	state.phase = "AWAIT_AOE"
 	state.activeCard = {"casterSeat": 3, "reqType": "SLASH", "cardName": "Giặc Tới"}
 	_apply_network_game_state(state)
 	var spectator_message := turn_indicator.text
 	await get_tree().process_frame
 	await get_tree().process_frame
-	checks.same_second = other.turn_timer_label.text == "Trảm · 12s" and turn_indicator.text == spectator_message
+	checks.same_second = other.turn_timer_label.text == "Trảm · 12s"and turn_indicator.text == spectator_message
 	state.phase = "AWAIT_SLASH_DEFENSE"
 	state.waitingTargetSeat = my_seat
 	state.waitingTimer = 5
@@ -11386,7 +14032,7 @@ func _test_action_clock() -> bool:
 	_show_history_popup()
 	checks.prompt_focus = not general_info_modal.visible and not history_popup.visible and not has_node("BattlePlayerProfileOverlay")
 	checks.chat_draft = not chat.panel.visible and chat.toggle_button.disabled and chat.input.text == "Đang viết"
-	checks.join_defense = current_waiting_timer == 5 and dodge_time_left == 5 and mine.turn_timer_label.text == "Đỡ · 5s" and not other.turn_timer_badge.visible
+	checks.join_defense = current_waiting_timer == 5 and dodge_time_left == 5 and mine.turn_timer_label.text == "Đỡ · 5s"and not other.turn_timer_badge.visible
 	state.phase = "AWAIT_NEAR_DEATH"
 	state.nearDeathVictimSeat = 3
 	state.players = [{"seat": 3, "hp": 0, "maxHp": 4, "isAlive": true}]
@@ -11395,9 +14041,9 @@ func _test_action_clock() -> bool:
 	state.waitingTargetSeat = 2
 	_apply_network_game_state(state)
 	await get_tree().create_timer(0.2).timeout
-	checks.pass_rescue = not rescue_modal.visible and not mine.turn_timer_badge.visible and other.turn_timer_badge.visible and other.turn_timer_label.text == "Cứu · 5s" and desc_text.text == "%s đang quyết định cứu %s." % [generals_data[2].name, generals_data[3].name]
+	checks.pass_rescue = not rescue_modal.visible and not mine.turn_timer_badge.visible and other.turn_timer_badge.visible and other.turn_timer_label.text == "Cứu · 5s"and desc_text.text == "%s đang quyết định cứu %s."% [generals_data[2].name, generals_data[3].name]
 	checks.badge_fits = get_global_rect().encloses(other.turn_timer_badge.get_global_rect()) and other.turn_timer_label.get_minimum_size().x <= other.turn_timer_badge.size.x
-	checks.victim = victim.distance_label.text == "Cận tử" and victim.scale == original_scale and victim.near_death_halo.visible
+	checks.victim = victim.distance_label.text == "Cận tử"and victim.scale == original_scale and victim.near_death_halo.visible
 	if OS.has_environment("DVC_SCREENSHOT_DIR"):
 		_save_viewport_screenshot("res://cho-cuu-%d-ghe.png" % battle_seat_count)
 	state.phase = "PLAY"
@@ -11420,11 +14066,11 @@ func _test_action_clock() -> bool:
 	var row_y: float = history_list.get_child(7).get_global_rect().position.y
 	_add_log("Sự kiện mới nhất")
 	await get_tree().create_timer(0.1).timeout
-	checks.history_read = absf(history_list.get_child(6).get_global_rect().position.y - row_y) <= 2 and "Sự kiện mới nhất" in history_list.get_child(-1).find_children("*", "Label", true, false)[-1].text
+	checks.history_read = absf(history_list.get_child(6).get_global_rect().position.y - row_y) <= 2 and "Sự kiện mới nhất"in history_list.get_child(-1).find_children("*", "Label", true, false)[-1].text
 	_hide_history_popup()
-	checks.resume = actor.turn_timer_badge.visible and actor.turn_timer_label.text == "Ra bài · 34s" and not other.turn_timer_badge.visible
+	checks.resume = actor.turn_timer_badge.visible and actor.turn_timer_label.text == "Ra bài · 34s"and not other.turn_timer_badge.visible
 	_update_distance_labels()
-	checks.recovered = victim.distance_label.text.begins_with("Cự ly ") and not victim.near_death_halo.visible
+	checks.recovered = victim.distance_label.text.begins_with("Cự ly") and not victim.near_death_halo.visible
 	state.phase = "AWAIT_JUDGEMENT"
 	state.waitingTimer = 3
 	_apply_network_game_state(state)
@@ -11442,16 +14088,15 @@ func _test_action_clock() -> bool:
 	victim.set_near_death(false)
 	_on_network_action_received({"type":"SUPPLY_SHORTAGE_TRIGGERED", "targetSeat":2, "actionSeq":977})
 	var root_card := {"id":"D80_TH_S9_CatDuongLuong", "name":"Cắt Đường Lương", "suit":"Club", "rank":8, "subType":20}
-	NetworkClient.campaign_mode = false
 	latest_server_state.clear()
 	_show_judgement_waiting(root_card)
 	var judgement := get_node("JudgementRevealRoot/JudgementBanner/JudgementCenter")
-	checks.judge_waiting = judgement.get_node("JudgementRevealedCard").get_child_count() == 1 and judgement.find_children("*", "Label", true, false).any(func(l): return "Không phải bài Vàng" in l.text)
-	_show_judgement_result(true, "Bãi Cọc Bạch Đằng", {"id":"D80_TH_S9_BaiCocBachDang", "name":"Bãi Cọc Bạch Đằng", "suit":"Trắng", "rank":4})
+	checks.judge_waiting = judgement.get_node("JudgementRevealedCard").get_child_count() == 1 and judgement.find_children("*", "Label", true, false).any(func(l): return "Không phải lá Xanh Dương"in l.text)
+	_show_judgement_result(true, "Bãi Cọc Bạch Đằng", {"id":"D80_TH_S9_BaiCocBachDang", "name":"Bãi Cọc Bạch Đằng", "suit":"Cam", "rank":4})
 	judgement = get_node("JudgementRevealRoot/JudgementBanner/JudgementCenter")
 	var revealed_column := judgement.get_node("JudgementRevealedCard") as VBoxContainer
 	var face := revealed_column.get_child(1) as CardUI
-	checks.judge_card = face.card_data.get_suit_name() == "Trắng" and face.card_data.rank == 4 and judgement.find_children("*", "Label", true, false).any(func(l): return "Tiếp tục hành động" in l.text)
+	checks.judge_card = face.card_data.get_suit_name() == "Cam"and face.card_data.rank == 4 and judgement.find_children("*", "Label", true, false).any(func(l): return "Tiếp tục hành động"in l.text)
 	AudioManager.reduced_motion = motion_before
 	if false in checks.values():
 		push_error("[TEST FAIL] Action clock: %s" % checks)
@@ -11467,7 +14112,7 @@ func _test_combat_showcase() -> bool:
 	var info := _get_showcase_card_info("Đỡ")
 	var caster := 4
 	_add_card_to_player_hand(info)
-	_add_card_to_player_hand(_get_showcase_card_info("Hủ Rượu"))
+	_add_card_to_player_hand(_get_showcase_card_info("Miếng Trầu"))
 	_add_card_to_player_hand(_get_showcase_card_info("Trảm"))
 	var frame_dir := OS.get_environment("DVC_COMBAT_FRAME_DIR")
 	var clock := [Time.get_ticks_msec() - 100]
@@ -11529,7 +14174,7 @@ func _test_combat_showcase() -> bool:
 	await get_tree().create_timer(0.1).timeout
 	checks["reduced_motion"] = quiet_card.card_name == "Đỡ" and quiet_card.scale.x > 0.5
 	if battle_seat_count == 8:
-		for name_on_card in ["Bánh Chưng", "Khiên Mây Bện", "Đỡ", "Trảm", "Xích Tâm Tỏa", "Hủ Rượu", "Bánh Chưng", "Trảm"]:
+		for name_on_card in ["Bánh Chưng", "Khiên Mây Bện", "Đỡ", "Trảm", "Xích Tâm Tỏa", "Miếng Trầu", "Bánh Chưng", "Trảm"]:
 			_add_card_to_player_hand(_get_showcase_card_info(name_on_card))
 		var fallen = battle_seat_nodes[2]
 		fallen.show_skill_banner("TIẾN THOÁI", 3.0)
@@ -11557,7 +14202,7 @@ func _test_combat_showcase() -> bool:
 		current_turn_timer = 5.0
 		acting.set_turn_active(true)
 		await get_tree().create_timer(0.55).timeout
-		checks["revealed_seat"] = fallen.defeated_label.is_visible_in_tree() and "Phản Tặc" in fallen.defeated_label.text and not fallen.turn_outline.visible
+		checks["revealed_seat"] = fallen.defeated_label.is_visible_in_tree() and "Phản Tặc"in fallen.defeated_label.text and not fallen.turn_outline.visible
 		checks["active_seat"] = acting.turn_outline.is_visible_in_tree() and acting.displayed_turn_seconds in [4, 5] and acting.turn_outline.border_color.is_equal_approx(Color("#ff9677"))
 		var first := hand_container.get_child(0) as Control
 		var last := hand_container.get_child(-1) as Control
@@ -11585,7 +14230,7 @@ func _stop_test_audio() -> void:
 
 func _test_discard_hand(capture: bool) -> bool:
 	var hand := []
-	var names := ["Trảm", "Đỡ", "Bánh Chưng", "Hủ Rượu", "Huyết Chiến", "Hỏa Công", "Trảm", "Đỡ", "Bánh Chưng"]
+	var names := ["Trảm", "Đỡ", "Bánh Chưng", "Miếng Trầu", "Huyết Chiến", "Hỏa Công", "Trảm", "Đỡ", "Bánh Chưng"]
 	for i in names.size():
 		hand.append({"id": "test_discard_%d" % i, "name": names[i], "suit": ["Spade", "Heart", "Diamond"][i % 3], "rank": i})
 	var player := {"seat": my_seat, "hand": hand, "hp": 4}
@@ -11606,7 +14251,7 @@ func _test_discard_hand(capture: bool) -> bool:
 	if capture:
 		_save_viewport_screenshot("res://battle_2v2_discard_40s_screenshot.png")
 	first.click_button.pressed.emit()
-	checks.undo = not first.is_selected and card_play_btn.text == "Bỏ 1 lá · còn %d lá" % (need - 1)
+	checks.undo = not first.is_selected and card_play_btn.text == "Bỏ 1 lá · còn %d lá"% (need - 1)
 	card_play_btn.pressed.emit()
 	_apply_network_game_state(state)
 	first.click_button.pressed.emit()
@@ -11622,7 +14267,7 @@ func _test_discard_hand(capture: bool) -> bool:
 		hand_container.get_child(i).click_button.pressed.emit()
 	var extra := hand_container.get_child(cards_to_discard_count) as CardUI
 	extra.click_button.pressed.emit()
-	checks.limit = not extra.is_selected and selected_discard_nodes.size() == need - 1 and card_play_btn.text == "Bỏ đủ %d lá" % (need - 1)
+	checks.limit = not extra.is_selected and selected_discard_nodes.size() == need - 1 and card_play_btn.text == "Bỏ đủ %d lá"% (need - 1)
 	card_play_btn.pressed.emit()
 	player.hand = hand.slice(need - 1)
 	state.phase = "PLAY"
@@ -11630,11 +14275,23 @@ func _test_discard_hand(capture: bool) -> bool:
 	state.waitingTargetSeat = 0
 	_apply_network_game_state(state)
 	checks.next_turn = not discard_submission_pending and not is_discard_phase and not card_play_btn.visible
+	# Hoi quy lan05: server DISCARD nhung gioi han client phinh (excess tinh=0)
+	# thi co bo bai van phai bat, toi thieu 1 la.
+	generals_data[my_seat]["permanent_hand_limit"] = 99
+	state.phase = "DISCARD"
+	state.turnSeat = my_seat
+	state.waitingTargetSeat = my_seat
+	state.lastAction = {"type": "DISCARD_PHASE", "excess": 2}
+	_apply_network_game_state(state)
+	checks.server_discard_flag = is_discard_phase and cards_to_discard_count >= 1
+	generals_data[my_seat].erase("permanent_hand_limit")
+	is_discard_phase = false
+	cards_to_discard_count = 0
 	is_network_mode = false
 	_enter_discard_phase(2)
 	hand_container.get_child(1).click_button.pressed.emit()
 	card_play_btn.pressed.emit()
-	checks.local_partial = is_discard_phase and cards_to_discard_count == 1 and card_play_btn.text == "Chọn 1 lá để bỏ" and hand_container.get_child_count() == player.hand.size() - 1
+	checks.local_partial = is_discard_phase and cards_to_discard_count == 1 and card_play_btn.text == "Chọn 1 lá để bỏ"and hand_container.get_child_count() == player.hand.size() - 1
 	if false in checks.values():
 		push_error("[TEST FAIL] Discard hand: %s" % checks)
 		return false
@@ -11655,11 +14312,11 @@ func _test_table_card_choices() -> bool:
 	var full_height := box.size.y
 	back.pressed.emit()
 	await get_tree().process_frame
-	checks.hidden_choice = selected_card_pick_option.token == "HAND:3" and back.tooltip_text == "Lá úp 4" and back.icon != null and card_pick_confirm_btn.text == "Cướp Lá úp 4"
+	checks.hidden_choice = selected_card_pick_option.token == "HAND:3"and back.tooltip_text == "Lá úp 4"and back.icon != null and card_pick_confirm_btn.text == "Cướp Lá úp 4"
 	checks.fixed_hand = other.get_global_rect().is_equal_approx(other_rect) and back.size == other.size
 	var bow := card_pick_equipment_hbox.get_child(0) as CardUI
 	bow.click_button.pressed.emit()
-	checks.equipment = bow.is_selected and selected_card_pick_option.token == "EQUIPMENT:bow" and card_pick_confirm_btn.text == "Cướp Nỏ Thần Kim Quy"
+	checks.equipment = bow.is_selected and selected_card_pick_option.token == "EQUIPMENT:bow"and card_pick_confirm_btn.text == "Cướp Nỏ Thần Kim Quy"
 	_show_card_pick_modal(false, 2, {"options": [weapon]})
 	var an_dan := {"effectType":"AN_DAN", "options":[
 		{"token":"AN_DAN|2|trap_a|3", "card":{"id":"trap_a","name":"Bãi Cọc Bạch Đằng","suit":"Spade","rank":7}, "label":"Chuyển đến Ghế 3"},
@@ -11681,7 +14338,7 @@ func _test_table_card_choices() -> bool:
 	checks.thang_moc = card_pick_hand_scroll.visible and not card_pick_equip_scroll.visible and card_pick_options_hbox.get_child_count() == 4 and not card_pick_confirm_btn.disabled
 	_show_card_pick_modal(false, my_seat, {"effectType": "DAI_VIET_COLOR", "options": [{"zone": "EQUIPMENT", "token": "COLOR:Heart", "card": {"name": "Đại Việt: Đỏ", "suit": "Heart"}}]})
 	card_pick_options_hbox.get_child(0).pressed.emit()
-	checks.color = card_pick_title.text.contains("CHỌN MÀU") and selected_card_pick_option.token == "COLOR:Heart" and card_pick_options_hbox.get_child(0).custom_minimum_size.y == 72
+	checks.color = card_pick_title.text.contains("CHỌN MÀU") and selected_card_pick_option.token == "COLOR:Heart"and card_pick_options_hbox.get_child(0).custom_minimum_size.y == 72
 	_show_card_pick_modal(false, 2, {"options": []})
 	checks.empty = not card_pick_modal.visible
 
@@ -11691,12 +14348,12 @@ func _test_table_card_choices() -> bool:
 	var taken := harvest_cards_box.get_child(0) as CardUI
 	var dodge := harvest_cards_box.get_child(1) as CardUI
 	var heal := harvest_cards_box.get_child(2) as CardUI
-	checks.taken = taken.click_button.disabled and taken.equipped_badge.text == "Đã lấy" and harvest_confirm_btn.disabled
+	checks.taken = taken.click_button.disabled and taken.equipped_badge.text == "Đã lấy"and harvest_confirm_btn.disabled
 	dodge.click_button.pressed.emit()
 	heal.click_button.pressed.emit()
 	state.waitingTimer = 13
 	_apply_network_game_state(state)
-	checks.timer = harvest_timer_lbl.text == "13 giây" and selected_harvest_card_ui == heal and not dodge.is_selected and heal.is_selected and harvest_confirm_btn.text == "Lấy Bánh Chưng"
+	checks.timer = harvest_timer_lbl.text == "13 giây"and selected_harvest_card_ui == heal and not dodge.is_selected and heal.is_selected and harvest_confirm_btn.text == "Lấy Bánh Chưng"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	checks.clear_table = not $TableTop/CardDescBar.visible
@@ -11707,7 +14364,7 @@ func _test_table_card_choices() -> bool:
 	dodge.card_clicked.emit(dodge)
 	harvest_confirm_btn.pressed.emit()
 	_apply_network_game_state(state)
-	checks.locked = harvest_choice_sent and harvest_confirm_btn.disabled and dodge.click_button.disabled and selected_harvest_card_id == "heal" and harvest_status_lbl.text == "Đã gửi lựa chọn"
+	checks.locked = harvest_choice_sent and harvest_confirm_btn.disabled and dodge.click_button.disabled and selected_harvest_card_id == "heal"and harvest_status_lbl.text == "Đã gửi lựa chọn"
 	state.waitingTargetSeat = 2
 	state.harvestPickedCardIds = ["slash", "heal"]
 	_apply_network_game_state(state)
@@ -11721,7 +14378,8 @@ func _test_table_card_choices() -> bool:
 	harvest_cards_box.get_child(1).click_button.pressed.emit()
 	harvest_confirm_btn.pressed.emit()
 	harvest_confirm_btn.pressed.emit()
-	checks.local = choices == ["dodge"] and not harvest_modal.visible
+	checks.local = choices == ["dodge"] and harvest_modal.visible and harvest_cards_box.get_child(1).equipped_badge.text.ends_with("đã lấy")
+	_hide_harvest_modal()
 	if false in checks.values():
 		push_error("[TEST FAIL] Table card choices: %s" % checks)
 		return false
@@ -11743,7 +14401,7 @@ func _run_reaction_card_selection_test() -> bool:
 	_close_dodge_reaction_state()
 	var test_cards = [
 		{"id": "test_banh_chung", "name": "Bánh Chưng", "suit": "Heart", "rank": 8, "cat": 0, "subType": 4, "desc": "Cứu hấp hối"},
-		{"id": "test_hu_ruou", "name": "Hủ Rượu", "suit": "Diamond", "rank": 9, "cat": 0, "subType": 5, "desc": "Tự cứu hấp hối"},
+		{"id": "test_hu_ruou", "name": "Miếng Trầu", "suit": "Diamond", "rank": 9, "cat": 0, "subType": 5, "desc": "Tự cứu hấp hối"},
 		{"id": "test_tram", "name": "Trảm", "suit": "Spade", "rank": 7, "cat": 0, "subType": 0, "desc": "Tấn công"},
 		{"id": "test_do_first", "name": "Đỡ", "suit": "Heart", "rank": 2, "cat": 0, "subType": 3, "desc": "Né đòn"},
 		{"id": "test_do_second", "name": "Đỡ", "suit": "Diamond", "rank": 7, "cat": 0, "subType": 3, "desc": "Né đòn"}
@@ -11820,7 +14478,7 @@ func _run_reaction_card_selection_test() -> bool:
 	_prompt_thuy_trieu_rut_give(my_seat, 2, 40.0)
 	var tide_shows_details := dodge_selected_lbl.visible and dodge_timer_lbl.visible
 	var tide_starts_unselected = selected_dodge_card_ui == null
-	var tide_only_shows_give_button = not dodge_pass_btn.visible and "ĐƯA" in dodge_confirm_btn.text
+	var tide_only_shows_give_button = not dodge_pass_btn.visible and "ĐƯA"in dodge_confirm_btn.text
 	_on_player_hand_card_clicked(second_dodge, _get_card_info_from_ui(second_dodge))
 	var tide_accepts_second_card = selected_dodge_card_ui == second_dodge
 	_on_player_hand_card_clicked(second_dodge, _get_card_info_from_ui(second_dodge))
@@ -11849,11 +14507,11 @@ func _run_reaction_card_selection_test() -> bool:
 	_sync_player_hand_from_server(refreshed_dan_cau_hand)
 	var dan_cau_selection_survives_sync = selected_dodge_card_ui and is_instance_valid(selected_dodge_card_ui) \
 		and str(_get_card_info_from_ui(selected_dodge_card_ui).get("id", "")) == "test_tram" \
-		and not dodge_confirm_btn.disabled and "Trảm" in dodge_confirm_btn.text
+		and not dodge_confirm_btn.disabled and "Trảm"in dodge_confirm_btn.text
 	_close_dodge_reaction_state()
 
 	_prompt_dodge_reaction(2, 2, "NORMAL")
-	var wine_damage_label_is_accurate = dodge_pass_btn.visible and "-2 MÁU" in dodge_pass_btn.text
+	var wine_damage_label_is_accurate = dodge_pass_btn.visible and "-2 MÁU"in dodge_pass_btn.text
 	var wine_damage_from_active_card_is_accurate = _get_effect_damage({"damage": 1, "isWineBuff": true}) == 2
 	_close_dodge_reaction_state()
 	generals_data[2]["is_wine_buff_active"] = false
@@ -11868,7 +14526,7 @@ func _run_reaction_card_selection_test() -> bool:
 		"damage": 2,
 		"isWineBuff": true
 	})
-	var remote_wine_delta_keeps_damage = incoming_slash_damage == 2 and dodge_pass_btn.visible and "-2 MÁU" in dodge_pass_btn.text
+	var remote_wine_delta_keeps_damage = incoming_slash_damage == 2 and dodge_pass_btn.visible and "-2 MÁU"in dodge_pass_btn.text
 	_close_dodge_reaction_state()
 
 	_ensure_harvest_modal()
@@ -11954,8 +14612,8 @@ func _run_reaction_card_selection_test() -> bool:
 	_prompt_oai_nhuoc({"casterSeat": 2, "damage": 2, "damageElement": "FIRE", "suit": "Spade"}, 40.0)
 	_handle_oai_nhuoc_card_selection(tram)
 	_handle_oai_nhuoc_card_selection(first_dodge)
-	var oai_nhuoc_valid_pair_enables_dodge = not dodge_confirm_btn.disabled and "(2/2)" in dodge_confirm_btn.text and dodge_confirm_btn.modulate == Color(0.65, 1.0, 0.65)
-	var oai_nhuoc_uses_slash_damage = dodge_pass_btn.visible and dodge_pass_btn.text == "💥 CHỊU 2 SÁT THƯƠNG"
+	var oai_nhuoc_valid_pair_enables_dodge = not dodge_confirm_btn.disabled and "(2/2)"in dodge_confirm_btn.text and dodge_confirm_btn.modulate == Color(0.65, 1.0, 0.65)
+	var oai_nhuoc_uses_slash_damage = dodge_pass_btn.visible and dodge_pass_btn.text == "CHỊU 2 SÁT THƯƠNG"
 	_close_oai_nhuoc_prompt()
 	_prompt_oai_nhuoc({"casterSeat": 2, "damage": 1, "damageElement": "FIRE", "suit": "Spade"}, 40.0)
 	_handle_oai_nhuoc_card_selection(tram)
@@ -12018,13 +14676,35 @@ func _run_reaction_card_selection_test() -> bool:
 			all_ok = false
 	return all_ok
 
+
+# --- CT0010 cum07: prompt Hoa Lu Ke / Thai Pho Trieu / Dap Trieu Nguyen ---
+# Ung vien staging, chi song khi server gui pendingPrompt dung hop dong;
+# thieu promptId/skill la/khong phai luot minh thi module tu dong, khong tu kich.
+const Ct0010PromptScene = preload("res://scenes/components/prompt_ct0010.gd")
+var _ct0010_prompt: Control = null
+
+func _ct0010_ensure_prompt() -> void:
+	if is_instance_valid(_ct0010_prompt):
+		return
+	_ct0010_prompt = Ct0010PromptScene.new()
+	_ct0010_prompt.other_modal_visible = func() -> bool:
+		return (is_instance_valid(dodge_modal) and dodge_modal.visible) \
+			or (is_instance_valid(rescue_modal) and rescue_modal.visible) \
+			or (is_instance_valid(card_pick_modal) and card_pick_modal.visible)
+	add_child(_ct0010_prompt)
+
+func _ct0010_sync_prompt(state: Dictionary) -> void:
+	_ct0010_ensure_prompt()
+	_ct0010_prompt.sync_from_state(state, my_seat)
+# --- het CT0010 cum07 ---
+
 func _prompt_reaction_modal(title_text: String, desc_text_msg: String, required_type: String, pass_text: String, confirm_prefix: String, timeout_sec: float = 40.0, allow_khien_may: bool = false, _auto_select_first: bool = false, allow_dodge_as_slash: bool = true, is_slash_attack: bool = false) -> void:
 	var requires_card := required_type.strip_edges().to_upper() != "NONE"
 	dodge_confirm_btn.show()
 	if dodge_title_lbl and is_instance_valid(dodge_title_lbl):
 		dodge_title_lbl.text = title_text
 	dodge_desc_lbl.text = desc_text_msg
-	dodge_timer_lbl.text = "⏳ Còn lại: %ds" % int(timeout_sec)
+	dodge_timer_lbl.text = "⏳ Còn lại: %ds"% int(timeout_sec)
 	current_reaction_pass_text = pass_text
 	current_reaction_confirm_prefix = confirm_prefix
 	current_reaction_required_type = required_type
@@ -12033,7 +14713,7 @@ func _prompt_reaction_modal(title_text: String, desc_text_msg: String, required_
 	dodge_pass_btn.text = pass_text
 	dodge_pass_btn.visible = !pass_text.is_empty()
 	dodge_pass_btn.disabled = false
-	dodge_confirm_btn.text = "%s [CHỌN BÀI]" % confirm_prefix if requires_card else confirm_prefix
+	dodge_confirm_btn.text = "%s [CHỌN BÀI]"% confirm_prefix if requires_card else confirm_prefix
 	dodge_confirm_btn.disabled = requires_card
 
 	dodge_time_left = timeout_sec
@@ -12065,7 +14745,7 @@ func _prompt_reaction_modal(title_text: String, desc_text_msg: String, required_
 	else:
 		_set_reaction_hand_focus(false)
 		if dodge_selected_lbl:
-			dodge_selected_lbl.text = "👉 Chọn một trong hai hiệu ứng, không cần chọn bài trên tay."
+			dodge_selected_lbl.text = "Chọn một trong hai hiệu ứng, không cần chọn bài trên tay."
 
 	var failed_km_modal = false
 	if is_network_mode:
@@ -12082,7 +14762,7 @@ func _prompt_reaction_modal(title_text: String, desc_text_msg: String, required_
 		if has_khien_may:
 			dodge_khien_may_btn.visible = true
 			dodge_khien_may_btn.disabled = false
-			dodge_khien_may_btn.text = "🎲 LẬT KHIÊN MÂY (ĐỎ = ĐỠ)"
+			dodge_khien_may_btn.text = "LẬT KHIÊN MÂY (>7 = ĐỠ)"
 		else:
 			dodge_khien_may_btn.visible = false
 
@@ -12096,20 +14776,20 @@ func _prompt_thuy_trieu_rut_give(giver_seat: int, receiver_seat: int, timeout_se
 	is_waiting_thuy_trieu_rut_give = true
 	selected_dodge_card_ui = null
 	current_reaction_pass_text = ""
-	current_reaction_confirm_prefix = "🌊 ĐƯA"
+	current_reaction_confirm_prefix = "ĐƯA"
 	current_reaction_required_type = "Bài"
 	current_reaction_allow_dodge_as_slash = false
 	dodge_time_left = timeout_sec
 	current_waiting_seat = my_seat
 	current_waiting_timer = timeout_sec
 	if dodge_title_lbl and is_instance_valid(dodge_title_lbl):
-		dodge_title_lbl.text = "🌊 THỦY TRIỀU RÚT"
+		dodge_title_lbl.text = "THỦY TRIỀU RÚT"
 	var receiver_gen = generals_data.get(receiver_seat, {})
 	var receiver_name = receiver_gen.get("name", "Ghế %d" % receiver_seat) if receiver_gen is Dictionary else "Ghế %d" % receiver_seat
-	dodge_desc_lbl.text = "Hãy chọn 1 lá trên tay để đưa cho %s. Nếu lá đưa không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 1 sát thương Thủy:" % receiver_name
-	dodge_timer_lbl.text = "⏳ Còn lại: %ds" % int(timeout_sec)
+	dodge_desc_lbl.text = "Hãy chọn 1 lá trên tay để đưa cho %s. Nếu lá đưa không phải Bài Cơ Bản, người ít bài hơn sau chuyển chịu 70 sát thương Thủy qua giảm Trí:"% receiver_name
+	dodge_timer_lbl.text = "⏳ Còn lại: %ds"% int(timeout_sec)
 	dodge_pass_btn.visible = false
-	dodge_confirm_btn.text = "🌊 ĐƯA [CHỌN BÀI]"
+	dodge_confirm_btn.text = "ĐƯA [CHỌN BÀI]"
 	dodge_confirm_btn.visible = true
 	dodge_confirm_btn.disabled = true
 	if dodge_khien_may_btn:
@@ -12159,7 +14839,7 @@ func _get_friendly_card_name(card_id: String) -> String:
 	if "hoamai" in cid: return "Thủy Kích Bạch Đằng"
 	if "liemdao" in cid: return "Liêm Đao Đống Đa"
 	if "doandao" in cid: return "Đoản Đao Lam Sơn"
-	if "giapdong" in cid or "gd" in cid: return "Giáp Đồng Sơn Vi"
+	if "giapdong" in cid or "gd" in cid: return "Giáp Đồng Sơn Ngự Chúng"
 	if "khienmay" in cid or "km" in cid: return "Khiên Mây Bện"
 	if "aobao" in cid or "ab" in cid: return "Áo Bào Hoàng Tộc"
 	if "giaptayson" in cid: return "Giáp Tây Sơn"
@@ -12182,7 +14862,7 @@ func _get_friendly_card_name(card_id: String) -> String:
 	if "tramao" in cid: return "Trầm Ảo Sa Bẫy"
 	if "xichtam" in cid or "xich" in cid or "xt" in cid: return "Xích Tâm Tỏa"
 	if "banh" in cid: return "Bánh Chưng"
-	if "ruou" in cid: return "Hủ Rượu"
+	if "ruou" in cid or "trau" in cid: return "Miếng Trầu"
 	if cid.begins_with("d80_do_") or cid.begins_with("d150_do_"): return "Đỡ"
 	if "tl_" in cid or "loi" in cid or "thuy" in cid: return "Trảm - Thủy"
 	if "th_" in cid or "hoa" in cid: return "Trảm - Hỏa"
@@ -12192,6 +14872,7 @@ func _get_friendly_card_name(card_id: String) -> String:
 func _get_card_display_name(card: Dictionary) -> String:
 	if bool(card.get("waterWeaponConvert", false)): return "Trảm Thủy"
 	var name = str(card.get("name", card.get("cardName", ""))).strip_edges()
+	if name.to_lower() in ["hủ rượu", "rượu"]: name = "Miếng Trầu"
 	var card_id = str(card.get("id", "")).strip_edges()
 	var friendly = _get_friendly_card_name(card_id).strip_edges()
 	# IDs are authoritative. This prevents a stale generic name (for example
@@ -12210,8 +14891,466 @@ func _get_card_display_name(card: Dictionary) -> String:
 				return db_name
 	return friendly if not friendly.is_empty() else card_id
 
+
+# --- Lính tấn công (DD01, chống trùng DD102, chữ DD110): animation cuối lượt ---
+# Lệnh Bệ hạ 2026-12-30 09:51: hình lính + số lính trong trận; cuối lượt lính
+# bay tới tướng mục tiêu đã chọn, hiện sát thương, xử lý từng bước chậm rãi
+# xong mới sang bước/lượt kế.
+# Lệnh Bệ hạ 2026-12-30 10:55 (DD110): chỗ icon/số lính thường trực KHÔNG
+# kèm chữ "Lính tấn công"; chữ đó CHỈ hiện trong lúc animation lính bay,
+# thay chữ "Thống Soái" trước đây hiện như kích hoạt skill. Mọi đường hiện
+# "Thống Soái" cho sự kiện lính (THONG_SOAI_SOLDIERS/DD26 kể cả khi thiếu
+# troopAttack, history phát lại, delta đã tước, log/mô tả) đều bị lọc/đổi.
+# Client chỉ diễn theo số máy chủ gửi, không tự tính luật/sát thương.
+#
+# DD102 chống diễn trùng (phiếu DD32: máy chậm kẹt busy >12s thì diễn lại):
+# 1. Khóa idempotency không hết hạn theo đồng hồ: eventId/idempotencyKey >
+#    seq/actionSeq (server DD26: delta luôn có actionSeq+version) > version
+#    state > chữ ký nội dung kèm soldiersRemainingAfter/targetHpAfter.
+#    Bỏ hẳn cửa sổ 4s và bỏ clear() toàn bộ khi đầy (chỉ thải khóa cũ nhất).
+# 2. Tước delta.troopAttack khỏi state xếp hàng (_troopConsumed): state chờ
+#    xả sau animation không còn tự kích hoạt lại chính sự kiện đó, dù máy
+#    chậm bao lâu. Phần còn lại của delta (description...) giữ nguyên.
+# 3. Timeout theo từng sự kiện (không phải cả hàng): quá hạn thì hiện sát
+#    thương thật đúng một lần, dọn lính bay, mở khóa và diễn tiếp sự kiện
+#    kế trong hàng — không xóa hàng chờ, không mất sát thương hiển thị;
+#    coroutine cũ tỉnh dậy sau đó tự rút, không hiện sát thương lần hai.
+var _troop_queue: Array = []
+var _troop_busy: bool = false
+var _troop_pending: Array = []  # [{kind:"action"/"state", data:Dictionary}] chờ diễn xong
+var _troop_lock: Control = null
+var _troop_lock_label: Label = null
+var _troop_generation: int = 0
+var _troop_seen: Dictionary = {}  # khóa idempotency -> true, KHÔNG hết hạn theo thời gian
+var _troop_seen_order: Array = []  # thứ tự khóa để thải cũ nhất khi vượt trần
+var _troop_current_ctx: Dictionary = {}
+var _troop_current_token: int = 0
+var _troop_ctx_seq: int = 0
+const _TROOP_TIMEOUT_SEC := 8.0  # mỗi sự kiện; reduced-motion dùng 4.0
+const _TROOP_TIMEOUT_REDUCED_SEC := 4.0
+const _TROOP_PENDING_CAP := 128
+const _TROOP_SEEN_CAP := 512  # >> actionHistory 50 của server, đủ phủ mọi đường phát lại
+
+# "Thống Soái" là tên server đặt cho sự kiện lính (DD26: THONG_SOAI_SOLDIERS
+# + skillActivations[{name:"Thống Soái"}]), không phải skill để hiện banner.
+func _is_thong_soai_name(skill_name: String) -> bool:
+	var n := skill_name.strip_edges().to_lower()
+	return n == "thống soái" or n == "thong soai"
+
+# Mô tả/log của sự kiện lính: đổi "Thống Soái" thành "Lính tấn công" để
+# không còn đường nào hiện chữ cũ cho sự kiện này.
+func _troop_display_text(text: String, event: Dictionary = {}) -> String:
+	var act := str(event.get("actionType", event.get("type", event.get("action", "")))).to_upper()
+	if act.begins_with("THONG_SOAI") or _is_troop_attack_delta(event) or "[Thống Soái]" in text:
+		return text.replace("[Thống Soái]", "[Lính tấn công]").replace("Thống Soái", "Lính tấn công").replace("Thống soái", "Lính tấn công")
+	return text
+
+func _is_troop_attack_delta(d: Dictionary) -> bool:
+	if d.is_empty() or bool(d.get("_troopConsumed", false)):
+		return false
+	if d.has("troopAttack") and d["troopAttack"] is Dictionary:
+		return true
+	var act := str(d.get("actionType", d.get("type", d.get("action", "")))).to_upper()
+	# DD110: sự kiện thật của server là THONG_SOAI_SOLDIERS (DD26). Trước đây
+	# thiếu troopAttack là nó lọt xuống _show_activated_skills và hiện banner
+	# "THỐNG SOÁI" như kích hoạt skill — đúng điều Bệ hạ bác 10:55.
+	if act == "THONG_SOAI_SOLDIERS" or act.contains("TROOP") or act.contains("SOLDIER_ATTACK") or act.contains("LINH_TAN_CONG"):
+		return true
+	# Đường lui: chỉ có skillActivations "Thống Soái" + mục tiêu khác người
+	# ra đòn (THONG_SOAI_PROMPT chọn mục tiêu có target == caster, không diễn).
+	var acts = d.get("skillActivations", [])
+	if acts is Array:
+		for raw in acts:
+			if raw is Dictionary and _is_thong_soai_name(str(raw.get("name", ""))):
+				var caster := int(d.get("casterSeat", d.get("seat", d.get("turnSeat", 0))))
+				var target := int(d.get("targetSeat", 0))
+				if target > 0 and caster > 0 and target != caster:
+					return true
+	return false
+
+func _troop_payload(d: Dictionary) -> Dictionary:
+	if d.has("troopAttack") and d["troopAttack"] is Dictionary:
+		var merged: Dictionary = (d["troopAttack"] as Dictionary).duplicate(true)
+		for k in d.keys():
+			if not merged.has(k):
+				merged[k] = d[k]
+		return merged
+	return d.duplicate(true)
+
+func _troop_attacker_seat(d: Dictionary) -> int:
+	return int(d.get("attackerSeat", d.get("casterSeat", d.get("seat", d.get("turnSeat", 0)))))
+
+func _troop_target_seat(d: Dictionary) -> int:
+	var tgt := int(d.get("targetSeat", 0))
+	if tgt <= 0 and d.get("targetSeats", []) is Array and not (d["targetSeats"] as Array).is_empty():
+		tgt = int((d["targetSeats"] as Array)[0])
+	return tgt
+
+func _troop_count(d: Dictionary) -> int:
+	var n := maxi(0, int(d.get("soldiersSent", d.get("troopCount", d.get("count", d.get("soldiersAttacking", 0))))))
+	if n <= 0:
+		# Server cũ (chưa có troopAttack DD26) chỉ ghi số lính trong mô tả:
+		# "⚔️ [Thống Soái] 12 binh lính của ..." — đọc số đó để diễn đủ lính,
+		# vẫn là số máy chủ gửi, không tự tính luật/sát thương.
+		var desc := str(d.get("description", ""))
+		var marker := desc.find(" binh lính")
+		if marker > 0:
+			var digits := ""
+			var i := marker - 1
+			while i >= 0 and desc[i] >= "0" and desc[i] <= "9":
+				digits = desc[i] + digits
+				i -= 1
+			if not digits.is_empty():
+				n = int(digits)
+	return n
+
+func _troop_remaining_after(d: Dictionary) -> int:
+	return int(d.get("soldiersRemainingAfter", d.get("troopsRemainingAfter", -1)))
+
+# Khóa idempotency của một đòn lính. Ưu tiên định danh duy nhất của server;
+# chữ ký nội dung chỉ là đường lui khi server không gửi seq/version/id.
+func _troop_idempotency_key(d: Dictionary, state_version: int = -1) -> String:
+	for field in ["idempotencyKey", "eventId", "troopAttackId"]:
+		var v := str(d.get(field, "")).strip_edges()
+		if not v.is_empty():
+			return "id:" + v
+	var seq := int(d.get("actionSeq", d.get("seq", -1)))
+	if seq >= 0:
+		return "seq:%d" % seq
+	var version := int(d.get("version", -1))
+	if version <= 0:
+		version = state_version
+	if version > 0:
+		return "ver:%d:%d>%d" % [version, _troop_attacker_seat(d), _troop_target_seat(d)]
+	return "sig:%d>%d:%d:%d:%d:%d" % [_troop_attacker_seat(d), _troop_target_seat(d),
+		_troop_count(d), int(d.get("damage", d.get("damageDealt", -1))),
+		_troop_remaining_after(d), int(d.get("targetHpAfter", -1))]
+
+# Khóa "bền" giữ suốt trận. Chữ ký nội dung không có soldiersRemainingAfter
+# thì không phân biệt được đòn trùng kênh với đòn thật giống hệt ở lượt sau,
+# nên chỉ giữ tới khi diễn xong (state xếp hàng đã bị tước delta nên không
+# tự phát lại; server thật luôn có seq/version nên không rơi vào đường này).
+func _troop_key_is_durable(key: String, d: Dictionary) -> bool:
+	return not key.begins_with("sig:") or _troop_remaining_after(d) >= 0
+
+func _troop_mark_seen(key: String) -> void:
+	_troop_seen[key] = true
+	_troop_seen_order.append(key)
+	while _troop_seen_order.size() > _TROOP_SEEN_CAP:
+		var evicted := false
+		for i in range(_troop_seen_order.size()):
+			var old := str(_troop_seen_order[i])
+			if old == str(_troop_current_ctx.get("key", "")):
+				continue
+			var queued := false
+			for q in _troop_queue:
+				if str((q as Dictionary).get("_troopKey", "")) == old:
+					queued = true
+					break
+			if queued:
+				continue
+			_troop_seen_order.remove_at(i)
+			_troop_seen.erase(old)
+			evicted = true
+			break
+		if not evicted:
+			break
+
+func _enqueue_troop_attack(delta: Dictionary, state_version: int = -1) -> bool:
+	var d := _troop_payload(delta)
+	var key := _troop_idempotency_key(d, state_version)
+	if _troop_seen.has(key):
+		return false  # cùng một đòn (action + state.delta + history + xả hàng): diễn đúng một lần
+	d["_troopKey"] = key
+	d["_troopDurable"] = _troop_key_is_durable(key, d)
+	_troop_queue.append(d)  # vào hàng trước khi ghi khóa: thải khóa cũ không chạm khóa đang chờ diễn
+	_troop_mark_seen(key)
+	if not _troop_busy:
+		_run_troop_queue()
+	return true
+
+# Bản sao state để xếp hàng: tước troopAttack đã nhận diễn, giữ nguyên phần
+# còn lại (description, phase...) để áp state sau animation như bình thường.
+func _strip_troop_from_state(state: Dictionary) -> Dictionary:
+	var copy := state.duplicate(true)
+	var delta = copy.get("delta", {})
+	if delta is Dictionary:
+		var act := str(delta.get("actionType", delta.get("type", delta.get("action", "")))).to_upper()
+		if _is_troop_attack_delta(delta) or act.begins_with("THONG_SOAI"):
+			var clean: Dictionary = (delta as Dictionary).duplicate(true)
+			clean.erase("troopAttack")
+			clean["_troopConsumed"] = true
+			# DD110: tước luôn activation "Thống Soái" + đổi mô tả, để state
+			# xả sau animation không hiện lại chữ cũ ở bất cứ đường nào.
+			var acts = clean.get("skillActivations", [])
+			if acts is Array:
+				var kept: Array = []
+				for raw in acts:
+					if not (raw is Dictionary and _is_thong_soai_name(str(raw.get("name", "")))):
+						kept.append(raw)
+				clean["skillActivations"] = kept
+			if clean.has("description"):
+				clean["description"] = _troop_display_text(str(clean["description"]), delta)
+			copy["delta"] = clean
+	return copy
+
+func _queue_after_troop(kind: String, data: Dictionary) -> bool:
+	# Trả true nếu đã xếp hàng chờ animation lính diễn xong.
+	if not _troop_busy:
+		return false
+	if _troop_pending.size() >= _TROOP_PENDING_CAP:
+		_add_log("⚠️ Hàng chờ sau lính tấn công đầy, xử lý ngay để không mất sự kiện.")
+		return false
+	var stored := _strip_troop_from_state(data) if kind == "state" else data.duplicate(true)
+	_troop_pending.append({"kind": kind, "data": stored})
+	return true
+
+func _ensure_troop_lock() -> void:
+	if is_instance_valid(_troop_lock):
+		return
+	_troop_lock = Control.new()
+	_troop_lock.name = "TroopAttackLock"
+	_troop_lock.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_troop_lock.mouse_filter = Control.MOUSE_FILTER_STOP
+	_troop_lock.z_index = 950
+	_troop_lock.visible = false
+	_troop_lock_label = Label.new()
+	_troop_lock_label.name = "TroopAttackLabel"
+	_troop_lock_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_troop_lock_label.offset_left = -220.0
+	_troop_lock_label.offset_right = 220.0
+	_troop_lock_label.offset_top = -64.0
+	_troop_lock_label.offset_bottom = -36.0
+	_troop_lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_troop_lock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_troop_lock_label.add_theme_font_size_override("font_size", 20)
+	_troop_lock_label.add_theme_color_override("font_color", Color("#ffe9a8"))
+	_troop_lock_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_troop_lock_label.add_theme_constant_override("outline_size", 5)
+	_troop_lock.add_child(_troop_lock_label)
+	add_child(_troop_lock)
+
+func _set_troop_lock(on: bool, text: String = "") -> void:
+	_ensure_troop_lock()
+	_troop_lock.visible = on
+	if on and not text.is_empty():
+		_troop_lock_label.text = text
+
+func _troop_release_ctx(ctx: Dictionary) -> void:
+	# Khóa không bền (chữ ký nội dung thiếu số lính còn lại) thả sau khi diễn
+	# xong để đòn thật giống hệt ở lượt sau không bị nuốt.
+	if not bool(ctx.get("durable", true)):
+		var key := str(ctx.get("key", ""))
+		_troop_seen.erase(key)
+		_troop_seen_order.erase(key)
+
+func _run_troop_queue() -> void:
+	if _troop_busy:
+		return
+	_troop_busy = true
+	_troop_generation += 1
+	var gen := _troop_generation
+	_set_troop_lock(true, "Lính tấn công…")
+	while gen == _troop_generation and not _troop_queue.is_empty():
+		var d: Dictionary = _troop_queue.pop_front()
+		_troop_ctx_seq += 1
+		var reduced: bool = AudioManager != null and AudioManager.reduced_motion
+		var ctx := {
+			"token": _troop_ctx_seq,
+			"key": str(d.get("_troopKey", "")),
+			"durable": bool(d.get("_troopDurable", true)),
+			"data": d,
+			"flyers": [],
+			"damage_shown": false,
+			"cleaned": false,
+			"watchdog_fired": false,
+			"reduced": reduced,
+		}
+		_troop_current_ctx = ctx
+		_troop_current_token = _troop_ctx_seq
+		# Timeout an toàn theo TỪNG sự kiện: máy chậm/kẹt thì mở khóa cho
+		# sự kiện này, vẫn hiện sát thương thật và diễn tiếp hàng chờ.
+		var timeout_sec := _TROOP_TIMEOUT_REDUCED_SEC if reduced else _TROOP_TIMEOUT_SEC
+		get_tree().create_timer(timeout_sec).timeout.connect(
+			_troop_watchdog.bind(ctx), CONNECT_ONE_SHOT)
+		await _play_troop_attack(ctx)
+		if bool(ctx.get("watchdog_fired", false)):
+			return  # watchdog đã lái hàng chờ tiếp; coroutine này rút lui
+		_troop_release_ctx(ctx)
+	if gen == _troop_generation:
+		_finish_troop_queue()
+
+func _troop_watchdog(ctx: Dictionary) -> void:
+	if not _troop_busy or int(ctx.get("token", -1)) != _troop_current_token:
+		return  # sự kiện đã diễn xong bình thường, hoặc không còn là sự kiện hiện tại
+	ctx["watchdog_fired"] = true
+	_add_log("⚠️ Lính tấn công quá thời gian diễn, hiện sát thương và mở khóa để trận đi tiếp.")
+	_troop_show_damage(ctx)  # sát thương thật hiện đúng một lần, không bị timeout nuốt
+	_troop_cleanup_flyers(ctx)
+	_troop_release_ctx(ctx)
+	_troop_current_ctx = {}
+	_troop_current_token = 0
+	_troop_generation += 1  # vô hiệu vòng diễn cũ; nó tỉnh dậy sẽ tự rút
+	_troop_busy = false
+	if not _troop_queue.is_empty():
+		_run_troop_queue()  # diễn tiếp sự kiện kế, không xóa hàng chờ
+	else:
+		_finish_troop_queue()
+
+func _finish_troop_queue() -> void:
+	if not _troop_queue.is_empty():
+		# Không bao giờ xóa sự kiện chưa diễn; lái hàng chờ tiếp thay vì xả state.
+		_troop_busy = false
+		_run_troop_queue()
+		return
+	_troop_generation += 1  # vô hiệu vòng diễn cũ nếu còn treo
+	_troop_current_ctx = {}
+	_troop_current_token = 0
+	_troop_busy = false
+	_set_troop_lock(false)
+	var pending := _troop_pending.duplicate()
+	_troop_pending.clear()
+	for item in pending:
+		if str(item.get("kind", "")) == "state":
+			_on_network_game_state_updated(item["data"])
+		else:
+			_on_network_action_received(item["data"])
+
+func _troop_cleanup_flyers(ctx: Dictionary) -> void:
+	if bool(ctx.get("cleaned", false)):
+		return
+	ctx["cleaned"] = true
+	for l in ctx.get("flyers", []):
+		if is_instance_valid(l):
+			l.queue_free()
+	ctx["flyers"] = []
+
+# Hiện sát thương/máu/số lính của một đòn đúng một lần, dù đường diễn bình
+# thường hay watchdog timeout chạm tới trước. Số lấy nguyên từ máy chủ.
+func _troop_show_damage(ctx: Dictionary) -> void:
+	if bool(ctx.get("damage_shown", false)):
+		return
+	ctx["damage_shown"] = true
+	var d: Dictionary = ctx.get("data", {})
+	var atk := _troop_attacker_seat(d)
+	var tgt := _troop_target_seat(d)
+	var dmg := int(d.get("damage", d.get("damageDealt", -1)))  # -1: máy chủ không gửi, không bịa số
+	if dmg > 0 and generals_data.has(tgt):
+		_trigger_damage_effects(tgt, dmg)
+	if generals_data.has(tgt) and d.has("targetHpAfter"):
+		var t_node: Control = generals_data[tgt].get("avatar_node")
+		if is_instance_valid(t_node) and t_node.has_method("update_hp"):
+			t_node.update_hp(int(d["targetHpAfter"]), int(generals_data[tgt].get("max_hp", 1)))
+	var remaining := int(d.get("soldiersRemainingAfter", d.get("troopsRemainingAfter", d.get("soldiersRemaining", -1))))
+	if remaining >= 0 and generals_data.has(atk):
+		var a_node: Control = generals_data[atk].get("avatar_node")
+		if is_instance_valid(a_node) and a_node.has_method("set_soldiers"):
+			a_node.set_soldiers(remaining)
+		generals_data[atk]["troops_remaining"] = remaining
+
+func _play_troop_attack(ctx: Dictionary) -> void:
+	var d: Dictionary = ctx.get("data", {})
+	var atk := _troop_attacker_seat(d)
+	var tgt := _troop_target_seat(d)
+	var count := _troop_count(d)
+	var dmg := int(d.get("damage", d.get("damageDealt", -1)))  # -1: máy chủ không gửi, không bịa số
+	if not generals_data.has(atk) or not generals_data.has(tgt):
+		_troop_show_damage(ctx)
+		await get_tree().create_timer(0.3).timeout
+		return
+	var a_node: Control = generals_data[atk].get("avatar_node")
+	var t_node: Control = generals_data[tgt].get("avatar_node")
+	if not is_instance_valid(a_node) or not is_instance_valid(t_node):
+		_troop_show_damage(ctx)
+		await get_tree().create_timer(0.3).timeout
+		return
+	var atk_name := str(generals_data[atk].get("name", ""))
+	var tgt_name := str(generals_data[tgt].get("name", ""))
+	_set_troop_lock(true, "Lính tấn công ×%d → %s" % [maxi(count, 1), tgt_name])
+	if dmg >= 0:
+		_add_log("Lính tấn công: %d lính của %s bay tới đánh %s (-%d máu)" % [maxi(count, 1), atk_name, tgt_name, dmg])
+	else:
+		_add_log("Lính tấn công: %d lính của %s bay tới đánh %s" % [maxi(count, 1), atk_name, tgt_name])
+	var reduced: bool = bool(ctx.get("reduced", false))
+	var fly_sec := 0.3 if reduced else 0.9
+	var hold_sec := 0.45 if reduced else 1.05
+	# DD110: chữ "LÍNH TẤN CÔNG" hiện trên tướng tấn công CHỈ trong lúc
+	# animation này (bay + giữ hình), đúng chỗ banner "THỐNG SOÁI" cũ.
+	if a_node.has_method("show_soldier_attack_banner"):
+		a_node.show_soldier_attack_banner(fly_sec + hold_sec + 0.25, count)
+	elif a_node.has_method("show_skill_banner"):
+		a_node.show_skill_banner("LÍNH TẤN CÔNG", fly_sec + hold_sec + 0.25, false)
+	var from_pos := a_node.get_global_rect().get_center()
+	var to_pos := t_node.get_global_rect().get_center()
+	# Bước 1: lính bay từ tướng tấn công tới tướng mục tiêu đã chọn.
+	var flyers: Array = []
+	# Icon bay Lễ Bộ DD109: icon_linh_bay.png 60px, 5 con so le, flip_h khi
+	# bay sang trái; glyph ♟ tím cũ đã gỡ hẳn.
+	var soldier_tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/ui/icons/icon_linh_bay.png"):
+		soldier_tex = load("res://assets/ui/icons/icon_linh_bay.png") as Texture2D
+	var flip := to_pos.x < from_pos.x
+	for i in range(clampi(maxi(count, 1), 1, 5)):
+		if soldier_tex == null:
+			break
+		var tr := TextureRect.new()
+		tr.name = "SoldierFlyer"
+		# expand truoc texture/size: khong thi size bi kep theo texture 512.
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = soldier_tex
+		tr.custom_minimum_size = Vector2(60, 60)
+		tr.size = Vector2(60, 60)
+		tr.flip_h = flip
+		tr.z_index = 960
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.position = from_pos + Vector2(randf_range(-18, 18), randf_range(-14, 14)) - Vector2(30, 30)
+		add_child(tr)
+		flyers.append(tr)
+	if count > 5:
+		var badge := Label.new()
+		badge.text = "×%d" % count
+		badge.z_index = 961
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		badge.add_theme_font_size_override("font_size", 22)
+		badge.add_theme_color_override("font_color", Color("#ffe9a8"))
+		badge.add_theme_color_override("font_outline_color", Color.BLACK)
+		badge.add_theme_constant_override("outline_size", 4)
+		badge.position = from_pos + Vector2(14, -44)
+		add_child(badge)
+		flyers.append(badge)
+	ctx["flyers"] = flyers
+	var tw := create_tween().set_parallel(true)
+	for i in flyers.size():
+		var dest := to_pos + Vector2(randf_range(-22, 22), randf_range(-16, 16)) - (Vector2(30, 30) if flyers[i] is TextureRect else Vector2.ZERO)
+		tw.tween_property(flyers[i], "position", dest, fly_sec).set_delay(i * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	if bool(ctx.get("watchdog_fired", false)):
+		return  # watchdog đã hiện sát thương + dọn lính + lái hàng chờ
+	# Bước 2: chạm mục tiêu — rung tướng, hiện sát thương, cập nhật máu/số lính.
+	var orig := t_node.position
+	if not reduced and is_instance_valid(t_node):
+		var shake := create_tween()
+		for i in range(4):
+			shake.tween_property(t_node, "position", orig + Vector2(randf_range(-6, 6), randf_range(-4, 4)), 0.06)
+		shake.tween_property(t_node, "position", orig, 0.08)
+	_troop_show_damage(ctx)
+	# Bước 3: giữ hình một nhịp cho người chơi đọc xong mới sang bước kế.
+	await get_tree().create_timer(hold_sec).timeout
+	if bool(ctx.get("watchdog_fired", false)):
+		return
+	_troop_cleanup_flyers(ctx)
+	await get_tree().create_timer(0.25).timeout
+
 func _on_network_action_received(delta: Dictionary) -> void:
 	if delta == null or not (delta is Dictionary) or delta.is_empty():
+		return
+	# Lính tấn công (DD01): diễn tuần tự cuối lượt; sự kiện khác xếp hàng sau.
+	if _is_troop_attack_delta(delta):
+		_enqueue_troop_attack(delta)
+		return
+	if _queue_after_troop("action", delta):
 		return
 	if is_network_mode:
 		_record_match_stats_from_action(delta)
@@ -12248,7 +15387,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			if response_seq <= last_nullify_feedback_seq:
 				return
 			last_nullify_feedback_seq = response_seq
-	var is_discard_event = act_type in ["DISCARD_CARDS", "THU_PHAP_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD"]
+	var is_discard_event = act_type in ["DISCARD_CARDS", "THU_PHAP_DISCARD", "PHU_TRAN_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD"]
 	var is_duel_event = act_type == "NHIEP_CHINH_DUEL_RESULT"
 	# Giáp, Phán xét, Bỏ bài, Đấu điểm phải hiện cho tất cả người chơi (kể cả nạn nhân vừa ra bài / người đang phán xét / Cột Kinh).
 	if caster_seat == my_seat and caster_seat > 0 and not is_nullify_played and not is_discard_event and not is_an_tich_defense and not is_armor_event and not is_judgement_event and not is_visible_target_card_action and not is_confirmed_slash_after_bai_coc and not is_uat_khi_prompt and not is_visible_hero_skill_event and not is_duel_event:
@@ -12357,7 +15496,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		if card_name.is_empty() or card_name == card_id:
 			if act_type == "PLAY_SLASH": card_name = "Trảm"
 			elif act_type == "PLAY_PEACH": card_name = "Bánh Chưng"
-			elif act_type == "PLAY_WINE": card_name = "Hủ Rượu"
+			elif act_type == "PLAY_WINE": card_name = "Miếng Trầu"
 			elif act_type == "PLAY_IRON_CHAIN": card_name = "Xích Tâm Tỏa"
 			elif act_type == "PLAY_EX_NIHILO": card_name = "Dụng Binh Như Thần"
 			elif act_type == "PLAY_DUEL": card_name = "Huyết Chiến"
@@ -12454,9 +15593,9 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		if str(delta.get("armorEffect", "")) == "AO_BAO_HOANG_TOC":
 			_play_armor_effect(victim_seat, "Áo Bào Hoàng Tộc", true, int(delta.get("armorChargesRemaining", -1)))
 			AudioManager.play_voice("Áo Bào Hoàng Tộc")
-	elif (act_type == "UAT_KHI_PROMPT" or act_type == "UAT_KHI_TARGET_PROMPT") and caster_seat == my_seat:
+	elif act_type in ["UAT_KHI_PROMPT", "UAT_KHI_TARGET_PROMPT", "UAT_KHI_PRESELECT_PROMPT"] and caster_seat == my_seat:
 		_begin_uat_khi_prompt()
-		desc_text.text = "💢 [UẤT KHÍ] Chọn người còn sống (tối đa 2 người) để hồi 1 máu và rút 2 lá."
+		desc_text.text = "[UẤT KHÍ] Chọn người còn sống (tối đa 2 người) để hồi 1 máu và rút 2 lá."
 	elif act_type == "PLAYER_DIED":
 		var victim_seat = int(delta.get("targetSeat", 0))
 		if victim_seat > 0 and generals_data.has(victim_seat):
@@ -12465,7 +15604,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				generals_data[victim_seat]["avatar_node"].set_near_death(false)
 				generals_data[victim_seat]["avatar_node"].set_defeated(true)
 				_mark_first_fall(victim_seat)
-	elif act_type in ["DISCARD_CARDS", "THU_PHAP_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD"]:
+	elif act_type in ["DISCARD_CARDS", "THU_PHAP_DISCARD", "PHU_TRAN_DISCARD", "DA_TRACH_DISCARD", "COT_KINH_DISCARD"]:
 		var discarded_cards = delta.get("cards", [])
 		if not (discarded_cards is Array) or discarded_cards.is_empty():
 			if delta.has("card") and delta["card"] is Dictionary and not delta["card"].is_empty():
@@ -12619,8 +15758,8 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		if c_seat == my_seat:
 			_update_action_btn()
 	elif act_type == "TRAC_LAC_WINE":
-		_animate_showcase_card("Trác Lạc", str(delta.get("description", "Trác Lạc dùng lá Đen như Hủ Rượu!")), played_card if not played_card.is_empty() else _get_showcase_card_info(card_name))
-		AudioManager.play_voice("Hủ Rượu")
+		_animate_showcase_card("Trác Lạc", str(delta.get("description", "Trác Lạc dùng lá Đen như Miếng Trầu!")), played_card if not played_card.is_empty() else _get_showcase_card_info(card_name))
+		pass # chưa có giọng đọc Miếng Trầu
 		AudioManager.play_skill()
 		if caster_seat == my_seat:
 			is_using_trac_lac = false
@@ -12658,7 +15797,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 				_play_smart_card_rays("Nam Quốc Sơn Hà", c_seat, target_int_seats)
 		_animate_showcase_card("Nam Quốc Sơn Hà", str(delta.get("description", "%s kích hoạt [Nam Quốc Sơn Hà] tăng 1 tầm đánh!" % c_name)))
 		AudioManager.play_skill()
-	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW", "BAO_LAM_DRAW", "BAO_NO_DAMAGE"]:
+	elif act_type in ["OAI_NHUOC_DISCARD", "DUNG_NUOC_TRIGGERED", "TUNG_NGHIA_DRAW", "VAN_SACH_TRIGGERED", "HAN_LAM_KEEP", "HAN_LAM_BOTTOM", "TRUNG_KIEN_TRIGGERED", "LUC_DICH_DRAW", "DUONG_BINH_DRAW", "NGHIA_TU_TRIGGERED", "DOAN_MENH_TRIGGERED", "CAN_VE_TRIGGERED", "TRUNG_TIET_TRIGGERED", "TRUNG_TIET_BONUS_DRAW", "BAO_LAM_DRAW", "BAO_NO_DAMAGE"]:
 		var skill_effect_names = {
 			"OAI_NHUOC_DISCARD": "Oai Nhược",
 			"DUNG_NUOC_TRIGGERED": "Dựng Nước",
@@ -12670,6 +15809,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 			"LUC_DICH_DRAW": "Lực Địch",
 			"DUONG_BINH_DRAW": "Dưỡng Binh",
 			"NGHIA_TU_TRIGGERED": "Nghĩa Tử",
+			"DOAN_MENH_TRIGGERED": "Đoản Mệnh",
 			"CAN_VE_TRIGGERED": "Cận Vệ",
 			"TRUNG_TIET_TRIGGERED": "Trung Tiết",
 			"TRUNG_TIET_BONUS_DRAW": "Trung Tiết",
@@ -12707,7 +15847,7 @@ func _on_network_action_received(delta: Dictionary) -> void:
 		_show_judgement_result(judgement_success, judgement_name, judge_card)
 
 	if delta.has("description") and not str(delta["description"]).is_empty():
-		_add_log(str(delta["description"]))
+		_add_log(_troop_display_text(str(delta["description"]), delta))
 
 func _get_skill_activations(delta: Dictionary) -> Array[Dictionary]:
 	var activations: Array[Dictionary] = []
@@ -12717,7 +15857,9 @@ func _get_skill_activations(delta: Dictionary) -> Array[Dictionary]:
 			if raw_activation is Dictionary:
 				var server_name := str(raw_activation.get("name", "")).strip_edges()
 				var server_seat := int(raw_activation.get("seat", 0))
-				if not server_name.is_empty() and server_seat > 0:
+				# DD110: "Thống Soái" là sự kiện lính, không hiện banner skill;
+				# chữ "Lính tấn công" chỉ hiện trong animation lính bay.
+				if not server_name.is_empty() and server_seat > 0 and not _is_thong_soai_name(server_name):
 					activations.append({"name": server_name, "seat": server_seat})
 	if not activations.is_empty():
 		return activations
@@ -12745,15 +15887,19 @@ func _show_activated_skills(activations: Array[Dictionary], announce: bool = tru
 		var owner_seat := int(activation.get("seat", 0))
 		if skill_name.is_empty() or owner_seat <= 0 or not generals_data.has(owner_seat):
 			continue
+		if _is_thong_soai_name(skill_name):
+			continue  # DD110: sự kiện lính không hiện banner "Thống Soái"
 		if skill_name == "Thái Bình" and _hero_has_skill(generals_data[owner_seat], "thai_binh_ly_cong_uan"):
 			generals_data[owner_seat]["thai_binh_buff"] = 2
-		var is_equipment := skill_name in ["Giáp Đồng Sơn Vi", "Giáp Tây Sơn", "Song Cung Mường Nhạ", "Khiên Mây Bện", "Liêm Đao"]
+		var is_equipment := skill_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Giáp Tây Sơn", "Song Cung Mường Nhạ", "Khiên Mây Bện", "Liêm Đao"]
 		_show_hero_skill(owner_seat, skill_name, announce and not is_equipment)
 
 func _show_hero_skill(seat: int, skill_name: String, announce: bool = true) -> void:
 	var avatar = generals_data.get(seat, {}).get("avatar_node")
 	if is_instance_valid(avatar):
 		avatar.show_skill_banner(skill_name.to_upper(), 2.0, announce)
+	if announce:
+		_tutorial_hook("skill")
 
 func _show_remote_card_use(delta: Dictionary, action_label: String, show_self := false) -> void:
 	var seat = int(delta.get("casterSeat", delta.get("targetSeat", 0)))
@@ -12827,10 +15973,19 @@ func _relayout_hand_cards() -> void:
 	if not is_inside_tree() or not is_instance_valid(hand_container) or not hand_container.is_inside_tree():
 		return
 	var count = hand_container.get_child_count()
-	var card_width := 102.0
-	var normal_step := card_width - 10.0
+	var portrait_layout := _uses_2v2_portrait_layout()
+	var hand_scale := 1.08 if portrait_layout else 1.2
+	# HINH-BO-VUONG-TRIEU-COMPACT-20261229: tay dong >12 la xep 2 hang,
+	# buoc ngang >=44px vat ly thay vi chong chat mot hang.
+	var hand_two_rows := _is_compact_canvas() and count > 12
+	if _is_compact_canvas():
+		hand_scale = 0.46 if hand_two_rows else 0.72
+	var card_width := 102.0 * hand_scale
+	var normal_step := card_width - (4.0 if portrait_layout else 10.0)
 	var viewport_size := get_viewport_rect().size
-	var left_limit := 18.0
+	var left_limit := 50.0 if portrait_layout else 18.0
+	if _is_compact_canvas():
+		left_limit = 12.0
 	var right_limit := viewport_size.x - 10.0
 	var chat_window := get_node_or_null("ChatPanel/ChatWindow") as Control
 	if is_instance_valid(chat_window) and chat_window.is_visible_in_tree():
@@ -12846,7 +16001,7 @@ func _relayout_hand_cards() -> void:
 				continue
 			if other_rect.get_center().x < viewport_size.x * 0.5:
 				var occupied_right := other_rect.end.x
-				for extra in [other_avatar.get_node_or_null("InfoBtn"), other_avatar.get_node_or_null("BottomInfoPanel")]:
+				for extra in [other_avatar.get_node_or_null("BottomInfoPanel")]:
 					if is_instance_valid(extra) and extra.is_visible_in_tree():
 						occupied_right = maxf(occupied_right, extra.get_global_rect().end.x)
 				left_limit = maxf(left_limit, occupied_right + 12.0)
@@ -12855,9 +16010,9 @@ func _relayout_hand_cards() -> void:
 		# The hand must stop before the avatar even when no skill button is visible.
 		var avatar_rect: Rect2 = avatar.get_global_rect()
 		if avatar_rect.size.x > 0.0:
-			right_limit = minf(right_limit, avatar_rect.position.x - 10.0)
+			right_limit = minf(right_limit, avatar_rect.position.x - (4.0 if portrait_layout else 10.0))
 		var skill_stack = avatar.get_node_or_null("SkillButtonStack")
-		if is_instance_valid(skill_stack) and skill_stack.visible:
+		if not portrait_layout and is_instance_valid(skill_stack) and skill_stack.visible:
 			right_limit = minf(right_limit, skill_stack.get_global_rect().position.x - 10.0)
 
 	var parent_control := hand_container.get_parent() as Control
@@ -12869,40 +16024,150 @@ func _relayout_hand_cards() -> void:
 	var available_width: float = maxf(card_width, right_local - left_local)
 	hand_container.position.x = left_local
 	hand_container.size.x = available_width
+	hand_container.position.y = parent_control.size.y - 2.0 - roundf(146.0 * hand_scale)
+	if _is_compact_canvas():
+		# Card scale quanh pivot (51,73): tru phan pivot de day bai khong cat.
+		hand_container.position.y = parent_control.size.y - 2.0 - 73.0 * (1.0 + hand_scale)
 	var card_desc_bar := get_node_or_null("TableTop/CardDescBar") as Control
 	if is_instance_valid(card_desc_bar):
 		var desc_width := minf(available_width, 540.0)
 		var desc_left := left_local + maxf(0.0, (available_width - desc_width) * 0.5)
-		card_desc_bar.custom_minimum_size.x = desc_width
+		# SUA-LOI-B: desc tren thanh hanh dong khe 8 (action top H-233),
+		# cao theo so dong that, khong cat mo ta; left_local da day theo chat.
+		var desc_lines := maxi(1, desc_text.get_line_count()) if is_instance_valid(desc_text) and not desc_text.text.is_empty() else 1
+		var desc_line_h := 21.0
+		if is_instance_valid(desc_text):
+			var desc_font := desc_text.get_theme_font("font")
+			if desc_font:
+				desc_line_h = ceilf(desc_font.get_height(desc_text.get_theme_font_size("font_size"))) + float(desc_text.get_theme_constant("line_spacing"))
+		var desc_h := clampf(12.0 + desc_line_h * float(desc_lines), 38.0, 96.0)
+		card_desc_bar.custom_minimum_size = Vector2(desc_width, desc_h)
 		card_desc_bar.offset_left = desc_left
 		card_desc_bar.offset_right = desc_left + desc_width
-		card_desc_bar.offset_top = hand_container.offset_top - 80.0
-		card_desc_bar.offset_bottom = hand_container.offset_top - 44.0
+		card_desc_bar.offset_bottom = parent_control.size.y - 241.0
+		card_desc_bar.offset_top = card_desc_bar.offset_bottom - desc_h
+		if _is_compact_canvas():
+			# Mo ta 30px + thanh hanh dong 48px ngay tren tay bai, khong de ghe.
+			desc_width = minf(available_width, 560.0)
+			desc_left = left_local + maxf(0.0, (available_width - desc_width) * 0.5)
+			# FIX1091: mo ta 2 dong cao 44, y H-162..H-118, tranh ghe giua trai.
+			desc_width = minf(available_width, 330.0)
+			desc_left = maxf(left_local, 118.0)
+			# DD101: desc dung truoc nut hanh dong dang hien (8px khe),
+			# o 844 nut xuat bai bat dau x328 nen desc 118..320 thay 118..448.
+			var dd101_action_left := -1.0
+			for dd101_btn in [card_play_btn, hich_recast_btn, end_turn_btn]:
+				if is_instance_valid(dd101_btn) and dd101_btn.is_visible_in_tree():
+					var dd101_x: float = dd101_btn.get_global_rect().position.x
+					if dd101_action_left < 0.0 or dd101_x < dd101_action_left:
+						dd101_action_left = dd101_x
+			if dd101_action_left > 0.0:
+				desc_width = minf(desc_width, maxf(60.0, dd101_action_left - 8.0 - desc_left))
+			# DD162: cao theo so dong that (font 10), day co dinh H-118,
+			# moc len; toi thieu 44 (2 dong nhu DD101), tran 132 (~8 dong)
+			# vuot tran thi Scroll cuon. _relayout chay moi 0,1s nen so dong
+			# tu cap nhat khi rong bar doi theo chu nut (vd Mieng Trau 146px).
+			var dd162_lines := 2
+			if is_instance_valid(desc_text) and not desc_text.text.is_empty():
+				dd162_lines = maxi(1, desc_text.get_line_count())
+			var dd162_line_h := 16.0
+			if is_instance_valid(desc_text):
+				var dd162_font := desc_text.get_theme_font("font")
+				if dd162_font:
+					dd162_line_h = ceilf(dd162_font.get_height(desc_text.get_theme_font_size("font_size"))) + float(desc_text.get_theme_constant("line_spacing"))
+			# SUA-LOI-B: tran 40 (2 dong font10 + cuon) de bar khong moc len de ghe tren/canh.
+			var dd162_h := clampf(12.0 + dd162_line_h * float(dd162_lines), 40.0, 40.0)
+			# DD208 (DD181 bac che chu 844): bar noi tren avatar/huy hieu
+			# ghe Quan Vuong khi desc hien (con avatar z30..100 ve tren
+			# bar z0 du bar sau Seats trong cay). z160 < ActionButtonsBar
+			# 171/modal; desc rong (huy chon/xuat bai) ve z0.
+			var dd208_desc_shown := is_instance_valid(desc_text) and not desc_text.text.is_empty()
+			card_desc_bar.z_as_relative = false
+			card_desc_bar.z_index = 160 if dd208_desc_shown else 0
+			# DD208: Scroll STOP chi khi can cao vuot tran 132 (con phan
+			# an phai cuon); hien du thi IGNORE de click avatar xuyen qua.
+			var dd208_overflow := dd208_desc_shown and (12.0 + dd162_line_h * float(dd162_lines)) > 40.5
+			var dd208_scroll := card_desc_bar.get_node_or_null("Margin/Scroll") as ScrollContainer
+			if is_instance_valid(dd208_scroll):
+				dd208_scroll.mouse_filter = Control.MOUSE_FILTER_STOP if dd208_overflow else Control.MOUSE_FILTER_IGNORE
+			# SUA-LOI-B: day H-128 tren tay bai; chat mo/day left_local lam
+			# be ngang con <150 thi dua bar len tren thanh hanh dong (khe 8).
+			var desc_bottom := parent_control.size.y - 128.0
+			if desc_width < 150.0:
+				desc_left = left_local
+				desc_width = minf(available_width, 420.0)
+				desc_bottom = parent_control.size.y - 171.0
+			card_desc_bar.custom_minimum_size = Vector2(desc_width, dd162_h)
+			card_desc_bar.offset_left = desc_left
+			card_desc_bar.offset_right = desc_left + desc_width
+			card_desc_bar.offset_top = desc_bottom - dd162_h
+			card_desc_bar.offset_bottom = desc_bottom
+		# SUA-LOI-B: can thanh hanh dong moi mode (2v2/dynasty_5/dynasty_8/
+		# quoc_chien/ffa_8), khong chi portrait_layout 2v2 nhu truoc.
+		if is_instance_valid(action_btn_box):
+			var action_width := minf(available_width, maxf(desc_width, action_btn_box.get_combined_minimum_size().x))
+			var action_left := left_local + maxf(0.0, (available_width - action_width) * 0.5)
+			action_btn_box.offset_left = action_left
+			action_btn_box.offset_right = action_left + action_width
+			action_btn_box.offset_top = parent_control.size.y - 233.0
+			action_btn_box.offset_bottom = parent_control.size.y - 185.0
+			if _is_compact_canvas():
+				action_btn_box.offset_top = parent_control.size.y - (162.0 if hand_two_rows else 153.0)
+				action_btn_box.offset_bottom = parent_control.size.y - (116.0 if hand_two_rows else 105.0)
+		if _is_compact_canvas() and is_instance_valid(action_btn_box):
+			# DD101: can phai xac dinh moi mode (VT5/2v2/VT8), cao 48.
+			var dd101_aw := maxf(248.0 if viewport_size.x < 760.0 else 348.0, action_btn_box.get_combined_minimum_size().x)
+			action_btn_box.offset_left = right_local - dd101_aw
+			action_btn_box.offset_right = right_local
+			action_btn_box.offset_top = parent_control.size.y - 163.0
+			action_btn_box.offset_bottom = parent_control.size.y - 115.0
 	if count == 0:
 		return
 
 	var step := normal_step
-	if count > 1:
-		step = minf(normal_step, (available_width - card_width) / float(count - 1))
+	var hand_per_row: int = int(count)
+	if hand_two_rows:
+		hand_per_row = int(ceil(float(count) / 2.0))
+	if hand_per_row > 1:
+		step = minf(normal_step, (available_width - card_width) / float(hand_per_row - 1))
+	if hand_two_rows:
+		step = clampf((available_width - card_width) / float(maxi(1, hand_per_row - 1)), 46.0, 56.0)
 
 	var selected_index := -1
 	for index in range(count):
 		var card = hand_container.get_child(index)
-		card.z_index = index
+		card.z_index = count - index if portrait_layout else index
+		if card is CardUI:
+			card.set_hand_scale(hand_scale)
 		if card.has_method("set_selected") and bool(card.get("is_selected")):
 			selected_index = index
 
+	var selected_gap := -1 if hand_two_rows else (selected_index - 1 if portrait_layout else selected_index)
 	var selected_step := step
-	if selected_index >= 0 and selected_index < count - 1:
-		# Leave the rank and suit of each neighbouring card exposed.
+	if selected_gap >= 0 and selected_gap < count - 1:
+		# Expose the whole selected card when a crowded hand needs extra overlap.
 		selected_step = clampf(available_width - card_width - (count - 2) * minf(36.0, step), step, card_width)
 		if count > 2:
 			step = minf(normal_step, (available_width - card_width - selected_step) / float(count - 2))
 
-	var x := 0.0
+	var group_width := card_width + maxi(0, hand_per_row - 1) * step
+	if selected_gap >= 0 and selected_gap < count - 1:
+		group_width += selected_step - step
+	var x := maxf(0, (available_width - group_width) * 0.5)
+	var hand_row_x := [x, x]
 	for index in range(count):
 		var card = hand_container.get_child(index)
-		var target_x: float = x
+		var hand_row := 0
+		if hand_two_rows:
+			hand_row = 0 if index < hand_per_row else 1
+			card.z_index = index + (100 if hand_row == 1 else 0)
+			card.position.y = -44.0 if hand_row == 0 else 0.0
+			if index == selected_index:
+				card.position.y -= 14.0
+		var target_x: float = hand_row_x[hand_row] if hand_two_rows else x
+		if card is CardUI and card.click_button:
+			var previous_step := selected_step if index - 1 == selected_gap else step
+			card.click_button.offset_left = maxf(0, (card_width - previous_step) / hand_scale) if portrait_layout and index > 0 else 0
 		if not card.has_meta("is_animating_discard"):
 			# _process() recalculates the hand layout every frame. Reuse the
 			# existing tween while its destination is unchanged; recreating it
@@ -12920,7 +16185,10 @@ func _relayout_hand_cards() -> void:
 				else:
 					card.position.x = target_x
 				card.set_meta("layout_target_x", target_x)
-		x += selected_step if index == selected_index else step
+		if hand_two_rows:
+			hand_row_x[hand_row] += step
+		else:
+			x += selected_step if index == selected_gap else step
 
 func _update_distance_labels() -> void:
 	if not generals_data.has(my_seat):
@@ -12973,7 +16241,13 @@ func _update_distance_labels() -> void:
 				cue = "Đích Trảm"
 			elif compact_aim and seat == drag_hover_seat and cue in ["Trong tầm", "Có vũ khí", "Có thể chọn"]:
 				cue = "Đang ngắm"
-			avatar.set_distance_label(distance, cue, compact_aim)
+			var distance_cue := cue
+			if _uses_2v2_portrait_layout() and distance_cue.is_empty():
+				if int(seat) == my_seat and g.get("is_alive", false):
+					distance_cue = "Bạn · Tầm đánh %d" % _get_attack_range(my_seat)
+				elif distance > 0 and distance < 999:
+					distance_cue = "Trong tầm" if _slash_target_issue("Trảm", seat, distance).is_empty() else "Ngoài tầm"
+			avatar.set_distance_label(distance, distance_cue, compact_aim)
 			avatar.set_target_hint(cue in ["Trong tầm", "Có vũ khí", "Có thể chọn", "Đã chọn", "Chủ vũ khí", "Đích Trảm", "Đang ngắm"], avatar.target_border.visible)
 
 func _is_choosing_skill_target() -> bool:
@@ -12997,7 +16271,7 @@ func _skill_target_cue(seat: int) -> String:
 		if int(target.get("hand_count", 0)) <= 0 or _calculate_distance(my_seat, seat) > 1 or ("BonToc_%d" % seat) in generals_data[my_seat].get("used_skills_keys", []):
 			return ""
 	if target_skill == "van_don":
-		if not is_instance_valid(selected_card_ui) or _calculate_distance(my_seat, seat) > 1 or target.get("has_cat_luong", false) or (target.hp <= 1 and (_hero_has_skill(target, "thien_cam") or _hero_has_skill(target, "ngoa_trieu"))):
+		if not is_instance_valid(selected_card_ui) or _calculate_distance(my_seat, seat) > 1 or target.get("has_cat_luong", false) or ((target.hp <= 2 and _hero_has_skill(target, "thien_cam")) or (target.hp <= 1 and _hero_has_skill(target, "ngoa_trieu"))):
 			return ""
 	if target_skill == "thau_thuy":
 		if not is_instance_valid(selected_card_ui) or slashes_used_this_turn >= _get_max_slashes_allowed(generals_data[my_seat]) or _is_da_trach_slash_blocked(seat) or not _slash_target_issue("Trảm Thủy", seat).is_empty():
@@ -13052,7 +16326,7 @@ func _skill_target_cue(seat: int) -> String:
 	if is_targeting_drum_skill and (target.get("diem_trong_used", false) or "DiemTrong" in target.get("used_skills_keys", []) or (int(target.get("hand_count", 0)) <= 0 and target.get("hand_cards", []).is_empty())):
 		return ""
 	if is_targeting_thuy_chien or is_targeting_van_an:
-		if target.get("has_bai_coc", false) or _hero_has_skill(target, "thuy_chien") or (target.hp <= 1 and _hero_has_skill(target, "thien_cam")):
+		if target.get("has_bai_coc", false) or _hero_has_skill(target, "thuy_chien") or (target.hp <= 2 and _hero_has_skill(target, "thien_cam")):
 			return ""
 	return "Đã chọn" if seat in [selected_target_seat, dan_cau_forced_target_seat, uat_khi_target_seat] or seat in selected_nam_quoc_targets else "Có thể chọn"
 
@@ -13258,29 +16532,7 @@ func _animate_draw_to_seat(seat: int, count: int = 1) -> void:
 		_card_back_fx(start, target, idx * 0.07)
 
 func _discard_pile_center() -> Vector2:
-	var pile := get_node_or_null("TableTop/DiscardPile") as Label
-	if not pile:
-		pile = Label.new()
-		pile.name = "DiscardPile"
-		pile.text = "BÀI BỎ"
-		pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pile.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pile.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pile.add_theme_font_size_override("font_size", 13)
-		pile.add_theme_color_override("font_color", Color("#eadabd"))
-		var plaque := StyleBoxFlat.new()
-		plaque.bg_color = Color("#242526e5")
-		plaque.border_color = Color("#927a56")
-		plaque.set_border_width_all(1)
-		plaque.set_corner_radius_all(4)
-		pile.add_theme_stylebox_override("normal", plaque)
-		$TableTop.add_child(pile)
-		pile.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		pile.offset_left = 132
-		pile.offset_right = 204
-		pile.offset_top = 12
-		pile.offset_bottom = 40
-	return pile.get_global_rect().get_center()
+	return get_viewport_rect().get_center() + Vector2(168, 26)
 
 func _animate_discard_to_history(card_node: Control) -> void:
 	if not is_instance_valid(card_node):
@@ -13318,7 +16570,7 @@ func _discard_player_card(card_node: Control) -> void:
 func _phase_clock_label(phase: String, state: Dictionary) -> String:
 	match phase:
 		"PLAY": return "Ra bài"
-		"DISCARD", "AWAIT_DA_TRACH_DISCARD", "AWAIT_THU_PHAP_DISCARD", "AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD": return "Bỏ bài"
+		"DISCARD", "AWAIT_DA_TRACH_DISCARD", "AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD", "AWAIT_HICH_CASTER_DISCARD", "AWAIT_HICH_TARGET_DISCARD": return "Bỏ bài"
 		"AWAIT_SLASH_DEFENSE", "AWAIT_OAI_NHUOC": return "Đỡ"
 		"AWAIT_NEAR_DEATH": return "Cứu"
 		"AWAIT_AOE":
@@ -13356,11 +16608,11 @@ func _restore_turn_timer_to_attacker(attacker_seat: int, _victim_seat: int = 0) 
 		is_player_turn = true
 		current_turn_timer = 40.0
 		turn_indicator.text = "⏳ LƯỢT CỦA BẠN (40s)"
-		desc_text.text = "💡 Lượt của bạn: Hãy chọn bài trên tay và mục tiêu để tấn công!"
+		desc_text.text = "Lượt của bạn: Hãy chọn bài trên tay và mục tiêu để tấn công!"
 	else:
 		remote_turn_timer = 40.0
 		var atk_name = generals_data[attacker_seat]["name"] if generals_data.has(attacker_seat) else "Ghế %d" % attacker_seat
-		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - 40s..." % [atk_name, attacker_seat]
+		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - 40s..."% [atk_name, attacker_seat]
 		desc_text.text = ""
 
 func _restore_truong_dao_slash_allowance(attacker_seat: int) -> void:
@@ -13385,7 +16637,10 @@ func _choose_slash_element(attacker_seat: int, damage_element: String) -> String
 			for index in range(showcase_entries.size()-1, -1, -1):
 				var record: Dictionary = showcase_entries[index]
 				if str(record.get("card_name", "")) != "Trảm" or int(record.get("source_seat", 0)) != attacker_seat: continue
-				var face := record.node.find_children("*", "CardUI", true, false).front() as CardUI
+				if not is_instance_valid(record.get("node")): continue  # FIND-CHILD-NULL
+				var faces: Array = record.node.find_children("*", "CardUI", true, false)
+				if faces.is_empty(): continue
+				var face := faces.front() as CardUI
 				var info: Resource = face.card_data
 				face.setup_card_data(info.id, "Trảm Thủy", info.rank, info.suit, 0, "Gây sát thương Thủy.", 2, true)
 				record.card_name = "Trảm Thủy"
@@ -13432,20 +16687,20 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 		current_waiting_timer = 40.0
 		_set_action_clock(target_seat, 40, "Đỡ")
 		if attacker_seat == my_seat:
-			turn_indicator.text = "🛡️ ĐANG CHỜ %s ĐỠ ĐÒN (40s)..." % tgt["name"]
-			desc_text.text = "🛡️ Đang chờ %s quyết định Đỡ hay Chịu đòn..." % tgt["name"]
+			turn_indicator.text = "ĐANG CHỜ %s ĐỠ ĐÒN (40s)..."% tgt["name"]
+			desc_text.text = "Đang chờ %s quyết định Đỡ hay Chịu đòn..."% tgt["name"]
 
-	# 1. Kiểm tra Giáp Đồng Sơn Vi (chỉ chặn Trảm Thường, bị Kiếm Thuận Thiên xuyên qua)
+	# 1. Kiểm tra Giáp Đồng Sơn Ngự Chúng (chặn Trảm thường và CN đa mục tiêu, bị Kiếm Thuận Thiên xuyên qua khi Trảm)
 	if not has_thuan_thien and damage_element == "NORMAL" and "Giáp Đồng" in tgt.get("equipped_armor", ""):
-		_play_armor_effect(target_seat, "Giáp Đồng Sơn Vi")
+		_play_armor_effect(target_seat, "Giáp Đồng Sơn Ngự Chúng")
 		AudioManager.play_voice("Giáp Đồng Sơn Vi")
-		_add_log("🛡️ [Giáp Đồng Sơn Vi] của %s đã vô hiệu hóa hoàn toàn đòn Trảm Thường!" % tgt["name"])
+		_add_log("🛡️ [Giáp Đồng Sơn Ngự Chúng] của %s đã vô hiệu hóa hoàn toàn đòn Trảm Thường!" % tgt["name"])
 		if not is_network_mode:
 			_restore_turn_timer_to_attacker(attacker_seat, target_seat)
 		return
 	if not has_thuan_thien and _get_card_color(slash_card_suit) in ["BLACK", "YELLOW"] and "Giáp Tây Sơn" in tgt.get("equipped_armor", ""):
 		_play_armor_effect(target_seat, "Giáp Tây Sơn")
-		_add_log("🛡️ [Giáp Tây Sơn] của %s đã vô hiệu hóa Trảm bài Đen hoặc bài Vàng!" % tgt["name"])
+		_add_log("🛡️ [Giáp Tây Sơn] của %s đã vô hiệu hóa Trảm lá Đen hoặc lá Xanh Dương!" % tgt["name"])
 		if not is_network_mode:
 			_restore_turn_timer_to_attacker(attacker_seat, target_seat)
 		return
@@ -13460,7 +16715,7 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 		_add_log("⚔️ Kỹ năng [Dũng Hãn] của %s: Đòn Trảm không thể bị Đỡ!" % atk["name"])
 	elif _hero_has_skill(atk, "tran_nam") and damage_element == "NORMAL" and _get_card_color(slash_card_suit) in ["BLACK", "YELLOW"]:
 		cannot_be_dodged = true
-		_add_log("⚔️ Kỹ năng [Trấn Nam] của %s: Trảm thường Đen/Vàng không thể bị Đỡ!" % atk["name"])
+		_add_log("⚔️ Kỹ năng [Trấn Nam] của %s: Trảm thường lá Đen/lá Xanh Dương không thể bị Đỡ!" % atk["name"])
 	elif _hero_has_skill(atk, "thuong_tuong") and not str(atk.get("equipped_off_horse", "")).is_empty() and not str(atk.get("equipped_def_horse", "")).is_empty():
 		cannot_be_dodged = true
 		_add_log("⚔️ Kỹ năng [Thượng Tướng] của %s: Có đủ Ngựa Công và Ngựa Thủ, Trảm không thể bị Đỡ!" % atk["name"])
@@ -13487,15 +16742,15 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 	# 4.1. AI phán xét Khiên Mây Bện nếu có trang bị
 	if not has_thuan_thien and "Khiên Mây" in tgt.get("equipped_armor", ""):
 		var judge_card = _draw_card_from_pile()
-		var is_red = (judge_card.get("suit", "") in ["Heart", "Diamond"])
+		var is_red = _normalize_card_rank_value(judge_card.get("rank", 0)) > 7
 		var suit_sym = _get_suit_icon(judge_card.get("suit", ""))
 		var rank_str = _format_rank(judge_card.get("rank", 0))
 		if is_red:
-			_animate_showcase_card("Khiên Mây Bện", "%s lật [%s %s] (ĐỎ) -> Đỡ thành công!" % [tgt["name"], suit_sym, rank_str], judge_card)
+			_animate_showcase_card("Khiên Mây Bện", "%s lật [%s %s] (>7) -> Coi như dùng Đỡ!" % [tgt["name"], suit_sym, rank_str], judge_card)
 			_play_armor_effect(target_seat, "Khiên Mây Bện", true)
 			AudioManager.play_voice("Khiên Mây Bện")
 			_show_judgement_result(true, "Khiên Mây Bện", judge_card)
-			_add_log("🛡️ [Khiên Mây Bện] của %s lật [%s %s] (ĐỎ) -> Tự động Đỡ thành công!" % [tgt["name"], suit_sym, rank_str])
+			_add_log("🛡️ [Khiên Mây Bện] của %s lật [%s %s] (>7) -> Coi như đã dùng Đỡ!" % [tgt["name"], suit_sym, rank_str])
 			AudioManager.play_parry()
 			if target_seat == 4 and atk.get("pve_relics",[]).has("arrow"): _give_local_drawn_cards(attacker_seat,1)
 			_restore_truong_dao_slash_allowance(attacker_seat)
@@ -13504,11 +16759,11 @@ func _handle_slash_attack(attacker_seat: int, target_seat: int, damage_amount: i
 			await get_tree().create_timer(1.5).timeout
 			return
 		else:
-			_animate_showcase_card("Khiên Mây Bện", "%s lật [%s %s] (VÀNG/ĐEN) -> Phán xét thất bại!" % [tgt["name"], suit_sym, rank_str], judge_card)
+			_animate_showcase_card("Khiên Mây Bện", "%s lật [%s %s] (≤7) -> Phán xét thất bại!" % [tgt["name"], suit_sym, rank_str], judge_card)
 			_play_armor_effect(target_seat, "Khiên Mây Bện", false)
 			AudioManager.play_voice("Khiên Mây Bện")
 			_show_judgement_result(false, "Khiên Mây Bện", judge_card)
-			_add_log("🛡️ [Khiên Mây Bện] của %s lật [%s %s] (ĐEN) -> Phán xét thất bại!" % [tgt["name"], suit_sym, rank_str])
+			_add_log("🛡️ [Khiên Mây Bện] của %s lật [%s %s] (≤7) -> Phán xét thất bại!" % [tgt["name"], suit_sym, rank_str])
 
 	# 4.2. AI tìm lá Đỡ trên tay
 	await get_tree().create_timer(1.5).timeout
@@ -13578,8 +16833,24 @@ func _get_effect_damage(card_data: Dictionary, fallback: int = 1) -> int:
 		damage = max(damage, fallback + 1)
 	return damage
 
+# TRAM-VO-4-CHI-SO-20261228: hien Tram = Vo khi contract server da cap 4 chi so;
+# khong doi damage_amount authoritative cua engine/server.
+func _tram_vo_title_suffix(attacker: Dictionary) -> String:
+	if not HeroDatabase or not HeroDatabase.has_method("get_hero_tram_damage"):
+		return ""
+	var hero_id := int(attacker.get("hero_id", 0))
+	if hero_id <= 0:
+		var hero_data: Variant = attacker.get("hero_data", {})
+		if hero_data is Dictionary:
+			hero_id = int(hero_data.get("id", 0))
+	if hero_id <= 0:
+		return ""
+	var tram: Dictionary = HeroDatabase.get_hero_tram_damage(hero_id)
+	if not bool(tram.get("ready", false)):
+		return ""
+	return " • Trảm = Võ %d" % int(tram.get("damage", 0))
 func _format_damage_pass_text(damage_amount: int, action_label: String = "CHỊU ĐÒN") -> String:
-	return "💥 %s (-%d MÁU)" % [action_label, max(1, damage_amount)]
+	return "%s (-%d MÁU)" % [action_label, max(1, damage_amount)]  # FIX1091 bo emoji tofu
 
 func _prompt_dodge_reaction(attacker_seat: int, damage_amount: int = 1, damage_element: String = "NORMAL", slash_suit_override: String = "", seconds: int = 40) -> void:
 	if ai_fast_forward_active or not generals_data.has(my_seat) or not bool(generals_data[my_seat].get("is_alive", true)):
@@ -13606,7 +16877,7 @@ func _prompt_dodge_reaction(attacker_seat: int, damage_amount: int = 1, damage_e
 		selected_card_ui = null
 
 	if dodge_title_lbl and is_instance_valid(dodge_title_lbl):
-		dodge_title_lbl.text = "%s ra Trảm → %s" % [atk["name"], generals_data[my_seat].get("name", "Bạn")]
+		dodge_title_lbl.text = "%s ra Trảm → %s%s"% [atk["name"], generals_data[my_seat].get("name", "Bạn"), _tram_vo_title_suffix(atk)]
 
 	var slash_suit = atk.get("last_slash_suit", "")
 	var defender_name = generals_data[my_seat].get("name", "Bạn") if generals_data.has(my_seat) else "Bạn"
@@ -13624,9 +16895,9 @@ func _prompt_dodge_reaction(attacker_seat: int, damage_amount: int = 1, damage_e
 	if is_tho_binh:
 		_add_log("⚠️ [THỔ BINH] %s tung chiêu Trảm lên %s (Cự ly ≤ 2): Mục tiêu không thể dùng lá Đỡ từ 0 đến 5!" % [atk["name"], defender_name])
 
-	dodge_timer_lbl.text = "⏳ Còn lại: %ds" % seconds
+	dodge_timer_lbl.text = "⏳ Còn lại: %ds"% seconds
 	current_reaction_pass_text = _format_damage_pass_text(incoming_slash_damage)
-	current_reaction_confirm_prefix = "🛡️ DÙNG"
+	current_reaction_confirm_prefix = "DÙNG"
 	current_reaction_required_type = "Đỡ"
 	current_reaction_allow_dodge_as_slash = false
 	dodge_pass_btn.text = current_reaction_pass_text
@@ -13654,7 +16925,7 @@ func _prompt_dodge_reaction(attacker_seat: int, damage_amount: int = 1, damage_e
 	if dodge_khien_may_btn:
 		dodge_khien_may_btn.visible = can_use_shield
 		dodge_khien_may_btn.disabled = not can_use_shield
-		dodge_khien_may_btn.text = "LẬT KHIÊN MÂY"
+		dodge_khien_may_btn.text = "LẬT KHIÊN MÂY (>7 = ĐỠ)"
 
 	is_current_reaction_slash = true
 	if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
@@ -13670,20 +16941,33 @@ func _prompt_dodge_reaction(attacker_seat: int, damage_amount: int = 1, damage_e
 	_select_dodge_card(null)
 	var hints := PackedStringArray()
 	if failed_km:
-		hints.append("Khiên Mây vừa lật bài đen.")
+		hints.append("Khiên Mây vừa lật bài từ 7 trở xuống.")
 	if is_tho_binh:
 		hints.append("Thổ Binh chỉ cho dùng Đỡ từ 6 điểm.")
 	elif has_sung:
 		hints.append("Súng Thần Công chỉ cho dùng Đỡ từ 5 điểm.")
 	hints.append("Chọn lá Đỡ sáng trên tay." if not valid_cards.is_empty() else "Không có lá Đỡ hợp lệ.")
 	if can_use_shield:
-		hints.append("Lật Khiên Mây được bài đỏ sẽ đỡ đòn.")
-	dodge_desc_lbl.text = " ".join(hints)
+		hints.append("Lật Khiên Mây được bài lớn hơn 7 sẽ coi như dùng Đỡ.")
+	dodge_desc_lbl.text = "".join(hints)
 	desc_text.text = dodge_desc_lbl.text
 
 	_show_dodge_panel(true)
 
+
+func _lift_reaction_modal(modal: Control) -> void:
+	var box := modal.get_node_or_null("Dim/Box") as Control
+	if not box:
+		return
+	if not box.has_meta("base_offsets"):
+		box.set_meta("base_offsets", [box.offset_left, box.offset_top, box.offset_right, box.offset_bottom])
+	var base: Array = box.get_meta("base_offsets")
+	var lift := 110.0
+	box.offset_top = float(base[1]) - lift
+	box.offset_bottom = float(base[3]) - lift
+
 func _show_dodge_panel(direct_slash: bool = false) -> void:
+	_lift_reaction_modal(dodge_modal)
 	_prioritise_hand_prompt(dodge_modal)
 	dodge_selected_lbl.visible = not direct_slash
 	dodge_timer_lbl.visible = not direct_slash
@@ -13749,7 +17033,7 @@ func _is_card_valid_for_dodge(card_ui: Control, attacker_seat: int, is_slash_att
 	if (my_gen.get("hero_id", -1) == 47 or _hero_has_skill(my_gen, "tien_thoai")) and "trảm" in c_name.to_lower():
 		return true
 
-	# Hero 83: Nguyễn Cảnh Chân ("Thủy Binh"): Dùng bài Vàng như Đỡ
+	# Hero 83: Nguyễn Cảnh Chân ("Thủy Binh"): Dùng lá Xanh Dương như Đỡ
 	if my_gen.get("hero_id", -1) == 83 and _get_card_color(suit) == "YELLOW":
 		return true
 
@@ -13781,6 +17065,10 @@ func _is_card_valid_for_reaction(card_ui: Control, required_type: String, attack
 		return "diệu kế" in c_name or c_sub_type == 10
 	if required_type in ["Bỏ bài", "Bài"]:
 		return true
+	if required_type == "Bài Đen":
+		return _get_card_color(str(info.get("suit", ""))) == "BLACK"
+	if required_type == "Cẩm Nang":
+		return int(info.get("cat", info.get("category", -1))) in [2, 3]
 	if required_type == "Bỏ bài Đỏ":
 		return _get_card_color(str(info.get("suit", ""))) == "RED"
 	if required_type == "Cứu":
@@ -13788,7 +17076,7 @@ func _is_card_valid_for_reaction(card_ui: Control, required_type: String, attack
 			return true
 		if c_sub_type == 4 or "bánh chưng" in c_name:
 			return true
-		if (c_sub_type == 5 or "hủ rượu" in c_name) and rescue_victim_seat == my_seat:
+		if (c_sub_type == 5 or ("hủ rượu" in c_name or "miếng trầu" in c_name)) and rescue_victim_seat == my_seat:
 			return true
 		if rescue_victim_seat == my_seat and _hero_has_skill(generals_data.get(my_seat, {}), "trac_lac") and int(generals_data.get(my_seat, {}).get("hp", 0)) <= 2:
 			var s_col = _get_card_color(str(info.get("suit", "")))
@@ -13805,11 +17093,11 @@ func _get_reaction_required_label(required_type: String) -> String:
 	if required_type == "Diệu Kế Phá Mưu":
 		return "Diệu Kế"
 	if required_type == "Cứu":
-		return "Bánh Chưng / Hủ Rượu" if rescue_victim_seat == my_seat else "Bánh Chưng"
+		return "Bánh Chưng / Miếng Trầu" if rescue_victim_seat == my_seat else "Bánh Chưng"
 	return required_type if not required_type.is_empty() else "Bài"
 
 func _get_reaction_empty_label() -> String:
-	return "❌ Không có lá [%s] phù hợp trên tay" % _get_reaction_required_label(current_reaction_required_type)
+	return "Không có lá [%s] phù hợp trên tay"% _get_reaction_required_label(current_reaction_required_type)
 
 func _set_reaction_hand_focus(active: bool, required_type: String = "Đỡ", attacker_seat: int = 0, allow_dodge_as_slash: bool = false, is_slash_attack: bool = true) -> void:
 	for card_ui in hand_container.get_children():
@@ -13863,9 +17151,9 @@ func _select_dodge_card(card_ui: Control) -> void:
 		var req_lbl = _get_reaction_required_label(current_reaction_required_type)
 		dodge_confirm_btn.visible = has_valid_card or not (is_current_reaction_slash and current_reaction_required_type == "Đỡ")
 		if has_valid_card:
-			dodge_confirm_btn.text = "%s [CHỌN BÀI]" % current_reaction_confirm_prefix if not current_reaction_confirm_prefix.is_empty() else dodge_confirm_btn.text
+			dodge_confirm_btn.text = "%s [CHỌN BÀI]"% current_reaction_confirm_prefix if not current_reaction_confirm_prefix.is_empty() else dodge_confirm_btn.text
 		else:
-			dodge_confirm_btn.text = "❌ KHÔNG CÓ %s" % req_lbl.to_upper()
+			dodge_confirm_btn.text = "KHÔNG CÓ %s"% req_lbl.to_upper()
 		if is_waiting_thuy_trieu_rut_give:
 			dodge_pass_btn.visible = false
 		elif not current_reaction_pass_text.is_empty():
@@ -13877,10 +17165,10 @@ func _select_dodge_card(card_ui: Control) -> void:
 		if not is_waiting_thuy_trieu_rut_give:
 			dodge_pass_btn.disabled = false
 		if dodge_selected_lbl:
-			dodge_selected_lbl.text = "👉 Hãy chạm chọn 1 lá [%s] sáng trên tay bạn để đưa đi." % req_lbl if is_waiting_thuy_trieu_rut_give else "👉 Hãy chạm chọn 1 lá [%s] sáng trên tay bạn (hoặc bấm %s)." % [req_lbl, dodge_pass_btn.text]
+			dodge_selected_lbl.text = "Hãy chạm chọn 1 lá [%s] sáng trên tay bạn để đưa đi."% req_lbl if is_waiting_thuy_trieu_rut_give else "Hãy chạm chọn 1 lá [%s] sáng trên tay bạn (hoặc bấm %s)."% [req_lbl, dodge_pass_btn.text]
 			if is_current_reaction_slash and current_reaction_required_type == "Đỡ":
-				dodge_selected_lbl.text = "Chưa chọn lá" if has_valid_card else "Trên tay không có lá Đỡ hợp lệ."
-		desc_text.text = "👉 Hãy chọn lá [%s] bạn muốn dùng trên tay." % req_lbl if has_valid_card else "💥 Bạn không có sẵn lá [%s] phù hợp trên tay!" % req_lbl
+				dodge_selected_lbl.text = "Chưa chọn lá"if has_valid_card else "Trên tay không có lá Đỡ hợp lệ."
+		desc_text.text = "Hãy chọn lá [%s] bạn muốn dùng trên tay."% req_lbl if has_valid_card else "Bạn không có sẵn lá [%s] phù hợp trên tay!"% req_lbl
 		_update_dodge_card_selector_buttons()
 		return
 
@@ -13907,15 +17195,15 @@ func _select_dodge_card(card_ui: Control) -> void:
 	dodge_confirm_btn.disabled = false
 	dodge_confirm_btn.modulate = Color.WHITE
 	if not current_reaction_confirm_prefix.is_empty():
-		dodge_confirm_btn.text = "%s [%s %s %s]" % [current_reaction_confirm_prefix, suit_sym, rank_str, c_name]
+		dodge_confirm_btn.text = "%s [%s %s %s]"% [current_reaction_confirm_prefix, suit_sym, rank_str, c_name]
 	elif custom_reaction_callback.is_valid():
-		dodge_confirm_btn.text = "✅ DÙNG [%s %s %s]" % [suit_sym, rank_str, c_name]
+		dodge_confirm_btn.text = "DÙNG [%s %s %s]"% [suit_sym, rank_str, c_name]
 	else:
-		dodge_confirm_btn.text = "🛡️ DÙNG [%s %s %s]" % [suit_sym, rank_str, c_name]
+		dodge_confirm_btn.text = "DÙNG [%s %s %s]"% [suit_sym, rank_str, c_name]
 
 	if dodge_selected_lbl:
-		dodge_selected_lbl.text = "Lá đã chọn: %s %s %s" % [c_name, rank_str, suit_sym]
-	desc_text.text = "🛡️ Đã chọn lá [%s %s %s]! Bấm nút để dùng." % [suit_sym, rank_str, c_name]
+		dodge_selected_lbl.text = "Lá đã chọn: %s %s %s"% [c_name, rank_str, suit_sym]
+	desc_text.text = "Đã chọn lá [%s %s %s]! Bấm nút để dùng."% [suit_sym, rank_str, c_name]
 
 	_update_dodge_card_selector_buttons()
 
@@ -13948,7 +17236,7 @@ func _on_dodge_khien_may_clicked() -> void:
 	var j_rank = int(judge_card.get("rank", 0))
 	var suit_sym = _get_suit_icon(j_suit)
 	var rank_str = _format_rank(j_rank)
-	var is_red = (j_suit in ["Heart", "Diamond"])
+	var is_red = _normalize_card_rank_value(j_rank) > 7
 
 	# HIỂN THỊ HOẠT ẢNH PHÁN XÉT KHIÊN MÂY BỆN RÕ RÀNG (Lá bài bay ra + Con Dấu Stamp)
 	_show_judgement_result(is_red, "Khiên Mây Bện", judge_card)
@@ -13957,8 +17245,8 @@ func _on_dodge_khien_may_clicked() -> void:
 
 	if is_red:
 		_add_bounty_stat(my_seat, "dodgesPlayed")
-		_animate_showcase_card("Khiên Mây Bện", "Phán xét [%s %s] (ĐỎ) -> Đỡ thành công!" % [suit_sym, rank_str], judge_card)
-		_add_log("🛡️ [Khiên Mây Bện] Bạn kích hoạt lật phán xét [%s %s] (ĐỎ) -> Hóa giải đòn đánh thành công!" % [suit_sym, rank_str])
+		_animate_showcase_card("Khiên Mây Bện", "Phán xét [%s %s] (>7) -> Coi như dùng Đỡ!" % [suit_sym, rank_str], judge_card)
+		_add_log("🛡️ [Khiên Mây Bện] Bạn kích hoạt lật phán xét [%s %s] (>7) -> Coi như đã dùng Đỡ, hóa giải đòn đánh!" % [suit_sym, rank_str])
 		AudioManager.play_voice("Đỡ")
 		AudioManager.play_parry()
 		if DailyQuestSystem:
@@ -13985,8 +17273,8 @@ func _on_dodge_khien_may_clicked() -> void:
 			await _resolve_local_song_cung_if_applicable(dodge_attacker_seat, my_seat, incoming_slash_damage, incoming_slash_element)
 			_restore_turn_timer_to_attacker(dodge_attacker_seat, my_seat)
 	else:
-		_animate_showcase_card("Khiên Mây Bện", "Phán xét [%s %s] (ĐEN) -> Thất bại!" % [suit_sym, rank_str], judge_card)
-		_add_log("🛡️ [Khiên Mây Bện] Bạn lật [%s %s] đen, phán xét thất bại." % [suit_sym, rank_str])
+		_animate_showcase_card("Khiên Mây Bện", "Phán xét [%s %s] (≤7) -> Thất bại!" % [suit_sym, rank_str], judge_card)
+		_add_log("🛡️ [Khiên Mây Bện] Bạn lật [%s %s] từ 7 trở xuống, phán xét thất bại." % [suit_sym, rank_str])
 		AudioManager.play_skill()
 		_show_failed_shield_hint()
 
@@ -13994,7 +17282,7 @@ func _show_failed_shield_hint() -> void:
 	dodge_khien_may_btn.hide()
 	var has_card := not _get_valid_dodge_cards(dodge_attacker_seat, is_current_reaction_slash).is_empty()
 	var next_step := "Chọn lá Đỡ sáng trên tay hoặc chịu đòn." if has_card else "Không có lá Đỡ hợp lệ. Chọn Chịu đòn."
-	dodge_desc_lbl.text = "Khiên Mây vừa lật bài đen. " + next_step
+	dodge_desc_lbl.text = "Khiên Mây vừa lật bài từ 7 trở xuống. "+ next_step
 	desc_text.text = dodge_desc_lbl.text
 
 func _on_dodge_confirmed() -> void:
@@ -14273,13 +17561,77 @@ func _on_dodge_passed() -> void:
 	else:
 		_restore_turn_timer_to_attacker(dodge_attacker_seat, my_seat)
 
+func _local_card_keep_value(info: Dictionary) -> int:
+	var c_name = str(info.get("name", ""))
+	if c_name == "Bánh Chưng": return 100
+	if c_name == "Miếng Trầu": return 80
+	if c_name == "Diệu Kế Phá Mưu": return 75
+	if "Trảm" in c_name: return 60
+	if c_name == "Đỡ": return 55
+	if int(info.get("cat", info.get("category", -1))) == 1: return 50
+	if int(info.get("cat", info.get("category", -1))) == 2: return 45
+	return 30
+
+func _resolve_local_phu_tran_discard(excluded_node: Control = null) -> void:
+	# Sau khi rút 3, người chơi chọn bỏ 1 lá trên tay (không tính lá Trảm đang đánh).
+	var candidates: Array = []
+	for child in hand_container.get_children():
+		if child != excluded_node:
+			candidates.append(child)
+	if candidates.is_empty():
+		return
+	if ai_fast_forward_active:
+		var worst_fast: Control = candidates[0]
+		for child in candidates:
+			if _local_card_keep_value(_get_card_info_from_ui(child)) < _local_card_keep_value(_get_card_info_from_ui(worst_fast)):
+				worst_fast = child
+		_add_log("🏹 [PHÙ TRẤN] Tự bỏ lá [%s]." % str(_get_card_info_from_ui(worst_fast).get("name", "Bài")))
+		_discard_player_card(worst_fast)
+		return
+	while true:
+		var chosen: Dictionary = {}
+		_prompt_reaction_modal(
+			"🏹 PHÙ TRẤN (ĐÀO HÃN)",
+			"Bạn đã kích hoạt [Phù Trấn] và rút 3 lá bài.\nHãy chọn 1 lá bài trên tay để bỏ, rồi đòn Trảm sẽ tiếp tục:",
+			"Bài",
+			"",
+			"🗑️ BỎ LÁ",
+			40.0,
+			false,
+			false,
+			false,
+			false
+		)
+		custom_reaction_callback = func(accepted: bool, card_info: Dictionary):
+			chosen = card_info
+			custom_reaction_finished.emit(accepted)
+		var accepted_res = await custom_reaction_finished
+		var chosen_node: Control = null
+		if accepted_res and not chosen.is_empty():
+			for child in hand_container.get_children():
+				if str(_get_card_info_from_ui(child).get("id", "")) == str(chosen.get("id", "")):
+					chosen_node = child
+					break
+		if chosen_node != null and chosen_node == excluded_node:
+			desc_text.text = "[PHÙ TRẤN] Không thể bỏ lá Trảm đang đánh, hãy chọn lá khác."
+			continue
+		if chosen_node == null:
+			# Hết giờ/không chọn: tự bỏ lá kém nhất để trận không treo.
+			chosen_node = candidates[0]
+			for child in candidates:
+				if is_instance_valid(child) and _local_card_keep_value(_get_card_info_from_ui(child)) < _local_card_keep_value(_get_card_info_from_ui(chosen_node)):
+					chosen_node = child
+		_add_log("🏹 [PHÙ TRẤN] Đã bỏ lá [%s]." % str(_get_card_info_from_ui(chosen_node).get("name", "Bài")))
+		_discard_player_card(chosen_node)
+		return
+
 func _prompt_custom_reaction_async(title_text: String, desc_text_msg: String, required_type: String, pass_text: String, confirm_text: String, timeout_sec: float = 40.0) -> bool:
 	if ai_fast_forward_active or not generals_data.has(my_seat) or not bool(generals_data[my_seat].get("is_alive", true)):
 		return false
 	if dodge_title_lbl and is_instance_valid(dodge_title_lbl):
 		dodge_title_lbl.text = title_text
 	dodge_desc_lbl.text = desc_text_msg
-	dodge_timer_lbl.text = "⏳ Còn lại: %ds" % int(timeout_sec)
+	dodge_timer_lbl.text = "⏳ Còn lại: %ds"% int(timeout_sec)
 	dodge_pass_btn.text = pass_text
 	dodge_pass_btn.visible = true
 	dodge_pass_btn.disabled = false
@@ -14328,7 +17680,7 @@ func _prompt_custom_reaction_async(title_text: String, desc_text_msg: String, re
 		if has_khien_may_custom:
 			dodge_khien_may_btn.visible = true
 			dodge_khien_may_btn.disabled = false
-			dodge_khien_may_btn.text = "🎲 LẬT KHIÊN MÂY (ĐỎ = ĐỠ)"
+			dodge_khien_may_btn.text = "LẬT KHIÊN MÂY (>7 = ĐỠ)"
 		else:
 			dodge_khien_may_btn.visible = false
 
@@ -14389,7 +17741,7 @@ func _get_attack_range(seat_num: int) -> int:
 	if not generals_data.has(seat_num):
 		return 1
 	var general = generals_data[seat_num]
-	if _hero_has_skill(general, "no_dinh") and int(general.get("hp", 0)) <= 2:
+	if _hero_has_skill(general, "no_dinh") and int(general.get("hp", 0)) <= 3:
 		return 999
 	if general.get("equipped_off_horse") and general.get("equipped_def_horse") and _hero_has_skill(general, "thuong_tuong"):
 		return 999
@@ -14417,16 +17769,16 @@ func _get_suit_icon(_suit: String) -> String:
 func _get_card_color(suit: String) -> String:
 	var s = suit.to_lower()
 	if s in ["heart", "co", "cơ", "đỏ", "do", "red", "♥"]: return "RED"
-	if s in ["diamond", "ro", "rô", "trắng", "trang", "white", "♦"]: return "WHITE"
-	if s in ["club", "chuon", "chuồn", "tep", "tép", "vàng", "vang", "yellow", "♣"]: return "YELLOW"
+	if s in ["diamond", "ro", "rô", "trắng", "trang", "white", "cam", "orange", "♦"]: return "WHITE"
+	if s in ["club", "chuon", "chuồn", "tep", "tép", "vàng", "vang", "yellow", "xanh", "xanh dương", "xanh duong", "blue", "♣"]: return "YELLOW"
 	if s in ["spade", "bich", "bích", "đen", "den", "black", "♠"]: return "BLACK"
 	return ""
 
 func _get_dai_viet_color_bg(suit: String) -> Color:
 	match _get_card_color(suit):
 		"RED": return Color(0.62, 0.16, 0.16, 0.96)
-		"WHITE": return Color(0.76, 0.78, 0.82, 0.96)
-		"YELLOW": return Color(0.65, 0.48, 0.10, 0.96)
+		"WHITE": return Color(0.91, 0.54, 0.05, 0.96) # Cam (token cũ WHITE)
+		"YELLOW": return Color(0.08, 0.27, 0.43, 0.96) # Xanh Dương (token cũ YELLOW)
 		"BLACK": return Color(0.12, 0.14, 0.20, 0.98)
 	return Color(0.18, 0.22, 0.32, 0.98)
 
@@ -14440,8 +17792,8 @@ func _is_black_card(info: Dictionary) -> bool:
 func _get_suit_name(suit: String) -> String:
 	var s = suit.to_lower()
 	if s in ["heart", "co", "cơ", "đỏ", "do", "red", "♥"]: return "Đỏ"
-	if s in ["diamond", "ro", "rô", "trắng", "trang", "white", "♦"]: return "Trắng"
-	if s in ["club", "chuon", "chuồn", "tep", "tép", "vàng", "vang", "yellow", "♣"]: return "Vàng"
+	if s in ["diamond", "ro", "rô", "trắng", "trang", "white", "cam", "orange", "♦"]: return "Cam"
+	if s in ["club", "chuon", "chuồn", "tep", "tép", "vàng", "vang", "yellow", "xanh", "xanh dương", "xanh duong", "blue", "♣"]: return "Xanh Dương"
 	if s in ["spade", "bich", "bích", "đen", "den", "black", "♠"]: return "Đen"
 	return ""
 
@@ -14451,16 +17803,20 @@ func _is_same_card_color(first_suit: String, second_suit: String) -> bool:
 	return not c1.is_empty() and c1 == c2
 
 func _format_rank(r: Variant) -> String:
+	var raw = str(r).strip_edges().to_upper()
+	if raw == "A": return "0"
+	if raw in ["J", "Q"]: return "8"
+	if raw == "K": return "9"
 	var val = int(r)
-	if val >= 10 and val <= 13:
+	if val > 10 and val <= 13:
 		val = clampi(int(round(float(val - 1) * 9.0 / 12.0)), 0, 9)
-	return str(clampi(val, 0, 9))
+	return str(clampi(val, 0, 10))
 
 func _normalize_card_rank_value(r: Variant) -> int:
 	return int(_format_rank(r))
 
 func _format_duel_rank(r: Variant) -> String:
-	return str(clampi(int(r), 0, 9))
+	return str(clampi(int(r), 0, 10))
 
 var _damage_vignette: ColorRect = null
 var _battlefield_shake_tween: Tween = null
@@ -14526,6 +17882,9 @@ func _sync_damage_feedback(state: Dictionary) -> void:
 	if first and state.damageEvents.is_empty(): damage_feedback_seq = 0
 
 func _trigger_damage_effects(target_seat: int, amount: int, damage_element: String = "NORMAL", is_major_damage: bool = false) -> void:
+	if amount > 0:
+		# Số máu trừ bay khoảng 0,8 giây; hỏi cứu chỉ mở sau khi nó diễn xong.
+		damage_visual_until_msec = Time.get_ticks_msec() + 950
 	if not generals_data.has(target_seat):
 		return
 	damage_element = _canonical_damage_element(damage_element)
@@ -14555,15 +17914,15 @@ func _play_armor_effect(target_seat: int, armor_name: String, success: bool = tr
 		avatar.play_armor_effect(armor_name, success, charges_left)
 	# Showcase bài trung tâm màn hình để mọi người chơi đều thấy rõ giáp kích hoạt
 	if "Giáp Đồng" in armor_name:
-		_animate_showcase_card("Giáp Đồng Sơn Vi", "🛡️ [Giáp Đồng Sơn Vi] của %s đã vô hiệu hóa đòn Trảm Thường!" % tgt["name"])
+		_animate_showcase_card("Giáp Đồng Sơn Ngự Chúng", "🛡️ [Giáp Đồng Sơn Ngự Chúng] của %s đã vô hiệu hóa đòn đánh!" % tgt["name"])
 	elif "Áo Bào" in armor_name:
 		var charges_msg = " (Còn %d lần)" % charges_left if charges_left >= 0 else ""
 		_animate_showcase_card("Áo Bào Hoàng Tộc", "🛡️ [Áo Bào Hoàng Tộc] của %s chặn sát thương%s!" % [tgt["name"], charges_msg])
 	elif "Khiên Mây" in armor_name:
 		if success:
-			_animate_showcase_card("Khiên Mây Bện", "🛡️ [Khiên Mây Bện] của %s lật ĐỎ -> Tự động Đỡ thành công!" % tgt["name"])
+			_animate_showcase_card("Khiên Mây Bện", "🛡️ [Khiên Mây Bện] của %s lật bài lớn hơn 7 -> Coi như đã dùng Đỡ!" % tgt["name"])
 		else:
-			_animate_showcase_card("Khiên Mây Bện", "🛡️ [Khiên Mây Bện] của %s lật ĐEN -> Phán xét thất bại!" % tgt["name"])
+			_animate_showcase_card("Khiên Mây Bện", "🛡️ [Khiên Mây Bện] của %s lật bài từ 7 trở xuống -> Phán xét thất bại!" % tgt["name"])
 
 func _trigger_hich_nghia_on_hp_loss(damaged_seat: int) -> void:
 	for s_num in generals_data.keys():
@@ -14607,6 +17966,41 @@ func _apply_damage_to_general(target_seat: int, amount: int, attacker_seat: int 
 	damage_element = _canonical_damage_element(damage_element)
 	var tgt = generals_data[target_seat]
 	var atk = generals_data.get(attacker_seat, {})
+	# Đoản Mệnh (Thi Sách): trước khi sát thương có hiệu lực, Thi Sách có thể nhận thay toàn bộ.
+	if not is_network_mode and amount > 0 and not doan_menh_prompt_open and bool(tgt.get("is_alive", false)):
+		var doan_menh_seat := -1
+		for seat in range(1, battle_seat_count + 1):
+			if seat == target_seat or not generals_data.has(seat):
+				continue
+			var candidate: Dictionary = generals_data[seat]
+			if candidate.get("is_alive", false) and int(candidate.get("hp", 0)) > 0 and _hero_has_skill(candidate, "doan_menh"):
+				doan_menh_seat = seat
+				break
+		if doan_menh_seat > 0:
+			var thi: Dictionary = generals_data[doan_menh_seat]
+			var accepted := false
+			if doan_menh_seat == my_seat and not ai_fast_forward_active:
+				doan_menh_prompt_open = true
+				accepted = await _prompt_custom_reaction_async(
+					"ĐOẢN MỆNH (THI SÁCH)",
+					"%s sắp nhận %d sát thương. Bạn có thể nhận thay toàn bộ sát thương này (bạn còn %d/%d máu)." % [str(tgt.get("name", "Một người")), amount, int(thi.get("hp", 0)), int(thi.get("max_hp", 0))],
+					"NONE",
+					"KHÔNG NHẬN THAY",
+					"NHẬN THAY %d SÁT THƯƠNG" % amount
+				)
+				doan_menh_prompt_open = false
+			else:
+				var target_is_ally := not _ai_is_enemy_seat(doan_menh_seat, target_seat)
+				accepted = target_is_ally and (int(tgt.get("hp", 0)) <= amount or int(thi.get("hp", 0)) > amount)
+			if accepted:
+				_show_hero_skill(doan_menh_seat, "Đoản Mệnh")
+				_animate_showcase_card("Đoản Mệnh", "%s nhận thay toàn bộ %d sát thương cho %s!" % [str(thi.get("name", "Thi Sách")), amount, str(tgt.get("name", "đồng đội"))])
+				_add_log("🛡️ [ĐOẢN MỆNH] <b>%s</b> nhận thay toàn bộ %d sát thương cho <b>%s</b>!" % [str(thi.get("name", "Thi Sách")), amount, str(tgt.get("name", "đồng đội"))])
+				AudioManager.play_skill()
+				_apply_damage_to_general(doan_menh_seat, amount, attacker_seat, damage_element, is_major_damage, source)
+				return
+			else:
+				_add_log("🛡️ [ĐOẢN MỆNH] %s không nhận thay sát thương cho %s." % [str(thi.get("name", "Thi Sách")), str(tgt.get("name", "mục tiêu"))])
 	if not is_network_mode and not boss_id.is_empty() and amount > 0:
 		if attacker_seat == 4 and atk.get("weaken_next_hit",false):
 			amount -= 1
@@ -14703,6 +18097,14 @@ func _apply_damage_to_general(target_seat: int, amount: int, attacker_seat: int 
 		_check_victory_condition()
 
 func _prompt_near_death_check(victim_seat: int) -> void:
+	var gate_wait := _rescue_gate_wait_msec()
+	if gate_wait > 0:
+		# Chưa tới lượt hỏi cứu: chờ phán xét và hiệu ứng mất máu diễn xong đã.
+		pending_near_death_victim = victim_seat
+		if not near_death_defer_scheduled:
+			near_death_defer_scheduled = true
+			get_tree().create_timer(float(gate_wait) / 1000.0).timeout.connect(_flush_pending_near_death, CONNECT_ONE_SHOT)
+		return
 	if not generals_data.has(victim_seat):
 		return
 	var victim = generals_data[victim_seat]
@@ -14710,6 +18112,8 @@ func _prompt_near_death_check(victim_seat: int) -> void:
 		return
 
 	near_death_victim_seat = victim_seat
+	_tutorial_hook("near_death")
+	_ui_feedback("danger", true)
 	near_death_asker_queue.clear()
 	var start_seat = current_turn_seat if current_turn_seat > 0 else my_seat
 	for offset in range(battle_seat_count):
@@ -14811,7 +18215,7 @@ func _advance_near_death_rescue() -> void:
 	for idx in range(asker.get("hand_cards", []).size()):
 		var card = asker["hand_cards"][idx]
 		var card_name = card.get("name", "")
-		if card_name == "Bánh Chưng" or (card_name == "Hủ Rượu" and asker_seat == victim_seat):
+		if card_name == "Bánh Chưng" or (card_name == "Miếng Trầu" and asker_seat == victim_seat):
 			rescue_idx = idx
 			rescue_name = card_name
 			break
@@ -14819,7 +18223,7 @@ func _advance_near_death_rescue() -> void:
 			var s_col = _get_card_color(str(card.get("suit", "")))
 			if s_col in ["BLACK", "YELLOW", "BLACK_SPADE", "BLACK_CLUB"] or str(card.get("suit", "")).to_lower() in ["spade", "club", "bich", "chuon", "tep"]:
 				rescue_idx = idx
-				rescue_name = "Hủ Rượu (Trác Lạc)"
+				rescue_name = "Miếng Trầu (Trác Lạc)"
 				break
 
 	if rescue_idx >= 0:
@@ -14870,7 +18274,7 @@ func _on_rescue_confirmed() -> void:
 			_advance_near_death_rescue()
 		return
 	if not rescue_card_to_use or not is_instance_valid(rescue_card_to_use):
-		desc_text.text = "⚠️ Vui lòng chọn 1 lá bài cứu trước khi bấm xác nhận!"
+		desc_text.text = "Vui lòng chọn 1 lá bài cứu trước khi bấm xác nhận!"
 		return
 	var chosen_card = rescue_card_to_use
 	var victim_seat = rescue_victim_seat
@@ -14888,10 +18292,10 @@ func _on_rescue_confirmed() -> void:
 		reaction_submission_pending = true
 		reaction_submission_version = last_server_version
 	_broadcast_player_battle_action("RESCUE_RESPONSE", c_id, victim_seat)
-	var is_trac_lac_rescue = victim_seat == my_seat and _hero_has_skill(generals_data.get(my_seat, {}), "trac_lac") and int(generals_data.get(my_seat, {}).get("hp", 0)) <= 2 and c_name != "Bánh Chưng" and c_name != "Hủ Rượu"
+	var is_trac_lac_rescue = victim_seat == my_seat and _hero_has_skill(generals_data.get(my_seat, {}), "trac_lac") and int(generals_data.get(my_seat, {}).get("hp", 0)) <= 2 and c_name != "Bánh Chưng" and c_name != "Miếng Trầu"
 	if is_trac_lac_rescue:
-		_animate_showcase_card("Trác Lạc", "Bạn dùng lá Đen [%s] như Hủ Rượu tự cứu (+1 Máu)!" % c_name, info)
-		_add_log("🍶 [TRÁC LẠC] Bạn dùng lá Đen [%s] như Hủ Rượu tự cứu thoát Cận Tử!" % c_name)
+		_animate_showcase_card("Trác Lạc", "Bạn dùng lá Đen [%s] như Miếng Trầu tự cứu (+1 Máu)!" % c_name, info)
+		_add_log("🌿 [TRÁC LẠC] Bạn dùng lá Đen [%s] như Miếng Trầu tự cứu thoát Cận Tử!" % c_name)
 	else:
 		_animate_showcase_card(c_name, "Bạn cứu sống %s (+1 Máu)!" % victim["name"], info)
 		_add_log("💮 Bạn dùng [%s] cứu sống %s!" % [c_name, victim["name"]])
@@ -15015,7 +18419,7 @@ func _handle_general_death(seat_num: int) -> void:
 	if not is_network_mode and _hero_has_skill(g, "uat_khi"):
 		if seat_num == my_seat:
 			_begin_uat_khi_prompt()
-			desc_text.text = "💢 [UẤT KHÍ] Chọn người còn sống (tối đa 2 người) để hồi 1 máu và rút 2 lá."
+			desc_text.text = "[UẤT KHÍ] Chọn người còn sống (tối đa 2 người) để hồi 1 máu và rút 2 lá."
 		else:
 			var chosen_seats = _choose_ai_uat_khi_targets(seat_num)
 			for c_seat in chosen_seats:
@@ -15076,56 +18480,30 @@ func _is_seat_ai(seat_num: int) -> bool:
 		return true
 	if bool(g.get("isAiTakeover", false)):
 		return true
-	if bool(g.get("isDisconnected", false)):
+	if bool(g.get("abandoned", false)):
 		return true
+	# Rớt mạng trong ân hạn 120 giây chưa phải ghế AI: không tua nhanh,
+	# không chốt trận thay người đang chờ vào lại (server 693d277).
+	return false
+
+func _living_human_in_disconnect_grace() -> bool:
+	for seat_num in generals_data.keys():
+		var g = generals_data[seat_num]
+		if not bool(g.get("is_alive", true)):
+			continue
+		if bool(g.get("isAI", false)) or bool(g.get("isAiTakeover", false)) or bool(g.get("abandoned", false)):
+			continue
+		if bool(g.get("isDisconnected", false)):
+			return true
 	return false
 
 func _should_show_dead_exit_button() -> bool:
-	if is_game_over:
-		return false
-	if current_server_phase == "AWAIT_TARGET_CARD" and current_waiting_seat == my_seat:
-		return false
-	if not generals_data.has(my_seat):
-		return false
-	var my_gen = generals_data[my_seat]
-	# Người chơi chưa chết (còn sống hoặc đang hấp hối chờ cứu) thì tuyệt đối không hiện nút thoát / tua nhanh
-	if bool(my_gen.get("is_alive", true)):
-		return false
-	if _is_near_death_active():
-		return false
-	if uat_khi_pending:
-		return false
-
-	var living_other_count := 0
-	var ai_living_count := 0
-	for s_num in range(1, battle_seat_count + 1):
-		if s_num == my_seat:
-			continue
-		if not generals_data.has(s_num):
-			continue
-		var g = generals_data[s_num]
-		var is_alive = bool(g.get("is_alive", false))
-		if is_alive:
-			living_other_count += 1
-			if _is_seat_ai(s_num):
-				ai_living_count += 1
-
-	return living_other_count > 0 and living_other_count == ai_living_count
+	# Thành chốt 2026-12-26: chết trước thì không còn nút Thoát trận/Tua nhanh nữa.
+	return false
 
 func _ensure_dead_exit_button_created() -> void:
-	if exit_battle_btn and is_instance_valid(exit_battle_btn):
-		return
-	exit_battle_btn = Button.new()
-	exit_battle_btn.name = "ExitBattleBtn"
-	exit_battle_btn.text = "Xem nhanh kết quả"
-	exit_battle_btn.custom_minimum_size = Vector2(280, 52)
-	exit_battle_btn.position = Vector2(500, 560)
-	exit_battle_btn.add_theme_font_size_override("font_size", 16)
-	exit_battle_btn.pressed.connect(_on_exit_battle_clicked)
-	if table_top and is_instance_valid(table_top):
-		table_top.add_child(exit_battle_btn)
-	else:
-		add_child(exit_battle_btn)
+	# Nút Thoát trận/Tua nhanh khi chết trước đã bị xóa hẳn: không tạo node.
+	pass
 
 func _update_dead_exit_button_visibility() -> void:
 	if is_game_over:
@@ -15158,7 +18536,10 @@ func _update_dead_exit_button_visibility() -> void:
 		if exit_battle_btn and is_instance_valid(exit_battle_btn):
 			exit_battle_btn.visible = false
 		if not is_game_over and not ai_fast_forward_active:
-			desc_text.text = "Bạn đang quan sát các ghế còn sống. Khi trận kết thúc, bạn sẽ thấy kết quả và phần thưởng."
+			if _living_human_in_disconnect_grace():
+				desc_text.text = "Đang chờ người chơi mất kết nối vào lại (ân hạn 120 giây). Trận chưa tua nhanh để không chốt thay họ."
+			else:
+				desc_text.text = "Bạn đang quan sát các ghế còn sống. Khi trận kết thúc, bạn sẽ thấy kết quả và phần thưởng."
 
 func _on_exit_battle_clicked() -> void:
 	if ai_fast_forward_active:
@@ -15266,6 +18647,45 @@ func _check_victory_condition() -> void:
 		_show_victory_defeat_modal(player_won)
 		return
 
+# Gương server: hạng PvP chỉ khi mode PvP và MỌI ghế đối địch là người thật
+# khác tài khoản; một ghế máy/boss/tự đấu hai ghế là mất hạng cả trận.
+func _is_rank_opponent_seat(seat: int) -> bool:
+	if seat == my_seat:
+		return false
+	if battle_mode_id in ["ffa_4", "ffa_8"]:
+		return true
+	if battle_mode_id in ["quoc_chien", "4v4"]:
+		return (seat % 2) != (my_seat % 2)
+	var general: Dictionary = generals_data.get(seat, {})
+	return bool(general.get("isDragon", false)) != my_team_is_dragon
+
+func _has_human_opponent_for_rank() -> bool:
+	if battle_mode_id not in ["2v2", "1v1", "dynasty_5", "dynasty_8", "quoc_chien", "4v4", "ffa_8", "ffa_4"]:
+		return false
+	var own_uid: String = AuthManager.current_user_id if AuthManager else ""
+	var opponents := 0
+	for seat_v in generals_data.keys():
+		var seat := int(seat_v)
+		if not _is_rank_opponent_seat(seat):
+			continue
+		opponents += 1
+		var general: Dictionary = generals_data[seat]
+		var uid: String = str(general.get("user_id", "")).strip_edges()
+		if bool(general.get("isAI", true)) or uid.is_empty() or uid == "empty" or uid.begins_with("bot_") or uid == own_uid:
+			return false
+	return opponents > 0
+
+func _pvp_rank_note() -> String:
+	if battle_mode_id not in ["quoc_chien", "4v4", "ffa_8", "ffa_4", "1v1"]:
+		return ""
+	for key in ["pvpRankDelta", "rankDelta"]:
+		if pending_match_result.has(key):
+			var delta := int(pending_match_result.get(key, 0))
+			return "Điểm hạng PvP %+d (máy chủ chốt)" % delta
+	if not _has_human_opponent_for_rank():
+		return "Có ghế máy · Không tính điểm hạng PvP"
+	return "Điểm hạng PvP do máy chủ chốt"
+
 func _apply_match_entry_stake() -> void:
 	# Trừ ngầm tối đa 1 sao ngay khi trận xếp hạng bắt đầu.
 	if match_entry_stake_recorded or not AuthManager or not RankSystem:
@@ -15276,6 +18696,18 @@ func _apply_match_entry_stake() -> void:
 		mode_id = str(AppwriteMatchmaking.current_room.get("modeId", "2v2"))
 		room_id = str(AppwriteMatchmaking.current_room.get("roomId", ""))
 	if mode_id != "2v2":
+		return
+	match_rank_eligible = _has_human_opponent_for_rank()
+	if not match_rank_eligible:
+		# Địch toàn máy/thiếu uid: không cược sao; hoàn cược cũ cùng phòng nếu có.
+		if not room_id.is_empty() and AuthManager.current_2v2_entry_stake_room_id == room_id and int(AuthManager.current_2v2_entry_stake_amount) > 0:
+			var refund_res = RankSystem.process_match_result_adjusted(true, int(AuthManager.current_2v2_rank_index), int(AuthManager.current_2v2_stars), int(AuthManager.current_2v2_accumulation_points), int(AuthManager.current_2v2_entry_stake_amount), 0)
+			AuthManager.current_2v2_rank_index = refund_res["rank_index"]
+			AuthManager.current_2v2_stars = refund_res["stars"]
+			AuthManager.current_2v2_accumulation_points = refund_res["accumulation_points"]
+			AuthManager.current_2v2_entry_stake_room_id = ""
+			AuthManager.current_2v2_entry_stake_amount = 0
+			AuthManager.save_profile_to_appwrite(Callable(), true)
 		return
 	if not room_id.is_empty() and AuthManager.current_2v2_entry_stake_room_id == room_id:
 		match_entry_stake_recorded = true
@@ -15352,11 +18784,26 @@ func _show_bounty_chip(bounty: Dictionary) -> void:
 	bounty_chip.visible = not bounty.is_empty()
 	if bounty.is_empty(): return
 	bounty_chip.icon = Rewards.item_texture("earn_bounty")
-	bounty_chip.expand_icon = true
+	bounty_chip.expand_icon = false
+	bounty_chip.add_theme_constant_override("icon_max_width", 16)
+	# GIAO-DIEN-1421-D: be ngang theo kho (640: 96/124 de vua khe HUD),
+	# khong ghi de 132 lam chip de util/thoai sau khi layout compact.
+	var bounty_w := 132.0
+	if _is_compact_canvas() and get_viewport_rect().size.x < 760.0:
+		bounty_w = 96.0 if battle_seat_count >= 5 else 124.0
+	bounty_chip.custom_minimum_size = Vector2(bounty_w, 44)
+	bounty_chip.size = Vector2(bounty_w, 44)
+	bounty_chip.clip_text = true
+	bounty_chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	bounty_chip.add_theme_font_size_override("font_size", 11)
 	bounty_chip.tooltip_text = str(bounty.label)
 	var progress = bounty.get("progress")
-	bounty_chip.text = "%s · %d/%d" % [bounty.label if bounty_chip.button_pressed else "Mật Lệnh", int(progress) if progress != null else 0, bounty.target]
+	bounty_chip.text = "%s · %d/%d"% [bounty.label if bounty_chip.button_pressed else "Mật Lệnh", int(progress) if progress != null else 0, bounty.target]
 	bounty_chip.set_meta("bounty", bounty)
+	var my_avatar = generals_data.get(my_seat, {}).get("avatar_node")
+	if is_instance_valid(my_avatar) and my_avatar.has_method("set_bounty"):
+		my_avatar.set_bounty(int(bounty.target))
+	_ui_pulse(bounty_chip, 1.06)
 
 func _finish_local_rewards(won: bool) -> void:
 	var stats: Dictionary = local_reward_stats.get(my_seat, {}).duplicate()
@@ -15369,7 +18816,9 @@ func _finish_local_rewards(won: bool) -> void:
 	pending_match_result.finishedAt = int(Time.get_unix_time_from_system() * 1000)
 	pending_match_result.statsBySeat = local_reward_stats.duplicate(true)
 	pending_match_result.rewardStats = stats.duplicate(true)
-	pending_match_result.merge(Rewards.match_rewards(local_reward_id, my_seat, battle_mode_id, stats, local_bounty, won, bool(generals_data.get(my_seat,{}).get("is_alive",false)), mvp), true)
+	var abandoned_local := bool(generals_data.get(my_seat, {}).get("abandoned", false))
+	pending_match_result.abandoned = abandoned_local
+	pending_match_result.merge(Rewards.match_rewards(local_reward_id, my_seat, battle_mode_id, stats, local_bounty, won, bool(generals_data.get(my_seat,{}).get("is_alive",false)), mvp, abandoned_local), true)
 
 func _sync_match_stats_from_state(state: Dictionary) -> void:
 	if state == null or not (state is Dictionary) or state.is_empty():
@@ -15395,9 +18844,6 @@ func _sync_match_stats_from_state(state: Dictionary) -> void:
 				_record_match_stats_from_action(item)
 
 func _show_authoritative_match_result(state: Dictionary) -> void:
-	if NetworkClient and NetworkClient.campaign_mode:
-		_show_campaign_battle_result(state)
-		return
 	battle_mode_id = str(state.get("modeId", battle_mode_id))
 	_sync_match_stats_from_state(state)
 	for player in state.get("players", []):
@@ -15445,7 +18891,7 @@ func _show_authoritative_match_result(state: Dictionary) -> void:
 		if battle_mode_id.begins_with("dynasty_"):
 			won = (outcome == "KING" and own_role in ["KING", "LOYALIST"]) or (outcome == "REBELS" and own_role == "REBEL") or (outcome == "SPY" and own_role == "SPY")
 		else:
-			if battle_mode_id == "boss_coop":
+			if battle_mode_id in ["boss_coop", "guild_boss_solo"]:
 				won = str(state.get("winningTeamId","")) == "defenders" or team_label == "Quân Hộ Quốc"
 			else:
 				won = (my_team_is_dragon and "Rồng" in team_label) or (not my_team_is_dragon and "Phượng" in team_label)
@@ -15471,241 +18917,82 @@ func _show_authoritative_match_result(state: Dictionary) -> void:
 		showcase_center.hide()
 	_show_victory_defeat_modal(bool(pending_match_result.get("isWinner", false)))
 
-func _campaign_start() -> void:
-	if not is_inside_tree() or not NetworkClient or not NetworkClient.campaign_mode:
+# --- Pháp lý trong trận (thẻ #16): heartbeat + overlay hết giờ/AI thay ---
+# Chưa bật cổng: không tự hiện gì; chỉ hiện khi máy chủ trả cờ qua legal_action.
+# Overlay hết giờ chỉ có Đăng xuất / Xem thông tin (panel), không phạt AFK.
+const LEGAL_WARN_180 := "Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe"
+const LEGAL_PANEL_PATH := "res://scenes/components/legal_email_panel.gd"
+
+func _init_legal_overlay() -> void:
+	if not AuthManager or not AuthManager.is_logged_in:
 		return
-	campaign_view_seat = NetworkClient.my_seat
-	NetworkClient.apply_campaign_reply(NetworkClient.campaign_state)
-	NetworkClient.start_campaign_stream()
-	_campaign_refresh_queue()
-
-func _campaign_build_queue() -> void:
-	campaign_queue_panel = _campaign_queue_box("CampaignDefenseQueue")
-	campaign_attack_panel = _campaign_queue_box("CampaignAttackQueue")
-	campaign_queue_rows = _campaign_queue_content(campaign_queue_panel)
-	campaign_attack_rows = _campaign_queue_content(campaign_attack_panel)
-	campaign_wait_status = Label.new()
-	campaign_wait_status.name = "CampaignWaitStatus"
-	campaign_wait_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	campaign_wait_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	campaign_wait_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	campaign_wait_status.add_theme_font_size_override("font_size", 13)
-	campaign_wait_status.add_theme_color_override("font_color", Color(1.0, 0.83, 0.48))
-	add_child(campaign_wait_status)
-	resized.connect(_campaign_layout_queue)
-	resized.connect(_campaign_refresh_queue)
-	_campaign_layout_queue()
-	_campaign_refresh_queue()
-
-func _campaign_queue_box(node_name: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = node_name
-	panel.z_index = 45
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.075, 0.12, 0.95)
-	style.border_color = Color(0.86, 0.69, 0.34)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
-	style.set_content_margin_all(6)
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
-	return panel
-
-func _campaign_queue_content(panel: PanelContainer) -> VBoxContainer:
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 5)
-	scroll.add_child(rows)
-	return rows
-
-func _campaign_layout_queue() -> void:
-	if not is_instance_valid(campaign_queue_panel):
+	if not ResourceLoader.exists(LEGAL_PANEL_PATH):
 		return
-	var compact := size.y <= 400.0 and size.x <= 700.0
-	var width := minf(188.0, (size.x - 28.0) * 0.5)
-	var top := 228.0 if size.x < 500.0 else 112.0
-	var height := 142.0 if size.x < 500.0 else 210.0
-	if compact:
-		width = 108.0
-		top = 76.0
-		height = 150.0
-	campaign_attack_panel.position = Vector2(8.0, top)
-	campaign_attack_panel.size = Vector2(width, height)
-	campaign_queue_panel.position = Vector2(size.x - width - (148.0 if compact else 8.0), top)
-	campaign_queue_panel.size = Vector2(width, height)
-	if is_instance_valid(campaign_wait_status):
-		campaign_wait_status.position = Vector2(8, 61)
-		campaign_wait_status.size = Vector2(size.x - 16, 42)
-
-func _campaign_refresh_queue() -> void:
-	if not is_instance_valid(campaign_queue_rows):
+	var panel_script: GDScript = load(LEGAL_PANEL_PATH)
+	if panel_script == null:
 		return
-	var campaign: Dictionary = NetworkClient.campaign_state
-	var province := str(campaign.get("province", campaign.get("player", {}).get("province", "Tỉnh")))
-	if is_instance_valid(campaign_wait_status):
-		var until_turn := int(campaign.get("fightsUntilTurn", 0)) if campaign.get("fightsUntilTurn") != null else 0
-		campaign_wait_status.text = "%s · Còn ít nhất %d trận đến lượt bạn" % [province, until_turn] if bool(campaign.get("queued", false)) and int(campaign.get("seat", 0)) == 0 else ("%s · KHÁN GIẢ" % province if bool(campaign.get("spectating", false)) else province)
-	var compact := size.y <= 400.0 and size.x <= 700.0
-	var defense: Array = campaign.get("defenseQueue", campaign.get("upcoming", []))
-	var attack: Array = campaign.get("attackQueue", [])
-	var signature := JSON.stringify([attack, defense, compact, int(campaign.get("seat", 1))])
-	if signature == campaign_queue_signature:
-		return
-	campaign_queue_signature = signature
-	_campaign_fill_queue(campaign_attack_rows, attack, "CÔNG", compact)
-	_campaign_fill_queue(campaign_queue_rows, defense, "THỦ", compact)
-
-func _campaign_fill_queue(rows: VBoxContainer, entries: Array, title: String, compact: bool) -> void:
-	for child in rows.get_children():
-		rows.remove_child(child)
-		child.queue_free()
-	var heading := Label.new()
-	heading.text = "%s · %d" % [title, entries.size()]
-	heading.add_theme_font_size_override("font_size", 11 if compact else 13)
-	heading.add_theme_color_override("font_color", Color(0.94, 0.78, 0.43))
-	rows.add_child(heading)
-	for i in range(entries.size()):
-		var item: Dictionary = entries[i]
-		var line := VBoxContainer.new()
-		line.add_theme_constant_override("separation", 0)
-		rows.add_child(line)
-		var row := HBoxContainer.new()
-		line.add_child(row)
-		var portrait := TextureRect.new()
-		var hid := int(item.get("heroId", 0))
-		var hero: Dictionary = HeroDatabase.get_hero(hid) if hid > 0 else {}
-		portrait.texture = HeroDatabase.get_avatar_texture(str(hero.get("avatarPath", "")), hid) if hid > 0 else preload("res://assets/ui/campaign_soldier.svg")
-		portrait.custom_minimum_size = Vector2(18, 22) if compact else Vector2(26, 30)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		row.add_child(portrait)
-		var label := Label.new()
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.clip_text = true
-		label.text = "%d. %s" % [i + 1, str(item.get("name", "Lính #%d" % int(item.get("number", 0))))]
-		label.tooltip_text = label.text
-		label.add_theme_font_size_override("font_size", 10 if compact else 12)
-		row.add_child(label)
-		var kills := int(item.get("kills", 0))
-		if not bool(item.get("isAI", true)) and kills > 0:
-			var chain := Button.new()
-			chain.text = "Liên Trảm: %d" % kills
-			chain.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			chain.custom_minimum_size.y = 28 if compact else 30
-			chain.add_theme_font_size_override("font_size", 10 if compact else 11)
-			var badge := StyleBoxFlat.new()
-			badge.bg_color = Color("#3d2d1b")
-			badge.border_color = Color("#ad894a")
-			badge.set_border_width_all(1)
-			badge.set_corner_radius_all(5)
-			badge.content_margin_left = 6
-			badge.content_margin_right = 6
-			chain.add_theme_stylebox_override("normal", badge)
-			var hover := badge.duplicate()
-			hover.bg_color = Color("#604523")
-			chain.add_theme_stylebox_override("hover", hover)
-			chain.add_theme_stylebox_override("pressed", hover)
-			chain.pressed.connect(_campaign_chain_help.bind(kills))
-			line.add_child(chain)
-
-func _campaign_chain_help(kills: int) -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = "Liên Trảm: %d" % kills
-	dialog.dialog_autowrap = true
-	dialog.dialog_text = "Có %.1f%% tỉ lệ tự mất 1 máu và mất ngẫu nhiên 2 lá trên tay hoặc trang bị khi bắt đầu trận.\nNếu không đủ 2 lá, mất toàn bộ số lá đang có trong hai vùng này." % (100.0 * kills / (kills + 3.0))
-	add_child(dialog)
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(mini(360, int(size.x) - 24), 140))
-
-func _campaign_read_only() -> void:
-	if not NetworkClient.campaign_mode or not bool(NetworkClient.campaign_state.get("spectating", false)):
-		return
-	is_player_turn = false
-	is_discard_phase = false
-	hand_container.hide()
-	card_play_btn.hide()
-	end_turn_btn.hide()
-	hich_recast_btn.hide()
-	for modal in [dodge_modal, rescue_modal, card_pick_modal, muu_dinh_modal, doi_do_modal, phong_duyen_modal, harvest_modal, drum_reveal_modal, iron_chain_modal]:
-		if is_instance_valid(modal): modal.hide()
-
-func _show_campaign_battle_result(state: Dictionary) -> void:
-	if match_result_recorded:
-		return
-	match_result_recorded = true
-	is_game_over = true
-	is_player_turn = false
-	card_play_btn.hide()
-	end_turn_btn.hide()
-	var result: Dictionary = state.get("result", {})
-	var won := bool(result.get("isWinner", false))
-	var overlay := ColorRect.new()
-	overlay.name = "CampaignBattleResult"
-	overlay.set_anchors_preset(PRESET_FULL_RECT)
-	overlay.color = Color(0.015, 0.06, 0.035, 0.85)
-	overlay.z_index = 500
-	add_child(overlay)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(PRESET_FULL_RECT)
-	overlay.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(420, size.x - 28), 200)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.18, 0.14)
-	style.border_color = Color(0.92, 0.75, 0.38) if won else Color(0.84, 0.36, 0.36)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	panel.add_child(column)
-	var title := Label.new()
-	title.text = "GIAO CHIẾN THẮNG LỢI" if won else "GIAO CHIẾN THẤT BẠI"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 21)
-	column.add_child(title)
-	var info := Label.new()
-	var player: Dictionary = NetworkClient.campaign_state.get("player", {})
-	var fallen := player.get("defeat") is Dictionary
-	var capital := "Hà Nội" if str(player.get("side", "trinh")) == "trinh" else "TP. Hồ Chí Minh"
-	info.text = "Đã trở về %s. Hồi phục tướng trước khi hành quân tiếp." % capital if fallen else ("Đã nhận 3 lá thưởng." if won else "Giao chiến đã kết thúc.")
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(info)
-	var continue_button := Button.new()
-	var can_continue := player.get("assault") is Dictionary and not fallen
-	continue_button.text = "DƯỠNG QUÂN" if fallen else ("CHỌN TƯỚNG" if can_continue else "VỀ BẢN ĐỒ")
-	continue_button.custom_minimum_size.y = 44
-	continue_button.pressed.connect(func():
-		NetworkClient.campaign_mode = false
-		NetworkClient.room_id = ""
-		if fallen: NetworkClient.campaign_role = "manage"
-		get_tree().change_scene_to_file("res://scenes/campaign_hero_select.tscn" if can_continue or fallen else "res://scenes/north_map.tscn")
+	_legal_panel = panel_script.new()
+	_legal_panel.set_anchors_preset(PRESET_FULL_RECT)
+	_legal_panel.z_index = 900
+	add_child(_legal_panel)
+	_legal_panel.logout_requested.connect(func() -> void:
+		AuthManager.delete_current_session(func() -> void: get_tree().change_scene_to_file("res://scenes/auth_login.tscn"))
 	)
-	column.add_child(continue_button)
-	var map_button := Button.new()
-	map_button.text = "VỀ THỦ ĐÔ" if fallen else "VỀ BẢN ĐỒ"
-	map_button.custom_minimum_size.y = 44
-	map_button.pressed.connect(_on_return_home_clicked)
-	column.add_child(map_button)
-	if can_continue:
-		var retreat := Button.new()
-		retreat.text = "RÚT LUI"
-		retreat.custom_minimum_size.y = 44
-		retreat.pressed.connect(func():
-			var reply: Dictionary = await AuthManager.expedition_action({"action": "campaign_retreat"})
-			if reply.has("error"):
-				info.text = str(reply.error)
-				return
-			_on_return_home_clicked()
-		)
-		column.add_child(retreat)
+
+func _legal_heartbeat() -> void:
+	if not AuthManager or not AuthManager.is_logged_in:
+		return
+	if not AuthManager.has_method("legal_action"):
+		return # AuthManager tự heartbeat toàn cục; có legal_action mới nối overlay trận
+	var data: Dictionary = await AuthManager.legal_action({"action": "legal_play_heartbeat"})
+	if data.is_empty() or not is_inside_tree():
+		return
+	var legal: Dictionary = data.get("legal", {}) if data.get("legal") is Dictionary else {}
+	var minutes := -1
+	for key in ["minutesLeftToday", "minutesRemaining"]:
+		var raw: Variant = data.get(key, legal.get(key, null))
+		if raw is int or raw is float:
+			minutes = int(raw)
+			break
+	var ai_takeover := bool(data.get("aiTakeover", false))
+	if bool(data.get("timeUp", false)) or ai_takeover:
+		_show_legal_time_overlay(ai_takeover, str(data.get("warning180Text", LEGAL_WARN_180)), data)
+		return
+	if _legal_overlay_shown:
+		_legal_overlay_shown = false
+		if is_instance_valid(_legal_panel):
+			_legal_panel.close()
+	var warn_raw: Variant = data.get("lowTimeWarn", null)
+	if warn_raw is int or warn_raw is float:
+		_show_legal_low_time(int(warn_raw), data)
+	elif bool(data.get("warning180", false)):
+		_show_legal_low_time(maxi(minutes, 0), data)
+	elif minutes >= 0 and minutes <= 10 and (bool(data.get("legalGateEnabled", false)) or AuthManager.get("legal_gate_enabled") == true):
+		var bucket := 1 if minutes <= 1 else (5 if minutes <= 5 else 10)
+		if not _legal_warned.has(bucket):
+			_legal_warned[bucket] = true
+			_show_legal_low_time(minutes, data)
+
+func _show_legal_low_time(minutes_left: int, data: Dictionary) -> void:
+	if not is_instance_valid(_legal_panel):
+		_add_log("⏳ Còn %d phút chơi hôm nay. %s" % [minutes_left, LEGAL_WARN_180])
+		return
+	_legal_panel.apply_view(data)
+	_legal_panel.show_low_time(minutes_left)
+
+func _show_legal_time_overlay(ai_takeover: bool, warning_text: String, data: Dictionary) -> void:
+	if warning_text.strip_edges().is_empty():
+		warning_text = LEGAL_WARN_180
+	_legal_overlay_shown = true
+	if not is_instance_valid(_legal_panel):
+		_add_log("⏳ %s" % warning_text)
+		return
+	_legal_panel.apply_view(data)
+	_legal_panel.show_time_overlay(ai_takeover, warning_text)
+	# Focal cổ phong: quầng vàng ngọc ôm panel, hiện dần như chiếu chỉ giáng xuống bàn đấu.
+	_legal_panel.modulate = Color(1, 1, 1, 0)
+	var focal := create_tween()
+	focal.tween_property(_legal_panel, "modulate:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func _show_battle_opening() -> void:
 	if has_meta("opening_shown"):
@@ -15715,32 +19002,92 @@ func _show_battle_opening() -> void:
 	if int(generals_data.get(my_seat, {}).get("hero_id", 0)) == 47:
 		AudioManager.play_lobby_quote(47, 0)
 		_add_log("Lý Thường Kiệt · " + HeroDatabase.get_hero_quotes(47)[0])
+	var opening_band := PanelContainer.new()
+	opening_band.name = "BattleOpeningBand"
+	opening_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	opening_band.z_index = 500
+	var band_style := StyleBoxFlat.new()
+	band_style.bg_color = Color("#04150fd9")
+	band_style.border_color = Color("#d9a441")
+	band_style.border_width_top = 1
+	band_style.border_width_bottom = 1
+	band_style.content_margin_left = 90
+	band_style.content_margin_right = 90
+	band_style.content_margin_top = 20
+	band_style.content_margin_bottom = 20
+	band_style.shadow_color = Color(0, 0, 0, 0.6)
+	band_style.shadow_size = 24
+	band_style.shadow_offset = Vector2(0, 8)
+	opening_band.add_theme_stylebox_override("panel", band_style)
+	add_child(opening_band)
+	opening_band.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var opening_box := VBoxContainer.new()
+	opening_box.add_theme_constant_override("separation", 6)
+	opening_band.add_child(opening_box)
+	var opening_kicker := Label.new()
+	opening_kicker.text = "◆ ĐẠI VIỆT CHIẾN ◆"
+	opening_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	opening_kicker.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	opening_kicker.add_theme_font_size_override("font_size", 12)
+	opening_kicker.add_theme_color_override("font_color", Color("#c9a65c"))
+	opening_box.add_child(opening_kicker)
 	var opening := Label.new()
 	opening.text = "KHAI CHIẾN"
 	opening.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	opening.add_theme_font_size_override("font_size", 26)
-	opening.add_theme_color_override("font_color", Color("#f7dd99"))
-	opening.add_theme_constant_override("outline_size", 5)
-	add_child(opening)
-	opening.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	var cue := create_tween()
-	cue.tween_interval(0.6)
-	cue.tween_property(opening, "modulate:a", 0.0, 0.2)
-	cue.tween_callback(opening.queue_free)
+	opening.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	opening.add_theme_font_size_override("font_size", 46)
+	opening.add_theme_color_override("font_color", Color("#ffedb9"))
+	opening.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	opening.add_theme_constant_override("shadow_offset_x", 2)
+	opening.add_theme_constant_override("shadow_offset_y", 4)
+	opening.add_theme_constant_override("outline_size", 6)
+	opening_box.add_child(opening)
+	if _battle_reduced_motion():
+		var cue := create_tween()
+		cue.tween_interval(0.6)
+		cue.tween_callback(opening_band.queue_free)
+	else:
+		opening_band.modulate.a = 0.0
+		opening_band.scale = Vector2(1.12, 0.92)
+		await get_tree().process_frame
+		if is_instance_valid(opening_band):
+			opening_band.pivot_offset = opening_band.size * 0.5
+			var cue := create_tween()
+			cue.set_parallel(true)
+			cue.tween_property(opening_band, "modulate:a", 1.0, 0.28)
+			cue.tween_property(opening_band, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			cue.chain().tween_interval(0.75)
+			cue.tween_property(opening_band, "modulate:a", 0.0, 0.35)
+			cue.tween_callback(opening_band.queue_free)
+
+func _mvp_score(row: Dictionary) -> float:
+	# Một nguồn với server/history: sát thương + hồi máu + hạ gục×2 + lá×0,25.
+	return float(row.get("damageDealt", 0)) + float(row.get("healingDone", 0)) + float(row.get("kills", 0)) * 2.0 + float(row.get("cardsPlayed", 0)) * 0.25
 
 func _damage_leaders(stats: Dictionary) -> Array[int]:
+	# SUA-LOI-B: diem dong gop cao nhat; hoa diem + hoa ha guc thi
+	# dong hang (leaders.size() > 1), MVP chinh la ghe thap nhat trong
+	# nhom dong hang, dong phu chi hien khi dong hang that.
 	var leaders: Array[int] = []
-	var best := 0
+	var best := 0.0
+	var best_kills := -1
 	for seat in range(1, battle_seat_count + 1):
-		var row: Dictionary = stats.get(str(seat), stats.get(seat, {}))
-		var damage := int(row.get("damageDealt", 0))
-		if damage <= 0 or damage < best or not generals_data.has(seat):
+		if not generals_data.has(seat):
 			continue
-		if damage > best:
-			leaders.clear()
-			best = damage
-		leaders.append(seat)
+		var row: Dictionary = stats.get(str(seat), stats.get(seat, {}))
+		if not (row is Dictionary):
+			continue
+		var score := _mvp_score(row)
+		var kills := int(row.get("kills", 0))
+		if score <= 0.0 or score < best or (is_equal_approx(score, best) and kills < best_kills):
+			continue
+		if is_equal_approx(score, best) and kills == best_kills:
+			leaders.append(seat)
+			continue
+		best = score
+		best_kills = kills
+		leaders = [seat]
 	return leaders
 
 func _result_label(parent: Node, text: String, font_size: int, color: Color) -> Label:
@@ -15748,12 +19095,15 @@ func _result_label(parent: Node, text: String, font_size: int, color: Color) -> 
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
 	label.add_theme_color_override("font_color", color)
 	UIScaleManager.scale_node_font(label, font_size)
 	parent.add_child(label)
 	return label
 
 func _show_victory_defeat_modal(is_win: bool) -> void:
+	if not is_network_mode:
+		_clear_local_battle_save()
 	Engine.time_scale = 1.0
 	ai_fast_forward_active = false
 	if not is_instance_valid(victory_defeat_modal) or match_result_recorded:
@@ -15784,17 +19134,20 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		exit_battle_btn.hide()
 	if is_instance_valid(battle_util_popup):
 		battle_util_popup.queue_free()
-	victory_defeat_modal.z_index = 1000
+	victory_defeat_modal.z_index = UI_LAYER_RESULT
 	victory_defeat_modal.show()
+	_ui_feedback("reward" if is_win else "danger", true)
+	_cinematic_banner("CHIẾN THẮNG" if is_win else "THẤT BẠI", Color("#e6c477") if is_win else Color("#c96a5e"))
 	var box := victory_defeat_modal.get_node("Dim/Box") as PanelContainer
 	box.custom_minimum_size = Vector2(minf(620, victory_defeat_modal.size.x - 32), minf(600, victory_defeat_modal.size.y - 32))
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.068, 0.12, 0.98)
-	style.border_color = Color("#edcb64") if is_win else Color("#e57676")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
+	style.bg_color = Color("#0a241af5")
+	style.border_color = Color("#d9a441") if is_win else Color("#c96a5e")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(18)
 	style.shadow_color = Color(style.border_color.r, style.border_color.g, style.border_color.b, 0.38)
-	style.shadow_size = 18
+	style.shadow_size = 26
+	style.shadow_offset = Vector2(0, 10)
 	box.add_theme_stylebox_override("panel", style)
 	var content_shell := victory_defeat_modal.get_node("Dim/Box/Margin/VBox") as VBoxContainer
 	for child in content_shell.get_children():
@@ -15814,7 +19167,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 	content.add_theme_constant_override("separation", 6)
 	result_scroll.add_child(content)
 
-	_result_label(content, "👑 CHIẾN THẮNG!" if is_win else "⚔️ THẤT BẠI", 20, style.border_color)
+	_result_label(content, "CHIẾN THẮNG!"if is_win else "THẤT BẠI", 32, Color("#ffedb9") if is_win else Color("#f0b8a8"))
 	var seat_stats: Dictionary = pending_match_result.get("statsBySeat", {})
 	var leaders := _damage_leaders(seat_stats)
 	if not leaders.is_empty():
@@ -15824,10 +19177,10 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		mvp_card.name = "MvpHonourCard"
 		mvp_card.custom_minimum_size = Vector2(0, 82)
 		var mvp_style := StyleBoxFlat.new()
-		mvp_style.bg_color = Color(0.16, 0.11, 0.045, 0.98)
-		mvp_style.border_color = Color("#f4c95d")
-		mvp_style.set_border_width_all(2)
-		mvp_style.set_corner_radius_all(12)
+		mvp_style.bg_color = Color("#123527f2")
+		mvp_style.border_color = Color("#d9a441")
+		mvp_style.set_border_width_all(1)
+		mvp_style.set_corner_radius_all(14)
 		mvp_style.shadow_color = Color(0.95, 0.65, 0.18, 0.28)
 		mvp_style.shadow_size = 10
 		mvp_card.add_theme_stylebox_override("panel", mvp_style)
@@ -15838,7 +19191,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		var mvp_portrait := TextureRect.new()
 		mvp_portrait.custom_minimum_size = Vector2(64, 64)
 		mvp_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		mvp_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mvp_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		var mvp_avatar = generals_data.get(mvp_seat, {}).get("avatar_node")
 		if is_instance_valid(mvp_avatar) and is_instance_valid(mvp_avatar.portrait_rect):
 			mvp_portrait.texture = mvp_avatar.portrait_rect.texture
@@ -15847,9 +19200,9 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		mvp_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mvp_text.alignment = BoxContainer.ALIGNMENT_CENTER
 		mvp_row.add_child(mvp_text)
-		var mvp_title := _result_label(mvp_text, "🏆 MVP · NGẠO THỊ QUẦN HÙNG", 16, Color("#ffe08a"))
+		var mvp_title := _result_label(mvp_text, "MVP · NGẠO THỊ QUẦN HÙNG", 16, Color("#ffe08a"))
 		mvp_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var mvp_name := _result_label(mvp_text, "%s · %d sát thương" % [str(generals_data[mvp_seat].get("name", "Danh tướng")), int(mvp_stats.get("damageDealt", 0))], 13, Color("#fff5d2"))
+		var mvp_name := _result_label(mvp_text, "%s · %.1f điểm đóng góp · %d sát thương"% [str(generals_data[mvp_seat].get("name", "Danh tướng")), _mvp_score(mvp_stats), int(mvp_stats.get("damageDealt", 0))], 13, Color("#fff5d2"))
 		mvp_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		content.add_child(mvp_card)
 		if not AudioManager.reduced_motion:
@@ -15859,40 +19212,40 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		var mvp_hero_id := int(generals_data[mvp_seat].get("hero_id", 0))
 		if mvp_hero_id > 0:
 			AudioManager.play_hero_quote("HERO_%d" % mvp_hero_id)
-		var honour := HBoxContainer.new()
-		honour.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_child(honour)
-		var names := PackedStringArray()
-		for seat in leaders:
-			names.append(generals_data[seat].name)
-		var leader := leaders[0]
-		if leaders.size() == 1:
-			var picture := TextureRect.new()
-			picture.custom_minimum_size = Vector2(46, 46)
-			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.texture = generals_data[leader].avatar_node.portrait_rect.texture
-			honour.add_child(picture)
-		var damage: int = seat_stats.get(str(leader), seat_stats.get(leader, {})).damageDealt
-		var credit := _result_label(honour, "%s · %d sát thương\n%s" % ["Gây nhiều sát thương nhất" if leaders.size() == 1 else "Đồng hạng sát thương", damage, ", ".join(names)], 13, Color("#f1d799"))
-		if leaders.size() == 1:
-			credit.custom_minimum_size.x = 250
-		else:
+		# SUA-LOI-B: the MVP da du; dong phu chi khi dong dan dau (>1),
+		# khong lap anh nho + "Dong gop cao nhat" cho cung mot nguoi.
+		if leaders.size() > 1:
+			var honour := HBoxContainer.new()
+			honour.alignment = BoxContainer.ALIGNMENT_CENTER
+			content.add_child(honour)
+			var names := PackedStringArray()
+			for seat in leaders:
+				names.append(generals_data[seat].name)
+			var leader := leaders[0]
+			var damage: int = int(seat_stats.get(str(leader), seat_stats.get(leader, {})).get("damageDealt", 0))
+			var credit := _result_label(honour, "%s · %d sát thương\n%s"% ["Đóng góp cao nhất toàn bàn", damage, ", ".join(names)], 13, Color("#f1d799"))
 			credit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not boss_id.is_empty(): _result_label(content,"%s · +%d điểm Công Boss" % [Boss.BOSSES[boss_id][0], int(pending_match_result.get("bossPoints",0))],16,Color("#ffe098"))
+	if not boss_id.is_empty(): _result_label(content,"%s · +%d điểm Công Boss"% [Boss.BOSSES[boss_id][0], int(pending_match_result.get("bossPoints",0))],16,Color("#ffe098"))
 	var winner_label := str(pending_match_result.get("winnerLabel", ""))
 	if not winner_label.is_empty():
 		var faction_label := RichTextLabel.new()
 		faction_label.bbcode_enabled = true
 		faction_label.fit_content = true
 		faction_label.scroll_active = false
-		faction_label.text = "[center]%s chiến thắng[/center]" % DynastyRoleInfo.colorize(winner_label)
+		faction_label.text = "[center]%s chiến thắng[/center]"% DynastyRoleInfo.colorize(winner_label)
 		UIScaleManager.scale_node_font(faction_label, 15, "normal_font_size")
 		content.add_child(faction_label)
 
 	if battle_mode_id.begins_with("dynasty_"):
 		var role := str(generals_data.get(my_seat, {}).get("role", ""))
-		_result_label(content, "Vai trò của bạn: %s" % DynastyRoleInfo.display_name(role), 15, DynastyRoleInfo.get_color(role))
+		_result_label(content, "Vai trò của bạn: %s"% DynastyRoleInfo.display_name(role), 15, DynastyRoleInfo.get_color(role))
+		_result_label(content, "Không tính điểm hạng", 13, Color("#9fd3ae"))
+	elif battle_mode_id in ["boss_coop", "guild_boss_solo"]:
+		_result_label(content, "Không tính điểm hạng PvP", 13, Color("#9fd3ae"))
+	elif battle_mode_id in ["quoc_chien", "4v4", "ffa_8", "ffa_4", "1v1"]:
+		_result_label(content, _pvp_rank_note(), 13, Color("#9fd3ae"))
+	elif battle_mode_id == "2v2" and not _has_human_opponent_for_rank():
+		_result_label(content, "Địch toàn máy · Không tính sao hạng", 13, Color("#9fd3ae"))
 	elif battle_mode_id == "2v2" and RankSystem and AuthManager:
 		var rank_result := RankSystem.process_match_result_for_match(is_win, AuthManager.current_2v2_rank_index,
 			AuthManager.current_2v2_stars, AuthManager.current_2v2_accumulation_points,
@@ -15904,14 +19257,13 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 			start_total_stars += match_entry_star_amount
 		var final_total_stars := new_rank_idx * (RankSystem.STARS_PER_TIER + 1) + int(rank_result.stars)
 		var total_star_delta := final_total_stars - start_total_stars
-		var rank_change := "Không đổi sao" if total_star_delta == 0 else (("+" if total_star_delta > 0 else "") + "%d sao" % total_star_delta)
 
 		var rank_card := PanelContainer.new()
 		var rc_sb := StyleBoxFlat.new()
-		rc_sb.bg_color = Color(0.08, 0.11, 0.19, 0.94)
+		rc_sb.bg_color = Color("#0e2a20e6")
 		rc_sb.border_color = Color(rank_info.get("color", Color.GOLD).r, rank_info.get("color", Color.GOLD).g, rank_info.get("color", Color.GOLD).b, 0.72)
 		rc_sb.set_border_width_all(1)
-		rc_sb.set_corner_radius_all(10)
+		rc_sb.set_corner_radius_all(14)
 		rc_sb.content_margin_left = 14
 		rc_sb.content_margin_right = 14
 		rc_sb.content_margin_top = 10
@@ -15941,13 +19293,14 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		var title_row := HFlowContainer.new()
 		title_row.add_theme_constant_override("separation", 6)
 		var rank_lbl := Label.new()
-		rank_lbl.text = "%s • %s" % [str(rank_info.get("name", "")), rank_change]
+		rank_lbl.text = str(rank_info.get("name", ""))
 		rank_lbl.add_theme_font_size_override("font_size", 13)
 		rank_lbl.add_theme_color_override("font_color", rank_info.get("color", Color("#b9d9ff")))
 		title_row.add_child(rank_lbl)
+		title_row.add_child(StarRowUI.delta_row(total_star_delta, 17.0))
 		if bool(rank_result.get("promoted", false)):
 			var promo := Label.new()
-			promo.text = "🎉 THĂNG HẠNG!"
+			promo.text = "THĂNG HẠNG!"
 			promo.add_theme_font_size_override("font_size", 12)
 			promo.add_theme_color_override("font_color", Color("#ffd86b"))
 			title_row.add_child(promo)
@@ -15960,24 +19313,19 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		r_vbox.add_child(title_row)
 
 		var stars_row := HBoxContainer.new()
-		stars_row.add_theme_constant_override("separation", 4)
+		stars_row.add_theme_constant_override("separation", 8)
 		var cur_stars := int(rank_result.stars)
-		for st_idx in range(RankSystem.STARS_PER_TIER):
-			var st := Label.new()
-			st.text = "★" if st_idx < cur_stars else "☆"
-			st.add_theme_font_size_override("font_size", 14)
-			st.add_theme_color_override("font_color", Color(1.0, 0.84, 0.22, 1.0) if st_idx < cur_stars else Color(0.42, 0.48, 0.58, 0.85))
-			stars_row.add_child(st)
+		stars_row.add_child(StarRowUI.new(cur_stars, -1 if new_rank_idx >= 11 else RankSystem.STARS_PER_TIER, 21.0))
 		var star_note := Label.new()
 		star_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		star_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var note_parts: Array[String] = []
 		if match_entry_stake_recorded and match_entry_star_amount > 0:
-			note_parts.append("Hoàn +%d sao cược" % match_entry_star_amount if is_win else "Đã trừ cược khi vào trận")
+			note_parts.append("Hoàn sao cược" if is_win else "Đã trừ cược khi vào trận")
 		if bool(rank_result.get("star_bonus_from_points", false)):
-			note_parts.append("+1 sao thưởng đủ 100đ")
+			note_parts.append("Thưởng đủ 100đ")
 		if not note_parts.is_empty():
-			star_note.text = "  (" + " • ".join(note_parts) + ")"
+			star_note.text = "("+ "• ".join(note_parts) + ")"
 		star_note.add_theme_font_size_override("font_size", 10)
 		star_note.add_theme_color_override("font_color", Color("#ffd875"))
 		stars_row.add_child(star_note)
@@ -15990,19 +19338,19 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		acc_bar.value = int(rank_result.accumulation_points)
 		acc_bar.show_percentage = false
 		var ab_bg := StyleBoxFlat.new()
-		ab_bg.bg_color = Color(0.04, 0.06, 0.10, 1.0)
+		ab_bg.bg_color = Color("#071711")
 		ab_bg.set_corner_radius_all(4)
 		var ab_fg := StyleBoxFlat.new()
-		ab_fg.bg_color = Color(0.95, 0.76, 0.24, 1.0)
+		ab_fg.bg_color = Color("#d9a441")
 		ab_fg.set_corner_radius_all(4)
 		acc_bar.add_theme_stylebox_override("background", ab_bg)
 		acc_bar.add_theme_stylebox_override("fill", ab_fg)
 		r_vbox.add_child(acc_bar)
 
 		var acc_lbl := Label.new()
-		acc_lbl.text = "Điểm tích lũy: %d/100 (+%dđ)" % [int(rank_result.accumulation_points), acc_delta]
+		acc_lbl.text = "Điểm tích lũy: %d/100 (+%dđ)"% [int(rank_result.accumulation_points), acc_delta]
 		acc_lbl.add_theme_font_size_override("font_size", 11)
-		acc_lbl.add_theme_color_override("font_color", Color("#9fd9ff"))
+		acc_lbl.add_theme_color_override("font_color", Color("#9fd3ae"))
 		r_vbox.add_child(acc_lbl)
 
 	# Quick Match Stats Summary strip
@@ -16023,10 +19371,10 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sp.custom_minimum_size = Vector2(126, 48)
 		var ssb := StyleBoxFlat.new()
-		ssb.bg_color = Color(0.08, 0.11, 0.18, 0.90)
-		ssb.border_color = Color(0.32, 0.42, 0.58, 0.58)
+		ssb.bg_color = Color("#0e2a20e6")
+		ssb.border_color = Color(0.79, 0.65, 0.36, 0.55)
 		ssb.set_border_width_all(1)
-		ssb.set_corner_radius_all(8)
+		ssb.set_corner_radius_all(12)
 		ssb.content_margin_left = 8
 		ssb.content_margin_right = 8
 		ssb.content_margin_top = 4
@@ -16038,13 +19386,15 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		var s_title := Label.new()
 		s_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		s_title.text = stat_pair[0]
-		s_title.add_theme_font_size_override("font_size", 10)
-		s_title.add_theme_color_override("font_color", Color(0.68, 0.78, 0.92, 0.95))
+		s_title.add_theme_font_size_override("font_size", 13)
+		s_title.add_theme_color_override("font_color", Color("#b7c8a9"))
 		svbox.add_child(s_title)
 		var s_val := Label.new()
 		s_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		s_val.text = stat_pair[1]
 		s_val.clip_text = true
+		s_val.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # GIAO-DIEN-1421-D ten tuong dai khong cat cut
+		s_val.tooltip_text = str(stat_pair[1])
 		s_val.add_theme_font_size_override("font_size", 13)
 		s_val.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0, 1.0))
 		svbox.add_child(s_val)
@@ -16062,7 +19412,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 		b_row.add_theme_constant_override("h_separation", 6)
 		var b_icon := Rewards.make_item_icon("earn_bounty", 22)
 		if b_icon: b_row.add_child(b_icon)
-		var b_lbl := _result_label(b_row, "Mật Lệnh · %s · %s" % [bounty.label, mark], 14, Color("#ecd29a"))
+		var b_lbl := _result_label(b_row, "Mật Lệnh · %s · %s"% [bounty.label, mark], 14, Color("#ecd29a"))
 		b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_child(b_row)
 	if pending_match_result.has("lootDrops"):
@@ -16074,7 +19424,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 			if bag_icon:
 				bag_icon.modulate = Color(0.72, 0.78, 0.85, 0.85)
 				empty_row.add_child(bag_icon)
-			var empty_lbl := _result_label(empty_row, "Chiến lợi phẩm · " + str(loot.reason), 13, Color("#a3dece"))
+			var empty_lbl := _result_label(empty_row, "Chiến lợi phẩm · "+ str(loot.reason), 13, Color("#a3dece"))
 			empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			content.add_child(empty_row)
 		else:
@@ -16090,10 +19440,14 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 				chip.add_theme_constant_override("separation", 5)
 				var icon := Rewards.make_item_icon(str(id), 22)
 				if icon: chip.add_child(icon)
-				var item_lbl := _result_label(chip, "%s ×%d" % [Rewards.MATERIALS[id][0], loot.items[id]], 13, Color("#bcefe0"))
+				var item_lbl := _result_label(chip, "%s ×%d"% [Rewards.MATERIALS[id][0], loot.items[id]], 13, Color("#bcefe0"))
 				item_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 				loot_row.add_child(chip)
 			content.add_child(loot_row)
+			if loot.items.has("go_lim") or loot.items.has("tram_huong"):
+				var rare_note := _result_label(content, "Vật liệu hiếm rơi ngẫu nhiên 50% Gỗ Lim · 50% Trầm Hương · tổng lượng giữ nguyên.", 12, Color("#a5d9ca"))
+				rare_note.name = "RareMaterialSourceNote"
+				rare_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reward_silver += int(loot.silver)
 	var reward_exp := int(pending_match_result.get("exp", 20 if is_win else 12))
 	var earned := AuthManager.preview_mastery_xp(pending_match_result)
@@ -16102,9 +19456,9 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 	sum_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sum_row.add_theme_constant_override("h_separation", 18)
 	sum_row.add_theme_constant_override("v_separation", 4)
-	var rewards_chips := [["silver", "+%d Bạc" % reward_silver], ["rank_noble", "+%d EXP" % reward_exp]]
+	var rewards_chips := [["silver", "+%d Bạc" % reward_silver], ["icon_scroll", "+%d EXP" % reward_exp]]
 	if earned > 0:
-		rewards_chips.append(["rank_emperor", "+%d Công Huân" % earned])
+		rewards_chips.append(["earn_kill", "+%d Công Huân" % earned])
 	var season_xp := AuthManager.match_season_xp(pending_match_result)
 	if season_xp > 0: rewards_chips.append(["earn_bounty", "+%d Chiếu Chỉ" % season_xp])
 	for pair in rewards_chips:
@@ -16124,11 +19478,11 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 	btn_row.add_theme_constant_override("v_separation", 6)
 	content_shell.add_child(btn_row)
 
-	if battle_mode_id in ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop"]:
+	if battle_mode_id in ["2v2", "dynasty_5", "dynasty_8", "brawl_weekly", "boss_coop", "guild_boss_solo", "quoc_chien", "4v4", "ffa_8", "ffa_4", "1v1"]:
 		var next_match := Button.new()
 		next_match.text = "Tìm trận tiếp"
 		next_match.icon = Rewards.item_texture("nav_match")
-		next_match.expand_icon = true
+		next_match.expand_icon = false
 		next_match.custom_minimum_size = Vector2(180, 48)
 		next_match.pressed.connect(_on_return_home_clicked.bind(true))
 		btn_row.add_child(next_match)
@@ -16137,7 +19491,7 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 	claim_button.name = "ClaimRewardBtn"
 	claim_button.text = "Nhận thưởng · Về sảnh"
 	claim_button.icon = Rewards.item_texture("nav_bag")
-	claim_button.expand_icon = true
+	claim_button.expand_icon = false
 	claim_button.custom_minimum_size = Vector2(240, 48)
 	UIScaleManager.scale_node_font(claim_button, 15)
 	claim_button.pressed.connect(_on_return_home_clicked)
@@ -16161,26 +19515,19 @@ func _show_victory_defeat_modal(is_win: bool) -> void:
 
 	if AuthManager and not AuthManager.disable_session_save:
 		_claim_match_reward()
+	AudioManager.play_result_music(is_win, "bgm_court")
 	if is_win:
-		AudioManager.play_victory()
 		if int(generals_data.get(my_seat, {}).get("hero_id", 0)) == 47:
 			AudioManager.play_lobby_quote(47, 3)
 			_add_log("Lý Thường Kiệt · " + HeroDatabase.get_hero_quotes(47)[3])
-	else:
-		AudioManager.play_defeat()
 
 func _claim_match_reward() -> bool:
 	if pending_match_result.is_empty() or not AuthManager:
 		return false
-	return AuthManager.claim_match_reward(pending_match_result, battle_mode_id, match_entry_stake_recorded, match_entry_star_amount)
+	return AuthManager.claim_match_reward(pending_match_result, battle_mode_id, match_entry_stake_recorded, match_entry_star_amount, _has_human_opponent_for_rank())
 
 func _on_return_home_clicked(play_next := false) -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
-		return
-	if NetworkClient and NetworkClient.campaign_mode:
-		NetworkClient.campaign_mode = false
-		NetworkClient.room_id = ""
-		get_tree().change_scene_to_file("res://scenes/north_map.tscn")
 		return
 	Engine.time_scale = 1.0
 	ai_fast_forward_active = false
@@ -16193,8 +19540,14 @@ func _on_return_home_clicked(play_next := false) -> void:
 	get_tree().change_scene_to_file("res://scenes/home.tscn")
 
 func _exit_tree() -> void:
-	if NetworkClient.active_mode_id == "campaign_1v1":
-		NetworkClient.stop_campaign_stream()
+	# SUA-LOI-B: ngat size_changed + co exiting truoc khi doi canvas de
+	# _resize_battle_canvas/_apply_compact khong chay khi node dang roi tree.
+	_battle_exiting = true
+	if is_instance_valid(get_window()):
+		if get_window().size_changed.is_connected(_resize_battle_canvas):
+			get_window().size_changed.disconnect(_resize_battle_canvas)
+		get_window().content_scale_size = _battle_original_canvas # GIAM-GIAO-DIEN-CUM-B-20261228-exit
+	_checkpoint_local_battle()
 	AudioManager.stop_battle_voice()
 	Engine.time_scale = 1.0
 	ai_fast_forward_active = false
@@ -16209,6 +19562,169 @@ func _is_ai_controller() -> bool:
 	if lowest_human_seat == 99:
 		return true
 	return (my_seat == lowest_human_seat)
+
+func _local_save_allowed() -> bool:
+	if is_network_mode or is_game_over or generals_data.is_empty():
+		return false
+	for arg in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if arg.begins_with("--screenshot") or arg.begins_with("--test"):
+			return false
+	return true
+
+func _sanitize_for_save(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key in value.keys():
+			if str(key) in ["avatar_node", "hero_data", "card_node"]:
+				continue
+			out[str(key)] = _sanitize_for_save(value[key])
+		return out
+	if value is Array:
+		var out: Array = []
+		for item in value:
+			out.append(_sanitize_for_save(item))
+		return out
+	if value is int or value is float or value is bool or value is String:
+		return value
+	return str(value)
+
+# Lưu checkpoint đầu lượt cho trận đánh máy: tắt game, mất điện, vào lại
+# vẫn tiếp tục đúng trận đang dở thay vì chia bài từ đầu.
+func _checkpoint_local_battle() -> void:
+	if not _local_save_allowed() or current_turn_seat <= 0:
+		return
+	var generals_out: Array = []
+	var hero_ids: Array = []
+	for seat in range(1, battle_seat_count + 1):
+		var g: Dictionary = generals_data.get(seat, {})
+		if g.is_empty():
+			return
+		hero_ids.append(int(g.get("hero_id", 0)))
+		var saved: Dictionary = _sanitize_for_save(g)
+		if seat == my_seat:
+			var hand: Array = []
+			for card_node in hand_container.get_children():
+				var info := _get_card_info_from_ui(card_node)
+				if not info.is_empty() and not bool(info.get("is_equipped", false)):
+					hand.append(_sanitize_for_save(info))
+			saved["hand_cards"] = hand
+			saved["hand_count"] = hand.size()
+		generals_out.append(saved)
+	var snapshot := {
+		"version": 1,
+		"saved_at": int(Time.get_unix_time_from_system()),
+		"battle_mode_id": battle_mode_id,
+		"battle_seat_count": battle_seat_count,
+		"my_seat": my_seat,
+		"boss_id": boss_id,
+		"mutator_id": mutator_id,
+		"hero_ids": hero_ids,
+		"current_turn_seat": current_turn_seat,
+		"turn_generation": turn_generation,
+		"deck": _sanitize_for_save(card_deck_pile),
+		"generals": generals_out,
+	}
+	var file := FileAccess.open(LOCAL_BATTLE_SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(snapshot))
+		file.close()
+
+func _clear_local_battle_save() -> void:
+	if FileAccess.file_exists(LOCAL_BATTLE_SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOCAL_BATTLE_SAVE_PATH))
+
+func _restore_saved_numbers(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key in value.keys():
+			out[key] = _restore_saved_numbers(value[key])
+		return out
+	if value is Array:
+		var out: Array = []
+		for item in value:
+			out.append(_restore_saved_numbers(item))
+		return out
+	if value is float and value == floor(value):
+		return int(value)
+	return value
+
+# Trả về ghế đang tới lượt nếu khôi phục được trận đánh máy đang dở, 0 nếu không.
+func _try_restore_local_battle() -> int:
+	if is_network_mode:
+		return 0
+	if not FileAccess.file_exists(LOCAL_BATTLE_SAVE_PATH):
+		return 0
+	var file := FileAccess.open(LOCAL_BATTLE_SAVE_PATH, FileAccess.READ)
+	if not file:
+		return 0
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not (parsed is Dictionary):
+		return 0
+	var snapshot: Dictionary = _restore_saved_numbers(parsed)
+	if int(snapshot.get("version", 0)) != 1:
+		return 0
+	if int(Time.get_unix_time_from_system()) - int(snapshot.get("saved_at", 0)) > 7 * 24 * 3600:
+		return 0
+	if int(snapshot.get("battle_seat_count", 0)) != battle_seat_count:
+		return 0
+	if int(snapshot.get("my_seat", 0)) != my_seat:
+		return 0
+	if str(snapshot.get("boss_id", "")) != boss_id or str(snapshot.get("mutator_id", "")) != mutator_id:
+		return 0
+	var hero_ids: Array = snapshot.get("hero_ids", [])
+	var saved_generals: Array = snapshot.get("generals", [])
+	if hero_ids.size() != battle_seat_count or saved_generals.size() != battle_seat_count:
+		return 0
+	var resume_seat := int(snapshot.get("current_turn_seat", 0))
+	if resume_seat < 1 or resume_seat > battle_seat_count:
+		return 0
+	card_deck_pile = (snapshot.get("deck", []) as Array).duplicate(true)
+	deck_count = card_deck_pile.size()
+	_update_deck_hud()
+	for seat in range(1, battle_seat_count + 1):
+		var saved: Dictionary = saved_generals[seat - 1]
+		var g: Dictionary = generals_data[seat]
+		for key in saved.keys():
+			if key in ["avatar_node", "hero_data"]:
+				continue
+			g[key] = saved[key]
+		g["seat"] = seat
+		var saved_hero_id := int(g.get("hero_id", 0))
+		if saved_hero_id > 0:
+			g["hero_data"] = HeroDatabase.get_hero(saved_hero_id)
+		var avatar = g.get("avatar_node")
+		if is_instance_valid(avatar) and avatar.has_method("setup_general"):
+			avatar.setup_general(str(g.get("id", "")), str(g.get("name", "Tướng")), str(g.get("faction", "Đại Việt")), int(g.get("hp", 4)), int(g.get("max_hp", 4)), str(g.get("role", "")), seat, str(g.get("player_name", "")), seat == my_seat, seat % 2 == my_seat % 2, str(g.get("skin_id", "default")), saved_hero_id)
+		if is_instance_valid(avatar):
+			avatar.update_hp(int(g.get("hp", 0)), int(g.get("max_hp", 1)))
+			avatar.update_hand_count(int(g.get("hand_count", 0)))
+			avatar.set_chained(bool(g.get("is_chained", false)))
+			avatar.set_defeated(not bool(g.get("is_alive", true)))
+			avatar.set_near_death(bool(g.get("is_alive", true)) and int(g.get("hp", 1)) <= 0)
+			avatar.set_delayed_trick("dai_hong_thuy", bool(g.get("has_dai_hong_thuy", false)))
+			avatar.set_delayed_trick("cat_luong", bool(g.get("has_cat_luong", false)))
+			avatar.set_delayed_trick("tram_ao", bool(g.get("has_tram_ao", false)))
+			avatar.set_delayed_trick("bai_coc", bool(g.get("has_bai_coc", false)))
+			avatar.set_equipment("weapon", str(g.get("equipped_weapon", "")), "")
+			avatar.set_equipment("armor", str(g.get("equipped_armor", "")), "")
+			avatar.set_equipment("def_horse", str(g.get("equipped_def_horse", "")), "")
+			avatar.set_equipment("off_horse", str(g.get("equipped_off_horse", "")), "")
+			avatar.set_equipment("treasure", str(g.get("equipped_treasure", "")), "")
+	# Dựng lại bài trên tay của người chơi từ bản lưu.
+	for child in hand_container.get_children():
+		hand_container.remove_child(child)
+		child.queue_free()
+	var my_general: Dictionary = generals_data[my_seat]
+	var my_hand: Array = (my_general.get("hand_cards", []) as Array).duplicate(true)
+	my_general["hand_count"] = 0
+	for card_info in my_hand:
+		if card_info is Dictionary:
+			_add_card_to_player_hand(card_info.duplicate(true))
+	my_general["hand_cards"] = []
+	turn_generation = maxi(0, int(snapshot.get("turn_generation", 1)) - 1)
+	local_battle_restored = true
+	return resume_seat
 
 func _start_turn(seat_num: int) -> void:
 	if is_game_over:
@@ -16231,6 +19747,7 @@ func _start_turn(seat_num: int) -> void:
 			p.drum_used = false
 			p.relic_armor_used = false
 	current_turn_seat = seat_num
+	_checkpoint_local_battle()
 	_begin_brawl_local_turn()
 	var is_hero_first_turn := int(g.get("turns_taken", 0)) == 0
 	g["level2_hand_limit_bonus"] = 1 if int(g.get("hero_level", 1)) >= 2 and is_hero_first_turn else 0
@@ -16247,6 +19764,7 @@ func _start_turn(seat_num: int) -> void:
 	muu_dinh_used_this_turn = false
 	g["than_chinh_bonus_used"] = false
 	g["extra_slash_limit"] = 0
+	g["no_dinh_free_slash_used"] = false
 	g["than_chinh_slash_bonus"] = false
 	is_using_trac_lac = false
 	g["thai_binh_buff"] = 0
@@ -16315,7 +19833,6 @@ func _start_turn(seat_num: int) -> void:
 	# Draw Phase
 	var extra_thai_binh = 0
 	var extra_level2 := 0
-	var extra_tien_phong := 0
 	var extra_nhiep_chinh := 0
 	var extra_cuong_ky := 0
 	g["turns_taken"] = int(g.get("turns_taken", 0)) + 1
@@ -16324,12 +19841,6 @@ func _start_turn(seat_num: int) -> void:
 	if not skip_draw_phase and is_level2_first_turn:
 		extra_level2 = 1
 		_add_log("✨ %s đạt Level 2: lượt đầu rút thêm 1 lá và giới hạn trữ bài +1." % g["name"])
-	if not skip_draw_phase and _hero_has_skill(g, "tien_phong") and is_hero_first_turn:
-		extra_tien_phong = 2
-		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
-			g["avatar_node"].show_skill_banner("TIÊN PHONG", 2.0, true)
-		_add_log("🐎 %s kích hoạt [Tiên Phong], lượt đầu tiên được rút thêm 2 lá bài!" % g["name"])
-
 	if not skip_draw_phase and _hero_has_skill(g, "thai_binh_ly_cong_uan"):
 		var no_one_lost_2_hp = true
 		for s in range(1, battle_seat_count + 1):
@@ -16352,13 +19863,14 @@ func _start_turn(seat_num: int) -> void:
 		extra_cuong_ky = 1
 
 	var extra_luc_dich := 0
-	if not skip_draw_phase and _hero_has_skill(g, "luc_dich"):
+	# Lực Địch: phần rút thêm chỉ kích khi đã mất máu (hp < max_hp).
+	if not skip_draw_phase and _hero_has_skill(g, "luc_dich") and int(g.get("hp", 0)) < int(g.get("max_hp", 4)):
 		var eq_count: int = _get_local_equipment_cards_for_song_cung(g).size()
-		extra_luc_dich = clampi(4 - eq_count, 0, 4)
+		extra_luc_dich = clampi(4 - eq_count, 0, 2)
 		if extra_luc_dich > 0:
 			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 				g["avatar_node"].show_skill_banner("LỰC ĐỊCH", 2.0, true)
-			_add_log("💪 %s kích hoạt [Lực Địch], chưa mang %d ô Trang bị nên rút thêm %d lá bài." % [g["name"], extra_luc_dich, extra_luc_dich])
+			_add_log("💪 %s đã mất máu, kích hoạt [Lực Địch], chưa mang %d ô Trang bị nên rút thêm %d lá bài." % [g["name"], extra_luc_dich, extra_luc_dich])
 
 	var last_drawn_count := 0
 	if not skip_draw_phase:
@@ -16366,7 +19878,7 @@ func _start_turn(seat_num: int) -> void:
 		if seat_num == 4 and boss_id == "TO_DINH": base_draw_count = 3
 		if seat_num == 4 and boss_id == "THOAT_HOAN" and _boss_phase_two(): base_draw_count = 4
 		base_draw_count -= boss_draw_penalty
-		var draw_cards_count = base_draw_count + extra_level2 + extra_thai_binh + extra_luc_dich + extra_tien_phong + extra_nhiep_chinh + extra_cuong_ky
+		var draw_cards_count = base_draw_count + extra_level2 + extra_thai_binh + extra_luc_dich + extra_nhiep_chinh + extra_cuong_ky
 		last_drawn_count = draw_cards_count
 		for k in range(draw_cards_count):
 			var card_info = _draw_card_from_pile()
@@ -16376,6 +19888,24 @@ func _start_turn(seat_num: int) -> void:
 				g["hand_cards"].append(card_info)
 				g["hand_count"] = g["hand_cards"].size()
 		g["avatar_node"].update_hand_count(g["hand_count"])
+		# Chế Nỏ (Cao Lỗ): sau giai đoạn rút bài, rút bù tới khi đủ 2 lá Đen, tối đa rút thêm 2 lá.
+		if _hero_has_skill(g, "che_no"):
+			var che_no_extra := 0
+			while che_no_extra < 2:
+				var black_in_hand := 0
+				for hand_card in _get_local_hand_cards_for_seat(seat_num):
+					if hand_card is Dictionary and _get_card_color(str(hand_card.get("suit", ""))) == "BLACK":
+						black_in_hand += 1
+				if black_in_hand >= 2:
+					break
+				var che_no_drawn: Array = _give_local_drawn_cards(seat_num, 1)
+				if che_no_drawn.is_empty():
+					break
+				che_no_extra += 1
+			if che_no_extra > 0:
+				last_drawn_count += che_no_extra
+				_show_hero_skill(seat_num, "Chế Nỏ")
+				_add_log("🎯 %s kích hoạt [Chế Nỏ], trên tay dưới 2 lá bài Đen nên rút bù %d lá bài." % [g["name"], che_no_extra])
 	else:
 		_add_log("🌾 [CẮT ĐƯỜNG LƯƠNG] %s bị tước quyền rút 2 lá bài lượt này!" % g["name"])
 
@@ -16399,13 +19929,13 @@ func _start_turn(seat_num: int) -> void:
 		turn_indicator.text = "⏳ LƯỢT CỦA BẠN (40s)"
 		end_turn_btn.visible = true
 		card_play_btn.visible = false
-		desc_text.text = ("💡 Lượt của bạn: Rút %d lá bài. Hãy chọn bài trên tay và mục tiêu để tấn công!" % last_drawn_count) if not skip_draw_phase else "🌾 Bạn bị [Cắt Đường Lương] tước quyền rút bài lượt này!"
+		desc_text.text = ("Lượt của bạn: Rút %d lá bài. Hãy chọn bài trên tay và mục tiêu để tấn công!"% last_drawn_count) if not skip_draw_phase else "Bạn bị [Cắt Đường Lương] tước quyền rút bài lượt này!"
 	elif not g["isAI"]:
 		# 2. Người thật từ xa qua mạng: Chờ đủ 40s, không để AI đánh hộ!
 		is_player_turn = false
 		end_turn_btn.visible = false
 		card_play_btn.visible = false
-		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - ĐANG CHỜ RA BÀI (40s)" % [g["name"], seat_num]
+		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - ĐANG CHỜ RA BÀI (40s)"% [g["name"], seat_num]
 		desc_text.text = ""
 		_execute_remote_player_turn(seat_num)
 	else:
@@ -16415,12 +19945,12 @@ func _start_turn(seat_num: int) -> void:
 		card_play_btn.visible = false
 		if _is_ai_controller():
 			_arm_ai_turn_watchdog(seat_num)
-			turn_indicator.text = "🤖 Lượt của %s (Máy)..." % g["name"]
+			turn_indicator.text = "Lượt của %s (Máy)..."% g["name"]
 			desc_text.text = ""
 			_execute_ai_turn(seat_num)
 		else:
-			turn_indicator.text = "⏳ LƯỢT %s (MÁY) - CHỜ ĐIỀU PHỐI..." % g["name"]
-			desc_text.text = "⏳ Đang đồng bộ lượt máy của %s từ chủ phòng..." % g["name"]
+			turn_indicator.text = "⏳ LƯỢT %s (MÁY) - CHỜ ĐIỀU PHỐI..."% g["name"]
+			desc_text.text = "⏳ Đang đồng bộ lượt máy của %s từ chủ phòng..."% g["name"]
 			_execute_remote_player_turn(seat_num)
 
 func _execute_remote_player_turn(remote_seat: int) -> void:
@@ -16436,7 +19966,7 @@ func _execute_remote_player_turn(remote_seat: int) -> void:
 		await get_tree().create_timer(0.2).timeout
 		remote_turn_timer -= 0.2
 		var sec = max(0, int(ceil(remote_turn_timer)))
-		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..." % [g["name"], remote_seat, sec]
+		turn_indicator.text = "⏳ LƯỢT %s (GHẾ %d) - %ds..."% [g["name"], remote_seat, sec]
 
 	is_remote_turn_active = false
 	if remote_turn_timer <= 0:
@@ -16482,13 +20012,13 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 		_play_card_voice(card_name, caster_seat)
 		_animate_showcase_card(card_name, "%s dùng [Bánh Chưng] hồi 1 Máu!" % caster["name"], used_card)
 		_add_log("🍲 %s dùng [Bánh Chưng] hồi 1 Máu." % caster["name"])
-	elif card_name == "Hủ Rượu":
+	elif card_name == "Miếng Trầu":
 		caster["is_wine_buff_active"] = true
 		caster["wine_used_this_turn"] = true
-		_play_card_voice("Hủ Rượu", caster_seat)
+		_play_card_voice("Miếng Trầu", caster_seat)
 		AudioManager.play_skill()
-		_animate_showcase_card(card_name, "%s uống Hủ Rượu (+1 Sát Thương)!" % caster["name"], used_card)
-		_add_log("🍶 %s đã uống [Hủ Rượu]!" % caster["name"])
+		_animate_showcase_card(card_name, "%s dùng Miếng Trầu (+1 Sát Thương)!" % caster["name"], used_card)
+		_add_log("🌿 %s đã dùng [Miếng Trầu]!" % caster["name"])
 	elif _is_dai_hong_thuy_name(card_name):
 		caster["has_dai_hong_thuy"] = true
 		caster["dai_hong_thuy_caster_seat"] = caster_seat
@@ -16635,7 +20165,7 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 		AudioManager.play_skill()
 		_animate_showcase_card(card_name, "%s trang bị vũ khí [%s]!" % [caster["name"], card_name], used_card)
 		_add_log("🗡️ %s trang bị Vũ Khí: [%s]!" % [caster["name"], card_name])
-	elif card_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
+	elif card_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
 		caster["equipped_armor"] = card_name
 		if card_name == "Áo Bào Hoàng Tộc": caster["ao_bao_charges"] = 2
 		caster["avatar_node"].set_equipment("armor", card_name, "")
@@ -16727,7 +20257,7 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 				caster["name"],
 				from_c,
 				to_c,
-				" (kèm Hủ Rượu: +1 Sát Thương)" if used_wine else "",
+				" (kèm Miếng Trầu: +1 Sát Thương)" if used_wine else "",
 				tgt["name"],
 				target_seat
 			])
@@ -16735,7 +20265,7 @@ func _handle_remote_card_play(caster_seat: int, card_id: String, target_seat: in
 			_play_card_voice(card_name, caster_seat)
 			AudioManager.play_slash()
 			_animate_showcase_card(card_name, "%s dùng [%s] tấn công %s!" % [caster["name"], card_name, tgt["name"]], used_card, -1.0, caster_seat)
-			_add_log("⚔️ %s dùng [%s]%s lên %s (Ghế %d)." % [caster["name"], card_name, " (kèm Hủ Rượu: +1 Sát Thương)" if used_wine else "", tgt["name"], target_seat])
+			_add_log("⚔️ %s dùng [%s]%s lên %s (Ghế %d)." % [caster["name"], card_name, " (kèm Miếng Trầu: +1 Sát Thương)" if used_wine else "", tgt["name"], target_seat])
 		_play_smart_card_rays(card_name, caster_seat, [target_seat])
 		if resolve_reaction:
 			_handle_slash_attack(caster_seat, target_seat, slash_damage, elem, str(used_card.get("suit", "")))
@@ -16854,7 +20384,7 @@ func _execute_ai_turn(ai_seat: int) -> void:
 			_animate_showcase_card(c_name, "%s trang bị vũ khí [%s]!" % [ai_gen["name"], c_name], c)
 			_add_log("🗡️ %s trang bị Vũ Khí: [%s]!" % [ai_gen["name"], c_name])
 			break
-		elif c_name in ["Giáp Đồng Sơn Vi", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
+		elif c_name in ["Giáp Đồng Sơn Vi", "Giáp Đồng Sơn Ngự Chúng", "Khiên Mây Bện", "Áo Bào Hoàng Tộc", "Giáp Tây Sơn"]:
 			equip_idx = idx
 			ai_gen["equipped_armor"] = c_name
 			if c_name == "Áo Bào Hoàng Tộc":
@@ -17256,6 +20786,23 @@ func _execute_ai_turn(ai_seat: int) -> void:
 						_add_log("⚔️ %s (Ghế %d) dùng [%s] lên %s (Ghế %d)." % [ai_gen["name"], ai_seat, card_name, tgt_gen["name"], chosen_tgt_seat])
 					_play_smart_card_rays(card_name, ai_seat, [chosen_tgt_seat])
 
+					if _hero_has_skill(ai_gen, "phu_tran") and str(ai_gen.get("equipped_weapon", "")).is_empty():
+						for _d in range(3):
+							ai_gen["hand_cards"].append(_draw_card_from_pile())
+						if not ai_gen["hand_cards"].is_empty():
+							var worst_idx := 0
+							for hi in range(ai_gen["hand_cards"].size()):
+								if _local_card_keep_value(ai_gen["hand_cards"][hi]) < _local_card_keep_value(ai_gen["hand_cards"][worst_idx]):
+									worst_idx = hi
+							var phu_discarded: Dictionary = ai_gen["hand_cards"][worst_idx]
+							ai_gen["hand_cards"].remove_at(worst_idx)
+							_add_log("🏹 [PHÙ TRẤN] %s không đeo vũ khí, rút 3 lá rồi bỏ [%s]." % [ai_gen["name"], str(phu_discarded.get("name", "Bài"))])
+						ai_gen["hand_count"] = ai_gen["hand_cards"].size()
+						if ai_gen.has("avatar_node") and is_instance_valid(ai_gen["avatar_node"]):
+							ai_gen["avatar_node"].update_hand_count(ai_gen["hand_count"])
+							if ai_gen["avatar_node"].has_method("show_skill_banner"):
+								ai_gen["avatar_node"].show_skill_banner("PHÙ TRẤN", 2.0, true)
+						_animate_draw_to_seat(ai_seat)
 					if _hero_has_skill(ai_gen, "nam_tan"):
 						ai_gen["hand_cards"].append(_draw_card_from_pile())
 						ai_gen["hand_count"] = ai_gen["hand_cards"].size()
@@ -17272,8 +20819,8 @@ func _execute_ai_turn(ai_seat: int) -> void:
 						ai_slash_damage += 1
 						ai_gen["is_wine_buff_active"] = false
 					await _handle_slash_attack(ai_seat, chosen_tgt_seat, ai_slash_damage, elem, ai_slash_suit)
-					slashes_used_this_turn += 1
-					repeat_slash = (mutator_id == "VAN_TIEN" or (boss_id == "TO_DINH" and ai_seat == 4)) and current_turn_seat == ai_seat and slashes_used_this_turn < _get_max_slashes_allowed(ai_gen)
+					_consume_local_slash_limit(ai_gen)
+					repeat_slash = current_turn_seat == ai_seat and slashes_used_this_turn < _get_max_slashes_allowed(ai_gen) and (mutator_id == "VAN_TIEN" or (boss_id == "TO_DINH" and ai_seat == 4) or (_hero_has_skill(ai_gen, "no_dinh") and int(ai_gen.get("hp", 0)) <= 3))
 
 					if is_waiting_dodge or chosen_tgt_seat == my_seat:
 						while is_waiting_dodge and not is_game_over:
@@ -17400,7 +20947,7 @@ func _recover_stuck_ai_turn(ai_seat: int) -> void:
 	ai_turn_watchdog_active = false
 	ai_turn_watchdog_elapsed = 0.0
 	_add_log("⚠️ AI %s bị kẹt quá %.0fs, tự động bỏ lượt để tiếp tục trận đấu." % [generals_data.get(ai_seat, {}).get("name", "Ghế %d" % ai_seat), AI_TURN_WATCHDOG_TIMEOUT])
-	turn_indicator.text = "⚠️ AI bị kẹt — đang tự khôi phục lượt..."
+	turn_indicator.text = "AI bị kẹt — đang tự khôi phục lượt..."
 	# Invalidate any stale async AI coroutine before advancing the turn.
 	turn_generation += 1
 	await get_tree().create_timer(0.2).timeout
@@ -17410,31 +20957,81 @@ func _recover_stuck_ai_turn(ai_seat: int) -> void:
 func _get_general_hand_limit(general: Dictionary) -> int:
 	if general.has("permanent_hand_limit") and general["permanent_hand_limit"] != null and int(general["permanent_hand_limit"]) >= 0:
 		return int(general["permanent_hand_limit"])
-	var limit = int(general.get("hp", 0)) + (2 if general.get("pve_relics",[]).has("book") else 0)
-	limit += max(0, int(general.get("level2_hand_limit_bonus", 0)))
+	var g_rules := str(general.get("rules_version", ""))
+	var is_400 := g_rules == "pdf-400-v1"
+	var bonus := 2 if general.get("pve_relics",[]).has("book") else 0
+	bonus += max(0, int(general.get("level2_hand_limit_bonus", 0)))
 	if general.get("thai_binh_buff", 0) > 0:
-		limit += int(general.get("thai_binh_buff", 0))
+		bonus += int(general.get("thai_binh_buff", 0))
 	var has_horse_or_armor = not str(general.get("equipped_armor", "")).is_empty() \
 		or not str(general.get("equipped_def_horse", "")).is_empty() \
 		or not str(general.get("equipped_off_horse", "")).is_empty()
 	if _hero_has_skill(general, "tung_nghia") and has_horse_or_armor:
-		limit += 1
+		bonus += 1
 	if _hero_has_skill(general, "khoan_gian"):
 		var equipment_count = 0
 		for equipment_key in ["equipped_weapon", "equipped_weapon_2", "equipped_armor", "equipped_def_horse", "equipped_off_horse", "equipped_treasure"]:
 			if not str(general.get(equipment_key, "")).is_empty():
 				equipment_count += 1
 		var x = int(ceil(float(equipment_count) / 2.0))
-		limit += x
-	return limit
+		bonus += x
+	bonus += int(general.get("hand_limit_modifier", 0))
+	if is_400:
+		# Section III Step 5: NO floor at 1 when reduced by skill.
+		if _hero_has_skill(general, "bach_viet"):
+			bonus -= 2
+		return 1 + int(floor(float(general.get("hp", 0)) / 100.0)) + bonus
+	return int(general.get("hp", 0)) + bonus
 
 func _on_end_turn_btn_clicked() -> void:
+	if current_server_phase == "AWAIT_SOLDIER_TARGET" and current_waiting_seat == my_seat:
+		if selected_soldier_target_seat > 0 and generals_data.has(selected_soldier_target_seat):
+			var prev_sn = generals_data[selected_soldier_target_seat].get("avatar_node", null)
+			if is_instance_valid(prev_sn): prev_sn.set_target_highlight(false)
+		selected_soldier_target_seat = -1
+		NetworkClient.send_respond_action(false, "")
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
+	if current_server_phase == "AWAIT_DIET_YEU" and current_waiting_seat == my_seat:
+		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+			desc_text.text = "🐉 Hãy chọn 1 lá bài trên tay để bỏ khi kích hoạt [Diệt Yêu], hoặc bấm BỎ QUA."
+			return
+		var dy_info := _get_card_info_from_ui(selected_card_ui)
+		var dy_card_id := str(dy_info.get("id", ""))
+		if dy_card_id.is_empty():
+			return
+		NetworkClient.send_respond_action(true, dy_card_id)
+		_clear_normal_hand_selection()
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
+		return
+	if is_targeting_bach_viet:
+		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
+			desc_text.text = "🌊 Hãy chọn 1 lá bài trên tay để bỏ khi kích hoạt [Bách Việt]."
+			return
+		var bv_info := _get_card_info_from_ui(selected_card_ui)
+		var bv_card_id := str(bv_info.get("id", ""))
+		if bv_card_id.is_empty():
+			return
+		NetworkClient.send_use_skill("Bách Việt", 0, bv_card_id)
+		is_targeting_bach_viet = false
+		_clear_normal_hand_selection()
+		_refresh_local_skill_buttons(my_seat)
+		card_play_btn.disabled = true
+		return
 	if current_server_phase == "AWAIT_WATER_WEAPON" and current_waiting_seat == my_seat:
 		NetworkClient.send_respond_action(false, "")
 		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
 		return
 	if not pending_target_scroll.is_empty():
+		return
+	if current_server_phase == "AWAIT_DIET_YEU" and current_waiting_seat == my_seat:
+		NetworkClient.send_respond_action(false, "")
+		_clear_normal_hand_selection()
+		card_play_btn.visible = false
+		end_turn_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_NGHICH_Y" and current_waiting_seat == my_seat:
 		# Nghịch Ý là phản ứng tùy chọn, không phải kết thúc lượt.
@@ -17470,13 +21067,13 @@ func _on_end_turn_btn_clicked() -> void:
 		return
 	if current_server_phase == "AWAIT_DA_TRACH_DISCARD" and current_waiting_seat == my_seat:
 		if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ [DẠ TRẠCH] hãy chọn 1 lá trên tay."
+			desc_text.text = "[DẠ TRẠCH] hãy chọn 1 lá trên tay."
 			return
 		NetworkClient.send_respond_action(true, str(_get_card_info_from_ui(selected_card_ui).get("id", "")))
 		card_play_btn.disabled = true
 		return
-	if current_server_phase == "AWAIT_THU_PHAP_DISCARD" and current_waiting_seat == my_seat:
-		desc_text.text = "⚠️ [Thủ Pháp]: Bạn bắt buộc phải chọn 1 lá bài trên tay để bỏ."
+	if current_server_phase in ["AWAIT_THU_PHAP_DISCARD", "AWAIT_PHU_TRAN_DISCARD"] and current_waiting_seat == my_seat:
+		desc_text.text = "[Phù Trấn]: Bạn bắt buộc phải chọn 1 lá bài trên tay để bỏ." if current_server_phase == "AWAIT_PHU_TRAN_DISCARD" else "[Thủ Pháp]: Bạn bắt buộc phải chọn 1 lá bài trên tay để bỏ."
 		return
 	if current_server_phase == "AWAIT_BON_PHAN" and current_waiting_seat == my_seat:
 		_clear_bon_phan_equipped_previews()
@@ -17494,7 +21091,7 @@ func _on_end_turn_btn_clicked() -> void:
 		else:
 			bon_phan_local_resolved.emit({"accepted": false})
 		return
-	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_AN_DAN", "AWAIT_HOA_DAN", "AWAIT_DUNG_NUOC", "AWAIT_HAN_LAM", "AWAIT_TRUNG_KIEN", "AWAIT_VAN_SACH", "AWAIT_CAN_GIAN", "AWAIT_TRU_QUAN", "AWAIT_COT_KINH_TARGET", "AWAIT_CAN_VE", "AWAIT_DOAN_MENH", "AWAIT_THU_PHUC", "AWAIT_PHO_TA", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_NHIEP_CHINH", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_MUU_DINH_CHOICE", "AWAIT_HICH_NGHIA_REVIVE"] and current_waiting_seat == my_seat:
 		_close_muu_dinh_modal()
 		NetworkClient.send_respond_action(false, "")
 		end_turn_btn.disabled = true
@@ -17566,8 +21163,8 @@ func _on_player_turn_timeout() -> void:
 		discard_submission_pending = true
 		card_play_btn.visible = true
 		card_play_btn.disabled = true
-		card_play_btn.text = "🗑️ ĐANG XÁC NHẬN..."
-		desc_text.text = "🗑️ Đang chờ máy chủ xác nhận bài bỏ khi hết giờ..."
+		card_play_btn.text = "ĐANG XÁC NHẬN..."
+		desc_text.text = "Đang chờ máy chủ xác nhận bài bỏ khi hết giờ..."
 	else:
 		is_discard_phase = false
 		_finish_player_end_turn()
@@ -17661,6 +21258,7 @@ func _finish_player_end_turn(send_network_end_turn: bool = true) -> void:
 		generals_data[my_seat]["wine_used_this_turn"] = false
 		generals_data[my_seat]["than_chinh_bonus_used"] = false
 		generals_data[my_seat]["extra_slash_limit"] = 0
+		generals_data[my_seat]["no_dinh_free_slash_used"] = false
 		generals_data[my_seat]["than_chinh_slash_bonus"] = false
 	selected_discard_nodes.clear()
 	end_turn_btn.visible = false
@@ -17843,7 +21441,7 @@ func _resolve_local_thuy_trieu_rut(caster_seat: int, target_seat: int) -> void:
 		return
 	var victim_seat = giver["seat"] if int(giver.get("hand_count", 0)) < int(caster.get("hand_count", 0)) else caster["seat"]
 	var victim = generals_data[victim_seat]
-	_add_log("🌊 [THỦY TRIỀU RÚT] Lá đưa không phải Bài Cơ Bản; %s ít bài hơn sau chuyển, chịu 1 sát thương Thủy." % victim.get("name", "Mục tiêu"))
+	_add_log("🌊 [THỦY TRIỀU RÚT] Lá đưa không phải Bài Cơ Bản; %s ít bài hơn sau chuyển, chịu 70 sát thương Thủy qua giảm Trí." % victim.get("name", "Mục tiêu"))
 	_apply_damage_to_general(victim_seat, 1, caster_seat, "WATER")
 
 func _trigger_local_cat_cu(caster_seat: int, scroll_name: String, is_single_target_instant: bool = true) -> void:
@@ -18000,7 +21598,7 @@ func _handle_supply_shortage_judgement(seat_num: int) -> bool:
 		_trigger_local_giai_ach(g, "Cắt Đường Lương")
 		return false
 	_add_log("🌾 [PHÁN XÉT CẮT LƯƠNG] %s bị [Cắt Đường Lương]! Bắt đầu lật bài phán xét..." % g["name"])
-	_animate_showcase_card("Cắt Đường Lương", "🌾 Phán xét: Không phải bài Vàng -> Cấm rút bài!")
+	_animate_showcase_card("Cắt Đường Lương", "🌾 Phán xét: Không phải lá Xanh Dương -> Cấm rút bài!")
 	if not ai_fast_forward_active:
 		await get_tree().create_timer(1.2).timeout
 	else:
@@ -18016,12 +21614,12 @@ func _handle_supply_shortage_judgement(seat_num: int) -> bool:
 	if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 		g["avatar_node"].set_delayed_trick("supply_shortage", false)
 
-	# Thoát nếu lật được bài Vàng
+	# Thoát nếu lật được lá Xanh Dương
 	var is_safe = (_get_card_color(j_suit) == "YELLOW")
 	if is_safe:
 		_show_judgement_result(false, "Cắt Đường Lương", judge_card)
 		_animate_showcase_card("Thoát Cắt Lương", "🌾 Lật [Bài %s %s]: Thoát hiểm! Được rút bài bình thường." % [rank_str, suit_name], judge_card)
-		_add_log("🌾 [Cắt Đường Lương] Thoát hiểm: Lật [Bài %s %s] (bài Vàng) -> %s được rút bài!" % [rank_str, suit_name, g["name"]])
+		_add_log("🌾 [Cắt Đường Lương] Thoát hiểm: Lật [Bài %s %s] (lá Xanh Dương) -> %s được rút bài!" % [rank_str, suit_name, g["name"]])
 		AudioManager.play_parry()
 		_trigger_local_giai_ach(g, "Cắt Đường Lương")
 		if not ai_fast_forward_active:
@@ -18032,7 +21630,7 @@ func _handle_supply_shortage_judgement(seat_num: int) -> bool:
 	else:
 		_show_judgement_result(true, "Cắt Đường Lương", judge_card)
 		_animate_showcase_card("Bị Cắt Lương!", "🌾 Lật [Bài %s %s]: CẤM RÚT BÀI LƯỢT NÀY!" % [rank_str, suit_name], judge_card)
-		_add_log("🌾 [Cắt Đường Lương] Hiệu lực: Lật [Bài %s %s] (Không phải bài Vàng) -> %s bị tước quyền rút bài!" % [rank_str, suit_name, g["name"]])
+		_add_log("🌾 [Cắt Đường Lương] Hiệu lực: Lật [Bài %s %s] (Không phải lá Xanh Dương) -> %s bị tước quyền rút bài!" % [rank_str, suit_name, g["name"]])
 		AudioManager.play_voice("Cắt Đường Lương")
 		AudioManager.play_skill()
 		if not ai_fast_forward_active:
@@ -18178,6 +21776,30 @@ func _ensure_showcase_layer() -> void:
 	center_showcase.visible = false
 
 func _input(event: InputEvent) -> void:
+	# Chạm điện thoại vào nút phản ứng: xử lý trực tiếp tại đây (bỏ chuột giả lập
+	# để không tính hai lần), không phụ thuộc lớp phủ/hit-test của Control bên dưới.
+	var is_touch_press: bool = event is InputEventScreenTouch and event.pressed
+	var is_mouse_press: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION
+	if is_touch_press or is_mouse_press:
+		var press_pos: Vector2 = event.position
+		if is_waiting_rescue and rescue_modal.visible:
+			if not rescue_pass_btn.disabled and rescue_pass_btn.get_global_rect().has_point(press_pos):
+				_on_rescue_passed()
+				get_viewport().set_input_as_handled()
+				return
+			if not rescue_confirm_btn.disabled and rescue_confirm_btn.get_global_rect().has_point(press_pos):
+				_on_rescue_confirmed()
+				get_viewport().set_input_as_handled()
+				return
+		if is_waiting_dodge and dodge_modal.visible:
+			if dodge_pass_btn.visible and not dodge_pass_btn.disabled and dodge_pass_btn.get_global_rect().has_point(press_pos):
+				_on_dodge_passed()
+				get_viewport().set_input_as_handled()
+				return
+			if dodge_confirm_btn.visible and not dodge_confirm_btn.disabled and dodge_confirm_btn.get_global_rect().has_point(press_pos):
+				_on_dodge_confirmed()
+				get_viewport().set_input_as_handled()
+				return
 	if not is_instance_valid(showcase_scroll) or not showcase_scroll.is_visible_in_tree(): return
 	var target: ScrollContainer
 	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
@@ -18224,9 +21846,11 @@ func _sync_table_cards(state: Dictionary) -> void:
 					AudioManager.play_skill()
 			creating_table_card = false
 		if record.is_empty(): continue
-		if str(record.get("card_name", "")) != str(item.card.name):
-			var face := record.node.find_children("*", "CardUI", true, false).front() as CardUI
-			face.setup_card_data(str(item.card.id), str(item.card.name), item.card.get("rank", 0), str(item.card.get("suit", "Spade")), int(item.card.get("category", 0)), str(item.card.get("desc", "")), int(item.card.get("subType", -1)), true)
+		if str(record.get("card_name", "")) != str(item.card.name) and is_instance_valid(record.get("node")):
+			var faces: Array = record.node.find_children("*", "CardUI", true, false)
+			var face := (faces.front() if not faces.is_empty() else null) as CardUI
+			if face != null:
+				face.setup_card_data(str(item.card.id), str(item.card.name), item.card.get("rank", 0), str(item.card.get("suit", "Spade")), int(item.card.get("category", 0)), str(item.card.get("desc", "")), int(item.card.get("subType", -1)), true)
 			record.card_name = str(item.card.name)
 		if record.get("targets", []) != targets:
 			creating_table_card = true
@@ -18347,7 +21971,10 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 		for item in latest_server_state.tableCards:
 			if str(item.card.id) == id:
 				for record in showcase_entries:
-					if int(record.get("table_key", -1)) == int(item.key): return record.node.find_children("*", "CardUI", true, false).front() as CardUI
+					if int(record.get("table_key", -1)) == int(item.key):
+						if not is_instance_valid(record.get("node")): return null  # FIND-CHILD-NULL
+						var faces: Array = record.node.find_children("*", "CardUI", true, false)
+						return (faces.front() if not faces.is_empty() else null) as CardUI
 				return null
 
 	var info = _get_showcase_card_info(c_name, card_info)
@@ -18387,7 +22014,7 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	banner_panel.custom_minimum_size = Vector2(138, 28)
 	banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var banner_style = StyleBoxFlat.new()
-	banner_style.bg_color = Color(0.05, 0.07, 0.12, 0.94)
+	banner_style.bg_color = Color("#071711f0")
 	banner_style.border_width_left = 1
 	banner_style.border_width_top = 1
 	banner_style.border_width_right = 1
@@ -18404,7 +22031,7 @@ func _animate_showcase_card(c_name: String, banner_text: String, card_info: Dict
 	banner_panel.add_theme_stylebox_override("panel", banner_style)
 
 	var banner = Label.new()
-	banner.text = banner_text if c_name == "Diệu Kế Phá Mưu" or c_name in banner_text else "%s · %s" % [c_name, banner_text]
+	banner.text = banner_text if c_name == "Diệu Kế Phá Mưu"or c_name in banner_text else "%s · %s"% [c_name, banner_text]
 	banner.max_lines_visible = 2
 	banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -18507,7 +22134,7 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	duel_wrapper.scale = target_duel_scale * 0.75
 
 	var wrapper_style = StyleBoxFlat.new()
-	wrapper_style.bg_color = Color(0.03, 0.045, 0.08, 0.94)
+	wrapper_style.bg_color = Color("#04150ff0")
 	wrapper_style.border_width_left = 2
 	wrapper_style.border_width_top = 2
 	wrapper_style.border_width_right = 2
@@ -18532,7 +22159,7 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	duel_wrapper.add_child(main_vbox)
 
 	var title_lbl = Label.new()
-	title_lbl.text = "👑 ĐẤU ĐIỂM [NHIẾP CHÍNH] 👑"
+	title_lbl.text = "ĐẤU ĐIỂM [NHIẾP CHÍNH] "
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45, 1.0))
@@ -18554,7 +22181,7 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	vs_box.add_theme_constant_override("separation", 6)
 
 	var vs_lbl = Label.new()
-	vs_lbl.text = "⚔️ VS ⚔️"
+	vs_lbl.text = "VS "
 	vs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs_lbl.add_theme_font_size_override("font_size", 16)
 	vs_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5, 1.0))
@@ -18563,7 +22190,7 @@ func _animate_nhiep_chinh_duel(data: Dictionary) -> void:
 	var rank_str_dvn = _format_duel_rank(dvn_rank)
 	var rank_str_opp = _format_duel_rank(opp_rank)
 	var score_lbl = Label.new()
-	score_lbl.text = "Điểm:\n%s  vs  %s" % [rank_str_dvn, rank_str_opp]
+	score_lbl.text = "Điểm:\n%s  vs  %s"% [rank_str_dvn, rank_str_opp]
 	score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_lbl.add_theme_font_size_override("font_size", 12)
 	score_lbl.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 1.0))
@@ -18619,7 +22246,7 @@ func _build_duel_card_column(general_name: String, card_data: Dictionary, is_win
 	name_panel.custom_minimum_size = Vector2(128, 22)
 	name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_style = StyleBoxFlat.new()
-	name_style.bg_color = Color(0.06, 0.09, 0.16, 0.96)
+	name_style.bg_color = Color("#0a241af5")
 	name_style.border_width_left = 1
 	name_style.border_width_top = 1
 	name_style.border_width_right = 1
@@ -18636,7 +22263,7 @@ func _build_duel_card_column(general_name: String, card_data: Dictionary, is_win
 	name_panel.add_theme_stylebox_override("panel", name_style)
 
 	var name_lbl = Label.new()
-	name_lbl.text = ("👑 " if is_dvn else "⚔️ ") + general_name
+	name_lbl.text = (""if is_dvn else "") + general_name
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_size_override("font_size", 10)
@@ -18694,7 +22321,7 @@ func _build_duel_card_column(general_name: String, card_data: Dictionary, is_win
 	result_panel.add_theme_stylebox_override("panel", res_style)
 
 	var res_lbl = Label.new()
-	res_lbl.text = "👑 THẮNG" if is_winner else "❌ THUA"
+	res_lbl.text = "THẮNG"if is_winner else "THUA"
 	res_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	res_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	res_lbl.add_theme_font_size_override("font_size", 12)
@@ -18741,7 +22368,11 @@ func _is_aoe_showcase(c_name: String, banner_text: String) -> bool:
 
 func _show_toast(msg: String) -> void:
 	if desc_text and is_instance_valid(desc_text):
-		desc_text.text = "⚠️ " + msg
+		desc_text.text = ""+ msg
+		desc_text.add_theme_color_override("font_color", Color("#ffd9a8"))
+		if not _battle_reduced_motion():
+			desc_text.modulate.a = 0.35
+			create_tween().tween_property(desc_text, "modulate:a", 1.0, 0.3)
 	_add_log("⚠️ " + msg)
 
 func _add_log(msg: String) -> void:
@@ -18750,7 +22381,7 @@ func _add_log(msg: String) -> void:
 	if history_entries.size() > 50:
 		history_entries.pop_front()
 	if log_text:
-		log_text.text += "\n" + msg
+		log_text.text += "\n"+ msg
 		log_text.scroll_to_line(log_text.get_line_count() - 1)
 	_queue_history_refresh()
 
@@ -18761,48 +22392,51 @@ func _setup_battle_utility_bar() -> void:
 	battle_util_bar.name = "TopUtilBar"
 	battle_util_bar.z_index = 45
 	battle_util_bar.set_anchors_preset(PRESET_TOP_RIGHT)
-	battle_util_bar.offset_left = -268.0
+	battle_util_bar.offset_left = -284.0
 	battle_util_bar.offset_top = 10.0
 	battle_util_bar.offset_right = -90.0
-	battle_util_bar.offset_bottom = 34.0
+	battle_util_bar.offset_bottom = 54.0
 	battle_util_bar.alignment = BoxContainer.ALIGNMENT_END
 	battle_util_bar.add_theme_constant_override("separation", 5)
 
-	var make_util_btn := func(label_text: String, tip: String, min_w: float, accent: Color) -> Button:
+	var make_util_btn := func(label_text: String, tip: String, min_w: float, accent: Color, min_h: float = 36.0, font_px: int = 10) -> Button:
 		var b := Button.new()
 		b.text = label_text
 		b.tooltip_text = tip
-		b.custom_minimum_size = Vector2(min_w, 24)
+		b.custom_minimum_size = Vector2(min_w, min_h)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_font_size_override("font_size", font_px)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.055, 0.09, 0.15, 0.94)
+		sb.bg_color = Color("#0a241ae6")
 		sb.border_color = accent
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
+		sb.set_corner_radius_all(999)
+		sb.shadow_color = Color(0, 0, 0, 0.4)
+		sb.shadow_size = 8
+		sb.shadow_offset = Vector2(0, 3)
 		sb.content_margin_left = 6.0
 		sb.content_margin_right = 6.0
 		sb.content_margin_top = 2.0
 		sb.content_margin_bottom = 2.0
 		var hb := sb.duplicate() as StyleBoxFlat
-		hb.bg_color = Color(0.12, 0.17, 0.26, 0.98)
-		hb.border_color = Color(1.0, 0.88, 0.45, 1.0)
+		hb.bg_color = Color("#1c4634")
+		hb.border_color = Color("#ffedb9")
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", hb)
 		b.add_theme_stylebox_override("pressed", hb)
-		b.add_theme_color_override("font_color", Color(0.95, 0.93, 0.88, 1.0))
-		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_color", Color("#f2e9d0"))
+		b.add_theme_color_override("font_hover_color", Color("#ffedb9"))
+		b.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		_attach_battle_button_motion(b)
 		return b
 
-	battle_util_audio_btn = make_util_btn.call("🔇" if (AudioManager and AudioManager.is_muted) else "🔊", "Cài đặt âm lượng trận đấu", 28.0, Color(0.42, 0.78, 0.96, 0.85))
+	battle_util_audio_btn = make_util_btn.call("", "Cài đặt âm lượng trận đấu", 44.0, Color(0.42, 0.78, 0.96, 0.85), 44.0)
+	IconButtonUI.decorate(battle_util_audio_btn, "audio_off" if (AudioManager and AudioManager.is_muted) else "audio_on")
 	battle_util_audio_btn.pressed.connect(_show_battle_audio_popup)
 	battle_util_bar.add_child(battle_util_audio_btn)
 
-	var guide_btn: Button = make_util_btn.call("📖 Luật", "Hướng dẫn luật chơi, loại bài & cự ly", 54.0, Color(0.92, 0.72, 0.28, 0.85))
-	guide_btn.pressed.connect(_show_battle_rules_popup)
-	battle_util_bar.add_child(guide_btn)
-
-	var leave_btn: Button = make_util_btn.call("🏳️ Thoát", "Rời trận đấu hoặc đầu hàng", 56.0, Color(0.88, 0.36, 0.36, 0.85))
+	# Thành chốt 2026-12-26: xóa nút Luật; chỗ trống dồn cho nút Thoát lớn dễ ấn.
+	var leave_btn: Button = make_util_btn.call("Thoát", "Rời trận đấu hoặc đầu hàng", 88.0, Color(0.88, 0.36, 0.36, 0.85), 44.0, 13)
 	leave_btn.pressed.connect(_show_battle_leave_confirm_popup)
 	battle_util_bar.add_child(leave_btn)
 
@@ -18824,7 +22458,7 @@ func _create_battle_util_modal(title_text: String, accent: Color, modal_size: Ve
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(PRESET_FULL_RECT)
-	dim.color = Color(0.01, 0.02, 0.05, 0.78)
+	dim.color = Color("#03120fc7")
 	dim.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			if is_instance_valid(battle_util_popup):
@@ -18838,13 +22472,13 @@ func _create_battle_util_modal(title_text: String, accent: Color, modal_size: Ve
 	battle_util_popup.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = modal_size
+	panel.custom_minimum_size = Vector2(minf(modal_size.x, get_viewport_rect().size.x - 24.0), minf(modal_size.y, get_viewport_rect().size.y - 24.0))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.05, 0.075, 0.13, 0.98)
+	ps.bg_color = Color("#0a241af5")
 	ps.border_color = accent
-	ps.set_border_width_all(2)
-	ps.set_corner_radius_all(14)
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(18)
 	ps.content_margin_left = 18
 	ps.content_margin_right = 18
 	ps.content_margin_top = 14
@@ -18853,6 +22487,13 @@ func _create_battle_util_modal(title_text: String, accent: Color, modal_size: Ve
 	ps.shadow_size = 18
 	panel.add_theme_stylebox_override("panel", ps)
 	center.add_child(panel)
+	if not _battle_reduced_motion():
+		panel.modulate.a = 0.0
+		panel.scale = Vector2(0.94, 0.94)
+		var pop_tw := create_tween().set_parallel(true)
+		pop_tw.tween_property(panel, "modulate:a", 1.0, 0.2)
+		pop_tw.tween_property(panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		panel.resized.connect(func() -> void: panel.pivot_offset = panel.size * 0.5)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -18862,20 +22503,13 @@ func _create_battle_util_modal(title_text: String, accent: Color, modal_size: Ve
 	var title := Label.new()
 	title.text = title_text
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
+	title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Color("#ffedb9"))
 	hdr.add_child(title)
-	var close_btn := Button.new()
-	close_btn.text = "✕"
-	close_btn.custom_minimum_size = Vector2(30, 28)
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color(0.14, 0.15, 0.20, 0.95)
-	csb.border_color = Color(0.55, 0.48, 0.35, 0.8)
-	csb.set_border_width_all(1)
-	csb.set_corner_radius_all(6)
-	close_btn.add_theme_stylebox_override("normal", csb)
-	close_btn.add_theme_stylebox_override("hover", csb)
-	close_btn.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 1.0))
+	var close_btn = CloseXButtonUI.new()
+	close_btn.name = "BattleUtilCloseX"
+	close_btn.custom_minimum_size = Vector2(44, 44)
 	close_btn.pressed.connect(func():
 		if is_instance_valid(battle_util_popup):
 			battle_util_popup.queue_free()
@@ -18884,35 +22518,127 @@ func _create_battle_util_modal(title_text: String, accent: Color, modal_size: Ve
 	vbox.add_child(hdr)
 	return vbox
 
+
+func _apply_saved_battle_background() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(BATTLE_BG_CFG_PATH) == OK:
+		battle_bg_id = str(cfg.get_value("battle", "background_id", "sa_truong"))
+	_set_battle_background(battle_bg_id, false)
+
+func _set_battle_background(bg_id: String, save_choice: bool = true) -> bool:
+	for bg in BATTLE_BACKGROUNDS:
+		if str(bg["id"]) == bg_id:
+			var tex := load(str(bg["path"])) as Texture2D
+			if tex == null:
+				return false
+			battle_bg_id = bg_id
+			if bg_rect and is_instance_valid(bg_rect):
+				bg_rect.texture = tex
+			if save_choice:
+				var cfg := ConfigFile.new()
+				cfg.load(BATTLE_BG_CFG_PATH)
+				cfg.set_value("battle", "background_id", bg_id)
+				cfg.save(BATTLE_BG_CFG_PATH)
+			return true
+	return false
+
+func _show_battle_bg_picker() -> void:
+	var vp := get_viewport_rect().size
+	var cell_w: float = clampf((vp.x - 96.0) / 3.0, 92.0, 158.0)
+	var cell_h: float = cell_w * 0.56 + 24.0
+	var modal_w: float = cell_w * 3.0 + 56.0
+	var modal_h: float = minf(vp.y - 24.0, cell_h * 3.0 + 118.0)
+	var vbox := _create_battle_util_modal("NỀN SÂN ĐẤU", Color("#c9a65c"), Vector2(modal_w, modal_h))
+	var hint := Label.new()
+	hint.text = "Chạm một nền để đổi ngay trong trận · lựa chọn được lưu cho lần sau"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("#8fa892"))
+	vbox.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	for bg in BATTLE_BACKGROUNDS:
+		var bg_id: String = str(bg["id"])
+		var selected: bool = bg_id == battle_bg_id
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(cell_w, cell_h)
+		btn.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		btn.tooltip_text = str(bg["name"])
+		btn.add_theme_stylebox_override("normal", _premium_panel_style(Color("#1c4634") if selected else Color("#071711"), Color("#ffedb9") if selected else Color("#39554a"), 10))
+		btn.add_theme_stylebox_override("hover", _premium_panel_style(Color("#276149"), Color("#ffedb9"), 10))
+		btn.add_theme_stylebox_override("pressed", _premium_panel_style(Color("#123527"), Color("#d9a441"), 10))
+		var thumb := TextureRect.new()
+		thumb.texture = load(str(bg["path"])) as Texture2D
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		thumb.mouse_filter = MOUSE_FILTER_IGNORE
+		thumb.set_anchors_preset(PRESET_TOP_WIDE)
+		thumb.offset_left = 4
+		thumb.offset_top = 4
+		thumb.offset_right = -4
+		thumb.offset_bottom = cell_h - 24.0
+		btn.add_child(thumb)
+		var lbl := Label.new()
+		lbl.text = ("» " if selected else "") + str(bg["name"])
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.clip_text = true
+		lbl.mouse_filter = MOUSE_FILTER_IGNORE
+		lbl.set_anchors_preset(PRESET_BOTTOM_WIDE)
+		lbl.offset_top = -22
+		lbl.offset_bottom = -2
+		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_color_override("font_color", Color("#ffedb9") if selected else Color("#e8dfc8"))
+		btn.add_child(lbl)
+		btn.pressed.connect(func() -> void:
+			if _set_battle_background(bg_id):
+				_show_battle_bg_picker()
+		)
+		grid.add_child(btn)
+
 func _show_battle_audio_popup() -> void:
-	var vbox := _create_battle_util_modal("🔊 ÂM THANH TRẬN ĐẤU", Color(0.42, 0.78, 0.96, 0.95), Vector2(420, 270))
-	var motion := CheckButton.new()
-	motion.text = "Giảm chớp và rung"
-	motion.button_pressed = AudioManager.reduced_motion
-	motion.toggled.connect(AudioManager.set_reduced_motion)
-	vbox.add_child(motion)
+	var vbox := _create_battle_util_modal("CÀI ĐẶT TRẬN ĐẤU", Color("#c9a65c"), Vector2(minf(470.0, get_viewport_rect().size.x - 24.0), minf(386.0, get_viewport_rect().size.y - 24.0)))
 	var mute_row := HBoxContainer.new()
+	mute_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(mute_row)
+	var mute_text := VBoxContainer.new()
+	mute_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mute_text.add_theme_constant_override("separation", 1)
+	mute_row.add_child(mute_text)
 	var mute_lbl := Label.new()
-	mute_lbl.text = "Chế độ âm thanh"
-	mute_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mute_lbl.add_theme_font_size_override("font_size", 13)
-	mute_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 1.0))
-	mute_row.add_child(mute_lbl)
+	mute_lbl.text = "Âm thanh trò chơi"
+	mute_lbl.add_theme_font_size_override("font_size", 14)
+	mute_lbl.add_theme_color_override("font_color", Color("#f2e9d0"))
+	mute_text.add_child(mute_lbl)
+	var mute_sub := Label.new()
+	mute_sub.text = "Bật hoặc tắt toàn bộ nhạc và hiệu ứng"
+	mute_sub.add_theme_font_size_override("font_size", 11)
+	mute_sub.add_theme_color_override("font_color", Color("#8fa892"))
+	mute_text.add_child(mute_sub)
 	var mute_btn := Button.new()
-	mute_btn.custom_minimum_size = Vector2(124, 30)
+	mute_btn.custom_minimum_size = Vector2(154, 44)
+	mute_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mute_btn.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	mute_btn.add_theme_font_size_override("font_size", 12)
+	mute_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
 	var _sync := func() -> void:
 		var muted := AudioManager != null and AudioManager.is_muted
-		mute_btn.text = "🔇 ĐANG TẮT" if muted else "🔊 ĐANG BẬT"
+		mute_btn.text = "ĐANG TẮT"if muted else "ĐANG BẬT"
 		if is_instance_valid(battle_util_audio_btn):
-			battle_util_audio_btn.text = "🔇" if muted else "🔊"
-		var mb := StyleBoxFlat.new()
-		mb.bg_color = Color(0.28, 0.12, 0.14, 0.95) if muted else Color(0.08, 0.25, 0.20, 0.95)
-		mb.border_color = Color(0.95, 0.42, 0.42, 0.9) if muted else Color(0.32, 0.88, 0.65, 0.9)
-		mb.set_border_width_all(1)
-		mb.set_corner_radius_all(6)
-		mute_btn.add_theme_stylebox_override("normal", mb)
-		mute_btn.add_theme_stylebox_override("hover", mb)
-		mute_btn.add_theme_color_override("font_color", Color.WHITE)
+			battle_util_audio_btn.call("set_icon_kind", "audio_off" if muted else "audio_on")
+		mute_btn.add_theme_stylebox_override("normal", _premium_panel_style(Color("#3d1418e6") if muted else Color("#1c4634"), Color("#c96a5e") if muted else Color("#d9a441"), 999))
+		mute_btn.add_theme_stylebox_override("hover", _premium_panel_style(Color("#5c1a20") if muted else Color("#276149"), Color("#ff8a7a") if muted else Color("#ffedb9"), 999))
+		mute_btn.add_theme_stylebox_override("pressed", _premium_panel_style(Color("#2a0e11") if muted else Color("#123527"), Color("#c96a5e") if muted else Color("#d9a441"), 999))
+		mute_btn.add_theme_color_override("font_color", Color("#f3d9d2") if muted else Color("#ffedb9"))
+		mute_btn.add_theme_color_override("font_hover_color", Color("#ffffff"))
+		IconButtonUI.decorate(mute_btn, "audio_off" if muted else "audio_on")
 	_sync.call()
 	mute_btn.pressed.connect(func():
 		if AudioManager:
@@ -18920,37 +22646,52 @@ func _show_battle_audio_popup() -> void:
 		_sync.call()
 	)
 	mute_row.add_child(mute_btn)
-	vbox.add_child(mute_row)
 
 	var channels := [
-		{"key": "bgm", "title": "Nhạc nền (BGM)", "val": int(round((AudioManager.bgm_volume if AudioManager else 0.8) * 100.0))},
-		{"key": "sfx", "title": "Hiệu ứng (SFX)", "val": int(round((AudioManager.sfx_volume if AudioManager else 0.9) * 100.0))},
-		{"key": "voice", "title": "Giọng nói tướng", "val": int(round((AudioManager.voice_volume if AudioManager else 0.95) * 100.0))},
+		{"key": "bgm", "title": "Nhạc nền · BGM", "val": int(round((AudioManager.bgm_volume if AudioManager else 0.8) * 100.0))},
+		{"key": "sfx", "title": "Hiệu ứng · SFX", "val": int(round((AudioManager.sfx_volume if AudioManager else 0.9) * 100.0))},
+		{"key": "voice", "title": "Giọng danh tướng", "val": int(round((AudioManager.voice_volume if AudioManager else 0.95) * 100.0))},
 	]
 	for ch in channels:
-		var row := VBoxContainer.new()
-		row.add_theme_constant_override("separation", 2)
-		var top := HBoxContainer.new()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		vbox.add_child(row)
 		var nl := Label.new()
 		nl.text = str(ch["title"])
-		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.custom_minimum_size.x = 150
+		nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nl.add_theme_font_size_override("font_size", 12)
-		nl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96, 1.0))
-		top.add_child(nl)
-		var pl := Label.new()
-		pl.text = "%d%%" % int(ch["val"])
-		pl.add_theme_font_size_override("font_size", 12)
-		pl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45, 1.0))
-		top.add_child(pl)
-		row.add_child(top)
+		nl.add_theme_color_override("font_color", Color("#e8dfc8"))
+		row.add_child(nl)
 		var sl := HSlider.new()
 		sl.min_value = 0
 		sl.max_value = 100
 		sl.step = 1
 		sl.value = ch["val"]
+		sl.custom_minimum_size.y = 28
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		sl.add_theme_stylebox_override("slider", _premium_panel_style(Color("#071711"), Color("#39554a"), 999))
+		sl.add_theme_stylebox_override("grabber_area", _premium_panel_style(Color("#d9a441"), Color("#ffedb9"), 999))
+		sl.add_theme_stylebox_override("grabber_area_highlight", _premium_panel_style(Color("#eabd5f"), Color("#ffedb9"), 999))
+		row.add_child(sl)
+		var pct_panel := PanelContainer.new()
+		pct_panel.custom_minimum_size = Vector2(54, 26)
+		pct_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pct_panel.add_theme_stylebox_override("panel", _premium_panel_style(Color("#071711"), Color("#39554a"), 999))
+		row.add_child(pct_panel)
+		var pl := Label.new()
+		pl.text = "%d%%"% int(ch["val"])
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.mouse_filter = MOUSE_FILTER_IGNORE
+		pl.add_theme_font_size_override("font_size", 11)
+		pl.add_theme_color_override("font_color", Color("#e6c477"))
+		pct_panel.add_child(pl)
 		var ck: String = str(ch["key"])
 		sl.value_changed.connect(func(v: float):
-			pl.text = "%d%%" % int(round(v))
+			pl.text = "%d%%"% int(round(v))
 			if AudioManager:
 				if AudioManager.is_muted and v > 0:
 					AudioManager.set_muted(false)
@@ -18960,8 +22701,51 @@ func _show_battle_audio_popup() -> void:
 					"sfx": AudioManager.set_sfx_volume(v / 100.0)
 					"voice": AudioManager.set_voice_volume(v / 100.0)
 		)
-		row.add_child(sl)
-		vbox.add_child(row)
+
+	var bg_row := HBoxContainer.new()
+	bg_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(bg_row)
+	var bg_text := VBoxContainer.new()
+	bg_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bg_text.add_theme_constant_override("separation", 1)
+	bg_row.add_child(bg_text)
+	var bg_lbl := Label.new()
+	bg_lbl.text = "Nền sân đấu"
+	bg_lbl.add_theme_font_size_override("font_size", 14)
+	bg_lbl.add_theme_color_override("font_color", Color("#f2e9d0"))
+	bg_text.add_child(bg_lbl)
+	var bg_sub := Label.new()
+	bg_sub.text = "9 nền địa danh · đổi ngay, không rời trận"
+	bg_sub.add_theme_font_size_override("font_size", 11)
+	bg_sub.add_theme_color_override("font_color", Color("#8fa892"))
+	bg_text.add_child(bg_sub)
+	var bg_btn := Button.new()
+	bg_btn.text = "ĐỔI NỀN"
+	bg_btn.custom_minimum_size = Vector2(126, 44)
+	bg_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bg_btn.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	bg_btn.add_theme_font_size_override("font_size", 12)
+	bg_btn.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	bg_btn.add_theme_stylebox_override("normal", _premium_panel_style(Color("#1c4634"), Color("#d9a441"), 999))
+	bg_btn.add_theme_stylebox_override("hover", _premium_panel_style(Color("#276149"), Color("#ffedb9"), 999))
+	bg_btn.add_theme_stylebox_override("pressed", _premium_panel_style(Color("#123527"), Color("#d9a441"), 999))
+	bg_btn.add_theme_color_override("font_color", Color("#ffedb9"))
+	bg_btn.pressed.connect(_show_battle_bg_picker)
+	bg_row.add_child(bg_btn)
+
+	var hairline := ColorRect.new()
+	hairline.custom_minimum_size = Vector2(0, 1)
+	hairline.color = Color("#c9a65c40")
+	hairline.mouse_filter = MOUSE_FILTER_IGNORE
+	vbox.add_child(hairline)
+	# Cùng thẻ Dễ nhìn dễ chơi: giảm chớp/rung riêng/cỡ chữ/tương phản, áp dụng ngay trong trận.
+	var acc_scroll := ScrollContainer.new()
+	acc_scroll.name = "BattleAccessibilityScroll"
+	acc_scroll.custom_minimum_size = Vector2(0, 250)
+	acc_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	acc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(acc_scroll)
+	acc_scroll.add_child(AccessibilityCard.build_card(minf(680.0, maxf(320.0, size.x - 96.0))))
 
 func _show_battle_rules_popup() -> void:
 	var vbox := _create_battle_util_modal("📖 HƯỚNG DẪN LUẬT CHƠI & CỰ LY", Color(0.92, 0.72, 0.28, 0.95), Vector2(560, 360))
@@ -18971,7 +22755,7 @@ func _show_battle_rules_popup() -> void:
 	rich.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rich.add_theme_font_size_override("normal_font_size", 13)
 	rich.text = """[b][color=#FFD86B]Nhóm lá bài & Cự ly chiến đấu:[/color][/b]
-• [b]Cơ Bản:[/b] [b]Trảm[/b] (mỗi lượt 1 lần trong tầm đánh), [b]Đỡ[/b] (né Trảm), [b]Bánh Chưng[/b] (hồi +1 Máu), [b]Hủ Rượu[/b] (+1 sát thương Trảm kế hoặc tự cứu Cận Tử).
+• [b]Cơ Bản:[/b] [b]Trảm[/b] (mỗi lượt 1 lần trong tầm đánh), [b]Đỡ[/b] (né Trảm), [b]Bánh Chưng[/b] (hồi +1 Máu), [b]Miếng Trầu[/b] (+1 sát thương Trảm kế hoặc tự cứu Cận Tử).
 • [b]Cẩm Nang:[/b] Mưu lược dùng ngay trong lượt (Rút 2 lá, Thân Chinh, Giặc Tới, Mưa Tên Liên Châu, Bắt Lính, Thủy Triều Rút, Diệu Kế Phá Mưu...).
 • [b]Trì Hoãn:[/b] Gài vào khu phán xét đầu lượt (Cắt Đường Lương, Trầm Ảo Sa Bẫy, Đại Hồng Thủy, Bãi Cọc Bạch Đằng).
 • [b]Trang Bị & Cự ly:[/b] [b]Vũ Khí[/b] mở rộng tầm đánh Trảm; [b]Ngựa (+)[/b]: Người trang bị, cự ly của người này tăng 1 đối với mọi người; [b]Ngựa (-)[/b]: Người trang bị, đối với họ, cự ly của mọi người giảm 1.
@@ -18983,25 +22767,15 @@ func _show_battle_rules_popup() -> void:
 	vbox.add_child(rich)
 
 func _show_battle_leave_confirm_popup() -> void:
-	if NetworkClient and NetworkClient.campaign_mode:
-		var box := _create_battle_util_modal("RỜI TRẬN XUẤT CHINH", Color(0.94, 0.78, 0.43), Vector2(400, 190))
-		var info := Label.new()
-		info.text = "Bạn có thể quay lại xem và theo dõi hàng chờ. Khi còn khán giả, trận đấu vẫn tiếp diễn trên máy chủ."
-		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(info)
-		var leave := Button.new()
-		leave.text = "VỀ BẢN ĐỒ"
-		leave.pressed.connect(_on_return_home_clicked)
-		box.add_child(leave)
-		return
 	var is_ranked_online := is_network_mode
 	var observing := not bool(generals_data.get(my_seat, {}).get("is_alive", true))
-	var vbox := _create_battle_util_modal("🏳️ XÁC NHẬN RỜI TRẬN", Color(0.92, 0.38, 0.38, 0.95), Vector2(450, 220))
+	var is_pvp_rank: bool = is_network_mode and NetworkClient != null and NetworkClient.has_method("is_pvp_rank_mode") and bool(NetworkClient.is_pvp_rank_mode(battle_mode_id)) # PHAT-BO-PVP-20261228
+	var vbox := _create_battle_util_modal("🏳️ XÁC NHẬN RỜI TRẬN", Color(0.92, 0.38, 0.38, 0.95), Vector2(470, 252) if is_pvp_rank and not observing else Vector2(450, 220))
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 13)
 	desc.add_theme_color_override("font_color", Color(0.90, 0.92, 0.97, 1.0))
-	desc.text = "Bạn vẫn đang trong trận đấu!\n" + ("Nếu rời trận Xếp Hạng ngay lúc này, BOT sẽ tự đánh thay ghế của bạn cho tới hết trận." if is_ranked_online else "Thoát trận đấu ngay lúc này và quay về Sảnh chính?")
+	desc.text = "Bạn vẫn đang trong trận đấu!\n" + (NetworkClient.pvp_penalty_warning_text("battle") if is_pvp_rank else ("BOT sẽ tạm đánh thay ghế của bạn. Về sảnh sẽ hiện nút Vào lại trận để tiếp tục đúng trận này." if is_ranked_online else "Thoát về Sảnh chính? Trận đánh máy sẽ được lưu để vào lại tiếp tục."))
 	if observing:
 		desc.text = "Bạn đang quan sát. Ở lại đến cuối trận để xem kết quả và nhận thưởng. Về sảnh sẽ đóng bàn đấu này."
 	vbox.add_child(desc)
@@ -19010,8 +22784,8 @@ func _show_battle_leave_confirm_popup() -> void:
 	btn_row.alignment = BoxContainer.ALIGNMENT_END
 	btn_row.add_theme_constant_override("separation", 10)
 	var stay_btn := Button.new()
-	stay_btn.text = "Tiếp tục quan sát" if observing else "Ở lại chiến đấu"
-	stay_btn.custom_minimum_size = Vector2(150, 38)
+	stay_btn.text = "Tiếp tục quan sát"if observing else "Ở lại chiến đấu"
+	stay_btn.custom_minimum_size = Vector2(170, 44)
 	stay_btn.pressed.connect(func():
 		if is_instance_valid(battle_util_popup):
 			battle_util_popup.queue_free()
@@ -19019,8 +22793,8 @@ func _show_battle_leave_confirm_popup() -> void:
 	btn_row.add_child(stay_btn)
 
 	var quit_btn := Button.new()
-	quit_btn.text = "Rời trận ngay" if is_ranked_online and not observing else "Về sảnh"
-	quit_btn.custom_minimum_size = Vector2(170, 38)
+	quit_btn.text = "Bỏ trận · −10 hạng" if is_pvp_rank and not observing else ("Rời trận ngay" if is_ranked_online and not observing else "Về sảnh")
+	quit_btn.custom_minimum_size = Vector2(200, 44)
 	var qsb := StyleBoxFlat.new()
 	qsb.bg_color = Color(0.55, 0.14, 0.14, 0.96)
 	qsb.border_color = Color(1.0, 0.55, 0.45, 0.95)
@@ -19032,12 +22806,14 @@ func _show_battle_leave_confirm_popup() -> void:
 	quit_btn.pressed.connect(func():
 		Engine.time_scale = 1.0
 		ai_fast_forward_active = false
-		if NetworkClient:
-			NetworkClient.clear_active_match()
-			NetworkClient.room_id = ""
-		if AppwriteMatchmaking:
-			AppwriteMatchmaking.current_room = {}
-			AppwriteMatchmaking.draft_slots.clear()
+		# PHAT-BO-PVP-20261228: bỏ PvP khi còn sống gửi ABANDON_MATCH thật;
+		# chưa gửi được giữ active match cho popup sảnh. Đã chết/quan sát,
+		# boss/coop/đấu máy không gửi phạt.
+		if is_pvp_rank and not observing and NetworkClient and NetworkClient.has_method("abandon_current_match"):
+			if bool(NetworkClient.abandon_current_match(battle_mode_id, "battle")):
+				NetworkClient.clear_active_match()
+		else:
+			_checkpoint_local_battle()
 		get_tree().change_scene_to_file("res://scenes/home.tscn")
 	)
 	btn_row.add_child(quit_btn)
@@ -19054,7 +22830,8 @@ func _setup_victory_modal_stats() -> Dictionary:
 			played = network_cards_used_from_actions
 	var my_gen: Dictionary = generals_data.get(my_seat, {})
 	var hp_max := maxi(1, int(my_gen.get("max_hp", 4)))
-	var hp_now := clampi(int(my_gen.get("hp", 0)), 0, hp_max)
+	var hp_raw := int(my_gen.get("hp", 0))
+	var hp_now := mini(hp_raw, hp_max) if battle_rules_version == "pdf-400-v1" else clampi(hp_raw, 0, hp_max)
 	return {"dmg": dmg, "played": played, "hp": hp_now, "max_hp": hp_max, "hero_name": str(my_gen.get("name", "Tướng Quân"))}
 
 func _setup_history_ui() -> void:
@@ -19063,15 +22840,15 @@ func _setup_history_ui() -> void:
 	history_entries = ["📜 Bắt đầu trận chiến 2v2."]
 	history_button = Button.new()
 	history_button.name = "HistoryButton"
-	history_button.text = "📜  NHẬT KÝ"
+	history_button.text = "NHẬT KÝ"
 	history_button.tooltip_text = "Mở nhật ký diễn biến trận đấu"
-	history_button.custom_minimum_size = Vector2(98, 24)
-	history_button.size = Vector2(98, 24)
+	history_button.custom_minimum_size = Vector2(98, 44)  # LE-BO-NUT44-20261229
+	history_button.size = Vector2(98, 44)
 	history_button.set_anchors_preset(PRESET_TOP_LEFT)
 	history_button.position = Vector2(12, 10)
 	history_button.z_index = 40
 	var button_style = StyleBoxFlat.new()
-	button_style.bg_color = Color(0.055, 0.09, 0.15, 0.97)
+	button_style.bg_color = Color("#0a241af5")
 	button_style.border_width_left = 1
 	button_style.border_width_top = 1
 	button_style.border_width_right = 1
@@ -19089,7 +22866,7 @@ func _setup_history_ui() -> void:
 	button_style.shadow_size = 4
 	history_button.add_theme_stylebox_override("normal", button_style)
 	var hover_style = button_style.duplicate()
-	hover_style.bg_color = Color(0.12, 0.18, 0.26, 1.0)
+	hover_style.bg_color = Color("#1c4634")
 	hover_style.border_color = Color(1.0, 0.84, 0.40, 1.0)
 	history_button.add_theme_stylebox_override("hover", hover_style)
 	history_button.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45, 1.0))
@@ -19115,7 +22892,7 @@ func _setup_history_ui() -> void:
 
 	var dim = ColorRect.new()
 	dim.set_anchors_preset(PRESET_FULL_RECT)
-	dim.color = Color(0.01, 0.02, 0.05, 0.82)
+	dim.color = Color("#03120fd1")
 	dim.mouse_filter = MOUSE_FILTER_STOP
 	history_popup.add_child(dim)
 
@@ -19124,18 +22901,15 @@ func _setup_history_ui() -> void:
 	dim.add_child(center)
 	var panel = PanelContainer.new()
 	panel.name = "HistoryPanel"
-	panel.custom_minimum_size = Vector2(900, 580)
+	panel.custom_minimum_size = Vector2(minf(900.0, get_viewport_rect().size.x - 24.0), minf(580.0, get_viewport_rect().size.y - 24.0))
 	var panel_style = StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.055, 0.095, 0.99)
+	panel_style.bg_color = Color("#071711f5")
 	panel_style.border_width_left = 2
 	panel_style.border_width_top = 2
 	panel_style.border_width_right = 2
 	panel_style.border_width_bottom = 2
 	panel_style.border_color = Color(0.91, 0.70, 0.26, 0.95)
-	panel_style.corner_radius_top_left = 8
-	panel_style.corner_radius_top_right = 8
-	panel_style.corner_radius_bottom_left = 8
-	panel_style.corner_radius_bottom_right = 8
+	panel_style.set_corner_radius_all(18)
 	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.8)
 	panel_style.shadow_size = 26
 	panel.add_theme_stylebox_override("panel", panel_style)
@@ -19156,6 +22930,7 @@ func _setup_history_ui() -> void:
 	var title = Label.new()
 	title.text = "NHẬT KÝ TRẬN ĐẤU"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
 	title.add_theme_font_size_override("font_size", 19)
 	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42, 1.0))
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -19165,14 +22940,14 @@ func _setup_history_ui() -> void:
 	history_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	history_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	history_count_label.add_theme_font_size_override("font_size", 11)
-	history_count_label.add_theme_color_override("font_color", Color(0.70, 0.86, 1.0, 1.0))
+	history_count_label.add_theme_color_override("font_color", Color("#9fd3ae"))
 	var count_style = StyleBoxFlat.new()
-	count_style.bg_color = Color(0.08, 0.16, 0.25, 0.95)
+	count_style.bg_color = Color("#0e2a20e6")
 	count_style.border_width_left = 1
 	count_style.border_width_top = 1
 	count_style.border_width_right = 1
 	count_style.border_width_bottom = 1
-	count_style.border_color = Color(0.28, 0.58, 0.88, 0.82)
+	count_style.border_color = Color(0.62, 0.83, 0.68, 0.7)
 	count_style.corner_radius_top_left = 5
 	count_style.corner_radius_top_right = 5
 	count_style.corner_radius_bottom_left = 5
@@ -19182,7 +22957,7 @@ func _setup_history_ui() -> void:
 	var clear = Button.new()
 	clear.text = "Xóa"
 	clear.tooltip_text = "Xóa toàn bộ nhật ký trận đấu"
-	clear.custom_minimum_size = Vector2(54, 28)
+	clear.custom_minimum_size = Vector2(64, 44)  # LE-BO-NUT44-20261229
 	clear.add_theme_font_size_override("font_size", 11)
 	clear.add_theme_color_override("font_color", Color(0.84, 0.78, 0.72, 1))
 	clear.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.82, 1))
@@ -19200,31 +22975,36 @@ func _setup_history_ui() -> void:
 	clear.add_theme_stylebox_override("pressed", clear_hover_sb)
 	clear.pressed.connect(_clear_history)
 	header.add_child(clear)
-	var close = Button.new()
-	close.text = "✕"
+	var close = CloseXButtonUI.new()
+	close.name = "HistoryCloseX"
 	close.tooltip_text = "Đóng nhật ký"
-	close.custom_minimum_size = Vector2(30, 28)
-	close.add_theme_font_size_override("font_size", 13)
-	close.add_theme_color_override("font_color", Color(0.92, 0.88, 0.80, 1))
-	close.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.86, 1))
-	var close_sb := StyleBoxFlat.new()
-	close_sb.bg_color = Color(0.15, 0.14, 0.17, 0.94)
-	close_sb.border_color = Color(0.58, 0.48, 0.32, 0.8)
-	close_sb.set_border_width_all(1)
-	close_sb.set_corner_radius_all(6)
-	var close_hover_sb := close_sb.duplicate()
-	close_hover_sb.bg_color = Color(0.24, 0.21, 0.26, 0.98)
-	close_hover_sb.border_color = Color(0.92, 0.78, 0.45, 0.95)
-	close.add_theme_stylebox_override("normal", close_sb)
-	close.add_theme_stylebox_override("hover", close_hover_sb)
-	close.add_theme_stylebox_override("pressed", close_hover_sb)
+	close.custom_minimum_size = Vector2(44, 44)
 	close.pressed.connect(_hide_history_popup)
 	header.add_child(close)
 	var sep = HSeparator.new()
+	var sep_style := StyleBoxLine.new()
+	sep_style.color = Color(0.85, 0.64, 0.25, 0.45)
+	sep_style.thickness = 1
+	sep.add_theme_stylebox_override("separator", sep_style)
 	vbox.add_child(sep)
 	history_scroll = ScrollContainer.new()
 	history_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	history_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var history_bar := history_scroll.get_v_scroll_bar()
+	var bar_track := StyleBoxFlat.new()
+	bar_track.bg_color = Color("#071711")
+	bar_track.set_corner_radius_all(6)
+	history_bar.add_theme_stylebox_override("scroll", bar_track)
+	var bar_grab := StyleBoxFlat.new()
+	bar_grab.bg_color = Color("#8a6428")
+	bar_grab.border_color = Color("#c9a65c")
+	bar_grab.set_border_width_all(1)
+	bar_grab.set_corner_radius_all(6)
+	history_bar.add_theme_stylebox_override("grabber", bar_grab)
+	var bar_grab_hi := bar_grab.duplicate() as StyleBoxFlat
+	bar_grab_hi.bg_color = Color("#d9a441")
+	bar_grab_hi.border_color = Color("#ffedb9")
+	history_bar.add_theme_stylebox_override("grabber_highlight", bar_grab_hi)
 	vbox.add_child(history_scroll)
 	history_list = VBoxContainer.new()
 	history_list.name = "HistoryEventList"
@@ -19277,7 +23057,7 @@ func _render_history(opening := false) -> void:
 	if not is_instance_valid(history_popup) or not history_popup.visible:
 		return
 	if history_count_label and is_instance_valid(history_count_label):
-		history_count_label.text = "%d SỰ KIỆN" % history_entries.size()
+		history_count_label.text = "%d SỰ KIỆN"% history_entries.size()
 	if rendered_history_entries == history_entries:
 		if opening:
 			_scroll_history_to_bottom()
@@ -19325,7 +23105,7 @@ func _render_history(opening := false) -> void:
 		row_margin.add_child(line)
 
 		var sequence = Label.new()
-		sequence.text = "%02d" % (index + 1)
+		sequence.text = "%02d"% (index + 1)
 		sequence.custom_minimum_size = Vector2(30, 0)
 		sequence.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sequence.add_theme_font_size_override("font_size", 11)
@@ -19361,8 +23141,18 @@ func _clear_history() -> void:
 
 func _show_history_popup() -> void:
 	if is_instance_valid(history_popup) and not (dodge_modal.visible or rescue_modal.visible):
+		var was_visible := history_popup.visible
 		history_popup.visible = true
 		_render_history(true)
+		if not was_visible and not (AudioManager != null and bool(AudioManager.get("reduced_motion"))):
+			var panel := history_popup.find_child("HistoryPanel", true, false) as Control
+			if panel:
+				panel.pivot_offset = panel.size * 0.5
+				panel.modulate.a = 0.0
+				panel.scale = Vector2.ONE * 0.97
+				var tw := create_tween().set_parallel(true)
+				tw.tween_property(panel, "modulate:a", 1.0, 0.2)
+				tw.tween_property(panel, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _hide_history_popup() -> void:
 	if history_popup and is_instance_valid(history_popup):
@@ -19383,7 +23173,7 @@ func _create_judgement_visual_effect(root: Control, judgement_name: String, is_s
 	var glow = Color(0.25, 0.72, 1.0, 0.48)
 	var burst_count = 8
 	var burst_distance = 250.0
-	var is_bai_coc = "bãi cọc" in title or "bai coc" in title
+	var is_bai_coc = "bãi cọc"in title or "bai coc"in title
 
 	if is_bai_coc:
 		accent = Color(0.42, 0.95, 0.72, 0.9) if is_success else Color(1.0, 0.26, 0.18, 0.95)
@@ -19391,20 +23181,20 @@ func _create_judgement_visual_effect(root: Control, judgement_name: String, is_s
 		glow = Color(0.08, 0.8, 0.68, 0.58) if is_success else Color(1.0, 0.14, 0.08, 0.62)
 		burst_count = 12
 		burst_distance = 300.0
-	elif "đại hồng thủy" in title:
+	elif "đại hồng thủy"in title:
 		accent = Color(0.26, 0.78, 1.0, 0.9)
 		fill = Color(0.025, 0.10, 0.28, 0.52)
 		glow = Color(0.12, 0.56, 1.0, 0.62)
 		burst_count = 10
-	elif "cắt đường lương" in title:
+	elif "cắt đường lương"in title:
 		accent = Color(1.0, 0.77, 0.2, 0.92)
 		fill = Color(0.27, 0.13, 0.015, 0.50)
 		glow = Color(1.0, 0.57, 0.08, 0.60)
-	elif "trầm ảo" in title or "sa bẫy" in title:
+	elif "trầm ảo"in title or "sa bẫy"in title:
 		accent = Color(0.98, 0.35, 0.77, 0.92)
 		fill = Color(0.20, 0.025, 0.28, 0.52)
 		glow = Color(0.84, 0.18, 0.72, 0.60)
-	elif "khiên mây" in title:
+	elif "khiên mây"in title:
 		accent = Color(0.48, 0.96, 0.74, 0.9) if is_success else Color(1.0, 0.36, 0.38, 0.92)
 		fill = Color(0.04, 0.22, 0.19, 0.46) if is_success else Color(0.24, 0.035, 0.06, 0.52)
 		glow = Color(0.30, 0.92, 0.68, 0.56) if is_success else Color(1.0, 0.22, 0.26, 0.56)
@@ -19501,6 +23291,37 @@ func _create_judgement_visual_effect(root: Control, judgement_name: String, is_s
 			accents.tween_property(shard, "modulate:a", 0.0, 0.30).set_delay(0.28)
 	accents.chain().tween_callback(effect.queue_free)
 
+func _judgement_banner(root: Control, compact: bool) -> PanelContainer:
+	var dim := ColorRect.new()
+	dim.name = "JudgementDim"
+	dim.set_anchors_preset(PRESET_FULL_RECT)
+	dim.color = Color("#03120f8c")
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	var banner := PanelContainer.new()
+	banner.name = "JudgementBanner"
+	var half := Vector2(252, 158) if compact else Vector2(348, 196)
+	banner.set_anchors_preset(PRESET_CENTER)
+	banner.size = half * 2.0
+	banner.position = -half
+	banner.pivot_offset = half
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var banner_style := StyleBoxFlat.new()
+	banner_style.bg_color = Color("#0a241af2")
+	banner_style.border_color = Color("#d9a441")
+	banner_style.set_border_width_all(1)
+	banner_style.set_corner_radius_all(20)
+	banner_style.content_margin_left = 26
+	banner_style.content_margin_right = 26
+	banner_style.content_margin_top = 20
+	banner_style.content_margin_bottom = 20
+	banner_style.shadow_color = Color(0, 0, 0, 0.65)
+	banner_style.shadow_size = 30
+	banner_style.shadow_offset = Vector2(0, 12)
+	banner.add_theme_stylebox_override("panel", banner_style)
+	root.add_child(banner)
+	return banner
+
 func _show_judgement_result(is_success: bool, judgement_name: String = "", judge_card: Dictionary = {}) -> Tween:
 	if "bãi cọc" in judgement_name.to_lower() or "bai coc" in judgement_name.to_lower():
 		var now_msec := Time.get_ticks_msec()
@@ -19514,46 +23335,42 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 		last_bai_coc_judgement_signature = judgement_signature
 		last_bai_coc_judgement_at_msec = now_msec
 		bai_coc_judgement_visual_until_msec = now_msec + BAI_COC_JUDGEMENT_VISUAL_MSEC
+	# Cùng một phán xét bị đồng bộ lại không được khởi động lại chuỗi đang diễn.
+	var signature := "%s|%s|%s|%s" % [judgement_name, str(judge_card.get("id", judge_card.get("name", ""))), str(judge_card.get("suit", "")), _format_rank(judge_card.get("rank", 0))]
+	var now_all := Time.get_ticks_msec()
+	if signature == last_judgement_signature and now_all - last_judgement_at_msec < BAI_COC_JUDGEMENT_VISUAL_MSEC and get_node_or_null("JudgementRevealRoot") != null:
+		return null
+	last_judgement_signature = signature
+	last_judgement_at_msec = now_all
 	var existing = get_node_or_null("JudgementRevealRoot")
 	if existing and is_instance_valid(existing):
 		remove_child(existing)
 		existing.queue_free()
+	judgement_visual_until_msec = Time.get_ticks_msec() + (4700 if AudioManager.reduced_motion else BAI_COC_JUDGEMENT_VISUAL_MSEC)
 
-	# Tạo container trung tâm hiển thị lá bài phán xét bay ra
+	# Phán xét diễn ra ngay giữa màn hình theo ba nhịp:
+	# 1) khung + lá đang xét + luật hiện trước, lá phán xét còn úp;
+	# 2) đúng 2 giây sau lá phán xét mới lật;
+	# 3) lật xong con dấu kết quả mới dập xuống, rồi mới tính hệ quả.
 	var root = Control.new()
 	root.name = "JudgementRevealRoot"
 	root.set_anchors_preset(PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.z_as_relative = false
 	root.z_index = 330
+	root.set_meta("judgement_result_active", true)
 	add_child(root)
-
-	var effect_rank = int(judge_card.get("rank", 0))
-	if not AudioManager.reduced_motion:
-		_create_judgement_visual_effect(root, judgement_name, is_success, effect_rank)
 
 	var compact := size.x < 700 or size.y < 500
 	var card_size := Vector2(64, 86) if compact else Vector2(104, 144)
-	var banner := PanelContainer.new()
-	banner.name = "JudgementBanner"
-	banner.set_anchors_preset(PRESET_FULL_RECT)
-	banner.anchor_bottom = 0.48
-	banner.offset_bottom = 0
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var banner_style := StyleBoxFlat.new()
-	banner_style.bg_color = Color(0.015, 0.02, 0.035, 0.78)
-	banner.add_theme_stylebox_override("panel", banner_style)
-	root.add_child(banner)
+	var banner := _judgement_banner(root, compact)
 
 	var center := HBoxContainer.new()
 	center.name = "JudgementCenter"
 	center.set_anchors_preset(PRESET_FULL_RECT)
-	center.add_theme_constant_override("separation", 14 if compact else 28)
+	center.add_theme_constant_override("separation", 14 if compact else 26)
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.modulate.a = 0.0
-	center.scale = Vector2(0.3, 0.3)
-	center.pivot_offset = Vector2(size.x / 2.0, size.y * 0.24)
 	banner.add_child(center)
 
 	var j_title := judgement_name if not judgement_name.is_empty() else "PHÁN XÉT"
@@ -19574,120 +23391,209 @@ func _show_judgement_result(is_success: bool, judgement_name: String = "", judge
 		revealed_info["category"] = int(info.get("category", 0))
 		revealed_info["desc"] = str(info.get("desc", j_title))
 		revealed_info["subType"] = int(info.get("subType", -1))
-	var revealed_column := _make_judgement_card_column("LÁ VỪA LẬT", revealed_info, card_size)
+	var revealed_column := _make_judgement_card_column("LÁ PHÁN XÉT", revealed_info, card_size)
 	revealed_column.name = "JudgementRevealedCard"
 	center.add_child(revealed_column)
+	var revealed_heading := revealed_column.get_child(0) as Label
+	var face_card: Control = revealed_column.get_child(1) as Control if revealed_column.get_child_count() > 1 else null
+	var card_back: TextureRect = null
+	if face_card:
+		face_card.pivot_offset = card_size * 0.5
+		card_back = TextureRect.new()
+		card_back.name = "JudgementCardBack"
+		card_back.texture = preload("res://assets/ui/card_back_bg.png")
+		card_back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		card_back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		card_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_back.set_anchors_preset(PRESET_FULL_RECT)
+		face_card.add_child(card_back)
+		var back_frame := Panel.new()
+		back_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back_frame.set_anchors_preset(PRESET_FULL_RECT)
+		var back_style := StyleBoxFlat.new()
+		back_style.bg_color = Color(0, 0, 0, 0)
+		back_style.border_color = Color("#d9a441")
+		back_style.set_border_width_all(2)
+		back_style.set_corner_radius_all(10)
+		back_style.shadow_color = Color(0.85, 0.64, 0.25, 0.55)
+		back_style.shadow_size = 16
+		back_frame.add_theme_stylebox_override("panel", back_style)
+		card_back.add_child(back_frame)
+		back_frame.set_anchors_preset(PRESET_FULL_RECT)
 
 	# The event already contains the outcome, including skill overrides and reconnects.
 	var stamp_is_green := is_success
 	var stamp_text := ""
 	match judgement_name:
 		"Bãi Cọc Bạch Đằng":
-			stamp_text = "✓ Tiếp tục hành động" if is_success else "✗ Hủy hành động · 1 sát thương"
+			stamp_text = "ĐÚNG · Tiếp tục hành động" if is_success else "SAI · Hủy hành động · 1 sát thương"
 		"Khiên Mây Bện":
-			stamp_text = "✓ Đã đỡ đòn" if is_success else "✗ Khiên không đỡ được"
+			stamp_text = "ĐÚNG · Đã đỡ đòn" if is_success else "SAI · Khiên không đỡ được"
 		"Đại Hồng Thủy":
 			stamp_is_green = not is_success
-			stamp_text = "✗ Trúng lũ · 3 sát thương Thủy" if is_success else "✓ Thoát lũ"
+			stamp_text = "SAI · Trúng lũ · 3 sát thương Thủy" if is_success else "ĐÚNG · Thoát lũ"
 		"Cắt Đường Lương":
 			stamp_is_green = not is_success
-			stamp_text = "✗ Bỏ qua bước rút bài" if is_success else "✓ Được rút bài"
+			stamp_text = "SAI · Bỏ qua bước rút bài" if is_success else "ĐÚNG · Được rút bài"
 		"Trầm Ảo Sa Bẫy":
 			stamp_is_green = not is_success
-			stamp_text = "✗ Bỏ qua bước ra bài" if is_success else "✓ Được ra bài"
+			stamp_text = "SAI · Bỏ qua bước ra bài" if is_success else "ĐÚNG · Được ra bài"
 		_:
-			stamp_text = "✓ Thành công" if is_success else "✗ Thất bại"
+			stamp_text = "ĐÚNG · Thành công" if is_success else "SAI · Thất bại"
 
-	# 3. Kết quả nằm cạnh lá bài vừa lật như trong dải phán xét của video.
 	var result_column := VBoxContainer.new()
 	result_column.name = "JudgementResult"
-	result_column.custom_minimum_size.x = 148 if compact else 240
-	result_column.add_theme_constant_override("separation", 8)
+	result_column.custom_minimum_size.x = 148 if compact else 248
+	result_column.add_theme_constant_override("separation", 7)
 	result_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	result_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(result_column)
+	var kicker_lbl := Label.new()
+	kicker_lbl.text = "◆  PHÁN XÉT ◆"
+	kicker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kicker_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	kicker_lbl.add_theme_font_size_override("font_size", 10 if compact else 12)
+	kicker_lbl.add_theme_color_override("font_color", Color("#c9a65c"))
+	result_column.add_child(kicker_lbl)
 	var title_lbl := Label.new()
-	title_lbl.text = "KẾT QUẢ PHÁN XÉT"
+	title_lbl.text = j_title.to_upper()
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 12 if compact else 16)
-	title_lbl.add_theme_color_override("font_color", Color(0.9, 0.88, 0.78))
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	title_lbl.add_theme_font_size_override("font_size", 17 if compact else 24)
+	title_lbl.add_theme_color_override("font_color", Color("#ffedb9"))
 	result_column.add_child(title_lbl)
-
-	# Con dấu kết quả giữ màu sắc để phân biệt thành công và thất bại.
-	var stamp_panel = PanelContainer.new()
-	stamp_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var stamp_style = StyleBoxFlat.new()
-	stamp_style.bg_color = Color(0.04, 0.1, 0.04, 0.94) if stamp_is_green else Color(0.15, 0.02, 0.02, 0.94)
-	stamp_style.border_width_left = 3
-	stamp_style.border_width_top = 3
-	stamp_style.border_width_right = 3
-	stamp_style.border_width_bottom = 3
-	stamp_style.border_color = Color(0.2, 1.0, 0.4, 1.0) if stamp_is_green else Color(1.0, 0.25, 0.25, 1.0)
-	stamp_style.corner_radius_top_left = 8
-	stamp_style.corner_radius_top_right = 8
-	stamp_style.corner_radius_bottom_left = 8
-	stamp_style.corner_radius_bottom_right = 8
-	stamp_panel.add_theme_stylebox_override("panel", stamp_style)
-	stamp_panel.custom_minimum_size = Vector2(148, 32) if compact else Vector2(240, 38)
-	stamp_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	stamp_panel.pivot_offset = stamp_panel.custom_minimum_size / 2
-	stamp_panel.modulate.a = 0.0
-	stamp_panel.scale = Vector2(1.15, 1.15)
-	result_column.add_child(stamp_panel)
-
-	var stamp_lbl = Label.new()
-	stamp_lbl.text = stamp_text
-	stamp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stamp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stamp_lbl.add_theme_font_size_override("font_size", 11 if compact else 14)
-	stamp_lbl.add_theme_color_override("font_color", Color(0.96, 0.96, 0.94))
-	stamp_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
-	stamp_lbl.add_theme_constant_override("outline_size", 4)
-	stamp_panel.add_child(stamp_lbl)
-
 	var rule_lbl := Label.new()
 	rule_lbl.name = "JudgementRule"
 	rule_lbl.text = _judgement_rule_text(judgement_name)
 	rule_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule_lbl.add_theme_font_size_override("font_size", 10 if compact else 13)
-	rule_lbl.add_theme_color_override("font_color", Color(0.87, 0.88, 0.9))
+	rule_lbl.add_theme_color_override("font_color", Color("#b7c8a9"))
 	result_column.add_child(rule_lbl)
+	var status_lbl := Label.new()
+	status_lbl.name = "JudgementStatus"
+	status_lbl.text = "Đang chờ lật bài…"
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	status_lbl.add_theme_font_size_override("font_size", 11 if compact else 14)
+	status_lbl.add_theme_color_override("font_color", Color("#9fd3ae"))
+	result_column.add_child(status_lbl)
 
-	# 4. Âm thanh hiệu ứng
-	if stamp_is_green:
-		if "Bãi Cọc" in j_title:
-			AudioManager.play_card_sound("Bãi Cọc Bạch Đằng")
-		AudioManager.play_exp_tick(1.15, 2.0)
-	else:
-		if "Bãi Cọc" in j_title:
-			AudioManager.play_damage()
-		AudioManager.play_skill()
+	var stamp_panel = PanelContainer.new()
+	stamp_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stamp_style = StyleBoxFlat.new()
+	stamp_style.bg_color = Color("#123527f2") if stamp_is_green else Color("#3d1418f2")
+	stamp_style.border_color = Color("#9fd3ae") if stamp_is_green else Color("#ff8a7a")
+	stamp_style.set_border_width_all(1)
+	stamp_style.set_corner_radius_all(999)
+	stamp_style.content_margin_left = 14
+	stamp_style.content_margin_right = 14
+	stamp_style.content_margin_top = 7
+	stamp_style.content_margin_bottom = 7
+	stamp_style.shadow_color = Color(0.35, 0.85, 0.5, 0.4) if stamp_is_green else Color(0.9, 0.3, 0.25, 0.4)
+	stamp_style.shadow_size = 14
+	stamp_panel.add_theme_stylebox_override("panel", stamp_style)
+	stamp_panel.custom_minimum_size = Vector2(148, 32) if compact else Vector2(248, 40)
+	stamp_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stamp_panel.pivot_offset = stamp_panel.custom_minimum_size / 2
+	stamp_panel.modulate.a = 0.0
+	stamp_panel.scale = Vector2(1.3, 1.3)
+	result_column.add_child(stamp_panel)
+	var stamp_lbl = Label.new()
+	stamp_lbl.text = stamp_text
+	stamp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stamp_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	stamp_lbl.add_theme_font_size_override("font_size", 11 if compact else 14)
+	stamp_lbl.add_theme_color_override("font_color", Color("#eaffef") if stamp_is_green else Color("#ffe9e2"))
+	stamp_panel.add_child(stamp_lbl)
 
-	# 5. Hoạt ảnh bài bay ra & con dấu dập xuống
+	var effect_rank = int(judge_card.get("rank", 0))
+	var play_result_sound := func() -> void:
+		if stamp_is_green:
+			if "Bãi Cọc"in j_title:
+				AudioManager.play_card_sound("Bãi Cọc Bạch Đằng")
+			AudioManager.play_exp_tick(1.15, 2.0)
+		else:
+			if "Bãi Cọc"in j_title:
+				AudioManager.play_damage()
+			AudioManager.play_skill()
+	var reveal_face := func() -> void:
+		if is_instance_valid(card_back):
+			card_back.visible = false
+		if is_instance_valid(revealed_heading):
+			revealed_heading.text = "LÁ VỪA LẬT"
+		if is_instance_valid(status_lbl):
+			status_lbl.text = "KẾT QUẢ PHÁN XÉT"
+		if is_instance_valid(root) and not AudioManager.reduced_motion:
+			_create_judgement_visual_effect(root, judgement_name, is_success, effect_rank)
+
 	var tw = create_tween()
 	if AudioManager.reduced_motion:
-		center.scale = Vector2.ONE
-		center.modulate.a = 1
-		stamp_panel.scale = Vector2.ONE
-		stamp_panel.modulate.a = 1
-		tw.tween_interval(1.0)
+		# Vẫn giữ nhịp chờ 2 giây, chỉ bỏ chuyển động.
+		tw.tween_interval(2.0)
+		tw.tween_callback(reveal_face)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(stamp_panel):
+				stamp_panel.scale = Vector2.ONE
+				stamp_panel.modulate.a = 1.0
+			play_result_sound.call()
+		)
+		tw.tween_interval(2.2)
 		tw.tween_callback(root.queue_free)
 		return tw
-	tw.tween_property(center, "modulate:a", 1.0, 0.18)
-	tw.parallel().tween_property(center, "scale", Vector2(1.12, 1.12), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(center, "scale", Vector2(1.0, 1.0), 0.08)
 
-	tw.tween_property(stamp_panel, "modulate:a", 1.0, 0.12)
-	tw.parallel().tween_property(stamp_panel, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-
-	# Keep every judgement visible one second longer so all players can read the result.
-	tw.tween_interval(3.2)
-	tw.tween_property(root, "modulate:a", 0.0, 0.3)
+	# Nhịp 1: khung phán xét hiện giữa màn hình, lá phán xét còn úp phát quang chờ.
+	# Nội dung hiện ngay từ đầu để người chơi luôn đọc được, chỉ khung mờ dần vào.
+	banner.modulate.a = 0.0
+	banner.scale = Vector2(0.96, 0.96)
+	var glow_tw: Tween = null
+	if card_back:
+		glow_tw = create_tween().set_loops()
+		glow_tw.tween_property(card_back, "modulate", Color(1.25, 1.18, 0.95), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		glow_tw.tween_property(card_back, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var status_tw := create_tween().set_loops()
+	status_tw.tween_property(status_lbl, "modulate:a", 0.45, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	status_tw.tween_property(status_lbl, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.25)
+	tw.parallel().tween_property(banner, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# Nhịp chờ: đủ 2 giây kể từ khi giao diện xuất hiện mới lật.
+	tw.tween_interval(1.58)
+	# Nhịp 2: lật thẻ bài.
+	tw.tween_callback(func() -> void:
+		if glow_tw and glow_tw.is_valid():
+			glow_tw.kill()
+		if is_instance_valid(card_back):
+			card_back.modulate = Color.WHITE
+	)
+	if face_card:
+		tw.tween_property(face_card, "scale", Vector2(0.0, 1.06), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(reveal_face)
+		tw.tween_property(face_card, "scale", Vector2(1.1, 1.06), 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(face_card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_callback(reveal_face)
+	# Nhịp 3: con dấu kết quả dập xuống, âm thanh kết quả vang lúc này.
+	tw.tween_callback(func() -> void:
+		if status_tw and status_tw.is_valid():
+			status_tw.kill()
+		if is_instance_valid(status_lbl):
+			status_lbl.modulate.a = 1.0
+		play_result_sound.call()
+	)
+	tw.tween_property(stamp_panel, "modulate:a", 1.0, 0.1)
+	tw.parallel().tween_property(stamp_panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.6)
+	tw.tween_property(root, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(root.queue_free)
 	return tw
 
 func _show_judgement_waiting(judgement_card: Dictionary) -> void:
 	var old := get_node_or_null("JudgementRevealRoot")
+	if old and old.has_meta("judgement_result_active") and Time.get_ticks_msec() < judgement_visual_until_msec:
+		# Kết quả phán xét đang diễn: khung chờ không được thay thế làm nó tắt sớm.
+		return
 	if old and old.has_meta("judgement_waiting_card_id") and str(old.get_meta("judgement_waiting_card_id")) == str(judgement_card.get("id", "")):
 		return
 	if old:
@@ -19703,20 +23609,12 @@ func _show_judgement_waiting(judgement_card: Dictionary) -> void:
 	add_child(root)
 	var compact := size.x < 700 or size.y < 500
 	var card_size := Vector2(64, 86) if compact else Vector2(104, 144)
-	var banner := PanelContainer.new()
-	banner.name = "JudgementBanner"
-	banner.set_anchors_preset(PRESET_FULL_RECT)
-	banner.anchor_bottom = 0.48
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.015, 0.02, 0.035, 0.78)
-	banner.add_theme_stylebox_override("panel", style)
-	root.add_child(banner)
+	var banner := _judgement_banner(root, compact)
 	var center := HBoxContainer.new()
 	center.name = "JudgementCenter"
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 14 if compact else 28)
+	center.add_theme_constant_override("separation", 14 if compact else 26)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.add_child(center)
 	center.add_child(_make_judgement_card_column("LÁ ĐANG XÉT", judgement_card, card_size))
@@ -19725,25 +23623,51 @@ func _show_judgement_waiting(judgement_card: Dictionary) -> void:
 	empty_result.alignment = BoxContainer.ALIGNMENT_CENTER
 	empty_result.custom_minimum_size = Vector2(card_size.x, card_size.y + 18)
 	var result_label := Label.new()
-	result_label.text = "CHỜ DIỆU KẾ"
+	result_label.text = "⏳ CHỜ DIỆU KẾ"
 	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
 	result_label.add_theme_font_size_override("font_size", 10 if compact else 13)
-	result_label.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
+	result_label.add_theme_color_override("font_color", Color("#9fd3ae"))
 	empty_result.add_child(result_label)
 	center.add_child(empty_result)
 	var rule_column := VBoxContainer.new()
 	rule_column.name = "JudgementResult"
 	rule_column.alignment = BoxContainer.ALIGNMENT_CENTER
-	rule_column.custom_minimum_size.x = 148 if compact else 240
+	rule_column.custom_minimum_size.x = 148 if compact else 248
+	rule_column.add_theme_constant_override("separation", 7)
+	var kicker := Label.new()
+	kicker.text = "◆  PHÁN XÉT ◆"
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kicker.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	kicker.add_theme_font_size_override("font_size", 10 if compact else 12)
+	kicker.add_theme_color_override("font_color", Color("#c9a65c"))
+	rule_column.add_child(kicker)
+	var wait_title := Label.new()
+	wait_title.text = str(judgement_card.get("name", "PHÁN XÉT")).to_upper()
+	wait_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wait_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wait_title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	wait_title.add_theme_font_size_override("font_size", 17 if compact else 24)
+	wait_title.add_theme_color_override("font_color", Color("#ffedb9"))
+	rule_column.add_child(wait_title)
 	var rule := Label.new()
 	rule.name = "JudgementRule"
 	rule.text = _judgement_rule_text(str(judgement_card.get("name", "")))
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule.add_theme_font_size_override("font_size", 10 if compact else 13)
-	rule.add_theme_color_override("font_color", Color(0.87, 0.88, 0.9))
+	rule.add_theme_color_override("font_color", Color("#b7c8a9"))
 	rule_column.add_child(rule)
 	center.add_child(rule_column)
+	if not AudioManager.reduced_motion:
+		banner.modulate.a = 0.0
+		banner.scale = Vector2(0.92, 0.92)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(banner, "modulate:a", 1.0, 0.28)
+		tw.tween_property(banner, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(result_label, "modulate:a", 0.45, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pulse.tween_property(result_label, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _make_judgement_card_column(label_text: String, card_info: Dictionary, card_size: Vector2) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -19752,8 +23676,11 @@ func _make_judgement_card_column(label_text: String, card_info: Dictionary, card
 	var heading := Label.new()
 	heading.text = label_text
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
 	heading.add_theme_font_size_override("font_size", 10 if card_size.x < 80 else 13)
-	heading.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3))
+	heading.add_theme_color_override("font_color", Color("#e6c477"))
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(heading)
 	if card_info.is_empty():
 		return column
@@ -19768,24 +23695,32 @@ func _make_judgement_card_column(label_text: String, card_info: Dictionary, card
 
 func _judgement_rule_text(judgement_name: String) -> String:
 	match judgement_name:
-		"Bãi Cọc Bạch Đằng": return "Đỏ hoặc Trắng: tiếp tục · Vàng hoặc Đen: hủy và mất 1 Máu"
-		"Khiên Mây Bện": return "Đỏ hoặc Trắng: tự động Đỡ · Vàng hoặc Đen: thất bại"
+		"Bãi Cọc Bạch Đằng": return "Đỏ hoặc Cam: tiếp tục · Xanh Dương hoặc Đen: hủy và mất 1 Máu"
+		"Khiên Mây Bện": return "Lá phán xét lớn hơn 7: coi như dùng Đỡ · Từ 7 trở xuống: thất bại"
 		"Đại Hồng Thủy": return "Bài Đen từ 1 đến 6 gây 3 sát thương Thủy"
-		"Cắt Đường Lương": return "Không phải bài Vàng: bỏ qua bước rút bài"
+		"Cắt Đường Lương": return "Không phải lá Xanh Dương: bỏ qua bước rút bài"
 		"Trầm Ảo Sa Bẫy": return "Không phải bài Đỏ: bỏ qua bước ra bài"
 		_: return ""
 
 func _show_general_info_modal(seat_num: int) -> void:
-	if seat_num == 4 and not boss_id.is_empty():
-		_show_boss_rule()
-		return
 	if dodge_modal.visible or rescue_modal.visible:
 		return
 	var g = generals_data.get(seat_num, null)
 	if not g:
 		return
 	if general_info_modal.has_method("display_general"):
-		general_info_modal.display_general(g, my_seat)
+		var avatar = g.get("avatar_node")
+		var role_revealed := bool(avatar.role_revealed) if is_instance_valid(avatar) else not str(g.get("role", "")).is_empty()
+		var boss_enemy := seat_num == 4 and not boss_id.is_empty()
+		var context := {"dynasty": _is_dynasty_battle(), "role_revealed": role_revealed}
+		if boss_enemy:
+			context["team"] = "Chủ tướng địch"
+			context["boss_enemy"] = true
+			context["skills"] = [
+				{"name": "Quy tắc Boss", "desc": str(Boss.BOSSES[boss_id][2])},
+				{"name": "Lợi thế quân ta", "desc": "Cắt Đường Lương giảm 1 lá rút. Trầm Ảo Sa Bẫy giảm 1 sát thương đòn kế tiếp."}
+			]
+		general_info_modal.display_general(g, my_seat, context)
 	else:
 		general_info_modal.visible = true
 
@@ -19827,15 +23762,16 @@ func _get_equipment_description(item_name: String) -> String:
 		"Thủy Kích Bạch Đằng": return "Tầm 4; Khi dùng Trảm thường, được chọn đổi đòn này thành Trảm Thủy."
 		"Liêm Đao Đống Đa": return "Tầm 2; lần đầu mỗi lượt gây sát thương, rút 1 lá."
 		"Đoản Đao Lam Sơn": return "Tầm 2; Trảm trúng có thể hủy 2 lá trên tay hoặc trang bị của mục tiêu thay vì gây sát thương."
-		"Giáp Đồng Sơn Vi": return "Vô hiệu hóa Trảm Thường."
-		"Giáp Tây Sơn": return "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng."
-		"Khiên Mây Bện": return "Khi cần Đỡ: phán xét bài Đỏ hoặc bài Trắng tự động Đỡ, bài Vàng hoặc bài Đen thất bại."
-		"Áo Bào Hoàng Tộc": return "Chặn tối đa 2 sát thương, rồi bị hủy."
+		"Giáp Đồng Sơn Ngự Chúng": return "Vô hiệu hóa toàn bộ Trảm thường và Cẩm Nang sát thương đa mục tiêu; tuy nhiên, nhận thêm 90 sát thương chuẩn khi nhận sát thương Thủy."
+		"Giáp Đồng Sơn Vi": return "Vô hiệu hóa toàn bộ Trảm thường và Cẩm Nang sát thương đa mục tiêu; tuy nhiên, nhận thêm 90 sát thương chuẩn khi nhận sát thương Thủy."
+		"Giáp Tây Sơn": return "Vô hiệu hóa Trảm có số nhỏ hơn 3."
+		"Khiên Mây Bện": return "Khi cần Đỡ: lật phán xét, số lớn hơn 7 coi như đã Đỡ; từ 7 trở xuống thất bại."
+		"Áo Bào Hoàng Tộc": return "Chặn tối đa 100 sát thương sau khi đã giảm trừ, cộng dồn; chặn đủ 100 tự vào chồng bài bỏ, phần vượt qua vào máu."
 		"Voi Chiến Đại Việt": return "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người."
 		"Ngựa Trắng Thuần Nông": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1."
 		"Thuyền Bạch Đằng": return "Ngựa (-): Người trang bị, đối với họ, cự ly của mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách."
-		"Trống Đồng Đông Sơn": return "Điểm Trống: mục tiêu bỏ 1 lá hoặc lộ bài."
-		"Hổ Phù Trần Triều": return "Mỗi lượt đưa 1 lá trên tay cho người khác; nếu họ dùng trước lượt kế tiếp, bạn rút 1 lá."
+		"Trống Đồng Đông Sơn": return "Điểm Trống: mục tiêu bỏ 1 lá hoặc lộ toàn bộ bài đến hết lượt."
+		"Hổ Phù Trần Triều": return "Mỗi lượt đưa 1 lá tay cho người khác. Nếu họ dùng lá đó trước lượt kế tiếp của bạn, bạn rút 1 lá."
 		_: return "Hiệu ứng trang bị."
 
 # ==========================================================
@@ -19874,7 +23810,7 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 		# 2. Phản ứng: Người chơi thật (Luôn cho người chơi tự chọn)
 		if target_seat == my_seat or tgt.get("isPlayer", false):
 			var is_giac_toi = aoe_name == "Giặc Tới"
-			var prompt_title = "SÓNG DỮ" if aoe_name == "Sóng Dữ" else ("🪵 TRẢM GIẶC TỚI" if is_giac_toi else "🏹 NÉ MƯA TÊN LIÊN CHÂU")
+			var prompt_title = "SÓNG DỮ"if aoe_name == "Sóng Dữ"else ("TRẢM GIẶC TỚI"if is_giac_toi else "NÉ MƯA TÊN LIÊN CHÂU")
 			var prompt_desc = "⚠️ %s vừa dùng [Giặc Tới]!\nHãy chạm chọn 1 lá [Trảm] trên tay để Trảm Giặc hoặc bấm [CHỊU ĐÒN]:" % caster_name if is_giac_toi else "⚠️ %s vừa dùng [%s]!\nHãy chạm chọn 1 lá [%s] trên tay để hóa giải hoặc bấm [CHỊU ĐÒN]:" % [caster_name, aoe_name, required_card_name]
 			if aoe_name == "Mưa Tên Liên Châu" and "Khiên Mây" in tgt.get("equipped_armor", ""):
 				prompt_desc = "⚠️ %s vừa dùng [Mưa Tên Liên Châu]!\nBạn có thể [🎲 LẬT KHIÊN MÂY], chạm chọn lá [Đỡ] trên tay để né hoặc [💥 CHỊU ĐÒN]:" % caster_name
@@ -19913,15 +23849,15 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 			# AI kiểm tra Khiên Mây Bện nếu là Mưa Tên Liên Châu
 			if aoe_name == "Mưa Tên Liên Châu" and "Khiên Mây" in tgt.get("equipped_armor", ""):
 				var judge_card = _draw_card_from_pile()
-				var is_red = (_get_card_color(judge_card.get("suit", "")) in ["RED", "WHITE"])
+				var is_red = _normalize_card_rank_value(judge_card.get("rank", 0)) > 7
 				var suit_name = _get_suit_name(judge_card.get("suit", ""))
 				var rank_str = _format_rank(judge_card.get("rank", 0))
 				if is_red:
-					_animate_showcase_card("Khiên Mây Bện", "%s lật [Bài %s %s] (Bài Đỏ/Bài Trắng) -> Đỡ Mưa Tên!" % [tgt["name"], rank_str, suit_name], judge_card)
+					_animate_showcase_card("Khiên Mây Bện", "%s lật [Bài %s %s] (>7) -> Coi như dùng Đỡ né Mưa Tên!" % [tgt["name"], rank_str, suit_name], judge_card)
 					_play_armor_effect(target_seat, "Khiên Mây Bện", true)
 					_play_card_voice("Khiên Mây Bện", target_seat)
 					_show_judgement_result(true, "Khiên Mây Bện", judge_card)
-					_add_log("🛡️ [Khiên Mây Bện] của %s lật [Bài %s %s] (Bài Đỏ/Bài Trắng) -> Tự động Đỡ Mưa Tên thành công!" % [tgt["name"], rank_str, suit_name])
+					_add_log("🛡️ [Khiên Mây Bện] của %s lật [Bài %s %s] (>7) -> Coi như đã dùng Đỡ né Mưa Tên!" % [tgt["name"], rank_str, suit_name])
 					AudioManager.play_parry()
 					if not ai_fast_forward_active:
 						await get_tree().create_timer(0.8).timeout
@@ -19929,11 +23865,11 @@ func _execute_aoe_attack(caster_seat: int, aoe_name: String, required_card_name:
 						await get_tree().process_frame
 					continue
 				else:
-					_animate_showcase_card("Khiên Mây Bện", "%s lật [Bài %s %s] (Bài Vàng/Bài Đen) -> Phán xét thất bại!" % [tgt["name"], rank_str, suit_name], judge_card)
+					_animate_showcase_card("Khiên Mây Bện", "%s lật [Bài %s %s] (≤7) -> Phán xét thất bại!" % [tgt["name"], rank_str, suit_name], judge_card)
 					_play_armor_effect(target_seat, "Khiên Mây Bện", false)
 					_play_card_voice("Khiên Mây Bện", target_seat)
 					_show_judgement_result(false, "Khiên Mây Bện", judge_card)
-					_add_log("🛡️ [Khiên Mây Bện] của %s lật [Bài %s %s] (Bài Vàng/Bài Đen) -> Phán xét thất bại!" % [tgt["name"], rank_str, suit_name])
+					_add_log("🛡️ [Khiên Mây Bện] của %s lật [Bài %s %s] (≤7) -> Phán xét thất bại!" % [tgt["name"], rank_str, suit_name])
 					if not ai_fast_forward_active:
 						await get_tree().create_timer(0.5).timeout
 					else:
@@ -20063,6 +23999,97 @@ func _execute_duel(caster_seat: int, target_seat: int) -> void:
 
 # 🌾 MỞ KHO CỨU TẾ: CHIA ĐỀU BÀI CHO TOÀN BỘ NGƯỜI CHƠI
 # ==========================================================
+func _seat_has_nullify(seat: int) -> bool:
+	var g: Dictionary = generals_data.get(seat, {})
+	if g.is_empty() or not bool(g.get("is_alive", false)):
+		return false
+	if bool(g.get("isPlayer", false)):
+		for card_node in hand_container.get_children():
+			var info = _get_card_info_from_ui(card_node)
+			if "diệu kế" in str(info.get("name", "")).to_lower() or int(info.get("subType", -1)) == 10:
+				return true
+		return false
+	for info in g.get("hand_cards", []):
+		if info is Dictionary and ("diệu kế" in str(info.get("name", "")).to_lower() or int(info.get("subType", -1)) == 10):
+			return true
+	return false
+
+func _harvest_ai_wants_nullify(asker_seat: int, target_seat: int, currently_canceled: bool) -> bool:
+	var asker: Dictionary = generals_data.get(asker_seat, {})
+	var target: Dictionary = generals_data.get(target_seat, {})
+	var enemy: bool
+	if _is_dynasty_battle():
+		enemy = asker_seat != target_seat and _ai_is_enemy_seat(asker_seat, target_seat)
+	else:
+		enemy = bool(asker.get("isDragon", false)) != bool(target.get("isDragon", false))
+	# Chưa bị hủy: chỉ phá lượt của đối thủ. Đã bị hủy: chỉ cứu lượt của mình/đồng minh.
+	return enemy != currently_canceled
+
+func _consume_ai_nullify(seat: int, intent: String) -> void:
+	var g: Dictionary = generals_data.get(seat, {})
+	var cards: Array = g.get("hand_cards", [])
+	for idx in range(cards.size()):
+		var info = cards[idx]
+		if info is Dictionary and ("diệu kế" in str(info.get("name", "")).to_lower() or int(info.get("subType", -1)) == 10):
+			cards.remove_at(idx)
+			g["hand_count"] = cards.size()
+			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+				g["avatar_node"].update_hand_count(g["hand_count"])
+			_show_nullify_card(seat, info)
+			_add_log("🛡️ %s dùng [Diệu Kế Phá Mưu] để %s." % [g.get("name", "Tướng"), intent])
+			_trigger_local_cat_cu(seat, "Diệu Kế Phá Mưu")
+			return
+
+# Hỏi Diệu Kế cho một lượt lấy bài của Kho Cứu Tế.
+# Hỏi theo vòng bắt đầu từ người đang có lượt, chỉ hỏi người thật sự có Diệu Kế.
+# Người ngoài chỉ thấy dòng trạng thái chung, không biết ai đang được hỏi.
+# Ai dùng Diệu Kế thì hỏi tiếp vòng Diệu Kế lại, cứ thế tới khi không ai dùng nữa.
+func _harvest_nullify_round(target_seat: int) -> bool:
+	if ai_fast_forward_active or is_game_over:
+		return false
+	var target: Dictionary = generals_data.get(target_seat, {})
+	var target_name := str(target.get("name", "tướng này"))
+	var canceled := false
+	var last_nullifier := 0
+	var start_seat := current_turn_seat if current_turn_seat > 0 else target_seat
+	while not is_game_over:
+		var acted := false
+		for offset in range(battle_seat_count):
+			var seat := ((start_seat - 1 + offset) % battle_seat_count) + 1
+			if seat == last_nullifier or not _seat_has_nullify(seat):
+				continue
+			var asker: Dictionary = generals_data.get(seat, {})
+			_harvest_set_status("📜 Đang hỏi Diệu Kế Phá Mưu cho lượt lấy bài của %s…" % target_name)
+			desc_text.text = "Đang có người được hỏi Diệu Kế Phá Mưu cho lượt Kho Cứu Tế của %s…"% target_name
+			var use_nullify := false
+			if bool(asker.get("isPlayer", false)):
+				var prompt := ""
+				if last_nullifier == 0:
+					prompt = "[Mở Kho Cứu Tế] đang tác động lên %s.\nBạn có muốn dùng [Diệu Kế Phá Mưu] để hủy lượt lấy bài của %s không?" % [target_name, target_name]
+				elif canceled:
+					prompt = "Đã có người dùng [Diệu Kế Phá Mưu] hủy lượt lấy bài của %s.\nBạn có muốn Diệu Kế lại để khôi phục lượt lấy bài cho %s không?" % [target_name, target_name]
+				else:
+					prompt = "Diệu Kế vừa rồi đã bị phá, [Mở Kho Cứu Tế] lại tác động lên %s.\nBạn có muốn dùng [Diệu Kế Phá Mưu] để hủy lượt lấy bài của %s không?" % [target_name, target_name]
+				use_nullify = await _prompt_custom_reaction_async(
+					"📜 DIỆU KẾ PHÁ MƯU", prompt, "Diệu Kế Phá Mưu", "BỎ QUA", "📜 DÙNG DIỆU KẾ", 40.0)
+				if use_nullify:
+					_trigger_local_cat_cu(seat, "Diệu Kế Phá Mưu")
+			else:
+				use_nullify = _harvest_ai_wants_nullify(seat, target_seat, canceled)
+				if use_nullify:
+					var intent := "hủy lượt lấy bài Kho Cứu Tế của %s" % target_name if not canceled else "khôi phục lượt lấy bài Kho Cứu Tế của %s" % target_name
+					_consume_ai_nullify(seat, intent)
+			if use_nullify:
+				canceled = not canceled
+				last_nullifier = seat
+				acted = true
+				_harvest_set_status("📜 Diệu Kế Phá Mưu đã %s lượt lấy bài của %s. Đang hỏi Diệu Kế lại…" % ["hủy" if canceled else "khôi phục", target_name])
+				await get_tree().create_timer(0.55).timeout
+				break
+		if not acted:
+			break
+	return canceled
+
 func _execute_harvest(caster_seat: int) -> void:
 	var caster = generals_data.get(caster_seat, {})
 	_trigger_local_hoi_nghi_on_harvest()
@@ -20072,51 +24099,104 @@ func _execute_harvest(caster_seat: int) -> void:
 	AudioManager.play_voice("Mở Kho Cứu Tế")
 	AudioManager.play_skill()
 
-	var pool: Array = []
+	var display_pool: Array = []
 	var pickers: Array = []
-	for i in range(0, 4):
+	for i in range(battle_seat_count):
 		var s = ((caster_seat - 1 + i) % battle_seat_count) + 1
 		if generals_data.has(s) and generals_data[s]["is_alive"]:
 			pickers.append(s)
-			pool.append(_draw_card_from_pile())
+			display_pool.append(_draw_card_from_pile())
 			_animate_draw_to_seat(s)
+	var pool: Array = display_pool.duplicate()
+	harvest_picker_names.clear()
+	harvest_picked_card_ids.clear()
+	harvest_pool_signature = ""
+	if not ai_fast_forward_active:
+		# Một khung Kho Cứu Tế duy nhất mở từ đầu tới khi phát xong:
+		# hỏi Diệu Kế và từng lượt lấy bài đều diễn ra ngay trên khung này.
+		_show_harvest_modal(display_pool, true, [], false, 0)
+		_harvest_set_status("🌾 Kho đã mở · %d lá cho %d tướng còn sống" % [display_pool.size(), pickers.size()])
+		await get_tree().create_timer(0.7).timeout
 
-	for s in pickers:
+	for picker_index in range(pickers.size()):
 		if pool.is_empty():
 			break
+		var s: int = pickers[picker_index]
 		var g = generals_data[s]
-		if await _maybe_local_nullify_delayed(g, "Mở Kho Cứu Tế", "hủy lượt bốc Kho Cứu Tế"):
-			_add_log("🛡️ Diệu Kế Phá Mưu đã hủy lượt bốc Kho Cứu Tế của %s." % g["name"])
-			if not ai_fast_forward_active:
-				await get_tree().create_timer(0.4).timeout
-			else:
-				await get_tree().process_frame
+		if not bool(g.get("is_alive", false)):
 			continue
-		var picked_index = 0
-		if g["isPlayer"] and not ai_fast_forward_active and bool(g.get("is_alive", true)):
-			_show_harvest_modal(pool, true)
+		var remaining_pickers := pickers.size() - picker_index
+		if not ai_fast_forward_active:
+			_harvest_set_status("🌾 Đang xét lượt lấy bài của %s…" % g["name"])
+			_show_harvest_modal(display_pool, true, harvest_picked_card_ids, false, s)
+			_harvest_set_status("🌾 Đang xét lượt lấy bài của %s…" % g["name"])
+		if await _harvest_nullify_round(s):
+			_add_log("🛡️ Diệu Kế Phá Mưu đã hủy lượt lấy bài Kho Cứu Tế của %s." % g["name"])
+			if not ai_fast_forward_active:
+				_harvest_set_status("🛡️ Lượt lấy bài của %s đã bị Diệu Kế hủy" % g["name"])
+				await get_tree().create_timer(0.7).timeout
+			continue
+		var card: Dictionary = {}
+		if pool.size() == 1 and remaining_pickers == 1:
+			# Còn một người và một lá cuối: đưa luôn, khỏi bắt chọn.
+			card = pool.pop_at(0)
+			if not ai_fast_forward_active:
+				_harvest_set_status("🌾 Lá cuối cùng thuộc về %s" % g["name"])
+				await get_tree().create_timer(0.55).timeout
+		elif bool(g.get("isPlayer", false)) and not ai_fast_forward_active:
+			_harvest_set_status("🌾 Lượt bạn · Chọn một lá để lấy về tay")
+			_show_harvest_modal(display_pool, true, harvest_picked_card_ids, true, s)
+			_harvest_set_status("🌾 Lượt bạn · Chọn một lá để lấy về tay")
 			var picked_id = await harvest_card_chosen
+			var picked_index := 0
 			for i in pool.size():
 				if str(pool[i].get("id", "")) == picked_id:
 					picked_index = i
 					break
-		var card = pool.pop_at(picked_index)
-		if g["isPlayer"] and not ai_fast_forward_active and bool(g.get("is_alive", true)):
+			card = pool.pop_at(picked_index)
+		else:
+			var best_index := 0
+			var best_score := -1
+			for i in pool.size():
+				var candidate: Dictionary = pool[i]
+				var c_name := str(candidate.get("name", ""))
+				var score := 1
+				if "Bánh Chưng" in c_name:
+					score = 5 if int(g.get("hp", 0)) < int(g.get("max_hp", 0)) else 2
+				elif "Diệu Kế" in c_name:
+					score = 4
+				elif "Trảm" in c_name or "Đỡ" in c_name:
+					score = 3
+				if score > best_score:
+					best_score = score
+					best_index = i
+			card = pool.pop_at(best_index)
+		if card.is_empty():
+			continue
+		var card_id := str(card.get("id", ""))
+		if not harvest_picked_card_ids.has(card_id):
+			harvest_picked_card_ids.append(card_id)
+		_harvest_mark_picked(card_id, str(g["name"]))
+		if bool(g.get("isPlayer", false)) and not ai_fast_forward_active:
 			_add_card_to_player_hand(card)
-			_add_log("🌾 Bạn đã chọn [%s] từ Kho Cứu Tế." % card.get("name", "Bài"))
 		else:
 			_animate_draw_to_seat(s)
 			g["hand_cards"].append(card)
 			g["hand_count"] = g["hand_cards"].size()
 			if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
 				g["avatar_node"].update_hand_count(g["hand_count"])
-			_add_log("🌾 %s đã chọn 1 lá từ Kho Cứu Tế." % g["name"])
+		_add_log("🌾 %s đã lấy [%s] từ Kho Cứu Tế." % [g["name"], card.get("name", "Bài")])
 		if not ai_fast_forward_active:
-			await get_tree().create_timer(0.4).timeout
+			_harvest_set_status("🌾 %s đã lấy [%s]" % [g["name"], card.get("name", "Bài")])
+			await get_tree().create_timer(0.65).timeout
 		else:
 			await get_tree().process_frame
+	if not pool.is_empty():
+		_add_log("🌾 Kho Cứu Tế còn %d lá không ai lấy, đã bỏ vào xấp bỏ." % pool.size())
+	if not ai_fast_forward_active:
+		_harvest_set_status("🌾 Kho Cứu Tế đã phát xong")
+		await get_tree().create_timer(0.7).timeout
 	_hide_harvest_modal()
-	pool.clear()
 	_finish_local_table_effect(table_record)
 
 func _maybe_local_nullify_delayed(actor: Dictionary, root_name: String, intent: String) -> bool:
@@ -20216,13 +24296,13 @@ func _resolve_local_bai_coc_action(actor_seat: int, attacker_seat: int) -> bool:
 		actor["bai_coc_caster_seat"] = 0
 		actor["bai_coc_judgement_count"] = 0
 		actor["avatar_node"].set_delayed_trick("bai_coc", false)
-		_animate_showcase_card("Bãi Cọc Bạch Đằng", "Phán xét [Bài %s %s] Bài Đỏ/Bài Trắng -> hành động được tiếp tục. Bãi Cọc rời đi." % [rank_text, suit_name], judge_card)
-		_add_log("🪵 [Bãi Cọc Bạch Đằng] phán xét Bài Đỏ/Bài Trắng cho %s, hành động tiếp tục; Bãi Cọc rời đi." % actor["name"])
+		_animate_showcase_card("Bãi Cọc Bạch Đằng", "Phán xét [Bài %s %s] Lá Đỏ/Lá Cam -> hành động được tiếp tục. Bãi Cọc rời đi." % [rank_text, suit_name], judge_card)
+		_add_log("🪵 [Bãi Cọc Bạch Đằng] phán xét Lá Đỏ/Lá Cam cho %s, hành động tiếp tục; Bãi Cọc rời đi." % actor["name"])
 		_trigger_local_giai_ach(actor, "Bãi Cọc Bạch Đằng")
 		return true
 
-	_animate_showcase_card("Bãi Cọc Bạch Đằng", "Phán xét [Bài %s %s] Bài Vàng/Bài Đen -> hủy hành động, -1 Máu thường. Bãi Cọc rời đi." % [rank_text, suit_name], judge_card)
-	_add_log("🪵 [Bãi Cọc Bạch Đằng] phán xét Bài Vàng/Bài Đen: %s bị hủy hành động và chịu 1 sát thương thường; Bãi Cọc rời đi." % actor["name"])
+	_animate_showcase_card("Bãi Cọc Bạch Đằng", "Phán xét [Bài %s %s] Lá Xanh Dương/Lá Đen -> hủy hành động, -1 Máu thường. Bãi Cọc rời đi." % [rank_text, suit_name], judge_card)
+	_add_log("🪵 [Bãi Cọc Bạch Đằng] phán xét Lá Xanh Dương/Lá Đen: %s bị hủy hành động và chịu 1 sát thương thường; Bãi Cọc rời đi." % actor["name"])
 	if exhausted:
 		actor["has_bai_coc"] = false
 		actor["bai_coc_caster_seat"] = 0
@@ -20240,50 +24320,84 @@ func _ensure_harvest_modal() -> void:
 	harvest_modal.set_anchors_preset(PRESET_FULL_RECT)
 	harvest_modal.mouse_filter = MOUSE_FILTER_IGNORE
 	harvest_modal.z_as_relative = false
-	harvest_modal.z_index = 320
+	# Dưới modal phản ứng (320) để prompt Diệu Kế luôn nằm trên khung kho.
+	harvest_modal.z_index = 315
 	add_child(harvest_modal)
 
 	var dim = ColorRect.new()
 	dim.set_anchors_preset(PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.06, 0.22)
+	dim.color = Color("#03120f59")
 	dim.mouse_filter = MOUSE_FILTER_IGNORE
 	harvest_modal.add_child(dim)
 
 	var center = CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)
+	center.mouse_filter = MOUSE_FILTER_IGNORE
 	dim.add_child(center)
-
-	center.offset_bottom = -54
+	center.offset_bottom = -104 if _is_compact_canvas() else -54
 	harvest_panel = PanelContainer.new()
-	harvest_panel.add_theme_stylebox_override("panel", $CardPickModal/Dim/Box.get_theme_stylebox("panel"))
+	harvest_panel.mouse_filter = MOUSE_FILTER_STOP
+	harvest_panel.add_theme_stylebox_override("panel", _premium_panel_style(Color("#0a241af5"), Color("#d9a441"), 20))
 	center.add_child(harvest_panel)
 
 	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 22)
-	margin.add_theme_constant_override("margin_right", 22)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	harvest_panel.add_child(margin)
 
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(vbox)
 
 	var header := HBoxContainer.new()
 	vbox.add_child(header)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 0)
+	header.add_child(title_box)
+	var kicker := Label.new()
+	kicker.text = "◆ PHÁT LƯƠNG TOÀN BÀN ◆"
+	kicker.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	kicker.add_theme_font_size_override("font_size", 10)
+	kicker.add_theme_color_override("font_color", Color("#c9a65c"))
+	title_box.add_child(kicker)
 	var title = Label.new()
 	title.text = "Mở Kho Cứu Tế"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.3, 1.0))
-	header.add_child(title)
+	title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color("#ffedb9"))
+	title_box.add_child(title)
 	harvest_timer_lbl = Label.new()
+	harvest_timer_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	harvest_timer_lbl.add_theme_font_size_override("font_size", 15)
+	harvest_timer_lbl.add_theme_color_override("font_color", Color("#e6c477"))
+	harvest_timer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(harvest_timer_lbl)
+	harvest_confirm_btn = Button.new()
+	harvest_confirm_btn.custom_minimum_size = Vector2(220, 48)
+	harvest_confirm_btn.add_theme_font_size_override("font_size", 15)
+	harvest_confirm_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	harvest_confirm_btn.pressed.connect(_on_harvest_confirmed)
+	_style_battle_button(harvest_confirm_btn, "gold")
+	header.add_child(harvest_confirm_btn)
+
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color("#d9a44166")
+	rule.mouse_filter = MOUSE_FILTER_IGNORE
+	vbox.add_child(rule)
 	harvest_status_lbl = Label.new()
+	harvest_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	harvest_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	harvest_status_lbl.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	harvest_status_lbl.add_theme_font_size_override("font_size", 14)
+	harvest_status_lbl.add_theme_color_override("font_color", Color("#b7c8a9"))
 	vbox.add_child(harvest_status_lbl)
 
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 182)
+	scroll.custom_minimum_size = Vector2(0, 152 if _is_compact_canvas() else 196)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -20292,72 +24406,130 @@ func _ensure_harvest_modal() -> void:
 	harvest_cards_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	harvest_cards_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	harvest_cards_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	harvest_cards_box.add_theme_constant_override("separation", 12)
+	harvest_cards_box.add_theme_constant_override("separation", 14)
 	scroll.add_child(harvest_cards_box)
 
-	harvest_confirm_btn = Button.new()
-	harvest_confirm_btn.custom_minimum_size = Vector2(240, 42)
-	harvest_confirm_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	harvest_confirm_btn.pressed.connect(_on_harvest_confirmed)
-	header.add_child(harvest_confirm_btn)
+func _harvest_set_status(text: String) -> void:
+	harvest_status_override = text
+	if is_instance_valid(harvest_status_lbl):
+		harvest_status_lbl.text = text
+
+func _harvest_refresh_cards() -> void:
+	if not is_instance_valid(harvest_cards_box):
+		return
+	for card_ui in harvest_cards_box.get_children():
+		var card_id := str(card_ui.get_meta("harvest_card_id", ""))
+		var is_picked := harvest_picked_card_ids.has(card_id)
+		if card_ui.has_method("set_selected") and (is_picked or not harvest_can_choose):
+			card_ui.set_selected(false)
+		if is_picked:
+			card_ui.panel.modulate = Color(0.45, 0.48, 0.45)
+			card_ui.set_equipped_badge(true)
+			var picker := str(harvest_picker_names.get(card_id, ""))
+			card_ui.equipped_badge.text = "%s đã lấy"% picker if not picker.is_empty() else "Đã lấy"
+			card_ui.equipped_badge.add_theme_color_override("font_color", Color("#ffedb9"))
+		else:
+			card_ui.panel.modulate = Color.WHITE
+			card_ui.set_equipped_badge(false)
+		var click_button = card_ui.get_node_or_null("ClickButton")
+		if click_button:
+			click_button.disabled = is_picked or not harvest_can_choose or harvest_choice_sent
+
+func _harvest_mark_picked(card_id: String, picker_name: String) -> void:
+	if card_id.is_empty():
+		return
+	if not picker_name.is_empty():
+		harvest_picker_names[card_id] = picker_name
+	if not harvest_picked_card_ids.has(card_id):
+		harvest_picked_card_ids.append(card_id)
+	_harvest_refresh_cards()
+	if is_instance_valid(harvest_cards_box) and not AudioManager.reduced_motion:
+		for card_ui in harvest_cards_box.get_children():
+			if str(card_ui.get_meta("harvest_card_id", "")) == card_id:
+				card_ui.pivot_offset = card_ui.size * 0.5
+				var tw := create_tween()
+				tw.tween_property(card_ui, "scale", Vector2(1.07, 1.07), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(card_ui, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _show_harvest_modal(pool: Array, local_mode: bool, picked_ids: Array[String] = [], can_choose: bool = true, waiting_seat: int = 0) -> void:
 	_ensure_harvest_modal()
+	var was_visible := harvest_modal.visible
 	harvest_modal_local = local_mode
 	if local_mode:
 		harvest_choice_sent = false
 	harvest_picked_card_ids = picked_ids.duplicate()
-	selected_harvest_card_ui = null
-	selected_harvest_card_id = ""
-	harvest_waiting_seat = my_seat if local_mode else waiting_seat
-	harvest_panel.custom_minimum_size.x = clampi(44 + pool.size() * 114, 280, 620)
-	for child in harvest_cards_box.get_children():
-		harvest_cards_box.remove_child(child)
-		child.queue_free()
-	for card_data in pool:
-		if not (card_data is Dictionary):
-			continue
-		var card_ui = CardUIScene.instantiate()
-		card_ui.lift_on_interaction = false
-		harvest_cards_box.add_child(card_ui)
-		card_ui.setup_card_data(
-			str(card_data.get("id", "")),
-			str(card_data.get("name", "Bài")),
-			int(card_data.get("rank", 0)),
-			str(card_data.get("suit", "")),
-			int(card_data.get("category", card_data.get("cat", 0))),
-			str(card_data.get("desc", "")),
-			int(card_data.get("subType", -1))
-		)
-		var is_picked = harvest_picked_card_ids.has(str(card_data.get("id", "")))
-		if is_picked:
-			card_ui.panel.modulate = Color(0.47, 0.47, 0.47)
-			card_ui.set_equipped_badge(true)
-			card_ui.equipped_badge.text = "Đã lấy"
-			card_ui.equipped_badge.add_theme_color_override("font_color", Color("#f1e6ca"))
-		if not can_choose or is_picked:
-			var click_button = card_ui.get_node_or_null("ClickButton")
-			if click_button:
-				click_button.disabled = true
-		else:
+	harvest_can_choose = can_choose
+	if not can_choose:
+		selected_harvest_card_ui = null
+		selected_harvest_card_id = ""
+	harvest_waiting_seat = my_seat if local_mode and can_choose else waiting_seat
+	harvest_panel.custom_minimum_size.x = clampi(56 + pool.size() * 118, 320, mini(680, int(get_viewport_rect().size.x) - 24))
+	var pool_ids: Array = []
+	for pool_card in pool:
+		if pool_card is Dictionary:
+			pool_ids.append(str(pool_card.get("id", "")))
+	var new_pool_signature := ",".join(pool_ids)
+	# Khung kho không tắt/mở lại giữa chừng: cùng một kho thì chỉ cập nhật trạng thái tại chỗ.
+	if new_pool_signature != harvest_pool_signature or harvest_cards_box.get_child_count() != pool.size():
+		harvest_pool_signature = new_pool_signature
+		selected_harvest_card_ui = null
+		selected_harvest_card_id = ""
+		for child in harvest_cards_box.get_children():
+			harvest_cards_box.remove_child(child)
+			child.queue_free()
+		for card_data in pool:
+			if not (card_data is Dictionary):
+				continue
+			var card_ui = CardUIScene.instantiate()
+			card_ui.lift_on_interaction = false
+			card_ui.set_meta("harvest_card_id", str(card_data.get("id", "")))
+			harvest_cards_box.add_child(card_ui)
+			card_ui.setup_card_data(
+				str(card_data.get("id", "")),
+				str(card_data.get("name", "Bài")),
+				int(card_data.get("rank", 0)),
+				str(card_data.get("suit", "")),
+				int(card_data.get("category", card_data.get("cat", 0))),
+				str(card_data.get("desc", "")),
+				int(card_data.get("subType", -1))
+			)
 			card_ui.card_clicked.connect(_on_harvest_card_clicked.bind(card_ui, str(card_data.get("id", ""))))
-	if harvest_choice_sent:
+		if not AudioManager.reduced_motion and harvest_cards_box.get_child_count() > 0:
+			var stagger := create_tween().set_parallel(true)
+			var card_index := 0
+			for card_ui in harvest_cards_box.get_children():
+				card_ui.modulate.a = 0.0
+				card_ui.position.y += 18.0
+				stagger.tween_property(card_ui, "modulate:a", 1.0, 0.3).set_delay(0.06 * card_index)
+				stagger.tween_property(card_ui, "position:y", card_ui.position.y - 18.0, 0.38).set_delay(0.06 * card_index).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				card_index += 1
+	_harvest_refresh_cards()
+	if not harvest_status_override.is_empty() and local_mode:
+		harvest_status_lbl.text = harvest_status_override
+	elif harvest_choice_sent:
 		harvest_status_lbl.text = "Đã gửi lựa chọn"
 	elif can_choose:
 		harvest_status_lbl.text = "Lượt bạn · Chọn một lá để lấy về tay"
 	else:
 		var seat_name = generals_data.get(harvest_waiting_seat, {}).get("name", "Ghế %d" % harvest_waiting_seat)
-		harvest_status_lbl.text = "%s đang chọn bài" % seat_name
+		harvest_status_lbl.text = "%s đang chọn bài"% seat_name if harvest_waiting_seat > 0 else "Đang phát lương…"
 	harvest_timer_lbl.text = ""
 	harvest_timer_lbl.visible = not local_mode
-	harvest_confirm_btn.text = "Lấy bài"
+	harvest_confirm_btn.text = "Lấy bài"if selected_harvest_card_id.is_empty() else "Lấy %s"% selected_harvest_card_ui.card_name
 	harvest_confirm_btn.visible = can_choose
-	harvest_confirm_btn.disabled = true
-	harvest_modal_signature = "%s|%s|%d" % [",".join(pool.map(func(c): return str(c.get("id", "")))), ",".join(harvest_picked_card_ids), harvest_waiting_seat]
+	harvest_confirm_btn.disabled = selected_harvest_card_id.is_empty() or harvest_choice_sent
+	harvest_modal_signature = "%s|%s|%d" % [new_pool_signature, ",".join(harvest_picked_card_ids), harvest_waiting_seat]
 	harvest_modal.visible = true
+	if not was_visible and not AudioManager.reduced_motion:
+		harvest_panel.pivot_offset = harvest_panel.size * 0.5
+		harvest_panel.modulate.a = 0.0
+		harvest_panel.scale = Vector2(0.94, 0.94)
+		var pop := create_tween().set_parallel(true)
+		pop.tween_property(harvest_panel, "modulate:a", 1.0, 0.22)
+		pop.tween_property(harvest_panel, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _on_harvest_card_clicked(_card: Control, card_ui: Control, card_id: String) -> void:
-	if not harvest_modal.visible or not harvest_confirm_btn.visible or harvest_choice_sent or harvest_picked_card_ids.has(card_id):
+	if not harvest_modal.visible or not harvest_can_choose or harvest_choice_sent or harvest_picked_card_ids.has(card_id):
 		return
 	if selected_harvest_card_ui and is_instance_valid(selected_harvest_card_ui) and selected_harvest_card_ui != card_ui:
 		selected_harvest_card_ui.set_selected(false)
@@ -20365,7 +24537,7 @@ func _on_harvest_card_clicked(_card: Control, card_ui: Control, card_id: String)
 	selected_harvest_card_id = card_id
 	card_ui.set_selected(true)
 	harvest_confirm_btn.disabled = false
-	harvest_confirm_btn.text = "Lấy %s" % card_ui.card_name
+	harvest_confirm_btn.text = "Lấy %s"% card_ui.card_name
 	AudioManager.play_card_select()
 
 func _on_harvest_confirmed() -> void:
@@ -20373,18 +24545,21 @@ func _on_harvest_confirmed() -> void:
 		return
 	var picked_id = selected_harvest_card_id
 	harvest_confirm_btn.disabled = true
+	harvest_can_choose = false
 	if harvest_modal_local:
-		_hide_harvest_modal()
+		# Không tắt khung kho: gắn tên người lấy lên lá rồi phát tiếp ngay tại đây.
+		_harvest_mark_picked(picked_id, str(generals_data.get(my_seat, {}).get("name", "Bạn")))
 		harvest_card_chosen.emit(picked_id)
 	else:
 		harvest_choice_sent = true
-		for card in harvest_cards_box.get_children():
-			card.click_button.disabled = true
+		_harvest_refresh_cards()
 		harvest_status_lbl.text = "Đã gửi lựa chọn"
 		_broadcast_player_battle_action("RESPOND_ACTION", picked_id)
 		_add_log("🌾 Bạn đã chọn 1 lá từ Kho Cứu Tế.")
 
 func _hide_harvest_modal() -> void:
+	harvest_status_override = ""
+	harvest_can_choose = false
 	if harvest_modal and is_instance_valid(harvest_modal):
 		harvest_modal.visible = false
 
@@ -20406,9 +24581,9 @@ func _show_iron_chain_modal() -> void:
 			continue
 
 		var item_box = PanelContainer.new()
-		item_box.custom_minimum_size = Vector2(118, 98)
+		item_box.custom_minimum_size = Vector2(118, 118)
 		var style = StyleBoxFlat.new()
-		style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+		style.bg_color = Color("#0e2a20e6")
 		style.border_width_left = 1
 		style.border_width_top = 1
 		style.border_width_right = 1
@@ -20432,9 +24607,9 @@ func _show_iron_chain_modal() -> void:
 		margin.add_child(vbox)
 
 		# Role label
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if g["isDragon"] == my_team_is_dragon else "(Đối Thủ)")
+		var role_tag = _accessibility_role_text(s, g["isDragon"] == my_team_is_dragon)
 		var name_lbl = Label.new()
-		name_lbl.text = "[%d] %s" % [s, g["name"]]
+		name_lbl.text = "[%d] %s"% [s, g["name"]]
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.add_theme_font_size_override("font_size", 11)
@@ -20444,28 +24619,28 @@ func _show_iron_chain_modal() -> void:
 
 		var role_lbl = Label.new()
 		role_lbl.text = role_tag
-		role_lbl.add_theme_font_size_override("font_size", 9)
+		role_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		role_lbl.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0, 1.0) if g["isDragon"] == my_team_is_dragon else Color(1.0, 0.5, 0.5, 1.0))
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(role_lbl)
 
 		var hp_lbl = Label.new()
-		hp_lbl.text = "❤️ %d/%d Máu" % [g["hp"], g["max_hp"]]
-		hp_lbl.add_theme_font_size_override("font_size", 9)
+		hp_lbl.text = _accessibility_hp_text(int(g["hp"]), int(g["max_hp"]))
+		hp_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(hp_lbl)
 
 		var chain_lbl = Label.new()
-		chain_lbl.text = "⛓️ Đang Xích" if g.get("is_chained", false) else "○ Chưa xích"
-		chain_lbl.add_theme_font_size_override("font_size", 9)
+		chain_lbl.text = "⛓ Đang Xích" if g.get("is_chained", false) else "○ Chưa xích"
+		chain_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		chain_lbl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0) if g.get("is_chained", false) else Color(0.75, 0.88, 0.95, 1.0))
 		chain_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(chain_lbl)
 
 		var check_btn = Button.new()
-		check_btn.text = "☐ CHỌN"
-		check_btn.custom_minimum_size = Vector2(0, 22)
-		check_btn.add_theme_font_size_override("font_size", 10)
+		check_btn.text = "CHỌN"
+		check_btn.custom_minimum_size = Vector2(0, 44)
+		check_btn.add_theme_font_size_override("font_size", 12)
 		vbox.add_child(check_btn)
 
 		var s_target = s
@@ -20473,6 +24648,8 @@ func _show_iron_chain_modal() -> void:
 		iron_chain_grid.add_child(item_box)
 
 	_update_iron_chain_ui()
+	iron_chain_confirm_btn.custom_minimum_size.y = 48.0
+	iron_chain_cancel_btn.custom_minimum_size.y = 48.0
 	iron_chain_modal.visible = true
 
 func _toggle_chain_selection(s: int) -> void:
@@ -20484,7 +24661,7 @@ func _toggle_chain_selection(s: int) -> void:
 			_reject_scroll_target(ngoa_trieu_issue)
 			return
 		if selected_chain_seats.size() >= 2:
-			desc_text.text = "⚠️ Xích Tâm Tỏa chỉ được chọn tối đa 2 tướng!"
+			desc_text.text = "Xích Tâm Tỏa chỉ được chọn tối đa 2 tướng!"
 			return
 		selected_chain_seats.append(s)
 
@@ -20493,9 +24670,9 @@ func _toggle_chain_selection(s: int) -> void:
 
 func _update_iron_chain_ui() -> void:
 	var count = selected_chain_seats.size()
-	iron_chain_status_lbl.text = "👉 Đã chọn: %d/2 tướng" % count if count > 0 else "👉 Chưa chọn mục tiêu: có thể đổi lá để rút 1 lá mới."
+	iron_chain_status_lbl.text = "Đã chọn: %d/2 tướng"% count if count > 0 else "Chưa chọn mục tiêu: có thể đổi lá để rút 1 lá mới."
 	iron_chain_confirm_btn.disabled = false
-	iron_chain_confirm_btn.text = "⛓️ XÁC NHẬN XÍCH (%d TƯỚNG)" % count if count > 0 else "🔄 ĐỔI LÁ XÍCH (RÚT 1)"
+	iron_chain_confirm_btn.text = "XÁC NHẬN XÍCH (%d TƯỚNG)"% count if count > 0 else "ĐỔI LÁ XÍCH (RÚT 1)"
 
 	var child_idx = 0
 	for s in range(1, battle_seat_count + 1):
@@ -20511,20 +24688,20 @@ func _update_iron_chain_ui() -> void:
 			if is_sel:
 				style.bg_color = Color(0.32, 0.22, 0.08, 0.98)
 				style.border_color = Color(1.0, 0.9, 0.35, 1.0)
-				check_btn.text = "☑ ĐÃ CHỌN"
+				check_btn.text = "ĐÃ CHỌN"
 				check_btn.modulate = Color(1.0, 0.95, 0.4)
 			else:
 				var is_ch = generals_data[s].get("is_chained", false)
-				style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+				style.bg_color = Color("#0e2a20e6")
 				style.border_color = Color(1.0, 0.4, 0.4, 1.0) if is_ch else Color(0.83, 0.68, 0.22, 0.8)
-				check_btn.text = "☐ CHỌN"
+				check_btn.text = "CHỌN"
 				check_btn.modulate = Color(1, 1, 1)
 		child_idx += 1
 
 func _on_iron_chain_confirmed() -> void:
 	var c_info = _get_card_info_from_ui(selected_card_ui) if (selected_card_ui and is_instance_valid(selected_card_ui)) else {}
 	if c_info.is_empty():
-		desc_text.text = "⚠️ Hãy chọn lá [Xích Tâm Tỏa] trước khi xác nhận."
+		desc_text.text = "Hãy chọn lá [Xích Tâm Tỏa] trước khi xác nhận."
 		return
 	for target in selected_chain_seats:
 		var ngoa_trieu_issue := _ngoa_trieu_target_issue("Xích Tâm Tỏa", int(target))
@@ -20602,13 +24779,13 @@ func _show_thang_moc_modal(caster_seat: int, available_scrolls: Array) -> void:
 	if caster_seat > 0 and generals_data.has(caster_seat):
 		caster_name = generals_data[caster_seat].get("name", "Ghế %d" % caster_seat)
 
-	card_pick_title.text = "📜 THANG MỘC (TÔ HIẾN THÀNH)"
-	card_pick_desc.text = "💡 Cuối lượt của %s. Bạn có thể rút 2 lá bài và tự gài 1 Cẩm Nang Trì Hoãn lên bản thân:" % caster_name
-	card_pick_confirm_btn.text = "📜 XÁC NHẬN CHỌN"
+	card_pick_title.text = "THANG MỘC (TÔ HIẾN THÀNH)"
+	card_pick_desc.text = "Cuối lượt của %s. Bạn có thể rút 2 lá bài và tự gài 1 Cẩm Nang Trì Hoãn lên bản thân:"% caster_name
+	card_pick_confirm_btn.text = "XÁC NHẬN CHỌN"
 	card_pick_confirm_btn.disabled = false
 	card_pick_cancel_btn.text = "TỪ CHỐI"
 	card_pick_cancel_btn.visible = true
-	card_pick_status_lbl.text = "👉 Chọn 1 Cẩm Nang Trì Hoãn rồi bấm [XÁC NHẬN] (hoặc bấm [TỪ CHỐI])"
+	card_pick_status_lbl.text = "Chọn 1 Cẩm Nang Trì Hoãn rồi bấm [XÁC NHẬN] (hoặc bấm [TỪ CHỐI])"
 
 	_clear_card_pick_rows()
 
@@ -20629,16 +24806,16 @@ func _show_thang_moc_modal(caster_seat: int, available_scrolls: Array) -> void:
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(110, 80)
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		btn.text = "%s\n%s" % [s_icon, s_name]
+		btn.text = "%s\n%s"% [s_icon, s_name]
 		btn.add_theme_font_size_override("font_size", 12)
 
 		var style = StyleBoxFlat.new()
-		style.bg_color = Color(0.18, 0.15, 0.28, 0.95)
+		style.bg_color = Color("#0e2a20e6")
 		style.border_width_left = 2
 		style.border_width_top = 2
 		style.border_width_right = 2
 		style.border_width_bottom = 2
-		style.border_color = Color(0.6, 0.65, 0.8, 0.7)
+		style.border_color = Color("#8fa892b3")
 		style.corner_radius_top_left = 8
 		style.corner_radius_top_right = 8
 		style.corner_radius_bottom_left = 8
@@ -20646,7 +24823,7 @@ func _show_thang_moc_modal(caster_seat: int, available_scrolls: Array) -> void:
 		btn.add_theme_stylebox_override("normal", style)
 
 		var hover_style = style.duplicate()
-		hover_style.bg_color = Color(0.28, 0.22, 0.42, 0.98)
+		hover_style.bg_color = Color("#1c4634")
 		hover_style.border_color = Color(1.0, 0.9, 0.4, 1.0)
 		btn.add_theme_stylebox_override("hover", hover_style)
 		btn.add_theme_stylebox_override("pressed", hover_style)
@@ -20671,19 +24848,47 @@ func _show_thang_moc_modal(caster_seat: int, available_scrolls: Array) -> void:
 		selected_card_pick_option = first_opt
 		card_pick_confirm_btn.text = first_opt["confirm_text"]
 		card_pick_confirm_btn.disabled = false
-		card_pick_status_lbl.text = "👉 Đã chọn: %s (Bấm [Xác nhận] để kích hoạt)" % first_opt.get("label", "")
+		card_pick_status_lbl.text = "Đã chọn: %s (Bấm [Xác nhận] để kích hoạt)"% first_opt.get("label", "")
 		if first_opt.has("button") and is_instance_valid(first_opt["button"]):
 			var active_st = first_opt["button"].get_theme_stylebox("normal") as StyleBoxFlat
 			if active_st:
 				active_st.border_color = Color(1.0, 0.95, 0.35, 1.0)
-				active_st.bg_color = Color(0.35, 0.22, 0.52, 0.98)
+				active_st.bg_color = Color("#5c3d08")
 
 	_layout_card_pick_rows()
+	_raise_card_pick_modal()
 	card_pick_modal.visible = true
 
 # ==========================================================
 # 🗡️🌾 CƯỚP / PHÁ HỦY BÀI: TỰ CHỌN BÀI ÚP HOẶC TRANG BỊ
 # ==========================================================
+func _raise_card_pick_modal() -> void:
+	# Không lớp phủ nào (xem bài khi giữ chạm, hồ sơ, nhật ký, tiện ích)
+	# được che hoặc chặn chạm vào các lá trong bảng chọn bài.
+	if card_inspect_overlay and is_instance_valid(card_inspect_overlay):
+		card_inspect_overlay.visible = false
+	var profile_overlay := get_node_or_null("BattlePlayerProfileOverlay") as Control
+	if profile_overlay:
+		profile_overlay.visible = false
+	for overlay in [general_info_modal, history_popup, battle_util_popup]:
+		if overlay and is_instance_valid(overlay):
+			overlay.visible = false
+	card_pick_modal.z_as_relative = false
+	card_pick_modal.z_index = 900
+	move_child(card_pick_modal, get_child_count() - 1)
+	# Nhãn/khung/vùng cuộn xuyên chuột; chỉ nút và lá bài nhận chạm.
+	var stack: Array = [card_pick_modal]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for child in node.get_children():
+			stack.append(child)
+		if node is Button:
+			(node as Button).mouse_filter = MOUSE_FILTER_STOP
+		elif node is Label or node is TextureRect or node is ColorRect:
+			(node as Control).mouse_filter = MOUSE_FILTER_IGNORE
+		elif node is Control:
+			(node as Control).mouse_filter = MOUSE_FILTER_PASS
+
 func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dictionary = {}) -> void:
 	if not card_pick_modal or not generals_data.has(target_seat):
 		return
@@ -20724,84 +24929,113 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 		card_pick_title.text = prompt[0]
 		card_pick_desc.text = prompt[1]
 		card_pick_confirm_btn.text = prompt[2]
+	elif effect_type == "DU_CHAN_COLOR":
+		var prompt_title := str(selection_data.get("promptTitle", ""))
+		if prompt_title.is_empty():
+			card_pick_title.text = "DỰ CHẤN: ĐOÁN MÀU LÁ TRÊN CÙNG"
+			card_pick_confirm_btn.text = "XÁC NHẬN MÀU ĐOÁN"
+			card_pick_desc.text = "Đoán màu lá trên cùng chồng bài: Đỏ, Cam, Đen hoặc Xanh Dương. Đoán đúng rút 2 lá; đoán sai đưa lá đó xuống đáy chồng bài."
+			card_pick_cancel_btn.visible = false
+			card_pick_decline_respond = false
+			var pick_dim_reset := card_pick_modal.get_node_or_null("Dim") as Control
+			if pick_dim_reset:
+				pick_dim_reset.offset_bottom = 0.0
+		else:
+			# Prompt lựa chọn skill ngọc–vàng: Sát Thát / Khắc Bia / Chiêu Dụ / Nghiêm Hình / Ai Lao
+			card_pick_title.text = prompt_title
+			card_pick_desc.text = str(selection_data.get("promptDesc", ""))
+			var confirm_text := str(selection_data.get("confirmText", ""))
+			card_pick_confirm_btn.text = confirm_text if not confirm_text.is_empty() else "XÁC NHẬN LỰA CHỌN"
+			var pass_text := str(selection_data.get("passText", ""))
+			card_pick_cancel_btn.text = pass_text if not pass_text.is_empty() else "BỎ QUA"
+			card_pick_cancel_btn.visible = true
+			card_pick_decline_respond = true
+			# Nâng modal lên để không che bài trên tay ở khổ ngang thấp.
+			var pick_dim_up := card_pick_modal.get_node_or_null("Dim") as Control
+			if pick_dim_up:
+				pick_dim_up.offset_bottom = -64.0
 	elif is_dai_viet_color:
-		card_pick_title.text = "🎨 ĐẠI VIỆT: CHỌN MÀU"
-		card_pick_confirm_btn.text = "🎨 XÁC NHẬN MÀU"
-		card_pick_desc.text = "💡 Chọn màu để kích hoạt skill Đại Việt. Mỗi khi đánh lá cùng màu trong lượt này, bạn rút 1 lá."
+		card_pick_title.text = "ĐẠI VIỆT: CHỌN MÀU"
+		card_pick_confirm_btn.text = "XÁC NHẬN MÀU"
+		card_pick_desc.text = "Chọn màu để kích hoạt skill Đại Việt. Mỗi khi đánh lá cùng màu trong lượt này, bạn rút 1 lá."
 		card_pick_cancel_btn.visible = false
 	elif effect_type == "THUONG_NGAU":
-		card_pick_title.text = "🗡️ THƯƠNG NGÂU LÃNG BẠC: PHÁ HỦY BÀI CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🗡️ XÁC NHẬN PHÁ HỦY"
-		card_pick_desc.text = "💡 Trảm đã trúng. Chọn 1 lá bài úp trên tay hoặc 1 trang bị của %s để phá hủy:" % tgt["name"]
+		card_pick_title.text = "THƯƠNG NGÂU LÃNG BẠC: PHÁ HỦY BÀI CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN PHÁ HỦY"
+		card_pick_desc.text = "Trảm đã trúng. Chọn 1 lá bài úp trên tay hoặc 1 trang bị của %s để phá hủy:"% tgt["name"]
 	elif effect_type == "DOAN_DAO":
-		card_pick_title.text = "🗡️ ĐOẢN ĐAO LAM SƠN: HỦY 2 LÁ CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🗡️ XÁC NHẬN HỦY"
-		card_pick_desc.text = "💡 Chọn lá trên tay hoặc Trang bị. Cẩm Nang Trì Hoãn không thể chọn."
+		card_pick_title.text = "ĐOẢN ĐAO LAM SƠN: HỦY 2 LÁ CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN HỦY"
+		card_pick_desc.text = "Chọn lá trên tay hoặc Trang bị. Cẩm Nang Trì Hoãn không thể chọn."
 	elif effect_type == "TAU_VI":
-		card_pick_title.text = "🏃 TẨU VI THƯỢNG SÁCH: BỎ TRANG BỊ"
-		card_pick_confirm_btn.text = "🏃 BỎ VÀ RÚT 2 LÁ"
-		card_pick_desc.text = "💡 Chọn 1 Trang bị của chính bạn để bỏ."
+		card_pick_title.text = "TẨU VI THƯỢNG SÁCH: BỎ TRANG BỊ"
+		card_pick_confirm_btn.text = "BỎ VÀ RÚT 2 LÁ"
+		card_pick_desc.text = "Chọn 1 Trang bị của chính bạn để bỏ."
 	elif effect_type == "PHU_DE":
-		card_pick_title.text = "🔥 PHỦ ĐỂ TRỪU TÂN: TRẢ TRANG BỊ"
-		card_pick_confirm_btn.text = "🔥 TRẢ VỀ TAY"
-		card_pick_desc.text = "💡 Chọn 1 Trang bị của %s để đưa về tay họ." % tgt["name"]
+		card_pick_title.text = "PHỦ ĐỂ TRỪU TÂN: TRẢ TRANG BỊ"
+		card_pick_confirm_btn.text = "TRẢ VỀ TAY"
+		card_pick_desc.text = "Chọn 1 Trang bị của %s để đưa về tay họ."% tgt["name"]
 	elif effect_type == "TRIEU_DANG":
-		card_pick_title.text = "🌊 TRIỀU DÂNG: HỦY TRANG BỊ CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🌊 XÁC NHẬN HỦY"
-		card_pick_desc.text = "💡 Chọn 1 trang bị đang đeo của %s để hủy." % tgt["name"]
+		card_pick_title.text = "TRIỀU DÂNG: HỦY TRANG BỊ CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN HỦY"
+		card_pick_desc.text = "Chọn 1 trang bị đang đeo của %s để hủy."% tgt["name"]
 	elif effect_type == "CHUYEN_CHE":
-		card_pick_title.text = "⚔️ CHUYÊN CHẾ: CHỌN TRANG BỊ CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "⚔️ XÁC NHẬN HỦY TRANG BỊ"
+		card_pick_title.text = "CHUYÊN CHẾ: CHỌN TRANG BỊ CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN HỦY TRANG BỊ"
 		card_pick_cancel_btn.text = "HỦY"
-		card_pick_desc.text = "💡 Chọn 1 trang bị đang đeo của %s để hủy (họ phải ra 1 Trảm hoặc tự mất 1 Máu):" % tgt["name"]
+		card_pick_desc.text = "Chọn 1 trang bị đang đeo của %s để hủy (họ phải ra 1 Trảm hoặc tự mất 1 Máu):"% tgt["name"]
+	elif effect_type == "VAN_SACH_KEEP":
+		card_pick_title.text = "VĂN SÁCH: GIỮ 2 LÁ TỐT NHẤT"
+		card_pick_confirm_btn.text = "BỎ LÁ NÀY, GIỮ 2 LÁ CÒN LẠI"
+		card_pick_desc.text = "Chọn 1 trong 3 lá vừa rút để bỏ; 2 lá còn lại là 2 lá tốt nhất được giữ trên tay."
 	elif effect_type == "HOA_DAN":
-		card_pick_title.text = "🌾 HÓA DÂN: BỎ TRANG BỊ"
-		card_pick_confirm_btn.text = "🌾 BỎ VÀ HỒI 1 MÁU"
-		card_pick_desc.text = "💡 Chọn 1 Trang bị bất kỳ của bạn để bỏ."
+		card_pick_title.text = "HÓA DÂN: BỎ TRANG BỊ"
+		card_pick_confirm_btn.text = "BỎ, HỒI 1 MÁU, RÚT 2"
+		card_pick_desc.text = "Chọn 1 Trang bị bất kỳ của bạn hoặc đồng minh để bỏ, hồi 1 Máu và rút 2 lá."
 	elif effect_type == "AN_DAN":
 		_show_an_dan_transfer(selection_data.get("options", []))
 		return
 	elif effect_type == "DAN_CAU_STEAL":
-		card_pick_title.text = "🌉 DẪN CẦU: CHỌN LÁ BỊ CƯỚP TỪ %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🌉 XÁC NHẬN CƯỚP"
-		card_pick_desc.text = "💡 Chọn 1 lá bài của %s để Kiều Công Tiễn cướp." % tgt["name"]
+		card_pick_title.text = "DẪN CẦU: CHỌN LÁ BỊ CƯỚP TỪ %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN CƯỚP"
+		card_pick_desc.text = "Chọn 1 lá bài của %s để Kiều Công Tiễn cướp."% tgt["name"]
 	elif effect_type == "XUNG_VUONG_DISCARD":
-		card_pick_title.text = "👑 XƯNG VƯƠNG: CHỌN LÁ BỎ"
-		card_pick_confirm_btn.text = "👑 BỎ LÁ NÀY"
-		card_pick_desc.text = "💡 Chọn trực tiếp 1 lá trên tay hoặc 1 trang bị đang mang để bỏ."
+		card_pick_title.text = "XƯNG VƯƠNG: CHỌN LÁ BỎ"
+		card_pick_confirm_btn.text = "BỎ LÁ NÀY"
+		card_pick_desc.text = "Chọn trực tiếp 1 lá trên tay hoặc 1 trang bị đang mang để bỏ."
 	elif effect_type == "AN_TICH_DEFENSE":
-		card_pick_title.text = "🌫️ ẨN TÍCH: CHỌN LÁ ĐỠ"
-		card_pick_confirm_btn.text = "🌫️ DÙNG LÁ NÀY ĐỠ"
-		card_pick_desc.text = "💡 Chọn 1 lá Ẩn để dùng như Đỡ cho đòn Trảm."
+		card_pick_title.text = "ẨN TÍCH: CHỌN LÁ ĐỠ"
+		card_pick_confirm_btn.text = "DÙNG LÁ NÀY ĐỠ"
+		card_pick_desc.text = "Chọn 1 lá Ẩn để dùng như Đỡ cho đòn Trảm, sau đó rút 1 lá."
 	elif effect_type == "UU_THIEP":
-		card_pick_title.text = "🐎 ƯU THIẾP: CƯỚP 1 LÁ CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🐎 XÁC NHẬN CƯỚP"
+		card_pick_title.text = "ƯU THIẾP: CƯỚP 1 LÁ CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN CƯỚP"
 		card_pick_cancel_btn.text = "BỎ QUA"
-		card_pick_desc.text = "💡 Chọn 1 lá của %s để cướp trước khi Trảm có tác dụng (hoặc Bỏ qua):" % tgt["name"]
+		card_pick_desc.text = "Chọn 1 lá của %s để cướp trước khi Trảm có tác dụng (hoặc Bỏ qua):"% tgt["name"]
 	elif effect_type == "CO_LAU":
-		card_pick_title.text = "🎋 CỜ LAU: PHÁ HỦY TRANG BỊ CỦA %s" % tgt["name"].to_upper()
-		card_pick_confirm_btn.text = "🎋 XÁC NHẬN PHÁ HỦY"
+		card_pick_title.text = "CỜ LAU: PHÁ HỦY TRANG BỊ CỦA %s"% tgt["name"].to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN PHÁ HỦY"
 		card_pick_desc.text = "Chọn một trang bị để phá hủy."
 	elif effect_type == "PHA_TONG":
-		card_pick_title.text = "⚔️ PHÁ TỐNG - LÊ HOÀN"
-		card_pick_confirm_btn.text = "⚔️ KÍCH HOẠT PHÁ TỐNG"
+		card_pick_title.text = "PHÁ TỐNG - LÊ HOÀN"
+		card_pick_confirm_btn.text = "KÍCH HOẠT PHÁ TỐNG"
 		card_pick_cancel_btn.text = "TRẢM THƯỜNG"
 		var slash_rank_val = int(selection_data.get("slashRank", 0))
-		card_pick_desc.text = "💡 Chọn 1 lá ít điểm hơn lá Trảm (Điểm %d) để đòn Trảm KHÔNG THỂ BỊ ĐỠ (hoặc bấm 'TRẢM THƯỜNG'):" % slash_rank_val
+		card_pick_desc.text = "Chọn 1 lá ít điểm hơn lá Trảm (Điểm %d) để đòn Trảm KHÔNG THỂ BỊ ĐỠ (hoặc bấm 'TRẢM THƯỜNG'):"% slash_rank_val
 	elif effect_type == "COT_KINH_DISCARD":
 		var owner_seat_ck = int(selection_data.get("ownerSeat", 0))
 		var owner_name_ck = generals_data[owner_seat_ck].get("name", "Đinh Liễn") if generals_data.has(owner_seat_ck) else "Đinh Liễn"
-		card_pick_title.text = "🏛️ CỘT KINH - %s: BỎ 1 LÁ TRÊN TAY" % owner_name_ck.to_upper()
-		card_pick_confirm_btn.text = "🏛️ XÁC NHẬN BỎ LÁ NÀY"
-		card_pick_desc.text = "💡 [Cột Kinh]: Bạn bị %s chỉ định sau khi mất máu, bắt buộc phải chọn 1 lá bài trên tay để tự bỏ." % owner_name_ck
+		card_pick_title.text = "CỘT KINH - %s: BỎ 1 LÁ TRÊN TAY"% owner_name_ck.to_upper()
+		card_pick_confirm_btn.text = "XÁC NHẬN BỎ LÁ NÀY"
+		card_pick_desc.text = "[Cột Kinh]: Bạn bị %s chỉ định sau khi mất máu, bắt buộc phải chọn 1 lá bài trên tay để tự bỏ."% owner_name_ck
 	elif is_steal:
 		card_pick_title.text = "Đột Kích Trộm Lương"
 		card_pick_confirm_btn.text = "Cướp bài"
 	else:
 		card_pick_title.text = "Vườn Không Nhà Trống"
 		card_pick_confirm_btn.text = "Phá bài"
-	if not skill_prompts.has(effect_type) and effect_type not in ["DAI_VIET_COLOR", "THUONG_NGAU", "DOAN_DAO", "TAU_VI", "PHU_DE", "TRIEU_DANG", "HOA_DAN", "AN_DAN", "DAN_CAU_STEAL", "XUNG_VUONG_DISCARD", "AN_TICH_DEFENSE", "UU_THIEP", "CO_LAU", "PHA_TONG", "COT_KINH_DISCARD", "CHUYEN_CHE"]:
-		card_pick_desc.text = "Chọn một lá của %s." % tgt["name"]
+	if not skill_prompts.has(effect_type) and effect_type not in ["DAI_VIET_COLOR", "DU_CHAN_COLOR", "THUONG_NGAU", "DOAN_DAO", "TAU_VI", "PHU_DE", "TRIEU_DANG", "HOA_DAN", "VAN_SACH_KEEP", "AN_DAN", "DAN_CAU_STEAL", "XUNG_VUONG_DISCARD", "AN_TICH_DEFENSE", "UU_THIEP", "CO_LAU", "PHA_TONG", "COT_KINH_DISCARD", "CHUYEN_CHE"]:
+		card_pick_desc.text = "Chọn một lá của %s."% tgt["name"]
 
 	var has_options = false
 	var server_opts = selection_data.get("options", [])
@@ -20825,7 +25059,7 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 			if zone == "HAND":
 				has_options = true
 				var idx = int(token.trim_prefix("HAND:"))
-				if effect_type in ["XUNG_VUONG_DISCARD", "COT_KINH_DISCARD", "BON_TOC", "BON_TOC_RETURN", "HICH_TUONG", "DONG_HOA"]:
+				if effect_type in ["XUNG_VUONG_DISCARD", "COT_KINH_DISCARD", "BON_TOC", "BON_TOC_RETURN", "HICH_TUONG", "DONG_HOA", "VAN_SACH_KEEP"]:
 					var local_card = {}
 					if c_dict is Dictionary and not c_dict.is_empty():
 						local_card = c_dict
@@ -20834,17 +25068,38 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 					else:
 						var local_cards = tgt.get("hand_cards", [])
 						local_card = local_cards[idx] if idx >= 0 and idx < local_cards.size() else {}
-					var slot_label = "🏛️ BỎ LÁ NÀY" if effect_type == "COT_KINH_DISCARD" else "🖐️ TRÊN TAY"
+					var slot_label = "📚 BỎ LÁ NÀY" if effect_type == "VAN_SACH_KEEP" else ("🏛️ BỎ LÁ NÀY" if effect_type == "COT_KINH_DISCARD" else "🖐️ TRÊN TAY")
 					_add_visible_card_pick_option(slot_label, str(local_card.get("name", "Lá trên tay")), "hand", token, local_card)
 					continue
 				_add_hidden_card_pick_option(idx, token)
 			elif zone in ["GENERAL", "CHOICE"]:
 				has_options = true
 				var choice := Button.new()
-				choice.custom_minimum_size = Vector2(112, 52)
+				choice.custom_minimum_size = Vector2(148, 56)
 				choice.text = str(s_opt.get("label", "Chọn"))
+				choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				choice.add_theme_font_size_override("font_size", 14)
+				choice.add_theme_color_override("font_color", Color("#ffe9a8"))
+				choice.add_theme_color_override("font_hover_color", Color("#fff6d8"))
+				var choice_style := StyleBoxFlat.new()
+				choice_style.bg_color = Color("#0d2f24f2")
+				choice_style.border_color = Color("#c9a227")
+				choice_style.set_border_width_all(2)
+				choice_style.set_corner_radius_all(10)
+				choice_style.shadow_color = Color(0, 0, 0, 0.45)
+				choice_style.shadow_size = 4
+				choice_style.content_margin_left = 10
+				choice_style.content_margin_right = 10
+				choice_style.content_margin_top = 6
+				choice_style.content_margin_bottom = 6
+				choice.add_theme_stylebox_override("normal", choice_style)
+				var choice_hover := choice_style.duplicate() as StyleBoxFlat
+				choice_hover.bg_color = Color("#17573f")
+				choice_hover.border_color = Color("#ffe27a")
+				choice.add_theme_stylebox_override("hover", choice_hover)
+				choice.add_theme_stylebox_override("pressed", choice_hover)
 				if zone == "GENERAL":
-					choice.text += "\nGhế %d" % int(s_opt.get("targetSeat", 0))
+					choice.text += "\nGhế %d"% int(s_opt.get("targetSeat", 0))
 				var option := {"type": zone, "token": token, "label": choice.text, "button": choice}
 				choice.pressed.connect(func(): _select_card_pick_option(option))
 				card_pick_options_hbox.add_child(choice)
@@ -20878,7 +25133,7 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 				var owner_seat = int(s_opt.get("ownerSeat", s_opt.get("targetSeat", 0)))
 				if (effect_type == "UU_THIEP" or (owner_seat > 0 and owner_seat != target_seat)) and generals_data.has(owner_seat):
 					var owner_name = generals_data[owner_seat].get("name", "Ghế %d" % owner_seat)
-					slot_title = "%s (%s)" % [slot_title, owner_name]
+					slot_title = "%s (%s)"% [slot_title, owner_name]
 				_add_visible_card_pick_option(slot_title, item_name, "equipment", token, c_dict, owner_seat)
 			elif zone == "AN_TICH":
 				has_options = true
@@ -20924,8 +25179,8 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 			has_options = true
 			var eq_info = _find_general_equipment_card(tgt, tgt["equipped_treasure"])
 			var eq_id = str(eq_info.get("id", tgt["equipped_treasure"]))
-			var treasure_slot_title := "🐯 BẢO VẬT" if "hổ phù" in str(tgt["equipped_treasure"]).to_lower() else "🥁 BẢO VẬT"
-			_add_visible_card_pick_option(treasure_slot_title, tgt["equipped_treasure"], "treasure", "EQUIPMENT:%s" % eq_id, eq_info)
+			var treasure_slot_title := "BẢO VẬT"if "hổ phù"in str(tgt["equipped_treasure"]).to_lower() else "BẢO VẬT"
+			_add_visible_card_pick_option(treasure_slot_title, tgt["equipped_treasure"], "treasure", "EQUIPMENT:%s"% eq_id, eq_info)
 
 		var local_judgements = [
 			["has_dai_hong_thuy", "Đại Hồng Thủy", "dai_hong_thuy"],
@@ -20941,13 +25196,14 @@ func _show_card_pick_modal(is_steal: bool, target_seat: int, selection_data: Dic
 
 	if not has_options:
 		card_pick_modal.visible = false
-		desc_text.text = "ℹ️ %s không có bài trên tay hoặc trang bị nào để cướp/hủy!" % tgt["name"]
+		desc_text.text = "ℹ %s không có bài trên tay hoặc trang bị nào để cướp/hủy!"% tgt["name"]
 		return
 
 	_layout_card_pick_rows()
 	card_pick_status_lbl.visible = effect_type not in ["", "TARGET_CARD"]
 	card_pick_status_lbl.text = "Chưa chọn"
 	card_pick_confirm_btn.disabled = true
+	_raise_card_pick_modal()
 	card_pick_modal.visible = true
 
 
@@ -20984,9 +25240,10 @@ func _show_an_dan_transfer(options: Array) -> void:
 	else:
 		card_pick_status_lbl.text = "Không còn lá nào có thể chuyển"
 		_layout_card_pick_rows()
+	_raise_card_pick_modal()
 	card_pick_modal.show()
 	current_waiting_timer = maxf(current_waiting_timer, 0.0)
-	card_pick_status_lbl.text = "Chuyển đến · %ds" % int(ceil(current_waiting_timer))
+	card_pick_status_lbl.text = "Chuyển đến · %ds"% int(ceil(current_waiting_timer))
 
 func _add_an_dan_card(row: HBoxContainer, seat: int, info: Dictionary) -> VBoxContainer:
 	var card_size := Vector2(66, 88) if size.y < 500 else Vector2(96, 130)
@@ -21025,7 +25282,7 @@ func _select_an_dan_source(card: CardUI, group: Array, opening := false) -> void
 	var source_scroll := card_pick_hand_scroll.scroll_horizontal
 	_layout_card_pick_rows()
 	card_pick_hand_scroll.scroll_horizontal = source_scroll
-	card_pick_status_lbl.text = "Chuyển đến · %ds" % int(ceil(current_waiting_timer))
+	card_pick_status_lbl.text = "Chuyển đến · %ds"% int(ceil(current_waiting_timer))
 
 func _select_an_dan_destination(card: CardUI, option: Dictionary) -> void:
 	if card_pick_submission_pending:
@@ -21079,7 +25336,7 @@ func _add_hidden_card_pick_option(index: int, token: String) -> void:
 	btn.tooltip_text = "Lá úp %d" % (index + 1)
 	btn.accessibility_name = btn.tooltip_text
 	btn.icon = preload("res://assets/ui/card_back_bg.png")
-	btn.expand_icon = true
+	btn.expand_icon = false
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var frame := StyleBoxFlat.new()
 	frame.bg_color = Color("#151a26")
@@ -21095,6 +25352,7 @@ func _add_hidden_card_pick_option(index: int, token: String) -> void:
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(number)
 	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	btn.mouse_filter = MOUSE_FILTER_STOP
 	var opt := {"type": "hand", "index": index, "token": token, "label": btn.tooltip_text, "button": btn}
 	btn.pressed.connect(_select_card_pick_option.bind(opt))
 	card_pick_options_hbox.add_child(btn)
@@ -21113,7 +25371,11 @@ func _add_visible_card_pick_option(slot_title: String, item_name: String, option
 		str(info.get("desc", info.get("description", ""))),
 		int(info.get("subType", -1))
 	)
-	var opt = {"type": option_type, "item_name": item_name, "token": token, "label": "%s: %s" % [slot_title, item_name], "button": card_ui, "card": info, "owner_seat": owner_seat}
+	var opt = {"type": option_type, "item_name": item_name, "token": token, "label": "%s: %s"% [slot_title, item_name], "button": card_ui, "card": info, "owner_seat": owner_seat}
+	card_ui.mouse_filter = MOUSE_FILTER_PASS
+	if is_instance_valid(card_ui.click_button):
+		card_ui.click_button.mouse_filter = MOUSE_FILTER_STOP
+		card_ui.move_child(card_ui.click_button, card_ui.get_child_count() - 1)
 	card_ui.card_clicked.connect(func(_card): _select_card_pick_option(opt))
 	card_pick_equipment_hbox.add_child(card_ui)
 
@@ -21125,8 +25387,8 @@ func _select_card_pick_option(opt: Dictionary) -> void:
 		var st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 		if st:
 			if card_pick_effect_type == "THANG_MOC":
-				st.border_color = Color(0.6, 0.65, 0.8, 0.7)
-				st.bg_color = Color(0.18, 0.15, 0.28, 0.95)
+				st.border_color = Color("#8fa892b3")
+				st.bg_color = Color("#0e2a20e6")
 			else:
 				st.border_color = Color("#544c3f")
 	for card in card_pick_equipment_hbox.get_children():
@@ -21141,21 +25403,21 @@ func _select_card_pick_option(opt: Dictionary) -> void:
 			if active_st:
 				if card_pick_effect_type == "THANG_MOC":
 					active_st.border_color = Color(1.0, 0.95, 0.35, 1.0)
-					active_st.bg_color = Color(0.35, 0.22, 0.52, 0.98)
+					active_st.bg_color = Color("#5c3d08")
 				else:
 					active_st.border_color = Color(1.0, 0.95, 0.35, 1.0)
 	if opt.has("confirm_text"):
 		card_pick_confirm_btn.text = str(opt["confirm_text"])
 	elif card_pick_effect_type in ["", "TARGET_CARD"]:
 		var choice = str(opt.get("item_name", opt.label))
-		card_pick_confirm_btn.text = "%s %s" % ["Cướp" if card_pick_is_steal else "Phá", choice]
+		card_pick_confirm_btn.text = "%s %s"% ["Cướp"if card_pick_is_steal else "Phá", choice]
 	if card_pick_effect_type == "THANG_MOC":
-		card_pick_status_lbl.text = "👉 Đã chọn: %s (Bấm [Xác nhận] để kích hoạt)" % opt.get("label", "")
+		card_pick_status_lbl.text = "Đã chọn: %s (Bấm [Xác nhận] để kích hoạt)"% opt.get("label", "")
 	elif card_pick_effect_type == "COT_KINH_DISCARD":
-		card_pick_status_lbl.text = "👉 Đã chọn bỏ: %s" % opt.get("label", "")
-		card_pick_confirm_btn.text = "🏛️ XÁC NHẬN BỎ [%s]" % str(opt.get("item_name", "LÁ NÀY")).to_upper()
+		card_pick_status_lbl.text = "Đã chọn bỏ: %s"% opt.get("label", "")
+		card_pick_confirm_btn.text = "XÁC NHẬN BỎ [%s]"% str(opt.get("item_name", "LÁ NÀY")).to_upper()
 	else:
-		card_pick_status_lbl.text = "👉 Đã chọn: %s" % opt.get("label", "")
+		card_pick_status_lbl.text = "Đã chọn: %s"% opt.get("label", "")
 	card_pick_confirm_btn.disabled = false
 
 func _clear_card_pick_rows() -> void:
@@ -21188,6 +25450,50 @@ func _layout_card_pick_rows() -> void:
 func _on_card_pick_confirmed() -> void:
 	if selected_card_pick_option.is_empty() or card_pick_target_seat <= 0:
 		return
+	if not skill_choice_pending.is_empty():
+		var pending_choice = skill_choice_pending.duplicate()
+		skill_choice_pending.clear()
+		card_pick_decline_respond = false
+		var dim_choice := card_pick_modal.get_node_or_null("Dim") as Control
+		if dim_choice:
+			dim_choice.offset_bottom = 0.0
+		var token_choice := str(selected_card_pick_option.get("token", selected_card_pick_option.get("id", "")))
+		card_pick_modal.visible = false
+		card_pick_confirm_btn.disabled = true
+		selected_card_pick_option.clear()
+		card_pick_effect_type = ""
+		card_pick_target_seat = -1
+		match str(pending_choice.get("kind", "")):
+			"mat_hieu_remove":
+				NetworkClient.send_use_skill("Mật Hiệu", 0, token_choice.replace("EQUIP:", ""))
+			"dia_dao_fill":
+				NetworkClient.send_use_skill("Địa Đạo", 0, token_choice.replace("HAND:", ""), {"fillHam": true})
+			"giau_vang_reorder":
+				NetworkClient.send_use_skill("Giấu Vàng", 0, token_choice.replace("MAM:", ""), {"reorder": true, "mamCardId": token_choice.replace("MAM:", "")})
+			"giau_vang_place":
+				if token_choice.begins_with("SECOND:"):
+					NetworkClient.send_use_skill("Giấu Vàng", 0, "%s|%s" % [str(pending_choice.get("firstId", "")), token_choice.replace("SECOND:", "")])
+				else:
+					NetworkClient.send_use_skill("Giấu Vàng", 0, str(pending_choice.get("firstId", "")))
+			"mong_luc":
+				NetworkClient.send_use_skill("Mộng Lục", 0, token_choice.replace("PAIR:", ""))
+			"thuan_hoa":
+				if token_choice.begins_with("HEAL:"):
+					NetworkClient.send_use_skill("Thuận Hóa", int(token_choice.replace("HEAL:", "")), "", {"mode": "HEAL"})
+				else:
+					NetworkClient.send_use_skill("Thuận Hóa", 0, "", {"mode": "DRAW"})
+			"nghe_an_expand":
+				NetworkClient.send_use_skill("Nghệ An", int(token_choice.replace("SEAT:", "")), "", {"ngheAnExpand": true})
+			"truyen_nghe":
+				NetworkClient.send_use_skill("Truyền Nghệ", int(pending_choice.get("target", 0)), "", {"mode": token_choice})
+			"da_tap":
+				NetworkClient.send_use_skill("Dạ Tập", int(pending_choice.get("target", 0)), str(pending_choice.get("cardId", "")), {"equipId": token_choice.replace("EQUIP:", "")})
+		_refresh_local_skill_buttons(my_seat)
+		return
+	card_pick_decline_respond = false
+	var pick_dim_done := card_pick_modal.get_node_or_null("Dim") as Control
+	if pick_dim_done:
+		pick_dim_done.offset_bottom = 0.0
 	var effect_type = card_pick_effect_type
 	var opt = selected_card_pick_option
 	card_pick_modal.visible = false
@@ -21249,7 +25555,7 @@ func _on_card_pick_confirmed() -> void:
 		card_pick_current_selection.clear()
 		card_pick_modal.visible = false
 
-		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 			NetworkClient.send_use_skill("Chuyên Chế", target_seat, cost_card_id, target_equip_id)
 		else:
 			_execute_local_chuyen_che(target_seat, cost_card_id, cost_card_node, item_name, opt)
@@ -21264,7 +25570,7 @@ func _on_card_pick_confirmed() -> void:
 		else:
 			target_token = "EQUIPMENT:%s" % opt.get("item_name", "")
 
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		card_pick_submission_pending = true
 		card_pick_submitted_selection_id = _get_target_card_selection_id(card_pick_current_selection)
 		reaction_submission_pending = true
@@ -21279,6 +25585,12 @@ func _on_card_pick_confirmed() -> void:
 			selected_card_pick_option.clear()
 			card_pick_modal.visible = false
 			return
+		elif card_pick_effect_type == "DU_CHAN_COLOR":
+			if not du_chan_pending_card_id.is_empty():
+				NetworkClient.send_use_skill("Dự Chấn", 0, du_chan_pending_card_id, {"color": str(target_token)})
+				du_chan_pending_card_id = ""
+			else:
+				NetworkClient.send_respond_action(true, str(target_token))
 		elif card_pick_effect_type == "DAI_VIET_COLOR":
 			NetworkClient.send_respond_action(true, "", target_token)
 		elif card_pick_effect_type == "AN_TICH_DEFENSE":
@@ -21295,7 +25607,7 @@ func _on_card_pick_confirmed() -> void:
 
 		if card_pick_effect_type == "DAI_VIET_COLOR":
 			var chosen_color = str(target_token).replace("DAI_VIET:", "")
-			_add_log("🎨 [ĐẠI VIỆT] Đã chọn màu %s." % chosen_color)
+			_add_log("🎨 [ĐẠI VIỆT] Đã chọn màu %s." % {"RED": "Đỏ", "ORANGE": "Cam", "WHITE": "Cam", "BLUE": "Xanh Dương", "YELLOW": "Xanh Dương", "BLACK": "Đen"}.get(chosen_color, chosen_color))
 			card_pick_effect_type = ""
 			card_pick_target_seat = -1
 			selected_card_pick_option.clear()
@@ -21496,6 +25808,33 @@ func _on_card_pick_confirmed() -> void:
 	_reset_player_turn_timer()
 
 func _hide_card_pick_modal() -> void:
+	if not skill_choice_pending.is_empty():
+		skill_choice_pending.clear()
+		card_pick_decline_respond = false
+		card_pick_modal.visible = false
+		var dim_cancel := card_pick_modal.get_node_or_null("Dim") as Control
+		if dim_cancel:
+			dim_cancel.offset_bottom = 0.0
+		card_pick_effect_type = ""
+		card_pick_target_seat = -1
+		selected_card_pick_option.clear()
+		desc_text.text = "Đã hủy lựa chọn kỹ năng."
+		return
+	if card_pick_decline_respond and card_pick_effect_type == "DU_CHAN_COLOR":
+		card_pick_decline_respond = false
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
+			reaction_submission_pending = true
+			card_pick_submission_pending = true
+			reaction_submission_version = last_server_version
+			NetworkClient.send_respond_action(false, "")
+		card_pick_modal.visible = false
+		var pick_dim_hide := card_pick_modal.get_node_or_null("Dim") as Control
+		if pick_dim_hide:
+			pick_dim_hide.offset_bottom = 0.0
+		card_pick_effect_type = ""
+		card_pick_target_seat = -1
+		selected_card_pick_option.clear()
+		return
 	if card_pick_effect_type == "PHA_TONG":
 		var pending_data = pending_pha_tong_data.duplicate()
 		pending_pha_tong_data.clear()
@@ -21520,7 +25859,7 @@ func _hide_card_pick_modal() -> void:
 		)
 		return
 	if card_pick_effect_type == "THANG_MOC":
-		if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+		if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 			reaction_submission_pending = true
 			card_pick_submission_pending = true
 			card_pick_submitted_selection_id = "THANG_MOC_SUBMITTED"
@@ -21569,30 +25908,30 @@ func _find_card_dict_by_name(c_name: String) -> Dictionary:
 func _activate_ho_phu_skill() -> void:
 	var owner_data = generals_data.get(my_seat, {})
 	if not ("hổ phù" in str(owner_data.get("equipped_treasure", "")).to_lower()):
-		desc_text.text = "⚠️ Bạn chưa trang bị Hổ Phù Trần Triều."
+		desc_text.text = "Bạn chưa trang bị Hổ Phù Trần Triều."
 		_clear_treasure_targeting()
 		return
 	if bool(owner_data.get("ho_phu_used", false)) or ("HoPhu" in (owner_data.get("used_skills_keys", []) as Array)):
-		desc_text.text = "⚠️ [HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
+		desc_text.text = "[HỔ PHÙ] chỉ dùng 1 lần mỗi lượt."
 		_clear_treasure_targeting()
 		return
 	if selected_target_seat <= 0 or selected_target_seat == my_seat or not generals_data.has(selected_target_seat) or not generals_data[selected_target_seat].get("is_alive", false):
-		desc_text.text = "⚠️ Hổ Phù cần chọn 1 tướng khác còn sống."
+		desc_text.text = "Hổ Phù cần chọn 1 tướng khác còn sống."
 		return
 	if selected_card_ui == null or not is_instance_valid(selected_card_ui):
-		desc_text.text = "⚠️ Hổ Phù cần chọn 1 lá trên tay để giao."
+		desc_text.text = "Hổ Phù cần chọn 1 lá trên tay để giao."
 		return
 
 	var given_card = _get_card_info_from_ui(selected_card_ui)
 	var given_id = str(given_card.get("id", ""))
 	if given_id.is_empty():
-		desc_text.text = "⚠️ Không tìm được lá bài cần giao."
+		desc_text.text = "Không tìm được lá bài cần giao."
 		return
 
 	var target = generals_data[selected_target_seat]
 	_play_smart_card_rays("Hổ Phù Trần Triều", my_seat, [selected_target_seat], selected_card_ui)
 	owner_data["ho_phu_used"] = true
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		NetworkClient.send_use_skill("Hổ Phù Trần Triều", selected_target_seat, given_id)
 	else:
 		_discard_player_card(selected_card_ui)
@@ -21619,18 +25958,18 @@ func _activate_drum_skill(target_seat: int) -> void:
 	var tgt = generals_data.get(target_seat, {})
 	var owner_data = generals_data.get(my_seat, {})
 	if not ("trống đồng" in str(owner_data.get("equipped_treasure", "")).to_lower()):
-		desc_text.text = "⚠️ Bạn chưa trang bị Trống Đồng Đông Sơn."
+		desc_text.text = "Bạn chưa trang bị Trống Đồng Đông Sơn."
 		_clear_treasure_targeting()
 		return
 	if bool(owner_data.get("diem_trong_used", false)) or ("DiemTrong" in (owner_data.get("used_skills_keys", []) as Array)):
-		desc_text.text = "⚠️ [ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
+		desc_text.text = "[ĐIỂM TRỐNG] chỉ dùng 1 lần mỗi lượt."
 		_clear_treasure_targeting()
 		return
 	if target_seat == my_seat or tgt.is_empty() or not tgt.get("is_alive", false):
-		desc_text.text = "⚠️ Điểm Trống cần chọn 1 tướng khác còn sống."
+		desc_text.text = "Điểm Trống cần chọn 1 tướng khác còn sống."
 		return
 	if int(tgt.get("hand_count", 0)) <= 0 and tgt.get("hand_cards", []).is_empty():
-		desc_text.text = "⚠️ %s không có bài trên tay để Điểm Trống!" % tgt.get("name", "Mục tiêu")
+		desc_text.text = "%s không có bài trên tay để Điểm Trống!"% tgt.get("name", "Mục tiêu")
 		return
 	is_targeting_drum_skill = false
 	_set_treasure_skill_selected(false)
@@ -21645,7 +25984,7 @@ func _activate_drum_skill(target_seat: int) -> void:
 	_animate_showcase_card("Trống Đồng Đông Sơn", "🥁 Kích hoạt [Điểm Trống] lên %s!" % tgt_name)
 	_add_log("🥁 <b>%s</b> phát động [Điểm Trống] lên <b>%s</b>!" % [my_name, tgt_name])
 
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		owner_data["diem_trong_used"] = true
 		NetworkClient.send_use_skill("Điểm Trống", target_seat)
 	else:
@@ -21665,11 +26004,11 @@ func _execute_local_drum_skill(caster_seat: int, target_seat: int) -> void:
 			_add_log("🥁 Bạn không có bài trên tay để Điểm Trống.")
 			return
 		_prompt_reaction_modal(
-			"🥁 ĐIỂM TRỐNG - TRỐNG ĐỒNG",
+			"ĐIỂM TRỐNG - TRỐNG ĐỒNG",
 			"🥁 %s dùng Điểm Trống lên bạn!\nBạn phải chọn: BỎ 1 LÁ BÀI trên tay hoặc LỘ TOÀN BỘ BÀI cho %s xem." % [caster_name, caster_name],
 			"Bài",
-			"👁️ LỘ BÀI TRÊN TAY",
-			"🗑️ BỎ",
+			"LỘ BÀI TRÊN TAY",
+			"BỎ",
 			40.0,
 			false,
 			true,
@@ -21723,29 +26062,27 @@ func _execute_local_drum_skill(caster_seat: int, target_seat: int) -> void:
 
 func _execute_local_van_an(target_seat: int, card_nodes: Array) -> void:
 	if local_van_an_uses >= 2:
-		desc_text.text = "⚠️ [VẠN AN] chỉ dùng tối đa 2 lần mỗi lượt."
+		desc_text.text = "[VẠN AN] chỉ dùng tối đa 2 lần mỗi lượt."
 		return
 	if target_seat <= 0 or not generals_data.has(target_seat):
-		desc_text.text = "⚠️ [VẠN AN] cần chọn 1 người chơi khác."
+		desc_text.text = "[VẠN AN] cần chọn 1 người chơi khác."
 		return
 	var tgt = generals_data[target_seat]
 	if _hero_has_skill(tgt, "thuy_chien"):
-		desc_text.text = "⚠️ %s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!" % tgt["name"]
+		desc_text.text = "%s có kỹ năng [Thủy Chiến], không thể trở thành mục tiêu của Bãi Cọc Bạch Đằng!"% tgt["name"]
 		return
 	if tgt.get("has_bai_coc", false):
-		desc_text.text = "⚠️ %s đã có Bãi Cọc Bạch Đằng." % tgt["name"]
+		desc_text.text = "%s đã có Bãi Cọc Bạch Đằng."% tgt["name"]
 		return
 
 	for c_node in card_nodes:
 		if is_instance_valid(c_node):
 			_discard_player_card(c_node)
 
-	var is_first_use := (local_van_an_uses == 0)
 	local_van_an_uses += 1
 
-	if is_first_use:
-		var drawn = _draw_card_from_pile()
-		_add_card_to_player_hand(drawn)
+	var drawn = _draw_card_from_pile()
+	_add_card_to_player_hand(drawn)
 
 	tgt["has_bai_coc"] = true
 	tgt["bai_coc_caster_seat"] = my_seat
@@ -21757,7 +26094,7 @@ func _execute_local_van_an(target_seat: int, card_nodes: Array) -> void:
 	_add_log("🏯 %s bỏ 2 lá trên tay kích hoạt [Vạn An], đặt Bãi Cọc Bạch Đằng lên %s.%s" % [
 		generals_data[my_seat]["name"],
 		tgt["name"],
-		" Lần đầu sử dụng trong lượt: rút 1 lá." if is_first_use else ""
+		" Rút 1 lá bài."
 	])
 
 func _ensure_drum_reveal_modal() -> void:
@@ -21786,7 +26123,7 @@ func _ensure_drum_reveal_modal() -> void:
 	drum_reveal_panel = panel
 	panel.custom_minimum_size = Vector2(840, 440)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.1, 0.18, 0.98)
+	style.bg_color = Color("#0a241af5")
 	style.border_width_left = 3
 	style.border_width_top = 3
 	style.border_width_right = 3
@@ -21816,7 +26153,7 @@ func _ensure_drum_reveal_modal() -> void:
 	margin.add_child(vbox)
 
 	drum_reveal_title_lbl = Label.new()
-	drum_reveal_title_lbl.text = "🥁 ĐIỂM TRỐNG - TRỐNG ĐỒNG ĐÔNG SƠN"
+	drum_reveal_title_lbl.text = "ĐIỂM TRỐNG - TRỐNG ĐỒNG ĐÔNG SƠN"
 	drum_reveal_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	drum_reveal_title_lbl.add_theme_font_size_override("font_size", 20)
 	drum_reveal_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
@@ -21826,7 +26163,7 @@ func _ensure_drum_reveal_modal() -> void:
 	drum_reveal_desc_lbl.text = "Mục tiêu đã chọn lộ toàn bộ bài trên tay cho bạn xem:"
 	drum_reveal_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	drum_reveal_desc_lbl.add_theme_font_size_override("font_size", 12)
-	drum_reveal_desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.98, 1.0))
+	drum_reveal_desc_lbl.add_theme_color_override("font_color", Color("#efe6cf"))
 	vbox.add_child(drum_reveal_desc_lbl)
 
 	var scroll = ScrollContainer.new()
@@ -21843,7 +26180,7 @@ func _ensure_drum_reveal_modal() -> void:
 	scroll.add_child(drum_reveal_cards_box)
 
 	drum_reveal_status_lbl = Label.new()
-	drum_reveal_status_lbl.text = "💡 Chạm hoặc nhấp vào từng lá bài để xem chi tiết tác dụng & mô tả."
+	drum_reveal_status_lbl.text = "Chạm hoặc nhấp vào từng lá bài để xem chi tiết tác dụng & mô tả."
 	drum_reveal_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	drum_reveal_status_lbl.add_theme_font_size_override("font_size", 12)
 	drum_reveal_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55, 1.0))
@@ -21854,10 +26191,10 @@ func _ensure_drum_reveal_modal() -> void:
 	vbox.add_child(btn_hbox)
 
 	drum_reveal_close_btn = Button.new()
-	drum_reveal_close_btn.text = "✅ ĐÃ XEM XONG (ĐÓNG)"
-	drum_reveal_close_btn.custom_minimum_size = Vector2(240, 42)
+	drum_reveal_close_btn.text = "ĐÃ XEM XONG (ĐÓNG)"
+	drum_reveal_close_btn.custom_minimum_size = Vector2(240, 48)
 	var btn_style = StyleBoxFlat.new()
-	btn_style.bg_color = Color(0.18, 0.28, 0.45, 0.95)
+	btn_style.bg_color = Color("#d9a441")
 	btn_style.border_width_left = 2
 	btn_style.border_width_top = 2
 	btn_style.border_width_right = 2
@@ -21885,15 +26222,16 @@ func _layout_drum_reveal_modal() -> void:
 		return
 	var viewport := get_viewport_rect().size
 	var compact := viewport.x < 700.0 or viewport.y < 480.0
-	drum_reveal_panel.custom_minimum_size = Vector2(minf(840.0, maxf(280.0, viewport.x - 24.0)), minf(440.0, maxf(220.0, viewport.y - 24.0)))
+	# HINH-BO-UI-CHAM: compact panel neo tren tay bai (day <= H-132), khong che tay.
+	drum_reveal_panel.custom_minimum_size = Vector2(minf(840.0, maxf(280.0, viewport.x - 24.0)), minf(440.0, maxf(220.0, viewport.y - (132.0 if compact else 24.0))))
 	drum_reveal_margin.add_theme_constant_override("margin_left", 12 if compact else 24)
 	drum_reveal_margin.add_theme_constant_override("margin_right", 12 if compact else 24)
 	drum_reveal_margin.add_theme_constant_override("margin_top", 10 if compact else 18)
 	drum_reveal_margin.add_theme_constant_override("margin_bottom", 10 if compact else 18)
 	drum_reveal_vbox.add_theme_constant_override("separation", 6 if compact else 12)
-	drum_reveal_scroll.custom_minimum_size = Vector2(0, clampf(viewport.y * 0.38, 84.0, 215.0))
+	drum_reveal_scroll.custom_minimum_size = Vector2(0, clampf(viewport.y * (0.27 if compact else 0.38), 84.0, 215.0))
 	drum_reveal_title_lbl.add_theme_font_size_override("font_size", 15 if compact else 20)
-	drum_reveal_close_btn.custom_minimum_size = Vector2(minf(240.0, viewport.x - 56.0), 42.0)
+	drum_reveal_close_btn.custom_minimum_size = Vector2(minf(240.0, viewport.x - 56.0), 48.0)
 
 
 func _fit_centered_battle_popup(panel: Control, base_size: Vector2) -> void:
@@ -21955,7 +26293,7 @@ func _layout_phong_duyen_modal() -> void:
 	phong_duyen_skip_btn.custom_minimum_size.y = 44.0 if compact else 36.0
 
 
-func _show_drum_reveal_modal(target_seat: int, cards: Array, reveal_source: String = "🥁 ĐIỂM TRỐNG") -> void:
+func _show_drum_reveal_modal(target_seat: int, cards: Array, reveal_source: String = "ĐIỂM TRỐNG") -> void:
 	_ensure_drum_reveal_modal()
 	if not generals_data.has(target_seat):
 		return
@@ -21965,9 +26303,9 @@ func _show_drum_reveal_modal(target_seat: int, cards: Array, reveal_source: Stri
 	for c in drum_reveal_cards_box.get_children():
 		c.queue_free()
 
-	drum_reveal_title_lbl.text = "%s: TOÀN BỘ BÀI TRÊN TAY CỦA %s" % [reveal_source, tgt_name.to_upper()]
-	drum_reveal_desc_lbl.text = "🎯 %s đã chọn lộ toàn bộ bài trên tay (%d lá) cho bạn xem:" % [tgt_name, cards.size()]
-	drum_reveal_status_lbl.text = "💡 Chạm hoặc nhấp vào từng lá bài để xem chi tiết tác dụng & thuộc tính."
+	drum_reveal_title_lbl.text = "%s: TOÀN BỘ BÀI TRÊN TAY CỦA %s"% [reveal_source, tgt_name.to_upper()]
+	drum_reveal_desc_lbl.text = "%s đã chọn lộ toàn bộ bài trên tay (%d lá) cho bạn xem:"% [tgt_name, cards.size()]
+	drum_reveal_status_lbl.text = "Chạm hoặc nhấp vào từng lá bài để xem chi tiết tác dụng & thuộc tính."
 
 	for i in range(cards.size()):
 		var c_info = cards[i]
@@ -22007,7 +26345,7 @@ func _show_drum_reveal_modal(target_seat: int, cards: Array, reveal_source: Stri
 			AudioManager.play_card_select()
 			var s_icon = _get_suit_icon(captured_suit)
 			var r_str = _format_rank(captured_rank)
-			drum_reveal_status_lbl.text = "👉 [%s %s %s]: %s" % [s_icon, r_str, captured_name, captured_desc]
+			drum_reveal_status_lbl.text = "[%s %s %s]: %s"% [s_icon, r_str, captured_name, captured_desc]
 		)
 
 	AudioManager.play_skill()
@@ -22033,15 +26371,15 @@ func _prompt_song_cung_modal(target_seat: int, timeout_sec: float = 40.0, damage
 	var tgt = generals_data.get(target_seat, {})
 	var tgt_name = tgt.get("name", "Ghế %d" % target_seat) if tgt is Dictionary else "Ghế %d" % target_seat
 
-	dodge_title_lbl.text = "🏹 SONG CUNG MƯỜNG NHẠ"
-	dodge_desc_lbl.text = "Bỏ 2 lá trên tay hoặc đang trang bị để Trảm xuyên Đỡ, gây %d sát thương lên %s." % [song_cung_pending_damage, tgt_name]
+	dodge_title_lbl.text = "SONG CUNG MƯỜNG NHẠ"
+	dodge_desc_lbl.text = "Bỏ 2 lá trên tay hoặc đang trang bị để Trảm xuyên Đỡ, gây %d sát thương lên %s."% [song_cung_pending_damage, tgt_name]
 	if dodge_timer_lbl:
-		dodge_timer_lbl.text = "⏳ Còn lại: %ds" % int(timeout_sec)
+		dodge_timer_lbl.text = "⏳ Còn lại: %ds"% int(timeout_sec)
 
 	if dodge_khien_may_btn:
 		dodge_khien_may_btn.visible = false
 
-	dodge_pass_btn.text = "❌ BỎ QUA"
+	dodge_pass_btn.text = "BỎ QUA"
 	dodge_pass_btn.visible = true
 	dodge_pass_btn.disabled = false
 
@@ -22089,7 +26427,7 @@ func _handle_song_cung_card_selection(card_node: Control) -> void:
 
 func _update_song_cung_ui() -> void:
 	var count = selected_song_cung_card_nodes.size()
-	dodge_confirm_btn.text = "BỎ 2 LÁ (%d/2)" % count
+	dodge_confirm_btn.text = "BỎ 2 LÁ (%d/2)"% count
 	dodge_confirm_btn.disabled = (count != 2)
 
 	var tgt = generals_data.get(song_cung_target_seat, {})
@@ -22099,17 +26437,17 @@ func _update_song_cung_ui() -> void:
 		var n1 = _get_card_info_from_ui(selected_song_cung_card_nodes[0]).get("name", "Lá 1")
 		var n2 = _get_card_info_from_ui(selected_song_cung_card_nodes[1]).get("name", "Lá 2")
 		if dodge_selected_lbl:
-			dodge_selected_lbl.text = "%s + %s" % [n1, n2]
-		desc_text.text = "🏹 Đã chọn đủ 2 lá! Bấm nút để bỏ qua Đỡ: Trảm gây %d sát thương lên %s." % [song_cung_pending_damage, tgt_name]
+			dodge_selected_lbl.text = "%s + %s"% [n1, n2]
+		desc_text.text = "Đã chọn đủ 2 lá! Bấm nút để bỏ qua Đỡ: Trảm gây %d sát thương lên %s."% [song_cung_pending_damage, tgt_name]
 	elif count == 1:
 		var n1 = _get_card_info_from_ui(selected_song_cung_card_nodes[0]).get("name", "Lá 1")
 		if dodge_selected_lbl:
-			dodge_selected_lbl.text = "%s · Chọn thêm 1 lá" % n1
-		desc_text.text = "🏹 Hãy chọn thêm 1 lá trên tay hoặc đang mang (1/2), hoặc bấm BỎ QUA."
+			dodge_selected_lbl.text = "%s · Chọn thêm 1 lá"% n1
+		desc_text.text = "Hãy chọn thêm 1 lá trên tay hoặc đang mang (1/2), hoặc bấm BỎ QUA."
 	else:
 		if dodge_selected_lbl:
 			dodge_selected_lbl.text = "Chọn lá đầu tiên"
-		desc_text.text = "🏹 Chạm chọn 2 lá bài trên tay hoặc đang mang để bỏ, hoặc bấm [❌ BỎ QUA]."
+		desc_text.text = "Chạm chọn 2 lá bài trên tay hoặc đang mang để bỏ, hoặc bấm [ BỎ QUA]."
 
 func _close_song_cung_modal() -> void:
 	is_waiting_song_cung = false
@@ -22614,7 +26952,7 @@ func _ensure_doi_do_modal() -> void:
 	var panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(820, 360)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.12, 0.20, 0.98)
+	style.bg_color = Color("#0a241af5")
 	style.border_width_left = 3
 	style.border_width_top = 3
 	style.border_width_right = 3
@@ -22642,7 +26980,7 @@ func _ensure_doi_do_modal() -> void:
 	margin.add_child(vbox)
 
 	var title_lbl = Label.new()
-	title_lbl.text = "🏯 DỜI ĐÔ - LÝ CÔNG UẨN"
+	title_lbl.text = "DỜI ĐÔ - LÝ CÔNG UẨN"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 20)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
@@ -22652,11 +26990,11 @@ func _ensure_doi_do_modal() -> void:
 	desc_lbl.text = "Bạn sẽ bỏ toàn bộ bài trên tay để rút lại số lượng tương đương + 1 lá.\nSau đó, bạn có thể chọn tối đa 4 người chơi để mỗi người rút 1 lá bài:"
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.add_theme_font_size_override("font_size", 12)
-	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.98, 1.0))
+	desc_lbl.add_theme_color_override("font_color", Color("#efe6cf"))
 	vbox.add_child(desc_lbl)
 
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(760, 140)
+	scroll.custom_minimum_size = Vector2(760, 152)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
@@ -22668,7 +27006,7 @@ func _ensure_doi_do_modal() -> void:
 	scroll.add_child(doi_do_grid)
 
 	doi_do_status_lbl = Label.new()
-	doi_do_status_lbl.text = "👉 Đã chọn: 0/4 người chơi."
+	doi_do_status_lbl.text = "Đã chọn: 0/4 người chơi."
 	doi_do_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	doi_do_status_lbl.add_theme_font_size_override("font_size", 12)
 	doi_do_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55, 1.0))
@@ -22680,10 +27018,10 @@ func _ensure_doi_do_modal() -> void:
 	vbox.add_child(btn_hbox)
 
 	doi_do_confirm_btn = Button.new()
-	doi_do_confirm_btn.text = "✅ XÁC NHẬN CHO BÀI (0 NGƯỜI)"
-	doi_do_confirm_btn.custom_minimum_size = Vector2(230, 42)
+	doi_do_confirm_btn.text = "XÁC NHẬN CHO BÀI (0 NGƯỜI)"
+	doi_do_confirm_btn.custom_minimum_size = Vector2(230, 44)
 	var confirm_style = StyleBoxFlat.new()
-	confirm_style.bg_color = Color(0.18, 0.40, 0.22, 0.95)
+	confirm_style.bg_color = Color("#d9a441")
 	confirm_style.border_width_left = 2
 	confirm_style.border_width_top = 2
 	confirm_style.border_width_right = 2
@@ -22700,10 +27038,10 @@ func _ensure_doi_do_modal() -> void:
 	btn_hbox.add_child(doi_do_confirm_btn)
 
 	doi_do_decline_btn = Button.new()
-	doi_do_decline_btn.text = "❌ TỪ CHỐI CHO BÀI (CHỈ RÚT BẢN THÂN)"
-	doi_do_decline_btn.custom_minimum_size = Vector2(280, 42)
+	doi_do_decline_btn.text = "TỪ CHỐI CHO BÀI (CHỈ RÚT BẢN THÂN)"
+	doi_do_decline_btn.custom_minimum_size = Vector2(280, 44)
 	var decline_style = StyleBoxFlat.new()
-	decline_style.bg_color = Color(0.40, 0.20, 0.20, 0.95)
+	decline_style.bg_color = Color("#3d1418e6")
 	decline_style.border_width_left = 2
 	decline_style.border_width_top = 2
 	decline_style.border_width_right = 2
@@ -22720,10 +27058,10 @@ func _ensure_doi_do_modal() -> void:
 	btn_hbox.add_child(doi_do_decline_btn)
 
 	doi_do_cancel_btn = Button.new()
-	doi_do_cancel_btn.text = "🔙 HỦY BỎ"
-	doi_do_cancel_btn.custom_minimum_size = Vector2(120, 42)
+	doi_do_cancel_btn.text = "HỦY BỎ"
+	doi_do_cancel_btn.custom_minimum_size = Vector2(120, 44)
 	var cancel_style = StyleBoxFlat.new()
-	cancel_style.bg_color = Color(0.18, 0.22, 0.28, 0.95)
+	cancel_style.bg_color = Color("#0e2a20e6")
 	cancel_style.border_width_left = 1
 	cancel_style.border_width_top = 1
 	cancel_style.border_width_right = 1
@@ -22758,9 +27096,9 @@ func _show_doi_do_modal() -> void:
 			continue
 
 		var item_box = PanelContainer.new()
-		item_box.custom_minimum_size = Vector2(150, 115)
+		item_box.custom_minimum_size = Vector2(150, 134)
 		var style = StyleBoxFlat.new()
-		style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+		style.bg_color = Color("#0e2a20e6")
 		style.border_width_left = 2
 		style.border_width_top = 2
 		style.border_width_right = 2
@@ -22784,9 +27122,11 @@ func _show_doi_do_modal() -> void:
 		margin.add_child(vbox)
 
 		var is_ally = g.get("isDragon", false) == my_team_is_dragon
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if is_ally else "(Đối Thủ)")
+		var role_tag = _accessibility_role_text(s, is_ally)
 		var name_lbl = Label.new()
-		name_lbl.text = "[%d] %s" % [s, g.get("name", "Ghế %d" % s)]
+		name_lbl.text = "[%d] %s"% [s, g.get("name", "Ghế %d"% s)]
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5, 1.0))
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -22794,20 +27134,21 @@ func _show_doi_do_modal() -> void:
 
 		var role_lbl = Label.new()
 		role_lbl.text = role_tag
-		role_lbl.add_theme_font_size_override("font_size", 10)
+		role_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		role_lbl.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0, 1.0) if (s == my_seat or is_ally) else Color(1.0, 0.5, 0.5, 1.0))
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(role_lbl)
 
 		var hp_lbl = Label.new()
-		hp_lbl.text = "❤️ %d/%d Máu" % [int(g.get("hp", 0)), int(g.get("max_hp", 4))]
-		hp_lbl.add_theme_font_size_override("font_size", 10)
+		hp_lbl.text = _accessibility_hp_text(int(g.get("hp", 0)), int(g.get("max_hp", 4)))
+		hp_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(hp_lbl)
 
 		var check_btn = Button.new()
-		check_btn.text = "☐ CHỌN"
-		check_btn.custom_minimum_size = Vector2(0, 26)
+		check_btn.text = "CHỌN"
+		check_btn.custom_minimum_size = Vector2(0, 44)
+		check_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		check_btn.add_theme_font_size_override("font_size", 11)
 		vbox.add_child(check_btn)
 
@@ -22833,7 +27174,7 @@ func _toggle_doi_do_selection(s: int) -> void:
 		selected_doi_do_seats.erase(s)
 	else:
 		if selected_doi_do_seats.size() >= 4:
-			desc_text.text = "⚠️ [DỜI ĐÔ] chỉ được chọn tối đa 4 người chơi!"
+			desc_text.text = "[DỜI ĐÔ] chỉ được chọn tối đa 4 người chơi!"
 			return
 		selected_doi_do_seats.append(s)
 
@@ -22842,8 +27183,8 @@ func _toggle_doi_do_selection(s: int) -> void:
 
 func _update_doi_do_ui() -> void:
 	var count = selected_doi_do_seats.size()
-	doi_do_status_lbl.text = "👉 Đã chọn: %d/4 người chơi." % count if count > 0 else "👉 Chưa chọn ai (có thể nhấn Xác nhận nếu chỉ muốn cho %d người, hoặc Từ chối)." % count
-	doi_do_confirm_btn.text = "✅ XÁC NHẬN CHO BÀI (%d NGƯỜI)" % count if count > 0 else "✅ XÁC NHẬN (0 NGƯỜI)"
+	doi_do_status_lbl.text = "Đã chọn: %d/4 người chơi."% count if count > 0 else "Chưa chọn ai (có thể nhấn Xác nhận nếu chỉ muốn cho %d người, hoặc Từ chối)."% count
+	doi_do_confirm_btn.text = "XÁC NHẬN CHO BÀI (%d NGƯỜI)"% count if count > 0 else "XÁC NHẬN (0 NGƯỜI)"
 
 	var child_idx = 0
 	for s in range(1, battle_seat_count + 1):
@@ -22858,12 +27199,12 @@ func _update_doi_do_ui() -> void:
 			if is_sel:
 				style.bg_color = Color(0.18, 0.35, 0.22, 0.98)
 				style.border_color = Color(1.0, 0.9, 0.35, 1.0)
-				check_btn.text = "☑ ĐÃ CHỌN"
+				check_btn.text = "ĐÃ CHỌN"
 				check_btn.modulate = Color(1.0, 0.95, 0.4)
 			else:
-				style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+				style.bg_color = Color("#0e2a20e6")
 				style.border_color = Color(0.83, 0.68, 0.22, 0.8)
-				check_btn.text = "☐ CHỌN"
+				check_btn.text = "CHỌN"
 				check_btn.modulate = Color(1, 1, 1)
 		child_idx += 1
 
@@ -22872,7 +27213,7 @@ func _on_doi_do_confirmed() -> void:
 		doi_do_modal.visible = false
 	doi_do_used_this_turn = true
 	var chosen = selected_doi_do_seats.duplicate()
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		var targets_str = ""
 		for i in range(chosen.size()):
 			targets_str += str(chosen[i]) if i == 0 else ("," + str(chosen[i]))
@@ -22885,7 +27226,7 @@ func _on_doi_do_declined() -> void:
 	if doi_do_modal and is_instance_valid(doi_do_modal):
 		doi_do_modal.visible = false
 	doi_do_used_this_turn = true
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		NetworkClient.send_use_skill("Dời Đô", 0, "DECLINE")
 	else:
 		_execute_local_doi_do([])
@@ -23073,7 +27414,7 @@ func _execute_local_doi_do(chosen_seats: Array) -> void:
 	_update_action_btn()
 
 # ==========================================================
-# 📜 MƯU ĐỊNH - ĐÀO CAM MỘC MODAL
+# 📜 MƯU ĐỊNH - ĐÀO XANH DƯƠNG MỘC MODAL
 # ==========================================================
 func _ensure_muu_dinh_modal() -> void:
 	if muu_dinh_modal != null and is_instance_valid(muu_dinh_modal):
@@ -23103,7 +27444,7 @@ func _ensure_muu_dinh_modal() -> void:
 		minf(470.0, maxf(300.0, viewport_size.y - 32.0))
 	)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.12, 0.20, 0.98)
+	style.bg_color = Color("#0a241af5")
 	style.border_width_left = 3
 	style.border_width_top = 3
 	style.border_width_right = 3
@@ -23126,13 +27467,18 @@ func _ensure_muu_dinh_modal() -> void:
 	margin.add_theme_constant_override("margin_bottom", 18)
 	panel.add_child(margin)
 
+	# LE-BO-NUT44-20261229: root_vbox = noi dung cuon + footer co dinh, nut xac
+	# nhan khong con duoi nep gap phai cuon moi thay o 844x390/932x430.
+	var root_vbox := VBoxContainer.new()
+	root_vbox.add_theme_constant_override("separation", 7)
+	margin.add_child(root_vbox)
 	var content_scroll := ScrollContainer.new()
 	content_scroll.name = "MuuDinhContentScroll"
 	content_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	margin.add_child(content_scroll)
+	root_vbox.add_child(content_scroll)
 
 	var vbox = VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -23140,7 +27486,7 @@ func _ensure_muu_dinh_modal() -> void:
 	content_scroll.add_child(vbox)
 
 	var title_lbl = Label.new()
-	title_lbl.text = "📜 MƯU ĐỊNH - ĐÀO CAM MỘC"
+	title_lbl.text = "MƯU ĐỊNH - ĐÀO XANH DƯƠNG MỘC"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 20)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
@@ -23150,7 +27496,7 @@ func _ensure_muu_dinh_modal() -> void:
 	desc_lbl.text = "Xem 2 lá trên cùng xấp rút: Chọn 1 lá để trao cho 1 người chơi, lá còn lại sẽ đặt về đầu xấp rút."
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.add_theme_font_size_override("font_size", 12)
-	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.98, 1.0))
+	desc_lbl.add_theme_color_override("font_color", Color("#efe6cf"))
 	vbox.add_child(desc_lbl)
 
 	var step1_lbl = Label.new()
@@ -23194,27 +27540,27 @@ func _ensure_muu_dinh_modal() -> void:
 	targets_scroll.add_child(muu_dinh_targets_container)
 
 	muu_dinh_status_lbl = Label.new()
-	muu_dinh_status_lbl.text = "👉 Hãy chọn 1 lá bài và 1 người chơi nhận bài."
+	muu_dinh_status_lbl.text = "Hãy chọn 1 lá bài và 1 người chơi nhận bài."
 	muu_dinh_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	muu_dinh_status_lbl.add_theme_font_size_override("font_size", 13)
 	muu_dinh_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55, 1.0))
-	vbox.add_child(muu_dinh_status_lbl)
+	root_vbox.add_child(muu_dinh_status_lbl)  # LE-BO-NUT44-20261229: footer co dinh
 
 	var btn_hbox = HBoxContainer.new()
 	btn_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_hbox.add_theme_constant_override("separation", 16)
-	vbox.add_child(btn_hbox)
+	root_vbox.add_child(btn_hbox)  # LE-BO-NUT44-20261229
 
 	muu_dinh_confirm_btn = Button.new()
-	muu_dinh_confirm_btn.text = "✅ XÁC NHẬN MƯU ĐỊNH"
-	muu_dinh_confirm_btn.custom_minimum_size = Vector2(220, 36)
+	muu_dinh_confirm_btn.text = "XÁC NHẬN MƯU ĐỊNH"
+	muu_dinh_confirm_btn.custom_minimum_size = Vector2(220, 48)
 	muu_dinh_confirm_btn.disabled = true
 	muu_dinh_confirm_btn.pressed.connect(_on_muu_dinh_confirmed)
 	btn_hbox.add_child(muu_dinh_confirm_btn)
 
 	muu_dinh_cancel_btn = Button.new()
-	muu_dinh_cancel_btn.text = "❌ ĐÓNG"
-	muu_dinh_cancel_btn.custom_minimum_size = Vector2(120, 36)
+	muu_dinh_cancel_btn.text = "ĐÓNG"
+	muu_dinh_cancel_btn.custom_minimum_size = Vector2(120, 48)
 	muu_dinh_cancel_btn.pressed.connect(_on_muu_dinh_cancelled)
 	btn_hbox.add_child(muu_dinh_cancel_btn)
 
@@ -23276,7 +27622,7 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		var card_wrapper = PanelContainer.new()
 		card_wrapper.custom_minimum_size = Vector2(140, 176)
 		var wrap_style = StyleBoxFlat.new()
-		wrap_style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+		wrap_style.bg_color = Color("#0e2a20e6")
 		wrap_style.border_width_left = 2
 		wrap_style.border_width_top = 2
 		wrap_style.border_width_right = 2
@@ -23299,8 +27645,8 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		card_ui.setup_card_data(muu_card_id, c_name, c_rank, c_suit, c_cat, c_desc, c_sub)
 
 		var action_btn = Button.new()
-		action_btn.text = "☐ CHỌN TRAO ĐI"
-		action_btn.custom_minimum_size = Vector2(150, 26)
+		action_btn.text = "CHỌN TRAO ĐI"
+		action_btn.custom_minimum_size = Vector2(150, 44)
 		action_btn.add_theme_font_size_override("font_size", 11)
 		card_vbox.add_child(action_btn)
 
@@ -23318,7 +27664,7 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		var item_box = PanelContainer.new()
 		item_box.custom_minimum_size = Vector2(112, 82)
 		var style = StyleBoxFlat.new()
-		style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+		style.bg_color = Color("#0e2a20e6")
 		style.border_width_left = 2
 		style.border_width_top = 2
 		style.border_width_right = 2
@@ -23342,9 +27688,11 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 		margin.add_child(vbox)
 
 		var is_ally = g.get("isDragon", false) == my_team_is_dragon
-		var role_tag = "(Bạn)" if s == my_seat else ("(Đồng Đội)" if is_ally else "(Đối Thủ)")
+		var role_tag = _accessibility_role_text(s, is_ally)
 		var name_lbl = Label.new()
-		name_lbl.text = "[%d] %s" % [s, g.get("name", "Ghế %d" % s)]
+		name_lbl.text = "[%d] %s"% [s, g.get("name", "Ghế %d"% s)]
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5, 1.0))
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -23352,20 +27700,20 @@ func _show_muu_dinh_modal(cards: Array, empty_status: String = "ĐANG CHỜ DỮ
 
 		var role_lbl = Label.new()
 		role_lbl.text = role_tag
-		role_lbl.add_theme_font_size_override("font_size", 10)
+		role_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		role_lbl.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0, 1.0) if (s == my_seat or is_ally) else Color(1.0, 0.5, 0.5, 1.0))
 		role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(role_lbl)
 
 		var hp_lbl = Label.new()
-		hp_lbl.text = "❤️ %d/%d Máu" % [int(g.get("hp", 0)), int(g.get("max_hp", 4))]
-		hp_lbl.add_theme_font_size_override("font_size", 10)
+		hp_lbl.text = _accessibility_hp_text(int(g.get("hp", 0)), int(g.get("max_hp", 4)))
+		hp_lbl.add_theme_font_size_override("font_size", _accessibility_label_size())
 		hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vbox.add_child(hp_lbl)
 
 		var pick_btn = Button.new()
-		pick_btn.text = "☐ CHỌN"
-		pick_btn.custom_minimum_size = Vector2(0, 24)
+		pick_btn.text = "CHỌN"
+		pick_btn.custom_minimum_size = Vector2(0, 44)
 		pick_btn.add_theme_font_size_override("font_size", 11)
 		vbox.add_child(pick_btn)
 
@@ -23404,12 +27752,12 @@ func _update_muu_dinh_ui() -> void:
 		if is_selected:
 			style.bg_color = Color(0.18, 0.35, 0.22, 0.98)
 			style.border_color = Color(0.3, 1.0, 0.4, 1.0)
-			btn.text = "🎁 SẼ TRAO ĐI"
+			btn.text = "SẼ TRAO ĐI"
 			btn.modulate = Color(0.4, 1.0, 0.5)
 		else:
-			style.bg_color = Color(0.12, 0.18, 0.28, 0.95)
+			style.bg_color = Color("#123527e6")
 			style.border_color = Color(0.4, 0.7, 1.0, 0.8)
-			btn.text = "📚 ĐẶT VỀ ĐẦU XẤP"
+			btn.text = "ĐẶT VỀ ĐẦU XẤP"
 			btn.modulate = Color(0.7, 0.85, 1.0)
 
 	var target_child_idx = 0
@@ -23425,12 +27773,12 @@ func _update_muu_dinh_ui() -> void:
 			if is_sel:
 				style.bg_color = Color(0.18, 0.35, 0.22, 0.98)
 				style.border_color = Color(1.0, 0.9, 0.35, 1.0)
-				pick_btn.text = "☑ ĐÃ CHỌN"
+				pick_btn.text = "ĐÃ CHỌN"
 				pick_btn.modulate = Color(1.0, 0.95, 0.4)
 			else:
-				style.bg_color = Color(0.1, 0.14, 0.22, 0.95)
+				style.bg_color = Color("#0e2a20e6")
 				style.border_color = Color(0.83, 0.68, 0.22, 0.8)
-				pick_btn.text = "☐ CHỌN"
+				pick_btn.text = "CHỌN"
 				pick_btn.modulate = Color(1, 1, 1)
 		target_child_idx += 1
 
@@ -23440,14 +27788,14 @@ func _update_muu_dinh_ui() -> void:
 	if not ready:
 		if selected_muu_dinh_target_seat <= 0 and selected_muu_dinh_card_idx >= 0:
 			var card_name = muu_dinh_peeked_cards[selected_muu_dinh_card_idx].get("name", "Bài")
-			muu_dinh_status_lbl.text = "👉 Đã chọn trao lá [%s]. Hãy chọn 1 người nhận ở Bước 2." % card_name
+			muu_dinh_status_lbl.text = "Đã chọn trao lá [%s]. Hãy chọn 1 người nhận ở Bước 2."% card_name
 		else:
-			muu_dinh_status_lbl.text = "👉 Hãy chọn 1 lá bài và 1 người chơi nhận bài."
+			muu_dinh_status_lbl.text = "Hãy chọn 1 lá bài và 1 người chơi nhận bài."
 	else:
 		var chosen_card = muu_dinh_peeked_cards[selected_muu_dinh_card_idx]
 		var remaining_card = muu_dinh_peeked_cards[1 - selected_muu_dinh_card_idx] if muu_dinh_peeked_cards.size() > 1 else {}
 		var t_name = generals_data.get(selected_muu_dinh_target_seat, {}).get("name", "Ghế %d" % selected_muu_dinh_target_seat)
-		muu_dinh_status_lbl.text = "👉 Trao [%s] cho %s. Lá [%s] sẽ đặt lại lên đầu xấp bài." % [
+		muu_dinh_status_lbl.text = "Trao [%s] cho %s. Lá [%s] sẽ đặt lại lên đầu xấp bài."% [
 			chosen_card.get("name", "Bài"),
 		t_name,
 			remaining_card.get("name", "Bài") if not remaining_card.is_empty() else "không còn"
@@ -23463,7 +27811,7 @@ func _on_muu_dinh_confirmed() -> void:
 
 	muu_dinh_used_this_turn = true
 
-	if is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server):
+	if is_network_mode and NetworkClient and NetworkClient.is_connected_to_server:
 		var card_id = str(chosen_card.get("id", ""))
 		NetworkClient.send_respond_action(true, card_id, "", [], target_seat)
 	else:
@@ -23534,8 +27882,6 @@ func _count_hand_slashes() -> int:
 func _get_max_slashes_allowed(g: Dictionary) -> int:
 	if _has_no_than(g) or int(g.get("suc_soi_turns_remaining", 0)) > 0:
 		return 999
-	if _hero_has_skill(g, "tien_phong") and int(g.get("turns_taken", 0)) <= 1:
-		return 999
 	if is_network_mode and int(g.get("seat", 0)) == int(latest_server_state.get("turnSeat", -1)):
 		var delta: Dictionary = latest_server_state.delta if latest_server_state.get("delta") is Dictionary else {}
 		var server_limit := int(latest_server_state.get("maxSlashesAllowed", delta.get("maxSlashesAllowed", 0)))
@@ -23546,7 +27892,14 @@ func _get_max_slashes_allowed(g: Dictionary) -> int:
 	var extra = int(g.get("extra_slash_limit", 0))
 	if bool(g.get("than_chinh_slash_bonus", false)):
 		extra = max(extra, 1)
-	return 1 + mutator_bonus + extra
+	var no_dinh_bonus := 1 if (_hero_has_skill(g, "no_dinh") and int(g.get("hp", 0)) <= 3 and not bool(g.get("no_dinh_free_slash_used", false))) else 0
+	return 1 + mutator_bonus + extra + no_dinh_bonus
+
+func _consume_local_slash_limit(g: Dictionary) -> void:
+	if _hero_has_skill(g, "no_dinh") and int(g.get("hp", 0)) <= 3 and not bool(g.get("no_dinh_free_slash_used", false)):
+		g["no_dinh_free_slash_used"] = true
+	else:
+		slashes_used_this_turn += 1
 
 func _trigger_local_than_chinh_if_applicable(attacker_seat: int) -> void:
 	if is_network_mode or attacker_seat <= 0 or not generals_data.has(attacker_seat):
@@ -23599,11 +27952,12 @@ func _execute_local_skill_converted_slash(skill_label: String, tgt_seat: int, ch
 		slash_dmg += 1
 		is_wine_buff_active = false
 	var elem := "FIRE" if is_son_chien else "NORMAL"
-	slashes_used_this_turn += 1
+	_consume_local_slash_limit(p_gen)
 	if _hero_has_skill(p_gen, "phu_tran") and str(p_gen.get("equipped_weapon", "")).is_empty():
 		for _d in range(3):
 			_add_card_to_player_hand(_draw_card_from_pile())
-		_add_log("🏹 [PHÙ TRẤN] %s không đeo vũ khí, rút 3 lá khi dùng Trảm." % p_gen["name"])
+		_add_log("🏹 [PHÙ TRẤN] %s không đeo vũ khí, rút 3 lá khi dùng Trảm, sau đó bỏ 1 lá." % p_gen["name"])
+		await _resolve_local_phu_tran_discard(chosen_node)
 	if is_instance_valid(chosen_node):
 		_play_smart_card_rays(slash_name, my_seat, [tgt_seat], chosen_node)
 		if is_eq_preview:
@@ -23620,8 +27974,8 @@ func _execute_local_skill_converted_slash(skill_label: String, tgt_seat: int, ch
 	_show_hero_skill(my_seat, skill_label)
 	var verb := "🔥 [SƠN CHIẾN]" if is_son_chien else "⚔️ [THÂN CHINH]"
 	_animate_showcase_card(skill_label, "%s dùng [%s] như [%s] lên %s!" % [p_gen["name"], card_name, slash_name, tgt["name"]], sc_info, -1.0, my_seat)
-	_add_log("%s Bạn dùng [%s] như [%s]%s lên %s (Ghế %d)." % [verb, card_name, slash_name, " (kèm Hủ Rượu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt_seat])
-	desc_text.text = "⚔️ Đã xuất [%s] lên %s! Đang chờ đối phương phản hồi..." % [slash_name, tgt["name"]]
+	_add_log("%s Bạn dùng [%s] như [%s]%s lên %s (Ghế %d)." % [verb, card_name, slash_name, " (kèm Miếng Trầu: +1 Sát Thương)" if is_wine else "", tgt["name"], tgt_seat])
+	desc_text.text = "Đã xuất [%s] lên %s! Đang chờ đối phương phản hồi..."% [slash_name, tgt["name"]]
 	if DailyQuestSystem:
 		DailyQuestSystem.record_progress("slash", 1)
 	if _hero_has_skill(p_gen, "nam_tan"):
@@ -23798,22 +28152,22 @@ func _execute_local_trac_lac(card_id: String, card_ui_node: Control, card_info: 
 	wine_used_this_turn = true
 	g["is_wine_buff_active"] = true
 	g["wine_used_this_turn"] = true
-	_animate_showcase_card("Trác Lạc", "Uống lá Đen [%s] như Hủ Rượu: Đòn Trảm kế tiếp được +1 Sát thương!" % card_info.get("name", "Bài"), card_info)
-	_add_log("🍶 [TRÁC LẠC] %s dùng lá Đen [%s] như Hủ Rượu: Đòn Trảm kế tiếp được +1 Sát thương!" % [g["name"], card_info.get("name", "Bài")])
+	_animate_showcase_card("Trác Lạc", "Uống lá Đen [%s] như Miếng Trầu: Đòn Trảm kế tiếp được +1 Sát thương!" % card_info.get("name", "Bài"), card_info)
+	_add_log("🌿 [TRÁC LẠC] %s dùng lá Đen [%s] như Miếng Trầu: Đòn Trảm kế tiếp được +1 Sát thương!" % [g["name"], card_info.get("name", "Bài")])
 	_show_hero_skill(my_seat, "Trác Lạc")
 	_update_action_btn()
 
 # ==========================================================
-# 🛡️ PHÒNG DUYỆN - KIỀU THUẬN (4 MÀU: ĐỎ / TRẮNG / VÀNG / ĐEN)
+# 🛡️ PHÒNG DUYỆN - KIỀU THUẬN (4 MÀU: ĐỎ / CAM / ĐEN / XANH DƯƠNG)
 # ==========================================================
 var phong_duyen_card_entries: Array[Dictionary] = []
 
 func _phong_duyen_color_meta(suit: String) -> Dictionary:
 	match _get_card_color(suit):
-		"RED": return {"key": "RED", "label": "Đỏ", "badge": "🔴 Đỏ", "color": Color(1.0, 0.42, 0.42, 1.0)}
-		"WHITE": return {"key": "WHITE", "label": "Trắng", "badge": "⚪ Trắng", "color": Color(0.92, 0.94, 0.98, 1.0)}
-		"YELLOW": return {"key": "YELLOW", "label": "Vàng", "badge": "🟡 Vàng", "color": Color(1.0, 0.85, 0.28, 1.0)}
-		"BLACK": return {"key": "BLACK", "label": "Đen", "badge": "⚫ Đen", "color": Color(0.72, 0.78, 0.88, 1.0)}
+		"RED": return {"key": "RED", "label": "Đỏ", "badge": "◆ Đỏ", "color": Color(1.0, 0.42, 0.42, 1.0)}
+		"WHITE": return {"key": "WHITE", "label": "Cam", "badge": "▲ Cam", "color": Color(1.0, 0.60, 0.16, 1.0)}
+		"YELLOW": return {"key": "YELLOW", "label": "Xanh Dương", "badge": "● Xanh Dương", "color": Color(0.35, 0.65, 0.95, 1.0)}
+		"BLACK": return {"key": "BLACK", "label": "Đen", "badge": "■ Đen", "color": Color(0.72, 0.78, 0.88, 1.0)}
 	var fallback := suit.strip_edges()
 	return {"key": "SUIT:" + fallback.to_lower(), "label": fallback, "badge": fallback, "color": Color(0.85, 0.85, 0.85, 1.0)}
 
@@ -23845,7 +28199,7 @@ func _ensure_phong_duyen_modal() -> void:
 		phong_duyen_panel.add_theme_stylebox_override("panel", pick_box.get_theme_stylebox("panel"))
 	else:
 		var fallback_style := StyleBoxFlat.new()
-		fallback_style.bg_color = Color(0.08, 0.12, 0.20, 0.98)
+		fallback_style.bg_color = Color("#0a241af5")
 		fallback_style.border_color = Color(0.92, 0.75, 0.28, 1.0)
 		fallback_style.set_border_width_all(3)
 		fallback_style.set_corner_radius_all(14)
@@ -23868,7 +28222,7 @@ func _ensure_phong_duyen_modal() -> void:
 	vbox.add_child(header)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "🛡️ PHÒNG DUYỆN - CHỌN CÁC LÁ KHÁC MÀU"
+	title_lbl.text = "PHÒNG DUYỆN - CHỌN CÁC LÁ KHÁC MÀU"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_size_override("font_size", 18)
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
@@ -23880,13 +28234,13 @@ func _ensure_phong_duyen_modal() -> void:
 	header.add_child(phong_duyen_timer_lbl)
 
 	phong_duyen_confirm_btn = Button.new()
-	phong_duyen_confirm_btn.custom_minimum_size = Vector2(180, 36)
+	phong_duyen_confirm_btn.custom_minimum_size = Vector2(180, 44)
 	phong_duyen_confirm_btn.pressed.connect(_on_phong_duyen_confirmed)
 	header.add_child(phong_duyen_confirm_btn)
 
 	phong_duyen_skip_btn = Button.new()
-	phong_duyen_skip_btn.text = "❌ BỎ QUA"
-	phong_duyen_skip_btn.custom_minimum_size = Vector2(110, 36)
+	phong_duyen_skip_btn.text = "BỎ QUA"
+	phong_duyen_skip_btn.custom_minimum_size = Vector2(110, 44)
 	phong_duyen_skip_btn.pressed.connect(_on_phong_duyen_skipped)
 	header.add_child(phong_duyen_skip_btn)
 
@@ -23957,7 +28311,7 @@ func _show_phong_duyen_modal(cards: Array, can_choose: bool, local_mode: bool, w
 		var wrapper := PanelContainer.new()
 		wrapper.custom_minimum_size = Vector2(128, 218)
 		var wrap_style := StyleBoxFlat.new()
-		wrap_style.bg_color = Color(0.10, 0.14, 0.22, 0.95)
+		wrap_style.bg_color = Color("#0e2a20e6")
 		wrap_style.border_color = Color(0.45, 0.56, 0.72, 0.85)
 		wrap_style.set_border_width_all(2)
 		wrap_style.set_corner_radius_all(8)
@@ -23981,7 +28335,7 @@ func _show_phong_duyen_modal(cards: Array, can_choose: bool, local_mode: bool, w
 		card_ui.setup_card_data(cid, c_name, c_rank, c_suit, c_cat, c_desc, c_sub)
 
 		var pick_btn := Button.new()
-		pick_btn.custom_minimum_size = Vector2(114, 26)
+		pick_btn.custom_minimum_size = Vector2(114, 44)
 		pick_btn.add_theme_font_size_override("font_size", 11)
 		pick_btn.visible = can_choose
 		card_vbox.add_child(pick_btn)
@@ -24009,10 +28363,10 @@ func _show_phong_duyen_modal(cards: Array, can_choose: bool, local_mode: bool, w
 	phong_duyen_confirm_btn.visible = can_choose
 	phong_duyen_skip_btn.visible = can_choose
 	if can_choose:
-		phong_duyen_status_lbl.text = "Lật xem %d lá trên cùng. Chọn tối đa 1 lá mỗi màu (4 màu: Đỏ, Trắng, Vàng, Đen); lá còn lại vào xấp bài bỏ." % cards.size()
+		phong_duyen_status_lbl.text = "Lật xem %d lá trên cùng. Chọn tối đa 1 lá mỗi màu (4 màu: Đỏ, Cam, Đen, Xanh Dương); lá còn lại vào xấp bài bỏ."% cards.size()
 	else:
 		var actor_name := str(generals_data.get(waiting_seat, {}).get("name", "Ghế %d" % waiting_seat))
-		phong_duyen_status_lbl.text = "%s đang chọn các lá khác màu nhau từ %d lá đã lật..." % [actor_name, cards.size()]
+		phong_duyen_status_lbl.text = "%s đang chọn các lá khác màu nhau từ %d lá đã lật..."% [actor_name, cards.size()]
 	_refresh_phong_duyen_selection_ui()
 	phong_duyen_modal.visible = true
 	_layout_phong_duyen_modal()
@@ -24055,29 +28409,29 @@ func _refresh_phong_duyen_selection_ui() -> void:
 					style.bg_color = Color(0.16, 0.34, 0.22, 0.98)
 					style.border_color = Color(0.32, 1.0, 0.45, 1.0)
 				elif color_taken:
-					style.bg_color = Color(0.08, 0.10, 0.15, 0.85)
+					style.bg_color = Color("#071711d9")
 					style.border_color = Color(0.35, 0.38, 0.45, 0.65)
 				else:
-					style.bg_color = Color(0.10, 0.14, 0.22, 0.95)
+					style.bg_color = Color("#0e2a20e6")
 					style.border_color = Color(0.55, 0.72, 0.95, 0.85)
 		if btn and phong_duyen_can_choose:
 			btn.disabled = phong_duyen_submission_pending
 			if is_sel:
-				btn.text = "☑ ĐÃ CHỌN"
+				btn.text = "ĐÃ CHỌN"
 			elif color_taken:
-				btn.text = "🔄 ĐỔI MÀU NÀY"
+				btn.text = "ĐỔI MÀU NÀY"
 			else:
-				btn.text = "☐ CHỌN LẤY"
+				btn.text = "CHỌN LẤY"
 
 	var summary_parts: Array[String] = []
-	for pair in [["RED", "🔴 Đỏ"], ["WHITE", "⚪ Trắng"], ["YELLOW", "🟡 Vàng"], ["BLACK", "⚫ Đen"]]:
-		summary_parts.append("%s: %s" % [pair[1], "✓" if selected_colors.has(pair[0]) else "—"])
+	for pair in [["RED", "◆ Đỏ"], ["WHITE", "▲ Cam"], ["YELLOW", "● Xanh Dương"], ["BLACK", "■ Đen"]]:
+		summary_parts.append("%s: %s" % [pair[1], "»" if selected_colors.has(pair[0]) else "—"])
 	if is_instance_valid(phong_duyen_color_summary_lbl):
-		phong_duyen_color_summary_lbl.text = "4 màu đã chọn (%d lá): %s" % [selected_phong_duyen_card_ids.size(), "  |  ".join(summary_parts)]
+		phong_duyen_color_summary_lbl.text = "4 màu đã chọn (%d lá): %s"% [selected_phong_duyen_card_ids.size(), "|  ".join(summary_parts)]
 
 	if is_instance_valid(phong_duyen_confirm_btn):
 		phong_duyen_confirm_btn.disabled = phong_duyen_submission_pending or selected_phong_duyen_card_ids.is_empty()
-		phong_duyen_confirm_btn.text = "✅ LẤY %d LÁ ĐÃ CHỌN" % selected_phong_duyen_card_ids.size() if not selected_phong_duyen_card_ids.is_empty() else "✅ CHỌN LÁ KHÁC MÀU"
+		phong_duyen_confirm_btn.text = "LẤY %d LÁ ĐÃ CHỌN"% selected_phong_duyen_card_ids.size() if not selected_phong_duyen_card_ids.is_empty() else "CHỌN LÁ KHÁC MÀU"
 	if is_instance_valid(phong_duyen_skip_btn):
 		phong_duyen_skip_btn.disabled = phong_duyen_submission_pending
 
@@ -24087,7 +28441,7 @@ func _on_phong_duyen_confirmed() -> void:
 	if selected_phong_duyen_card_ids.is_empty():
 		return
 	var chosen_ids := selected_phong_duyen_card_ids.duplicate()
-	if phong_duyen_is_local or not (is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server)):
+	if phong_duyen_is_local or not (is_network_mode and NetworkClient and NetworkClient.is_connected_to_server):
 		var chosen_cards: Array = []
 		var discarded_cards: Array = []
 		for c in phong_duyen_peeked_cards:
@@ -24105,7 +28459,7 @@ func _on_phong_duyen_confirmed() -> void:
 func _on_phong_duyen_skipped() -> void:
 	if not phong_duyen_modal or not phong_duyen_modal.visible or not phong_duyen_can_choose or phong_duyen_submission_pending:
 		return
-	if phong_duyen_is_local or not (is_network_mode and NetworkClient and (NetworkClient.campaign_mode or NetworkClient.is_connected_to_server)):
+	if phong_duyen_is_local or not (is_network_mode and NetworkClient and NetworkClient.is_connected_to_server):
 		var discarded_cards := phong_duyen_peeked_cards.duplicate()
 		_close_phong_duyen_modal()
 		phong_duyen_local_resolved.emit({"chosen": [], "discarded": discarded_cards})
@@ -24469,8 +28823,8 @@ func _resolve_local_bon_phan(seat_num: int) -> void:
 		end_turn_btn.visible = true
 		end_turn_btn.disabled = false
 		end_turn_btn.text = "BỎ QUA"
-		turn_indicator.text = "📜 BỔN PHẬN: TRAO BÀI & LẬT PHÁN XÉT"
-		desc_text.text = "📜 [BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác để trao; lật >5 rút 3 lá, <3 hồi 1 máu."
+		turn_indicator.text = "BỔN PHẬN: TRAO BÀI & LẬT PHÁN XÉT"
+		desc_text.text = "[BỔN PHẬN] Chọn 1 lá trên tay hoặc đang đeo và 1 người chơi khác để trao; lật >5 rút 3 lá, <3 hồi 1 máu."
 		_refresh_bon_phan_equipped_previews()
 		_update_action_btn()
 		res = await bon_phan_local_resolved

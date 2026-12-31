@@ -9,7 +9,7 @@ signal info_clicked()
 signal role_guess_changed(guess: String)
 
 @onready var portrait_rect: TextureRect = $Frame/Portrait
-@onready var chain_overlay: TextureRect = $Frame/Portrait/ChainOverlay
+@onready var chain_overlay: Control = $Frame/Portrait/ChainOverlay
 @onready var background_rect: TextureRect = $Frame.get_node_or_null("Background")
 
 const BG_DRAGON_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_green.png")
@@ -33,7 +33,7 @@ const BG_GUESS_NOI_TEX = preload("res://assets/ui/hero_backgrounds/bg_hero_blue.
 @onready var skill_button_stack: VBoxContainer = $SkillButtonStack
 @onready var skill_btn: Button = $SkillButtonStack/SkillBtn
 @onready var click_btn: Button = $ClickBtn
-@onready var info_btn: Button = $InfoBtn
+var name_info_btn: Button = null
 @onready var seat_label: Label = $SeatLabel
 @onready var frame_panel: Panel = $Frame
 @onready var inner_rim: Panel = $Frame/InnerRim
@@ -85,12 +85,20 @@ var turn_timer_label: Label = null
 var is_chained: bool = false
 var delayed_tricks_container: Container = null
 var compact_table_layout: bool = false
+var portrait_table_layout := false
+var skill_toggle: Button
+var skills_collapsed := false
+var equipment_images: Dictionary = {}
+var health_column: VBoxContainer
+const DEFAULT_CARD_BACK = preload("res://assets/ui/card_back_bg.png")
 var active_delayed_tricks: Dictionary = {}
 var last_damage_effect_time: float = 0.0
 var defeated_overlay: ColorRect = null
 var defeated_label: Label = null
 var is_defeated: bool = false
 var distance_label: Label = null
+var skill_state_row: HFlowContainer = null
+var skill_state_signature: String = ""
 var bottom_info_panel: PanelContainer = null
 var player_name_label: Label = null
 var player_name: String = ""
@@ -142,19 +150,66 @@ func set_mastery_frame(tier: int, id: String) -> void:
 		seal.texture = preload("res://assets/ui/ranks/hoang_de.png")
 		seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		seal.size = Vector2(22, 22)
+		seal.size = Vector2(30, 30)
 		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		seal.position = Vector2(5, 22)
 		rim.add_child(seal)
 
 var frame_rest_position: Vector2
+# DD101: ti le nghi cua ghe (battle dat qua set_table_rest_scale); hover chi
+# phong tuong doi 1,04 quanh tam, khong dat scale tuyet doi.
+var table_rest_scale: Vector2 = Vector2.ONE
+var _dd101_hover_tween: Tween = null
+func set_table_rest_scale(s: Vector2) -> void:
+	table_rest_scale = s
+	pivot_offset = Vector2(83, 115)
+	# Bu vi tri de goc tren-trai khung van o goc holder (scale quanh tam
+	# khong day khung lech +31/+43px o ti le compact 0,6265).
+	position = pivot_offset * (s - Vector2.ONE)
+	scale = s
+
+func set_status_inside_frame(inside: bool) -> void:
+	# GIAO-DIEN-1421-D: battle danh dau ghe ma nhan trang thai tren
+	# khung se de HUD/cat dinh; nhan XICH/HAP HOI nam trong khung.
+	if status_inside_frame == inside:
+		return
+	status_inside_frame = inside
+	if is_instance_valid(_status_summary_label):
+		_refresh_status_summary()
+
+func set_touch_min_units(units: float) -> void:
+	# GIAO-DIEN-1421-D: bu vung cham nut ten/"?"/ky nang len >=44px
+	# vat ly khi ghe bi thu them compact_fit (640x360: truoc 27-38px).
+	# Chi noi hitbox trong suot, vong ve "?" giu nguyen vi tri.
+	touch_min_units = clampf(units, 74.0, 124.0)
+	if is_instance_valid(name_info_btn):
+		name_info_btn.offset_bottom = -24.0 + touch_min_units
+	if is_instance_valid(role_guess_button):
+		role_guess_button.offset_left = -4.0 - touch_min_units
+		role_guess_button.offset_right = -4.0
+		role_guess_button.offset_top = -36.0
+		role_guess_button.offset_bottom = -36.0 + touch_min_units
+		role_guess_button.custom_minimum_size = Vector2(touch_min_units, touch_min_units)
+		if is_instance_valid(role_guess_visual):
+			role_guess_visual.offset_left = touch_min_units - 62.0
+			role_guess_visual.offset_right = touch_min_units - 14.0
+			role_guess_visual.offset_top = 12.0
+			role_guess_visual.offset_bottom = 60.0
+	if is_instance_valid(skill_toggle):
+		skill_toggle.custom_minimum_size.y = maxf(74.0, touch_min_units)
+	for b in skill_buttons:
+		if is_instance_valid(b):
+			b.custom_minimum_size.y = maxf(60.0, touch_min_units)
 var frame_shake_tween: Tween = null
 var ai_takeover_badge: PanelContainer = null
 var is_ai_takeover: bool = false
 var role_guess_button: Button = null
+var role_guess_visual: Label = null
 var role_guess_menu: PanelContainer = null
 var role_guess_menu_open: bool = false
 var role_guess_enabled: bool = false
+var status_inside_frame: bool = false # GIAO-DIEN-1421-D: nhan XICH trong khung ghe tren/canh
+var touch_min_units: float = 74.0 # GIAO-DIEN-1421-D: vung cham >=44px sau scale ghe+compact_fit
 var role_guess: String = "?"
 var role_revealed: bool = false
 var base_background_texture: Texture2D = null
@@ -181,7 +236,7 @@ func _ready() -> void:
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
 		skill_button_stack.z_index = 100
-		skill_button_stack.offset_left = -88.0
+		skill_button_stack.offset_left = -150.0
 		skill_button_stack.offset_right = -4.0
 		skill_button_stack.move_to_front()
 	if click_btn:
@@ -208,10 +263,41 @@ func _ready() -> void:
 		skill_buttons.append(skill_btn)
 		skill_btn.pressed.connect(_on_skill_button_pressed.bind(skill_btn))
 
-	if info_btn:
-		info_btn.pressed.connect(func():
-			info_clicked.emit()
-		)
+	# Khung tên kéo hết chiều ngang (chiếm chỗ nút "!" cũ) và chính khung tên
+	# là vùng bấm mở thông tin tướng.
+	name_info_btn = Button.new()
+	name_info_btn.name = "NameInfoBtn"
+	name_info_btn.flat = true
+	name_info_btn.focus_mode = Control.FOCUS_NONE
+	name_info_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	name_info_btn.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	name_info_btn.tooltip_text = "Chi tiết tướng"
+	var name_normal := StyleBoxFlat.new()
+	name_normal.bg_color = Color(0, 0, 0, 0)
+	name_normal.set_corner_radius_all(6)
+	var name_hover := StyleBoxFlat.new()
+	name_hover.bg_color = Color(0.85, 0.64, 0.25, 0.22)
+	name_hover.border_color = Color("#ffedb9")
+	name_hover.set_border_width_all(1)
+	name_hover.set_corner_radius_all(6)
+	var name_pressed := name_hover.duplicate() as StyleBoxFlat
+	name_pressed.bg_color = Color(0.85, 0.64, 0.25, 0.4)
+	name_info_btn.add_theme_stylebox_override("normal", name_normal)
+	name_info_btn.add_theme_stylebox_override("hover", name_hover)
+	name_info_btn.add_theme_stylebox_override("pressed", name_pressed)
+	name_info_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	name_info_btn.pressed.connect(func() -> void: info_clicked.emit())
+	top_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	# GIAM-GIAO-DIEN-CUM-B-20261228: nut ten nam ngoai PanelContainer
+	# (container nuot offset) de vung cham cao 74 don vi avatar
+	# (>=44px vat ly ke ca khi ghe compact thu nho 0,60).
+	add_child(name_info_btn)
+	name_info_btn.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	name_info_btn.offset_left = 0.0
+	name_info_btn.offset_right = 0.0
+	name_info_btn.offset_top = -24.0
+	name_info_btn.offset_bottom = 50.0
+	name_info_btn.z_index = 41
 
 	_init_equipment_slots()
 	_build_turn_indicators()
@@ -224,18 +310,55 @@ func _build_role_guess_button() -> void:
 		return
 	role_guess_button = Button.new()
 	role_guess_button.name = "RoleGuessButton"
-	role_guess_button.position = Vector2(2, 2)
-	# Keep the role marker readable without covering a large part of the portrait.
-	role_guess_button.size = Vector2(26, 26)
-	role_guess_button.custom_minimum_size = Vector2(26, 26)
+	# SUA-LOI-A-20261231 (P0 nut ? che mau): truoc day nut 76x76 o giua mep
+	# trai de kin cot mau/hoa sen (HealthRail x 0..24) moi kho. Nay nut o
+	# GOC TREN-PHAI, tach han cot mau: hitbox 72x72 don vi avatar trong
+	# suot (o scale ghe compact 0,602 van ~43px vat ly, >=40px vung cham),
+	# chi ve vong tron 48x48 o tam hitbox de khong che ten tuong/huy hieu
+	# bai (HandBadge y 26..52) qua 6 don vi o goc duoi vong.
+	role_guess_button.anchor_left = 1.0
+	role_guess_button.anchor_top = 0.0
+	role_guess_button.anchor_right = 1.0
+	role_guess_button.anchor_bottom = 0.0
+	# GIAO-DIEN-1421-D: hitbox nam TRONG khung (truoc day lo +32 don vi
+	# sang phai, vong tron cat 2-12px o ghe phai 844/932/1280); vong ve
+	# y -24..24 de khe huy hieu bai (y26..52) 2 don vi.
+	role_guess_button.offset_left = -78.0
+	role_guess_button.offset_top = -36.0
+	role_guess_button.offset_right = -4.0
+	role_guess_button.offset_bottom = 38.0
+	role_guess_button.size = Vector2(74, 74)
+	role_guess_button.custom_minimum_size = Vector2(74, 74)
 	role_guess_button.focus_mode = Control.FOCUS_NONE
 	role_guess_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	role_guess_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	role_guess_button.z_index = 91
 	role_guess_button.visible = false
-	role_guess_button.add_theme_font_size_override("font_size", 15)
-	role_guess_button.add_theme_color_override("font_color", Color(1.0, 0.98, 0.86, 1.0))
-	role_guess_button.add_theme_color_override("font_hover_color", Color.WHITE)
-	role_guess_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	role_guess_button.tooltip_text = "Đoán vai trò"
+	var empty_sb := StyleBoxEmpty.new()
+	for sb_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		role_guess_button.add_theme_stylebox_override(sb_name, empty_sb)
+	role_guess_visual = Label.new()
+	role_guess_visual.name = "RoleGuessVisual"
+	role_guess_visual.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	role_guess_visual.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	role_guess_visual.autowrap_mode = TextServer.AUTOWRAP_OFF
+	role_guess_visual.clip_text = false
+	role_guess_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	role_guess_visual.offset_left = 12.0
+	role_guess_visual.offset_top = 12.0
+	role_guess_visual.offset_right = 60.0
+	role_guess_visual.offset_bottom = 60.0
+	role_guess_visual.pivot_offset = Vector2(24, 24)
+	role_guess_button.add_child(role_guess_visual)
+	role_guess_button.mouse_entered.connect(func() -> void:
+		if is_instance_valid(role_guess_visual): role_guess_visual.modulate = Color(1.18, 1.18, 1.18, 1.0))
+	role_guess_button.mouse_exited.connect(func() -> void:
+		if is_instance_valid(role_guess_visual): role_guess_visual.modulate = Color.WHITE)
+	role_guess_button.button_down.connect(func() -> void:
+		if is_instance_valid(role_guess_visual): role_guess_visual.scale = Vector2(0.92, 0.92))
+	role_guess_button.button_up.connect(func() -> void:
+		if is_instance_valid(role_guess_visual): role_guess_visual.scale = Vector2.ONE)
 	role_guess_button.pressed.connect(_toggle_role_guess_menu)
 	add_child(role_guess_button)
 	_build_role_guess_menu()
@@ -244,14 +367,23 @@ func _build_role_guess_button() -> void:
 func _build_role_guess_menu() -> void:
 	role_guess_menu = PanelContainer.new()
 	role_guess_menu.name = "RoleGuessMenu"
-	role_guess_menu.position = Vector2(2, 43)
-	role_guess_menu.size = Vector2(120, 78)
-	role_guess_menu.custom_minimum_size = Vector2(120, 78)
+	# SUA-LOI-A-20261231: menu mo duoi nut "?" goc tren-phai, can mep phai
+	# theo khung; nut chon dich cham lon giu nguyen.
+	role_guess_menu.anchor_left = 1.0
+	role_guess_menu.anchor_top = 0.0
+	role_guess_menu.anchor_right = 1.0
+	role_guess_menu.anchor_bottom = 0.0
+	role_guess_menu.offset_left = -248.0
+	role_guess_menu.offset_top = 48.0
+	role_guess_menu.offset_right = -8.0
+	role_guess_menu.offset_bottom = 216.0
+	role_guess_menu.size = Vector2(240, 168)
+	role_guess_menu.custom_minimum_size = Vector2(240, 168)
 	role_guess_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	role_guess_menu.z_index = 2000
 	role_guess_menu.visible = false
 	var menu_style := StyleBoxFlat.new()
-	menu_style.bg_color = Color(0.025, 0.04, 0.08, 0.98)
+	menu_style.bg_color = Color("#0a241af8")
 	menu_style.border_width_left = 2
 	menu_style.border_width_top = 2
 	menu_style.border_width_right = 2
@@ -274,7 +406,7 @@ func _build_role_guess_menu() -> void:
 	choices.add_theme_constant_override("v_separation", 4)
 	role_guess_menu.add_child(choices)
 	for choice in [
-		{"code": "?", "label": "?", "color": Color(0.12, 0.15, 0.22, 1.0)},
+		{"code": "?", "label": "?", "color": Color("#0e2a20")},
 		{"code": "LOYALIST", "label": "Trung", "color": Color(0.78, 0.58, 0.08, 1.0)},
 		{"code": "REBEL", "label": "Phản", "color": Color(0.08, 0.48, 0.18, 1.0)},
 		{"code": "SPY", "label": "Nội", "color": Color(0.08, 0.24, 0.68, 1.0)}
@@ -282,10 +414,10 @@ func _build_role_guess_menu() -> void:
 		var choice_button := Button.new()
 		choice_button.name = "Choice_%s" % str(choice["code"])
 		choice_button.text = str(choice["label"])
-		choice_button.custom_minimum_size = Vector2(52, 29)
+		choice_button.custom_minimum_size = Vector2(112, 76)
 		choice_button.focus_mode = Control.FOCUS_NONE
 		choice_button.mouse_filter = Control.MOUSE_FILTER_STOP
-		choice_button.add_theme_font_size_override("font_size", 14 if choice["code"] != "?" else 21)
+		choice_button.add_theme_font_size_override("font_size", 19 if choice["code"] != "?" else 28)
 		choice_button.add_theme_color_override("font_color", Color(1.0, 0.97, 0.85, 1.0))
 		choice_button.add_theme_color_override("font_hover_color", Color.WHITE)
 		choice_button.add_theme_stylebox_override("normal", _role_guess_choice_style(choice["color"]))
@@ -329,9 +461,14 @@ func _update_role_guess_display() -> void:
 	if not is_instance_valid(role_guess_button):
 		return
 	var is_unknown := role_guess == "?" and not role_revealed
-	role_guess_button.text = "?" if is_unknown else ("Trung" if role_guess == "LOYALIST" else ("Phản" if role_guess == "REBEL" else ("Nội" if role_guess == "SPY" else "?")))
-	role_guess_button.add_theme_font_size_override("font_size", 23 if is_unknown else 10)
-	var bg_color := Color(0.05, 0.07, 0.12, 0.94)
+	# SUA-LOI-A-20261231: chu/style ve tren vong tron 48 (visual), nut chi
+	# la hitbox trong suot. Co chu goc vua vong sau scale: "?" 26, chu 13.
+	var guess_text := "?" if is_unknown else ("Trung" if role_guess == "LOYALIST" else ("Phản" if role_guess == "REBEL" else ("Nội" if role_guess == "SPY" else "?")))
+	if is_instance_valid(role_guess_visual):
+		role_guess_visual.text = guess_text
+		UIScaleManager.scale_node_font(role_guess_visual, 26 if is_unknown else 13)
+		role_guess_visual.add_theme_color_override("font_color", Color(1.0, 0.98, 0.86, 1.0))
+	var bg_color := Color("#071711f0")
 	if role_guess == "LOYALIST":
 		bg_color = Color(0.8, 0.62, 0.08, 0.96)
 	elif role_guess == "REBEL":
@@ -339,13 +476,10 @@ func _update_role_guess_display() -> void:
 	elif role_guess == "SPY":
 		bg_color = Color(0.08, 0.25, 0.7, 0.96)
 	var normal := _role_guess_style(bg_color)
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(minf(bg_color.r + 0.12, 1.0), minf(bg_color.g + 0.12, 1.0), minf(bg_color.b + 0.12, 1.0), 0.98)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(bg_color.r * 0.78, bg_color.g * 0.78, bg_color.b * 0.78, 1.0)
-	role_guess_button.add_theme_stylebox_override("normal", normal)
-	role_guess_button.add_theme_stylebox_override("hover", hover)
-	role_guess_button.add_theme_stylebox_override("pressed", pressed)
+	# Hover/pressed the hien bang modulate/scale cua visual (noi o _build);
+	# nut giu stylebox rong de hitbox 72 khong ve khung che mau/ten.
+	if is_instance_valid(role_guess_visual):
+		role_guess_visual.add_theme_stylebox_override("normal", normal)
 	role_guess_button.visible = role_guess_enabled and not role_revealed
 	if is_instance_valid(role_guess_menu):
 		role_guess_menu.visible = role_guess_menu_open and role_guess_button.visible
@@ -455,7 +589,7 @@ func _build_distance_label() -> void:
 	bottom_info_panel.z_index = 30
 
 	var plaque_style := StyleBoxFlat.new()
-	plaque_style.bg_color = Color(0.04, 0.06, 0.11, 0.90)
+	plaque_style.bg_color = Color("#0a241ae6")
 	plaque_style.corner_radius_bottom_right = 4
 	plaque_style.corner_radius_bottom_left = 4
 	plaque_style.content_margin_left = 4
@@ -475,7 +609,7 @@ func _build_distance_label() -> void:
 	distance_label = Label.new()
 	distance_label.name = "DistanceLabel"
 	distance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	distance_label.add_theme_font_size_override("font_size", 10)
+	distance_label.add_theme_font_size_override("font_size", 15)
 	distance_label.add_theme_color_override("font_color", Color(0.92, 0.84, 0.55, 1.0))
 	distance_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 1.0))
 	distance_label.add_theme_constant_override("outline_size", 2)
@@ -485,10 +619,17 @@ func _build_distance_label() -> void:
 	player_name_label = Label.new()
 	player_name_label.name = "PlayerNameLabel"
 	player_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# SUA-LOI-A-20261231 (loi 7): ten dai rot 2 dong de top_banner ten tuong
+	# va de nhan trang thai XICH. Chot 1 dong ellipsis; _fit_player_name_font
+	# co chu truoc, chi ten qua dai moi bi cat duoi dang "..." (ten day du
+	# van o tooltip nut ten tuong). Thay quy uoc cu 20261229 theo bao cao loi.
 	player_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	player_name_label.clip_text = true
+	player_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	player_name_label.max_lines_visible = 1
+	player_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	player_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	player_name_label.add_theme_font_size_override("font_size", 10)
+	player_name_label.add_theme_font_size_override("font_size", 16)
 	player_name_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 1.0))
 	player_name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 1.0))
 	player_name_label.add_theme_constant_override("outline_size", 2)
@@ -502,8 +643,66 @@ func _update_bottom_info_visibility() -> void:
 	if not is_instance_valid(bottom_info_panel):
 		return
 	var has_content := (distance_label and distance_label.visible and not distance_label.text.is_empty()) \
-		or (player_name_label and player_name_label.visible and not player_name_label.text.is_empty())
+		or (not portrait_table_layout and player_name_label and player_name_label.visible and not player_name_label.text.is_empty()) \
+		or (portrait_table_layout and not active_delayed_tricks.is_empty())
 	bottom_info_panel.visible = has_content
+
+
+func set_skill_state_chips(chips: Array) -> void:
+	var sig: String = str(chips)
+	if sig == skill_state_signature and is_instance_valid(skill_state_row):
+		return
+	skill_state_signature = sig
+	if not is_instance_valid(skill_state_row):
+		skill_state_row = HFlowContainer.new()
+		skill_state_row.name = "SkillStateChips"
+		skill_state_row.alignment = FlowContainer.ALIGNMENT_CENTER
+		skill_state_row.add_theme_constant_override("h_separation", 3)
+		skill_state_row.add_theme_constant_override("v_separation", 2)
+		skill_state_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skill_state_row.z_index = 31
+		skill_state_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		skill_state_row.offset_left = 2
+		skill_state_row.offset_right = -2
+		skill_state_row.offset_top = -56
+		skill_state_row.offset_bottom = -36
+		add_child(skill_state_row)
+	for child in skill_state_row.get_children():
+		child.queue_free()
+	skill_state_row.visible = not chips.is_empty()
+	var shown: int = mini(chips.size(), 3)
+	for i in range(shown):
+		var c: Dictionary = chips[i] if chips[i] is Dictionary else {}
+		var chip := Label.new()
+		chip.text = " %s " % str(c.get("text", ""))
+		chip.tooltip_text = str(c.get("tooltip", ""))
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+		chip.clip_text = true
+		chip.add_theme_font_size_override("font_size", 11)
+		var tone: String = str(c.get("tone", "gold"))
+		var fg: Color = Color("#ffe9a8")
+		var bg: Color = Color(0.16, 0.12, 0.04, 0.92)
+		if tone == "jade": fg = Color("#b8ffd9"); bg = Color(0.03, 0.22, 0.14, 0.92)
+		elif tone == "red": fg = Color("#ffd2c2"); bg = Color(0.28, 0.07, 0.05, 0.92)
+		elif tone == "dim": fg = Color("#cfd4d8"); bg = Color(0.12, 0.13, 0.14, 0.92)
+		chip.add_theme_color_override("font_color", fg)
+		var st := StyleBoxFlat.new()
+		st.bg_color = bg
+		st.border_color = Color("#d8b45e")
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(6)
+		st.content_margin_left = 4; st.content_margin_right = 4
+		st.content_margin_top = 1; st.content_margin_bottom = 1
+		chip.add_theme_stylebox_override("normal", st)
+		skill_state_row.add_child(chip)
+	if chips.size() > shown:
+		var more := Label.new()
+		more.text = " +%d " % (chips.size() - shown)
+		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		more.add_theme_font_size_override("font_size", 11)
+		more.add_theme_color_override("font_color", Color("#ffe9a8"))
+		skill_state_row.add_child(more)
 
 func set_distance_label(distance: int, cue := "", compact_aim := false) -> void:
 	if displayed_distance == distance and slash_range_cue == cue and compact_aim_active == compact_aim:
@@ -527,6 +726,10 @@ func _refresh_distance_label() -> void:
 		elif slash_range_cue in ["Đã chọn", "Chủ vũ khí"]:
 			color = Color("#ffda79")
 		distance_label.add_theme_color_override("font_color", color)
+		if portrait_table_layout and not is_near_death and displayed_distance > 0 and displayed_distance < 999:
+			distance_label.text = "Cự ly: %d" % displayed_distance
+			if not slash_range_cue.is_empty():
+				distance_label.text += " · " + slash_range_cue
 		if compact_aim_active:
 			var eligible := slash_range_cue in ["Trong tầm", "Có vũ khí", "Có thể chọn"]
 			var focused := slash_range_cue in ["Đã chọn", "Chủ vũ khí", "Đích Trảm", "Đang ngắm"]
@@ -536,8 +739,8 @@ func _refresh_distance_label() -> void:
 			portrait_rect.self_modulate = Color.WHITE if focused or eligible or is_turn_active or is_near_death else Color("#a9afb6")
 		else:
 			portrait_rect.self_modulate = Color.WHITE
-		player_name_label.visible = not compact_aim_active and not player_name.is_empty()
-		info_btn.self_modulate = Color("#abb4bd") if compact_aim_active else Color.WHITE
+		player_name_label.visible = not compact_aim_active and not player_name.is_empty() and not (portrait_table_layout and is_self_player)
+		if is_instance_valid(name_info_btn): name_info_btn.self_modulate = Color("#abb4bd") if compact_aim_active else Color.WHITE
 	_update_bottom_info_visibility()
 
 func set_player_name(p_name: String, is_self: bool = false, is_ally: bool = false) -> void:
@@ -546,14 +749,14 @@ func set_player_name(p_name: String, is_self: bool = false, is_ally: bool = fals
 	is_ally_player = is_ally
 	if not is_instance_valid(player_name_label):
 		return
-	info_btn.tooltip_text = "Chi tiết tướng · %s" % player_name if not player_name.is_empty() else "Chi tiết tướng"
+	if is_instance_valid(name_info_btn): name_info_btn.tooltip_text = "Chi tiết tướng · %s" % player_name if not player_name.is_empty() else "Chi tiết tướng"
 	if player_name.is_empty():
 		player_name_label.visible = false
 		player_name_label.text = ""
 		_update_bottom_info_visibility()
 		return
 
-	player_name_label.visible = not compact_aim_active
+	player_name_label.visible = not compact_aim_active and not (portrait_table_layout and is_self_player)
 	if is_self:
 		if not player_name.ends_with("(Bạn)") and player_name != "Bạn" and player_name != "Tôi":
 			player_name_label.text = "%s (Bạn)" % player_name
@@ -566,7 +769,26 @@ func set_player_name(p_name: String, is_self: bool = false, is_ally: bool = fals
 	else:
 		player_name_label.text = player_name
 		player_name_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.85, 1.0))
+	_fit_player_name_font()
 	_update_bottom_info_visibility()
+
+func _fit_player_name_font() -> void:
+	# SUA-LOI-A-20261231 (loi 7): co chu do font that de ten vua 1 DONG
+	# trong be rong nhan, san 11; do theo co THUC sau scale (scale_font)
+	# va gan bang scale_node_font de UIScaleManager khong nhan de lam
+	# tran dong. Ten van qua dai o san 11 thi ellipsis cat, khong rot dong.
+	if not is_instance_valid(player_name_label) or player_name_label.text.is_empty():
+		return
+	var font := player_name_label.get_theme_font("font")
+	var avail := 158.0  # FIX1091: khop be rong nhan trong khung, tru dem 2 ben
+	var chosen := 11
+	for fs in range(16, 10, -1):
+		var eff := UIScaleManager.scale_font(fs)
+		var total := font.get_string_size(player_name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, eff).x
+		if total <= avail:
+			chosen = fs
+			break
+	UIScaleManager.scale_node_font(player_name_label, chosen)
 
 func _build_depth_rim() -> void:
 	var light_rim = Panel.new()
@@ -612,17 +834,30 @@ func _apply_team_presentation(p_role: String) -> void:
 	elif p_role.contains("PHƯỢNG"):
 		team_color = PHOENIX_TEAM_COLOR
 	# Keep the team surfaces visibly colored while preserving readable text.
+	if portrait_table_layout:
+		team_color = Color("#bd7462") if p_role.contains("PHƯỢNG") else Color("#66ac92")
+		role_badge.hide()
+		var seal_style := StyleBoxFlat.new()
+		seal_style.bg_color = Color("#142024")
+		seal_style.border_color = team_color
+		seal_style.set_border_width_all(1)
+		seal_style.set_corner_radius_all(8)
+		if p_role.contains("PHƯỢNG"):
+			seal_style.corner_radius_top_left = 3
+			seal_style.corner_radius_top_right = 3
+		seat_label.add_theme_stylebox_override("normal", seal_style)
+		seat_label.add_theme_color_override("font_color", team_color)
 	var team_surface := Color(
-		0.035 + team_color.r * 0.20,
-		0.045 + team_color.g * 0.20,
-		0.075 + team_color.b * 0.20,
+		0.03 + team_color.r * 0.18,
+		0.075 + team_color.g * 0.18,
+		0.055 + team_color.b * 0.18,
 		0.97
 	)
 
 	_apply_team_style(frame_panel, team_color, 2, 0.24)
 	_apply_team_style(inner_rim, Color(team_color.r, team_color.g, team_color.b, 0.78), 1, 0.0)
 	_apply_team_style(top_banner, Color(team_color.r, team_color.g, team_color.b, 0.92), 1, 0.0, team_surface)
-	_apply_team_style(health_rail, Color(team_color.r, team_color.g, team_color.b, 0.98), 4, 0.0, team_surface)
+	_apply_team_style(health_rail, Color(team_color.r, team_color.g, team_color.b, 0.98), 1 if portrait_table_layout else 4, 0.0, team_surface)
 	_apply_team_style(depth_light_rim, Color(team_color.r, team_color.g, team_color.b, 0.42), 1, 0.0)
 
 	# Nền đằng sau hình tướng: Rồng = xanh lá, Phượng = đỏ
@@ -677,41 +912,41 @@ func _apply_team_style(panel: Control, border_color: Color, border_width: int, s
 	style.border_width_right = border_width
 	style.border_width_bottom = border_width
 	style.border_color = border_color
+	style.set_corner_radius_all(12)
 	if fill_color.a > 0.0:
 		style.bg_color = fill_color
 	if shadow_alpha > 0.0:
 		style.shadow_color = Color(border_color.r, border_color.g, border_color.b, shadow_alpha)
+		style.shadow_size = 14
+		style.shadow_offset = Vector2(0, 5)
 	panel.add_theme_stylebox_override("panel", style)
 
 func _build_turn_indicators() -> void:
 	turn_outline = ReferenceRect.new()
 	turn_outline.editor_only = false
 	turn_outline.border_width = 3
-	turn_outline.border_color = Color("#a7f4df")
+	turn_outline.border_color = Color("#ffedb9")
 	turn_outline.mouse_filter = MOUSE_FILTER_IGNORE
 	turn_outline.z_index = 25
 	add_child(turn_outline)
 	turn_outline.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	turn_outline.hide()
 	turn_timer_badge = PanelContainer.new()
-	turn_timer_badge.custom_minimum_size = Vector2(96, 20)
+	turn_timer_badge.custom_minimum_size = Vector2(124, 27)
 	turn_timer_badge.mouse_filter = MOUSE_FILTER_IGNORE
 	turn_timer_badge.z_index = 30
 	turn_timer_badge.visible = false
 
 	var badge_style = StyleBoxFlat.new()
-	badge_style.bg_color = Color(0.08, 0.11, 0.18, 0.95)
+	badge_style.bg_color = Color("#071711f2")
 	badge_style.border_width_left = 1
 	badge_style.border_width_top = 1
 	badge_style.border_width_right = 1
 	badge_style.border_width_bottom = 1
-	badge_style.border_color = Color(1.0, 0.85, 0.3, 1.0)
-	badge_style.corner_radius_top_left = 10
-	badge_style.corner_radius_top_right = 10
-	badge_style.corner_radius_bottom_right = 10
-	badge_style.corner_radius_bottom_left = 10
-	badge_style.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
-	badge_style.shadow_size = 4
+	badge_style.border_color = Color("#d9a441")
+	badge_style.set_corner_radius_all(999)
+	badge_style.shadow_color = Color(0.85, 0.64, 0.25, 0.4)
+	badge_style.shadow_size = 10
 	badge_style.shadow_offset = Vector2(0, 2)
 	turn_timer_badge.add_theme_stylebox_override("panel", badge_style)
 
@@ -719,16 +954,93 @@ func _build_turn_indicators() -> void:
 	turn_timer_label.text = "Ra bài · 40s"
 	turn_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	turn_timer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	turn_timer_label.add_theme_font_size_override("font_size", 11)
-	turn_timer_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4, 1.0))
+	turn_timer_label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	turn_timer_label.add_theme_font_size_override("font_size", 16)
+	turn_timer_label.add_theme_color_override("font_color", Color("#ffedb9"))
 	turn_timer_badge.add_child(turn_timer_label)
 
 	add_child(turn_timer_badge)
 	turn_timer_badge.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	turn_timer_badge.offset_left = -48
-	turn_timer_badge.offset_right = 48
-	turn_timer_badge.offset_top = -22
-	turn_timer_badge.offset_bottom = -2
+	# DD101: chip trong khung (local y54..74, duoi banner ten 50), rong dung
+	# 124 can giua 166; truoc day y-22..-2 de len ten/role va huy hieu ghe ke.
+	turn_timer_badge.offset_left = -62
+	turn_timer_badge.offset_right = 62
+	turn_timer_badge.offset_top = 54
+	turn_timer_badge.offset_bottom = 74
+
+
+var _status_summary_label: Label = null
+var _bounty_amount: int = 0
+
+func set_bounty(amount: int) -> void:
+	_bounty_amount = maxi(0, amount)
+	_refresh_status_summary()
+
+func _refresh_status_summary() -> void:
+	# Lần 4: cụm trạng thái thống nhất trên ghế (máu/xích/trì hoãn/tiền thưởng/sắp chết).
+	if _status_summary_label == null or not is_instance_valid(_status_summary_label):
+		_status_summary_label = Label.new()
+		_status_summary_label.name = "StatusSummary"
+		_status_summary_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_status_summary_label.z_index = 46
+		_status_summary_label.z_as_relative = false
+		_status_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_status_summary_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_status_summary_label.clip_text = true
+		_status_summary_label.add_theme_font_size_override("font_size", 11)
+		var chip := StyleBoxFlat.new()
+		chip.bg_color = Color("#071711d9")
+		chip.border_color = Color("#c9a65c88")
+		chip.set_border_width_all(1)
+		chip.set_corner_radius_all(999)
+		chip.content_margin_left = 7
+		chip.content_margin_right = 7
+		chip.content_margin_top = 2
+		chip.content_margin_bottom = 2
+		_status_summary_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_status_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_status_summary_label.add_theme_stylebox_override("normal", chip)
+		add_child(_status_summary_label)
+	# SUA-LOI-A-20261231 (loi 7): o portrait_table_layout ten nguoi choi
+	# nam tren khung y -40..-2, nhan trang thai (XICH...) cu y -42..-24 de
+	# kin ten. Day nhan len tren ten, khe 8 don vi (y -68..-48); layout
+	# thuong ten o duoi khung nen giu y -42..-24. Dat lai moi lan refresh
+	# de dung ca khi nhan tao truoc luc bat portrait layout.
+	_status_summary_label.anchor_left = 0.5
+	_status_summary_label.anchor_right = 0.5
+	_status_summary_label.anchor_top = 0.0
+	_status_summary_label.anchor_bottom = 0.0
+	if portrait_table_layout and status_inside_frame:
+		# GIAO-DIEN-1421-D: ghe tren/canh/dong minh nhan tren khung de
+		# hang HUD (chat/thoai/util/deck) hoac cat dinh man; dua nhan
+		# vao trong khung duoi banner ten (y28..49), hep 116 don vi
+		# de khe cot mau (x0..24).
+		_status_summary_label.offset_left = -58
+		_status_summary_label.offset_right = 58
+		_status_summary_label.offset_top = 28
+		_status_summary_label.offset_bottom = 49
+	elif portrait_table_layout:
+		_status_summary_label.offset_left = -72
+		_status_summary_label.offset_right = 72
+		_status_summary_label.offset_top = -69
+		_status_summary_label.offset_bottom = -48
+	else:
+		_status_summary_label.offset_top = -45
+		_status_summary_label.offset_bottom = -24
+	var parts: Array[String] = []
+	if is_near_death:
+		parts.append("HẤP HỐI")
+	elif current_hp <= 1 and not is_defeated:
+		parts.append("SẮP CHẾT")
+	if is_chained:
+		parts.append("XÍCH")
+	if not active_delayed_tricks.is_empty():
+		parts.append("TRÌ HOÃN %d" % active_delayed_tricks.size())
+	if _bounty_amount > 0:
+		parts.append("THƯỞNG %d" % _bounty_amount)
+	_status_summary_label.text = " · ".join(parts)
+	_status_summary_label.visible = not parts.is_empty() and not is_defeated
+	_status_summary_label.add_theme_color_override("font_color", Color("#ff9a86") if is_near_death or current_hp <= 1 else Color("#ffedb9"))
 
 func set_turn_active(active: bool) -> void:
 	active = active and not is_defeated
@@ -751,9 +1063,14 @@ func update_turn_timer(seconds_left: int, action: String = "") -> void:
 		turn_action = action
 	displayed_turn_seconds = seconds
 	if turn_outline:
-		turn_outline.border_color = Color("#ff9677") if seconds <= 5 else Color("#a7f4df")
+		turn_outline.border_color = Color("#ff9677") if seconds <= 5 else Color("#ffedb9")
 	if turn_timer_label:
 		turn_timer_label.text = "%s · %ds" % [turn_action, seconds]
+		if seconds == 5 and turn_timer_badge != null and not AudioManager.reduced_motion:
+			turn_timer_badge.pivot_offset = turn_timer_badge.size * 0.5
+			var urgency_tw := create_tween().bind_node(turn_timer_badge)
+			urgency_tw.tween_property(turn_timer_badge, "scale", Vector2(1.12, 1.12), 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			urgency_tw.tween_property(turn_timer_badge, "scale", Vector2.ONE, 0.18)
 		if seconds <= 5:
 			turn_timer_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35, 1.0))
 		else:
@@ -762,6 +1079,7 @@ func update_turn_timer(seconds_left: int, action: String = "") -> void:
 func set_chained(chained: bool) -> void:
 	is_chained = chained
 	chain_overlay.visible = is_chained and not is_defeated
+	_refresh_status_summary()
 
 func set_near_death(active: bool) -> void:
 	active = active and not is_defeated
@@ -769,6 +1087,7 @@ func set_near_death(active: bool) -> void:
 		return
 	is_near_death = active
 	_refresh_distance_label()
+	_refresh_status_summary()
 	if near_death_tween:
 		near_death_tween.kill()
 		near_death_tween = null
@@ -842,7 +1161,7 @@ func set_defeated(defeated: bool) -> void:
 			defeated_label.add_theme_stylebox_override("normal", seal)
 			defeated_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			defeated_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			defeated_label.add_theme_font_size_override("font_size", 17)
+			defeated_label.add_theme_font_size_override("font_size", 20)
 			defeated_label.add_theme_color_override("font_color", Color("#ffe4d5"))
 			defeated_label.mouse_filter = MOUSE_FILTER_IGNORE
 			defeated_label.z_index = 71
@@ -888,7 +1207,7 @@ func set_ai_takeover(active: bool) -> void:
 			ai_takeover_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var lbl = Label.new()
 			lbl.text = "🤖 BOT ĐÁNH THAY"
-			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_font_size_override("font_size", 15)
 			lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
 			ai_takeover_badge.add_child(lbl)
 			add_child(ai_takeover_badge)
@@ -900,7 +1219,7 @@ func set_ai_takeover(active: bool) -> void:
 
 func set_compact_table_layout(enabled: bool) -> void:
 	compact_table_layout = enabled
-	_ensure_hp_numeric_label().add_theme_font_size_override("font_size", 9)
+	_ensure_hp_numeric_label().add_theme_font_size_override("font_size", 16 if portrait_table_layout else 15)
 	if not enabled:
 		return
 	for label in [weapon_label, armor_label, treasure_label]:
@@ -911,11 +1230,226 @@ func set_compact_table_layout(enabled: bool) -> void:
 	if is_instance_valid(equipment_box):
 		equipment_box.offset_right = -6.0
 
+func enable_portrait_table_layout(local_player: bool) -> void:
+	if portrait_table_layout:
+		return
+	portrait_table_layout = true
+	top_banner.offset_right = 0.0
+	# The seat number shares the banner with the general name.
+	var banner_row := name_label.get_parent() as HBoxContainer
+	seat_label.reparent(banner_row, false)
+	banner_row.move_child(seat_label, 0)
+	seat_label.custom_minimum_size = Vector2(25, 23)
+	seat_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	seat_label.add_theme_font_size_override("font_size", 17)
+	seat_label.z_index = name_label.z_index
+	seat_label.z_as_relative = false
+
+	frame_panel.offset_left = 24
+	frame_rest_position = frame_panel.position
+	top_banner.offset_left = -24
+	portrait_rect.offset_left = 3
+	portrait_rect.offset_right = -3
+	portrait_rect.offset_top = 24
+	portrait_rect.offset_bottom = -34
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background_rect.offset_left = 3
+	background_rect.offset_right = -3
+	background_rect.offset_top = 24
+	background_rect.offset_bottom = portrait_rect.offset_bottom
+	health_rail.offset_right = 24
+	health_rail.offset_top = 22
+	health_rail.offset_bottom = portrait_rect.offset_bottom
+	health_column = VBoxContainer.new()
+	health_column.alignment = BoxContainer.ALIGNMENT_END
+	health_column.add_theme_constant_override("separation", 2)
+	health_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	health_rail.add_child(health_column)
+	lotus_container.reparent(health_column, false)
+	var hp_pill := _ensure_hp_numeric_label().get_parent() as PanelContainer
+	hp_pill.reparent(health_column, false)
+	health_column.move_child(hp_pill, 0)
+
+	var equipment := weapon_slot.get_parent() as VBoxContainer
+	equipment.offset_left = 5
+	equipment.offset_top = 24
+	equipment.offset_right = -5
+	equipment.offset_bottom = portrait_rect.offset_bottom - 3
+	equipment.add_theme_constant_override("separation", 3)
+	mount_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	mount_divider.hide()
+	player_name_label.reparent(self, false)
+	player_name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	# FIX1091: nhan ten dung be rong khung, khong de khung ghe ke.
+	player_name_label.offset_left = 0
+	player_name_label.offset_right = 0
+	player_name_label.z_as_relative = false
+	player_name_label.z_index = 45
+	var player_name_bg := StyleBoxFlat.new()
+	player_name_bg.bg_color = Color(0.02, 0.10, 0.07, 0.82)
+	player_name_bg.corner_radius_top_left = 6
+	player_name_bg.corner_radius_top_right = 6
+	player_name_bg.corner_radius_bottom_left = 6
+	player_name_bg.corner_radius_bottom_right = 6
+	player_name_label.add_theme_stylebox_override("normal", player_name_bg)
+	player_name_label.offset_top = -40
+	player_name_label.offset_bottom = -2
+	# SUA-LOI-A-20261231 (loi 7): khong dat thang 16 de ghi de co da fit
+	# 1 dong; fit lai theo ten hien co va day nhan XICH len tren ten.
+	UIScaleManager.scale_node_font(player_name_label, 16)
+	_fit_player_name_font()
+	if is_instance_valid(_status_summary_label):
+		_refresh_status_summary()
+	if not local_player:
+		turn_timer_badge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		turn_timer_badge.offset_top = -52  # DD101: trong khung, tren huy hieu linh
+		turn_timer_badge.offset_bottom = -32
+	var status_row := HFlowContainer.new()
+	status_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	status_row.add_theme_constant_override("h_separation", 3)
+	status_row.add_theme_constant_override("v_separation", 1)
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var old_status_row := distance_label.get_parent()
+	bottom_info_panel.add_child(status_row)
+	distance_label.reparent(status_row, false)
+	old_status_row.free()
+	bottom_info_panel.offset_top = portrait_rect.offset_bottom
+	bottom_info_panel.offset_bottom = -2
+	bottom_info_panel.offset_left = 3
+	bottom_info_panel.offset_right = -3
+	distance_label.add_theme_font_size_override("font_size", 15)
+	lotus_container.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+	for spec in [["weapon", weapon_slot, weapon_label], ["armor", armor_slot, armor_label],
+			["defensive_mount", defensive_mount_slot, defensive_mount_label],
+			["offensive_mount", offensive_mount_slot, offensive_mount_label], ["treasure", treasure_slot, treasure_label]]:
+		var slot: PanelContainer = spec[1]
+		var label: Label = spec[2]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(row)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(19, 19)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		label.reparent(row, false)
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.add_theme_font_size_override("font_size", 15)
+		slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		equipment_images[spec[0]] = icon
+	var hand_badge := hand_count_label.get_parent() as PanelContainer
+	for badge in [hand_badge, $Frame/AnTichBadge]:
+		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_right = -5.0
+		badge.offset_left = badge.offset_right - 44.0
+		badge.offset_top = 26.0 if badge == hand_badge else 56.0
+		badge.offset_bottom = badge.offset_top + 26.0
+	var badge_row := HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 3)
+	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hand_badge.add_child(badge_row)
+	var back := TextureRect.new()
+	back.name = "CardBack"
+	back.texture = DEFAULT_CARD_BACK
+	back.custom_minimum_size = Vector2(14, 20)
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_row.add_child(back)
+	hand_count_label.reparent(badge_row, false)
+	hand_count_label.add_theme_font_size_override("font_size", 18)
+	update_hand_count(hand_count)
+	_refresh_portrait_table_equipment()
+
+	if local_player:
+		skill_toggle = _get_or_create_skill_button(skill_buttons.size())
+		skill_buttons.erase(skill_toggle)
+		skill_toggle.name = "SkillToggle"
+		skill_button_stack.move_child(skill_toggle, 0)
+		skill_toggle.custom_minimum_size = Vector2(124, maxf(74.0, touch_min_units)) # FIX1091 + GIAO-DIEN-1421-D bu cham 640
+		skill_toggle.add_theme_font_size_override("font_size", 16)
+		skill_toggle.pressed.disconnect(_on_skill_button_pressed.bind(skill_toggle))
+		skill_toggle.pressed.connect(func():
+			skills_collapsed = not skills_collapsed
+			_layout_portrait_table_skills()
+		)
+		skill_button_stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		skill_button_stack.offset_right = 0
+		skill_button_stack.offset_left = -150
+
+func _portrait_table_art(item_name: String) -> Texture2D:
+	var card := CardResource.new()
+	card.card_name = item_name.get_slice(" + ", 0)
+	var path := card.get_artwork_path()
+	return load(path) as Texture2D if not path.is_empty() and ResourceLoader.exists(path) else null
+
+func _refresh_portrait_table_equipment() -> void:
+	var labels := {"weapon":weapon_label, "armor":armor_label, "treasure":treasure_label,
+		"defensive_mount":defensive_mount_label, "offensive_mount":offensive_mount_label}
+	for key in labels:
+		var label: Label = labels[key]
+		var slot: PanelContainer = label.get_parent().get_parent()
+		var icon: TextureRect = equipment_images[key]
+		var item := str(equipped_item_names.get(key, ""))
+		slot.visible = not item.is_empty()
+		if item.is_empty():
+			continue
+		match key:
+			"defensive_mount": label.text = "+1"
+			"offensive_mount": label.text = "−3" if _has_default_offensive_mount() else "−1"
+			_:
+				label.text = {
+					"Kiếm Thuận Thiên": "Thuận Thiên",
+					"Khiên Mây Bện": "Khiên Mây",
+					"Nỏ Thần Kim Quy": "Nỏ Thần",
+					"Trống Đồng Đông Sơn": "Trống Đồng",
+				}.get(item, _shorten_equipment_name(item))
+		if str(icon.get_meta("item", "")) != item:
+			icon.set_meta("item", item)
+			icon.texture = _portrait_table_art(item)
+		icon.visible = icon.texture != null
+		slot.tooltip_text = item
+		var font := label.get_theme_font("font")
+		var font_size := label.get_theme_font_size("font_size")
+		label.custom_minimum_size.x = minf(118.0, ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x))  # FIX1091
+	mount_row.visible = defensive_mount_slot.visible or offensive_mount_slot.visible
+	weapon_slot.get_parent().visible = not equipped_item_names.is_empty()
+
+func _layout_portrait_table_skills() -> void:
+	var count := 0
+	for button in skill_buttons:
+		var active := bool(button.get_meta("skill_available", false))
+		button.visible = active and not skills_collapsed
+		if active:
+			count += 1
+	skill_toggle.text = "Kỹ năng" if skills_collapsed else "Thu nhỏ"
+	skill_button_stack.visible = count > 0
+	var height := skill_button_stack.get_combined_minimum_size().y
+	skill_button_stack.size = Vector2(150, height)
+	skill_button_stack.position = Vector2(size.x - skill_button_stack.size.x, -height - 5.0)
+	# DD101: chip trong khung: ghe minh duoi banner ten (54..74), ghe khac
+	# tren huy hieu linh (-52..-32); khong de ten/huy hieu ghe ke o cot phai.
+	if is_self_player:
+		turn_timer_badge.offset_top = 54.0
+		turn_timer_badge.offset_bottom = 74.0
+	else:
+		turn_timer_badge.offset_top = -52.0
+		turn_timer_badge.offset_bottom = -32.0
+
 func _update_delayed_tricks_position() -> void:
+	if portrait_table_layout:
+		_update_bottom_info_visibility()
+		return
 	if delayed_tricks_container:
 		delayed_tricks_container.reset_size()
 		var cont_w = max(84.0, delayed_tricks_container.size.x)
-		var target_y = -56.0 if (turn_timer_badge and turn_timer_badge.visible) else -28.0
+		var target_y = -28.0  # DD101: chip gio da vao trong khung, trich hoan giu -28
 		if compact_table_layout:
 			target_y = 40.0
 		delayed_tricks_container.position = Vector2((size.x - cont_w) * 0.5, target_y)
@@ -958,7 +1492,11 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 		delayed_tricks_container.add_theme_constant_override("separation", 4)
 		delayed_tricks_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		delayed_tricks_container.z_index = 25
-		add_child(delayed_tricks_container)
+		if portrait_table_layout:
+			bottom_info_panel.get_child(0).add_child(delayed_tricks_container)
+			bottom_info_panel.get_child(0).move_child(delayed_tricks_container, 0)
+		else:
+			add_child(delayed_tricks_container)
 
 	if active:
 		if not active_delayed_tricks.has(key):
@@ -979,11 +1517,11 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_font_size_override("font_size", 15)
 
-			badge.custom_minimum_size = Vector2(84, 22)
+			badge.custom_minimum_size = Vector2(102, 28)
 			if key == "dai_hong_thuy":
-				badge.custom_minimum_size = Vector2(112, 22)
+				badge.custom_minimum_size = Vector2(134, 28)
 				style.bg_color = Color(0.12, 0.15, 0.38, 0.95)
 				style.border_color = Color(0.4, 0.8, 1.0, 1.0)
 				style.shadow_color = Color(0.2, 0.6, 1.0, 0.6)
@@ -1013,11 +1551,22 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 				lbl.text = trick_type
 
 			if compact_table_layout:
-				badge.custom_minimum_size.x = 84.0
+				badge.custom_minimum_size.x = 102.0
 				badge.tooltip_text = lbl.text
 				lbl.text = {"dai_hong_thuy":"🌊 Hồng Thủy", "cat_luong":"🌾 Cắt Lương", "tram_ao":"🕸 Trầm Ảo", "bai_coc":"🪵 Bãi Cọc"}.get(key, lbl.text)
 			badge.add_theme_stylebox_override("panel", style)
 			badge.add_child(lbl)
+			if portrait_table_layout:
+				lbl.hide()
+				var icon := TextureRect.new()
+				icon.texture = _portrait_table_art(_delayed_trick_name(key))
+				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				icon.custom_minimum_size = Vector2(22, 22)
+				badge.custom_minimum_size = Vector2(26, 26)
+				badge.tooltip_text = _delayed_trick_name(key)
+				badge.add_child(icon)
 			badge.gui_input.connect(func(event: InputEvent):
 				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 					_show_delayed_trick_hint(key)
@@ -1034,7 +1583,7 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 			badge.pivot_offset = Vector2(42, 11)
 			var tw = create_tween()
 			tw.set_parallel(true)
-			if compact_table_layout:
+			if compact_table_layout or portrait_table_layout:
 				badge.modulate.a = 0.0
 				tw.tween_property(badge, "modulate:a", 1.0, 0.28)
 			else:
@@ -1046,6 +1595,7 @@ func set_delayed_trick(trick_type: String, active: bool) -> void:
 		if active_delayed_tricks.has(key):
 			var badge = active_delayed_tricks[key]
 			if is_instance_valid(badge):
+				badge.hide()
 				badge.queue_free()
 			active_delayed_tricks.erase(key)
 
@@ -1094,31 +1644,31 @@ func _init_equipment_slots() -> void:
 	if is_instance_valid(weapon_slot):
 		weapon_slot.visible = (equipped_items.get("weapon", "") != "")
 		if is_instance_valid(weapon_label):
-			weapon_label.add_theme_font_size_override("font_size", 9)
+			weapon_label.add_theme_font_size_override("font_size", 14)
 			weapon_label.text = ""
 			weapon_label.modulate.a = 1.0
 	if is_instance_valid(armor_slot):
 		armor_slot.visible = (equipped_items.get("armor", "") != "")
 		if is_instance_valid(armor_label):
-			armor_label.add_theme_font_size_override("font_size", 9)
+			armor_label.add_theme_font_size_override("font_size", 14)
 			armor_label.text = ""
 			armor_label.modulate.a = 1.0
 	if is_instance_valid(defensive_mount_slot):
 		defensive_mount_slot.visible = defensive_mount_equipped
 		if is_instance_valid(defensive_mount_label):
-			defensive_mount_label.add_theme_font_size_override("font_size", 9)
+			defensive_mount_label.add_theme_font_size_override("font_size", 14)
 			defensive_mount_label.text = ""
 			defensive_mount_label.modulate.a = 1.0
 	if is_instance_valid(offensive_mount_slot):
 		offensive_mount_slot.visible = offensive_mount_equipped
 		if is_instance_valid(offensive_mount_label):
-			offensive_mount_label.add_theme_font_size_override("font_size", 9)
+			offensive_mount_label.add_theme_font_size_override("font_size", 14)
 			offensive_mount_label.text = ""
 			offensive_mount_label.modulate.a = 1.0
 	if is_instance_valid(treasure_slot):
 		treasure_slot.visible = (equipped_items.get("treasure", "") != "")
 		if is_instance_valid(treasure_label):
-			treasure_label.add_theme_font_size_override("font_size", 9)
+			treasure_label.add_theme_font_size_override("font_size", 14)
 			treasure_label.text = ""
 			treasure_label.modulate.a = 1.0
 	_refresh_mount_slots_visibility()
@@ -1170,7 +1720,7 @@ func _show_item_hint(item_name: String) -> void:
 	var description := _equipment_description(clean_name)
 	if not is_instance_valid(equipment_hint_panel):
 		_build_equipment_hint()
-	var display_description := description.left(140).strip_edges() + ("…" if description.length() > 140 else "")
+	var display_description := description if portrait_table_layout else description.left(140).strip_edges() + ("…" if description.length() > 140 else "")
 	equipment_hint_title.text = _wrap_equipment_hint_text(clean_name, 22)
 	equipment_hint_desc.text = _wrap_equipment_hint_text(display_description, 30)
 	get_tree().call_group("equipment_hints", "hide")
@@ -1261,14 +1811,14 @@ func _build_equipment_hint() -> void:
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(accent)
 	equipment_hint_title = Label.new()
-	equipment_hint_title.add_theme_font_size_override("font_size", 12)
+	equipment_hint_title.add_theme_font_size_override("font_size", 17)
 	equipment_hint_title.add_theme_color_override("font_color", Color("#ffe39a"))
 	equipment_hint_title.add_theme_color_override("font_outline_color", Color("#6f4712"))
 	equipment_hint_title.add_theme_constant_override("outline_size", 3)
 	equipment_hint_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	box.add_child(equipment_hint_title)
 	equipment_hint_desc = Label.new()
-	equipment_hint_desc.add_theme_font_size_override("font_size", 11)
+	equipment_hint_desc.add_theme_font_size_override("font_size", 15)
 	equipment_hint_desc.add_theme_color_override("font_color", Color("#fff4d5"))
 	equipment_hint_desc.autowrap_mode = TextServer.AUTOWRAP_OFF
 	box.add_child(equipment_hint_desc)
@@ -1326,11 +1876,29 @@ func _input(event: InputEvent) -> void:
 			_show_delayed_trick_hint(str(trick_key))
 			get_viewport().set_input_as_handled()
 			return
+	# Điện thoại: một lần chạm sinh cả InputEventScreenTouch lẫn chuột giả lập.
+	# Bỏ qua chuột giả lập và khóa nút tới khi nhả tay, nếu không skill bị bật rồi tắt ngay.
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	for button in skill_buttons:
 		if is_instance_valid(button) and button.visible and not button.disabled and button.get_global_rect().has_point(event.position):
-			button.remove_meta("manual_skill_press_until_msec")
+			if button.has_meta("manual_skill_press_active"):
+				if Time.get_ticks_msec() - int(button.get_meta("manual_skill_press_active")) < 2000:
+					get_viewport().set_input_as_handled()
+					return
+				button.remove_meta("manual_skill_press_active")
+				button.remove_meta("manual_skill_press_consumed")
+			button.set_meta("manual_skill_press_active", Time.get_ticks_msec())
+			button.set_meta("manual_skill_press_consumed", true)
+			if not button.has_meta("manual_skill_guard_connected"):
+				button.set_meta("manual_skill_guard_connected", true)
+				var guarded := button
+				button.button_up.connect(func() -> void:
+					# Xóa khóa sau khi tín hiệu pressed của lần nhả này đã xử lý xong.
+					guarded.remove_meta.call_deferred("manual_skill_press_active"))
+			button.remove_meta("manual_skill_press_consumed")
 			_on_skill_button_pressed(button)
-			button.set_meta("manual_skill_press_until_msec", Time.get_ticks_msec() + 250)
+			button.set_meta("manual_skill_press_consumed", true)
 			get_viewport().set_input_as_handled()
 			return
 
@@ -1351,10 +1919,11 @@ func set_skill_buttons(button_specs: Array) -> void:
 		button.tooltip_text = str(spec.get("description", title))
 		button.set_meta("skill_key", str(spec.get("id", "skill_%d" % visible_count)))
 		button.visible = true
+		button.set_meta("skill_available", true)
 		button.disabled = bool(spec.get("disabled", false))
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		button.custom_minimum_size = Vector2(82, 22)
-		UIScaleManager.scale_node_font(button, 8)
+		button.custom_minimum_size = Vector2(124, maxf(60.0, touch_min_units)) # GIAM-GIAO-DIEN-CUM-B + bu cham 640
+		UIScaleManager.scale_node_font(button, 15)
 		_set_skill_button_style(button, bool(spec.get("selected", false)))
 		visible_count += 1
 
@@ -1362,21 +1931,24 @@ func set_skill_buttons(button_specs: Array) -> void:
 		var button = skill_buttons[button_index]
 		if is_instance_valid(button):
 			button.visible = false
+			button.set_meta("skill_available", false)
 			button.disabled = true
 
-	if is_instance_valid(skill_button_stack):
+	if is_instance_valid(skill_toggle):
+		_layout_portrait_table_skills()
+	elif is_instance_valid(skill_button_stack):
 		skill_button_stack.mouse_filter = Control.MOUSE_FILTER_STOP
 		skill_button_stack.z_as_relative = false
 		skill_button_stack.z_index = 100
-		skill_button_stack.offset_left = -88.0
+		skill_button_stack.offset_left = -150.0
 		skill_button_stack.offset_right = -4.0
 		skill_button_stack.move_to_front()
 		skill_button_stack.visible = visible_count > 0
 		var stack_height = max(22.0, float(visible_count * 22 + max(0, visible_count - 1) * 2))
-		skill_button_stack.custom_minimum_size = Vector2(84.0, stack_height if visible_count > 0 else 0.0)
+		skill_button_stack.custom_minimum_size = Vector2(150.0, stack_height if visible_count > 0 else 0.0)
 		skill_button_stack.offset_top = -stack_height * 0.5
 		skill_button_stack.offset_bottom = stack_height * 0.5
-		skill_button_stack.size = Vector2(84.0, stack_height if visible_count > 0 else 0.0)
+		skill_button_stack.size = Vector2(150.0, stack_height if visible_count > 0 else 0.0)
 		skill_button_stack.position.y = size.y * 0.5 - stack_height * 0.5
 		skill_button_stack.queue_sort()
 	if visible_count > 0 and ("ĐIỂM TRỐNG" in skill_buttons[0].text or "HỔ PHÙ" in skill_buttons[0].text):
@@ -1394,35 +1966,53 @@ func set_skill_button_selected(skill_key: String, selected: bool) -> void:
 			_set_skill_button_style(button, selected)
 
 func _set_skill_button_style(button: Button, selected: bool) -> void:
-	var background = Color(0.18, 0.55, 0.28, 1.0) if selected else Color(0.06, 0.10, 0.17, 0.96)
-	var border = Color(0.45, 0.95, 0.55, 1.0) if selected else Color(0.88, 0.70, 0.24, 0.92)
+	var background = Color("#d9a441") if selected else Color("#0e2a20e6")
+	var border = Color("#ffedb9") if selected else Color("#c9a65c")
 	var style = StyleBoxFlat.new()
 	style.bg_color = background
-	style.border_width_left = 1
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
+	style.set_border_width_all(1)
 	style.border_color = border
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
-	style.content_margin_left = 4.0
-	style.content_margin_right = 4.0
-	style.content_margin_top = 1.0
-	style.content_margin_bottom = 1.0
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 5.0
+	style.content_margin_right = 5.0
+	style.content_margin_top = 2.0
+	style.content_margin_bottom = 2.0
+	style.shadow_color = Color(0.85, 0.64, 0.25, 0.45) if selected else Color(0, 0, 0, 0.45)
+	style.shadow_size = 8
+	style.shadow_offset = Vector2(0, 2)
+	var hover := style.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#eabd5f") if selected else Color("#1c4634")
+	hover.border_color = Color("#ffedb9")
+	var pressed := style.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#b9852f") if selected else Color("#081a13")
 	button.add_theme_stylebox_override("normal", style)
-	button.add_theme_stylebox_override("hover", style)
-	button.add_theme_stylebox_override("pressed", style)
-	button.add_theme_color_override("font_color", Color(1, 1, 1, 1) if selected else Color(1.0, 0.94, 0.72, 1.0))
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", style)
+	button.add_theme_color_override("font_color", Color("#14291c") if selected else Color("#ffedb9"))
+	button.add_theme_color_override("font_hover_color", Color("#14291c") if selected else Color("#fff6d8"))
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	if not button.has_meta("skill_motion"):
+		button.set_meta("skill_motion", true)
+		button.mouse_entered.connect(func() -> void:
+			if not button.disabled:
+				button.pivot_offset = button.size * 0.5
+				create_tween().tween_property(button, "scale", Vector2(1.05, 1.05), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+		button.mouse_exited.connect(func() -> void:
+			create_tween().tween_property(button, "scale", Vector2.ONE, 0.12))
+		button.button_down.connect(func() -> void:
+			button.pivot_offset = button.size * 0.5
+			button.scale = Vector2(0.95, 0.95))
+		button.button_up.connect(func() -> void:
+			create_tween().tween_property(button, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
 func _get_or_create_skill_button(button_index: int) -> Button:
 	if button_index < skill_buttons.size() and is_instance_valid(skill_buttons[button_index]):
 		return skill_buttons[button_index]
 	var button = Button.new()
-	button.custom_minimum_size = Vector2(82, 22)
+	button.custom_minimum_size = Vector2(124, 60) # GIAM-GIAO-DIEN-CUM-B-20261228
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIScaleManager.scale_node_font(button, 8)
+	UIScaleManager.scale_node_font(button, 15)
 	button.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7, 1.0))
 	button.add_theme_stylebox_override("normal", skill_btn.get_theme_stylebox("normal"))
 	button.add_theme_stylebox_override("hover", skill_btn.get_theme_stylebox("hover"))
@@ -1433,8 +2023,10 @@ func _get_or_create_skill_button(button_index: int) -> Button:
 	return button
 
 func _on_skill_button_pressed(pressed_button: Button) -> void:
-	if is_instance_valid(pressed_button) and Time.get_ticks_msec() <= int(pressed_button.get_meta("manual_skill_press_until_msec", 0)):
-		pressed_button.remove_meta("manual_skill_press_until_msec")
+	# Lần nhấn đã xử lý ở _input (chạm/chuột thật): tín hiệu pressed lúc nhả tay
+	# là cùng một lần ấn, không được kích hoạt lần hai dù giữ lâu bao nhiêu.
+	if is_instance_valid(pressed_button) and pressed_button.has_meta("manual_skill_press_active") and pressed_button.has_meta("manual_skill_press_consumed"):
+		pressed_button.remove_meta("manual_skill_press_consumed")
 		return
 	var skill_key = str(pressed_button.get_meta("skill_key", "primary")) if is_instance_valid(pressed_button) else "primary"
 	skill_button_clicked.emit(skill_key)
@@ -1478,7 +2070,8 @@ func _shorten_equipment_name(item_name: String) -> String:
 		"Thủy Kích Bạch Đằng": "Thủy Kích BĐ",
 		"Liêm Đao Đống Đa": "Liêm Đao ĐĐ",
 		"Đoản Đao Lam Sơn": "Đoản Đao LS",
-		"Giáp Đồng Sơn Vi": "Giáp ĐSV",
+		"Giáp Đồng Sơn Vi": "Giáp ĐSNC",
+		"Giáp Đồng Sơn Ngự Chúng": "Giáp ĐSNC",
 		"Khiên Mây Bện": "Khiên MB",
 		"Áo Bào Hoàng Tộc": "Áo Bào HT",
 		"Giáp Tây Sơn": "Giáp TS",
@@ -1487,6 +2080,9 @@ func _shorten_equipment_name(item_name: String) -> String:
 	return str(abbreviations.get(name, name))
 
 func _refresh_mount_labels() -> void:
+	if portrait_table_layout:
+		_refresh_portrait_table_equipment()
+		return
 	var defensive_modifier := 1 if defensive_mount_equipped else 0
 	var has_default_offensive := _has_default_offensive_mount()
 	var offensive_modifier := -2 if has_default_offensive else 0
@@ -1589,7 +2185,9 @@ func set_equipment(slot_type: String, item_name: String, suit_rank: String = "")
 			equipped_items["def_horse"] = val
 		elif key == "offensive_mount":
 			equipped_items["off_horse"] = val
-		if key in ["defensive_mount", "offensive_mount"]:
+		if portrait_table_layout:
+			_refresh_portrait_table_equipment()
+		elif key in ["defensive_mount", "offensive_mount"]:
 			_refresh_mount_labels()
 			_refresh_mount_slots_visibility()
 
@@ -1650,7 +2248,7 @@ func play_heal_effect() -> void:
 
 func play_armor_effect(armor_name: String, success: bool = true, charges_left: int = -1) -> void:
 	var color = Color(0.45, 0.85, 1.0, 1.0)
-	var title = "GIÁP ĐỒNG SƠN VI\nCHẶN ĐỨNG ĐÒN TRẢM!"
+	var title = "GIÁP ĐỒNG SƠN NGỰ CHÚNG\nVÔ HIỆU HÓA ĐÒN ĐÁNH!"
 	var fill = Color(0.08, 0.28, 0.48, 0.90)
 	var border = Color(0.55, 0.9, 1.0, 1.0)
 	var icon_path = "res://assets/ui/cards/card_armor_giap_dong.png"
@@ -1791,7 +2389,7 @@ func play_armor_effect(armor_name: String, success: bool = true, charges_left: i
 	label.text = title
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_size_override("font_size", 15)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.98))
 	label.add_theme_constant_override("outline_size", 6)
@@ -1957,7 +2555,7 @@ func spawn_damage_number(amount: int, damage_element: String = "NORMAL") -> void
 		text_color = Color(0.2, 0.75, 1.0, 1.0)
 
 	lbl.text = "-%d MÁU %s" % [amount, elem_symbol]
-	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_font_size_override("font_size", 30)
 	lbl.add_theme_color_override("font_color", text_color)
 	lbl.add_theme_constant_override("outline_size", 6)
 	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
@@ -1985,7 +2583,7 @@ func spawn_damage_number(amount: int, damage_element: String = "NORMAL") -> void
 func spawn_heal_number(amount: int) -> void:
 	var lbl = Label.new()
 	lbl.text = "+%d MÁU 💚" % amount
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 28)
 	lbl.add_theme_color_override("font_color", Color(0.25, 1.0, 0.4, 1.0))
 	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
@@ -2050,7 +2648,7 @@ func _display_next_skill_banner() -> void:
 	label.modulate.a = 0.0
 	label.z_index = 72 if is_defeated else 55
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_color", Color("#e1fff5"))
 	var strip := StyleBoxFlat.new()
 	strip.bg_color = Color("#132a29ea")
@@ -2073,13 +2671,17 @@ func setup_general(p_id: String, p_name: String, p_faction: String = "Trần", p
 	_refresh_mount_labels()
 	if is_instance_valid(name_label):
 		name_label.text = p_name
-		# Cân đối kích cỡ chữ để tên dài (như "Lý Thường Kiệt", "Trần Quốc Tuấn") không bị cắt thành dấu ba chấm
-		if p_name.length() > 11:
-			name_label.add_theme_font_size_override("font_size", 9)
-		elif p_name.length() > 7:
-			name_label.add_theme_font_size_override("font_size", 10)
-		else:
-			name_label.add_theme_font_size_override("font_size", 11)
+		# HINH-BO-VUONG-TRIEU-COMPACT-20261229: co chu do font that, bo ellipsis.
+		name_label.clip_text = false
+		name_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		var name_font := name_label.get_theme_font("font")
+		var name_avail := 108.0 if portrait_table_layout else 118.0
+		var name_chosen := 11
+		for nfs in range(18, 10, -1):
+			if name_font.get_string_size(p_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x <= name_avail:
+				name_chosen = nfs
+				break
+		name_label.add_theme_font_size_override("font_size", name_chosen)
 		# Trong Vương Triều, dấu ? nằm sát mép trái của avatar. Căn phải tên
 		# để ký hiệu không che mất phần đầu tên tướng.
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if p_role in ["?", "VUA", "Trung Thần", "Phản Tặc", "Nội Gián"] else HORIZONTAL_ALIGNMENT_LEFT
@@ -2184,13 +2786,13 @@ func _ensure_hp_numeric_label() -> Label:
 	pill.z_index = 42
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.position = Vector2(0, 22)
-	pill.custom_minimum_size = Vector2(22, 14)
-	pill.size = Vector2(22, 14)
+	pill.custom_minimum_size = Vector2(36, 23)
+	pill.size = Vector2(36, 23)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.06, 0.11, 0.88)
+	sb.bg_color = Color("#0a241ae0")
 	sb.border_color = Color(0.68, 0.54, 0.24, 0.72)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
+	sb.set_corner_radius_all(7)
 	sb.content_margin_left = 1
 	sb.content_margin_right = 1
 	pill.add_theme_stylebox_override("panel", sb)
@@ -2199,20 +2801,208 @@ func _ensure_hp_numeric_label() -> Label:
 	hp_numeric_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hp_numeric_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hp_numeric_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_numeric_label.add_theme_font_size_override("font_size", 9)
+	hp_numeric_label.add_theme_font_size_override("font_size", 16)
 	hp_numeric_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 	hp_numeric_label.add_theme_constant_override("outline_size", 2)
 	pill.add_child(hp_numeric_label)
 	add_child(pill)
 	return hp_numeric_label
 
+
+# --- Số lính (DD01, sửa DD110 + asset Lễ Bộ DD109, lệnh Bệ hạ 10:55) ---
+# Chỗ riêng thường trực CHỈ có icon lính + số lính, KHÔNG kèm chữ
+# "Lính tấn công". Chữ đó chỉ hiện trong lúc animation lính bay đánh
+# tướng mục tiêu (show_soldier_attack_banner), thay chữ "Thống Soái"
+# trước đây hiện như kích hoạt skill. Glyph ♟ tím cũ đã gỡ hẳn.
+const SOLDIER_ICON_PATH := "res://assets/ui/icons/icon_linh.png"
+var soldier_badge: PanelContainer = null
+var soldier_label: Label = null
+var soldier_icon_rect: TextureRect = null
+var soldier_count: int = -1
+var soldier_attack_banner: PanelContainer = null
+
+func _soldier_icon_texture() -> Texture2D:
+	if ResourceLoader.exists(SOLDIER_ICON_PATH):
+		return load(SOLDIER_ICON_PATH) as Texture2D
+	return null
+
+# Bảng "LÍNH TẤN CÔNG ×N" (spec DD109 mục 5: nền #4a0d0a, viền vàng 3,
+# bo 14, chữ 24 bold #ffe9a8, icon 42 bên trái) trên tướng tấn công, đúng
+# vai trò banner "THỐNG SOÁI" cũ. Chỉ battle gọi trong lúc animation;
+# dọn banner skill đang chờ để không hiện song song/hiện muộn.
+func show_soldier_attack_banner(duration: float = 2.0, count: int = 0) -> void:
+	skill_banner_queue.clear()
+	_remove_skill_banner()
+	if is_instance_valid(soldier_attack_banner):
+		soldier_attack_banner.queue_free()
+	var panel := PanelContainer.new()
+	soldier_attack_banner = panel
+	panel.name = "SoldierAttackBanner"
+	panel.z_index = 80
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#4a0d0af2")
+	sb.border_color = Color("#f2cd72")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 8; sb.content_margin_right = 12
+	sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	panel.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	var icon := TextureRect.new()
+	icon.name = "SoldierAttackBannerIcon"
+	icon.custom_minimum_size = Vector2(42, 42)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.texture = _soldier_icon_texture()
+	icon.visible = icon.texture != null
+	row.add_child(icon)
+	var label := Label.new()
+	label.name = "SoldierAttackBannerLabel"
+	label.text = "LÍNH TẤN CÔNG ×%d" % maxi(count, 1) if count > 0 else "LÍNH TẤN CÔNG"
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color("#ffe9a8"))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	row.add_child(label)
+	panel.add_child(row)
+	add_child(panel)
+	panel.reset_size()
+	var w := maxf(panel.size.x, 240.0)
+	panel.position = Vector2((size.x - w) * 0.5, size.y * 0.50)
+	panel.size = Vector2(w, maxf(panel.size.y, 54.0))
+	_clamp_soldier_attack_banner(panel)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(maxf(duration - 0.45, 0.1))
+	tw.tween_property(panel, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(panel.queue_free)
+
+# DD141 (CT0002, bac DD136): kep banner "LINH TAN CONG" trong bien man,
+# le >= 8px hai phia. Banner la con cua avatar (co scale theo ghe) va
+# can giua theo avatar, nen ghe trai nhat/phai nhat tran bien, cat icon
+# + goc bo. Do global rect that roi dich local theo scale toan cuc;
+# ghe giua giu nguyen vi tri DD110, chi ghe bien bi day vao trong.
+# Man hep hon banner + 16px thi thu banner vua man tru 16px.
+func _clamp_soldier_attack_banner(panel: PanelContainer) -> void:
+	const EDGE_MARGIN := 8.0
+	var viewport_w := get_viewport_rect().size.x
+	var scale_x := absf(get_global_transform_with_canvas().get_scale().x)
+	if scale_x <= 0.001:
+		scale_x = 1.0
+	var rect := panel.get_global_rect()
+	var max_w := maxf(viewport_w - EDGE_MARGIN * 2.0, 1.0)
+	if rect.size.x > max_w:
+		panel.size.x = max_w / scale_x
+		rect = panel.get_global_rect()
+	var clamped_x := clampf(rect.position.x, EDGE_MARGIN,
+		maxf(EDGE_MARGIN, viewport_w - rect.size.x - EDGE_MARGIN))
+	panel.position.x += (clamped_x - rect.position.x) / scale_x
+
+var ao_bao_charges_left: int = -1
+var ao_bao_charges_max: int = 100
+var hero_stats_tooltip: String = ""
+
+func set_ao_bao_charges(charges: int, max_charges: int = 100) -> void:
+	ao_bao_charges_left = maxi(0, charges)
+	ao_bao_charges_max = maxi(1, max_charges)
+	if is_instance_valid(armor_slot) and "Áo Bào" in str(equipped_items.get("armor", "")):
+		armor_slot.tooltip_text = "Áo Bào Hoàng Tộc: còn %d/%d sát thương có thể chặn" % [ao_bao_charges_left, ao_bao_charges_max]
+		if is_instance_valid(armor_label):
+			armor_label.text = "🛡️ Áo Bào (%d/%d)" % [ao_bao_charges_left, ao_bao_charges_max]
+
+func set_hero_stats_tooltip(stats: Dictionary) -> void:
+	if stats.is_empty():
+		hero_stats_tooltip = ""
+		return
+	hero_stats_tooltip = "Máu: %d/%d | Võ: %d | Trí: %d | Chính: %d | Thống: %d | Lính: %d" % [
+		int(stats.get("hp", current_hp)),
+		int(stats.get("maxHp", max_hp)),
+		int(stats.get("voLuc", 70)),
+		int(stats.get("triLuc", 50)),
+		int(stats.get("chinhTri", 50)),
+		int(stats.get("thongSoai", 50)),
+		int(stats.get("soldiers", 0))
+	]
+	if is_instance_valid(soldier_badge):
+		soldier_badge.tooltip_text = hero_stats_tooltip
+
+func set_soldiers(count: int) -> void:
+	soldier_count = count
+	if not is_instance_valid(soldier_badge):
+		soldier_badge = PanelContainer.new()
+		soldier_badge.name = "SoldierBadge"
+		soldier_badge.z_index = 44
+		soldier_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Pill spec DD109: cao 40, rộng 94 (106 khi số 4 chữ số), bo 20,
+		# nền #071a14 alpha ~0.92, viền #f2cd72 2px; neo góc dưới-trái.
+		soldier_badge.anchor_left = 0.0
+		soldier_badge.anchor_top = 1.0
+		soldier_badge.anchor_right = 0.0
+		soldier_badge.anchor_bottom = 1.0
+		soldier_badge.offset_left = 2.0
+		soldier_badge.offset_top = -44.0
+		soldier_badge.offset_right = 96.0
+		soldier_badge.offset_bottom = -4.0
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("#071a14eb")
+		sb.border_color = Color("#f2cd72")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(20)
+		sb.content_margin_left = 4; sb.content_margin_right = 6
+		sb.content_margin_top = 2; sb.content_margin_bottom = 2
+		soldier_badge.add_theme_stylebox_override("panel", sb)
+		var row := HBoxContainer.new()
+		row.name = "SoldierBadgeRow"
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 2)
+		soldier_icon_rect = TextureRect.new()
+		soldier_icon_rect.name = "SoldierIcon"
+		soldier_icon_rect.custom_minimum_size = Vector2(34, 34)
+		soldier_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		soldier_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		soldier_icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		soldier_icon_rect.texture = _soldier_icon_texture()
+		soldier_icon_rect.visible = soldier_icon_rect.texture != null
+		row.add_child(soldier_icon_rect)
+		soldier_label = Label.new()
+		soldier_label.name = "SoldierCountLabel"
+		soldier_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		soldier_label.custom_minimum_size = Vector2(44, 34)
+		soldier_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		soldier_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		soldier_label.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
+		soldier_label.add_theme_font_size_override("font_size", 20)
+		soldier_label.add_theme_color_override("font_color", Color("#ffe9a8"))
+		soldier_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		soldier_label.add_theme_constant_override("outline_size", 3)
+		row.add_child(soldier_label)
+		soldier_badge.add_child(row)
+		add_child(soldier_badge)
+	soldier_label.text = "×%d" % maxi(count, 0)
+	soldier_badge.offset_right = 108.0 if count >= 1000 else 96.0
+	soldier_badge.visible = count >= 0
+	# Hết lính ×0 mờ alpha 0.45 (spec DD109); chưa có dữ liệu (-1) thì ẩn.
+	soldier_badge.modulate = Color(1, 1, 1, 0.45) if count == 0 else Color.WHITE
+	soldier_badge.tooltip_text = hero_stats_tooltip if not hero_stats_tooltip.is_empty() else "Số lính còn lại"
+
 func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 	var old_hp = current_hp
-	current_hp = clamp(p_hp, 0, p_max_hp)
+	# Preserve negative HP in the 400-HP PDF ruleset (healing adds from current negative HP).
+	current_hp = mini(p_hp, p_max_hp)
 	max_hp = p_max_hp
 	var hp_lbl := _ensure_hp_numeric_label()
-	hp_lbl.text = "%d/%d" % [current_hp, max_hp]
-	if current_hp <= 1:
+	hp_lbl.text = ("%d⁄%d" if portrait_table_layout else "%d/%d") % [current_hp, max_hp]
+	if current_hp <= 0:
+		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25, 1.0))
+	elif current_hp <= 1 or (max_hp > 10 and current_hp * 5 <= max_hp):
 		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42, 1.0))
 	elif current_hp * 2 <= max_hp:
 		hp_lbl.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35, 1.0))
@@ -2222,6 +3012,7 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 	# whether the heal came from a local rescue or a synchronized server update.
 	if current_hp > 0 and (near_death_tween or (near_death_halo and near_death_halo.visible)):
 		set_near_death(false)
+	_refresh_status_summary()
 
 	var is_first = is_initial or (not has_initialized_hp)
 	has_initialized_hp = true
@@ -2255,24 +3046,25 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 			boss_health_bar.offset_top = 58
 			boss_health_bar.offset_bottom = -5
 		boss_health_bar.max_value = max_hp
-		boss_health_bar.value = current_hp
+		boss_health_bar.value = maxi(0, current_hp)
 	if is_instance_valid(boss_health_bar): boss_health_bar.visible = max_hp > 10
 	if is_instance_valid(lotus_container):
-		lotus_container.visible = max_hp <= 10
-		while lotus_container.get_child_count() < mini(max_hp,10):
+		var lotus_count := (max_hp if max_hp < 6 else 0) if portrait_table_layout else mini(max_hp, 10)
+		lotus_container.visible = max_hp < 6 if portrait_table_layout else max_hp <= 10
+		while lotus_container.get_child_count() < lotus_count:
 			var tr = TextureRect.new()
-			tr.custom_minimum_size = Vector2(14, 14)
+			tr.custom_minimum_size = Vector2(20, 20)
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lotus_container.add_child(tr)
 
-		while lotus_container.get_child_count() > mini(max_hp,10):
+		while lotus_container.get_child_count() > lotus_count:
 			var c = lotus_container.get_child(lotus_container.get_child_count() - 1)
 			lotus_container.remove_child(c)
 			c.queue_free()
 
-		for i in range(mini(max_hp,10)):
+		for i in range(lotus_count):
 			var tr = lotus_container.get_child(i)
 			if is_instance_valid(tr):
 				if i < current_hp:
@@ -2303,7 +3095,7 @@ func update_hp(p_hp: int, p_max_hp: int, is_initial: bool = false) -> void:
 func update_hand_count(count: int) -> void:
 	hand_count = count
 	if is_instance_valid(hand_count_label):
-		hand_count_label.text = "🎴 %d" % hand_count
+		hand_count_label.text = str(hand_count) if portrait_table_layout else "🎴 %d" % hand_count
 
 func update_an_tich_count(count: int) -> void:
 	an_tich_count = max(0, count)
@@ -2312,9 +3104,19 @@ func update_an_tich_count(count: int) -> void:
 		an_tich_count_label.get_parent().visible = an_tich_count > 0
 
 func _on_mouse_entered() -> void:
-	var tw = create_tween()
-	tw.tween_property(self, "scale", Vector2(1.04, 1.04), 0.12).set_trans(Tween.TRANS_SINE)
+	# DD101: duong nao chua goi set_table_rest_scale thi chup ti le hien tai
+	# lam ti le nghi truoc khi phong, khong bao gio nhay ve 1,0/1,04 tuyet doi.
+	if table_rest_scale == Vector2.ONE and scale.x < 0.99:
+		table_rest_scale = scale
+	pivot_offset = Vector2(83, 115)
+	position = pivot_offset * (table_rest_scale - Vector2.ONE)
+	if _dd101_hover_tween and _dd101_hover_tween.is_valid():
+		_dd101_hover_tween.kill()
+	_dd101_hover_tween = create_tween()
+	_dd101_hover_tween.tween_property(self, "scale", table_rest_scale * 1.04, 0.12).set_trans(Tween.TRANS_SINE)
 
 func _on_mouse_exited() -> void:
-	var tw = create_tween()
-	tw.tween_property(self, "scale", Vector2(1.0, 1.0), 0.12).set_trans(Tween.TRANS_SINE)
+	if _dd101_hover_tween and _dd101_hover_tween.is_valid():
+		_dd101_hover_tween.kill()
+	_dd101_hover_tween = create_tween()
+	_dd101_hover_tween.tween_property(self, "scale", table_rest_scale, 0.12).set_trans(Tween.TRANS_SINE)

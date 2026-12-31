@@ -1,143 +1,80 @@
-// Kho Dữ Liệu Tướng & Kỹ Năng - Đại Việt Chiến
-export const FACTIONS = {
-  DAI_VIET: 'DAI_VIET',
-  MINH_QUOC: 'MINH_QUOC',
-  CHIEM_THANH: 'CHIEM_THANH',
-  TOC_MAN: 'TOC_MAN'
-};
+// Kho Dữ Liệu 100 Tướng Đại Việt Chiến — 4 phe (Hồng Bàng, Thăng Long, Đông A, Cận Đại).
+// Các tướng cũ ngoài 100 tướng này đã tạm xóa. Kỹ năng (skills) sẽ cập nhật ở đợt sau.
+import { HERO_ROSTER_100, ROSTER_100_IDS, ROSTER_100_ID_SET, isRoster100HeroId, getHeroStats400ByName, normalizeHeroNameKey } from "./rules400.js";
+import { SKILL_TEXTS_100_BY_NAME } from "./skillTexts100.js";
 
-export const HEROES = {
-  SOLDIER: { id: 'SOLDIER', name: 'Lính đóng tỉnh', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: [] },
-  HERO_1: { id: 'HERO_1', name: 'Cao Lỗ', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['CHE_NO'] },
-  HERO_2: { id: 'HERO_2', name: 'Đào Hãn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['XA_THUAN', 'PHU_TRAN'] },
-  HERO_3: { id: 'HERO_3', name: 'Thi Sách', faction: FACTIONS.DAI_VIET, maxHp: 4, startingHp: 2, skills: ['HICH_NGHIA', 'UAT_KHI'] },
-  HERO_4: { id: 'HERO_4', name: 'Lê Chân', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRIEU_DANG', 'LAP_LANG'] },
-  HERO_5: { id: 'HERO_5', name: 'Thánh Thiên', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DUNG_NU', 'THU_MUC'] },
-  HERO_6: { id: 'HERO_6', name: 'Vũ Thị Thục', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRINH_LIET', 'BAT_NA'] },
-  HERO_7: { id: 'HERO_7', name: 'Nàng Nội', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TIEN_PHONG', 'TRAN_TIEN'] },
-  HERO_8: { id: 'HERO_8', name: 'Triệu Quốc Đạt', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KHOI_BINH', 'HUYNH_TRUONG'] },
-  HERO_9: { id: 'HERO_9', name: 'Triệu Thị Trinh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['CHIEN_TUONG', 'OAI_NHUOC'] },
-  HERO_10: { id: 'HERO_10', name: 'Lý Bí', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DUNG_NUOC', 'XUNG_DE'] },
-  HERO_11: { id: 'HERO_11', name: 'Triệu Túc', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TUNG_NGHIA', 'TRUNG_KIEN'] },
-  HERO_12: { id: 'HERO_12', name: 'Tinh Thiều', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['VAN_SACH', 'HAN_LAM'] },
-  HERO_13: { id: 'HERO_13', name: 'Phạm Tu', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TRAN_NAM', 'HOA_DAN'] },
-  HERO_14: { id: 'HERO_14', name: 'Triệu Quang Phục', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DA_TRACH', 'NO_DINH'] },
-  HERO_15: { id: 'HERO_15', name: 'Phùng Hưng', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHUC_HO', 'AN_DAN'] },
-  HERO_16: { id: 'HERO_16', name: 'Phùng Hải', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['LUC_DICH', 'HUNG_SUC'] },
-  HERO_17: { id: 'HERO_17', name: 'Mai Thúc Loan', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['VAN_AN', 'DE_NGHIEP'] },
-  HERO_18: { id: 'HERO_18', name: 'Khúc Thừa Dụ', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['KHOAN_GIAN', 'CHINH_THONG'] },
-  HERO_19: { id: 'HERO_19', name: 'Khúc Hạo', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['KHOAN_HOA', 'CAI_CACH'] },
-  HERO_20: { id: 'HERO_20', name: 'Dương Đình Nghệ', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['NGHIA_TU', 'DUONG_BINH'] },
-  HERO_21: { id: 'HERO_21', name: 'Kiều Công Tiễn', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['NGHICH_Y', 'DAN_CAU'] },
-  HERO_22: { id: 'HERO_22', name: 'Ngô Quyền', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['THUY_CHIEN', 'COC_NGAM'] },
-  HERO_23: { id: 'HERO_23', name: 'Dương Tam Kha', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DOAT_VI', 'XUNG_VUONG'] },
-  HERO_24: { id: 'HERO_24', name: 'Ngô Xương Ngập', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['THIEN_CAM', 'AN_TICH'] },  HERO_25: { id: 'HERO_25', name: 'Ngô Xương Văn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['NAM_TAN', 'BINH_SAN'] },
-  HERO_26: { id: 'HERO_26', name: 'Đỗ Cảnh Thạc', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['CAT_CU', 'CO_THU'] },
-  HERO_27: { id: 'HERO_27', name: 'Kiều Thuận', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['HOI_HO', 'PHONG_DUYEN'] },
-  HERO_28: { id: 'HERO_28', name: 'Nguyễn Siêu', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['LIET_CHIEN', 'TAY_PHU'] },
-  HERO_29: { id: 'HERO_29', name: 'Lã Đường', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TE_GIANG', 'UU_THIEP'] },
-  HERO_30: { id: 'HERO_30', name: 'Đinh Bộ Lĩnh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THU_PHUC', 'VAN_THANG'] },
-  HERO_31: { id: 'HERO_31', name: 'Đinh Liễn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TRU_QUAN', 'COT_KINH'] },
-  HERO_32: { id: 'HERO_32', name: 'Đinh Điền', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TRUNG_TIET', 'CAN_VE'] },
-  HERO_33: { id: 'HERO_33', name: 'Nguyễn Bặc', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DINH_QUOC', 'TAN_TRUNG'] },
-  HERO_34: { id: 'HERO_34', name: 'Phạm Hạp', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['BAO_LAM', 'TRAN_THU'] },
-  HERO_35: { id: 'HERO_35', name: 'Lê Hoàn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHA_TONG', 'THAN_CHINH_LE_HOAN'] },
-  HERO_36: { id: 'HERO_36', name: 'Dương Vân Nga', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['TRAO_BAO', 'NHIEP_CHINH'] },
-  HERO_37: { id: 'HERO_37', name: 'Lê Long Đĩnh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['BAO_NO', 'TRAC_LAC', 'NGOA_TRIEU'] },
-  HERO_38: { id: 'HERO_38', name: 'Đào Cam Mộc', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['PHO_TA', 'MUU_DINH'] },
-  HERO_39: { id: 'HERO_39', name: 'Lý Công Uẩn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DOI_DO', 'THAI_BINH_LY_CONG_UAN'] },
-    HERO_40: { id: 'HERO_40', name: 'Lý Phật Mã', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THAN_CHINH_LY_PHAT_MA', 'PHAT_CHAM'] },
-  HERO_41: { id: 'HERO_41', name: 'Lý Nhật Tôn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DAI_VIET', 'THU_PHAP'] },
-  HERO_42: { id: 'HERO_42', name: 'Lý Đạo Thành', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['CAN_GIAN', 'DINH_TRIEU'] },
-  HERO_43: { id: 'HERO_43', name: 'Ỷ Lan', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['NHIEP_CHINH_Y_LAN', 'KHUYEN_NONG'] },
-  HERO_44: { id: 'HERO_44', name: 'Tông Đản', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THO_BINH', 'SON_CHIEN'] },
-  HERO_45: { id: 'HERO_45', name: 'Thân Cảnh Phúc', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DONG_PHUC', 'PHO_VUONG'] },
-  HERO_46: { id: 'HERO_46', name: 'Tô Hiến Thành', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['THIET_DIEN', 'THANG_MOC', 'GIAI_ACH'] },
-  HERO_47: { id: 'HERO_47', name: 'Lý Thường Kiệt', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['TIEN_THOAI', 'NAM_QUOC_SON_HA'] },
-  HERO_48: { id: 'HERO_48', name: 'Trần Cảnh', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['KHAI_SANG', 'CUONG_KY'] },
-  HERO_49: { id: 'HERO_49', name: 'Trần Thủ Độ', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['CHUYEN_CHE', 'DOAT_QUYEN'] },
-  HERO_50: { id: 'HERO_50', name: 'Trần Liễu', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['AP_PHU', 'BON_PHAN'] },
-  HERO_51: { id: 'HERO_51', name: 'Trần Hoảng', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['HOI_NGHI', 'DIEN_HONG'] },
-  HERO_52: { id: 'HERO_52', name: 'Trần Khâm', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THIEN_TAM', 'TRUC_LAM'] },
-  HERO_53: { id: 'HERO_53', name: 'Trần Quốc Tuấn', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['HICH_TUONG', 'VAN_KIEP'] },
-  HERO_54: { id: 'HERO_54', name: 'Trần Quang Khải', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THAI_BINH_TRAN_QUANG_KHAI', 'THUONG_TUONG'] },
-  HERO_55: { id: 'HERO_55', name: 'Trần Nhật Duật', faction: FACTIONS.DAI_VIET, maxHp: 3, skills: ['DONG_HOA', 'BON_TOC'] },
-  HERO_56: { id: 'HERO_56', name: 'Trần Quốc Toản', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHA_CUONG_DICH', 'CAM_LAC'] },
-  HERO_57: { id: 'HERO_57', name: 'Trần Bình Trọng', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['BAO_QUOC', 'QUY_NAM'] },
-  HERO_58: { id: 'HERO_58', name: 'Trần Khánh Dư', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['DOAT_LUONG', 'VAN_DON'] },
-  HERO_59: { id: 'HERO_59', name: 'Phạm Ngũ Lão', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['PHUC_KICH', 'DAN_PHU'] },
-  HERO_60: { id: 'HERO_60', name: 'Yết Kiêu', faction: FACTIONS.DAI_VIET, maxHp: 4, skills: ['THAU_THUY', 'TRUC_THUYEN'] },
-  TRAN_HUNG_DAO: {
-    id: 'TRAN_HUNG_DAO',
-    name: 'Trần Hưng Đạo',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 4,
-    skills: ['HICH_TUONG', 'VAN_KIEP']
-  },
-    LY_THUONG_KIET: {
-    id: 'LY_THUONG_KIET',
-    name: 'Lý Thường Kiệt',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 4,
-    skills: ['TIEN_THOAI', 'NAM_QUOC_SON_HA']
-  },
-  NGUYEN_HUE: {
-    id: 'NGUYEN_HUE',
-    name: 'Nguyễn Huệ',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 4,
-    skills: ['THAN_TOC']
-  },
-  TRAN_QUOC_TOAN: {
-    id: 'TRAN_QUOC_TOAN',
-    name: 'Trần Quốc Toản',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 4,
-    skills: ['PHA_CUONG_DICH', 'CAM_LAC']
-  },
-  LE_LOI: {
-    id: 'LE_LOI',
-    name: 'Lê Lợi',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 4,
-    skills: ['BINH_NGO']
-  },
-  NGUYEN_TRAI: {
-    id: 'NGUYEN_TRAI',
-    name: 'Nguyễn Trãi',
-    faction: FACTIONS.DAI_VIET,
-    maxHp: 3,
-    skills: ['THAN_CO']
-  }
-};
+export { HERO_ROSTER_100, ROSTER_100_IDS, ROSTER_100_ID_SET, isRoster100HeroId };
 
-export const HERO_MAX_HP = [
-  0, 4, 4, 4, 3, 4, 3, 4, 4, 4, 4,
-  4, 3, 4, 4, 4, 4, 4, 3, 3, 4,
-  3, 3, 4, 3, 4, 4, 4, 4, 4, 4,
-  4, 4, 4, 4, 4, 3, 4, 3, 4, 4,
-  4, 3, 3, 4, 4, 3, 4, 4, 3, 4,
-  4, 4, 4, 4, 3, 4, 4, 4, 4, 4,
-  4, 3, 4, 4, 4, 3, 3, 3, 3, 3,
-  4, 4, 4, 4, 4, 4, 4, 3, 4, 4,
-  4, 4, 4, 4, 3, 4, 3, 4, 4, 4,
-  4, 3, 4, 3, 4, 4, 3, 4, 4, 4
-];
+export const FACTIONS = Object.freeze({
+  HONG_BANG: 'Hồng Bàng',
+  THANG_LONG: 'Thăng Long',
+  DONG_A: 'Đông A',
+  CAN_DAI: 'Cận Đại',
+});
 
-for (let heroNumber = 1; heroNumber <= 100; heroNumber++) {
-  const heroId = `HERO_${heroNumber}`;
-  if (!HEROES[heroId]) {
-    HEROES[heroId] = {
-      id: heroId,
-      name: heroId,
-      faction: FACTIONS.DAI_VIET,
-      maxHp: HERO_MAX_HP[heroNumber] || 4,
-      skills: []
+export const FACTION_ORDER = Object.freeze([
+  FACTIONS.HONG_BANG,
+  FACTIONS.THANG_LONG,
+  FACTIONS.DONG_A,
+  FACTIONS.CAN_DAI,
+]);
+
+const LEGACY_MAX_HP_BY_ID = {"101": 4, "102": 4, "103": 4, "104": 4, "105": 4, "106": 4, "107": 4, "108": 4, "109": 4, "110": 4, "1": 4, "201": 4, "202": 4, "203": 4, "3": 4, "4": 3, "9": 4, "10": 4, "14": 4, "15": 4, "17": 4, "18": 3, "19": 3, "22": 3, "30": 4, "35": 4, "36": 3, "39": 4, "40": 4, "41": 4, "43": 3, "42": 3, "47": 4, "46": 3, "204": 4, "205": 4, "206": 4, "207": 4, "208": 4, "209": 4, "210": 4, "211": 4, "212": 4, "213": 4, "31": 4, "33": 4, "32": 4, "37": 4, "38": 3, "45": 4, "48": 4, "49": 3, "51": 4, "52": 4, "53": 4, "54": 4, "55": 3, "56": 4, "57": 4, "58": 4, "59": 4, "60": 4, "61": 4, "67": 4, "68": 4, "69": 4, "76": 4, "78": 4, "81": 4, "82": 4, "86": 4, "87": 4, "88": 4, "89": 4, "90": 4, "214": 4, "215": 4, "216": 4, "217": 4, "218": 4, "219": 4, "220": 4, "221": 4, "222": 4, "223": 4, "224": 4, "225": 4, "226": 4, "227": 4, "228": 4, "229": 4, "230": 4, "231": 4, "232": 4, "233": 4, "234": 4, "235": 4, "236": 4, "237": 4, "238": 4};
+const LEGACY_STARTING_HP_BY_ID = { '3': 2 };
+
+export const HEROES = {};
+export const HERO_MAX_HP = [];
+HERO_MAX_HP[0] = 0;
+for (const entry of HERO_ROSTER_100) {
+  HEROES[entry.heroId] = {
+    id: entry.heroId,
+    numericId: entry.id,
+    name: entry.name,
+    slug: entry.slug,
+    faction: entry.faction,
+    factionOrder: entry.factionOrder,
+    maxHp: LEGACY_MAX_HP_BY_ID[String(entry.id)] || 4,
+    ...(LEGACY_STARTING_HP_BY_ID[String(entry.id)] ? { startingHp: LEGACY_STARTING_HP_BY_ID[String(entry.id)] } : {}),
+    maxHp400: entry.maxHp,
+    startingHp400: entry.startingHp,
+    tuoiTho: entry.tuoiTho,
+    voLuc: entry.voLuc,
+    triLuc: entry.triLuc,
+    chinhTri: entry.chinhTri,
+    thongSoai: entry.thongSoai,
+    skills: entry.heroId === "HERO_101" ? ["BACH_VIET", "DIET_YEU"] : [], // Only HERO_101 (Lạc Long Quân) is wired in this batch; other 99 deferred.
+    skillTexts: (SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.skills || []),
+    trait: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.trait || "",
+    origin: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.origin || "",
+  };
+  HERO_MAX_HP[entry.id] = entry.maxHp;
+}
+
+export function getHeroStats400(heroId, generalName = '') {
+  const normalizedId = normalizeHeroId(heroId, generalName);
+  const hero = HEROES[normalizedId];
+  if (hero) {
+    return {
+      tuoiTho: hero.tuoiTho,
+      maxHp: hero.maxHp400,
+      startingHp: hero.startingHp400,
+      voLuc: hero.voLuc,
+      triLuc: hero.triLuc,
+      chinhTri: hero.chinhTri,
+      thongSoai: hero.thongSoai,
+      faction: hero.faction,
     };
   }
+  return getHeroStats400ByName(generalName);
+}
+
+export function getHeroMaxHp400(heroId, generalName = '') {
+  return getHeroStats400(heroId, generalName).maxHp;
 }
 
 export const SKILLS = {
+  BACH_VIET: { id: 'BACH_VIET', name: 'Bách Việt', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 2 vòng 1 lần, bỏ 1 lá: mọi người cùng đội trong khoảng cách 2 làm con cháu Bách Việt tới đầu lượt sau, được +1 Thống tạm thời. Binh lính của họ đánh kẻ vừa gây sát thương cho Lạc Long Quân thì gây thêm 74 sát thương. Lạc Long Quân miễn sát thương Thủy.' },
+  DIET_YEU: { id: 'DIET_YEU', name: 'Diệt Yêu', type: 'OPTIONAL', description: 'Mỗi 2 vòng 1 lần, khi 1 người gây sát thương cho người Bách Việt, Lạc Long Quân có thể bỏ 1 lá để Trảm người đó, không tính khoảng cách, gây thêm 69 sát thương.' },
   CHE_NO: { id: 'CHE_NO', name: 'Chế Nỏ', type: 'TOGGLE', description: 'Bạn có thể dùng bất kỳ lá bài Đen như lá trang bị Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài.' },
   LIEN_CHAU: { id: 'LIEN_CHAU', name: 'Liên Châu', type: 'OPTIONAL', description: 'Bạn đánh ra lá Trảm khi đang đeo Nỏ Thần Kim Quy, bạn có thể bỏ thêm 1 lá bài trên tay để chọn thêm 1 mục tiêu khác trong Tầm đánh.' },
   XA_THUAN: { id: 'XA_THUAN', name: 'Xạ Thuẫn', type: 'PASSIVE', description: 'Bạn mặc định tăng 2 tầm Ngựa công.' },
@@ -448,145 +385,231 @@ export function getHeroById(heroId) {
   return HEROES[heroId] || null;
 }
 
-// Accept both the stable server slugs and legacy Unity numeric/display IDs.
-// Display-name aliases keep older clients from silently receiving the wrong
-// skill set when they omit the new heroId field.
+const HERO_ALIASES = Object.freeze({
+  "TRAN_HUNG_DAO": "HERO_53",
+  "TRAN_QUOC_TUAN": "HERO_53",
+  "TRAN_HOANG": "HERO_51",
+  "TRAN_THANH_TONG": "HERO_51",
+  "TRAN_KHAM": "HERO_52",
+  "TRAN_NHAN_TONG": "HERO_52",
+  "TRAN_THAI_TONG": "HERO_48",
+  "TRAN_CANH": "HERO_48",
+  "LY_THUONG_KIET": "HERO_47",
+  "TRAN_QUOC_TOAN": "HERO_56",
+  "LE_LOI": "HERO_86",
+  "NGUYEN_TRAI": "HERO_87",
+  "NGUYEN_HUE": "HERO_218",
+  "QUANG_TRUNG": "HERO_218",
+  "BA_TRIEU": "HERO_9",
+  "LY_BON": "HERO_10",
+  "101": "HERO_101",
+  "LAC_LONG_QUAN": "HERO_101",
+  "102": "HERO_102",
+  "AU_CO": "HERO_102",
+  "103": "HERO_103",
+  "HUNG_VUONG": "HERO_103",
+  "104": "HERO_104",
+  "SON_TINH": "HERO_104",
+  "105": "HERO_105",
+  "THUY_TINH": "HERO_105",
+  "106": "HERO_106",
+  "THANH_GIONG": "HERO_106",
+  "107": "HERO_107",
+  "CHU_DONG_TU": "HERO_107",
+  "108": "HERO_108",
+  "MAI_AN_TIEM": "HERO_108",
+  "109": "HERO_109",
+  "THACH_SANH": "HERO_109",
+  "110": "HERO_110",
+  "AN_DUONG_VUONG": "HERO_110",
+  "1": "HERO_1",
+  "CAO_LO": "HERO_1",
+  "201": "HERO_201",
+  "MY_CHAU": "HERO_201",
+  "202": "HERO_202",
+  "TRUNG_TRAC": "HERO_202",
+  "203": "HERO_203",
+  "TRUNG_NHI": "HERO_203",
+  "3": "HERO_3",
+  "THI_SACH": "HERO_3",
+  "4": "HERO_4",
+  "LE_CHAN": "HERO_4",
+  "9": "HERO_9",
+  "TRIEU_THI_TRINH": "HERO_9",
+  "10": "HERO_10",
+  "LY_BI": "HERO_10",
+  "14": "HERO_14",
+  "TRIEU_QUANG_PHUC": "HERO_14",
+  "15": "HERO_15",
+  "PHUNG_HUNG": "HERO_15",
+  "17": "HERO_17",
+  "MAI_THUC_LOAN": "HERO_17",
+  "18": "HERO_18",
+  "KHUC_THUA_DU": "HERO_18",
+  "19": "HERO_19",
+  "KHUC_HAO": "HERO_19",
+  "22": "HERO_22",
+  "NGO_QUYEN": "HERO_22",
+  "30": "HERO_30",
+  "DINH_BO_LINH": "HERO_30",
+  "35": "HERO_35",
+  "LE_HOAN": "HERO_35",
+  "36": "HERO_36",
+  "DUONG_VAN_NGA": "HERO_36",
+  "39": "HERO_39",
+  "LY_CONG_UAN": "HERO_39",
+  "40": "HERO_40",
+  "LY_PHAT_MA": "HERO_40",
+  "41": "HERO_41",
+  "LY_NHAT_TON": "HERO_41",
+  "43": "HERO_43",
+  "Y_LAN": "HERO_43",
+  "42": "HERO_42",
+  "LY_DAO_THANH": "HERO_42",
+  "47": "HERO_47",
+  "46": "HERO_46",
+  "TO_HIEN_THANH": "HERO_46",
+  "204": "HERO_204",
+  "LE_THANH_TONG": "HERO_204",
+  "205": "HERO_205",
+  "LE_HIEN_TONG": "HERO_205",
+  "206": "HERO_206",
+  "NGO_SI_LIEN": "HERO_206",
+  "207": "HERO_207",
+  "LUONG_THE_VINH": "HERO_207",
+  "208": "HERO_208",
+  "MAC_DANG_DUNG": "HERO_208",
+  "209": "HERO_209",
+  "NGUYEN_BINH_KHIEM": "HERO_209",
+  "210": "HERO_210",
+  "NGUYEN_KIM": "HERO_210",
+  "211": "HERO_211",
+  "TRINH_KIEM": "HERO_211",
+  "212": "HERO_212",
+  "TRINH_TUNG": "HERO_212",
+  "213": "HERO_213",
+  "MAC_DANG_DOANH": "HERO_213",
+  "31": "HERO_31",
+  "DINH_LIEN": "HERO_31",
+  "33": "HERO_33",
+  "NGUYEN_BAC": "HERO_33",
+  "32": "HERO_32",
+  "DINH_DIEN": "HERO_32",
+  "37": "HERO_37",
+  "LE_LONG_DINH": "HERO_37",
+  "38": "HERO_38",
+  "DAO_CAM_MOC": "HERO_38",
+  "45": "HERO_45",
+  "THAN_CANH_PHUC": "HERO_45",
+  "48": "HERO_48",
+  "49": "HERO_49",
+  "TRAN_THU_DO": "HERO_49",
+  "51": "HERO_51",
+  "52": "HERO_52",
+  "53": "HERO_53",
+  "54": "HERO_54",
+  "TRAN_QUANG_KHAI": "HERO_54",
+  "55": "HERO_55",
+  "TRAN_NHAT_DUAT": "HERO_55",
+  "56": "HERO_56",
+  "57": "HERO_57",
+  "TRAN_BINH_TRONG": "HERO_57",
+  "58": "HERO_58",
+  "TRAN_KHANH_DU": "HERO_58",
+  "59": "HERO_59",
+  "PHAM_NGU_LAO": "HERO_59",
+  "60": "HERO_60",
+  "YET_KIEU": "HERO_60",
+  "61": "HERO_61",
+  "DA_TUONG": "HERO_61",
+  "67": "HERO_67",
+  "CHU_VAN_AN": "HERO_67",
+  "68": "HERO_68",
+  "TRUONG_HAN_SIEU": "HERO_68",
+  "69": "HERO_69",
+  "MAC_DINH_CHI": "HERO_69",
+  "76": "HERO_76",
+  "HO_QUY_LY": "HERO_76",
+  "78": "HERO_78",
+  "HO_NGUYEN_TRUNG": "HERO_78",
+  "81": "HERO_81",
+  "DANG_DUNG": "HERO_81",
+  "82": "HERO_82",
+  "DANG_TAT": "HERO_82",
+  "86": "HERO_86",
+  "87": "HERO_87",
+  "88": "HERO_88",
+  "LE_LAI": "HERO_88",
+  "89": "HERO_89",
+  "TRAN_NGUYEN_HAN": "HERO_89",
+  "90": "HERO_90",
+  "LUU_NHAN_CHU": "HERO_90",
+  "214": "HERO_214",
+  "NGUYEN_HUU_CANH": "HERO_214",
+  "215": "HERO_215",
+  "LE_QUY_DON": "HERO_215",
+  "216": "HERO_216",
+  "DOAN_THI_DIEM": "HERO_216",
+  "217": "HERO_217",
+  "NGUYEN_NHAC": "HERO_217",
+  "218": "HERO_218",
+  "219": "HERO_219",
+  "NGUYEN_LU": "HERO_219",
+  "220": "HERO_220",
+  "BUI_THI_XUAN": "HERO_220",
+  "221": "HERO_221",
+  "TRAN_QUANG_DIEU": "HERO_221",
+  "222": "HERO_222",
+  "NGO_VAN_SO": "HERO_222",
+  "223": "HERO_223",
+  "NGUYEN_ANH": "HERO_223",
+  "224": "HERO_224",
+  "NGUYEN_DU": "HERO_224",
+  "225": "HERO_225",
+  "NGUYEN_CONG_TRU": "HERO_225",
+  "226": "HERO_226",
+  "CAO_BA_QUAT": "HERO_226",
+  "227": "HERO_227",
+  "TRUONG_DINH": "HERO_227",
+  "228": "HERO_228",
+  "NGUYEN_TRUNG_TRUC": "HERO_228",
+  "229": "HERO_229",
+  "NGUYEN_TRI_PHUONG": "HERO_229",
+  "230": "HERO_230",
+  "HOANG_DIEU": "HERO_230",
+  "231": "HERO_231",
+  "NGUYEN_DINH_CHIEU": "HERO_231",
+  "232": "HERO_232",
+  "DINH_CONG_TRANG": "HERO_232",
+  "233": "HERO_233",
+  "PHAM_BANH": "HERO_233",
+  "234": "HERO_234",
+  "TRINH_TRANG": "HERO_234",
+  "235": "HERO_235",
+  "TRINH_SAM": "HERO_235",
+  "236": "HERO_236",
+  "HOANG_NGU_PHUC": "HERO_236",
+  "237": "HERO_237",
+  "NGUYEN_TRUONG_TO": "HERO_237",
+  "238": "HERO_238",
+  "PHAN_THANH_GIAN": "HERO_238"
+});
+const HERO_ID_BY_NAME_KEY = Object.freeze(Object.fromEntries(HERO_ROSTER_100.map((h) => [normalizeHeroNameKey(h.name), h.heroId])));
+
 export function normalizeHeroId(heroId, generalName = "") {
   const rawId = String(heroId ?? "").trim();
   if (rawId.startsWith("BOSS_")) return rawId;
-  const aliases = {
-    CAO_LO: "HERO_1",
-    DAO_HAN: "HERO_2",
-    THI_SACH: "HERO_3",
-    LE_CHAN: "HERO_4",
-    "47": "HERO_47",
-    LY_THUONG_KIET: "HERO_47",
-    "53": "TRAN_HUNG_DAO",
-    "56": "TRAN_QUOC_TOAN",
-    "86": "LE_LOI",
-    "87": "NGUYEN_TRAI",
-    TRAN_QUOC_TUAN: "TRAN_HUNG_DAO",
-    QUANG_TRUNG: "NGUYEN_HUE",
-    LA_DUONG: "HERO_29",
-    DINH_BO_LINH: "HERO_30",
-    DINH_LIEN: "HERO_31",
-    DINH_DIEN: "HERO_32",
-    NGUYEN_BAC: "HERO_33",
-    PHAM_HAP: "HERO_34",
-    LE_HOAN: "HERO_35",
-    DUONG_VAN_NGA: "HERO_36",
-    LE_LONG_DINH: "HERO_37",
-    DAO_CAM_MOC: "HERO_38",
-    LY_CONG_UAN: "HERO_39",
-        LY_PHAT_MA: "HERO_40",
-    LY_NHAT_TON: "HERO_41",
-    LY_DAO_THANH: "HERO_42",
-    Y_LAN: "HERO_43",
-    TONG_DAN: "HERO_44",
-    THAN_CANH_PHUC: "HERO_45",
-    TO_HIEN_THANH: "HERO_46",
-    TRAN_CANH: "HERO_48",
-    TRAN_THAI_TONG: "HERO_48",
-    TRAN_THU_DO: "HERO_49",
-    TRAN_LIEU: "HERO_50",
-    "51": "HERO_51",
-    "52": "HERO_52",
-    "53": "HERO_53",
-    "54": "HERO_54",
-    "55": "HERO_55",
-    "56": "HERO_56",
-    "57": "HERO_57",
-    "58": "HERO_58",
-    "59": "HERO_59",
-    "60": "HERO_60",
-    TRAN_HOANG: "HERO_51",
-    TRAN_KHAM: "HERO_52",
-    TRAN_QUOC_TUAN: "HERO_53",
-    TRAN_QUANG_KHAI: "HERO_54",
-    TRAN_NHAT_DUAT: "HERO_55",
-    TRAN_BINH_TRONG: "HERO_57",
-    TRAN_KHANH_DU: "HERO_58",
-    PHAM_NGU_LAO: "HERO_59",
-    YET_KIEU: "HERO_60",
-  };
   const rawUpper = rawId.toUpperCase();
+  if (HEROES[rawUpper]) return rawUpper;
   const numericWireId = rawUpper.match(/^HERO_(\d+)$/)?.[1] || "";
-  const byId = aliases[rawUpper] || aliases[numericWireId] || rawUpper;
-  if (HEROES[byId]) return byId;
-
-  const numericId = Number(rawId);
-  if (Number.isInteger(numericId) && numericId >= 1 && numericId <= 100) {
-    return `HERO_${numericId}`;
+  const byAlias = HERO_ALIASES[rawUpper] || HERO_ALIASES[numericWireId];
+  if (byAlias && HEROES[byAlias]) return byAlias;
+  const nameKey = normalizeHeroNameKey(generalName);
+  if (nameKey && HERO_ID_BY_NAME_KEY[nameKey]) return HERO_ID_BY_NAME_KEY[nameKey];
+  for (const [k, hid] of Object.entries(HERO_ID_BY_NAME_KEY)) {
+    if (nameKey && (nameKey.includes(k) || k.includes(nameKey))) return hid;
   }
-
-  const key = String(generalName ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/Đ/g, "D")
-    .replace(/đ/g, "d")
-    .toUpperCase();
-  if (key.includes("NGUYEN HUE") || key.includes("QUANG TRUNG")) return "NGUYEN_HUE";
-  if (key.includes("CAO LO")) return "HERO_1";
-  if (key.includes("DAO HAN")) return "HERO_2";
-  if (key.includes("THI SACH")) return "HERO_3";
-  if (key.includes("LE CHAN")) return "HERO_4";
-  if (key.includes("TRIEU THI TRINH") || key.includes("BA TRIEU")) return "HERO_9";
-  if (key.includes("LY BI")) return "HERO_10";
-  if (key.includes("TRIEU TUC")) return "HERO_11";
-  if (key.includes("TINH THIEU")) return "HERO_12";
-  if (key.includes("PHAM TU")) return "HERO_13";
-  if (key.includes("TRIEU QUANG PHUC")) return "HERO_14";
-  if (key.includes("PHUNG HUNG")) return "HERO_15";
-  if (key.includes("PHUNG HAI")) return "HERO_16";
-  if (key.includes("MAI THUC LOAN")) return "HERO_17";
-  if (key.includes("KHUC THUA DU")) return "HERO_18";
-  if (key.includes("KHUC HAO")) return "HERO_19";
-  if (key.includes("DUONG DINH NGHE")) return "HERO_20";
-  if (key.includes("KIEU CONG TIEN")) return "HERO_21";
-  if (key.includes("NGO QUYEN")) return "HERO_22";
-  if (key.includes("DUONG TAM KHA")) return "HERO_23";
-  if (key.includes("NGO XUONG NGAP")) return "HERO_24";
-  if (key.includes("NGO XUONG VAN")) return "HERO_25";
-  if (key.includes("DO CANH THAC")) return "HERO_26";
-  if (key.includes("KIEU THUAN")) return "HERO_27";
-  if (key.includes("NGUYEN SIEU")) return "HERO_28";
-  if (key.includes("LA DUONG")) return "HERO_29";
-  if (key.includes("DINH BO LINH")) return "HERO_30";
-  if (key.includes("DINH LIEN")) return "HERO_31";
-  if (key.includes("DINH DIEN")) return "HERO_32";
-  if (key.includes("NGUYEN BAC")) return "HERO_33";
-  if (key.includes("PHAM HAP")) return "HERO_34";
-  if (key.includes("LE HOAN")) return "HERO_35";
-  if (key.includes("DUONG VAN NGA")) return "HERO_36";
-  if (key.includes("LE LONG DINH")) return "HERO_37";
-  if (key.includes("DAO CAM MOC")) return "HERO_38";
-  if (key.includes("LY CONG UAN")) return "HERO_39";
-    if (key.includes("LY PHAT MA")) return "HERO_40";
-  if (key.includes("LY NHAT TON")) return "HERO_41";
-  if (key.includes("LY DAO THANH")) return "HERO_42";
-  if (key.includes("Y LAN")) return "HERO_43";
-  if (key.includes("TONG DAN")) return "HERO_44";
-  if (key.includes("THAN CANH PHUC")) return "HERO_45";
-  if (key.includes("TO HIEN THANH")) return "HERO_46";
-  if (key.includes("TRAN CANH") || key.includes("TRAN THAI TONG")) return "HERO_48";
-  if (key.includes("TRAN THU DO")) return "HERO_49";
-  if (key.includes("TRAN LIEU")) return "HERO_50";
-  if (key.includes("TRAN HOANG")) return "HERO_51";
-  if (key.includes("TRAN KHAM")) return "HERO_52";
-  if (key.includes("TRAN QUOC TUAN") || key.includes("TRAN HUNG DAO")) return "HERO_53";
-  if (key.includes("TRAN QUANG KHAI")) return "HERO_54";
-  if (key.includes("TRAN NHAT DUAT")) return "HERO_55";
-  if (key.includes("TRAN QUOC TOAN")) return "HERO_56";
-  if (key.includes("TRAN BINH TRONG")) return "HERO_57";
-  if (key.includes("TRAN KHANH DU")) return "HERO_58";
-  if (key.includes("PHAM NGU LAO")) return "HERO_59";
-  if (key.includes("YET KIEU")) return "HERO_60";
-  if (key.includes("TRAN HUNG DAO") || key.includes("TRAN QUOC TUAN")) return "TRAN_HUNG_DAO";
-  if (key.includes("LY THUONG KIET")) return "HERO_47";
-  if (key.includes("TRAN QUOC TOAN")) return "TRAN_QUOC_TOAN";
-  if (key.includes("LE LOI")) return "LE_LOI";
-  if (key.includes("NGUYEN TRAI")) return "NGUYEN_TRAI";
-  return "TRAN_HUNG_DAO";
+  return HEROES.HERO_47 ? "HERO_47" : HERO_ROSTER_100[0].heroId;
 }
 
 export function getSkillById(skillId) {
@@ -600,23 +623,9 @@ export function heroHasSkill(player, skillId) {
   return !!getHeroById(normalizeHeroId(player?.heroId, player?.generalName))?.skills?.includes(skillId);
 }
 
-export const TWELVE_WARLORDS_HERO_IDS = new Set([
-  "HERO_26", // Đỗ Cảnh Thạc
-  "HERO_27", // Kiều Thuận
-  "HERO_28", // Nguyễn Siêu
-  "HERO_29", // Lã Đường
-]);
+// Legacy 12-warlord heroes were removed outside the 100-hero 4-faction roster.
+export const TWELVE_WARLORDS_HERO_IDS = new Set();
 
-export function isTwelveWarlords(player) {
-  if (!player) return false;
-  const heroId = normalizeHeroId(player.heroId, player.generalName);
-  if (TWELVE_WARLORDS_HERO_IDS.has(heroId)) return true;
-  const nameNorm = String(player.generalName || "")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/Đ/g, "D").replace(/đ/g, "d").toUpperCase();
-  const warlordNames = [
-    "DO CANH THAC", "KIEU THUAN", "NGUYEN SIEU", "LA DUONG",
-    "NGO XUONG XI", "NGO XUANG XI", "KIEU CONG HAN", "NGUYEN KHOAN",
-    "NGUYEN THU TIEP", "LY KHUE", "PHAM BACH HO", "NGO NHAT KHANH", "TRAN LAM"
-  ];
-  return warlordNames.some(w => nameNorm.includes(w));
+export function isTwelveWarlords(_player) {
+  return false;
 }

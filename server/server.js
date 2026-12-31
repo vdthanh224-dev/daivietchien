@@ -22,7 +22,7 @@ import {
   normalizeHeroSkinId,
   AI_THINK_DELAY_MS,
 } from "./functions/game-engine/src/gameEngine.js";
-import { HERO_MAX_HP, HEROES } from "./functions/game-engine/src/heroes.js";
+import { HERO_MAX_HP, HEROES, HERO_ROSTER_100, ROSTER_100_IDS, ROSTER_100_ID_SET, getHeroStats400 } from "./functions/game-engine/src/heroes.js";
 import { getModeRules } from "./functions/game-engine/src/modeRegistry.js";
 import { appwriteGuildDb, guildAction } from "./guild_store.js";
 import { BOSSES, activeBoss } from "./functions/game-engine/src/bossRegistry.js";
@@ -979,108 +979,8 @@ function validateClientPayload(payload, rawBytes) {
   return null;
 }
 
-const HERO_NAME_MAP = {
-  1: "Cao Lỗ",
-  2: "Đào Hãn",
-  3: "Thi Sách",
-  4: "Lê Chân",
-  5: "Thánh Thiên",
-  6: "Vũ Thị Thục",
-  7: "Nàng Nội",
-  8: "Triệu Quốc Đạt",
-  9: "Triệu Thị Trinh",
-  10: "Lý Bí",
-  11: "Triệu Túc",
-  12: "Tinh Thiều",
-  13: "Phạm Tu",
-  14: "Triệu Quang Phục",
-  15: "Phùng Hưng",
-  16: "Phùng Hải",
-  17: "Mai Thúc Loan",
-  18: "Khúc Thừa Dụ",
-  19: "Khúc Hạo",
-  20: "Dương Đình Nghệ",
-  21: "Kiều Công Tiễn",
-  22: "Ngô Quyền",
-  23: "Dương Tam Kha",
-  24: "Ngô Xương Ngập",
-  25: "Ngô Xương Văn",
-  26: "Đỗ Cảnh Thạc",
-  27: "Kiều Thuận",
-  28: "Nguyễn Siêu",
-  29: "Lã Đường",
-  30: "Đinh Bộ Lĩnh",
-  31: "Đinh Liễn",
-  32: "Đinh Điền",
-  33: "Nguyễn Bặc",
-  34: "Phạm Hạp",
-  35: "Lê Hoàn",
-  36: "Dương Vân Nga",
-  37: "Lê Long Đĩnh",
-  38: "Đào Cam Mộc",
-  39: "Lý Công Uẩn",
-  40: "Lý Phật Mã",
-  41: "Lý Nhật Tôn",
-  42: "Lý Đạo Thành",
-  43: "Ỷ Lan",
-  44: "Tông Đản",
-  45: "Thân Cảnh Phúc",
-  46: "Tô Hiến Thành",
-  47: "Lý Thường Kiệt",
-  48: "Trần Cảnh",
-  49: "Trần Thủ Độ",
-  50: "Trần Liễu",
-  51: "Trần Hoảng",
-  52: "Trần Khâm",
-  53: "Trần Quốc Tuấn",
-  54: "Trần Quang Khải",
-  55: "Trần Nhật Duật",
-  56: "Trần Quốc Toản",
-  57: "Trần Bình Trọng",
-  58: "Trần Khánh Dư",
-  59: "Phạm Ngũ Lão",
-  60: "Yết Kiêu",
-  61: "Dã Tượng",
-  62: "Đỗ Khắc Chung",
-  63: "Hà Đặc",
-  64: "Hà Chương",
-  65: "Nguyễn Khoái",
-  66: "Trần Thì Kiến",
-  67: "Chu Văn An",
-  68: "Trương Hán Siêu",
-  69: "Mạc Đĩnh Chi",
-  70: "Đoàn Nhữ Hài",
-  71: "Trần Nghệ Tông",
-  72: "Trần Duệ Tông",
-  73: "Trần Khát Chân",
-  74: "Đỗ Tử Bình",
-  75: "Nguyễn Sư Tề",
-  76: "Hồ Quý Ly",
-  77: "Hồ Hán Thương",
-  78: "Hồ Nguyên Trừng",
-  79: "Trần Ngỗi",
-  80: "Trần Quý Khoáng",
-  81: "Đặng Dung",
-  82: "Đặng Tất",
-  83: "Nguyễn Cảnh Chân",
-  84: "Nguyễn Cảnh Dị",
-  85: "Nguyễn Biểu",
-  86: "Lê Lợi",
-  87: "Nguyễn Trãi",
-  88: "Trần Nguyên Hãn",
-  89: "Lê Khôi",
-  90: "Nguyễn Xí",
-  91: "Đinh Liệt",
-  92: "Lưu Nhân Chú",
-  93: "Phạm Vấn",
-  94: "Lê Sát",
-  95: "Lý Triện",
-  96: "Đỗ Bí",
-  97: "Trịnh Khả",
-  98: "Nguyễn Chích",
-  99: "Lê Văn An",
-  100: "Bùi Quốc Hưng",
-};
+// Generated exclusively from the 100-hero 4-faction roster (old heroes removed).
+const HERO_NAME_MAP = Object.fromEntries(HERO_ROSTER_100.map((h) => [h.id, h.name]));
 
 function getHeroName(heroId) {
   const numericId = Number(heroId);
@@ -1543,9 +1443,9 @@ function generate2v2RoundPools(draft, _round) {
     ...(draft.availableHeroIds || []),
     ...draft.slots.flatMap((slot) => slot.availableHeroIds || []),
   ];
-  const allIds = Array.from(new Set(requestedIds.length > 0 ? requestedIds : Array.from({ length: 50 }, (_, i) => i + 1)))
+  const allIds = Array.from(new Set(requestedIds.length > 0 ? requestedIds : [...ROSTER_100_IDS]))
     .map(Number)
-    .filter((id) => Number.isInteger(id) && id >= 1 && id <= 50);
+    .filter((id) => Number.isInteger(id) && ROSTER_100_ID_SET.has(id));
   for (let i = allIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [allIds[i], allIds[j]] = [allIds[j], allIds[i]];
@@ -1554,7 +1454,7 @@ function generate2v2RoundPools(draft, _round) {
     if (!slot || !activeSeats.includes(slot.seat) || slot.isLocked) continue;
     if (slot.isAdmin) {
       slot.candidateHeroIds = Array.from(new Set(slot.availableHeroIds || []))
-        .map(Number).filter((id) => Number.isInteger(id) && id > 0 && !locked.has(id));
+        .map(Number).filter((id) => Number.isInteger(id) && ROSTER_100_ID_SET.has(id) && !locked.has(id));
       continue;
     }
     if (Array.isArray(slot.candidateHeroIds) && slot.candidateHeroIds.length > 0) continue;
@@ -1668,16 +1568,18 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
         : (slot.equippedSkins?.[String(hid)] ?? slot.equippedSkins?.[hid] ?? slot.skinId ?? "default")
     );
   const heroInfo = HEROES[`HERO_${hid}`];
-  const baseMaxHp = HERO_MAX_HP[hid] || 4;
-  const rawStartingHp = Number(heroInfo?.startingHp);
+  const stats400 = getHeroStats400(`HERO_${hid}`, heroInfo?.name || slot.heroName || "");
   Object.assign(slot, masteryDisplay(slot.masteryByHero?.[hid]));
   slot.heroLevel = resolvedLv;
   slot.skinId = resolvedSkin;
-  slot.maxHp = baseMaxHp + (slot.role === "KING" ? 1 : 0);
-  slot.startingHp = (Number.isFinite(rawStartingHp) && rawStartingHp > 0)
-    ? rawStartingHp
-    : slot.maxHp;
+  slot.maxHp = stats400.maxHp;
+  slot.startingHp = stats400.startingHp;
   slot.hp = slot.startingHp;
+  slot.voLuc = stats400.voLuc;
+  slot.triLuc = stats400.triLuc;
+  slot.chinhTri = stats400.chinhTri;
+  slot.thongSoai = stats400.thongSoai;
+  slot.soldiers = stats400.thongSoai;
 }
 
 function makeDraftSlots(rawSlots, boundSeat, payload) {
@@ -1695,9 +1597,9 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
     const slotHeroLevel = normalizeHeroLevel(matched.heroLevel ?? (heroId > 0 ? slotLevels[String(heroId)] : 1));
     const slotSkins = sanitizeEquippedSkinsMap(matched.equippedSkins);
     const slotSkinId = normalizeHeroSkinId(matched.skinId ?? matched.skin_id ?? (heroId > 0 ? slotSkins[String(heroId)] : "default"));
-    const baseMaxHp = HERO_MAX_HP[heroId] || 4;
-    const rawStartHp = Number(HEROES[`HERO_${heroId}`]?.startingHp);
-    const startHp = (Number.isFinite(rawStartHp) && rawStartHp > 0) ? rawStartHp : baseMaxHp;
+    const stats400 = getHeroStats400(`HERO_${heroId}`, matched.heroName || HEROES[`HERO_${heroId}`]?.name || "");
+    const baseMaxHp = stats400.maxHp;
+    const startHp = stats400.startingHp;
     return {
       seat,
       seatNumber: seat,

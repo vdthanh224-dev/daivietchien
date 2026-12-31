@@ -47,14 +47,85 @@ export const CARD_SUBTYPES = {
 export function createCard(id, name, suit, rank, category, subType, desc, range = 1, distMod = 0) {
   if (category === CARD_CATEGORIES.BASIC && subType === CARD_SUBTYPES.ATTACK_NORMAL) name = "Trảm";
   const numericRank = Number(rank);
-  const normalizedRank = Number.isFinite(numericRank) && numericRank >= 10 ? mapLegacyRank(numericRank) : Math.max(0, Math.min(9, numericRank || 0));
+  const normalizedRank = Number.isFinite(numericRank) && numericRank > 10
+    ? mapLegacyRank(numericRank)
+    : Math.max(1, Math.min(10, Math.trunc(numericRank) || 1));
   return { id, name, suit, rank: normalizedRank, category, subType, desc, range, distMod };
 }
 
 function mapLegacyRank(rank) {
   const numeric = Number(rank);
-  if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.min(9, Math.round((numeric - 1) * 9 / 12)));
+  if (!Number.isFinite(numeric)) return 1;
+  return Math.max(1, Math.min(10, 1 + Math.round((numeric - 1) * 9 / 12)));
+}
+
+// Strategic utility: survival, card advantage, control, then situational offense.
+const CARD_IMPORTANCE = [3, 4, 4, 6, 10, 7, 7, 9, 5, 6, 10, 7, 8, 10, 5, 4, 2, 7, 8, 1, 8, 9, 6, 7, 5, 4, 8, 6, 6, 3, 5];
+function balanceDeck(cards) {
+  const suits = ["Heart", "Diamond", "Club", "Spade"];
+  const remaining = suits.map((_, i) => Math.floor(cards.length / 4) + (i < cards.length % 4 ? 1 : 0));
+  const peaches = cards.filter(c => c.subType === CARD_SUBTYPES.PEACH);
+  const redPeaches = new Set(peaches.slice(0, Math.round(peaches.length * 0.85)).map(c => c.id));
+  const perType = new Map();
+  for (const card of cards.filter(c => redPeaches.has(c.id))) { card.suit = "Heart"; remaining[0]--; }
+  for (const card of cards.filter(c => !redPeaches.has(c.id))) {
+    const used = perType.get(card.name) || [0,0,0,0];
+    const choices = [0,1,2,3].filter(i => remaining[i] > 0 && !(card.subType === 4 && i === 0));
+    choices.sort((a,b) => used[a] - used[b] || remaining[b] - remaining[a] || a-b);
+    const suit = choices[0];
+    card.suit = suits[suit]; remaining[suit]--; used[suit]++; perType.set(card.name, used);
+  }
+  const ordered = [...cards].sort((a,b) => CARD_IMPORTANCE[a.subType] - CARD_IMPORTANCE[b.subType]
+    || a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // Equal point quotas (1–10); utility determines which cards receive the higher points.
+  let index = 0;
+  for (let rank = 1; rank <= 10; rank++) {
+    const count = Math.floor(cards.length / 10) + (rank - 1 < cards.length % 10 ? 1 : 0);
+    for (let n = 0; n < count; n++) ordered[index++].rank = rank;
+  }
+  return cards;
+}
+
+// Select canonical cards with exact color/point quotas, including the existing base.
+function balancedSubset(cards, count, base = []) {
+  const suits = ["Heart", "Diamond", "Club", "Spade"];
+  const total = base.length + count;
+  const ranks = Array.from({ length: 11 }, (_, i) => i === 0 ? 0 : (Math.floor(total / 10) + (i - 1 < total % 10 ? 1 : 0)));
+  const colors = suits.map((_, i) => Math.floor(total / 4) + (i < total % 4 ? 1 : 0));
+  for (const card of base) { ranks[card.rank]--; colors[suits.indexOf(card.suit)]--; }
+  const reference = base.length ? base : cards;
+  const basePeaches = base.filter(c => c.subType === CARD_SUBTYPES.PEACH);
+  const peachCount = Math.round(total * reference.filter(c => c.subType === CARD_SUBTYPES.PEACH).length / reference.length) - basePeaches.length;
+  const redCount = Math.round((basePeaches.length + peachCount) * 0.85) - basePeaches.filter(c => c.suit === "Heart").length;
+  const chosen = new Set();
+  for (const [red, needed] of [[true, redCount], [false, peachCount - redCount]]) {
+    const peaches = cards.filter(c => c.subType === CARD_SUBTYPES.PEACH && (c.suit === "Heart") === red).slice(0, needed);
+    if (peaches.length !== needed) throw new Error("Insufficient peach colors");
+    for (const card of peaches) { chosen.add(card.id); ranks[card.rank]--; colors[suits.indexOf(card.suit)]--; }
+  }
+  // Small integral flow: 11 point buckets -> 4 colors. Reverse edges avoid greedy dead ends.
+  const capacity = Array.from({ length: 17 }, () => Array(17).fill(0));
+  const buckets = Array.from({ length: 11 }, () => suits.map(() => []));
+  for (const card of cards) if (card.subType !== CARD_SUBTYPES.PEACH) buckets[card.rank][suits.indexOf(card.suit)].push(card);
+  for (let rank = 0; rank <= 10; rank++) {
+    capacity[15][rank] = ranks[rank];
+    for (let color = 0; color < 4; color++) capacity[rank][11 + color] = buckets[rank][color].length;
+  }
+  for (let color = 0; color < 4; color++) capacity[11 + color][16] = colors[color];
+  if ([...ranks, ...colors].some(n => n < 0)) throw new Error("Invalid deck quotas");
+  function augment(node, seen) {
+    if (node === 16) return true;
+    seen.add(node);
+    for (let next = 0; next < 17; next++) if (capacity[node][next] > 0 && !seen.has(next) && augment(next, seen)) {
+      capacity[node][next]--; capacity[next][node]++; return true;
+    }
+    return false;
+  }
+  for (let i = chosen.size; i < count; i++) if (!augment(15, new Set())) throw new Error("Cannot balance deck subset");
+  for (let rank = 0; rank <= 10; rank++) for (let color = 0; color < 4; color++) {
+    for (const card of buckets[rank][color].slice(0, capacity[11 + color][rank])) chosen.add(card.id);
+  }
+  return cards.filter(c => chosen.has(c.id));
 }
 
 export function createDeck80() {
@@ -168,10 +239,10 @@ export function createDeck80() {
   // ==========================================
   // 9. ÁO GIÁP — 3 LÁ
   // ==========================================
-  list.push(createCard("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
-  list.push(createCard("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"));
-  list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
-  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng"));
+  list.push(createCard("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ Trảm thường và Cẩm Nang sát thương đa mục tiêu; tuy nhiên, nhận thêm 90 sát thương chuẩn khi nhận sát thương Thủy"));
+  list.push(createCard("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 7 coi như đã Đỡ; từ 7 trở xuống thất bại"));
+  list.push(createCard("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 1, 1, 7, "Chặn tối đa 100 sát thương sau khi đã giảm trừ, cộng dồn; chặn đủ 100 tự động vào chồng bài bỏ, phần vượt qua vào máu"));
+  list.push(createCard("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa Trảm có số nhỏ hơn 3"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 4 LÁ
@@ -213,10 +284,10 @@ export function createDeck80() {
   list.push(createCard("D80_TH_CA_SamSet", "Đại Hồng Thủy", "Club", 0, 3, 19, "Phán xét: Bài Đen từ 1 đến 6 chịu 3 sát thương Thủy, trượt chuyển tiếp cho người ngồi kế"));
   list.push(createCard("D80_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
   list.push(createCard("D80_TH_HK_TramAo", "Trầm Ảo Sa Bẫy", "Heart", 9, 3, 21, "Phán xét: Không phải bài Đỏ -> bỏ qua Ra bài"));
-  list.push(createCard("D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
-  list.push(createCard("D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D80_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Chỉ kích hoạt khi mục tiêu dùng lá Trảm (không kích hoạt khi đặt Chiến Mã), phán xét 1 lần: Đen/Xanh Dương hủy hành động và chịu 1 sát thương; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D80_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Chỉ kích hoạt khi mục tiêu dùng lá Trảm (không kích hoạt khi đặt Chiến Mã), phán xét 1 lần: Đen/Xanh Dương hủy hành động và chịu 1 sát thương; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi"));
 
-  return list;
+  return balanceDeck(list);
 }
 
 export function createDeck150() {
@@ -317,12 +388,12 @@ export function createDeck150() {
   // ==========================================
   // 9. ÁO GIÁP — 6 LÁ (Mỗi loại 2 lá)
   // ==========================================
-  list.push(createCard("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
-  list.push(createCard("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Vi", "Spade", 1, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
-  list.push(createCard("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"));
-  list.push(createCard("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Khi cần Đỡ: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"));
-  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
-  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"));
+  list.push(createCard("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ Trảm thường và Cẩm Nang sát thương đa mục tiêu; tuy nhiên, nhận thêm 90 sát thương chuẩn khi nhận sát thương Thủy"));
+  list.push(createCard("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Spade", 1, 1, 7, "Vô hiệu hóa toàn bộ Trảm thường và Cẩm Nang sát thương đa mục tiêu; tuy nhiên, nhận thêm 90 sát thương chuẩn khi nhận sát thương Thủy"));
+  list.push(createCard("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 7 coi như đã Đỡ; từ 7 trở xuống thất bại"));
+  list.push(createCard("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 7 coi như đã Đỡ; từ 7 trở xuống thất bại"));
+  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 1, 1, 7, "Chặn tối đa 100 sát thương sau khi đã giảm trừ, cộng dồn; chặn đủ 100 tự động vào chồng bài bỏ, phần vượt qua vào máu"));
+  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 100 sát thương sau khi đã giảm trừ, cộng dồn; chặn đủ 100 tự động vào chồng bài bỏ, phần vượt qua vào máu"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 7 LÁ (3 Voi Chiến, 4 Ngựa Trắng)
@@ -369,26 +440,26 @@ export function createDeck150() {
   list.push(createCard("D150_TH_DQ_CatLuong", "Cắt Đường Lương", "Diamond", 8, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
   list.push(createCard("D150_TH_C4_CatLuong", "Cắt Đường Lương", "Club", 2, 3, 20, "Phán xét: Không phải bài Vàng -> bỏ qua Rút bài"));
   list.push(createCard("D150_TH_HK_TramAo", "Trầm Ảo Sa Bẫy", "Heart", 9, 3, 21, "Phán xét: Không phải bài Đỏ -> bỏ qua Ra bài"));
-  list.push(createCard("D150_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
-  list.push(createCard("D150_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Khi mục tiêu dùng Trảm hoặc Chiến Mã, phán xét 1 lần: Vàng hoặc Đen hủy hành động và chịu 1 sát thương; Đỏ hoặc Trắng hành động được tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D150_TH_S9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Spade", 6, 3, 22, "Chỉ kích hoạt khi mục tiêu dùng lá Trảm (không kích hoạt khi đặt Chiến Mã), phán xét 1 lần: Đen/Xanh Dương hủy hành động và chịu sát thương gốc = 2,5 × Võ người ghim lá; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi"));
+  list.push(createCard("D150_TH_C9_BaiCocBachDang", "Bãi Cọc Bạch Đằng", "Club", 6, 3, 22, "Chỉ kích hoạt khi mục tiêu dùng lá Trảm (không kích hoạt khi đặt Chiến Mã), phán xét 1 lần: Đen/Xanh Dương hủy hành động và chịu sát thương gốc = 2,5 × Võ người ghim lá; Đỏ/Cam hành động tiếp tục, sau đó Bãi Cọc rời đi"));
 
-  return list;
+  return balanceDeck(list);
 }
 
 // Hàm hỗ trợ các quy mô bộ bài linh hoạt theo Mục V:
 // 1v1: 60 lá | 2v2: 80 lá | 3-4 người: 100 lá | 5-6 người: 125 lá | 7-8 người: 150 lá
 export function createDeck(mode = 80) {
   if (mode >= 150) return createDeck150();
-  if (mode <= 60) return createDeck80().slice(0, 60);
+  if (mode <= 60) return balancedSubset(createDeck80(), 60);
   if (mode === 80) return createDeck80();
   if (mode === 100) {
     const d80 = createDeck80();
-    const extra = createDeck150().slice(80, 100);
+    const extra = balancedSubset(createDeck150(), 20, d80);
     return [...d80, ...extra];
   }
   if (mode === 125) {
     const d80 = createDeck80();
-    const extra = createDeck150().slice(80, 125);
+    const extra = balancedSubset(createDeck150(), 45, d80);
     return [...d80, ...extra];
   }
   return createDeck80();
