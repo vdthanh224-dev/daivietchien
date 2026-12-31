@@ -702,6 +702,7 @@ export function hydrateGameState(rawState, roomId = "") {
   state.pendingVanLangScroll = state.pendingVanLangScroll && typeof state.pendingVanLangScroll === "object" ? { ...state.pendingVanLangScroll } : null;
   state.pendingVanLangExtraTarget = state.pendingVanLangExtraTarget && typeof state.pendingVanLangExtraTarget === "object" ? { ...state.pendingVanLangExtraTarget } : null;
   state.pendingDangNui = state.pendingDangNui && typeof state.pendingDangNui === "object" ? { ...state.pendingDangNui } : null;
+  state.pendingThongSoai = state.pendingThongSoai && typeof state.pendingThongSoai === "object" ? { ...state.pendingThongSoai } : null;
   state.pendingDangLu = state.pendingDangLu && typeof state.pendingDangLu === "object" ? { ...state.pendingDangLu } : null;
   state.pendingTranhHon = state.pendingTranhHon && typeof state.pendingTranhHon === "object" ? { ...state.pendingTranhHon } : null;
   state.tranhHonQueue = Array.isArray(state.tranhHonQueue) ? state.tranhHonQueue : [];
@@ -8920,8 +8921,9 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     const wanted = Number(targetSeat || payload?.targetSeat || cardId) || 0;
     const options = (pending.options || []).map((seat) => state.players.find((x) => x.seat === seat && isLivingPlayer(x))).filter(Boolean);
     if (!options.length) { state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY"; return handleEndTurn(state, respondentSeat); }
-    // Hết giờ / không chọn hợp lệ: ngẫu nhiên trong mọi người còn sống, không theo vai.
-    const foe = options.find((x) => x.seat === wanted) || options[Math.floor(Math.random() * options.length)];
+    // Ưu tiên mục tiêu người chơi chọn; bỏ qua/hết giờ dùng mục tiêu Bách Việt (nếu có) hoặc ngẫu nhiên.
+    const priorityFoe = pending.prioritySeat ? options.find((x) => x.seat === Number(pending.prioritySeat)) : null;
+    const foe = options.find((x) => x.seat === wanted) || priorityFoe || options[Math.floor(Math.random() * options.length)];
     const soldiers = pending.soldiers;
     state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY";
     thongSoaiStrike(state, respondent, foe, soldiers);
@@ -16274,7 +16276,8 @@ function tickGameStateWithSkills(state, connectedSeats = null) {
     || (state.phase === "AWAIT_DOAN_MENH" && !state.pendingDoanMenh)
     || (state.phase === "AWAIT_DANG_NUI" && !state.pendingDangNui)
     || (state.phase === "AWAIT_DANG_LU" && !state.pendingDangLu)
-    || (state.phase === "AWAIT_TRANH_HON" && !state.pendingTranhHon)) {
+    || (state.phase === "AWAIT_TRANH_HON" && !state.pendingTranhHon)
+    || (state.phase === "AWAIT_THONG_SOAI_TARGET" && !state.pendingThongSoai)) {
     resetWaitingState(state);
     state.timerStartAt = Date.now();
     return { changed: true, important: true };
@@ -18442,22 +18445,41 @@ function c1EndTurn(state, player) {
         }
       } else {
         const foes = c1Enemies(state, player.seat);
-        // Bách Việt: ưu tiên kẻ vừa gây sát thương cho Lạc Long Quân.
-        const llqSeat = player.hb?.bachVietFrom || 0;
-        const priority = llqSeat
-          ? foes.find((f) => f.seat === (state.players.find((x) => x.seat === llqSeat)?.hb?.lastAttackerSeat || 0))
-          : null;
+        // Bách Việt (V11 + cũ): ưu tiên kẻ vừa gây sát thương cho Lạc Long Quân.
+        const llqSeat = Number(player.bachVietSourceSeat || player.hb?.bachVietFrom || 0);
+        const llqObj = llqSeat ? state.players.find((x) => x.seat === llqSeat) : null;
+        const priorityDamager = Number(llqObj?.llqLastDamagerSeat || llqObj?.hb?.lastAttackerSeat || 0);
+        const priority = priorityDamager ? foes.find((f) => f.seat === priorityDamager) : null;
         if (foes.length && thongSoaiSoldierCount(player) > 0) {
           const deployed = deployThongSoaiSoldiers(player);
-          if (heroHasSkill(player, "GO_CONG") && player.hp < player.maxHp / 2 && foes.length >= 2) {
+          const isSplitGoCong = heroHasSkill(player, "GO_CONG") && player.hp < player.maxHp / 2 && foes.length >= 2;
+          const isHuman = !(player.isAI || player.isAiTakeover || player.isDisconnected);
+          if (isSplitGoCong) {
             // Gò Công: dưới nửa máu, lính chia hai đánh hai địch khác nhau.
             const sorted = [...foes].sort((a,b)=>a.hp-b.hp||a.seat-b.seat);
             hbLog(state,"HB_GO_CONG",player.seat,sorted[0].seat,"Gò Công",`🌾 Dưới nửa máu, [Gò Công] binh lính của <b>${player.generalName}</b> tấn công hai địch <b>${sorted[0].generalName}</b> và <b>${sorted[1].generalName}</b>.`);
             thongSoaiStrike(state, player, sorted[0], Math.ceil(deployed/2));
             if (isLivingPlayer(player)) thongSoaiStrike(state, player, sorted[1], Math.max(1, Math.floor(deployed/2)));
-          } else { const mainFoe = priority || (heroHasSkill(player, "GIU_QUY_NHON") ? [...foes].sort((a,b)=>a.hp-b.hp||a.seat-b.seat)[0] : foes[Math.floor(Math.random() * foes.length)]); // Giữ Quy Nhơn: lính đánh địch ít máu nhất
+          } else if (isHuman && foes.length >= 2) {
+            state.pendingThongSoai = {
+              seat: player.seat,
+              soldiers: deployed,
+              options: foes.map((x) => x.seat),
+              prioritySeat: priority ? priority.seat : 0
+            };
+            state.phase = "AWAIT_THONG_SOAI_TARGET";
+            state.waitingTargetSeat = player.seat;
+            state.waitingReactionType = "THONG_SOAI_TARGET";
+            state.waitingTimer = 40;
+            state.timerStartAt = Date.now();
+            c1Log(state, "THONG_SOAI_PROMPT", player.seat, player.seat, "Thống Soái",
+              `⚔️ [Thống Soái] ${deployed} binh lính chờ lệnh: chọn 1 địch để tấn công.`);
+            return true;
+          } else {
+            const mainFoe = priority || (heroHasSkill(player, "GIU_QUY_NHON") ? [...foes].sort((a,b)=>a.hp-b.hp||a.seat-b.seat)[0] : foes[Math.floor(Math.random() * foes.length)]);
             thongSoaiStrike(state, player, mainFoe, deployed);
-            hbThanhDo(state, player, mainFoe, deployed, foes); }
+            hbThanhDo(state, player, mainFoe, deployed, foes);
+          }
         }
       }
     }

@@ -76,10 +76,17 @@ try {
     const s = initGame('tt_dl2', make4(), '2v2');
     const tt = s.players[0];
     const p2 = s.players[1]; // Trí 45
+    const p3 = s.players[2];
     p2.equipments = [card('eq_gd', 'Giáp Đồng Sơn Ngự Chúng', CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT)];
     tt.hand = [card('tt_c1', 'Đỡ', CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC)];
     const hpBefore = p2.hp;
     handleEndTurn(s, 1);
+    // Human in 2v2 with 2 living enemies gets AWAIT_THONG_SOAI_TARGET first!
+    assert.equal(s.phase, 'AWAIT_THONG_SOAI_TARGET');
+    assert.deepEqual(s.pendingThongSoai.options.sort(), [2, 3]);
+    handleRespondAction(s, 1, true, null, null, null, 3);
+    assert.ok(s.actionHistory.some((a) => a.type === 'THONG_SOAI_SOLDIERS' && a.targetSeat === 3), 'Soldier attack must target chosen seat 3');
+    // Then Dâng Lũ prompts cleanly!
     assert.equal(s.phase, 'AWAIT_DANG_LU');
     assert.deepEqual(s.pendingDangLu.validTargets.sort(), [2, 3, 4]);
     const r = handleRespondAction(s, 1, true, 'tt_c1', null, null, 2);
@@ -90,6 +97,7 @@ try {
     assert.equal(s.turnSeat, 2, 'Turn must advance cleanly after Dâng Lũ');
     // Round 2 cooldown: must NOT trigger again on round 2
     s.roundNumber = 2; s.turnSeat = 1; s.phase = 'PLAY'; s.c35TurnSeq = (s.c35TurnSeq || 0) + 1;
+    tt.soldiersRemaining = 0; tt.soldiersTemp = 0;
     tt.hand = [card('tt_c2', 'Đỡ', CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC)];
     handleEndTurn(s, 1);
     assert.notEqual(s.phase, 'AWAIT_DANG_LU', 'Must be on cooldown in round 2');

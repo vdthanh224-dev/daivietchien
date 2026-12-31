@@ -453,6 +453,7 @@ var is_targeting_len_nui: bool = false
 var is_targeting_van_lang: bool = false
 var selected_van_lang_extra_seat: int = -1
 var selected_dang_lu_target_seat: int = -1
+var selected_thong_soai_target_seat: int = -1
 var current_round_number: int = 1
 var is_targeting_than_chinh: bool = false
 var is_targeting_nghich_y: bool = false
@@ -4002,6 +4003,7 @@ func _clear_all_skill_targeting() -> void:
 	is_targeting_van_lang = false
 	selected_van_lang_extra_seat = -1
 	selected_dang_lu_target_seat = -1
+	selected_thong_soai_target_seat = -1
 	is_targeting_nghich_y = false
 	selected_nghich_y_card_id = ""
 	is_targeting_chinh_thong = false
@@ -5563,6 +5565,20 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = selected_card_ui == null or not is_instance_valid(selected_card_ui)
 		card_play_btn.text = "⛰️ LÊN NÚI: %s" % str(g.get("name", "Ghế %d" % seat_num))
+		return
+	if current_server_phase == "AWAIT_THONG_SOAI_TARGET" and current_waiting_seat == my_seat:
+		var ts_opts: Array = latest_server_state.get("pendingThongSoai", {}).get("options", []) if latest_server_state.get("pendingThongSoai", null) is Dictionary else []
+		if not (seat_num in ts_opts):
+			return
+		for opt_s in ts_opts:
+			var osi := int(opt_s)
+			if generals_data.has(osi) and generals_data[osi].has("avatar_node") and is_instance_valid(generals_data[osi]["avatar_node"]):
+				generals_data[osi]["avatar_node"].set_target_highlight(osi == seat_num)
+		selected_thong_soai_target_seat = seat_num
+		AudioManager.play_card_select()
+		card_play_btn.visible = true
+		card_play_btn.disabled = false
+		card_play_btn.text = "⚔️ XUẤT BINH: %s" % str(g.get("name", "Ghế %d" % seat_num))
 		return
 	if current_server_phase == "AWAIT_DANG_LU" and current_waiting_seat == my_seat:
 		var dl_valid: Array = latest_server_state.get("pendingDangLu", {}).get("validTargets", []) if latest_server_state.get("pendingDangLu", null) is Dictionary else []
@@ -7143,6 +7159,15 @@ func _on_card_play_btn_clicked() -> void:
 		_clear_all_skill_targeting()
 		_clear_normal_hand_selection()
 		card_play_btn.disabled = true
+		return
+	if current_server_phase == "AWAIT_THONG_SOAI_TARGET" and current_waiting_seat == my_seat:
+		if selected_thong_soai_target_seat <= 0:
+			desc_text.text = "⚠️ Hãy chọn 1 tướng trên bàn để binh lính tấn công."
+			return
+		NetworkClient.send_respond_action(true, "", "", [], selected_thong_soai_target_seat)
+		selected_thong_soai_target_seat = -1
+		card_play_btn.disabled = true
+		end_turn_btn.disabled = true
 		return
 	if current_server_phase == "AWAIT_DANG_LU" and current_waiting_seat == my_seat:
 		if not selected_card_ui or not is_instance_valid(selected_card_ui) or selected_dang_lu_target_seat <= 0:
@@ -9920,13 +9945,17 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	elif server_waiting_seat != harvest_waiting_seat:
 		harvest_choice_sent = false
 		harvest_modal_signature = ""
+	if server_phase != "AWAIT_THONG_SOAI_TARGET" and selected_thong_soai_target_seat > 0:
+		if generals_data.has(selected_thong_soai_target_seat) and generals_data[selected_thong_soai_target_seat].has("avatar_node") and is_instance_valid(generals_data[selected_thong_soai_target_seat]["avatar_node"]):
+			generals_data[selected_thong_soai_target_seat]["avatar_node"].set_target_highlight(false)
+		selected_thong_soai_target_seat = -1
 	if server_phase != "AWAIT_NAM_QUOC_SON_HA" and not selected_nam_quoc_targets.is_empty():
 		_clear_nam_quoc_son_ha_selection()
 	if server_phase != "AWAIT_BON_PHAN" or server_waiting_seat != my_seat:
 		_clear_bon_phan_equipped_previews()
 	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"])
 	keep_reaction_hand_selection = keep_reaction_hand_selection or (server_phase == "AWAIT_TARGET_CARD" and server_waiting_seat == my_seat and is_targeting_tau_vi)
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
 		if not keep_reaction_hand_selection:
 			card_play_btn.visible = false
 			_clear_normal_hand_selection()
@@ -9934,7 +9963,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			_set_reaction_hand_focus(false)
 			if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
 				dodge_card_selector_scroll.visible = false
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"]:
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET"]:
 		is_player_turn = false
 		is_discard_phase = false
 		if not keep_reaction_hand_selection:
@@ -10356,6 +10385,40 @@ func _apply_network_game_state(state: Dictionary) -> void:
 				turn_indicator.text = "⏳ ĐANG CHỜ %s QUYẾT ĐỊNH (%ds)..." % [wait_name, server_waiting_timer]
 				desc_text.text = "⏳ Đang chờ %s phản hồi..." % wait_name
 
+	elif server_phase == "AWAIT_THONG_SOAI_TARGET":
+		is_player_turn = false
+		if server_waiting_seat == my_seat:
+			var ts_data: Dictionary = state.get("pendingThongSoai", {}) if state.get("pendingThongSoai", null) is Dictionary else {}
+			var ts_soldiers := int(ts_data.get("soldiers", 0))
+			var ts_opts: Array = ts_data.get("options", []) if ts_data.get("options", null) is Array else []
+			if selected_thong_soai_target_seat <= 0:
+				var pri := int(ts_data.get("prioritySeat", 0))
+				if pri > 0 and pri in ts_opts:
+					selected_thong_soai_target_seat = pri
+			elif not (selected_thong_soai_target_seat in ts_opts):
+				selected_thong_soai_target_seat = -1
+			for opt_s in ts_opts:
+				var osi := int(opt_s)
+				if generals_data.has(osi) and generals_data[osi].has("avatar_node") and is_instance_valid(generals_data[osi]["avatar_node"]):
+					generals_data[osi]["avatar_node"].set_target_highlight(osi == selected_thong_soai_target_seat)
+			card_play_btn.visible = true
+			card_play_btn.disabled = selected_thong_soai_target_seat <= 0
+			if selected_thong_soai_target_seat > 0 and generals_data.has(selected_thong_soai_target_seat):
+				card_play_btn.text = "⚔️ XUẤT BINH: %s" % str(generals_data[selected_thong_soai_target_seat].get("name", "Ghế %d" % selected_thong_soai_target_seat))
+			else:
+				card_play_btn.text = "⚔️ CHỌN MỤC TIÊU LÍNH"
+			end_turn_btn.visible = true
+			end_turn_btn.disabled = false
+			end_turn_btn.text = "NGẪU NHIÊN"
+			turn_indicator.text = "⚔️ CHỌN MỤC TIÊU XUẤT BINH (%ds)" % server_waiting_timer
+			desc_text.text = "⚔️ [Thống Soái] %d binh lính chờ lệnh: nhấp chọn 1 tướng trên bàn rồi nhấn Xuất Binh (hoặc Ngẫu Nhiên)." % ts_soldiers
+		else:
+			card_play_btn.visible = false
+			end_turn_btn.visible = false
+			var wait_gen_ts = generals_data.get(server_waiting_seat, {})
+			var wait_name_ts = str(wait_gen_ts.get("name", "Ghế %d" % server_waiting_seat)) if wait_gen_ts is Dictionary else "Ghế %d" % server_waiting_seat
+			turn_indicator.text = "⚔️ ĐANG CHỜ %s CHỌN MỤC TIÊU LÍNH (%ds)..." % [wait_name_ts.to_upper(), server_waiting_timer]
+			desc_text.text = "⚔️ %s đang chọn mục tiêu cho binh lính cuối lượt..." % wait_name_ts
 	elif server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"]:
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
@@ -17686,6 +17749,12 @@ func _on_end_turn_btn_clicked() -> void:
 			generals_data[selected_target_seat]["avatar_node"].set_target_highlight(false)
 		selected_target_seat = -1
 		card_play_btn.visible = false
+		end_turn_btn.disabled = true
+		return
+	if current_server_phase == "AWAIT_THONG_SOAI_TARGET" and current_waiting_seat == my_seat:
+		selected_thong_soai_target_seat = -1
+		NetworkClient.send_respond_action(false, "")
+		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
 		return
 	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"] and current_waiting_seat == my_seat:

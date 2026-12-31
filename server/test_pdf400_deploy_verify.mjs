@@ -259,6 +259,36 @@ try {
     assert.equal(soldiersTempOf(p2), 2);
   });
 
+  // 12. Human end-of-turn soldier attack prompts AWAIT_THONG_SOAI_TARGET in 2v2
+  test('2v2 human end-of-turn soldier attack prompts AWAIT_THONG_SOAI_TARGET and honors chosen target', () => {
+    const s = initGame('ts_2v2', make4(['HERO_101', 'HERO_106', 'HERO_107', 'HERO_108']), '2v2');
+    const p1 = s.players[0]; // LLQ (Team A, seat 1)
+    p1.bachVietActive = true;
+    p1.bachVietSourceSeat = 1;
+    p1.llqLastDamagerSeat = 3;
+    const p2 = s.players[1]; // Team B (seat 2)
+    const p3 = s.players[2]; // Team B (seat 3)
+    const hp2Before = p2.hp;
+    const hp3Before = p3.hp;
+    p1.hand = [];
+    s.phase = 'PLAY'; s.turnSeat = 1;
+    const endRes = handleEndTurn(s, 1);
+    assert.equal(endRes.success, true);
+    assert.equal(s.phase, 'AWAIT_THONG_SOAI_TARGET');
+    assert.equal(s.waitingTargetSeat, 1);
+    assert.deepEqual(s.pendingThongSoai.options.sort(), [2, 3]);
+    assert.equal(s.pendingThongSoai.prioritySeat, 3);
+    const snap = sanitizeGameStateForClient(hydrateGameState(JSON.parse(JSON.stringify(s)), 'ts_2v2'), 1);
+    assert.deepEqual(snap.pendingThongSoai.options.sort(), [2, 3]);
+    assert.equal(sanitizeGameStateForClient(s, 2).pendingThongSoai, null);
+    // Player explicitly chooses seat 2 (non-priority) -> MUST hit seat 2, NOT seat 3!
+    const r = handleRespondAction(s, 1, true, null, null, null, 2);
+    assert.equal(r.success, true);
+    assert.ok(p2.hp < hp2Before, 'Soldier attack must hit player-chosen seat 2');
+    assert.equal(p3.hp, hp3Before, 'Seat 3 must NOT take soldier damage');
+    assert.equal(s.turnSeat, 2);
+  });
+
   console.log(`\nALL_PDF400_DEPLOY_TESTS_PASS (${passed}/${passed})`);
 } finally {
   Math.random = origRandom;
