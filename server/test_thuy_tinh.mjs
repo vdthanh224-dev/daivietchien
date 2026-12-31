@@ -83,16 +83,17 @@ try {
     handleEndTurn(s, 1);
     // Human in 2v2 with 2 living enemies gets AWAIT_THONG_SOAI_TARGET first!
     assert.equal(s.phase, 'AWAIT_THONG_SOAI_TARGET');
-    assert.deepEqual(s.pendingThongSoai.options.sort(), [2, 3]);
-    handleRespondAction(s, 1, true, null, null, null, 3);
-    assert.ok(s.actionHistory.some((a) => a.type === 'THONG_SOAI_SOLDIERS' && a.targetSeat === 3), 'Soldier attack must target chosen seat 3');
+    assert.deepEqual(s.pendingThongSoai.options.sort(), [2]); // tầm lính = tầm Trảm: ghế 3 cách 2 ngoài tầm
+    handleRespondAction(s, 1, true, null, null, null, 2);
+    assert.ok(s.actionHistory.some((a) => a.type === 'THONG_SOAI_SOLDIERS' && a.targetSeat === 2), 'Soldier attack must target chosen seat 2');
+    const hpBeforeDangLu = p2.hp; // lính đã đánh ghế 2 trong tầm, tách mốc máu cho Dâng Lũ
     // Then Dâng Lũ prompts cleanly!
     assert.equal(s.phase, 'AWAIT_DANG_LU');
     assert.deepEqual(s.pendingDangLu.validTargets.sort(), [2, 3, 4]);
     const r = handleRespondAction(s, 1, true, 'tt_c1', null, null, 2);
     assert.equal(r.success, true);
     const afterTri = Math.floor(28 * 100 / (100 + p2.triLuc)); // 19
-    assert.equal(p2.hp, hpBefore - afterTri - 90, '28 Water through Trí (19) + Giáp Đồng +90 true Water');
+    assert.equal(p2.hp, hpBeforeDangLu - afterTri - 90, '28 Water through Trí (19) + Giáp Đồng +90 true Water');
     assert.equal(tt.ttLastDangLuRound, 1);
     assert.equal(s.turnSeat, 2, 'Turn must advance cleanly after Dâng Lũ');
     // Round 2 cooldown: must NOT trigger again on round 2

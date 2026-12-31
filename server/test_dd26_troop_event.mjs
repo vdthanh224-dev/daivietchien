@@ -71,15 +71,15 @@ ok("Vương Triều chọn mục tiêu: sự kiện mang đúng ghế đã chọ
   s.phase = "PLAY"; s.turnSeat = 1; s.players[0].hand = [];
   handleEndTurn(s, 1);
   assert.equal(s.phase, "AWAIT_THONG_SOAI_TARGET");
-  const before = s.players[3].hp;
-  const r = handleRespondAction(s, 1, true, null, null, null, 4);
+  const before = s.players[1].hp; // ghế 2 kề, trong tầm Trảm (phán 2027-01-01)
+  const r = handleRespondAction(s, 1, true, null, null, null, 2);
   assert.equal(r.success, true);
   const ev = s.actionHistory.find((a) => a.type === "THONG_SOAI_SOLDIERS");
   assert.ok(ev?.troopAttack);
   assert.equal(ev.troopAttack.attackerSeat, 1);
-  assert.equal(ev.troopAttack.targetSeat, 4);
+  assert.equal(ev.troopAttack.targetSeat, 2);
   assert.equal(ev.troopAttack.soldiersSent, 5); // Cao Lỗ Thống45 -> 5
-  assert.equal(ev.troopAttack.damage, before - s.players[3].hp);
+  assert.equal(ev.troopAttack.damage, before - s.players[1].hp);
 });
 
 ok("hết lính: không phát sự kiện lính", () => {

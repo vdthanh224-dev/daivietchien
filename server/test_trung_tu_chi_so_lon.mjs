@@ -110,7 +110,7 @@ ok("binh hao ceil: ceil(Thống/10) tối thiểu 5", () => {
   assert.equal(thongSoaiSoldierCount({ thongSoai: 80 }), 8);
 });
 
-ok("Vương Triều: pha chọn mục tiêu Thống Soái, chọn mọi người còn sống, không lọc vai", () => {
+ok("Vương Triều: pha chọn mục tiêu Thống Soái trong tầm Trảm, không lọc vai", () => {
   const ids = ["HERO_1","HERO_2","HERO_3","HERO_4","HERO_5"];
   const s = initGame("tt-dynasty", ids.map((heroId, i) => ({ seat: i + 1, heroId, isAI: i > 0 })), "dynasty_5");
   assert.equal(s.bigStats, true);
@@ -118,15 +118,15 @@ ok("Vương Triều: pha chọn mục tiêu Thống Soái, chọn mọi người
   const r = handleEndTurn(s, 1);
   assert.equal(r.success, true);
   assert.equal(s.phase, "AWAIT_THONG_SOAI_TARGET");
-  assert.deepEqual(s.pendingThongSoai.options, [2, 3, 4, 5]); // gồm cả đồng minh theo vai, không lộ vai
+  assert.deepEqual([...s.pendingThongSoai.options].sort(), [2, 5]); // tầm lính = tầm Trảm, chỉ ghế kề; không lọc vai nên không lộ vai
   assert.equal(s.pendingThongSoai.soldiers, 5); // Cao Lỗ Thống45 -> ceil 5
   assert.ok(sanitizeGameStateForClient(s, 1).pendingThongSoai);
   assert.equal(sanitizeGameStateForClient(s, 2).pendingThongSoai, null);
-  const before = s.players[3].hp;
-  const r2 = handleRespondAction(s, 1, true, null, null, null, 4);
+  const before = s.players[1].hp;
+  const r2 = handleRespondAction(s, 1, true, null, null, null, 2);
   assert.equal(r2.success, true);
-  assert.ok(s.players[3].hp < before, "mục tiêu người chơi chọn chịu sát thương binh lính");
-  assert.ok(s.actionHistory.some((a) => a.type === "THONG_SOAI_SOLDIERS" && a.targetSeat === 4));
+  assert.ok(s.players[1].hp < before, "mục tiêu người chơi chọn chịu sát thương binh lính");
+  assert.ok(s.actionHistory.some((a) => a.type === "THONG_SOAI_SOLDIERS" && a.targetSeat === 2));
 });
 
 console.log(`\n${passed} tests PASS`);

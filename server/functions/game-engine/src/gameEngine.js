@@ -2730,7 +2730,7 @@ function getEquippedKhienMay(player) {
       (e.name && (e.name.includes("Khiên Mây") || e.name.includes("Khien May") || e.name.includes("Khiên"))) ||
       (e.cardName && (e.cardName.includes("Khiên Mây") || e.cardName.includes("Khien May") || e.cardName.includes("Khiên"))) ||
       (e.id && e.id.toLowerCase().includes("khienmay")) ||
-      (e.desc && (e.desc.includes("Khiên Mây") || e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Cam") || e.desc.includes("lớn hơn 4")))
+      (e.desc && (e.desc.includes("Khiên Mây") || e.desc.includes("chất Đỏ tự động Đỡ") || e.desc.includes("màu Đỏ hoặc Cam") || e.desc.includes("lớn hơn 7") || e.desc.includes("lớn hơn 4")))
     )
   ) || null;
 }
@@ -5756,7 +5756,7 @@ function drawJudgementCard(state) {
 }
 
 function khienMayJudgementSucceeds(judgeCard) {
-  return Boolean(judgeCard && Number(judgeCard.rank) > 4);
+  return Boolean(judgeCard && Number(judgeCard.rank) > 7);
 }
 
 function tryKhienMayDefense(state, targetSeat, sourceDescription) {
@@ -5780,8 +5780,8 @@ function tryKhienMayDefense(state, targetSeat, sourceDescription) {
       rank: judgeCard.rank
     },
     description: isRed
-      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ ${sourceDescription}!`
-      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+      ? `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 7, coi như đã dùng Đỡ ${sourceDescription}!`
+      : `🛡️ [Khiên Mây Bện] của ${target.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 7, phán xét thất bại.`
   });
   return isRed;
 }
@@ -9128,13 +9128,47 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
     const wanted = Number(targetSeat || payload?.targetSeat || cardId) || 0;
     const options = (pending.options || []).map((seat) => state.players.find((x) => x.seat === seat && isLivingPlayer(x))).filter(Boolean);
     if (!options.length) { state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY"; return handleEndTurn(state, respondentSeat); }
-    // Ưu tiên mục tiêu người chơi chọn; bỏ qua/hết giờ dùng mục tiêu Bách Việt (nếu có) hoặc ngẫu nhiên.
-    const priorityFoe = pending.prioritySeat ? options.find((x) => x.seat === Number(pending.prioritySeat)) : null;
-    const foe = options.find((x) => x.seat === wanted) || priorityFoe || options[Math.floor(Math.random() * options.length)];
+    // Phán 2027-01-01: tầm lính = tầm Trảm; người chơi tự chọn mục tiêu
+    // trong tầm, được không chọn ai. Bỏ qua/hết giờ/chọn ngoài danh sách
+    // hợp lệ = 0 sát thương, không đánh ngẫu nhiên, không ưu tiên thay.
+    const foe = accepted === false ? null : options.find((x) => x.seat === wanted && hasWeaponRange(state, respondentSeat, x.seat));
     const soldiers = pending.soldiers;
+    // Gò Công (Trương Định) dưới nửa máu: chọn mục tiêu đội 1 rồi đội 2;
+    // dồn cả hai đội vào một địch thì tổng sát thương lính giảm 37%.
+    if (pending.goCong && !pending.goCong.firstSeat) {
+      if (!foe) {
+        state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY";
+        c1Log(state, "THONG_SOAI_SKIP", respondentSeat, respondentSeat, "Thống Soái",
+          `⚔️ [Thống Soái] <b>${respondent.generalName}</b> không cho binh lính tấn công (0 sát thương).`);
+        return handleEndTurn(state, respondentSeat);
+      }
+      const secondSoldiers = Math.max(1, Math.floor(pending.goCong.total / 2));
+      state.pendingThongSoai = { seat: respondentSeat, soldiers: secondSoldiers,
+        options: pending.options, prioritySeat: pending.prioritySeat || 0,
+        goCong: { total: pending.goCong.total, firstSeat: foe.seat,
+          firstSoldiers: Math.ceil(pending.goCong.total / 2) } };
+      state.waitingTimer = 40; state.timerStartAt = Date.now();
+      c1Log(state, "THONG_SOAI_PROMPT", respondentSeat, respondentSeat, "Thống Soái",
+        `🌾 [Gò Công] đội lính thứ hai (${secondSoldiers} lính) chờ lệnh: chọn 1 địch trong tầm Trảm để tấn công, hoặc bỏ qua.`);
+      return { success: true, state };
+    }
     state.pendingThongSoai = null; resetWaitingState(state); state.phase = "PLAY";
-    thongSoaiStrike(state, respondent, foe, soldiers);
-    hbThanhDo(state, respondent, foe, soldiers, options);
+    if (pending.goCong?.firstSeat) {
+      const firstFoe = state.players.find((x) => x.seat === pending.goCong.firstSeat && isLivingPlayer(x));
+      const sameTarget = foe && firstFoe && foe.seat === firstFoe.seat;
+      const scale = sameTarget ? 0.63 : 1;
+      if (firstFoe) thongSoaiStrike(state, respondent, firstFoe, pending.goCong.firstSoldiers, scale);
+      if (foe && isLivingPlayer(respondent)) thongSoaiStrike(state, respondent, foe, soldiers, scale);
+      if (!foe) c1Log(state, "THONG_SOAI_SKIP", respondentSeat, respondentSeat, "Thống Soái",
+        `🌾 [Gò Công] đội lính thứ hai của <b>${respondent.generalName}</b> không tấn công (0 sát thương).`);
+      if (firstFoe) hbThanhDo(state, respondent, firstFoe, pending.goCong.total, options);
+    } else if (foe) {
+      thongSoaiStrike(state, respondent, foe, soldiers);
+      hbThanhDo(state, respondent, foe, soldiers, options);
+    } else {
+      c1Log(state, "THONG_SOAI_SKIP", respondentSeat, respondentSeat, "Thống Soái",
+        `⚔️ [Thống Soái] <b>${respondent.generalName}</b> không cho binh lính tấn công (0 sát thương).`);
+    }
     if (state.status === "FINISHED" || state.phase !== "PLAY") return { success: true, state };
     return handleEndTurn(state, respondentSeat);
   }
@@ -12093,8 +12127,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
           cardName: armor.name || "Khiên Mây Bện",
           judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
           description: isRed
-            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ hóa giải đòn Trảm!`
-            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+            ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 7, coi như đã dùng Đỡ hóa giải đòn Trảm!`
+            : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 7, phán xét thất bại.`
         });
         if (isRed) {
           const caster = state.players.find(x => x.seat === (state.activeCard ? state.activeCard.casterSeat : 0));
@@ -12282,8 +12316,8 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         cardName: armor.name || "Khiên Mây Bện",
         judgeCard: judgeCard ? { id: judgeCard.id, name: judgeCard.name, suit: judgeCard.suit, rank: judgeCard.rank } : null,
         description: isRed
-          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 4, coi như đã dùng Đỡ né đòn diện rộng!`
-          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 4, phán xét thất bại.`
+          ? `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và lớn hơn 7, coi như đã dùng Đỡ né đòn diện rộng!`
+          : `🛡️ [Khiên Mây Bện] của ${respondent.generalName} lật bài ${judgeCard.suit} ${judgeCard.rank} và không lớn hơn 7, phán xét thất bại.`
       });
       if (isRed) {
         recordSeatMatchStat(state, respondentSeat, "dodgesPlayed");
@@ -18700,12 +18734,12 @@ export function deployThongSoaiSoldiers(player) {
   }
   return soldiers;
 }
-function thongSoaiStrike(state, player, foe, soldiers) {
+function thongSoaiStrike(state, player, foe, soldiers, damageScale = 1) {
   const llqSrc = player?.bachVietActive ? state.players.find((pl) => pl.seat === Number(player.bachVietSourceSeat)) : null;
   const bachVietBonus = (llqSrc && Number(llqSrc.llqLastDamagerSeat) === Number(foe.seat)) ? 74 : 0;
   const auCoBonus = getAuCoSoldierBonus(player);
   const khoiNghiaBonus = (player?.hb?.khoiNghiaFrom ? 15 : 0) + (heroHasSkill(player, "AP_TAY_SON") ? 10 : 0); // Trưng Vương / Ấp Tây Sơn +10
-  const rawDamage = soldiers * 8 + khoiNghiaBonus + bachVietBonus + auCoBonus;
+  const rawDamage = Math.floor((soldiers * 8 + khoiNghiaBonus + bachVietBonus + auCoBonus) * damageScale);
   // DD26: sự kiện cấu trúc cho client diễn animation lính bay (DD01 bắt
   // troopAttack). damage khởi đầu = sát thương gốc, cập nhật ngay dưới
   // thành finalDamage thật sau giảm Trí/giáp; không đổi luật/sát thương.
@@ -18735,14 +18769,22 @@ function thongSoaiStrike(state, player, foe, soldiers) {
 function c1EndTurn(state, player) {
   // Thống Soái: Thống là tổng lính; cuối lượt ra 10% lính còn lại
   // (tối thiểu 5, còn dưới 5 ra hết, hết lính ngừng), trừ dần khỏi kho.
-  // 2v2: địch ngẫu nhiên. Vương Triều: người chơi tự chọn mục tiêu (pha
-  // AWAIT_THONG_SOAI_TARGET, chọn được mọi người còn sống khác, không lọc
-  // theo vai ẩn nên không lộ vai); AI chỉ dùng vai của mình + Vua công khai.
+  // Phán 2027-01-01: tầm lính = tầm Trảm; không địch/người trong tầm thì
+  // qua luôn (không trừ lính, không đếm ngược); có mục tiêu trong tầm thì
+  // người thật luôn được chọn kể cả còn 1, được bỏ qua (0 sát thương);
+  // bỏ qua/hết giờ không đánh ngẫu nhiên. Vương Triều không lọc vai ẩn
+  // nên không lộ vai; AI tự chọn trong tầm.
   if (state.bigStats && isLivingPlayer(player) && state.phase === "PLAY" && state.turnSeat === player.seat) {
     if (player._soldierTurnKey !== `${state.c35TurnSeq || 0}:${player.seat}`) {
       player._soldierTurnKey = `${state.c35TurnSeq || 0}:${player.seat}`;
       if (String(state.modeId || "").startsWith("dynasty_")) {
-        const options = state.players.filter((x) => x.seat !== player.seat && isLivingPlayer(x));
+        // Tầm lính = tầm Trảm (phán 2027-01-01); không lọc vai ẩn.
+        const options = state.players.filter((x) => x.seat !== player.seat && isLivingPlayer(x)
+          && hasWeaponRange(state, player.seat, x.seat));
+        if (!options.length && thongSoaiSoldierCount(player) > 0) {
+          c1Log(state, "THONG_SOAI_SKIP", player.seat, player.seat, "Thống Soái",
+            `⚔️ [Thống Soái] không có người trong tầm Trảm, binh lính của <b>${player.generalName}</b> không tấn công.`);
+        }
         if (options.length && thongSoaiSoldierCount(player) > 0) {
           const soldiers = deployThongSoaiSoldiers(player);
           if (player.isAI || player.isAiTakeover || player.isDisconnected) {
@@ -18759,12 +18801,18 @@ function c1EndTurn(state, player) {
             state.waitingReactionType = "THONG_SOAI_TARGET";
             state.waitingTimer = 40; state.timerStartAt = Date.now();
             c1Log(state, "THONG_SOAI_PROMPT", player.seat, player.seat, "Thống Soái",
-              `⚔️ [Thống Soái] ${soldiers} binh lính chờ lệnh: chọn một người để tấn công.`);
+              `⚔️ [Thống Soái] ${soldiers} binh lính chờ lệnh: chọn một người trong tầm Trảm để tấn công, hoặc bỏ qua.`);
             return true;
           }
         }
       } else {
-        const foes = c1Enemies(state, player.seat);
+        const foesAll = c1Enemies(state, player.seat);
+        // Tầm lính = tầm Trảm (phán 2027-01-01).
+        const foes = foesAll.filter((f) => hasWeaponRange(state, player.seat, f.seat));
+        if (!foes.length && foesAll.length && thongSoaiSoldierCount(player) > 0) {
+          c1Log(state, "THONG_SOAI_SKIP", player.seat, player.seat, "Thống Soái",
+            `⚔️ [Thống Soái] không có địch trong tầm Trảm, binh lính của <b>${player.generalName}</b> không tấn công.`);
+        }
         // Bách Việt (V11 + cũ): ưu tiên kẻ vừa gây sát thương cho Lạc Long Quân.
         const llqSeat = Number(player.bachVietSourceSeat || player.hb?.bachVietFrom || 0);
         const llqObj = llqSeat ? state.players.find((x) => x.seat === llqSeat) : null;
@@ -18774,13 +18822,30 @@ function c1EndTurn(state, player) {
           const deployed = deployThongSoaiSoldiers(player);
           const isSplitGoCong = heroHasSkill(player, "GO_CONG") && player.hp < player.maxHp / 2 && foes.length >= 2;
           const isHuman = !(player.isAI || player.isAiTakeover || player.isDisconnected);
-          if (isSplitGoCong) {
+          if (isSplitGoCong && isHuman) {
+            // Người thật tự chọn mục tiêu từng đội (xem handleRespondAction).
+            state.pendingThongSoai = {
+              seat: player.seat,
+              soldiers: Math.ceil(deployed / 2),
+              options: foes.map((x) => x.seat),
+              prioritySeat: priority ? priority.seat : 0,
+              goCong: { total: deployed, firstSeat: 0 }
+            };
+            state.phase = "AWAIT_THONG_SOAI_TARGET";
+            state.waitingTargetSeat = player.seat;
+            state.waitingReactionType = "THONG_SOAI_TARGET";
+            state.waitingTimer = 40;
+            state.timerStartAt = Date.now();
+            c1Log(state, "THONG_SOAI_PROMPT", player.seat, player.seat, "Thống Soái",
+              `🌾 [Gò Công] đội lính thứ nhất (${Math.ceil(deployed / 2)} lính) chờ lệnh: chọn 1 địch trong tầm Trảm để tấn công, hoặc bỏ qua.`);
+            return true;
+          } else if (isSplitGoCong) {
             // Gò Công: dưới nửa máu, lính chia hai đánh hai địch khác nhau.
             const sorted = [...foes].sort((a,b)=>a.hp-b.hp||a.seat-b.seat);
             hbLog(state,"HB_GO_CONG",player.seat,sorted[0].seat,"Gò Công",`🌾 Dưới nửa máu, [Gò Công] binh lính của <b>${player.generalName}</b> tấn công hai địch <b>${sorted[0].generalName}</b> và <b>${sorted[1].generalName}</b>.`);
             thongSoaiStrike(state, player, sorted[0], Math.ceil(deployed/2));
             if (isLivingPlayer(player)) thongSoaiStrike(state, player, sorted[1], Math.max(1, Math.floor(deployed/2)));
-          } else if (isHuman && foes.length >= 2) {
+          } else if (isHuman && foes.length >= 1) {
             state.pendingThongSoai = {
               seat: player.seat,
               soldiers: deployed,
@@ -18793,7 +18858,7 @@ function c1EndTurn(state, player) {
             state.waitingTimer = 40;
             state.timerStartAt = Date.now();
             c1Log(state, "THONG_SOAI_PROMPT", player.seat, player.seat, "Thống Soái",
-              `⚔️ [Thống Soái] ${deployed} binh lính chờ lệnh: chọn 1 địch để tấn công.`);
+              `⚔️ [Thống Soái] ${deployed} binh lính chờ lệnh: chọn 1 địch trong tầm Trảm để tấn công, hoặc bỏ qua.`);
             return true;
           } else {
             const mainFoe = priority || (heroHasSkill(player, "GIU_QUY_NHON") ? [...foes].sort((a,b)=>a.hp-b.hp||a.seat-b.seat)[0] : foes[Math.floor(Math.random() * foes.length)]);
