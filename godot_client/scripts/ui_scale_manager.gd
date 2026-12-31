@@ -114,6 +114,28 @@ func _apply_scale_to_control(ctrl: Control) -> void:
 			ctrl.set_meta("_base_font_size", base_size)
 		ctrl.add_theme_font_size_override("font_size", scale_font(base_size))
 
+	# SUA-LOI-20261231: Label tu khai bao so dong toi da qua meta
+	# "_fit_height_lines" (vd ten la bai) thi chieu cao toi thieu phai tinh
+	# lai theo font_size THUC sau scale, ke ca khi doi scale giua chung;
+	# neu khong clip_text se cat mat chu (font lon len, khung giu nguyen).
+	if ctrl is Label and ctrl.has_meta("_fit_height_lines"):
+		var fit_lbl := ctrl as Label
+		var fit_font := fit_lbl.get_theme_font("font")
+		if fit_font:
+			var fit_lines := maxi(1, int(fit_lbl.get_meta("_fit_height_lines")))
+			var fit_pad := float(fit_lbl.get_meta("_fit_height_pad", 0.0))
+			var eff_size := fit_lbl.get_theme_font_size("font_size")
+			if fit_lbl.size.x >= 40.0 and not fit_lbl.text.is_empty() \
+					and fit_lbl.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				var line_h := fit_font.get_height(eff_size)
+				if line_h > 0.0:
+					var wrapped := fit_font.get_multiline_string_size(fit_lbl.text, fit_lbl.horizontal_alignment, fit_lbl.size.x, eff_size)
+					var needed := clampi(int(ceil(wrapped.y / line_h - 0.05)), 1, 3)
+					fit_lines = maxi(fit_lines, needed)
+					if fit_lbl.max_lines_visible > 0 and fit_lbl.max_lines_visible < fit_lines:
+						fit_lbl.max_lines_visible = fit_lines
+			fit_lbl.custom_minimum_size.y = ceilf(fit_font.get_height(eff_size)) * float(fit_lines) + fit_pad
+
 	# Xử lý RichTextLabel có nhiều loại font size
 	if ctrl is RichTextLabel:
 		var rtl_props = [

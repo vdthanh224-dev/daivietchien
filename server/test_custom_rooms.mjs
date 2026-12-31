@@ -51,10 +51,12 @@ assert.equal(start2v2.matchRoom.slots[0].userId, "u1");
 assert.equal(start2v2.matchRoom.slots[0].isDragon, true);
 assert.equal(start2v2.matchRoom.slots[1].isEmpty, true);
 assert.equal(start2v2.matchRoom.slots[1].isDragon, false);
-assert.equal(start2v2.matchRoom.slots[2].userId, "u3", "2nd duo player must sit at seat 3 (Dragon teammate)");
-assert.equal(start2v2.matchRoom.slots[2].isDragon, true);
-assert.equal(start2v2.matchRoom.slots[3].isEmpty, true);
-assert.equal(start2v2.matchRoom.slots[3].isDragon, false);
+assert.equal(start2v2.matchRoom.slots[2].isEmpty, true);
+assert.equal(start2v2.matchRoom.slots[2].isDragon, false, "Seat 3 is Phoenix in A-B-B-A");
+assert.equal(start2v2.matchRoom.slots[2].teamId, "phoenix");
+assert.equal(start2v2.matchRoom.slots[3].userId, "u3", "2nd duo player must sit at seat 4 (Dragon teammate, A-B-B-A)");
+assert.equal(start2v2.matchRoom.slots[3].isDragon, true);
+assert.equal(start2v2.matchRoom.slots[3].teamId, "dragon");
 
 const cancel2v2 = store.cancelMatchmaking(r1.room.code, "u1");
 assert.equal(cancel2v2.ok, true);
@@ -108,8 +110,8 @@ const duoAnchor = {
   slots: [
     { seatNumber: 1, userId: "a1", userName: "A1", isDragon: true, isAI: false, isEmpty: false },
     { seatNumber: 2, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
-    { seatNumber: 3, userId: "a2", userName: "A2", isDragon: true, isAI: false, isEmpty: false },
-    { seatNumber: 4, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
+    { seatNumber: 3, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
+    { seatNumber: 4, userId: "a2", userName: "A2", isDragon: true, isAI: false, isEmpty: false },
   ],
 };
 const duoSource = {
@@ -118,17 +120,17 @@ const duoSource = {
   slots: [
     { seatNumber: 1, userId: "b1", userName: "B1", isDragon: true, isAI: false, isEmpty: false },
     { seatNumber: 2, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
-    { seatNumber: 3, userId: "b2", userName: "B2", isDragon: true, isAI: false, isEmpty: false },
-    { seatNumber: 4, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
+    { seatNumber: 3, userId: "empty", userName: "", isDragon: false, isAI: false, isEmpty: true },
+    { seatNumber: 4, userId: "b2", userName: "B2", isDragon: true, isAI: false, isEmpty: false },
   ],
 };
 const mergeDuos = mergeAppwriteMatchmakingRooms(duoAnchor, duoSource);
 assert.equal(mergeDuos.changed, true);
-assert.deepEqual(mergeDuos.assignedSeats, [2, 4]);
+assert.deepEqual(mergeDuos.assignedSeats, [2, 3], "Phoenix pair is seats 2&3 in A-B-B-A");
 assert.equal(duoAnchor.slots[1].userId, "b1");
 assert.equal(duoAnchor.slots[1].isDragon, false);
-assert.equal(duoAnchor.slots[3].userId, "b2");
-assert.equal(duoAnchor.slots[3].isDragon, false, "Second duo must stay together on Team Phoenix");
+assert.equal(duoAnchor.slots[2].userId, "b2");
+assert.equal(duoAnchor.slots[2].isDragon, false, "Second duo must stay together on Team Phoenix (seats 2&3)");
 
 const mixedAnchor = {
   roomId: "room_solo_mix",
@@ -166,6 +168,28 @@ const dynastyParty3 = {
   ],
 };
 assert.equal(mergeAppwriteMatchmakingRooms(dynastyAnchor, dynastyParty3).changed, false, "Must not split a 3-player dynasty party into 2 empty seats");
+
+
+// 6b. Custom rooms accept 8-player modes: quoc_chien/4v4 (odd dragon) & ffa_8 (own team each)
+for (const [modeId, expectedTeams] of [
+  ["quoc_chien", ["dragon", "phoenix", "dragon", "phoenix", "dragon", "phoenix", "dragon", "phoenix"]],
+  ["4v4", ["dragon", "phoenix", "dragon", "phoenix", "dragon", "phoenix", "dragon", "phoenix"]],
+  ["ffa_8", ["seat:1", "seat:2", "seat:3", "seat:4", "seat:5", "seat:6", "seat:7", "seat:8"]],
+]) {
+  const s8 = createCustomRoomStore({ nowFn: () => 1700000000000 });
+  const created = s8.createRoom({ userId: "h8", userName: "Host 8" }, modeId);
+  assert.equal(created.ok, true, `${modeId} custom room must be accepted`);
+  assert.equal(created.room.slots.length, 8, `${modeId} lobby must expose 8 slots`);
+  for (let i = 2; i <= 8; i += 1) {
+    assert.equal(s8.joinRoom(created.room.code, { userId: `p${i}`, userName: `P${i}` }).ok, true);
+    s8.setReady(created.room.code, `p${i}`, true);
+  }
+  const started = s8.startRoom(created.room.code, "h8");
+  assert.equal(started.ok, true);
+  assert.equal(started.kind, "DIRECT_DRAFT", `${modeId} full room starts direct draft`);
+  assert.deepEqual(started.matchRoom.slots.map((s) => s.teamId), expectedTeams, `${modeId} team by seat`);
+  assert.deepEqual(started.matchRoom.slots.map((s) => s.isDragon), expectedTeams.map((t) => t === "dragon"), `${modeId} isDragon follows teamId`);
+}
 
 console.log("CUSTOM ROOM STORE & PARTY MATCHMAKING MERGE TESTS: PASS");
 

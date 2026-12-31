@@ -224,8 +224,17 @@ func _build_role_guess_button() -> void:
 		return
 	role_guess_button = Button.new()
 	role_guess_button.name = "RoleGuessButton"
-	role_guess_button.position = Vector2(2, 2)
-	# Keep the role marker readable without covering a large part of the portrait.
+	# SUA-LOI-20261231: nut "?" o GOC TREN-PHAI, tach cot mau/hoa sen
+	# ben trai; giu co 26 cua ban repo, neo theo mep phai khung.
+	role_guess_button.anchor_left = 1.0
+	role_guess_button.anchor_right = 1.0
+	role_guess_button.anchor_top = 0.0
+	role_guess_button.anchor_bottom = 0.0
+	role_guess_button.offset_left = -28.0
+	role_guess_button.offset_top = 2.0
+	role_guess_button.offset_right = -2.0
+	role_guess_button.offset_bottom = 28.0
+	role_guess_button.tooltip_text = "Đoán vai trò"
 	role_guess_button.size = Vector2(26, 26)
 	role_guess_button.custom_minimum_size = Vector2(26, 26)
 	role_guess_button.focus_mode = Control.FOCUS_NONE
@@ -244,7 +253,15 @@ func _build_role_guess_button() -> void:
 func _build_role_guess_menu() -> void:
 	role_guess_menu = PanelContainer.new()
 	role_guess_menu.name = "RoleGuessMenu"
-	role_guess_menu.position = Vector2(2, 43)
+	# Menu mo duoi nut "?" goc tren-phai, can mep phai theo khung.
+	role_guess_menu.anchor_left = 1.0
+	role_guess_menu.anchor_right = 1.0
+	role_guess_menu.anchor_top = 0.0
+	role_guess_menu.anchor_bottom = 0.0
+	role_guess_menu.offset_left = -122.0
+	role_guess_menu.offset_top = 32.0
+	role_guess_menu.offset_right = -2.0
+	role_guess_menu.offset_bottom = 110.0
 	role_guess_menu.size = Vector2(120, 78)
 	role_guess_menu.custom_minimum_size = Vector2(120, 78)
 	role_guess_menu.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -330,7 +347,7 @@ func _update_role_guess_display() -> void:
 		return
 	var is_unknown := role_guess == "?" and not role_revealed
 	role_guess_button.text = "?" if is_unknown else ("Trung" if role_guess == "LOYALIST" else ("Phản" if role_guess == "REBEL" else ("Nội" if role_guess == "SPY" else "?")))
-	role_guess_button.add_theme_font_size_override("font_size", 23 if is_unknown else 10)
+	UIScaleManager.scale_node_font(role_guess_button, 23 if is_unknown else 10)
 	var bg_color := Color(0.05, 0.07, 0.12, 0.94)
 	if role_guess == "LOYALIST":
 		bg_color = Color(0.8, 0.62, 0.08, 0.96)
@@ -485,8 +502,13 @@ func _build_distance_label() -> void:
 	player_name_label = Label.new()
 	player_name_label.name = "PlayerNameLabel"
 	player_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# SUA-LOI-20261231: ten nguoi choi chot 1 dong ellipsis, khong rot
+	# 2 dong de ten tuong/nhan trang thai.
 	player_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	player_name_label.clip_text = true
+	player_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	player_name_label.max_lines_visible = 1
+	player_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	player_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_name_label.add_theme_font_size_override("font_size", 10)
 	player_name_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 1.0))

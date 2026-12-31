@@ -80,12 +80,51 @@ var king_hero_name_label: Label
 var king_hero_skill_label: Label
 var dynasty_seat_label: Label
 
+# SUA-LOI-20261231: chuan chia doi theo ghe/mode, khop server.
+# 2v2/brawl_weekly A-B-B-A 1&4 dragon; quoc_chien/4v4 le dragon;
+# ffa_* moi ghe mot phe; dynasty mot phe; boss_coop ghe 4 boss.
+func _canonical_team_id(mode_id: String, seat: int) -> String:
+	if mode_id in ["2v2", "brawl_weekly"]:
+		return "dragon" if seat in [1, 4] else "phoenix"
+	if mode_id in ["quoc_chien", "4v4"]:
+		return "dragon" if seat % 2 == 1 else "phoenix"
+	if mode_id.begins_with("ffa_"):
+		return "seat:%d" % seat
+	if mode_id.begins_with("dynasty_"):
+		return "dynasty"
+	if mode_id == "boss_coop":
+		return "boss" if seat == 4 else "defenders"
+	return "dragon" if seat in [1, 4] else "phoenix"
+
+func _canonical_is_dragon(mode_id: String, seat: int, data: Dictionary) -> bool:
+	# teamId/isDragon server gui la nguon su that khi co; thieu thi suy
+	# theo chuan ghe/mode, khong dung fallback 1&3 cu.
+	var tid := str(data.get("teamId", data.get("team_id", ""))).strip_edges()
+	if not tid.is_empty() and tid != "<null>":
+		return tid == "dragon"
+	if data.has("isDragon") and data.get("isDragon") != null:
+		return bool(data.get("isDragon"))
+	if mode_id.begins_with("dynasty_"):
+		return seat == 1
+	if mode_id == "boss_coop":
+		return seat != 4
+	return _canonical_team_id(mode_id, seat) == "dragon"
+
+# teamId server gui rong/null thi suy tu isDragon, khong de chuoi rong troi xuong battle.
+func _team_id_of(data: Dictionary, is_dragon: bool) -> String:
+	for key in ["teamId", "team_id"]:
+		var raw := str(data.get(key, "")).strip_edges()
+		if not raw.is_empty() and raw != "<null>":
+			return raw
+	return "dragon" if is_dragon else "phoenix"
+
 func _ready() -> void:
 	AudioManager.play_bgm("bgm_court")
 	AudioManager.play_sfx("sfx_match", -3.0)
 	var current_room = AppwriteMatchmaking.current_room if AppwriteMatchmaking else {}
 	current_room_id = current_room.get("roomId", "")
-	current_mode_id = str(current_room.get("modeId", "2v2"))
+	var _raw_mode := str(current_room.get("modeId", "")).strip_edges().to_lower()
+	current_mode_id = _raw_mode if not _raw_mode.is_empty() and _raw_mode != "<null>" else "2v2"
 	if current_room_id.is_empty():
 		current_room_id = "room_1"
 	var args = OS.get_cmdline_user_args() + OS.get_cmdline_args()
@@ -251,7 +290,7 @@ func _setup_draft_slots() -> void:
 
 			used_names.append(uname)
 
-			var is_drag = s_num != 4 if current_mode_id == "boss_coop" else bool(s.get("isDragon", s_num == 1 or s_num == 3))
+			var is_drag = _canonical_is_dragon(current_mode_id, s_num, s)
 			var role_tag = "?"
 			var uid_str = str(s.get("userId", "")).strip_edges()
 			var is_bot = bool(s.get("isAI", false)) or uid_str.begins_with("bot_")
@@ -266,6 +305,7 @@ func _setup_draft_slots() -> void:
 				"roleTag": role_tag,
 				"isPlayer": is_me,
 				"isDragon": is_drag,
+				"teamId": _canonical_team_id(current_mode_id, s_num),
 				"role": str(s.get("role", "")),
 				"isAI": is_ai,
 				"chosenHero": null,
@@ -274,10 +314,13 @@ func _setup_draft_slots() -> void:
 	else:
 		# Mặc định 4 ghế chuẩn 2v2 với ghế tương ứng với cửa sổ client
 		var local_seat = NetworkClient.my_seat if NetworkClient and NetworkClient.my_seat >= 1 and NetworkClient.my_seat <= 8 else 1
-		var seat_count := 5 if current_mode_id == "dynasty_5" else (8 if current_mode_id == "dynasty_8" else maxi(4, slots.size()))
-		var random_team_seats = range(1, seat_count + 1)
-		random_team_seats.shuffle()
-		var dragon_seats = random_team_seats.slice(0, 2)
+		var seat_count := 5 if current_mode_id == "dynasty_5" else (8 if current_mode_id in ["dynasty_8", "quoc_chien", "4v4", "ffa_8"] else maxi(4, slots.size()))
+		# SUA-LOI-20261231: doi co dinh theo chuan ghe/mode (2v2 A-B-B-A
+		# 1&4 dragon), khong shuffle doi ngau nhien o client.
+		var dragon_seats: Array = []
+		for _sn in range(1, seat_count + 1):
+			if _canonical_is_dragon(current_mode_id, _sn, {}):
+				dragon_seats.append(_sn)
 		var is_debug = OS.is_debug_build() or OS.has_feature("editor")
 		draft_slots = []
 		for s_num in range(1, seat_count + 1):
@@ -291,6 +334,7 @@ func _setup_draft_slots() -> void:
 				"roleTag": role_tag,
 				"isPlayer": is_me,
 				"isDragon": is_drag,
+				"teamId": _canonical_team_id(current_mode_id, s_num),
 				"role": "",
 				"isAI": false if is_debug else (not is_me),
 				"chosenHero": null,
@@ -2036,6 +2080,7 @@ func _on_network_connected_for_draft(force: bool = false) -> void:
 			"userName": str(s.get("userName", "")),
 			"isAI": bool(s.get("isAI", false)),
 			"isDragon": bool(s.get("isDragon", false)),
+			"teamId": _team_id_of(s, bool(s.get("isDragon", false))),
 			"isLocked": bool(s.get("isLocked", false)) or preserve_pending,
 			"heroId": _pending_pick_hero_id if preserve_pending else int(s.get("heroId", 0)),
 			"heroName": str(s.get("heroName", "")) if not preserve_pending else str(inspecting_hero.get("name", ""))

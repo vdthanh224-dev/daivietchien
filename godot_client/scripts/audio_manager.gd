@@ -208,7 +208,25 @@ func set_sfx_volume(level_01: float) -> void:
 	_save_audio_settings()
 	audio_settings_changed.emit()
 
+# SUA-LOI-20261231: voice/sfx player co the da freed khi chuyen scene,
+# tao lai truoc khi doc playing/stream hay stop/gan volume.
+func _ensure_voice_player() -> void:
+	if not is_instance_valid(voice_player):
+		voice_player = AudioStreamPlayer.new()
+		voice_player.bus = "Master"
+		voice_player.volume_db = 2.0
+		add_child(voice_player)
+		voice_player.finished.connect(_on_voice_finished)
+
+func _ensure_sfx_player() -> void:
+	if not is_instance_valid(sfx_player):
+		sfx_player = AudioStreamPlayer.new()
+		sfx_player.bus = "Master"
+		sfx_player.volume_db = 0.0
+		add_child(sfx_player)
+
 func set_voice_volume(level_01: float) -> void:
+	_ensure_voice_player()
 	voice_volume = clampf(level_01, 0.0, 1.0)
 	voice_player.volume_db = _effective_volume_db(2.0, voice_volume)
 	if voice_volume <= 0.001:
@@ -218,6 +236,7 @@ func set_voice_volume(level_01: float) -> void:
 	audio_settings_changed.emit()
 
 func set_muted(muted: bool) -> void:
+	_ensure_voice_player()
 	is_muted = muted
 	if is_muted:
 		stop_battle_voice()
@@ -350,6 +369,7 @@ func play_voice(card_or_skill_name: String, is_female: bool = false) -> void:
 	var path := _voice_path(key, effective_female)
 	if path.is_empty():
 		return
+	_ensure_voice_player()
 	if _hero_quote_active and voice_player.playing:
 		_queue_quote_path(path, "")
 		return
@@ -444,6 +464,7 @@ func _on_voice_finished() -> void:
 	_apply_bgm_volume()
 
 func stop_battle_voice() -> void:
+	_ensure_voice_player()
 	_pending_quotes.clear()
 	_hero_quote_active = false
 	voice_player.stop()
@@ -452,6 +473,7 @@ func stop_battle_voice() -> void:
 func _play_voice_stream(stream: AudioStream, is_quote := false) -> float:
 	if not stream or is_muted or voice_volume <= 0.001:
 		return 0.0
+	_ensure_voice_player()
 	var now := Time.get_ticks_msec()
 	if is_quote and now - _last_quote_started_ms < voice_gap_ms:
 		return 0.0
@@ -464,6 +486,7 @@ func _play_voice_stream(stream: AudioStream, is_quote := false) -> float:
 	return stream.get_length()
 
 func stop_lobby_quote() -> void:
+	_ensure_voice_player()
 	if voice_player.playing and not _hero_quote_active and (voice_player.stream.resource_path.get_file().begins_with("lobby_") or voice_player.stream.resource_path.begins_with("res://assets/audio/hero_quotes/")):
 		voice_player.stop()
 		_apply_bgm_volume()

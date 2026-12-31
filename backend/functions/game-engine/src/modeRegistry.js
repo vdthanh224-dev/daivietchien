@@ -7,8 +7,9 @@ const MODE_RULES = Object.freeze({
     maxPlayers: 4,
     deckSize: 80,
     victory: "LAST_TEAM_STANDING",
-    teamForSeat: (seat) => Number(seat) % 2 === 1 ? "dragon" : "phoenix",
-    isAllyForSeat: (seat) => Number(seat) % 2 === 1,
+    // A-B-B-A: ghế 1&4 dragon, ghế 2&3 phoenix (chuẩn Bệ hạ chốt).
+    teamForSeat: (seat) => (Number(seat) === 1 || Number(seat) === 4) ? "dragon" : "phoenix",
+    isAllyForSeat: (seat) => Number(seat) === 1 || Number(seat) === 4,
     teamLabel: (teamId) => teamId === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)"
   }),
   "ffa_4": Object.freeze({
@@ -33,6 +34,16 @@ const MODE_RULES = Object.freeze({
   }),
   "4v4": Object.freeze({
     id: "4v4",
+    minPlayers: 8,
+    maxPlayers: 8,
+    deckSize: 150,
+    victory: "LAST_TEAM_STANDING",
+    teamForSeat: (seat) => Number(seat) % 2 === 1 ? "dragon" : "phoenix",
+    isAllyForSeat: (seat) => Number(seat) % 2 === 1,
+    teamLabel: (teamId) => teamId === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)"
+  }),
+  "quoc_chien": Object.freeze({
+    id: "quoc_chien",
     minPlayers: 8,
     maxPlayers: 8,
     deckSize: 150,

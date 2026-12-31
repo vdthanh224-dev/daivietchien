@@ -413,18 +413,34 @@ function bindSocket(room, seat, socket) {
   room.sockets.set(seat, socket);
 }
 
-function randomTeamSeats() {
-  const seats = [1, 2, 3, 4];
-  for (let i = seats.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [seats[i], seats[j]] = [seats[j], seats[i]];
-  }
-  return new Set(seats.slice(0, 2));
+// Chuẩn chia đội (Bệ hạ chốt): 2v2/brawl_weekly A-B-B-A — ghế 1&4 dragon, 2&3 phoenix.
+// quoc_chien/4v4: ghế lẻ dragon, ghế chẵn phoenix. ffa_*: mỗi ghế một phe riêng.
+// dynasty_*: một phe "dynasty" (isDragon chỉ đánh dấu ghế 1/Vua). boss_coop: ghế 4 là boss.
+function canonicalTeamId(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  const n = Number(seat);
+  if (mode === "2v2" || mode === "brawl_weekly") return (n === 1 || n === 4) ? "dragon" : "phoenix";
+  if (mode === "quoc_chien" || mode === "4v4") return n % 2 === 1 ? "dragon" : "phoenix";
+  if (mode === "ffa_8" || mode === "ffa_4") return `seat:${n}`;
+  if (mode.startsWith("dynasty_")) return "dynasty";
+  if (mode === "boss_coop") return n === 4 ? "boss" : "defenders";
+  if (mode === "1v1" || mode === "campaign_1v1") return n === 1 ? "dragon" : "phoenix";
+  return (n === 1 || n === 4) ? "dragon" : "phoenix";
+}
+function canonicalIsDragon(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  if (mode.startsWith("dynasty_")) return Number(seat) === 1;
+  if (mode === "boss_coop") return Number(seat) !== 4;
+  return canonicalTeamId(mode, seat) === "dragon";
+}
+function randomTeamSeats(count = 4, modeId = "2v2") {
+  // Không còn ngẫu nhiên đội: ghế dragon cố định theo chuẩn trên, client đọc isDragon/teamId từ server.
+  const seats = [];
+  for (let seat = 1; seat <= count; seat += 1) if (canonicalIsDragon(modeId, seat)) seats.push(seat);
+  return new Set(seats);
 }
 
-function draftSeatCount(modeId) {
-  return modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4);
-}
+function draftSeatCount(modeId) { return modeId === "dynasty_5" ? 5 : (["dynasty_8", "quoc_chien", "4v4", "ffa_8"].includes(modeId) ? 8 : 4); }
 
 function arrangeDraftSlots(slots, modeId) {
   if (!String(modeId).startsWith("dynasty_")) return slots;
@@ -439,7 +455,7 @@ function arrangeDraftSlots(slots, modeId) {
     const j = 1 + Math.floor(Math.random() * i);
     [roles[i], roles[j]] = [roles[j], roles[i]];
   }
-  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index] }));
+  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index], isDragon: index === 0, teamId: "dynasty" }));
 }
 
 function draftRoles(modeId) {
@@ -570,7 +586,7 @@ function draftMessage(roomId, draft) {
 function makeDraftSlots(rawSlots, boundSeat, payload) {
   const modeId = String(payload.modeId || "2v2");
   const seatCount = draftSeatCount(modeId);
-  const dragonSeats = randomTeamSeats();
+  const dragonSeats = randomTeamSeats(seatCount, modeId);
   return arrangeDraftSlots(Array.from({ length: seatCount }, (_, index) => index + 1).map((seat) => {
     const matched = rawSlots.find((slot) => Number(slot?.seatNumber || slot?.seat) === seat) || rawSlots[seat - 1] || {};
     const matchedUid = String(matched.userId || "").trim();
@@ -584,7 +600,8 @@ function makeDraftSlots(rawSlots, boundSeat, payload) {
       userId: String(matched.userId && matched.userId !== "empty" ? matched.userId : (isAI ? `bot_${seat}` : (seat === boundSeat ? (payload.userId || "") : ""))),
       userName: String(matched.userName && matched.userName !== "empty" ? matched.userName : (isAI ? `AI Ghế ${seat}` : (seat === boundSeat ? (payload.userName || "") : ""))),
       isAI,
-      isDragon: matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat),
+      isDragon: dragonSeats.has(seat),
+      teamId: canonicalTeamId(modeId, seat),
       availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number) : [],
       role: "",
       heroId,
@@ -651,6 +668,7 @@ function finishDraftAndStartBattle(roomId, room) {
     maxHp: HERO_MAX_HP[slot.heroId] || 4,
     hp: HERO_MAX_HP[slot.heroId] || 4,
     isAlly: slot.isDragon,
+    teamId: slot.teamId || canonicalTeamId(draft.modeId, slot.seat),
     isAI: slot.isAI,
     role: slot.role || "",
   }));

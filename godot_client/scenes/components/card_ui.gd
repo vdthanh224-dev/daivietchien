@@ -147,18 +147,29 @@ func update_card(data: Resource) -> void:
 	var badge: String = {"Đỏ": "●", "Trắng": "□", "Vàng": "△", "Đen": "◆"}.get(suit_name, "")
 	suit_rank_lbl.text = ("%s %s" % [badge, rank_str]).strip_edges()
 	suit_rank_lbl.custom_minimum_size = Vector2(24, 0)
-	suit_rank_lbl.add_theme_font_size_override("font_size", 12)
+	UIScaleManager.scale_node_font(suit_rank_lbl, 12)
 
 	_apply_card_theme(data)
 
 	cat_lbl.text = data.get_category_name()
 	cat_lbl.clip_text = false
-	cat_lbl.add_theme_font_size_override("font_size", 9)
+	UIScaleManager.scale_node_font(cat_lbl, 9)
 	name_lbl.text = data.card_name
 	var font := name_lbl.get_theme_font("font")
-	var long_name := font.get_string_size(data.card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 78
-	name_lbl.add_theme_font_size_override("font_size", 10 if long_name else 13)
-	name_lbl.custom_minimum_size.y = ceilf(font.get_height(10)) * 2 if long_name else ceilf(font.get_height(13))
+	# SUA-LOI-20261231 (mat ten la): do/chon co theo co THUC sau scale
+	# (scale_font), gan bang scale_node_font (luu base vao meta, manager
+	# ap lai idempotent), chieu cao theo co thuc + dem 2px; meta
+	# _fit_height_lines de manager tinh lai khi doi scale giua chung.
+	var eff13 := UIScaleManager.scale_font(13)
+	var long_name := font.get_string_size(data.card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, eff13).x > 78
+	var chosen_size := 10 if long_name else 13
+	var effective_size := UIScaleManager.scale_font(chosen_size)
+	UIScaleManager.scale_node_font(name_lbl, chosen_size)
+	var name_lines := 2 if long_name else 1
+	name_lbl.max_lines_visible = maxi(2, name_lines)
+	name_lbl.set_meta("_fit_height_lines", name_lines)
+	name_lbl.set_meta("_fit_height_pad", 2.0)
+	name_lbl.custom_minimum_size.y = ceilf(font.get_height(effective_size)) * float(name_lines) + 2.0
 
 	# Tải hình minh họa lá bài (Artwork)
 	if artwork_rect:

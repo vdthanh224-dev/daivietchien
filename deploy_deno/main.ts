@@ -27,6 +27,7 @@ export interface DraftSlot {
   userName: string;
   isAI: boolean;
   isDragon: boolean;
+  teamId?: string;
   heroId: number;
   heroName: string;
   maxHp: number;
@@ -71,7 +72,7 @@ function arrangeDraftSlots(slots: any[], modeId: string): any[] {
     const j = 1 + Math.floor(Math.random() * i);
     [roles[i], roles[j]] = [roles[j], roles[i]];
   }
-  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index] }));
+  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index], isDragon: index === 0, teamId: "dynasty" }));
 }
 
 function draftRoles(modeId: string): string[] {
@@ -415,13 +416,35 @@ function getAutoPickHeroId(excludeIds: number[]): number {
   return 1;
 }
 
-function randomTeamSeats(count = 4): Set<number> {
-  const seats = Array.from({ length: count }, (_, index) => index + 1);
-  for (let i = seats.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [seats[i], seats[j]] = [seats[j], seats[i]];
-  }
-  return new Set(seats.slice(0, 2));
+// Chuẩn chia đội (Bệ hạ chốt): 2v2/brawl_weekly A-B-B-A — ghế 1&4 dragon, 2&3 phoenix.
+// quoc_chien/4v4: ghế lẻ dragon, ghế chẵn phoenix. ffa_*: mỗi ghế một phe riêng.
+// dynasty_*: một phe "dynasty" (isDragon chỉ đánh dấu ghế 1/Vua). boss_coop: ghế 4 là boss.
+function canonicalTeamId(modeId: string, seat: number): string {
+  const mode = String(modeId || "2v2");
+  const n = Number(seat);
+  if (mode === "2v2" || mode === "brawl_weekly") return (n === 1 || n === 4) ? "dragon" : "phoenix";
+  if (mode === "quoc_chien" || mode === "4v4") return n % 2 === 1 ? "dragon" : "phoenix";
+  if (mode === "ffa_8" || mode === "ffa_4") return `seat:${n}`;
+  if (mode.startsWith("dynasty_")) return "dynasty";
+  if (mode === "boss_coop") return n === 4 ? "boss" : "defenders";
+  if (mode === "1v1" || mode === "campaign_1v1") return n === 1 ? "dragon" : "phoenix";
+  return (n === 1 || n === 4) ? "dragon" : "phoenix";
+}
+function canonicalIsDragon(modeId: string, seat: number): boolean {
+  const mode = String(modeId || "2v2");
+  if (mode.startsWith("dynasty_")) return Number(seat) === 1;
+  if (mode === "boss_coop") return Number(seat) !== 4;
+  return canonicalTeamId(mode, seat) === "dragon";
+}
+function randomTeamSeats(count = 4, modeId = "2v2"): Set<number> {
+  // Không còn ngẫu nhiên đội: ghế dragon cố định theo chuẩn trên, client đọc isDragon/teamId từ server.
+  const seats: number[] = [];
+  for (let seat = 1; seat <= count; seat += 1) if (canonicalIsDragon(modeId, seat)) seats.push(seat);
+  return new Set(seats);
+}
+
+function draftSeatCount(modeId: string): number {
+  return modeId === "dynasty_5" ? 5 : (["dynasty_8", "quoc_chien", "4v4", "ffa_8"].includes(modeId) ? 8 : 4);
 }
 
 function draftStateMessage(roomId: string, draft: DraftState) {
@@ -461,6 +484,7 @@ function finishDraftAndStartBattle(roomId: string, room: RoomData) {
     maxHp: HERO_MAX_HP[s.heroId] || 4,
     hp: HERO_MAX_HP[s.heroId] || 4,
     isAlly: s.isDragon,
+    teamId: s.teamId || canonicalTeamId(room.draft.modeId, s.seat),
     isAI: s.isAI,
     role: s.role || ""
   }));
@@ -767,14 +791,14 @@ Deno.serve({ port, hostname }, async (req) => {
         // A.0. THAM GIA HOẶC KHỞI TẠO CHỌN TƯỚNG (DRAFT)
         if (action === "JOIN_DRAFT") {
           const requestedModeId = String(payload.modeId || "2v2");
-          const requestedSeatCount = requestedModeId === "dynasty_5" ? 5 : (requestedModeId === "dynasty_8" ? 8 : 4);
+          const requestedSeatCount = draftSeatCount(requestedModeId);
           const draftShapeChanged = !!room?.draft && (String(room.draft.modeId || "2v2") !== requestedModeId || room.draft.slots.length !== requestedSeatCount);
           const isFreshDraft = !room || draftShapeChanged || (!room.draft?.isCompleted && room.state?.status === "FINISHED");
           if (isFreshDraft) {
             const rawSlots = Array.isArray(payload.slots) ? payload.slots : [];
             const modeId = String(payload.modeId || "2v2");
-            const seatCount = modeId === "dynasty_5" ? 5 : (modeId === "dynasty_8" ? 8 : 4);
-            const dragonSeats = randomTeamSeats(seatCount);
+            const seatCount = draftSeatCount(modeId);
+            const dragonSeats = randomTeamSeats(seatCount, modeId);
             const defaultSlots: DraftSlot[] = arrangeDraftSlots(Array.from({ length: seatCount }, (_, index) => index + 1).map((s) => {
               const matched = rawSlots.find((x: any) => Number(x.seatNumber || x.seat) === s) || rawSlots[s - 1] || {};
               const matchedUid = String(matched.userId || "").trim();
@@ -788,7 +812,8 @@ Deno.serve({ port, hostname }, async (req) => {
                 userName: String(matched.userName || (isAI ? `AI Ghế ${s}` : (s === boundSeat ? (payload.userName || `Ghế ${s}`) : `Ghế ${s}`))),
                 isAI: isAI,
                 role: "",
-                isDragon: matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(s),
+                isDragon: dragonSeats.has(s),
+                teamId: canonicalTeamId(modeId, s),
                 availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(Number).filter((id: number) => Number.isInteger(id) && id >= 1 && id <= 40) : [],
                 heroId: Number(matched.heroId || 0),
                 heroName: String(matched.heroName || ""),
@@ -984,12 +1009,13 @@ Deno.serve({ port, hostname }, async (req) => {
                   maxHp: HERO_MAX_HP[s.heroId || 1] || 4,
                   hp: HERO_MAX_HP[s.heroId || 1] || 4,
                   isAlly: s.isDragon,
+                  teamId: s.teamId || canonicalTeamId(modeId || "2v2", s.seat),
                   isAI: s.isAI,
                   role: (s as any).role || ""
                 }));
               } else {
                 const fallbackCount = requestedMode?.maxPlayers || 4;
-                const fallbackDragonSeats = new Set(Array.from({ length: fallbackCount }, (_, i) => i + 1).sort(() => Math.random() - 0.5).slice(0, Math.ceil(fallbackCount / 2)));
+                const fallbackDragonSeats = randomTeamSeats(fallbackCount, modeId || "2v2");
                 battlePlayers = Array.from({ length: fallbackCount }, (_, i) => i + 1).map(seat => ({
                   seat,
                   userId: seat === boundSeat ? (payload.userId || `user_${seat}`) : `bot_${seat}`,
@@ -998,6 +1024,7 @@ Deno.serve({ port, hostname }, async (req) => {
                   maxHp: HERO_MAX_HP[seat] || 4,
                   hp: HERO_MAX_HP[seat] || 4,
                   isAlly: fallbackDragonSeats.has(seat),
+                  teamId: canonicalTeamId(modeId || "2v2", seat),
                   isAI: seat !== boundSeat,
                   role: requestedMode?.roleDistribution?.[seat - 1] || ""
                 }));

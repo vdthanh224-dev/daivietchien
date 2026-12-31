@@ -1779,16 +1779,31 @@ function bindSocket(room, seat, socket) {
   room.sockets.set(seat, socket);
 }
 
-function randomTeamSeats(count = 4) {
-  // 2v2 turn order is A-B-B-A: Dragon sits at seats 1+4 or at seats 2+3,
-  // chosen at random so neither team takes the first two turns.
-  if (count === 4) return new Set(Math.random() < 0.5 ? [1, 4] : [2, 3]);
-  const seats = Array.from({ length: count }, (_, index) => index + 1);
-  for (let i = seats.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [seats[i], seats[j]] = [seats[j], seats[i]];
-  }
-  return new Set(seats.slice(0, Math.floor(count / 2)));
+// Chuẩn chia đội (Bệ hạ chốt): 2v2/brawl_weekly A-B-B-A — ghế 1&4 dragon, 2&3 phoenix.
+// quoc_chien/4v4: ghế lẻ dragon, ghế chẵn phoenix. ffa_*: mỗi ghế một phe riêng.
+// dynasty_*: một phe "dynasty" (isDragon chỉ đánh dấu ghế 1/Vua). boss_coop: ghế 4 là boss.
+function canonicalTeamId(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  const n = Number(seat);
+  if (mode === "2v2" || mode === "brawl_weekly") return (n === 1 || n === 4) ? "dragon" : "phoenix";
+  if (mode === "quoc_chien" || mode === "4v4") return n % 2 === 1 ? "dragon" : "phoenix";
+  if (mode === "ffa_8" || mode === "ffa_4") return `seat:${n}`;
+  if (mode.startsWith("dynasty_")) return "dynasty";
+  if (mode === "boss_coop") return n === 4 ? "boss" : "defenders";
+  if (mode === "1v1" || mode === "campaign_1v1") return n === 1 ? "dragon" : "phoenix";
+  return (n === 1 || n === 4) ? "dragon" : "phoenix";
+}
+function canonicalIsDragon(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  if (mode.startsWith("dynasty_")) return Number(seat) === 1;
+  if (mode === "boss_coop") return Number(seat) !== 4;
+  return canonicalTeamId(mode, seat) === "dragon";
+}
+function randomTeamSeats(count = 4, modeId = "2v2") {
+  // Không còn ngẫu nhiên đội: ghế dragon cố định theo chuẩn trên, client đọc isDragon/teamId từ server.
+  const seats = [];
+  for (let seat = 1; seat <= count; seat += 1) if (canonicalIsDragon(modeId, seat)) seats.push(seat);
+  return new Set(seats);
 }
 
 function draftSeatCount(modeId) { return ["guild_boss_solo","1v1","campaign_1v1"].includes(modeId) ? 2 : modeId === "dynasty_5" ? 5 : (["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId) ? 8 : 4); }
@@ -1805,7 +1820,7 @@ function arrangeDraftSlots(slots, modeId) {
     const j = 1 + Math.floor(Math.random() * i);
     [roles[i], roles[j]] = [roles[j], roles[i]];
   }
-  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index] }));
+  return shuffled.map((slot, index) => ({ ...slot, seat: index + 1, seatNumber: index + 1, role: roles[index], isDragon: index === 0, teamId: "dynasty" }));
 }
 
 function draftRoles(modeId) { return modeId === "dynasty_5" ? ["KING", "LOYALIST", "REBEL", "REBEL", "SPY"] : (modeId === "dynasty_8" ? ["KING", "LOYALIST", "REBEL", "REBEL", "SPY", "LOYALIST", "REBEL", "REBEL"] : []); }
@@ -2054,7 +2069,7 @@ function applyDraftSlotHeroStats(slot, heroId, explicitLevel = null, explicitSki
 function makeDraftSlots(rawSlots, boundSeat, payload, roomId = "") {
   const modeId = String(payload.modeId || "2v2");
   const seatCount = draftSeatCount(modeId);
-  const dragonSeats = randomTeamSeats(seatCount);
+  const dragonSeats = randomTeamSeats(seatCount, modeId);
   const arranged = arrangeDraftSlots(Array.from({ length: seatCount }, (_, index) => index + 1).map((seat) => {
     const matched = rawSlots.find((slot) => Number(slot?.seatNumber || slot?.seat) === seat) || rawSlots[seat - 1] || {};
     const matchedUid = String(matched.userId || "").trim();
@@ -2076,11 +2091,9 @@ function makeDraftSlots(rawSlots, boundSeat, payload, roomId = "") {
       userName: isAI ? "" : "Người chơi", // NPC: ten server cap o duoi
       isAI,
       npc_id: isAI ? (matched.npc_id || matched.npcId || null) : null,
-      // For 4-seat team modes the server assigns the A-B-B-A pattern;
-      // client-sent isDragon (legacy alternating seats) must not override it.
-      isDragon: (seatCount === 4 && !modeId.startsWith("dynasty_") && modeId !== "boss_coop" && !modeId.startsWith("ffa_"))
-        ? dragonSeats.has(seat)
-        : (matched.isDragon !== undefined ? Boolean(matched.isDragon) : dragonSeats.has(seat)),
+      // Server chuẩn hóa đội theo ghế+mode (A-B-B-A 1&4); không tin isDragon client gửi.
+      isDragon: canonicalIsDragon(modeId, seat),
+      teamId: canonicalTeamId(modeId, seat),
       availableHeroIds: Array.isArray(matched.availableHeroIds) ? matched.availableHeroIds.map(x=>typeof x==="number"||typeof x==="string"?Number(x):NaN) : [],
       masteryByHero: cleanDraftMastery(matched.masteryByHero),
       ...masteryDisplay(matched.masteryByHero?.[heroId]),
@@ -2111,7 +2124,7 @@ function createDraftRoom(roomId, payload, boundSeat) {
   const bossId = modeId==="guild_boss_solo" ? "HO_YEU" : modeId==="boss_coop" ? activeBoss() : "";
   if(bossId) {
     const bossSeat = modeId==="guild_boss_solo" ? 2 : 4;
-    for(const slot of slots) slot.isDragon=slot.seat!==bossSeat;
+    for(const slot of slots) { slot.isDragon=slot.seat!==bossSeat; slot.teamId=slot.seat===bossSeat?"boss":canonicalTeamId(modeId, slot.seat); }
     Object.assign(slots[bossSeat-1],{bossId,isAI:true,isLocked:true,heroId:101,heroName:(BOSSES[bossId]||GUILD_BOSSES[bossId]).name,userId:"bot_boss",userName:"Boss Quân Đoàn",candidateHeroIds:[],actor_kind:"boss",npc_id:null,badge:null,chuc_vai:null,lai_lich:null});
     applyDraftSlotHeroStats(slots[bossSeat-1],101);
   }
@@ -2184,6 +2197,7 @@ function finishDraftAndStartBattle(roomId, room) {
     startingHp: slot.startingHp || slot.maxHp,
     hp: slot.startingHp || slot.maxHp,
     isAlly: slot.isDragon,
+    teamId: slot.teamId || canonicalTeamId(draft.modeId, slot.seat),
     isAI: slot.isAI,
     actor_kind: slot.actor_kind || (slot.isAI ? "npc" : "human"),
     npc_id: slot.npc_id || null, badge: slot.badge || null,
@@ -3210,6 +3224,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
                     userName: s.userName,
                     rankPoints: 0,
                     isDragon: String(res.matchRoom.modeId || "").startsWith("dynasty_") ? null : s.isDragon,
+                    teamId: s.teamId,
                     isAI: s.isAI,
                     isEmpty: false,
                     // Chỉ Vua công khai; vai ẩn của từng người đến qua draft riêng ghế.

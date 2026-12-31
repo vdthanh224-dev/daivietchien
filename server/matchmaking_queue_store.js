@@ -41,7 +41,7 @@ export function sanitizeCosmetic(input={},member={},isAdmin=false){
 
 export function createMatchmakingQueue({nowFn=()=>Date.now(),rankOf=()=>null,activePlayers7d=()=>0,skillBand=()=>Infinity,roomsCompatible=()=>true,requiredHumans=()=>4}={}){
   const rooms=new Map(),aliases=new Map(),rosters=new Map(),ghosts=new Map();
-  const dragonFor=(modeId,i,old)=>String(modeId).startsWith("dynasty_")?null:(modeId==="boss_coop"?i!==3:(["2v2","brawl_weekly"].includes(modeId)?(i===0||i===2):(modeId==="quoc_chien"?i%2===0:false))); // Quoc Chien 8 nguoi: ghe le Rong, ghe chan Phuong (modeRegistry teamForSeat)
+  const dragonFor=(modeId,i,old)=>String(modeId).startsWith("dynasty_")?null:(modeId==="boss_coop"?i!==3:(["2v2","brawl_weekly"].includes(modeId)?(i===0||i===3):(["quoc_chien","4v4"].includes(modeId)?i%2===0:false))); // Quoc Chien 8 nguoi: ghe le Rong, ghe chan Phuong (modeRegistry teamForSeat)
   const setAlias=(from,to,owner)=>{if(from&&to&&from!==to&&resolveAliasId(to)!==from)aliases.set(from,{to,at:nowFn(),owner});};
   const resolveAliasId=id=>{let cur=String(id||""),seen=new Set();
     while(aliases.has(cur)&&!seen.has(cur)){seen.add(cur);cur=aliases.get(cur).to;}return cur;};

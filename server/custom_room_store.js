@@ -23,7 +23,47 @@ export const CUSTOM_ROOM_MODES = Object.freeze({
     matchMaxPlayers: 8,
     sameTeamLobby: false,
   }),
+  quoc_chien: Object.freeze({
+    id: "quoc_chien",
+    label: "Quốc Chiến 4v4",
+    lobbySlots: 8,
+    matchMaxPlayers: 8,
+    sameTeamLobby: false,
+  }),
+  "4v4": Object.freeze({
+    id: "4v4",
+    label: "Đấu Trường 4v4",
+    lobbySlots: 8,
+    matchMaxPlayers: 8,
+    sameTeamLobby: false,
+  }),
+  ffa_8: Object.freeze({
+    id: "ffa_8",
+    label: "Hỗn Chiến 8 người",
+    lobbySlots: 8,
+    matchMaxPlayers: 8,
+    sameTeamLobby: false,
+  }),
 });
+
+// Chuẩn chia đội (Bệ hạ chốt): 2v2 A-B-B-A — ghế 1&4 dragon, 2&3 phoenix.
+// quoc_chien/4v4: ghế lẻ dragon, ghế chẵn phoenix. ffa_8: mỗi ghế một phe riêng.
+export function canonicalTeamId(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  const n = Number(seat);
+  if (mode === "2v2" || mode === "brawl_weekly") return (n === 1 || n === 4) ? "dragon" : "phoenix";
+  if (mode === "quoc_chien" || mode === "4v4") return n % 2 === 1 ? "dragon" : "phoenix";
+  if (mode === "ffa_8" || mode === "ffa_4") return `seat:${n}`;
+  if (mode.startsWith("dynasty_")) return "dynasty";
+  if (mode === "boss_coop") return n === 4 ? "boss" : "defenders";
+  return (n === 1 || n === 4) ? "dragon" : "phoenix";
+}
+export function canonicalIsDragon(modeId, seat) {
+  const mode = String(modeId || "2v2");
+  if (mode.startsWith("dynasty_")) return Number(seat) === 1;
+  if (mode === "boss_coop") return Number(seat) !== 4;
+  return canonicalTeamId(mode, seat) === "dragon";
+}
 
 const IDLE_TTL_MS = 15 * 60 * 1000;
 const STARTED_TTL_MS = 5 * 60 * 1000;
@@ -70,10 +110,17 @@ function cleanMember(raw = {}) {
   };
 }
 
-function makeEmptySlot(slotNumber, is2v2) {
+function lobbySlotTeam(modeId, slotNumber) {
+  // Lobby 2v2/boss_coop: cả phòng cùng phe dragon/defenders; còn lại theo ghế.
+  if (modeId === "2v2") return { isDragon: true, teamId: "dragon" };
+  if (modeId === "boss_coop") return { isDragon: true, teamId: "defenders" };
+  return { isDragon: canonicalIsDragon(modeId, slotNumber), teamId: canonicalTeamId(modeId, slotNumber) };
+}
+
+function makeEmptySlot(slotNumber, modeId) {
   return {
     slotNumber,
-    isDragon: is2v2 ? true : slotNumber === 1,
+    ...lobbySlotTeam(modeId, slotNumber),
     isEmpty: true,
     isHost: false,
     userId: "",
@@ -92,10 +139,10 @@ function makeEmptySlot(slotNumber, is2v2) {
   };
 }
 
-function makeFilledSlot(slotNumber, member, isHost, is2v2) {
+function makeFilledSlot(slotNumber, member, isHost, modeId) {
   return {
     slotNumber,
-    isDragon: is2v2 ? true : slotNumber === 1,
+    ...lobbySlotTeam(modeId, slotNumber),
     isEmpty: false,
     isHost: Boolean(isHost),
     userId: member.userId,
@@ -127,15 +174,14 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
   const slots = [];
 
   if (mode.id === "2v2") {
-    // Keep custom 2v2 duo members locked onto the same Dragon team (seats 1 & 3)
-    // so battle_2v2's diagonal teammate layout places them as allies while
-    // seats 2 & 4 stay open for public opponents / AI fill.
+    // Chuẩn A-B-B-A: duo phòng tùy chỉnh khóa cùng phe Dragon ở ghế 1 & 4,
+    // ghế 2 & 3 (Phoenix) để trống cho đối thủ ghép/AI lấp.
     const seatMemberByNumber = new Map();
     if (members[0]) seatMemberByNumber.set(1, members[0]);
-    if (members[1]) seatMemberByNumber.set(3, members[1]);
+    if (members[1]) seatMemberByNumber.set(4, members[1]);
     for (let seat = 1; seat <= 4; seat += 1) {
       const m = seatMemberByNumber.get(seat);
-      const isDragon = seat === 1 || seat === 3;
+      const isDragon = seat === 1 || seat === 4;
       if (m) {
         slots.push({
           seatNumber: seat,
@@ -143,6 +189,7 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userName: m.userName,
           rankPoints: m.rankPoints || 0,
           isDragon,
+          teamId: canonicalTeamId(mode.id, seat),
           isAI: false,
           isEmpty: false,
         });
@@ -153,6 +200,7 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userName: "",
           rankPoints: 0,
           isDragon,
+          teamId: canonicalTeamId(mode.id, seat),
           isAI: false,
           isEmpty: true,
         });
@@ -167,7 +215,8 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userId: m.userId,
           userName: m.userName,
           rankPoints: 0,
-          isDragon: isDynasty ? null : seat === 1,
+          isDragon: isDynasty ? null : canonicalIsDragon(mode.id, seat),
+          teamId: canonicalTeamId(mode.id, seat),
           isAI: false,
           isEmpty: false,
         });
@@ -177,7 +226,8 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
           userId: "empty",
           userName: "",
           rankPoints: 0,
-          isDragon: isDynasty ? null : seat === 1,
+          isDragon: isDynasty ? null : canonicalIsDragon(mode.id, seat),
+          teamId: canonicalTeamId(mode.id, seat),
           isAI: false,
           isEmpty: true,
         });
@@ -186,8 +236,8 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
   }
 
   if (mode.id === "boss_coop") {
-    for(const slot of slots) slot.isDragon = slot.seatNumber!==4;
-    slots[3]={seatNumber:4,userId:"bot_boss",userName:"Chủ tướng địch",rankPoints:0,isAI:true,isDragon:false,isEmpty:false};
+    for(const slot of slots) { slot.isDragon = slot.seatNumber!==4; slot.teamId = canonicalTeamId(mode.id, slot.seatNumber); }
+    slots[3]={seatNumber:4,userId:"bot_boss",userName:"Chủ tướng địch",rankPoints:0,isAI:true,isDragon:false,teamId:"boss",isEmpty:false};
   }
   return {
     roomId: matchRoomId,
@@ -205,7 +255,8 @@ function buildMatchRoomPayload(room, nowTs, isDirectDraft) {
 /**
  * Merges real players from a source Appwrite waiting room into an anchor room.
  * Custom 2v2 duo pairs (`rc_` rooms with 2 same-team players) stay together on
- * an empty same-team pair `(1,3)` or `(2,4)`, and custom Dynasty parties stay atomic.
+ * an empty same-team pair `(1,4)` (Dragon) or `(2,3)` (Phoenix) per A-B-B-A,
+ * and custom Dynasty / 8-player parties stay atomic.
  */
 export function mergeAppwriteMatchmakingRooms(anchor, source) {
   if (!anchor || !source || !Array.isArray(anchor.slots) || !Array.isArray(source.slots)) {
@@ -228,9 +279,9 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
   const teamMode = modeId === "2v2" || modeId === "brawl_weekly";
   if (teamMode && isCustomParty && newPlayers.length >= 2) {
     // Only consider moving a 2-player same-team duo if anchor has an entire empty team pair.
-    const dragonEmpty = [0, 2].every((idx) => anchor.slots[idx] && (anchor.slots[idx].isEmpty || anchor.slots[idx].userId === "empty"));
-    const phoenixEmpty = [1, 3].every((idx) => anchor.slots[idx] && (anchor.slots[idx].isEmpty || anchor.slots[idx].userId === "empty"));
-    const pairIndices = dragonEmpty ? [0, 2] : (phoenixEmpty ? [1, 3] : null);
+    const dragonEmpty = [0, 3].every((idx) => anchor.slots[idx] && (anchor.slots[idx].isEmpty || anchor.slots[idx].userId === "empty"));
+    const phoenixEmpty = [1, 2].every((idx) => anchor.slots[idx] && (anchor.slots[idx].isEmpty || anchor.slots[idx].userId === "empty"));
+    const pairIndices = dragonEmpty ? [0, 3] : (phoenixEmpty ? [1, 2] : null);
     if (!pairIndices) return { changed: false, assignedSeats: [] };
     const targetIsDragon = dragonEmpty;
     const assignedSeats = [];
@@ -240,6 +291,7 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
         ...newPlayers[i],
         seatNumber: pairIndices[i] + 1,
         isDragon: targetIsDragon,
+        teamId: targetIsDragon ? "dragon" : "phoenix",
         isEmpty: false,
         isAI: false,
       });
@@ -249,7 +301,7 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
   }
 
   const emptySlots = anchor.slots.filter((slot) => (modeId !== "boss_coop" || Number(slot.seatNumber) !== 4) && (slot.isEmpty || slot.userId === "empty"));
-  if (isCustomParty && (modeId.startsWith("dynasty_") || modeId === "boss_coop") && emptySlots.length < newPlayers.length) {
+  if (isCustomParty && (modeId.startsWith("dynasty_") || ["boss_coop", "quoc_chien", "4v4", "ffa_8"].includes(modeId)) && emptySlots.length < newPlayers.length) {
     return { changed: false, assignedSeats: [] };
   }
 
@@ -258,11 +310,12 @@ export function mergeAppwriteMatchmakingRooms(anchor, source) {
   for (const player of newPlayers) {
     const target = emptySlots.shift();
     if (!target) break;
-    const isDragon = modeId.startsWith("dynasty_") ? null : (modeId === "boss_coop" || (teamMode ? (Number(target.seatNumber) === 1 || Number(target.seatNumber) === 3) : Boolean(player.isDragon)));
+    const isDragon = modeId.startsWith("dynasty_") ? null : canonicalIsDragon(modeId, target.seatNumber);
     Object.assign(target, {
       ...player,
       seatNumber: Number(target.seatNumber),
       isDragon,
+      teamId: canonicalTeamId(modeId, target.seatNumber),
       isEmpty: false,
       isAI: false,
     });
@@ -312,6 +365,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       slots: room.slots.map((slot) => ({
         slotNumber: slot.slotNumber,
         isDragon: mode.id.startsWith("dynasty_") ? null : slot.isDragon,
+        teamId: slot.teamId || canonicalTeamId(mode.id, slot.slotNumber),
         isEmpty: slot.isEmpty,
         isHost: slot.isHost,
         userId: slot.userId,
@@ -349,7 +403,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     for (let i = 0; i < room.slots.length; i += 1) {
       if (!room.slots[i].isEmpty && room.slots[i].userId === userId) {
         removedSlot = room.slots[i];
-        room.slots[i] = makeEmptySlot(i + 1, ["2v2","boss_coop"].includes(room.modeId));
+        room.slots[i] = makeEmptySlot(i + 1, room.modeId);
         break;
       }
     }
@@ -414,10 +468,9 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
     if (!code) return { ok: false, error: "Không còn mã phòng khả dụng, vui lòng thử lại" };
 
     const nowTs = nowFn();
-    const is2v2 = ["2v2","boss_coop"].includes(mode.id);
     const slots = [];
     for (let s = 1; s <= mode.lobbySlots; s += 1) {
-      slots.push(s === 1 ? makeFilledSlot(1, member, true, is2v2) : makeEmptySlot(s, is2v2));
+      slots.push(s === 1 ? makeFilledSlot(1, member, true, mode.id) : makeEmptySlot(s, mode.id));
     }
 
     const room = {
@@ -485,7 +538,7 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       return { ok: false, error: `Phòng #${code} đã đủ người (${room.slots.length}/${room.slots.length})`, previous };
     }
 
-    room.slots[emptyIdx] = makeFilledSlot(emptyIdx + 1, member, false, ["2v2","boss_coop"].includes(room.modeId));
+    room.slots[emptyIdx] = makeFilledSlot(emptyIdx + 1, member, false, room.modeId);
     userToCode.set(member.userId, code);
     if (member.socket) socketToEntry.set(member.socket, { code, userId: member.userId });
     room.lastActivity = nowFn();
@@ -514,11 +567,10 @@ export function createCustomRoomStore({ nowFn = () => Date.now(), randomFn = Mat
       };
     }
 
-    const is2v2 = ["2v2","boss_coop"].includes(mode.id);
     const nextSlots = [];
     for (let s = 1; s <= mode.lobbySlots; s += 1) {
       const m = activeMembers[s - 1];
-      nextSlots.push(m ? makeFilledSlot(s, m, m.isHost || m.userId === room.hostUserId, is2v2) : makeEmptySlot(s, is2v2));
+      nextSlots.push(m ? makeFilledSlot(s, m, m.isHost || m.userId === room.hostUserId, mode.id) : makeEmptySlot(s, mode.id));
     }
     nextSlots.forEach((slot, i) => {
       slot.disconnectedAt = activeMembers[i]?.disconnectedAt || 0;
