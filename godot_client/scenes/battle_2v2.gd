@@ -224,6 +224,9 @@ const HERO_SKILL_ACTIONS := {
 	,"GAY_NON_PROMPT": {"name": "Gậy Nón"}
 	,"GAY_NON_REDUCED": {"name": "Gậy Nón"}
 	,"GAY_NON_DECLINED": {"name": "Gậy Nón"}
+	,"MAT_WATERMELON_ADD": {"name": "Dưa Hấu"}
+	,"DUA_HAU_EAT": {"name": "Dưa Hấu"}
+	,"DAO_HOANG_EXCHANGE": {"name": "Đảo Hoang"}
 	,"SONG_CUNG_PROMPT": {"name": "Song Cung Mường Nhạ"}
 	,"KHUYEN_NONG_PROMPT": {"name": "Khuyến Nông"}
 	,"KHUYEN_NONG_DRAW": {"name": "Khuyến Nông"}
@@ -468,6 +471,7 @@ var is_targeting_tre_nga: bool = false
 var selected_phu_dong_allies: Array[int] = []
 var is_targeting_tien_dung: bool = false
 var selected_tien_dung_card_ids: Array[String] = []
+var is_targeting_dua_hau: bool = false
 var current_round_number: int = 1
 var is_targeting_than_chinh: bool = false
 var is_targeting_nghich_y: bool = false
@@ -3114,6 +3118,8 @@ func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 		return hero_id == 106
 	if s_id in ["tien_dung", "gay_non"]:
 		return hero_id == 107
+	if s_id in ["dua_hau", "dao_hoang"]:
+		return hero_id == 108
 	if s_id == "chuyen_che":
 		return hero_id == 49
 	if hero_id == 37 and (s_id == "trac_lac" or s_id == "bao_no" or s_id == "ngoa_trieu"):
@@ -3294,6 +3300,14 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 	if seat == my_seat and _hero_has_skill(g, "tien_dung"):
 		var td_used := str(g.get("cdt_tien_dung_turn_key", "")).begins_with("%d:" % current_round_number) and str(g.get("cdt_tien_dung_turn_key", "")).ends_with(":%d" % my_seat)
 		buttons.append({"id": "tien_dung", "text": "💞 TIÊN DUNG" if not td_used else "💞 ĐÃ DÙNG TIÊN DUNG", "description": "Bỏ 2 lá cùng màu, hồi 214 máu cho 1 người tự chọn (1 lần/lượt).", "selected": is_targeting_tien_dung, "disabled": td_used})
+	if seat == my_seat and _hero_has_skill(g, "dua_hau"):
+		var mat_marks := int(g.get("mat_watermelon_marks", 0))
+		var dh_disabled := not (current_server_phase == "PLAY" and current_turn_seat == my_seat and mat_marks >= 1)
+		buttons.append({"id": "dua_hau", "text": "🍉 DƯA HẤU (%d)" % mat_marks, "description": "Đầu lượt đặt 1 dấu Dưa. Chọn 1 người ăn dưa hồi 45 máu, bỏ 1 dấu.", "selected": is_targeting_dua_hau, "disabled": dh_disabled})
+	if seat == my_seat and _hero_has_skill(g, "dao_hoang"):
+		var mat_marks2 := int(g.get("mat_watermelon_marks", 0))
+		var dho_disabled := not (current_server_phase == "PLAY" and current_turn_seat == my_seat and mat_marks2 >= 4)
+		buttons.append({"id": "dao_hoang", "text": "🏝️ ĐẢO HOANG (%d/4)" % mat_marks2, "description": "Đủ 4 dấu Dưa, đổi 3 dấu lấy 4 lá bài.", "selected": false, "disabled": dho_disabled})
 	if seat == my_seat and _hero_has_skill(g, "ngua_sat"):
 		var pd_marks := int(g.get("tg_phu_dong_marks", 0))
 		var pd_done := bool(g.get("tg_awakened", false))
@@ -3432,6 +3446,32 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		is_targeting_tien_dung = not was_td
 		selected_tien_dung_card_ids.clear()
 		desc_text.text = "💞 [TIÊN DUNG] Chọn 2 lá cùng màu trên tay + 1 tướng cần hồi 214 máu." if is_targeting_tien_dung else ""
+		_refresh_local_skill_buttons(my_seat)
+		return
+	if s_num == my_seat and skill_key == "dua_hau":
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "⚠️ [DƯA HẤU] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
+		var mat_m := int(generals_data.get(my_seat, {}).get("mat_watermelon_marks", 0))
+		if mat_m < 1:
+			desc_text.text = "⚠️ Chưa có dấu Dưa để dùng."
+			return
+		var was_dh := is_targeting_dua_hau
+		_clear_all_skill_targeting()
+		is_targeting_dua_hau = not was_dh
+		desc_text.text = "🍉 [DƯA HẤU] Chọn 1 tướng còn sống chưa đầy máu (kể cả bản thân) để hồi 45 máu." if is_targeting_dua_hau else ""
+		_refresh_local_skill_buttons(my_seat)
+		return
+	if s_num == my_seat and skill_key == "dao_hoang":
+		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
+			desc_text.text = "⚠️ [ĐẢO HOANG] chỉ dùng trong Giai đoạn Ra bài của bạn."
+			return
+		var mat_m2 := int(generals_data.get(my_seat, {}).get("mat_watermelon_marks", 0))
+		if mat_m2 < 4:
+			desc_text.text = "⚠️ [ĐẢO HOANG] Cần đủ 4 dấu Dưa (hiện có %d)." % mat_m2
+			return
+		_clear_all_skill_targeting()
+		NetworkClient.send_use_skill("Đảo Hoang", 0, "")
 		_refresh_local_skill_buttons(my_seat)
 		return
 	if s_num == my_seat and skill_key == "ngua_sat":
@@ -4068,6 +4108,7 @@ func _clear_all_skill_targeting() -> void:
 	selected_phu_dong_allies.clear()
 	is_targeting_tien_dung = false
 	selected_tien_dung_card_ids.clear()
+	is_targeting_dua_hau = false
 	is_targeting_nghich_y = false
 	selected_nghich_y_card_id = ""
 	is_targeting_chinh_thong = false
@@ -5643,6 +5684,22 @@ func _on_general_avatar_clicked(seat_num: int) -> void:
 		card_play_btn.visible = true
 		card_play_btn.disabled = selected_card_ui == null or not is_instance_valid(selected_card_ui)
 		card_play_btn.text = "⛰️ LÊN NÚI: %s" % str(g.get("name", "Ghế %d" % seat_num))
+		return
+	if is_targeting_dua_hau and current_server_phase == "PLAY" and current_turn_seat == my_seat:
+		if not g.get("is_alive", true) or int(g.get("hp", 0)) <= 0:
+			return
+		if int(g.get("hp", 0)) >= int(g.get("max_hp", 480)):
+			desc_text.text = "⚠️ Mục tiêu đã đầy máu, không thể ăn dưa."
+			return
+		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
+			var prev_dh = generals_data[selected_target_seat].get("avatar_node", null)
+			if is_instance_valid(prev_dh): prev_dh.set_target_highlight(false)
+		selected_target_seat = seat_num
+		if g.has("avatar_node") and is_instance_valid(g["avatar_node"]):
+			g["avatar_node"].set_target_highlight(true)
+		card_play_btn.visible = true
+		card_play_btn.disabled = false
+		card_play_btn.text = "🍉 DƯA HẤU: %s (+45 MÁU)" % str(g.get("name", "Ghế %d" % seat_num))
 		return
 	if is_targeting_tien_dung and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		if selected_target_seat > 0 and generals_data.has(selected_target_seat):
@@ -7309,6 +7366,15 @@ func _on_card_play_btn_clicked() -> void:
 		_clear_normal_hand_selection()
 		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
+		return
+	if is_targeting_dua_hau and current_server_phase == "PLAY" and current_turn_seat == my_seat:
+		if selected_target_seat <= 0:
+			desc_text.text = "⚠️ Hãy chọn 1 tướng cần hồi 45 máu cho [Dưa Hấu]."
+			return
+		NetworkClient.send_use_skill("Dưa Hấu", selected_target_seat, "")
+		_clear_all_skill_targeting()
+		_clear_normal_hand_selection()
+		card_play_btn.disabled = true
 		return
 	if is_targeting_tien_dung and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		if selected_tien_dung_card_ids.size() != 2 or selected_target_seat <= 0:
@@ -9750,6 +9816,8 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		g["cdt_tien_dung_turn_key"] = str(p.get("cdtTienDungTurnKey", ""))
 		g["cdt_gay_non_round"] = int(p.get("cdtGayNonRound", 0))
 		g["cdt_gay_non_count_this_round"] = int(p.get("cdtGayNonCountThisRound", 0))
+		g["mat_watermelon_marks"] = int(p.get("matWatermelonMarks", 0))
+		g["mat_last_mark_turn_key"] = str(p.get("matLastMarkTurnKey", ""))
 		if p.has("effectiveHandLimit") and p["effectiveHandLimit"] != null:
 			g["effective_hand_limit"] = int(p["effectiveHandLimit"])
 		if seat == my_seat:

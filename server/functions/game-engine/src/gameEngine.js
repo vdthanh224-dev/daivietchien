@@ -8,6 +8,19 @@ import {
 } from './rules400.js';
 const AO_BAO_BIG_UNIT = AO_BAO_MAX_BLOCK_400 / 2; // 50 => max block 100 on 0..2 charge scale
 function isV11Mode(state) { return Boolean(state?.bigStats || _isPdf400StateBase(state)); }
+function grantMaiAnTiemTurnMark(state, player) {
+  if (!isV11Mode(state) || !player || !isLivingPlayer(player) || !heroHasSkill(player, "DUA_HAU")) return false;
+  const turnKey = `${Math.max(1, Number(state.roundNumber) || 1)}:${Number(state.c35TurnSeq) || 0}:${player.seat}`;
+  if (player.matLastMarkTurnKey === turnKey) return false;
+  player.matLastMarkTurnKey = turnKey;
+  player.matWatermelonMarks = Math.max(0, Math.floor(Number(player.matWatermelonMarks) || 0)) + 1;
+  recordAction(state, {
+    type: "MAT_WATERMELON_ADD", casterSeat: player.seat, targetSeat: player.seat,
+    skillActivations: [{ name: "Dưa Hấu", seat: player.seat }],
+    description: `🍉 [Dưa Hấu] Đầu lượt: <b>${player.generalName}</b> đặt 1 dấu Dưa (hiện có <b>${player.matWatermelonMarks}</b> dấu).`
+  });
+  return true;
+}
 import { cardRequiresTarget, findEquipmentByRule, firstEquipmentHook, getCardRule } from './cardRegistry.js';
 import { getModeRules, getModeSeatOrder, requireModeRules } from './modeRegistry.js';
 import { BOSSES, GUILD_BOSSES, activeBoss, selectRelics, bossPhaseTwo, bossSlash } from "./bossRegistry.js";
@@ -806,6 +819,8 @@ export function hydrateGameState(rawState, roomId = "") {
       tgNguaSatHitsThisRound: Math.max(0, Math.floor(Number(rawPlayer.tgNguaSatHitsThisRound) || 0)),
       tgTreNgaTurnKey: String(rawPlayer.tgTreNgaTurnKey || ""),
       cdtTienDungTurnKey: String(rawPlayer.cdtTienDungTurnKey || ""),
+      matWatermelonMarks: Math.max(0, Math.floor(Number(rawPlayer.matWatermelonMarks) || 0)),
+      matLastMarkTurnKey: String(rawPlayer.matLastMarkTurnKey || ""),
       cdtGayNonRound: Math.max(0, Number(rawPlayer.cdtGayNonRound) || 0),
       cdtGayNonCountThisRound: Math.max(0, Math.floor(Number(rawPlayer.cdtGayNonCountThisRound) || 0)),
       chua1: c1Hydrate(rawPlayer.chua1),
@@ -1243,6 +1258,8 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       tgNguaSatHitsThisRound: 0,
       tgTreNgaTurnKey: "",
       cdtTienDungTurnKey: "",
+      matWatermelonMarks: 0,
+      matLastMarkTurnKey: "",
       cdtGayNonRound: 0,
       cdtGayNonCountThisRound: 0,
       skillState8190: s8190Default(),
@@ -1494,6 +1511,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       };
       continueTurnStart(initialState);
     } else {
+      grantMaiAnTiemTurnMark(initialState, firstPlayer);
       c1TurnStart(initialState, firstPlayer); firstPlayer.c1FirstCardDone = false;
       const drawResult = executeDrawPhaseDraws(initialState, firstPlayer, initialDrawCount, {
         skipDraw: false,
@@ -1692,6 +1710,8 @@ function buildStateDelta(state) {
       tgNguaSatHitsThisRound: Math.max(0, Math.floor(Number(p.tgNguaSatHitsThisRound) || 0)),
       tgTreNgaTurnKey: String(p.tgTreNgaTurnKey || ""),
       cdtTienDungTurnKey: String(p.cdtTienDungTurnKey || ""),
+      matWatermelonMarks: Math.max(0, Math.floor(Number(p.matWatermelonMarks) || 0)),
+      matLastMarkTurnKey: String(p.matLastMarkTurnKey || ""),
       cdtGayNonRound: Math.max(0, Number(p.cdtGayNonRound) || 0),
       cdtGayNonCountThisRound: Math.max(0, Math.floor(Number(p.cdtGayNonCountThisRound) || 0)),
       effectiveHandLimit: getHandLimit(p)
@@ -2510,7 +2530,7 @@ export function getDistance(state, fromSeat, toSeat) {
     if (_f && _t) {
       if (false && hb(_f).nguaSat && hbIsEnemy(state, fromSeat, toSeat)) return 1; // Disabled for V11
       if (_t.lenNuiActive && Number(fromSeat) !== Number(toSeat)) distance += 1; // Lên Núi V11
-      if (heroHasSkill(_t, "DAO_HOANG") && !(_t.equipments || []).length
+      if (!isV11Mode(state) && heroHasSkill(_t, "DAO_HOANG") && !(_t.equipments || []).length
           && hbIsEnemy(state, toSeat, fromSeat)) distance += 1;
       if (hb(_t).datMoiFrom) distance += 1; // Đất Mới +1 khoảng cách thủ
       if (heroHasSkill(_t, "GIU_GIA_DINH") && hbIsEnemy(state, toSeat, fromSeat)) distance += 1; // Giữ Gia Định
@@ -14702,6 +14722,7 @@ export function continueTurnStart(state) {
         description: `🌊 [Đặc tính Thủy Tinh] mỗi 7 vòng rút bài đầu lượt −1 (còn ${turnStart.drawCount} lá).`
       });
     }
+    grantMaiAnTiemTurnMark(state, player);
     hbTurnStart(state, player);
   }
   if (!turnStart.skill8190Resolved) {
@@ -17200,6 +17221,8 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       tgNguaSatHitsThisRound: Math.max(0, Math.floor(Number(p.tgNguaSatHitsThisRound) || 0)),
       tgTreNgaTurnKey: String(p.tgTreNgaTurnKey || ""),
       cdtTienDungTurnKey: String(p.cdtTienDungTurnKey || ""),
+      matWatermelonMarks: Math.max(0, Math.floor(Number(p.matWatermelonMarks) || 0)),
+      matLastMarkTurnKey: String(p.matLastMarkTurnKey || ""),
       cdtGayNonRound: Math.max(0, Number(p.cdtGayNonRound) || 0),
       cdtGayNonCountThisRound: Math.max(0, Math.floor(Number(p.cdtGayNonCountThisRound) || 0)),
       effectiveHandLimit: getHandLimit(p),
@@ -22041,6 +22064,49 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
     refreshLastDelta(state);
     return { success: true, state };
   }
+  // V11 Mai An Tiêm (HERO_108): Dưa Hấu (ăn dưa hồi 45 máu, bỏ 1 dấu Dưa)
+  if (isV11Mode(state) && (norm.includes("dưa hấu") || norm.includes("dua hau") || norm === "dua_hau")) {
+    if (!heroHasSkill(player, "DUA_HAU")) return { error: "Chỉ Mai An Tiêm mới có kỹ năng Dưa Hấu" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Dưa Hấu chỉ dùng trong Giai đoạn Ra bài của bạn" };
+    if ((Number(player.matWatermelonMarks) || 0) < 1) return { error: "Chưa có dấu Dưa để dùng" };
+    const target = Number(targetSeat) > 0
+      ? state.players.find((cand) => cand.seat === Number(targetSeat))
+      : player;
+    if (!target || !isLivingPlayer(target)) return { error: "Mục tiêu Dưa Hấu không hợp lệ" };
+    if ((Number(target.hp) || 0) >= (Number(target.maxHp) || 480)) return { error: "Mục tiêu đã đầy máu" };
+    player.matWatermelonMarks = Math.max(0, Math.floor(Number(player.matWatermelonMarks) || 0) - 1);
+    const before = Number(target.hp) || 0;
+    const maxHp = Number(target.maxHp) || 480;
+    target.hp = Math.min(maxHp, before + Math.min(45, healCapRemaining(state, target)));
+    const healed = Math.max(0, target.hp - before);
+    if (healed > 0) {
+      recordSeatMatchStat(state, seat, "healingDone", healed);
+      if (state?.bigStats && before > 0) target.healedThisRound = (Number(target.healedThisRound) || 0) + healed;
+      queueTranhHonIfEligible(state, target, "Dưa Hấu");
+    }
+    recordAction(state, {
+      type: "DUA_HAU_EAT", casterSeat: seat, targetSeat: target.seat,
+      skillActivations: [{ name: "Dưa Hấu", seat }],
+      description: `🍉 <b>${player.generalName}</b> [Dưa Hấu] cho <b>${target.generalName}</b> ăn dưa, hồi <b>${healed}</b> máu (${target.hp}/${target.maxHp}), bỏ 1 dấu Dưa (còn <b>${player.matWatermelonMarks}</b> dấu).`
+    });
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
+  // V11 Mai An Tiêm (HERO_108): Đảo Hoang (đủ 4 dấu Dưa, đổi 3 dấu lấy 4 lá)
+  if (isV11Mode(state) && (norm.includes("đảo hoang") || norm.includes("dao hoang") || norm === "dao_hoang")) {
+    if (!heroHasSkill(player, "DAO_HOANG")) return { error: "Chỉ Mai An Tiêm mới có kỹ năng Đảo Hoang" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) return { error: "Đảo Hoang chỉ dùng trong Giai đoạn Ra bài của bạn" };
+    if ((Number(player.matWatermelonMarks) || 0) < 4) return { error: "Cần đủ 4 dấu Dưa để kích hoạt Đảo Hoang" };
+    player.matWatermelonMarks = Math.max(0, Math.floor(Number(player.matWatermelonMarks) || 0) - 3);
+    drawCards(state, seat, 4, true);
+    recordAction(state, {
+      type: "DAO_HOANG_EXCHANGE", casterSeat: seat, targetSeat: seat,
+      skillActivations: [{ name: "Đảo Hoang", seat }],
+      description: `🏝️ <b>${player.generalName}</b> kích hoạt [Đảo Hoang], đổi 3 dấu Dưa lấy <b>4 lá</b> bài (còn <b>${player.matWatermelonMarks}</b> dấu).`
+    });
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
   const hbResult = hbUseSkill(state, player, norm, targetSeat, cardId, extraData);
   if (hbResult) return hbResult;
   const chua35Result = c35UseSkill(state, player, norm, targetSeat, cardId, extraData);
@@ -24249,7 +24315,7 @@ function hbEndTurn(state, player) {
     }
   }
   if (!isLivingPlayer(player)) return;
-  if (heroHasSkill(player, "DAO_HOANG") && !s.dealtThisTurn) {
+  if (!isV11Mode(state) && heroHasSkill(player, "DAO_HOANG") && !s.dealtThisTurn) {
     hbHealRaw(state, player, 40, player.seat, "Đảo Hoang"); // hồi 40 (file skill)
     hbLog(state,"HB_DAO_HOANG",player.seat,player.seat,"Đảo Hoang",`🏝️ [Đảo Hoang] không gây sát thương trong lượt, <b>${player.generalName}</b> hồi 40 máu.`);
     const round = state.roundNumber||state.turnNumber||1;
@@ -24652,8 +24718,21 @@ function hbProcessQueues(state) {
       hb(nct).ngatSeen = nct.hand.length + (nct.equipments || []).length; } }
   const cur = state.players.find((x)=>x.seat===state.turnSeat);
   if (cur && isLivingPlayer(cur) && (cur.isAI||cur.isAiTakeover||cur.isDisconnected)) {
-    for (const sk of ["DUA_HAU","CO_LOA","TRUNG_VUONG","CAM_KHE","HONG_DUC_LUAT","TAO_DAN_THI","TOAN_THU_SU","LE_NHAC_TRIEU","CHUA_TRINH_DAU","BINH_AN_VUONG","THAI_TONG_THINH","MY_LUONG","DOT_TAU","CANH_TAN"])
+    if (isV11Mode(state) && state.phase === "PLAY") {
+      if (heroHasSkill(cur, "DAO_HOANG") && (Number(cur.matWatermelonMarks) || 0) >= 4) {
+        handleUseSkill(state, cur.seat, "Đảo Hoang", 0, null, null);
+      } else if (heroHasSkill(cur, "DUA_HAU") && (Number(cur.matWatermelonMarks) || 0) >= 1) {
+        const allies = state.players.filter((x) => isLivingPlayer(x) && (x.seat === cur.seat || skillKnownAlly(state, cur, x)) && x.hp < x.maxHp);
+        const lowAlly = allies.sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0];
+        if (lowAlly && lowAlly.hp <= Math.max(1, lowAlly.maxHp) * 0.45) {
+          handleUseSkill(state, cur.seat, "Dưa Hấu", lowAlly.seat, null, null);
+        }
+      }
+    }
+    for (const sk of ["DUA_HAU","CO_LOA","TRUNG_VUONG","CAM_KHE","HONG_DUC_LUAT","TAO_DAN_THI","TOAN_THU_SU","LE_NHAC_TRIEU","CHUA_TRINH_DAU","BINH_AN_VUONG","THAI_TONG_THINH","MY_LUONG","DOT_TAU","CANH_TAN"]) {
+      if (isV11Mode(state) && sk === "DUA_HAU") continue;
       if (heroHasSkill(cur,sk) && !hb(cur).hbUsedTurn[sk]) hbUseSkill(state,cur,sk.toLowerCase(),0,null,null);
+    }
   }
   const q = state.hbDietYeuQueue || [];
   while (q.length) {
@@ -24819,6 +24898,7 @@ function hbUseSkill(state, player, norm, targetSeat, cardId, extraData) {
   const target = state.players.find((p) => p.seat === Number(targetSeat));
   const s = hb(player);
   // Skill chủ động V2, một lần mỗi lượt ở Giai đoạn ra bài.
+  if (isV11Mode(state) && ["DUA_HAU", "DAO_HOANG"].includes(skill)) return { error: "Dùng bản V11 của kỹ năng này" };
   if (["BACH_VIET","LEN_NUI","VAN_LANG","TAN_VIEN","NGUA_SAT","TIEN_DUNG","DUA_HAU","CO_LOA"].includes(skill)) {
     if (s.hbUsedTurn[skill]) return { error: "Kỹ năng này chỉ dùng 1 lần mỗi lượt" };
     s.hbUsedTurn[skill] = true;

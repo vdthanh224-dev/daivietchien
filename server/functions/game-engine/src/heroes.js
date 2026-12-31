@@ -1,7 +1,7 @@
 // Kho Dữ Liệu Tướng & Kỹ Năng - Đại Việt Chiến
 import { SKILL_TEXTS_100_BY_NAME } from './skillTexts100.js';
 
-export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104', 'HERO_105', 'HERO_106', 'HERO_107']);
+export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104', 'HERO_105', 'HERO_106', 'HERO_107', 'HERO_108']);
 
 function _normalizeSkillTextKey(name) {
   return String(name || '')
