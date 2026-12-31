@@ -666,7 +666,13 @@ export function hydrateGameState(rawState, roomId = "") {
         llqLastDamagerSeat: Math.max(0, Number(rawPlayer.llqLastDamagerSeat) || 0),
         llqLastBachVietRound: Math.max(0, Number(rawPlayer.llqLastBachVietRound) || 0),
         llqLastDietYeuRound: Math.max(0, Number(rawPlayer.llqLastDietYeuRound) || 0),
-        llqLastDrawPenaltyRound: Math.max(0, Number(rawPlayer.llqLastDrawPenaltyRound) || 0)
+        llqLastDrawPenaltyRound: Math.max(0, Number(rawPlayer.llqLastDrawPenaltyRound) || 0),
+        auCoEggs: Math.max(0, Math.floor(Number(rawPlayer.auCoEggs) || 0)),
+        auCoHatched: Math.max(0, Math.floor(Number(rawPlayer.auCoHatched) || 0)),
+        auCoAwakened: Boolean(rawPlayer.auCoAwakened),
+        auCoLastLenNuiRound: Math.max(0, Number(rawPlayer.auCoLastLenNuiRound) || 0),
+        lenNuiActive: Boolean(rawPlayer.lenNuiActive),
+        lenNuiSourceSeat: Math.max(0, Number(rawPlayer.lenNuiSourceSeat) || 0)
       } : {}),
       teamId: resolveRoleTeamId(modeRules, role, seat) || resolvePlayerTeamId(modeRules, rawPlayer, seat),
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, rawPlayer, seat),
@@ -1051,7 +1057,13 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
         llqLastDamagerSeat: 0,
         llqLastBachVietRound: 0,
         llqLastDietYeuRound: 0,
-        llqLastDrawPenaltyRound: 0
+        llqLastDrawPenaltyRound: 0,
+        auCoEggs: hero?.skills?.includes("TRAM_TRUNG") ? 29 : 0,
+        auCoHatched: 0,
+        auCoAwakened: false,
+        auCoLastLenNuiRound: 0,
+        lenNuiActive: false,
+        lenNuiSourceSeat: 0
       } : {}),
       role,
       teamId: resolveRoleTeamId(modeRules, role, p.seat || index + 1) || resolvePlayerTeamId(modeRules, p, p.seat || index + 1),
@@ -1225,7 +1237,9 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   for (const player of players) {
     if (carriedSeats.has(player.seat)) continue;
     const baseCount = (modeRules.id !== "boss_coop" && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + (player.pveRelics?.includes("book") ? 1 : 0);
-    const startHandMod = is400 && heroHasSkill(player, "BACH_VIET") ? -1 : 0;
+    const startHandMod = is400 && heroHasSkill(player, "BACH_VIET")
+      ? -1
+      : (is400 && heroHasSkill(player, "TRAM_TRUNG") ? 1 : 0);
     const count = Math.max(0, baseCount + startHandMod);
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
@@ -1423,6 +1437,12 @@ function buildStateDelta(state) {
         llqLastBachVietRound: Math.max(0, Number(p.llqLastBachVietRound) || 0),
         llqLastDietYeuRound: Math.max(0, Number(p.llqLastDietYeuRound) || 0),
         llqLastDrawPenaltyRound: Math.max(0, Number(p.llqLastDrawPenaltyRound) || 0),
+        auCoEggs: Math.max(0, Math.floor(Number(p.auCoEggs) || 0)),
+        auCoHatched: Math.max(0, Math.floor(Number(p.auCoHatched) || 0)),
+        auCoAwakened: Boolean(p.auCoAwakened),
+        auCoLastLenNuiRound: Math.max(0, Number(p.auCoLastLenNuiRound) || 0),
+        lenNuiActive: Boolean(p.lenNuiActive),
+        lenNuiSourceSeat: Math.max(0, Number(p.lenNuiSourceSeat) || 0),
         effectiveHandLimit: getHandLimit(p, state)
       } : {}),
       equipments: p.equipments || [],
@@ -1596,6 +1616,7 @@ export function getHandLimit(player, state = null) {
   bonus += Number(player?.handLimitModifier) || 0;
   if (isPdf400Player(player, state)) {
     if (heroHasSkill(player, "BACH_VIET")) bonus -= 2;
+    if (player?.lenNuiActive) bonus += 1;
     return calcHandLimit400(player?.hp, bonus);
   }
   return Math.max(0, Number(player?.hp) || 0) + bonus;
@@ -1670,6 +1691,93 @@ function isLlqCooldownReady(player, lastRoundField, roundNumber) {
   return lastRound <= 0 || curRound - lastRound >= 2;
 }
 
+function isRoundCooldownReady(player, lastRoundField, roundNumber, cooldownRounds = 2) {
+  const lastRound = Math.max(0, Number(player?.[lastRoundField]) || 0);
+  const curRound = Math.max(1, Number(roundNumber) || 1);
+  return lastRound <= 0 || curRound - lastRound >= cooldownRounds;
+}
+
+function clearLenNuiMarksForSource(state, sourceSeat) {
+  const src = Number(sourceSeat) || 0;
+  if (src <= 0) return;
+  for (const q of state.players || []) {
+    if (Number(q.lenNuiSourceSeat) === src) {
+      q.lenNuiActive = false;
+      q.lenNuiSourceSeat = 0;
+    }
+  }
+}
+
+function awakenAuCo(state, auCo) {
+  if (!auCo || auCo.auCoAwakened) return;
+  auCo.auCoAwakened = true;
+  auCo.maxHp = Math.max(1, (Number(auCo.maxHp) || 560) - 100);
+  if (auCo.hp > auCo.maxHp) auCo.hp = auCo.maxHp;
+  recordAction(state, {
+    type: "AU_CO_AWAKENED",
+    casterSeat: auCo.seat,
+    targetSeat: auCo.seat,
+    skillActivations: [{ name: "Trăm Trứng", seat: auCo.seat }],
+    description: `🥚✨ <b>${auCo.generalName}</b> hết Trứng và <b>Giác Tỉnh</b>! Máu tối đa giảm 100 (còn ${auCo.hp}/${auCo.maxHp}), nhận <b>Mẫu Nghi</b> (Trứng Nở: ${auCo.auCoHatched}): đầu lượt hồi ${Math.min(16, auCo.auCoHatched)} máu, binh lính +${Math.floor(auCo.auCoHatched * 0.15)} sát thương!`
+  });
+}
+
+function hatchAuCoEggsEndOfRound(state) {
+  if (!isPdf400State(state)) return;
+  for (const p of state.players || []) {
+    if (isLivingPlayer(p) && heroHasSkill(p, "TRAM_TRUNG") && !p.auCoAwakened && p.auCoEggs > 0) {
+      const hatch = Math.min(9, Math.max(0, Math.floor(Number(p.auCoEggs) || 0)));
+      if (hatch <= 0) continue;
+      p.auCoEggs -= hatch;
+      p.auCoHatched = Math.max(0, Math.floor(Number(p.auCoHatched) || 0)) + hatch;
+      recordAction(state, {
+        type: "TRAM_TRUNG_HATCH",
+        casterSeat: p.seat,
+        targetSeat: p.seat,
+        skillActivations: [{ name: "Trăm Trứng", seat: p.seat }],
+        description: `🥚 Cuối vòng ${state.roundNumber}, <b>${p.generalName}</b> nở <b>${hatch}</b> Trứng (còn ${p.auCoEggs} Trứng, Trứng Nở: ${p.auCoHatched}).`
+      });
+      if (p.auCoEggs <= 0) awakenAuCo(state, p);
+    }
+  }
+}
+
+function tryPreventFatalWithAuCoEggs(state, target, incomingDamage, attackerSeat, sourceDescription = "") {
+  if (!isPdf400State(state) || !target || target.hp <= 0 || incomingDamage <= 0 || incomingDamage < target.hp) {
+    return false;
+  }
+  const auCo = (state.players || []).find((q) => {
+    if (!isLivingPlayer(q) || !heroHasSkill(q, "TRAM_TRUNG") || q.auCoAwakened || (Number(q.auCoEggs) || 0) <= 0) return false;
+    if (!areTeammatesInState(state, q.seat, target.seat)) return false;
+    if (q.seat === target.seat) return true;
+    const teamLiving = (state.players || []).filter((m) => isLivingPlayer(m) && areTeammatesInState(state, q.seat, m.seat));
+    const minHp = Math.min(...teamLiving.map((m) => Number(m.hp) || 0));
+    return (Number(target.hp) || 0) <= minHp;
+  });
+  if (!auCo) return false;
+  const spend = Math.min(Math.max(0, Math.floor(Number(auCo.auCoEggs) || 0)), Math.max(1, Math.floor(Number(incomingDamage) || 0)));
+  auCo.auCoEggs = Math.max(0, (Math.floor(Number(auCo.auCoEggs) || 0)) - spend);
+  state.phase = "PLAY";
+  state.waitingTargetSeat = 0;
+  state.waitingReactionType = "NONE";
+  state.waitingTimer = 0;
+  recordAction(state, {
+    type: "TRAM_TRUNG_BLOCK",
+    casterSeat: auCo.seat,
+    targetSeat: target.seat,
+    damage: 0,
+    skillActivations: [{ name: "Trăm Trứng", seat: auCo.seat }],
+    description: `🥚🛡️ <b>${auCo.generalName}</b> tiêu <b>${spend}</b> Trứng [Trăm Trứng] để chặn toàn bộ đòn chí tử (${incomingDamage} ST${sourceDescription ? ` từ ${sourceDescription}` : ""}) cho <b>${target.generalName}</b> (còn ${auCo.auCoEggs} Trứng)!`
+  });
+  if (auCo.auCoEggs <= 0) awakenAuCo(state, auCo);
+  return true;
+}
+
+function getAuCoSoldierBonus(player) {
+  if (!player || !heroHasSkill(player, "TRAM_TRUNG") || !player.auCoAwakened) return 0;
+  return Math.floor(Math.max(0, Number(player.auCoHatched) || 0) * 0.15);
+}
+
 function clearBachVietMarksForSource(state, sourceSeat) {
   const src = Number(sourceSeat) || 0;
   if (src <= 0) return;
@@ -1738,6 +1846,9 @@ export function getDistance(state, fromSeat, toSeat) {
     distance -= 2;
   }
   if (heroHasSkill(to, "CO_THU") && hasArmor(to) && from.seat !== to.seat) {
+    distance += 1;
+  }
+  if (to.lenNuiActive && from.seat !== to.seat) {
     distance += 1;
   }
   return Math.max(1, distance);
@@ -6294,9 +6405,12 @@ function finalizePlayerDeath(state, victim) {
   }
   victim.isAlive = false;
   clearBachVietMarksForSource(state, victim.seat);
+  clearLenNuiMarksForSource(state, victim.seat);
   victim.bachVietActive = false;
   victim.bachVietSourceSeat = 0;
   victim.bachVietTempSoldierGranted = 0;
+  victim.lenNuiActive = false;
+  victim.lenNuiSourceSeat = 0;
   victim.isChained = false;
   victim.isWineBuffActive = false;
   victim.wineUsedThisTurn = false;
@@ -9432,8 +9546,9 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
         attacker.tempSoldiers = Math.max(0, (Number(attacker.tempSoldiers) || 0) - tempUsed);
       }
       state.soldierPending = null;
-      let effectiveBonusDamage = bonusDamage;
+      let effectiveBonusDamage = bonusDamage + (isPdf400State(state) ? getAuCoSoldierBonus(attacker) : 0);
       let bachVietBonusApplied = false;
+      const auCoBonusApplied = isPdf400State(state) ? getAuCoSoldierBonus(attacker) : 0;
       if (attacker?.bachVietActive && Number(attacker.bachVietSourceSeat) > 0) {
         const llq = state.players.find((pl) => pl.seat === Number(attacker.bachVietSourceSeat));
         if (llq && Number(llq.llqLastDamagerSeat) === chosenSeat) {
@@ -9443,14 +9558,18 @@ function handleRespondActionWithSkills(state, respondentSeat, accepted, cardId, 
       }
       const soldierDmg = calcBaseDamage("SOLDIER", 0, { soldiersSent: deployedTotal, bonus: effectiveBonusDamage });
       const targetPlayer = state.players.find((pl) => pl.seat === chosenSeat);
+      const solActivations = [];
+      if (bachVietBonusApplied) solActivations.push({ name: "Bách Việt", seat: Number(attacker.bachVietSourceSeat) });
+      if (auCoBonusApplied > 0) solActivations.push({ name: "Trăm Trứng", seat: respondentSeat });
+      const bonusNote = `${bachVietBonusApplied ? ", gồm +74 [Bách Việt]" : ""}${auCoBonusApplied > 0 ? `, gồm +${auCoBonusApplied} [Mẫu Nghi]` : ""}`;
       recordAction(state, {
         type: "SOLDIER_ATTACK",
         casterSeat: respondentSeat,
         targetSeat: chosenSeat,
         soldiersSent: deployedTotal,
         damage: soldierDmg,
-        skillActivations: bachVietBonusApplied ? [{ name: "Bách Việt", seat: Number(attacker.bachVietSourceSeat) }] : [],
-        description: `🪖 <b>${attacker?.generalName || "Tướng"}</b> xuất kích <b>${deployedTotal}</b> binh lính tấn công <b>${targetPlayer?.generalName || `Ghế ${chosenSeat}`}</b> (${soldierDmg} sát thương gốc${bachVietBonusApplied ? ", gồm +74 [Bách Việt]" : ""})!`
+        skillActivations: solActivations,
+        description: `🪖 <b>${attacker?.generalName || "Tướng"}</b> xuất kích <b>${deployedTotal}</b> binh lính tấn công <b>${targetPlayer?.generalName || `Ghế ${chosenSeat}`}</b> (${soldierDmg} sát thương gốc${bonusNote})!`
       });
       state.phase = "PLAY";
       state.waitingTargetSeat = 0;
@@ -9864,6 +9983,9 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   // PDF Section IV: Sát thương chuẩn bypasses Trí, armor, flat reductions, soldier loss, Xích Tâm Tỏa, and reactive triggers.
   if (isTrueDamage) {
     const trueDmg = Math.max(0, Math.floor(Number(damage) || 0));
+    if (tryPreventFatalWithAuCoEggs(state, target, trueDmg, attackerSeat, sourceDescription || "sát thương chuẩn")) {
+      return { finalDamage: 0, preIntDamage: 0, enteredNearDeath: false, isTrueDamage: true, blockedByAuCoEggs: true };
+    }
     target.hp -= trueDmg;
     recordDamageFeedback(state, targetSeat, trueDmg, "NORMAL", options.isMajorDamage === true);
     if (trueDmg > 0) {
@@ -10061,6 +10183,10 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     (state.thanChinhQueue ||= []).push({ casterSeat: attackerSeat, targetSeat });
   }
   if (targetSeat === 4 && state.bossId === "THOAT_HOAN" && damageElement !== "FIRE") finalDamage = Math.min(2, finalDamage);
+  // Âu Cơ (Trăm Trứng): spend eggs to block fatal damage on Âu Cơ or lowest-HP teammate.
+  if (tryPreventFatalWithAuCoEggs(state, target, finalDamage, attackerSeat, sourceDescription)) {
+    return { finalDamage: 0, preIntDamage, giapDongWaterPenalty: 0, soldierLoss: null, enteredNearDeath: false, blockedByAuCoEggs: true, armorEffect, armorChargesRemaining, armorExpired };
+  }
   // Step 5: Subtract remainder straight from HP (may go negative).
   target.hp -= finalDamage;
   // Step 6 (400-HP PDF): Accumulate damageTaken into soldierLossRemainder; every 30 loses 1 soldier (real first, then temp).
@@ -10072,18 +10198,22 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   let giapDongWaterPenalty = 0;
   if (is400 && damageElement === "WATER" && finalDamage > 0 && hasEquippedGiapDong(target)) {
     giapDongWaterPenalty = GIAP_DONG_WATER_TRUE_DAMAGE;
-    target.hp -= giapDongWaterPenalty;
-    recordDamageFeedback(state, targetSeat, giapDongWaterPenalty, "NORMAL", true);
-    recordAction(state, {
-      type: "GIAP_DONG_WATER_PENALTY",
-      casterSeat: attackerSeat,
-      targetSeat,
-      damage: giapDongWaterPenalty,
-      element: "TRUE",
-      isTrueDamage: true,
-      skillActivations: [{ name: "Giáp Đồng Sơn Ngự Chúng", seat: targetSeat }],
-      description: `⚡🛡️ [Giáp Đồng Sơn Ngự Chúng] kỵ Thủy: <b>${target.generalName}</b> chịu thêm ${giapDongWaterPenalty} sát thương chuẩn (${target.hp}/${target.maxHp})!`
-    });
+    if (tryPreventFatalWithAuCoEggs(state, target, giapDongWaterPenalty, attackerSeat, "phạt Thủy Giáp Đồng")) {
+      giapDongWaterPenalty = 0;
+    } else {
+      target.hp -= giapDongWaterPenalty;
+      recordDamageFeedback(state, targetSeat, giapDongWaterPenalty, "NORMAL", true);
+      recordAction(state, {
+        type: "GIAP_DONG_WATER_PENALTY",
+        casterSeat: attackerSeat,
+        targetSeat,
+        damage: giapDongWaterPenalty,
+        element: "TRUE",
+        isTrueDamage: true,
+        skillActivations: [{ name: "Giáp Đồng Sơn Ngự Chúng", seat: targetSeat }],
+        description: `⚡🛡️ [Giáp Đồng Sơn Ngự Chúng] kỵ Thủy: <b>${target.generalName}</b> chịu thêm ${giapDongWaterPenalty} sát thương chuẩn (${target.hp}/${target.maxHp})!`
+      });
+    }
   }
   recordDamageFeedback(state, targetSeat, finalDamage, damageElement, options.isMajorDamage === true);
   if (targetSeat === 4 && state.bossId === "TO_DINH" && finalDamage > 0 && bossPhaseTwo(state)) {
@@ -10842,6 +10972,7 @@ function maybeStartSoldierAttack(state, caster) {
     bonusDamage: 0,
     llqBonusTargetSeat,
     llqBonusDamage: llqBonusTargetSeat > 0 ? 74 : 0,
+    auCoBonusDamage: getAuCoSoldierBonus(caster),
     validTargets
   };
   state.phase = "AWAIT_SOLDIER_TARGET";
@@ -10924,6 +11055,20 @@ function finishAdvanceTurnAfterAntiStall(state) {
 function beginNextPlayerTurnStart(state, nextPlayer) {
   const nextSeat = nextPlayer.seat;
   clearBachVietMarksForSource(state, nextSeat);
+  clearLenNuiMarksForSource(state, nextSeat);
+  if (isPdf400State(state) && isLivingPlayer(nextPlayer) && heroHasSkill(nextPlayer, "TRAM_TRUNG") && nextPlayer.auCoAwakened && (Number(nextPlayer.auCoHatched) || 0) > 0) {
+    const healAmt = Math.min(16, Math.floor(Number(nextPlayer.auCoHatched) || 0));
+    const healed = healPlayerHp(state, nextPlayer, healAmt);
+    if (healed > 0) {
+      recordAction(state, {
+        type: "MAU_NGHI_HEAL",
+        casterSeat: nextSeat,
+        targetSeat: nextSeat,
+        skillActivations: [{ name: "Trăm Trứng", seat: nextSeat }],
+        description: `👑🥚 <b>${nextPlayer.generalName}</b> kích hoạt [Mẫu Nghi], hồi <b>${healed}</b> máu đầu lượt (Trứng Nở: ${nextPlayer.auCoHatched}).`
+      });
+    }
+  }
   beginBrawlTurn(state);
   nextPlayer.hoiHoShieldActive = false;
   nextPlayer.usedSlashInOwnTurn = false;
@@ -11681,6 +11826,7 @@ function advanceTurn(state) {
   const nextIdx = seatOrder.indexOf(Number(nextSeat));
   const wrappedRound = prevIdx >= 0 && nextIdx >= 0 && nextIdx <= prevIdx;
   if (isPdf400State(state) && wrappedRound) {
+    hatchAuCoEggsEndOfRound(state);
     if (!state.stallStartRound && (Number(state.roundNumber) >= ANTI_STALL_START_ROUND || Number(state.shuffleCount) >= ANTI_STALL_SHUFFLE_THRESHOLD)) {
       state.stallStartRound = Number(state.roundNumber) || 1;
     }
@@ -12957,6 +13103,7 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       deployed: Number(state.soldierPending.deployed) || 0,
       llqBonusTargetSeat: Number(state.soldierPending.llqBonusTargetSeat) || 0,
       llqBonusDamage: Number(state.soldierPending.llqBonusDamage) || 0,
+      auCoBonusDamage: Number(state.soldierPending.auCoBonusDamage) || 0,
       validTargets: Array.isArray(state.soldierPending.validTargets) ? state.soldierPending.validTargets.map(Number) : []
     } : null,
     pendingDietYeu: (state.phase === "AWAIT_DIET_YEU" && state.pendingDietYeu) ? {
@@ -13162,9 +13309,17 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
         llqLastBachVietRound: Math.max(0, Number(p.llqLastBachVietRound) || 0),
         llqLastDietYeuRound: Math.max(0, Number(p.llqLastDietYeuRound) || 0),
         llqLastDrawPenaltyRound: Math.max(0, Number(p.llqLastDrawPenaltyRound) || 0),
+        auCoEggs: Math.max(0, Math.floor(Number(p.auCoEggs) || 0)),
+        auCoHatched: Math.max(0, Math.floor(Number(p.auCoHatched) || 0)),
+        auCoAwakened: Boolean(p.auCoAwakened),
+        auCoLastLenNuiRound: Math.max(0, Number(p.auCoLastLenNuiRound) || 0),
+        lenNuiActive: Boolean(p.lenNuiActive),
+        lenNuiSourceSeat: Math.max(0, Number(p.lenNuiSourceSeat) || 0),
         effectiveHandLimit: getHandLimit(p, state)
       } : {}),
-      skills: (isPdf400State(state) && heroHasSkill(p, "BACH_VIET")) ? ["BACH_VIET", "DIET_YEU"] : [],
+      skills: isPdf400State(state)
+        ? (heroHasSkill(p, "BACH_VIET") ? ["BACH_VIET", "DIET_YEU"] : (heroHasSkill(p, "TRAM_TRUNG") ? ["TRAM_TRUNG", "LEN_NUI"] : []))
+        : [],
         activeSkillsKeys: p.activeSkills ? Object.keys(p.activeSkills) : [],
         activeSkillsValues: p.activeSkills ? Object.values(p.activeSkills) : [],
         usedSkillsKeys: p.usedSkills ? Object.keys(p.usedSkills) : [],
@@ -13276,6 +13431,39 @@ function handleUseSkillWithSkills(state, seat, skillId, targetSeat = 0, cardId =
       cardName: costCard.name,
       skillActivations: [{ name: "Bách Việt", seat }],
       description: `🌊 <b>${player.generalName}</b> bỏ ${formatCardText(costCard)} kích hoạt [Bách Việt]! ${markedSeats.length} tướng cùng đội (khoảng cách ≤ 2) trở thành con cháu Bách Việt tới đầu lượt sau (+1 Thống tạm thời, binh lính +74 sát thương vào kẻ vừa gây sát thương cho Lạc Long Quân).`
+    });
+    refreshLastDelta(state);
+    return { success: true, state };
+  }
+
+  // Phe Hồng Bàng #2: Âu Cơ — Lên Núi (active, mỗi 3 vòng 1 lần, bỏ 1 lá, chọn 1 người)
+  if (norm.includes("lên núi") || norm.includes("len nui") || norm === "len_nui") {
+    if (!isPdf400State(state)) return { error: "Lên Núi chỉ áp dụng trong luật 400 HP" };
+    if (!heroHasSkill(player, "LEN_NUI")) return { error: "Chỉ Âu Cơ mới có kỹ năng Lên Núi" };
+    if (state.phase !== "PLAY" || state.turnSeat !== seat) {
+      return { error: "Lên Núi chỉ dùng trong Giai đoạn Ra bài của bạn" };
+    }
+    if (!isRoundCooldownReady(player, "auCoLastLenNuiRound", state.roundNumber, 3)) {
+      const readyAt = (Number(player.auCoLastLenNuiRound) || 0) + 3;
+      return { error: `Lên Núi đang hồi chiêu (mỗi 3 vòng 1 lần, dùng lại từ vòng ${readyAt})` };
+    }
+    const target = state.players.find((cand) => cand.seat === Number(targetSeat));
+    if (!target || !isLivingPlayer(target)) return { error: "Mục tiêu Lên Núi không hợp lệ" };
+    const cardIdx = (player.hand || []).findIndex((c) => c && (c.id === cardId || c.name === cardId));
+    if (cardIdx < 0) return { error: "Cần chọn 1 lá bài trên tay để bỏ khi kích hoạt Lên Núi" };
+    const costCard = player.hand.splice(cardIdx, 1)[0];
+    discardCard(state, costCard);
+    player.auCoLastLenNuiRound = Math.max(1, Number(state.roundNumber) || 1);
+    target.lenNuiActive = true;
+    target.lenNuiSourceSeat = seat;
+    recordAction(state, {
+      type: "LEN_NUI_ACTIVATED",
+      casterSeat: seat,
+      targetSeat: target.seat,
+      cardId: costCard.id,
+      cardName: costCard.name,
+      skillActivations: [{ name: "Lên Núi", seat }],
+      description: `⛰️ <b>${player.generalName}</b> bỏ ${formatCardText(costCard)} kích hoạt [Lên Núi], đưa <b>${target.generalName}</b> lên núi tới đầu lượt sau (khoảng cách từ người khác tới +1, giới hạn trữ bài +1).`
     });
     refreshLastDelta(state);
     return { success: true, state };

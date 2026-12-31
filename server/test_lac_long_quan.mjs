@@ -29,7 +29,7 @@ function card(id, name, subType, category = CARD_CATEGORIES.BASIC, suit = 'Spade
   return { id, name, subType, category, suit, rank, desc: name, ...extra };
 }
 
-function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_104', seat3Hero = 'HERO_102', seat4Hero = 'HERO_103') {
+function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_104', seat3Hero = 'HERO_103', seat4Hero = 'HERO_105') {
   return [
     { seat: 1, userId: 'u1', heroId: seat1Hero, generalName: HEROES[seat1Hero].name, isAI: false },
     { seat: 2, userId: 'u2', heroId: seat2Hero, generalName: HEROES[seat2Hero].name, isAI: true },
@@ -39,11 +39,12 @@ function make2v2Players(seat1Hero = 'HERO_101', seat2Hero = 'HERO_104', seat3Her
 }
 
 // 1. Roster check: ONLY HERO_101 has runtime skills wired.
-test('HERO_101 skills wired; other 99 remain empty', () => {
+test('HERO_101 & HERO_102 skills wired; other 98 remain empty', () => {
   assert.equal(HERO_ROSTER_100.length, 100);
   assert.deepEqual(HEROES.HERO_101.skills, ['BACH_VIET', 'DIET_YEU']);
+  assert.deepEqual(HEROES.HERO_102.skills, ['TRAM_TRUNG', 'LEN_NUI']);
   for (const h of HERO_ROSTER_100) {
-    if (h.heroId !== 'HERO_101') {
+    if (h.heroId !== 'HERO_101' && h.heroId !== 'HERO_102') {
       assert.deepEqual(HEROES[h.heroId].skills, [], `${h.heroId} should still be deferred`);
     }
   }
@@ -51,7 +52,7 @@ test('HERO_101 skills wired; other 99 remain empty', () => {
 
 // 2. Đặc tính: starting hand -1, draw -1 every 2 rounds, hand limit -2 (no floor at 1).
 test('Đặc tính: starting hand -1 and R1 draw -1 (S1 starts with 3, S4 gets 4)', () => {
-  const s = initGame('r_trait_1', make2v2Players('HERO_101', 'HERO_104', 'HERO_102', 'HERO_103'), '2v2', { rulesVersion: RULES_VERSION_400 });
+  const s = initGame('r_trait_1', make2v2Players('HERO_101', 'HERO_104', 'HERO_103', 'HERO_105'), '2v2', { rulesVersion: RULES_VERSION_400 });
   const p1 = s.players.find(p => p.seat === 1);
   const p2 = s.players.find(p => p.seat === 2);
   const p3 = s.players.find(p => p.seat === 3);
@@ -62,7 +63,7 @@ test('Đặc tính: starting hand -1 and R1 draw -1 (S1 starts with 3, S4 gets 4
   assert.equal(p4.hand.length, 5);
   assert.equal(p1.llqLastDrawPenaltyRound, 1);
 
-  const s4 = initGame('r_trait_4', make2v2Players('HERO_102', 'HERO_104', 'HERO_103', 'HERO_101'), '2v2', { rulesVersion: RULES_VERSION_400 });
+  const s4 = initGame('r_trait_4', make2v2Players('HERO_103', 'HERO_104', 'HERO_105', 'HERO_101'), '2v2', { rulesVersion: RULES_VERSION_400 });
   assert.equal(s4.players.find(p => p.seat === 4).hand.length, 4, 'LLQ S4: 5-1 opening = 4');
 });
 
@@ -86,7 +87,7 @@ test('Đặc tính: hand limit -2 with NO floor at 1', () => {
 });
 
 test('Đặc tính: every 2 rounds draw -1 (R1: -1, R2: 0, R3: -1, R4: 0)', () => {
-  const s = initGame('r_draw2', make2v2Players('HERO_102', 'HERO_101', 'HERO_103', 'HERO_104'), '2v2', { rulesVersion: RULES_VERSION_400 });
+  const s = initGame('r_draw2', make2v2Players('HERO_103', 'HERO_101', 'HERO_105', 'HERO_104'), '2v2', { rulesVersion: RULES_VERSION_400 });
   const llq = s.players.find(p => p.seat === 2);
   assert.equal(llq.hand.length, 3);
   // Advance to S2 turn in R1 (draw 2 - 1 = 1)

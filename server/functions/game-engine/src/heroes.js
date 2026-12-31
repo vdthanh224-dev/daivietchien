@@ -42,7 +42,7 @@ for (const entry of HERO_ROSTER_100) {
     triLuc: entry.triLuc,
     chinhTri: entry.chinhTri,
     thongSoai: entry.thongSoai,
-    skills: entry.heroId === "HERO_101" ? ["BACH_VIET", "DIET_YEU"] : [], // Only HERO_101 (Lạc Long Quân) is wired in this batch; other 99 deferred.
+    skills: entry.heroId === "HERO_101" ? ["BACH_VIET", "DIET_YEU"] : (entry.heroId === "HERO_102" ? ["TRAM_TRUNG", "LEN_NUI"] : []), // Only HERO_101 & HERO_102 wired so far; other 98 deferred.
     skillTexts: (SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.skills || []),
     trait: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.trait || "",
     origin: SKILL_TEXTS_100_BY_NAME[normalizeHeroNameKey(entry.name)]?.origin || "",
@@ -75,6 +75,8 @@ export function getHeroMaxHp400(heroId, generalName = '') {
 export const SKILLS = {
   BACH_VIET: { id: 'BACH_VIET', name: 'Bách Việt', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 2 vòng 1 lần, bỏ 1 lá: mọi người cùng đội trong khoảng cách 2 làm con cháu Bách Việt tới đầu lượt sau, được +1 Thống tạm thời. Binh lính của họ đánh kẻ vừa gây sát thương cho Lạc Long Quân thì gây thêm 74 sát thương. Lạc Long Quân miễn sát thương Thủy.' },
   DIET_YEU: { id: 'DIET_YEU', name: 'Diệt Yêu', type: 'OPTIONAL', description: 'Mỗi 2 vòng 1 lần, khi 1 người gây sát thương cho người Bách Việt, Lạc Long Quân có thể bỏ 1 lá để Trảm người đó, không tính khoảng cách, gây thêm 69 sát thương.' },
+  TRAM_TRUNG: { id: 'TRAM_TRUNG', name: 'Trăm Trứng', type: 'TRIGGERED', description: 'Đầu trận, Âu Cơ nhận 29 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 9 Trứng nở và rời đi, tích thành Trứng Nở; Trứng tiêu để chặn sát thương không tính vào Trứng Nở. Hết Trứng, Âu Cơ Giác Tỉnh: máu tối đa giảm 100, máu hiện tại vượt mức mới thì hạ xuống bằng mức đó, nhận Mẫu Nghi tới hết trận: đầu lượt hồi máu bằng số Trứng Nở, tối đa 16; binh lính cuối lượt gây thêm sát thương bằng 15% số Trứng Nở, làm tròn xuống.' },
+  LEN_NUI: { id: 'LEN_NUI', name: 'Lên Núi', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1.' },
   CHE_NO: { id: 'CHE_NO', name: 'Chế Nỏ', type: 'TOGGLE', description: 'Bạn có thể dùng bất kỳ lá bài Đen như lá trang bị Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài.' },
   LIEN_CHAU: { id: 'LIEN_CHAU', name: 'Liên Châu', type: 'OPTIONAL', description: 'Bạn đánh ra lá Trảm khi đang đeo Nỏ Thần Kim Quy, bạn có thể bỏ thêm 1 lá bài trên tay để chọn thêm 1 mục tiêu khác trong Tầm đánh.' },
   XA_THUAN: { id: 'XA_THUAN', name: 'Xạ Thuẫn', type: 'PASSIVE', description: 'Bạn mặc định tăng 2 tầm Ngựa công.' },
