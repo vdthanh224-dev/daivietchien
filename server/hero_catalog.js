@@ -1,4 +1,5 @@
 import { HEROES, SKILLS } from "./functions/game-engine/src/heroes.js";
+import { SKILL_TEXTS_100_BY_NAME } from "./functions/game-engine/src/skillTexts100.js";
 import { heroStatsById } from "./hero_stats_100.js";
 import { HERO_KY_SU, KY_SU_VERSION, heroKySuText } from "./hero_ky_su.js";
 import { heroGatePassed } from "./hero_open_gate.js";
@@ -382,14 +383,14 @@ export function heroSkillTabsView() {
   return pool100HeroIds().map(heroId=>{
     const hero = HEROES[`HERO_${heroId}`] || {};
     const _pool0 = poolEntryForHero(heroId); const s100 = _pool0 ? SKILL100_BY_POOL.get(_pool0.poolIndex) : null;
-    // Tab Gốc phải là skill engine thật sự chạy: chỉ dùng text bản (2) khi
-    // tên skill bản (2) khớp đúng skill engine; lệch tên (bản (2) chưa nối
-    // engine) thì hiện skill engine, không hứa skill chưa có trong trận.
-    // skill100_data giữ nguyên làm nguồn thiết kế chờ hợp nhất riêng.
+    const _normName = String(_pool0?.name || hero.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/Đ/g, "D").replace(/đ/g, "d").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const v11 = SKILL_TEXTS_100_BY_NAME[_normName] || null;
     const engineNames = (hero.skills || []).map(id=>SKILLS[id]?.name || EXTRA_SKILL_TEXT[id]?.[0] || "");
     const s100MatchesEngine = s100 && s100.skills.length === engineNames.length
       && s100.skills.every((sk,i)=>sk.name === engineNames[i]);
-    const goc = s100MatchesEngine ? s100.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.text)}`).join("\n")
+    const goc = v11 && Array.isArray(v11.skills) && v11.skills.length
+      ? v11.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.desc)}`).join("\n")
+      : s100MatchesEngine ? s100.skills.map(sk=>`${sk.name}: ${normalizeColors(sk.text)}`).join("\n")
       : (hero.skills || []).map(id=>SKILLS[id] ? `${SKILLS[id].name}: ${normalizeColors(SKILLS[id].description)}`
       : EXTRA_SKILL_TEXT[id] ? `${EXTRA_SKILL_TEXT[id][0]}: ${EXTRA_SKILL_TEXT[id][1]}` : "")
       .filter(Boolean).join("\n");
@@ -400,6 +401,7 @@ export function heroSkillTabsView() {
     const pool = poolEntryForHero(heroId);
     const _st=pool?{hp:pool.hp,vo:pool.vo,tri:pool.tri,chinh:pool.chinh,thong:pool.thong}:heroStatsById(heroId); return { heroId, heroName:pool?.name || hero.name || `HERO_${heroId}`, voLuc:_st?.vo||0, triLuc:_st?.tri||0, chinhTri:_st?.chinh||0, thongSoai:_st?.thong||0, stats:_st?{hp:_st.hp,vo:_st.vo,tri:_st.tri,chinh:_st.chinh,thong:_st.thong}:null,
       faction: pool?.faction || null, factionName: pool?.factionName || null, inPool: !!pool,
+      trait: v11?.trait || "", origin: v11?.origin || "", skillTexts: v11?.skills || [],
       unfinishedModes:unfinishedModesForHero(heroId),
       statusText:heroAvailabilityView().find(v=>v.heroId===heroId)?.statusText || "",
       tabs:[{...tab("goc","Gốc (2v2)",goc),changed:false,tone:"cold",color:"#1F6984"},tab("1v1","1v1",diff[0]),

@@ -1,4 +1,19 @@
 // Kho Dữ Liệu Tướng & Kỹ Năng - Đại Việt Chiến
+import { SKILL_TEXTS_100_BY_NAME } from './skillTexts100.js';
+
+export const PDF400_V11_HERO_IDS = new Set(['HERO_101', 'HERO_102', 'HERO_103', 'HERO_104']);
+
+function _normalizeSkillTextKey(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/Đ/g, 'D')
+    .replace(/đ/g, 'd')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+}
+
 export const FACTIONS = {
   DAI_VIET: 'DAI_VIET',
   MINH_QUOC: 'MINH_QUOC',
@@ -111,7 +126,7 @@ export const HEROES = {
   HERO_100: { id: 'HERO_100', name: 'Nguyễn Nhữ Lãm', faction: FACTIONS.DAI_VIET, maxHp: 8, skills: ['HO_TONG', 'MO_DUONG'] },
   // Hồng Bàng #1-#10 (Bệ hạ chốt Iter6C 2026-12-28): chỉ số/máu đúng lịch sử, không cân bằng chỉ số.
   HERO_101: { id: 'HERO_101', name: 'Lạc Long Quân', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 88, tri: 85, chinh: 95, thong: 98 }, skills: ['BACH_VIET', 'DIET_YEU'] },
-  HERO_102: { id: 'HERO_102', name: 'Âu Cơ', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 45, tri: 90, chinh: 95, thong: 80 }, skills: ['BOC_TRUNG', 'LEN_NUI'] },
+  HERO_102: { id: 'HERO_102', name: 'Âu Cơ', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 45, tri: 90, chinh: 95, thong: 80 }, skills: ['TRAM_TRUNG', 'LEN_NUI'] },
   HERO_103: { id: 'HERO_103', name: 'Hùng Vương', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 70, tri: 75, chinh: 92, thong: 90 }, skills: ['VAN_LANG', 'TRONG_DONG'] },
   HERO_104: { id: 'HERO_104', name: 'Sơn Tinh', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 95, tri: 70, chinh: 60, thong: 85 }, skills: ['DANG_NUI', 'TAN_VIEN'] },
   HERO_105: { id: 'HERO_105', name: 'Thủy Tinh', faction: FACTIONS.DAI_VIET, maxHp: 8, stats: { hp: 560, vo: 95, tri: 65, chinh: 45, thong: 90 }, skills: ['DANG_LU', 'TRANH_HON'] },
@@ -742,14 +757,15 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
   TRAN_AI: { id: 'TRAN_AI', name: 'Trấn Ải', type: 'PASSIVE', description: 'Bạn miễn nhiễm các lá Cẩm Nang Trì Hoãn.' },
   TIEP_LUONG: { id: 'TIEP_LUONG', name: 'Tiếp Lương', type: 'ACTIVE', description: 'Giai đoạn ra bài, đặt 1 lá úp làm Thuyền Lương chọn 1 đồng minh, tối đa 1 thuyền trên sân. Đầu lượt đồng minh đó, họ lấy lá đó vào tay; nếu còn 1 máu, hồi thêm 1 máu. Địch gây sát thương cho bạn trước khi thuyền tới thì thuyền bị chặn, lá vào chồng bỏ.' },
   // Skill Hồng Bàng #1-#10 chốt Iter6C (số liệu đúng văn bản, sát thương trực tiếp không qua giảm Trí).
-  BACH_VIET: { id: 'BACH_VIET', name: 'Bách Việt', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, chọn các đồng đội trong khoảng cách 2 (gồm bản thân) làm con cháu Bách Việt tới đầu lượt sau. Họ nhận +10 Thống tạm thời và binh lính cuối lượt ưu tiên đánh kẻ vừa gây sát thương cho Lạc Long Quân.' },
-  DIET_YEU: { id: 'DIET_YEU', name: 'Diệt Yêu', type: 'TRIGGERED', description: 'Tối đa 1 lần mỗi vòng, khi địch gây sát thương cho người Bách Việt, Lạc Long Quân có thể bỏ 1 lá để Trảm kẻ đó không tính khoảng cách. Đòn Trảm phản kích này gây thêm 30 sát thương, không nhân hệ số ×2,5 (dùng Võ gốc qua giảm Trí).' },
-  BOC_TRUNG: { id: 'BOC_TRUNG', name: 'Trăm Trứng', type: 'TRIGGERED', description: 'Đầu trận, Âu Cơ nhận 100 Trứng. Mỗi Trứng chặn 1 sát thương cho Âu Cơ hoặc đồng đội ít máu nhất bàn khi họ sắp nhận sát thương chí tử (chừa lại 1 máu nếu đủ Trứng), tiêu số Trứng bằng sát thương chặn được.' },
-  LEN_NUI: { id: 'LEN_NUI', name: 'Lên Núi', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, đồng đội ít máu nhất lên núi cùng Âu Cơ tới đầu lượt sau. Người đó khoảng cách từ địch tới mình +1 và giới hạn trữ bài +1.' },
-  VAN_LANG: { id: 'VAN_LANG', name: 'Văn Lang', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, người ít máu nhất làm dân Văn Lang tới đầu lượt sau. Dân Văn Lang dùng Cẩm Nang đơn mục tiêu thì Hùng Vương có thể bỏ 1 lá để lá đó thêm 1 mục tiêu hợp lệ.' },
-  TRONG_DONG: { id: 'TRONG_DONG', name: 'Trống Đồng', type: 'TRIGGERED', description: 'Một lần mỗi vòng, khi địch dùng Trảm vào dân Văn Lang, Hùng Vương có thể bỏ 1 lá để đánh trống đồng. Mục tiêu được rút 1 lá, kẻ Trảm phải bỏ 1 lá nếu muốn đòn Trảm tiếp tục.' },
-  DANG_NUI: { id: 'DANG_NUI', name: 'Dâng Núi', type: 'TRIGGERED', description: 'Khi Sơn Tinh hoặc 1 đồng đội do ông chọn sắp nhận sát thương ≥ 25, ông có thể bỏ 1 lá để dựng núi chắn đòn. Sát thương giảm 60, kẻ gây sát thương bị đẩy xa thêm 1 khoảng cách tới đầu lượt sau của họ.' },
-  TAN_VIEN: { id: 'TAN_VIEN', name: 'Tản Viên', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Sơn Tinh đứng trên núi Tản Viên tới đầu lượt sau. Khoảng cách từ địch tới ông +1, Trảm của ông bỏ qua 1 khoảng cách.' },
+  BACH_VIET: { id: 'BACH_VIET', name: 'Bách Việt', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 2 vòng 1 lần, bỏ 1 lá: mọi người cùng đội trong khoảng cách 2 làm con cháu Bách Việt tới đầu lượt sau, được +1 Thống tạm thời. Binh lính của họ đánh kẻ vừa gây sát thương cho Lạc Long Quân thì gây thêm 74 sát thương. Lạc Long Quân miễn sát thương Thủy.' },
+  DIET_YEU: { id: 'DIET_YEU', name: 'Diệt Yêu', type: 'TRIGGERED', description: 'Mỗi 2 vòng 1 lần, khi 1 người gây sát thương cho người Bách Việt, Lạc Long Quân có thể bỏ 1 lá để Trảm người đó, không tính khoảng cách, gây thêm 69 sát thương. Đặc tính: bài khởi đầu −1; giới hạn trữ bài −2; mỗi 2 vòng rút bài đầu lượt −1.' },
+  BOC_TRUNG: { id: 'BOC_TRUNG', name: 'Trăm Trứng', type: 'TRIGGERED', description: 'Đầu trận, Âu Cơ nhận 29 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 9 Trứng nở tích thành Trứng Nở. Hết Trứng, Giác Tỉnh: máu tối đa -100, nhận Mẫu Nghi.' },
+  TRAM_TRUNG: { id: 'TRAM_TRUNG', name: 'Trăm Trứng', type: 'TRIGGERED', description: 'Đầu trận, Âu Cơ nhận 29 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 9 Trứng nở tích thành Trứng Nở (tối đa hồi 16/đầu lượt; lính +15% làm tròn xuống). Hết Trứng, Giác Tỉnh: máu tối đa -100.' },
+  LEN_NUI: { id: 'LEN_NUI', name: 'Lên Núi', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1. Đặc tính: bài khởi đầu +1.' },
+  VAN_LANG: { id: 'VAN_LANG', name: 'Văn Lang', type: 'ACTIVE', description: 'Giai đoạn ra bài, mỗi 6 vòng 1 lần, bỏ 1 lá: người ít máu nhất trên bàn làm dân Văn Lang tới đầu lượt sau. Dân Văn Lang dùng Cẩm Nang có chọn mục tiêu thì Hùng Vương có thể bỏ 1 lá để thêm 1 mục tiêu hợp lệ.' },
+  TRONG_DONG: { id: 'TRONG_DONG', name: 'Trống Đồng', type: 'TRIGGERED', description: 'Mỗi 3 vòng 1 lần, khi 1 người đánh Trảm trực tiếp vào dân Văn Lang, đòn đó giảm 5 sát thương sau giảm Trí, trước Áo Bào (bỏ qua nếu có Quy Nam).' },
+  DANG_NUI: { id: 'DANG_NUI', name: 'Dâng Núi', type: 'TRIGGERED', description: 'Mỗi vòng 1 lần, khi Sơn Tinh hoặc 1 người khác sắp chịu sát thương thường (không chuẩn), có thể bỏ 1 lá để giảm 17 sát thương sau giảm Trí/Hồi Hồ/Trống Đồng, trước Áo Bào.' },
+  TAN_VIEN: { id: 'TAN_VIEN', name: 'Tản Viên', type: 'PASSIVE', description: 'Sơn Tinh miễn nhiễm mọi sát thương Hỏa.' },
   DANG_LU: { id: 'DANG_LU', name: 'Dâng Lũ', type: 'TRIGGERED', description: 'Cuối lượt, Thủy Tinh dâng lũ vào 1 địch trong khoảng cách 2. Địch đó nhận 40 sát thương Thủy trực tiếp và lượt sau giới hạn trữ bài giảm 1.' },
   TRANH_HON: { id: 'TRANH_HON', name: 'Tranh Hôn', type: 'TRIGGERED', description: 'Khi một người chơi khác phe hồi máu, Thủy Tinh có thể bỏ 1 lá để tranh phần lễ vật. Người hồi máu bỏ 1 lá trên tay, Thủy Tinh hồi 40 máu.' },
   NGUA_SAT: { id: 'NGUA_SAT', name: 'Ngựa Sắt', type: 'ACTIVE', description: 'Giai đoạn ra bài, một lần mỗi lượt, Thánh Gióng cưỡi ngựa sắt tới đầu lượt sau. Khoảng cách từ ông tới mọi địch là 1, Trảm đầu tiên trong lượt +40 sát thương (trước giảm Trí), Trảm trúng rút 1 lá, và tối đa 2 lần/vòng khi nhận sát thương ≥ 25 được giảm 30 sát thương.' },
@@ -842,6 +858,17 @@ GIU_LANG: { id: 'GIU_LANG', name: 'Giữ Làng', type: 'TRIGGERED', description:
 
 export function getHeroById(heroId) {
   return HEROES[heroId] || null;
+}
+
+// Attach V11 TQS-balanced skill texts, traits, and origins onto matching heroes.
+for (const hero of Object.values(HEROES)) {
+  if (!hero || !hero.name) continue;
+  const meta = SKILL_TEXTS_100_BY_NAME[_normalizeSkillTextKey(hero.name)];
+  if (meta) {
+    hero.skillTexts = meta.skills;
+    hero.trait = meta.trait || '';
+    hero.origin = meta.origin || '';
+  }
 }
 
 // Accept both the stable server slugs and legacy Unity numeric/display IDs.

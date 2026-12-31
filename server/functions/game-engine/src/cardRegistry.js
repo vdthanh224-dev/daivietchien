@@ -38,7 +38,7 @@ const EQUIPMENT_RULES = Object.freeze([
     id: 'giap_tay_son',
     name: 'Giáp Tây Sơn',
     match: (card) => card?.subType === CARD_SUBTYPES.ARMOR && card?.name === 'Giáp Tây Sơn',
-    hooks: { blockSlash: ({ slash }) => ["Đen", "Xanh Dương"].includes(slash?.suit) }
+    hooks: { blockSlash: ({ slash }) => Number.isFinite(Number(slash?.rank)) && Number(slash?.rank) < 3 }
   }
 ]);
 

@@ -135,10 +135,10 @@ const DECK_104_TABLE = [
   ["D80_VK_C5_HoaMai", "Thủy Kích Bạch Đằng", "Xanh Dương", 8, 1, 6, "Tầm 4. Khi dùng Trảm thường, được đổi đòn này thành Trảm Thủy", 4, 0], // L066
   ["D80_VK_D9_LiemDao", "Liêm Đao Đống Đa", "Đỏ", 6, 1, 6, "Tầm 2. Lần đầu mỗi lượt gây sát thương, rút 1 lá", 2, 0], // L067
   ["D80_VK_S7_DoanDao", "Đoản Đao Lam Sơn", "Đen", 6, 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", 2, 0], // L068
-  ["D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Xanh Dương", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường", 1, 0], // L069
+  ["D80_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Xanh Dương", 9, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn", 1, 0], // L069
   ["D80_AG_DK_KhienMay", "Khiên Mây Bện", "Cam", 9, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại", 1, 0], // L070
-  ["D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Đỏ", 10, 1, 7, "Chặn tối đa 140 máu sau giảm Trí, hao dần rồi bị hủy", 1, 0], // L071
-  ["D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Đen", 9, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Xanh Dương", 1, 0], // L072
+  ["D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Đỏ", 10, 1, 7, "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy", 1, 0], // L071
+  ["D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Đen", 9, 1, 7, "Vô hiệu hóa mọi đòn Trảm có số điểm nhỏ hơn 3", 1, 0], // L072
   ["D80_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Đen", 8, 1, 9, "Ngựa thủ: khoảng cách từ mọi người tới bạn tăng 1", 1, 1], // L073
   ["D80_CM_CK_VoiChien", "Voi Chiến Đại Việt", "Cam", 9, 1, 9, "Ngựa thủ: khoảng cách từ mọi người tới bạn tăng 1", 1, 1], // L074
   ["D80_CM_SJ_NguaTrang", "Ngựa Trắng Thuần Nông", "Đen", 5, 1, 8, "Ngựa công: khoảng cách từ bạn tới mọi người giảm 1", 1, -1], // L075
@@ -279,12 +279,12 @@ export function createDeck168() {
   // ==========================================
   // 9. ÁO GIÁP — 6 LÁ (Mỗi loại 2 lá)
   // ==========================================
-  list.push(createCard("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
-  list.push(createCard("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Vi", "Spade", 1, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"));
+  list.push(createCard("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Club", 9, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"));
+  list.push(createCard("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Spade", 1, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"));
   list.push(createCard("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
   list.push(createCard("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Khi cần Đỡ: lật phán xét, nếu lá phán xét lớn hơn 4 thì coi như vừa sử dụng lá Đỡ; từ 4 trở xuống thất bại"));
-  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 máu sát thương (140 máu sau giảm Trí ở hệ máu lớn), rồi bị hủy"));
-  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 máu sát thương (140 máu sau giảm Trí ở hệ máu lớn), rồi bị hủy"));
+  list.push(createCard("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 máu sát thương (100 máu sau giảm Trí ở hệ máu lớn), rồi bị hủy"));
+  list.push(createCard("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 máu sát thương (100 máu sau giảm Trí ở hệ máu lớn), rồi bị hủy"));
 
   // ==========================================
   // 10. CHIẾN MÃ — 7 LÁ (3 Voi Chiến, 4 Ngựa Trắng)
@@ -344,7 +344,7 @@ export function createDeck144() {
   // Trảm46 (thường34/Hỏa6/Thủy6) Đỡ34 Bánh6 Trầu6 Cẩm29 Trang23;
   // bốn màu mỗi màu đúng 36 lá; số 7 đúng 10 lá cho Thất Trảm;
   // mô tả ghi số thật hệ máu lớn. Giáp cũ giữ nguyên hiệu ứng,
-  // Áo Bào Hoàng Tộc chặn 140 máu sau giảm Trí rồi vỡ.
+  // Áo Bào Hoàng Tộc chặn 100 máu sau giảm Trí rồi vỡ.
   const specs = [];
   const add = (count, name, category, subType, desc, suits, range = 1, distMod = 0) => {
     for (let i = 0; i < count; i++)
@@ -385,10 +385,10 @@ export function createDeck144() {
   add(1, "Súng Thần Công Hồ Triều", 1, 6, "Tầm 5. Mục tiêu không được dùng Đỡ số nhỏ hơn 5", ["Đen"], 5);
   add(1, "Thủy Kích Bạch Đằng", 1, 6, "Tầm 4. Khi dùng Trảm thường, được đổi đòn này thành Trảm Thủy", ["Xanh Dương"], 4);
   add(1, "Đoản Đao Lam Sơn", 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", ["Đen"], 2);
-  add(2, "Giáp Đồng Sơn Vi", 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường", ["Xanh Dương", "Đen"]);
+  add(2, "Giáp Đồng Sơn Ngự Chúng", 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn", ["Xanh Dương", "Đen"]);
   add(2, "Khiên Mây Bện", 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại", ["Cam", "Xanh Dương"]);
-  add(1, "Áo Bào Hoàng Tộc", 1, 7, "Chặn tối đa 140 máu sau giảm Trí, hao dần rồi bị hủy", ["Đỏ"]);
-  add(1, "Giáp Tây Sơn", 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Xanh Dương", ["Xanh Dương"]);
+  add(1, "Áo Bào Hoàng Tộc", 1, 7, "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy", ["Đỏ"]);
+  add(1, "Giáp Tây Sơn", 1, 7, "Vô hiệu hóa mọi đòn Trảm có số điểm nhỏ hơn 3", ["Xanh Dương"]);
   add(3, "Ngựa Trắng Thuần Nông", 1, 8, "Ngựa công: khoảng cách từ bạn tới mọi người giảm 1", ["Đen", "Cam", "Xanh Dương"], 1, -1);
   add(1, "Thuyền Bạch Đằng", 1, 8, "Ngựa công: khoảng cách từ bạn tới mọi người giảm 1. Trảm Thủy bỏ qua khoảng cách", ["Đen"], 1, -1);
   add(4, "Voi Chiến Đại Việt", 1, 9, "Ngựa thủ: khoảng cách từ mọi người tới bạn tăng 1", S4, 1, 1);

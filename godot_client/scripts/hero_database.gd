@@ -12,6 +12,7 @@ var hero_dict: Dictionary = {}
 var equipped_skins: Dictionary = {}
 
 const HeroQuotesData = preload("res://scripts/hero_quotes_data.gd")
+const V11SkillTexts = preload("res://scripts/v11_skill_texts.gd")
 const EQUIPPED_SKINS_SAVE_PATH = "user://equipped_skins.json"
 
 const HERO_SKINS_DATA: Dictionary = {
@@ -1735,6 +1736,19 @@ func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: Stri
 		"avatarPath": avatar_path,
 		"slug": slug
 	}
+	var v11_key := name.strip_edges()
+	if V11SkillTexts.BY_NAME.has(v11_key):
+		var v11_meta: Dictionary = V11SkillTexts.BY_NAME[v11_key]
+		var v11_skills: Array = []
+		var raw_v11_skills: Array = v11_meta.get("skills", [])
+		for idx_s in range(raw_v11_skills.size()):
+			var sk_d: Dictionary = raw_v11_skills[idx_s]
+			var sk_id := str(skills[idx_s].get("id", "")) if idx_s < skills.size() else str(sk_d.get("name", "")).to_lower().replace(" ", "_")
+			v11_skills.append({"id": sk_id, "name": str(sk_d.get("name", "")), "desc": str(sk_d.get("desc", "")), "origin": str(sk_d.get("origin", ""))})
+		if not v11_skills.is_empty():
+			h["skills"] = v11_skills
+		h["trait"] = str(v11_meta.get("trait", ""))
+		h["origin"] = str(v11_meta.get("origin", ""))
 	hero_dict[id] = h
 	all_heroes.append(h)
 

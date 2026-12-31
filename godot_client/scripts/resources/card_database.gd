@@ -221,10 +221,10 @@ static func create_deck_80() -> Array:
 	list.append(_make_card_dict("D80_VK_S7_DoanDao", "Đoản Đao Lam Sơn", "Spade", 5, 1, 6, "Tầm 2. Khi Trảm trúng, có thể hủy 2 lá tay hoặc Trang bị của mục tiêu thay vì gây sát thương", 2))
 
 	# 9. Áo Giáp — 4 lá
-	list.append(_make_card_dict("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ đòn Trảm Thường"))
-	list.append(_make_card_dict("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Bị Trảm/Mưa Tên: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"))
-	list.append(_make_card_dict("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"))
-	list.append(_make_card_dict("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng"))
+	list.append(_make_card_dict("D80_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Club", 9, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"))
+	list.append(_make_card_dict("D80_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại"))
+	list.append(_make_card_dict("D80_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy"))
+	list.append(_make_card_dict("D80_AG_C6_GiapTaySon", "Giáp Tây Sơn", "Club", 4, 1, 7, "Vô hiệu hóa mọi đòn Trảm có số điểm nhỏ hơn 3"))
 
 	# 10. Chiến Mã — 4 lá
 	list.append(_make_card_dict("D80_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
@@ -336,12 +336,12 @@ static func create_deck_150() -> Array:
 	list.append(_make_card_dict("D150_VK_DA_SungThanCong", "Súng Thần Công Hồ Triều", "Diamond", 0, 1, 6, "Tầm 5. Mục tiêu không được dùng Đỡ nhỏ hơn 5", 5))
 
 	# 9. Áo Giáp — 6 lá (Mỗi loại 2 lá)
-	list.append(_make_card_dict("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Vi", "Club", 9, 1, 7, "Vô hiệu hóa toàn bộ Trảm Thường"))
-	list.append(_make_card_dict("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Vi", "Spade", 1, 1, 7, "Vô hiệu hóa toàn bộ Trảm Thường"))
-	list.append(_make_card_dict("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Bị Trảm/Mưa Tên: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"))
-	list.append(_make_card_dict("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Bị Trảm/Mưa Tên: lật phán xét Đỏ hoặc Trắng tự động Đỡ, Vàng hoặc Đen thất bại"))
-	list.append(_make_card_dict("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"))
-	list.append(_make_card_dict("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 2 sát thương, rồi bị hủy"))
+	list.append(_make_card_dict("D150_AG_CK_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Club", 9, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"))
+	list.append(_make_card_dict("D150_AG_S2_GiapDong", "Giáp Đồng Sơn Ngự Chúng", "Spade", 1, 1, 7, "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"))
+	list.append(_make_card_dict("D150_AG_DK_KhienMay", "Khiên Mây Bện", "Diamond", 9, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại"))
+	list.append(_make_card_dict("D150_AG_C2_KhienMay", "Khiên Mây Bện", "Club", 1, 1, 7, "Khi cần Đỡ: lật phán xét, số lớn hơn 4 coi như vừa dùng Đỡ; từ 4 trở xuống thất bại"))
+	list.append(_make_card_dict("D150_AG_HA_AoBao", "Áo Bào Hoàng Tộc", "Heart", 0, 1, 7, "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy"))
+	list.append(_make_card_dict("D150_AG_D3_AoBao", "Áo Bào Hoàng Tộc", "Diamond", 2, 1, 7, "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy"))
 
 	# 10. Chiến Mã — 7 lá (3 Voi Chiến, 4 Ngựa Trắng)
 	list.append(_make_card_dict("D150_CM_HK_VoiChien", "Voi Chiến Đại Việt", "Heart", 9, 1, 9, "Ngựa (+): Người trang bị, cự ly của người này tăng 1 đối với mọi người.", 1, 1))
@@ -487,20 +487,20 @@ static func create_card_from_id(id: String) -> Resource:
 		c.sub_type = CardResourceScript.CardSubType.AO_GIAP
 		c.description = "Khi cần có Đỡ: lật phán xét Đỏ xem như đã dùng Đỡ, Đen thất bại"
 	elif id.contains("GiapDong"):
-		c.card_name = "Giáp Đồng Sơn Vi"
+		c.card_name = "Giáp Đồng Sơn Ngự Chúng"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.AO_GIAP
-		c.description = "Vô hiệu hóa toàn bộ Trảm Thường"
+		c.description = "Vô hiệu hóa Trảm Thường và Cẩm Nang sát thương đa mục tiêu; khi chịu sát thương Thủy chịu thêm 90 sát thương chuẩn"
 	elif id.contains("GiapTaySon"):
 		c.card_name = "Giáp Tây Sơn"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.AO_GIAP
-		c.description = "Vô hiệu hóa mọi Trảm bài Đen hoặc bài Vàng"
+		c.description = "Vô hiệu hóa mọi đòn Trảm có số điểm nhỏ hơn 3"
 	elif id.contains("AoBao"):
 		c.card_name = "Áo Bào Hoàng Tộc"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
 		c.sub_type = CardResourceScript.CardSubType.AO_GIAP
-		c.description = "Chặn tối đa 2 sát thương, rồi bị hủy"
+		c.description = "Chặn tối đa 100 sát thương sau giảm Trí, hao dần rồi bị hủy"
 	elif id.contains("VoiChien"):
 		c.card_name = "Voi Chiến Đại Việt"
 		c.category = CardResourceScript.CardCategory.TRANG_BI
