@@ -165,7 +165,12 @@ try {
     assert.equal(soldiersTempOf(p1), beforeTemp + 10);
     // Diệt Yêu rule (Bệ hạ chốt): when Người Bách Việt takes non-soldier dmg -> attaches Yêu Tinh mark to attacker
     applyDamageToPlayer(s, 1, 50, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true });
-    assert.ok(['NGU', 'HO', 'MOC'].includes(s.players[2].yeuTinhType), 'Attacker must receive a Yêu Tinh mark');
+    assert.equal(s.phase, 'AWAIT_YEU_TINH_TYPE', 'Human LLQ must choose Yêu Tinh type');
+    assert.equal(s.pendingYeuTinhType.targetSeat, 3);
+    const ytRes = handleRespondAction(s, 1, true, 'HO');
+    assert.equal(ytRes.success, true);
+    assert.equal(s.players[2].yeuTinhType, 'HO', 'Attacker must receive chosen Yêu Tinh mark');
+    assert.equal(s.phase, 'PLAY');
     if (s.players[2].yeuTinhType === 'HO') {
       s.players[2].hp = 250;
       assert.equal(getHandLimit(s.players[2]), 2, 'Hồ Tinh reduces hand limit by 1');
@@ -379,6 +384,113 @@ try {
     assert.ok(p2.hp < hp2Before, 'Soldier attack must hit player-chosen seat 2');
     assert.equal(p3.hp, hp3Before, 'Seat 3 must NOT take soldier damage');
     assert.equal(s.turnSeat, 2);
+  });
+
+
+  // 13. LLQ/AuCo v12 choice validation: no cost paid on invalid choices
+  test('Bách Việt watch/grant, Phát Trứng amount, Mẫu Nghi mode validate before cost', () => {
+    const s = initGame('choice_validate', make4(['HERO_101', 'HERO_102', 'HERO_105', 'HERO_106']), '2v2');
+    s.phase = 'PLAY'; s.turnSeat = 1;
+    const llq = s.players[0];
+    const watch = handleUseSkill(s, 1, 'Bách Việt Theo Dõi', 3, '', { targetSeats: [3, 4] });
+    assert.equal(watch.success, true);
+    assert.deepEqual(llq.llqBvWatchSeats, [3, 4]);
+    assert.ok(handleUseSkill(s, 1, 'Bách Việt Theo Dõi', 2, '', { targetSeats: [2] }).error);
+    llq.llqVietMarks = 2;
+    assert.ok(handleUseSkill(s, 1, 'Bách Việt', 0, '', { targetSeats: [] }).error);
+    assert.equal(llq.llqVietMarks, 2, 'Invalid grant must not spend Việt marks');
+    assert.ok(handleUseSkill(s, 1, 'Bách Việt', 0, '', { targetSeats: [1, 2, 3] }).error);
+    assert.equal(llq.llqVietMarks, 2);
+    s.turnSeat = 2;
+    const ac = s.players[1];
+    assert.ok(handleUseSkill(s, 2, 'Phát Trứng', 3, '', { amount: 26 }).error);
+    assert.equal(ac.auCoEggsHeld, 100, 'Invalid Phát Trứng amount must not move eggs');
+    const pt = handleUseSkill(s, 2, 'Phát Trứng', 3, '', { amount: 7 });
+    assert.equal(pt.success, true);
+    assert.equal(s.players[2].auCoEggsHeld, 7);
+    ac.auCoAwakened = true; ac.auCoHatched = 40;
+    assert.ok(handleUseSkill(s, 2, 'Mẫu Nghi', 3, '', { mode: 'bogus' }).error);
+    assert.equal(ac.mauNghiTurnKey, '', 'Invalid Mẫu Nghi mode must not consume turn use');
+    const mn = handleUseSkill(s, 2, 'Mẫu Nghi', 3, '', { mode: 'heal' });
+    assert.equal(mn.success, true);
+  });
+
+  // 14. Reactive Trừ Yêu prompt, decline/cooldown and soldier-damage mark rule
+  test('Reactive Trừ Yêu prompts once, executes 5 Water, cooldown blocks repeat; soldier dmg attaches no mark', () => {
+    const s = initGame('tru_reactive', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    s.phase = 'PLAY'; s.turnSeat = 3;
+    const llq = s.players[0];
+    const marked = s.players[2];
+    marked.yeuTinhType = 'HO'; marked.yeuTinhSourceSeat = 1;
+    const hpBefore = marked.hp;
+    applyDamageToPlayer(s, 2, 30, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true });
+    assert.equal(s.phase, 'AWAIT_TRU_YEU');
+    assert.equal(s.pendingTruYeu.attackerSeat, 3);
+    assert.deepEqual(s.pendingTruYeu.validTargets, [3]);
+    const snap = sanitizeGameStateForClient(hydrateGameState(JSON.parse(JSON.stringify(s)), 'tru_reactive'), 1);
+    assert.equal(snap.pendingTruYeu.attackerSeat, 3);
+    const cost = card('tru_reactive_cost', 'Đỡ', CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC, 'Đỏ', 4);
+    llq.hand.push(cost);
+    const res = handleRespondAction(s, 1, true, cost.id, null, null, 3);
+    assert.equal(res.success, true);
+    assert.equal(marked.yeuTinhType, '');
+    const expected = Math.floor(5 * 100 / (100 + marked.triLuc));
+    assert.equal(marked.hp, hpBefore - expected);
+    assert.equal(s.phase, 'PLAY');
+    // Same round: marked again but cooldown ready=false -> no prompt
+    marked.yeuTinhType = 'MOC';
+    applyDamageToPlayer(s, 2, 30, 'test2', 'NORMAL', false, { attackerSeat: 3, bigScaled: true });
+    assert.equal(s.phase, 'PLAY');
+    // Soldier damage to Người Bách Việt attaches no new mark and opens no type prompt
+    const s2 = initGame('yeu_soldier', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    s2.phase = 'PLAY'; s2.turnSeat = 3;
+    s2.players[0].bachVietActive = true; s2.players[0].bachVietSourceSeat = 1;
+    applyDamageToPlayer(s2, 1, 40, 'Binh lính', 'NORMAL', false, { attackerSeat: 3, bigScaled: true, hbSoldier: true });
+    assert.equal(s2.players[2].yeuTinhType, '');
+    assert.equal(s2.phase, 'PLAY');
+    // Decline type choice attaches nothing
+    applyDamageToPlayer(s2, 1, 40, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true });
+    assert.equal(s2.phase, 'AWAIT_YEU_TINH_TYPE');
+    const dec = handleRespondAction(s2, 1, false, null);
+    assert.equal(dec.success, true);
+    assert.equal(s2.players[2].yeuTinhType, '');
+    assert.equal(s2.phase, 'PLAY');
+  });
+
+  // 15. Mẹ Âu Cơ human prompt: choose holder + optional discard for 20, decline path
+  test('Mẹ Âu Cơ prompts human, hatches 20 with discard, decline hatches nothing', () => {
+    const s = initGame('me_au_co', make4(['HERO_102', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    const ac = s.players[0];
+    const holder = s.players[1];
+    ac.auCoEggsHeld = 75; holder.auCoEggsHeld = 25; ac.auCoEggs = 100; ac.auCoHatched = 0;
+    const cost = card('me_cost', 'Đỡ', CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC, 'Đỏ', 4);
+    ac.hand = [cost];
+    s.phase = 'PLAY'; s.turnSeat = 1;
+    let r = handleEndTurn(s, 1);
+    assert.equal(r.success, true);
+    while (s.phase === 'AWAIT_THONG_SOAI_TARGET') r = handleRespondAction(s, s.waitingTargetSeat, false, null);
+    assert.equal(s.phase, 'AWAIT_ME_AU_CO');
+    assert.deepEqual(s.pendingMeAuCo.validTargets.sort(), [1, 2]);
+    const snap = sanitizeGameStateForClient(hydrateGameState(JSON.parse(JSON.stringify(s)), 'me_au_co'), 1);
+    assert.deepEqual(snap.pendingMeAuCo.validTargets.sort(), [1, 2]);
+    r = handleRespondAction(s, 1, true, cost.id, null, null, 2);
+    assert.equal(r.success, true);
+    assert.equal(holder.auCoEggsHeld, 5, 'Discard 1 card hatches 20');
+    assert.equal(ac.auCoHatched, 20);
+    assert.equal(s.turnSeat, 2);
+
+    const s2 = initGame('me_au_co_decline', make4(['HERO_102', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    const ac2 = s2.players[0];
+    ac2.hand = [];
+    s2.phase = 'PLAY'; s2.turnSeat = 1;
+    handleEndTurn(s2, 1);
+    while (s2.phase === 'AWAIT_THONG_SOAI_TARGET') handleRespondAction(s2, s2.waitingTargetSeat, false, null);
+    assert.equal(s2.phase, 'AWAIT_ME_AU_CO');
+    const dec = handleRespondAction(s2, 1, false, null);
+    assert.equal(dec.success, true);
+    assert.equal(ac2.auCoEggsHeld, 100);
+    assert.equal(ac2.auCoHatched, 0);
+    assert.equal(s2.turnSeat, 2);
   });
 
   console.log(`\nALL_PDF400_DEPLOY_TESTS_PASS (${passed}/${passed})`);
