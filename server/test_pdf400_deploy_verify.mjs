@@ -81,14 +81,13 @@ try {
     p1.hand = [aoe1, aoe2];
     const r1 = handlePlayCard(s, 1, aoe1.id, 0);
     assert.equal(r1.success, true);
+    while (s.phase === 'AWAIT_NULLIFY' || s.phase === 'AWAIT_AOE') handleRespondAction(s, s.waitingTargetSeat, false, null);
     assert.ok(s.actionHistory.some((a) => a.type === 'AOE_BLOCKED_BY_ARMOR'), 'Expected AOE_BLOCKED_BY_ARMOR for Giặc Tới');
     assert.equal(p2.hp, hpBefore);
-    // Fast-finish remaining victims
-    while (s.phase === 'AWAIT_AOE') handleRespondAction(s, s.waitingTargetSeat, false, null);
     assert.equal(s.phase, 'PLAY');
     const r2 = handlePlayCard(s, 1, aoe2.id, 0);
     assert.equal(r2.success, true);
-    while (s.phase === 'AWAIT_AOE') handleRespondAction(s, s.waitingTargetSeat, false, null);
+    while (s.phase === 'AWAIT_NULLIFY' || s.phase === 'AWAIT_AOE') handleRespondAction(s, s.waitingTargetSeat, false, null);
     assert.equal(p2.hp, hpBefore);
   });
 
@@ -141,34 +140,38 @@ try {
     assert.equal(p2.equipments.length, 0);
   });
 
-  // 7. HERO_101 Lạc Long Quân: trait, Water immunity, Bách Việt, Diệt Yêu
-  test('HERO_101 Lạc Long Quân traits, Water immunity, Bách Việt, Diệt Yêu', () => {
+  // 7. HERO_101 Lạc Long Quân (Path 1 v11): no negative traits, Water immunity, Bách Việt +10 Thống, Diệt Yêu 1/round
+  test('HERO_101 Lạc Long Quân Path 1 v11 (no negative traits, Water immunity, Bách Việt +10, Diệt Yêu 1/round)', () => {
     const s = initGame('llq', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
     const p1 = s.players[0]; // LLQ
-    assert.equal(p1.hand.length, 3, 'LLQ trait: starting hand -1');
+    assert.equal(p1.hand.length, 5, 'LLQ seat 1: 4 starting hand + 1 turn-1 draw = 5 (no negative trait)');
+    const s2 = initGame('llq2', make4(['HERO_105', 'HERO_101', 'HERO_106', 'HERO_107']), '2v2');
+    assert.equal(s2.players[1].hand.length, 4, 'LLQ seat 2: normal starting hand = 4');
     p1.hp = 250;
-    assert.equal(getHandLimit(p1), 1, 'LLQ trait: 1 + floor(250/100) - 2 = 1');
+    assert.equal(getHandLimit(p1), 3, 'LLQ hand limit: 1 + floor(250/100) = 3 (no -2 penalty)');
     p1.hp = 150;
-    assert.equal(getHandLimit(p1), 0, 'LLQ trait: 1 + floor(150/100) - 2 = 0');
+    assert.equal(getHandLimit(p1), 2, 'LLQ hand limit: 1 + floor(150/100) = 2');
     // Water immunity including Giáp Đồng equipped
     p1.equipments = [card('eq_gd', 'Giáp Đồng Sơn Ngự Chúng', CARD_SUBTYPES.ARMOR, CARD_CATEGORIES.EQUIPMENT)];
     s.phase = 'AWAIT_SLASH_DEFENSE'; s.waitingTargetSeat = 1;
     const resW = applyDamageToPlayer(s, 1, 200, 'Trảm Thủy', 'WATER', true, { attackerSeat: 3, bigScaled: true });
     assert.equal(resW.finalDamage, 0);
     assert.equal(s.phase, 'PLAY', 'Water immunity must reset phase to PLAY');
-    // Bách Việt active (+1 temp soldier via soldiersTemp)
+    // Bách Việt active (+10 temp soldiers/Thống)
     const beforeTemp = soldiersTempOf(p1);
     const bvRes = handleUseSkill(s, 1, 'Bách Việt', 0, p1.hand[0].id);
     assert.equal(bvRes.success, true);
     assert.equal(p1.bachVietActive, true);
-    assert.equal(soldiersTempOf(p1), beforeTemp + 1);
-    // Damage to Bách Việt ally queues Diệt Yêu on seat 1
+    assert.equal(soldiersTempOf(p1), beforeTemp + 10);
+    // Diệt Yêu cooldown is 1 round (usable in round 2 after use in round 1)
+    p1.llqLastDietYeuRound = 1;
+    s.roundNumber = 2;
     applyDamageToPlayer(s, 1, 50, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true });
-    assert.ok(s.dietYeuQueue.length >= 1 || s.phase === 'AWAIT_DIET_YEU');
+    assert.ok(s.dietYeuQueue.length >= 1 || s.phase === 'AWAIT_DIET_YEU', 'Diệt Yêu must be ready every round');
   });
 
-  // 8. HERO_102 Âu Cơ: 100 eggs (legend), hatch 50/round, Mẫu Nghi cap 20, awaken -100, Lên Núi
-  test('HERO_102 Âu Cơ 100 eggs, fatal block, awaken, Lên Núi', () => {
+  // 8. HERO_102 Âu Cơ (Path 1 v11): 100 eggs, hatch 25/round (4 rounds), Mẫu Nghi 63/50%, awaken -100, Lên Núi 3 rounds free
+  test('HERO_102 Âu Cơ Path 1 v11: 100 eggs, 25 hatch/round, 63/50%, Lên Núi on awaken (3 rounds free)', () => {
     const s = initGame('ac', make4(['HERO_102', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
     const ac = s.players[0];
     assert.equal(ac.hand.length, 5, 'Au Co seat 1: 4 starting hand + 1 turn-1 draw = 5');
@@ -176,36 +179,61 @@ try {
     assert.equal(s2.players[1].hand.length, 4, 'Au Co seat 2: normal starting hand = 4');
     assert.equal(ac.auCoEggs, 100);
     assert.equal(heroHasSkill(ac, 'TRAM_TRUNG'), true);
-    // Lên Núi +1 defense dist +1 hand limit
-    const baseDist = getDistance(s, 3, 2);
-    const baseHL = getHandLimit(s.players[1]);
-    const lnRes = handleUseSkill(s, 1, 'Lên Núi', 2, ac.hand[0].id);
-    assert.equal(lnRes.success, true);
-    assert.equal(getDistance(s, 3, 2), baseDist + 1);
-    assert.equal(getHandLimit(s.players[1]), baseHL + 1);
-    // Fatal block consumes eggs & awakens at 0
-    ac.hp = 20;
-    const fRes = applyDamageToPlayer(s, 1, 120, 'sát thương chuẩn', 'NORMAL', false, { isTrueDamage: true, attackerSeat: 3 });
-    assert.equal(fRes.blockedByAuCoEggs, true);
+    // Lên Núi locked before awakening
+    const preLn = handleUseSkill(s, 1, 'Lên Núi', 2, '');
+    assert.ok(preLn.error, 'Lên Núi must be locked before awakening');
+    // End of round hatches 25 eggs (4 rounds to reach 0)
+    for (let r = 1; r <= 3; r++) {
+      s.roundNumber = r; s.turnSeat = 4;
+      handleEndTurn(s, 4);
+      while (s.phase === 'AWAIT_THONG_SOAI_TARGET') handleRespondAction(s, s.waitingTargetSeat, false, null);
+      assert.equal(ac.auCoEggs, 100 - 25 * r);
+      assert.equal(ac.auCoHatched, 25 * r);
+      assert.equal(ac.auCoAwakened, false);
+    }
+    s.roundNumber = 4; s.turnSeat = 4;
+    handleEndTurn(s, 4);
+    while (s.phase === 'AWAIT_THONG_SOAI_TARGET') handleRespondAction(s, s.waitingTargetSeat, false, null);
     assert.equal(ac.auCoEggs, 0);
+    assert.equal(ac.auCoHatched, 100);
     assert.equal(ac.auCoAwakened, true);
     assert.equal(ac.maxHp, 460);
+    // Lên Núi free after awakening, lasts 3 rounds
+    s.phase = 'PLAY'; s.turnSeat = 1;
+    const baseDist = getDistance(s, 3, 2);
+    const baseHL = getHandLimit(s.players[1]);
+    const lnRes = handleUseSkill(s, 1, 'Lên Núi', 2, '');
+    assert.equal(lnRes.success, true);
+    assert.equal(s.players[1].lenNuiRoundsLeft, 3);
+    assert.equal(getDistance(s, 3, 2), baseDist + 1);
+    assert.equal(getHandLimit(s.players[1]), baseHL + 1);
+    // Fatal block consumes eggs & awakens in separate match
+    const sf = initGame('ac_fatal', make4(['HERO_102', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    const acf = sf.players[0];
+    acf.hp = 20;
+    const fRes = applyDamageToPlayer(sf, 1, 120, 'sát thương chuẩn', 'NORMAL', false, { isTrueDamage: true, attackerSeat: 3 });
+    assert.equal(fRes.blockedByAuCoEggs, true);
+    assert.equal(acf.auCoEggs, 0);
+    assert.equal(acf.auCoAwakened, true);
   });
 
-  // 9. HERO_103 Hùng Vương: Văn Lang + IRON_CHAIN + Trống Đồng
-  test('HERO_103 Hùng Vương Văn Lang scroll extra target + Trống Đồng -5', () => {
+  // 9. HERO_103 Hùng Vương (Path 1 v11): Văn Lang free (cd 2) + IRON_CHAIN + Trống Đồng -19 (cd 1)
+  test('HERO_103 Hùng Vương Path 1 v11: Văn Lang free cd 2 + Trống Đồng -19 cd 1 + traits +2/+2', () => {
     const s = initGame('hv', make4(['HERO_103', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
     const hv = s.players[0];
+    assert.equal(hv.hand.length, 7, 'HV seat 1: 4 + 2 trait + 1 turn-1 draw = 7');
+    hv.hp = 250;
+    assert.equal(getHandLimit(hv), 5, 'HV hand limit: 1 + floor(250/100) + 2 = 5');
     const p2 = s.players[1];
     p2.hp = 100; // lowest
-    const vlRes = handleUseSkill(s, 1, 'Văn Lang', 0, hv.hand[0].id);
+    const vlRes = handleUseSkill(s, 1, 'Văn Lang', 0, '');
     assert.equal(vlRes.success, true);
     assert.equal(p2.vanLangActive, true);
-    // Trống Đồng -5 on direct Trảm after Trí
+    // Trống Đồng -19 on direct Trảm after Trí
     const hpBefore = p2.hp;
     applyDamageToPlayer(s, 2, 100, 'Trảm', 'NORMAL', true, { attackerSeat: 3, bigScaled: true });
     const afterTri = Math.floor(100 * 100 / (100 + p2.triLuc));
-    assert.equal(p2.hp, hpBefore - (afterTri - 5));
+    assert.equal(p2.hp, hpBefore - Math.max(0, afterTri - 19));
     // Văn Lang reactive prompt on IRON_CHAIN
     s.turnSeat = 2; s.phase = 'PLAY';
     const ic = card('ic_1', 'Xích Tâm Tỏa', CARD_SUBTYPES.IRON_CHAIN, CARD_CATEGORIES.INSTANT_SCROLL);
@@ -216,14 +244,18 @@ try {
     assert.equal(s.phase, 'AWAIT_VAN_LANG_SCROLL');
     const addRes = handleRespondAction(s, 1, true, 'hv_cost', null, null, 4);
     assert.equal(addRes.success, true);
+    while (s.phase === 'AWAIT_NULLIFY') handleRespondAction(s, s.waitingTargetSeat, false, null);
     assert.equal(s.players[2].isChained, true);
     assert.equal(s.players[3].isChained, true);
   });
 
-  // 10. HERO_104 Sơn Tinh: Tản Viên Fire immunity + Dâng Núi -17 prompt
-  test('HERO_104 Sơn Tinh Tản Viên Fire immunity + Dâng Núi human prompt', () => {
+  // 10. HERO_104 Sơn Tinh (Path 1 v11): Tản Viên Fire immunity + Dâng Núi -57 prompt + traits +2/+3
+  test('HERO_104 Sơn Tinh Path 1 v11: Tản Viên Fire immunity + Dâng Núi -57 + traits +2/+3', () => {
     const s = initGame('st', make4(['HERO_104', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
     const st = s.players[0];
+    assert.equal(st.hand.length, 7, 'ST seat 1: 4 + 2 trait + 1 turn-1 draw = 7');
+    st.hp = 250;
+    assert.equal(getHandLimit(st), 6, 'ST hand limit: 1 + floor(250/100) + 3 = 6');
     s.phase = 'AWAIT_SLASH_DEFENSE'; s.waitingTargetSeat = 1;
     const fRes = applyDamageToPlayer(s, 1, 200, 'Trảm Hỏa', 'FIRE', true, { attackerSeat: 3, bigScaled: true });
     assert.equal(fRes.finalDamage, 0);
@@ -237,13 +269,29 @@ try {
     const afterTri = Math.floor(100 * 100 / (100 + p2.triLuc));
     const costId = st.hand[0].id;
     handleRespondAction(s, 1, true, costId);
-    assert.equal(p2.hp, hpBefore - Math.max(0, afterTri - 17));
+    assert.equal(p2.hp, hpBefore - Math.max(0, afterTri - 57));
     // Hydration & client sanitize check
     const hydrated = hydrateGameState(JSON.parse(JSON.stringify(s)), 'st');
     assert.equal(hydrated.players[0].stLastDangNuiRound, s.players[0].stLastDangNuiRound);
     const snap = sanitizeGameStateForClient(hydrated, 1);
     assert.equal(snap.players[0].stLastDangNuiRound, 1);
     assert.ok(snap.players[0].effectiveHandLimit !== undefined);
+  });
+
+  // 10b. HERO_105..108 Path 1 v11 traits check
+  test('HERO_105..108 Path 1 v11 starting hand & hand limit traits', () => {
+    const s = initGame('hb58', make4(['HERO_105', 'HERO_106', 'HERO_107', 'HERO_108']), '2v2');
+    const [tt, tg, cdt, mat] = s.players;
+    // Seat 1 has +1 turn-1 draw; seat 4 (2v2 last seat) has 5 base starting cards
+    assert.equal(tt.hand.length, 7, 'TT seat 1: 4 + 2 + 1 = 7');
+    assert.equal(tg.hand.length, 8, 'TG seat 2: 4 + 4 = 8');
+    assert.equal(cdt.hand.length, 8, 'CDT seat 3: 4 + 4 = 8');
+    assert.equal(mat.hand.length, 7, 'MAT seat 4: 5 + 2 = 7');
+    tt.hp = 250; tg.hp = 250; cdt.hp = 250; mat.hp = 250;
+    assert.equal(getHandLimit(tt), 4, 'TT: 1 + 2 + 1 = 4');
+    assert.equal(getHandLimit(tg), 5, 'TG: 1 + 2 + 2 = 5');
+    assert.equal(getHandLimit(cdt), 7, 'CDT: 1 + 2 + 4 = 7');
+    assert.equal(getHandLimit(mat), 5, 'MAT: 1 + 2 + 2 = 5');
   });
 
   // 11. Soldier loss every 30 cumulative damage
