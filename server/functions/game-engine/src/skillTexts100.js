@@ -25,17 +25,17 @@ export const SKILL_TEXTS_100_BY_NAME = Object.freeze({
       {
         "slot": 1,
         "name": "Trăm Trứng",
-        "desc": "Đầu trận, Âu Cơ nhận 29 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 9 Trứng nở và rời đi, tích thành Trứng Nở; Trứng tiêu để chặn sát thương không tính vào Trứng Nở. Hết Trứng, Âu Cơ Giác Tỉnh: máu tối đa giảm 100, máu hiện tại vượt mức mới thì hạ xuống bằng mức đó, nhận Mẫu Nghi tới hết trận: đầu lượt hồi máu bằng số Trứng Nở, tối đa 16; binh lính cuối lượt gây thêm sát thương bằng 15% số Trứng Nở, làm tròn xuống.",
+        "desc": "Đầu trận, Âu Cơ nhận 100 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 50 Trứng nở và rời đi, tích thành Trứng Nở; Trứng tiêu để chặn sát thương không tính vào Trứng Nở. Hết Trứng, Âu Cơ Giác Tỉnh: máu tối đa giảm 100, máu hiện tại vượt mức mới thì hạ xuống bằng mức đó, nhận Mẫu Nghi tới hết trận: đầu lượt hồi máu bằng số Trứng Nở, tối đa 20; binh lính cuối lượt gây thêm sát thương bằng 15% số Trứng Nở, làm tròn xuống.",
         "origin": "Sinh 100 trứng, đưa con lên núi."
       },
       {
         "slot": 2,
         "name": "Lên Núi",
-        "desc": "Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1. Đặc tính: bài khởi đầu +1.",
+        "desc": "Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1.",
         "origin": "Sinh 100 trứng, đưa con lên núi."
       }
     ],
-    "trait": "bài khởi đầu +1.",
+    "trait": "",
     "origin": "Sinh 100 trứng, đưa con lên núi."
   },
   "HUNG VUONG": {

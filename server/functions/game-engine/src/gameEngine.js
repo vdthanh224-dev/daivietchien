@@ -1237,7 +1237,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       llqLastBachVietRound: 0,
       llqLastDietYeuRound: 0,
       llqLastDrawPenaltyRound: 0,
-      auCoEggs: hero?.skills?.includes("TRAM_TRUNG") ? 29 : 0,
+      auCoEggs: hero?.skills?.includes("TRAM_TRUNG") ? 100 : 0,
       auCoHatched: 0,
       auCoAwakened: false,
       auCoLastLenNuiRound: 0,
@@ -1471,7 +1471,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     if (carriedSeats.has(player.seat)) continue;
     const v11StartMod = bigStats && heroHasSkill(player, "BACH_VIET")
       ? -1
-      : (bigStats && (heroHasSkill(player, "TRAM_TRUNG") || heroHasSkill(player, "NGUA_SAT")) ? 1 : 0);
+      : (bigStats && heroHasSkill(player, "NGUA_SAT") ? 1 : 0);
     const count = Math.max(0, (modeRules.id==="campaign_1v1" && !player.isAI ? Math.max(0,Math.min(1,Number(player.campaignMilestone?.intellect?.bonusStartingCards)||0)) : 0) + (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4) + v11StartMod);
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
@@ -2103,7 +2103,7 @@ function awakenAuCo(state, auCo) {
     casterSeat: auCo.seat,
     targetSeat: auCo.seat,
     skillActivations: [{ name: "Trăm Trứng", seat: auCo.seat }],
-    description: `🥚✨ <b>${auCo.generalName}</b> hết Trứng và <b>Giác Tỉnh</b>! Máu tối đa giảm 100 (còn ${auCo.hp}/${auCo.maxHp}), nhận <b>Mẫu Nghi</b> (Trứng Nở: ${auCo.auCoHatched}): đầu lượt hồi ${Math.min(16, auCo.auCoHatched)} máu, binh lính +${Math.floor(auCo.auCoHatched * 0.15)} sát thương!`
+    description: `🥚✨ <b>${auCo.generalName}</b> hết Trứng và <b>Giác Tỉnh</b>! Máu tối đa giảm 100 (còn ${auCo.hp}/${auCo.maxHp}), nhận <b>Mẫu Nghi</b> (Trứng Nở: ${auCo.auCoHatched}): đầu lượt hồi ${Math.min(20, auCo.auCoHatched)} máu, binh lính +${Math.floor(auCo.auCoHatched * 0.15)} sát thương!`
   });
 }
 
@@ -2111,7 +2111,7 @@ function hatchAuCoEggsEndOfRound(state) {
   if (!isV11Mode(state)) return;
   for (const p of state.players || []) {
     if (isLivingPlayer(p) && heroHasSkill(p, "TRAM_TRUNG") && !p.auCoAwakened && p.auCoEggs > 0) {
-      const hatch = Math.min(9, Math.max(0, Math.floor(Number(p.auCoEggs) || 0)));
+      const hatch = Math.min(50, Math.max(0, Math.floor(Number(p.auCoEggs) || 0)));
       if (hatch <= 0) continue;
       p.auCoEggs -= hatch;
       p.auCoHatched = Math.max(0, Math.floor(Number(p.auCoHatched) || 0)) + hatch;
@@ -14686,7 +14686,7 @@ export function continueTurnStart(state) {
     clearLenNuiMarksForSource(state, player.seat);
     clearVanLangMarksForSource(state, player.seat);
     if (isV11Mode(state) && heroHasSkill(player, "TRAM_TRUNG") && player.auCoAwakened && player.auCoHatched > 0) {
-      const healAmt = Math.min(16, Math.max(0, Math.floor(Number(player.auCoHatched) || 0)));
+      const healAmt = Math.min(20, Math.max(0, Math.floor(Number(player.auCoHatched) || 0)));
       if (healAmt > 0 && player.hp < player.maxHp) {
         const before = player.hp;
         player.hp = Math.min(player.maxHp, player.hp + healAmt);

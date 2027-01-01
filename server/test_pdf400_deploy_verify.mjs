@@ -65,7 +65,7 @@ try {
       assert.ok(row.tabs[0].text.length > 10, `Empty goc tab for ${row.heroId}`);
     }
     assert.ok(HEROES.HERO_101.skillTexts[0].desc.includes('miễn sát thương Thủy'));
-    assert.ok(HEROES.HERO_102.skillTexts[0].desc.includes('29 Trứng'));
+    assert.ok(HEROES.HERO_102.skillTexts[0].desc.includes('100 Trứng'));
   });
 
   // 3. Giáp Đồng Sơn Ngự Chúng blocks BOTH Giặc Tới & Mưa Tên Liên Châu
@@ -167,14 +167,14 @@ try {
     assert.ok(s.dietYeuQueue.length >= 1 || s.phase === 'AWAIT_DIET_YEU');
   });
 
-  // 8. HERO_102 Âu Cơ: +1 start hand, 29 eggs, hatch 9/round, awaken -100, Lên Núi
-  test('HERO_102 Âu Cơ traits, eggs, fatal block, awaken, Lên Núi', () => {
+  // 8. HERO_102 Âu Cơ: 100 eggs (legend), hatch 50/round, Mẫu Nghi cap 20, awaken -100, Lên Núi
+  test('HERO_102 Âu Cơ 100 eggs, fatal block, awaken, Lên Núi', () => {
     const s = initGame('ac', make4(['HERO_102', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
     const ac = s.players[0];
-    assert.equal(ac.hand.length, 6, 'Au Co seat 1: 5 starting hand + 1 turn-1 draw = 6');
+    assert.equal(ac.hand.length, 5, 'Au Co seat 1: 4 starting hand + 1 turn-1 draw = 5');
     const s2 = initGame('ac2', make4(['HERO_105', 'HERO_102', 'HERO_106', 'HERO_107']), '2v2');
-    assert.equal(s2.players[1].hand.length, 5, 'Au Co seat 2 trait: starting hand +1 = 5');
-    assert.equal(ac.auCoEggs, 29);
+    assert.equal(s2.players[1].hand.length, 4, 'Au Co seat 2: normal starting hand = 4');
+    assert.equal(ac.auCoEggs, 100);
     assert.equal(heroHasSkill(ac, 'TRAM_TRUNG'), true);
     // Lên Núi +1 defense dist +1 hand limit
     const baseDist = getDistance(s, 3, 2);
@@ -185,7 +185,7 @@ try {
     assert.equal(getHandLimit(s.players[1]), baseHL + 1);
     // Fatal block consumes eggs & awakens at 0
     ac.hp = 20;
-    const fRes = applyDamageToPlayer(s, 1, 100, 'sát thương chuẩn', 'NORMAL', false, { isTrueDamage: true, attackerSeat: 3 });
+    const fRes = applyDamageToPlayer(s, 1, 120, 'sát thương chuẩn', 'NORMAL', false, { isTrueDamage: true, attackerSeat: 3 });
     assert.equal(fRes.blockedByAuCoEggs, true);
     assert.equal(ac.auCoEggs, 0);
     assert.equal(ac.auCoAwakened, true);
