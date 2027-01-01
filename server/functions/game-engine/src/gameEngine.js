@@ -13248,6 +13248,7 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
   damageElement = damageElement === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(damageElement) ? damageElement : "NORMAL";
   const target = state.players.find(x => x.seat === targetSeat);
   if (!target || target.hp <= 0) return { finalDamage: 0, enteredNearDeath: false };
+  const isV11 = isV11Mode(state);
   if (isDirectSlashDamage && state.c2ThatTramSlash?.targetSeat === targetSeat) state.c2ThatTramSlash = null; // trúng thì tắt cờ phá trang bị
   if (state.bigStats && !options.bigScaled && Number(damage) > 0) {
     const atkSeat0 = Number(options?.attackerSeat) || Number(options?.singleTargetScrollCasterSeat)
@@ -13308,7 +13309,6 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
     || Number(state.turnSeat)
     || 0;
   const attacker = state.players.find(p => p.seat === attackerSeat);
-  const isV11 = isV11Mode(state);
   if (isV11 && damageElement === "WATER" && heroHasSkill(target, "TRANH_HON")) {
     state.phase = "PLAY"; state.waitingTargetSeat = 0; state.waitingReactionType = "NONE"; state.waitingTimer = 0;
     recordAction(state, {
