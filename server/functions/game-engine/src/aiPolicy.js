@@ -280,7 +280,7 @@ export function buildAiTurnPlans(state, ai, rules) {
         if (heroHasSkill(ai, 'CHIEN_TUONG')) score += 15;
         { // Hồng Bàng Iter6C: bonus cộng vào Võ, ưu tiên đòn đầu lượt/mục tiêu hạ được
           const hb = ai.hb || {};
-          let hbBonus = (hb.lenNuiFrom ? 40 : 0) + (hb.vanLangFrom ? 35 : 0) + (hb.duaBonus ? 60 : 0);
+          let hbBonus = (hb.vanLangFrom ? 35 : 0) + (hb.duaBonus ? 60 : 0);
           if ((hb.slashCountTurn || 0) === 0 && hb.tanVien) hbBonus += 85;
           if ((hb.slashCountTurn || 0) === 0 && hb.nguaSat) hbBonus += 140;
           if (heroHasSkill(ai, 'CHAN_TINH') && target.hp >= ai.hp) hbBonus += 80;
@@ -949,7 +949,6 @@ export function buildAiTurnPlans(state, ai, rules) {
       }
     }
     if (heroHasSkill(ai, 'BACH_VIET')) skill('Bách Việt', allyLow||ai, null, 66);
-    if (heroHasSkill(ai, 'BOC_TRUNG')) skill('Trăm Trứng', allyLow||ai, null, 60);
     if (heroHasSkill(ai, 'VAN_LANG')) skill('Văn Lang', allyLow||ai, null, 64);
     if (heroHasSkill(ai, 'DANG_NUI') && spare.length) skill('Dâng Núi', allyLow||ai, spare[0], 62);
     if (heroHasSkill(ai, 'DANG_LU') && foe) skill('Dâng Lũ', foe, null, 68);
@@ -959,7 +958,6 @@ export function buildAiTurnPlans(state, ai, rules) {
     if (heroHasSkill(ai, 'CHAN_TINH') && foe) skill('Chằn Tinh', foe, null, 61);
     if (heroHasSkill(ai, 'CO_LOA')) skill('Cổ Loa', null, null, 64);
     if (heroHasSkill(ai, 'DIET_YEU') && foe) skill('Diệt Yêu', foe, null, 70);
-    if (heroHasSkill(ai, 'LEN_NUI')) skill('Lên Núi', allyLow||ai, null, 58);
     if (heroHasSkill(ai, 'TRONG_DONG')) skill('Trống Đồng', null, null, 63);
     if (heroHasSkill(ai, 'TAN_VIEN') && foe) skill('Tản Viên', foe, null, 66);
     if (heroHasSkill(ai, 'TRANH_HON') && foe) skill('Tranh Hôn', foe, null, 64);

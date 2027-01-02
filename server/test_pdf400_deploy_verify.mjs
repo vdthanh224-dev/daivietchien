@@ -226,7 +226,10 @@ try {
     // Trứng Bách Việt: fatal dmg burns ALL eggs held on that target (NO Dòng máu hatch!)
     ally.hp = 20;
     const fRes = applyDamageToPlayer(s, 2, 120, 'sát thương chuẩn', 'NORMAL', false, { isTrueDamage: true, attackerSeat: 3 });
-    assert.equal(fRes.blockedByAuCoEggs, true);
+    assert.equal(fRes.pendingTrungBachViet, true);
+    assert.equal(ally.hp, 20, 'No HP or eggs are spent until Âu Cơ answers');
+    assert.equal(ally.auCoEggsHeld, 20);
+    assert.equal(handleRespondAction(s, 1, true, null).success, true);
     assert.equal(ally.auCoEggsHeld, 0);
     assert.equal(ac.auCoHatched, 5, 'Fatal block must NOT count into Trứng Nở');
     assert.equal(ac.auCoEggs, 75);
@@ -249,6 +252,9 @@ try {
     const hpBefore = ally.hp;
     applyDamageToPlayer(s, 2, 100, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true, skipTriReduction: true, skipDangNui: true });
     assert.equal(ally.hp, hpBefore - 70, 'Lên Núi reduces first dmg of round by 30');
+    applyDamageToPlayer(s, 2, 40, 'test', 'NORMAL', false, { attackerSeat: 3, bigScaled: true, skipTriReduction: true });
+    assert.equal(ally.hp, hpBefore - 110, 'Second hit in the same round is not reduced');
+    assert.ok(handleUseSkill(s, 1, 'Lên Núi', 3).error);
     // Mẫu Nghi: heal capped at 32 OR soldier bonus 25% of hatched
     ac.auCoHatched = 90;
     const mnSol = handleUseSkill(s, 1, 'Mẫu Nghi', 2, 'soldier');
@@ -550,6 +556,97 @@ try {
     assert.equal(ac2.auCoEggsHeld, 100);
     assert.equal(ac2.auCoHatched, 0);
     assert.equal(s2.turnSeat, 2);
+  });
+
+  test('Âu Cơ can transfer, hatch and choose whether to block in every enabled mode', () => {
+    for (const mode of ENABLED_MODE_IDS) {
+      const players = make4([102, 109, 105, 106, 107, 108, 111, 110].slice(0, getModeRules(mode).minPlayers).map(id => `HERO_${id}`));
+      for (const p of players) { delete p.teamId; delete p.isAlly; }
+      let s = initGame(mode, players, mode);
+      let [ac, holder] = s.players;
+      assert.equal(ac.auCoEggsHeld, 100, mode);
+      for (const bad of [0, 1.5, 26]) assert.ok(handleUseSkill(s, 1, 'Phát Trứng', 2, '', { amount: bad }).error, mode);
+      assert.ok(handleUseSkill(s, 1, 'Phát Trứng', 1, '', { amount: 25 }).error, mode);
+      assert.ok(handleUseSkill(s, 1, 'Lên Núi', 2).error, mode);
+      assert.equal(handleUseSkill(s, 1, 'Phát Trứng', 2, '', { amount: 25 }).success, true, mode);
+      assert.ok(handleUseSkill(s, 1, 'Phát Trứng', 2).error, mode);
+      const options = { attackerSeat: 2, bigScaled: true, isTrueDamage: true };
+      applyDamageToPlayer(s, 2, 10, 'test', 'NORMAL', false, options);
+      assert.equal(holder.auCoEggsHeld, 20, mode);
+      assert.equal(ac.auCoHatched, 5, mode);
+      ac.soldiersRemaining = 0;
+      assert.equal(handleEndTurn(s, 1).success, true, mode);
+      while (s.phase === 'AWAIT_THONG_SOAI_TARGET') handleRespondAction(s, s.waitingTargetSeat, false, null);
+      assert.equal(s.phase, 'AWAIT_ME_AU_CO', mode);
+      assert.equal(handleRespondAction(s, 1, true, '', null, null, 2).success, true, mode);
+      assert.equal(holder.auCoEggsHeld, 10, mode);
+      assert.equal(ac.auCoHatched, 15, mode);
+      holder.hp = 10;
+      applyDamageToPlayer(s, 2, 15, 'test', 'NORMAL', false, options);
+      assert.equal(s.phase, 'AWAIT_TRUNG_BACH_VIET', mode);
+      s = hydrateGameState(JSON.parse(JSON.stringify(s)), mode);
+      [ac, holder] = s.players;
+      assert.deepEqual(sanitizeGameStateForClient(s, 1).pendingTrungBachViet, { targetSeat: 2, damage: 15 }, mode);
+      assert.ok(handleRespondAction(s, 2, true, null).error, mode);
+      assert.equal(handleRespondAction(s, 1, false, null).success, true, mode);
+      assert.equal(s.phase, 'AWAIT_NEAR_DEATH', mode);
+      assert.equal(holder.hp, -5, mode);
+      assert.equal(holder.auCoEggsHeld, 10, mode);
+      assert.equal(ac.auCoHatched, 15, mode);
+    }
+  });
+
+  test('Trứng Bách Việt resumes Trảm/AOE and does not replay armor or block nonlethal Water damage', () => {
+    const setup = () => initGame('ac_combat', make4(['HERO_109', 'HERO_109', 'HERO_102', 'HERO_109']), '2v2');
+    for (const subtype of [CARD_SUBTYPES.ATTACK_NORMAL, CARD_SUBTYPES.ARROW_RAIN]) {
+      for (const accept of [true, false]) {
+        const s = setup();
+        const [attacker, target] = s.players;
+        target.hp = 1;
+        target.auCoEggsHeld = 10;
+        for (const p of s.players) p.hand = [];
+        const hit = card('hit', subtype === CARD_SUBTYPES.ATTACK_NORMAL ? 'Trảm' : 'Mưa Tên Liên Châu', subtype,
+          subtype === CARD_SUBTYPES.ATTACK_NORMAL ? CARD_CATEGORIES.BASIC : CARD_CATEGORIES.INSTANT_SCROLL);
+        attacker.hand.push(hit);
+        assert.equal(handlePlayCard(s, 1, hit.id, 2).success, true);
+        for (let i = 0; s.phase === 'AWAIT_NULLIFY' && i < 8; i++) handleRespondAction(s, s.waitingTargetSeat, false, null);
+        assert.equal(s.waitingTargetSeat, 2);
+        assert.equal(handleRespondAction(s, 2, false, null).success, true);
+        assert.equal(s.phase, 'AWAIT_TRUNG_BACH_VIET');
+        assert.equal(target.hp, 1);
+        assert.equal(handleRespondAction(s, 3, accept, null).success, true);
+        for (let i = 0; s.phase === 'AWAIT_NEAR_DEATH' && i < 8; i++) handleRespondAction(s, s.waitingTargetSeat, false, null);
+        assert.equal(target.isAlive, accept);
+        assert.equal(target.auCoEggsHeld, 0);
+        if (subtype === CARD_SUBTYPES.ATTACK_NORMAL) assert.equal(s.phase, 'PLAY');
+        else assert.ok(s.waitingTargetSeat > 2, 'AOE proceeds to next target');
+      }
+    }
+    const s = setup();
+    const holder = s.players[1];
+    holder.hp = 100;
+    holder.auCoEggsHeld = 10;
+    holder.equipments.push(createDeck104().find(c => c.id.includes('GiapDong')));
+    applyDamageToPlayer(s, 2, 40, 'test', 'WATER', false, { attackerSeat: 1, bigScaled: true, skipTriReduction: true });
+    assert.equal(s.phase, 'AWAIT_TRUNG_BACH_VIET');
+    assert.equal(s.pendingTrungBachViet.damage, 90);
+    assert.equal(handleRespondAction(s, 3, true, null).success, true);
+    assert.equal(holder.hp, 60);
+    assert.equal(holder.auCoEggsHeld, 0);
+
+    const multi = setup();
+    for (const seat of [1, 2]) {
+      const target = multi.players[seat - 1];
+      target.hp = 10;
+      target.auCoEggsHeld = 5;
+      applyDamageToPlayer(multi, seat, 20, 'test', 'NORMAL', false, { isTrueDamage: true, bigScaled: true, attackerSeat: 4 });
+    }
+    assert.equal(multi.pendingTrungBachViet.event.targetSeat, 1);
+    assert.equal(handleRespondAction(multi, 3, true, null).success, true);
+    assert.equal(multi.pendingTrungBachViet.event.targetSeat, 2);
+    assert.equal(handleRespondAction(multi, 3, true, null).success, true);
+    assert.equal(multi.phase, 'PLAY');
+    assert.deepEqual(multi.players.slice(0, 2).map(p => [p.hp, p.auCoEggsHeld]), [[10, 0], [10, 0]]);
   });
 
   console.log(`\nALL_PDF400_DEPLOY_TESTS_PASS (${passed}/${passed})`);

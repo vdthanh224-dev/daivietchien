@@ -349,7 +349,7 @@ const SKILL_TAB_DIFFS = {
   ],
   // Hồng Bàng #1-#10 Iter6C: mục tiêu luôn do người chơi chọn, không lọc theo vai ẩn.
   "101": ["Bách Việt: chọn tối đa 2 người gồm chính mình; Diệt Yêu: Không đổi.", "Người bạn chọn không làm lộ vai ẩn; binh lính Bách Việt vẫn ưu tiên kẻ vừa gây sát thương cho Lạc Long Quân.", "Không đổi"],
-  "102": ["Bọc Trứng: đặt dấu lên chính mình và địch; Lên Núi: chọn chính mình hoặc địch.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
+  "102": ["Phát Trứng và Lên Núi có thể chọn đối thủ.", "Phát Trứng, Mẫu Nghi, Lên Núi và Mẹ Âu Cơ không lọc theo vai ẩn.", "Không đổi"],
   "103": ["Văn Lang: chọn tối đa 2 người gồm chính mình; Trống Đồng: Không đổi.", "Người bạn chọn không làm lộ vai ẩn; thêm mục tiêu Văn Lang cũng do người chơi chọn.", "Không đổi"],
   "104": ["Dâng Núi: người được chọn gồm chính mình; Tản Viên: Không đổi.", "Người bạn chọn không làm lộ vai ẩn.", "Không đổi"],
   "105": ["Tranh Hôn chỉ kích khi người hồi máu thuộc phe địch (1v1 là đối thủ).", "Tranh Hôn chỉ kích khi người hồi máu thuộc phe địch theo vai; không làm lộ vai ẩn.", "Không đổi"],

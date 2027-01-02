@@ -1420,9 +1420,11 @@ func _init_all_heroes() -> void:
 	_add_hero(98, "Bùi Bị", "Đông A", 4, "Dũng Hãn", "Khi bạn sử dụng Trảm nhắm vào mục tiêu có lượng Máu hiện tại nhiều hơn bạn, đòn Trảm đó không thể bị đối phương dùng lá Đỡ triệt tiêu.", "res://assets/ui/bui_bi.png", "bui_bi")
 	_add_hero(99, "Lê Khôi", "Đông A", 4, "Khai Biên", "Mỗi khi bạn tiêu diệt thành công một người chơi khác, bạn lập tức được hồi 1 Máu và rút thêm 2 lá bài từ xấp bài rút.", "res://assets/ui/le_khoi.png", "le_khoi")
 	_add_hero(100, "Nguyễn Nhữ Lãm", "Đông A", 4, "Trấn Ải", "Bạn hoàn toàn miễn nhiễm với các lá Cẩm Nang Trì Hoãn.", "res://assets/ui/nguyen_nhu_lam.png", "nguyen_nhu_lam")
+	# ponytail: dùng ảnh đại diện chung cho đến khi có chân dung Âu Cơ.
+	_add_hero(102, "Âu Cơ", "Hồng Bàng", 560, "Trăm Trứng", "", "res://assets/ui/game_avatar.png", "au_co")
 
 func _add_hero(id: int, name: String, faction: String, hp: int, skill_name: String, skill_desc: String, avatar_path: String, slug: String, starting_hp: int = -1) -> void:
-	var skills: Array = [{"id": skill_name.to_lower().replace(" ", "_"), "name": skill_name, "desc": skill_desc}]
+	var skills: Array = [{"id": "tram_trung" if id == 102 else skill_name.to_lower().replace(" ", "_"), "name": skill_name, "desc": skill_desc}]
 	if id == 1:
 		skills = [
 			{"id": "che_no", "name": "Chế Nỏ", "desc": "Bạn có thể dùng bất kỳ lá bài Đen như lá trang bị Nỏ Thần Kim Quy. Khi sử dụng Nỏ Thần Kim Quy, bốc 1 lá bài."}
@@ -1768,7 +1770,7 @@ static func get_faction_color(faction: String) -> Color:
 		"Đại Nam": return Color(0.95, 0.4, 0.65, 1.0)
 		_: return Color(0.85, 0.85, 0.85, 1.0)
 
-const FEMALE_HERO_IDS: Array[int] = [4, 5, 6, 7, 9, 36, 43]
+const FEMALE_HERO_IDS: Array[int] = [4, 5, 6, 7, 9, 36, 43, 102]
 const FEMALE_HERO_NAMES := [
 	"lê chân", "thánh thiên", "vũ thị thục", "nàng nội", "triệu thị trinh", "bà triệu", "dương vân nga", "ỷ lan"
 ]

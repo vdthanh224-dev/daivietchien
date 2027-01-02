@@ -31,17 +31,17 @@ const BY_NAME: Dictionary = {
 			{
 				"slot": 1,
 				"name": "Trăm Trứng",
-				"desc": "Đầu trận, Âu Cơ nhận 29 Trứng. Khi Âu Cơ hoặc người ít máu nhất cùng đội sắp nhận sát thương chí tử, tiêu số Trứng bằng sát thương để chặn toàn bộ. Cuối mỗi vòng, 9 Trứng nở và rời đi, tích thành Trứng Nở; Trứng tiêu để chặn sát thương không tính vào Trứng Nở. Hết Trứng, Âu Cơ Giác Tỉnh: máu tối đa giảm 100, máu hiện tại vượt mức mới thì hạ xuống bằng mức đó, nhận Mẫu Nghi tới hết trận: đầu lượt hồi máu bằng số Trứng Nở, tối đa 16; binh lính cuối lượt gây thêm sát thương bằng 15% số Trứng Nở, làm tròn xuống.",
+				"desc": "Đầu trận nhận 100 Trứng. Phát Trứng (1 lần/giai đoạn ra bài): trao Trứng cho một người khác, tối đa 25 Trứng trên mỗi người nhận. Trứng Bách Việt: có thể tiêu toàn bộ Trứng trên người sắp hấp hối để chặn đòn đó. Dòng máu Bách Việt: người giữ Trứng mất máu mà không hấp hối thì nở tối đa 5 Trứng. Mẹ Âu Cơ: cuối lượt chọn một người cho nở tối đa 10 Trứng, hoặc bỏ 1 lá để nở tối đa 20.",
 				"origin": "Sinh 100 trứng, đưa con lên núi."
 			},
 			{
 				"slot": 2,
-				"name": "Lên Núi",
-				"desc": "Giai đoạn ra bài, mỗi 3 vòng 1 lần, bỏ 1 lá để chọn 1 người lên núi cùng Âu Cơ tới đầu lượt sau. Khoảng cách từ người khác tới người đó +1, giới hạn trữ bài của người đó +1. Đặc tính: bài khởi đầu +1.",
+				"name": "Giác Tỉnh — Mẫu Nghi & Lên Núi",
+				"desc": "Đầu lượt, nếu không còn Trứng chưa nở trên sân, giảm 100 máu tối đa và nhận hai kỹ năng. Mẫu Nghi (1 lần/giai đoạn ra bài): chọn một người hồi máu bằng số Trứng Nở (tối đa 32) hoặc tăng sát thương lính bằng 25% số Trứng Nở, làm tròn xuống. Lên Núi (1 lần/trận): Âu Cơ và một người khác giảm 30 sát thương đầu tiên mỗi vòng trong 3 vòng.",
 				"origin": "Sinh 100 trứng, đưa con lên núi."
 			}
 		],
-		"trait": "bài khởi đầu +1.",
+		"trait": "Con Rồng Cháu Tiên: nếu có Lạc Long Quân, đầu trận hai người rút thêm 2 lá, những người còn lại rút thêm 1 lá.",
 		"origin": "Sinh 100 trứng, đưa con lên núi."
 	},
 	"Hùng Vương": {
