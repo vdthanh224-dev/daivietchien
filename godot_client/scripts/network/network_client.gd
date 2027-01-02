@@ -53,18 +53,6 @@ var pending_draft_opening := false
 var return_battle_mode := ""
 var queue_next_match := false
 var last_state: Dictionary = {}
-var campaign_mode := false
-var campaign_role := "attack"
-var campaign_state: Dictionary = {}
-var _campaign_request_busy := false
-var _campaign_action_queue: Array[Dictionary] = []
-var _campaign_last_action_seq := -1
-var _campaign_stream_ready := false
-var _campaign_subscribe_at := 0
-var _campaign_last_reply_at := 0
-var _campaign_subscribing := false
-var _campaign_generation := 0
-var _campaign_retired_rooms: Array[String] = []
 var last_heartbeat_time: float = 0.0
 var last_processed_action_seq: int = -1
 
@@ -209,22 +197,6 @@ func connect_to_server(_url: String = "") -> void:
 func _process(delta: float) -> void:
 	socket.poll()
 	var state = socket.get_ready_state()
-	if not campaign_mode and _campaign_stream_ready:
-		stop_campaign_stream()
-	if state != WebSocketPeer.STATE_OPEN:
-		_campaign_stream_ready = false
-		if campaign_mode:
-			_campaign_request_busy = false
-			_campaign_action_queue.clear()
-			_campaign_subscribe_at = 0
-	if campaign_mode and str(last_state.get("status", "")) != "FINISHED" and state == WebSocketPeer.STATE_OPEN and not screenshot_test_offline:
-		var now_ms := Time.get_ticks_msec()
-		if _campaign_stream_ready and now_ms - _campaign_last_reply_at > 10000:
-			_campaign_stream_ready = false
-			_campaign_subscribe_at = 0
-		if now_ms >= _campaign_subscribe_at:
-			start_campaign_stream()
-
 	if state == WebSocketPeer.STATE_OPEN:
 		if not is_connected_to_server:
 			is_connected_to_server = true
@@ -309,32 +281,6 @@ func _handle_server_message(raw_json: String) -> void:
 		return
 
 	var msg_type = data.get("type", "")
-	if msg_type == "CAMPAIGN_STATE":
-		if not campaign_mode:
-			return
-		if not _campaign_stream_ready:
-			_campaign_subscribe_at = Time.get_ticks_msec() + 600000
-		_campaign_stream_ready = true
-		_campaign_last_reply_at = Time.get_ticks_msec()
-		if bool(data.get("actionComplete", false)):
-			_campaign_request_busy = false
-		if data.get("reply") is Dictionary:
-			var applied := apply_campaign_reply(data.reply)
-			if applied and data.reply.get("completedBattle") is Dictionary:
-				stop_campaign_stream()
-		if not _campaign_request_busy and not _campaign_action_queue.is_empty():
-			_send_campaign_action(_campaign_action_queue.pop_front())
-		return
-	if msg_type == "CAMPAIGN_ERROR":
-		_campaign_request_busy = false
-		_campaign_action_queue.clear()
-		if data.get("reply") is Dictionary:
-			apply_campaign_reply(data.reply)
-		else:
-			_campaign_stream_ready = false
-			_campaign_subscribe_at = Time.get_ticks_msec() + 5000
-		error_received.emit(str(data.get("error", "Không cập nhật được trận xuất chinh.")))
-		return
 
 	if msg_type == "PONG":
 		_retry_delay_ms = 2500
@@ -491,8 +437,8 @@ func _handle_server_message(raw_json: String) -> void:
 		log_received.emit(data["description"])
 
 func send_json(dict: Dictionary) -> void:
-	if campaign_mode and str(dict.get("action", "")) in ["GET_STATE", "PLAY_CARD", "RESPOND_ACTION", "USE_SKILL", "TOGGLE_SKILL", "END_TURN", "DISCARD_CARDS"]:
-		_send_campaign_action(dict)
+	if screenshot_test_offline and has_meta("test_outbox"):
+		get_meta("test_outbox").append(dict.duplicate(true))
 		return
 	if _chat_unavailable and dict.get("action", "") == "CHAT_UNSUBSCRIBE":
 		return
@@ -502,126 +448,6 @@ func send_json(dict: Dictionary) -> void:
 		socket.send_text(json_str)
 	else:
 		print("[NetworkClient] Cảnh báo: Socket chưa sẵn sàng để gửi!")
-
-func _send_campaign_action(payload: Dictionary) -> void:
-	if campaign_mode and bool(campaign_state.get("spectating", false)) and str(payload.get("action", "")) != "GET_STATE":
-		return
-	if _campaign_request_busy:
-		if str(payload.get("action", "")) != "GET_STATE":
-			_campaign_action_queue.append(payload.duplicate(true))
-		return
-	if _campaign_stream_ready and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		if str(payload.get("action", "")) == "GET_STATE":
-			return
-		var message := payload.duplicate(true)
-		message["battleAction"] = message.action
-		message["action"] = "CAMPAIGN_ACTION"
-		message["expectedVersion"] = int(last_state.get("version", 0))
-		message["roomId"] = room_id
-		_campaign_request_busy = true
-		socket.send_text(JSON.stringify(message))
-		return
-	if not screenshot_test_offline:
-		start_campaign_stream()
-	if str(payload.get("action", "")) == "GET_STATE" and Time.get_ticks_msec() - _campaign_last_reply_at < 5000:
-		return
-	_campaign_request_busy = true
-	var action := str(payload.get("action", ""))
-	var request := {"action": "campaign_view", "activeBattle": true} if action == "GET_STATE" else payload.duplicate(true)
-	if action != "GET_STATE":
-		request["roomId"] = room_id
-		request.erase("seat")
-		request["battleAction"] = action
-		request["action"] = "campaign_act"
-		request["expectedVersion"] = int(last_state.get("version", 0))
-	if not str(campaign_state.get("province", "")).is_empty():
-		request["province"] = str(campaign_state.province)
-	var generation := _campaign_generation
-	var reply: Dictionary = await AuthManager.expedition_action(request)
-	if generation != _campaign_generation:
-		return
-	_campaign_request_busy = false
-	if not campaign_mode:
-		_campaign_action_queue.clear()
-		return
-	if reply.has("error"):
-		error_received.emit(str(reply.error))
-		if action != "GET_STATE":
-			_campaign_action_queue.clear()
-			_send_campaign_action({"action": "GET_STATE"})
-		return
-	apply_campaign_reply(reply)
-	_campaign_last_reply_at = Time.get_ticks_msec()
-	if not _campaign_action_queue.is_empty():
-		_send_campaign_action(_campaign_action_queue.pop_front())
-
-func start_campaign_stream() -> void:
-	if not campaign_mode or str(last_state.get("status", "")) == "FINISHED" or _campaign_subscribing or screenshot_test_offline or Time.get_ticks_msec() < _campaign_subscribe_at:
-		return
-	_campaign_subscribe_at = Time.get_ticks_msec() + 5000
-	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
-		connect_to_server()
-		return
-	_campaign_subscribing = true
-	var jwt: String = await AuthManager.expedition_jwt()
-	_campaign_subscribing = false
-	if not jwt.is_empty() and campaign_mode and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		socket.send_text(JSON.stringify({"action":"CAMPAIGN_SUBSCRIBE", "accountJwt":jwt, "province":str(campaign_state.get("province", ""))}))
-		_campaign_subscribe_at = Time.get_ticks_msec() + (600000 if _campaign_stream_ready else 5000)
-
-func stop_campaign_stream() -> void:
-	if _campaign_stream_ready and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		socket.send_text(JSON.stringify({"action":"CAMPAIGN_UNSUBSCRIBE"}))
-	_campaign_stream_ready = false
-	_campaign_subscribe_at = 0
-	_campaign_last_reply_at = 0
-	_campaign_request_busy = false
-	_campaign_generation += 1
-	_campaign_action_queue.clear()
-
-func apply_campaign_reply(reply: Dictionary, switching_view := false) -> bool:
-	if switching_view:
-		stop_campaign_stream()
-		_campaign_retired_rooms.clear()
-		room_id = ""
-		last_state = {}
-	var state: Variant = reply.get("completedBattle")
-	if not (state is Dictionary):
-		state = reply.get("battleState")
-	if state is Dictionary:
-		var incoming_room := str(state.get("roomId", ""))
-		if incoming_room in _campaign_retired_rooms or (incoming_room == room_id and int(state.get("version", 0)) < int(last_state.get("version", 0))):
-			return false
-	var merged := campaign_state.duplicate()
-	merged.merge(reply, true)
-	campaign_state = merged
-	if reply.get("wallet") is Dictionary:
-		AuthManager.apply_guild_wallet(reply.wallet, int(reply.get("bossPoints", 0)))
-	if bool(reply.get("needsHero", false)):
-		my_seat = 0
-		_campaign_action_queue.clear()
-		game_state_updated.emit({})
-		return true
-	if state is Dictionary:
-		var next_room := str(state.get("roomId", ""))
-		var delta: Variant = state.get("delta")
-		var seq := int(delta.get("actionSeq", -1)) if delta is Dictionary else -1
-		if next_room != room_id:
-			if room_id.begins_with("campaign:"):
-				_campaign_retired_rooms.append(room_id)
-				if _campaign_retired_rooms.size() > 100:
-					_campaign_retired_rooms.pop_front()
-			_campaign_action_queue.clear()
-			_campaign_last_action_seq = seq
-		last_state = state
-		room_id = next_room
-		my_seat = int(reply.get("seat", 1))
-		active_mode_id = "campaign_1v1"
-		game_state_updated.emit(state)
-		if delta is Dictionary and seq > _campaign_last_action_seq:
-			_campaign_last_action_seq = seq
-			action_received.emit(delta)
-	return true
 
 func _chat_key(channel: String, target_room: String = "") -> String:
 	return "lobby" if channel == "lobby" else "battle:" + target_room

@@ -9,7 +9,7 @@ assert.equal(pool.length, 100, "100 tướng đã nối heroId");
 const outside = allHeroIds().filter(id => !isInHeroPool100(id));
 assert.equal(outside.length, 48, `48 ngoài danh sách: ${outside}`);
 
-const modes = ["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_4","ffa_8","guild_boss_solo","campaign_1v1","boss_coop"];
+const modes = ["2v2","1v1","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_4","ffa_8","guild_boss_solo","boss_coop"];
 for (const mode of modes) {
   for (const id of outside) assert.equal(isHeroAvailableInMode(id, mode), false, `${mode} ${id}`);
   assert.ok(availableHeroIds(mode).every(id => isInHeroPool100(id)), mode);

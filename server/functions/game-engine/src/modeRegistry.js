@@ -3,7 +3,6 @@
 const MODE_RULES = Object.freeze({
   "1v1": Object.freeze({ id: "1v1", minPlayers: 2, maxPlayers: 2, deckSize: 104, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) === 1 ? "dragon" : "phoenix", isAllyForSeat: seat => Number(seat) === 1, teamLabel: id => id === "dragon" ? "Phe Rồng" : "Phe Phượng" }),
   "quoc_chien": Object.freeze({ id: "quoc_chien", minPlayers: 8, maxPlayers: 8, deckSize: 208, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) % 2 === 1 ? "dragon" : "phoenix", isAllyForSeat: seat => Number(seat) % 2 === 1, teamLabel: id => id === "dragon" ? "Phe Rồng (Đội 1)" : "Phe Phượng (Đội 2)" }),
-  "campaign_1v1": Object.freeze({ id: "campaign_1v1", minPlayers: 2, maxPlayers: 2, deckSize: 104, victory: "LAST_TEAM_STANDING", teamForSeat: seat => Number(seat) === 1 ? "attacker" : "garrison", isAllyForSeat: seat => Number(seat) === 1, teamLabel: id => id === "attacker" ? "Quân xuất chinh" : "Quân đóng tỉnh" }),
   "2v2": Object.freeze({
     id: "2v2",
     minPlayers: 4,
@@ -60,13 +59,10 @@ const MODE_RULES = Object.freeze({
 });
 
 export const MODE_IDS = Object.freeze(Object.keys(MODE_RULES));
-// Chiến Dịch tách khỏi game: luật campaign_1v1 giữ để khôi phục sau,
-// nhưng không nằm trong danh mục chế độ đang mở cho client/catalog.
-export const DISABLED_MODE_IDS = Object.freeze(["campaign_1v1"]);
-export const ENABLED_MODE_IDS = Object.freeze(MODE_IDS.filter(id => !DISABLED_MODE_IDS.includes(id)));
+export const ENABLED_MODE_IDS = MODE_IDS;
 export function isModeEnabled(modeId) { return ENABLED_MODE_IDS.includes(String(modeId || "")); }
 export function getModeRules(modeId = "2v2") {
-  return MODE_RULES[String(modeId)] || null;
+  return Object.hasOwn(MODE_RULES, String(modeId)) ? MODE_RULES[String(modeId)] : null;
 }
 
 export function requireModeRules(modeId = "2v2") {

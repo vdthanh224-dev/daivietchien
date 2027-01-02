@@ -37,7 +37,7 @@ import { LOBBY_CHAT_HISTORY_LIMIT, serverChatProfile, lobbyCooldownMs, activeCha
 import { createCustomRoomStore } from "./custom_room_store.js";
 import { stripFakeAdminTitle, filterServerTitles } from "./chat_title_guard.js";
 import { createMatchmakingQueue, sanitizeCosmetic, mmMatchesAccount } from "./matchmaking_queue_store.js";
-import { CAMPAIGN_ENABLED, CAMPAIGN_DISABLED_CODE, CAMPAIGN_DISABLED_ERROR, DETACHED_FEATURES, campaignDisabledReply, isCampaignMode, isCampaignHttpAction, isCampaignWsAction, isDetachedHttpAction } from "./campaign_gate.js";
+import { DETACHED_FEATURES, isDetachedHttpAction } from "./detached_features.js";
 import { onlineRewardAction } from "./online_reward_store.js";
 import { seasonAction } from "./season_store.js";
 import { masteryAction, masteryClientRouteAllowed } from "./mastery_store.js";
@@ -85,7 +85,6 @@ let leaderboardHiddenIds = new Set(); // tombstone/chờ xóa của lần dựng
 const expeditionIpLimiter = createRateLimiter({ windowMs: 60000, max: 300 });
 const expeditionAccountLimiter = createRateLimiter({ windowMs: 60000, max: 180 });
 const expeditionViewLimiter = createRateLimiter({ windowMs: 60000, max: 60 });
-const campaignSockets = new Map(); // accountId -> socket, cho sweep đếm giờ Chiến Dịch
 const socialFriends = new Map();
 const socialRequests = new Map();
 const socialFriendsLoaded = new Set();
@@ -315,8 +314,6 @@ if (legalGateEnabled) setInterval(async () => {
       const sock = room.sockets?.get(slot.seat);
       if (slot.accountId && sock?.readyState === WebSocket.OPEN) seen.set(slot.accountId, sock);
     }
-  for (const [accountId, sock] of campaignSockets)
-    if (sock?.readyState === WebSocket.OPEN) seen.set(accountId, sock);
   for (const [accountId, sock] of seen) {
     const gate = await accountGate({$id:accountId, authIssuedAt: sock.verifiedAccountId===accountId ? sock.verifiedAuthIssuedAt : undefined}, "legal_sweep").catch(()=>null);
     if (sock.readyState !== WebSocket.OPEN) continue;
@@ -335,12 +332,8 @@ const deliverOtp = otpWebhookUrl ? async ({phone, code}) => {
   const res = await fetch(otpWebhookUrl, {method:"POST", headers:{"Content-Type":"application/json", ...(otpWebhookToken?{Authorization:`Bearer ${otpWebhookToken}`}:{})}, body:JSON.stringify({phone, code, message:`Ma OTP Dai Viet Chien cua ban la ${code}. Ma co han 5 phut.`})});
   if (!res.ok) throw new Error("otp webhook failed");
 } : null;
-// Chiến Dịch tách khỏi game: không khởi tạo runtime, không tick, không
-// nhận subscribe/action. Code campaign_runtime/campaign_store và dữ liệu
-// cũ giữ nguyên; mở lại bằng CAMPAIGN_ENABLED + createCampaignRuntime.
-const campaignRuntime = null;
 // Durable battle rooms: full authoritative state mirrored (debounced) into the
-// same private Appwrite table campaign/estate use, restored on JOIN/RECONNECT
+// same private Appwrite table used by the game, restored on JOIN/RECONNECT
 // after a Render restart. Without the key, an optional local file fallback
 // (BATTLE_STORE_FILE, dev only - Render disk is ephemeral) or disabled.
 const battleStoreFile = (typeof Deno !== "undefined" ? Deno.env?.get("BATTLE_STORE_FILE") : undefined)
@@ -362,6 +355,7 @@ async function restoreBattleRoom(roomId) {
     battleRestores.set(roomId, battleStore.load(roomId).then((room) => {
       battleRestores.delete(roomId);
       if (!room) return null;
+      if ([room.modeId, room.draft?.modeId, room.state?.modeId].some((mode) => mode && !getModeRules(mode))) return null;
       const raced = rooms.get(roomId);
       if (raced) return raced;
       rooms.set(roomId, room);
@@ -511,7 +505,7 @@ async function settleGuildMatch(room,seat) {
   if (bossAttemptId && presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) await guildBossSettle(guildDb,{uid:slot.accountId,attemptId:bossAttemptId,
     damage:state.matchStatsBySeat?.[seat]?.damageDealt||0,matchId:(room.roomId||room.draft?.roomId||room.state?.roomId)}).catch(()=>{});
   if (presenceOk && !player.abandoned && !slot.abandoned && result.lootEligible) {
-    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:(room.draft.modeId!=="campaign_1v1"&&opponentSeats.length>0)?"pvp":"npc"}).catch(()=>{});
+    if (room.draft.modeId!=="boss_coop") await meritAction(guildDb,account,{action:"merit_match",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,kind:(opponentSeats.length>0)?"pvp":"npc"}).catch(()=>{});
     await checkinAction(guildDb,account,{action:"quest_progress",matchId:room.state?.matchId?room.state.matchId+":"+seat:"",won:!!result.isWinner,pvpReal:opponents.length>0&&opponentSeats.length===opponents.length}).catch(()=>{});
     await seasonAction(guildDb,account,{action:"season_match_xp",matchId:(room.state?.matchId||room.roomId)+":"+seat,won:!!result.isWinner,mode:room.draft.modeId}).catch(()=>{});
     // G08 settle nội bộ: event chỉ qua newbie7ServerEvent source=settle,
@@ -698,7 +692,6 @@ const CUSTOM_ROOM_ACTIONS = new Set([
 const ALLOWED_WS_ACTIONS = new Set([
   "CLIENT_CAPS", "JOIN_ROOM", "INIT_GAME", "JOIN_DRAFT", "PICK_HERO", "HOVER_HERO", "GET_STATE", "PING",
   "MATCHMAKING_START", "MATCHMAKING_STOP",
-  "CAMPAIGN_SUBSCRIBE", "CAMPAIGN_ACTION", "CAMPAIGN_UNSUBSCRIBE",
   "USE_SKILL", "TOGGLE_SKILL", "PLAY_CARD", "RESPOND_ACTION", "END_TURN",
   "DISCARD_CARDS", "AI_STEP", "AI_REACTION", "CHECK_ACTIVE_MATCH", "RECONNECT_GAME", "ABANDON_MATCH", "IM_BACK", "FAST_FORWARD_MATCH",
   "SOCIAL_REGISTER", "FRIEND_LIST", "FRIEND_SEARCH", "FRIEND_REQUEST", "FRIEND_RESPOND", "FRIEND_REMOVE", "FRIEND_BLOCK", "FRIEND_UNBLOCK", "FRIEND_INVITE_ROOM",
@@ -1424,7 +1417,7 @@ if (typeof Deno !== "undefined" && typeof Deno.addSignalListener === "function" 
           lobbyChatFlushTimer = null;
         }
         try {
-          await Promise.all([flushLobbyChatMessages(), campaignRuntime?.flush(), battleStore.flush()]);
+          await Promise.all([flushLobbyChatMessages(), battleStore.flush()]);
         } catch (_err) {
           // Best-effort flush before process exit.
         }
@@ -1790,7 +1783,7 @@ function canonicalTeamId(modeId, seat) {
   if (mode === "ffa_8" || mode === "ffa_4") return `seat:${n}`;
   if (mode.startsWith("dynasty_")) return "dynasty";
   if (mode === "boss_coop") return n === 4 ? "boss" : "defenders";
-  if (mode === "1v1" || mode === "campaign_1v1") return n === 1 ? "dragon" : "phoenix";
+  if (mode === "1v1") return n === 1 ? "dragon" : "phoenix";
   return (n === 1 || n === 4) ? "dragon" : "phoenix";
 }
 function canonicalIsDragon(modeId, seat) {
@@ -1806,7 +1799,7 @@ function randomTeamSeats(count = 4, modeId = "2v2") {
   return new Set(seats);
 }
 
-function draftSeatCount(modeId) { return ["guild_boss_solo","1v1","campaign_1v1"].includes(modeId) ? 2 : modeId === "dynasty_5" ? 5 : (["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId) ? 8 : 4); }
+function draftSeatCount(modeId) { return ["guild_boss_solo","1v1"].includes(modeId) ? 2 : modeId === "dynasty_5" ? 5 : (["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId) ? 8 : 4); }
 function arrangeDraftSlots(slots, modeId) {
   if (!String(modeId).startsWith("dynasty_")) return slots;
   // Assign seats once per room, independently of join order. The king occupies seat 1.
@@ -2393,7 +2386,6 @@ function tickDraftRoom(roomId, room) {
 }
 
 setInterval(() => {
-  if (campaignRuntime) void campaignRuntime.tick();
   // G06 DD211/DD29 va sot: socket nua mo (mat mang khong FIN) o phong hen/
   // sanh khong nam trong rooms tran nen truoc day khong ai dong, an han 60s
   // khong bao gio bat dau va ghe ma giu phong vo han. Client PING 10s/lan;
@@ -2417,7 +2409,7 @@ setInterval(() => {
   if (rooms.size === 0) return;
   const now = Date.now();
   for (const [roomId, room] of rooms.entries()) {
-    if (!room) continue; if(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId)){rooms.delete(roomId);continue;}
+    if (!room) continue;
     try {
       const isFinished = room.state && room.state.status === "FINISHED";
       const noSockets = !room.sockets || room.sockets.size === 0;
@@ -2561,7 +2553,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const catalogVersion=(hid?("hero"+hid+":"):"full:")+createHash("sha256").update(JSON.stringify([avail,tabs,heroKySuView(),freeWeeklyHeroIds()])).digest("hex").slice(0,16);
         if(input.clientVersion===catalogVersion) return reply({ok:true,unchanged:true,catalogVersion});
         const filt=o=>!hid?o:Array.isArray(o)?o.filter(x=>Number(x?.heroId)===hid):Object.fromEntries(Object.entries(o).filter(([k])=>Number(k)===hid));
-        return reply({ok:true,catalogVersion,cache:"versioned",campaignEnabled:CAMPAIGN_ENABLED,features:DETACHED_FEATURES,heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
+        return reply({ok:true,catalogVersion,cache:"versioned",features:DETACHED_FEATURES,heroAvailability:filt(avail),heroSkillTabs:filt(tabs),heroKySu:ky,kySuVersion:KY_SU_VERSION,freeWeeklyHeroIds:freeWeeklyHeroIds()}); }
       if(String(input.action).startsWith("account_level_")||input.action==="hero_level_upgrade") {
         const result=await accountLevelAction(guildDb,account,input);
         return reply(result, result?.error?400:200);
@@ -2602,7 +2594,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       if(String(input.action).startsWith("event_")) return reply(await eventAction(guildDb,account,input));
       if(String(input.action).startsWith("season_") && input.action!=="season_match_xp") return reply(await seasonAction(guildDb,account,input));
       if(String(input.action).startsWith("merit_") && input.action!=="merit_match") return reply(await meritAction(guildDb,account,input));
-      if(isDetachedHttpAction(input.action)) return reply(campaignDisabledReply(),403);
+      if(isDetachedHttpAction(input.action)) return reply({ ok: false, error: "Tính năng không có trong game.", code: "feature_unavailable" }, 403);
       if(["checkin_view","checkin_claim","daily_quest_claim","checkin_milestone_claim","checkin_milestone_claim_all"].includes(input.action)) return reply(await checkinAction(guildDb,account,input));
       if(["newbie7_view","newbie7_claim"].includes(input.action)){
         // G08 router: chỉ allowlist view/claim, payload client giả
@@ -2632,7 +2624,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         await tx.put("guild_members", account.$id, m);
         return { ok:true, part, granted:g, walletDelta:g };
       }));
-      if(String(input.action).startsWith("mm_") && (isCampaignMode(input.modeId) || isCampaignMode(input.room?.modeId))) return reply(campaignDisabledReply(),403);
       if(String(input.action).startsWith("mm_")) {
         if(["mm_enqueue","mm_join","mm_find"].includes(input.action)){
           // Mode cổng khóa lấy từ phòng server, không tin client khai boss_coop lách PvP.
@@ -2671,7 +2662,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
       }
       if(String(input.action).startsWith("gacha_")) return reply(await gachaAction(guildDb,account,input));
       if(String(input.action).startsWith("mastery_")) { if(!masteryClientRouteAllowed(input.action)) return reply({error:"mastery_action_forbidden",code:"mastery_action_forbidden"},403); return reply(await masteryAction(guildDb,account,input)); }
-      if(isCampaignHttpAction(input.action)) return reply(campaignDisabledReply(),403);
       if(input.action==="admin_caps_meter_view"){if(!accountIsAdmin(account))return reply({error:"Chỉ admin"},403);
         return reply({ok:true,capsMeter:capsMeter.report(Date.now()),
           coreLoop:{collectionEnabled:coreLoopStore.collectionEnabled,storedEvents:coreLoopStore.size}});}
@@ -2720,19 +2710,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     let messageQueue = Promise.resolve();
     let rateWindowStartedAt = Date.now();
     let rateWindowCount = 0;
-    let campaignAccount = null;
-    let campaignLease = null;
-    const campaignListener = reply => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "CAMPAIGN_STATE", reply }));
-    };
-    const leaveCampaign = async () => {
-      if (campaignLease) clearTimeout(campaignLease);
-      campaignLease = null;
-      const uid = campaignAccount?.$id;
-      if (uid && campaignSockets.get(uid) === socket) campaignSockets.delete(uid);
-      campaignAccount = null;
-      if (uid && campaignRuntime) await campaignRuntime.unsubscribe(uid, campaignListener);
-    };
 
     socket.onopen = () => {
       socket.capsConnId = `c${++capsConnSeq}`;
@@ -2781,10 +2758,10 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
         const roomId = resolveMatchmakingRoomId(requestedRoomId);
         const requestSeat = normalizeSeat(payload.seat);
 
-        // Gate trung tâm: mọi hành động chơi (trận/campaign/pick/hover/check/abandon)
+        // Gate trung tâm: mọi hành động chơi (trận/pick/hover/check/abandon)
         // kiểm lại tài khoản/pháp lý, cache 10 giây/socket tránh dội DB.
-        if (!["PING","CLIENT_CAPS","CAMPAIGN_UNSUBSCRIBE","CHAT_UNSUBSCRIBE"].includes(action)) {
-          const gateId = socket.verifiedAccountId || campaignAccount?.$id
+        if (!["PING","CLIENT_CAPS","CHAT_UNSUBSCRIBE"].includes(action)) {
+          const gateId = socket.verifiedAccountId
             || rooms.get(roomId)?.draft?.slots?.find((x)=>x.seat===currentSeat)?.accountId || "";
           if (gateId) {
             const cache = socket._gateCache;
@@ -2803,48 +2780,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
             }
           }
         }
-        if (action.startsWith("CAMPAIGN_")) {
-          if (isCampaignWsAction(action)) {
-            socket.send(JSON.stringify({ type: "CAMPAIGN_ERROR", error: CAMPAIGN_DISABLED_ERROR, code: CAMPAIGN_DISABLED_CODE, campaignEnabled: false }));
-            return;
-          }
-          try {
-            if (!campaignRuntime && action !== "CAMPAIGN_UNSUBSCRIBE") throw Error(CAMPAIGN_DISABLED_ERROR);
-            if (action === "CAMPAIGN_UNSUBSCRIBE") {
-              await leaveCampaign();
-            } else if (action === "CAMPAIGN_SUBSCRIBE") {
-              const account = await guildAccount(payload.accountJwt);
-              if(account?.$id&&guildDb) await backfillDisplayName(guildDb,account,accountIsAdmin(account));
-              if (!account?.$id) throw Error("Vui lòng đăng nhập lại.");
-              { const _g = await accountGate(account, "campaign"); if (_g) throw Error(_g.error || "Tài khoản bị khóa."); }
-              if (socket.readyState !== WebSocket.OPEN) return;
-              if (campaignAccount && campaignAccount.$id !== account.$id) await leaveCampaign();
-              { const _m=await guildDb.get("guild_members",account.$id); account.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
-              campaignAccount = account; campaignSockets.set(account.$id, socket); socket.verifiedAccountId = account.$id; socket.verifiedAuthIssuedAt = account.authIssuedAt || 0;
-              await campaignRuntime.subscribe(account, campaignListener, payload.province);
-              if (socket.readyState !== WebSocket.OPEN) { await leaveCampaign(); return; }
-              // Same account binding as the 2v2 draft; refresh it periodically.
-              if (campaignLease) clearTimeout(campaignLease);
-              campaignLease = setTimeout(() => { void leaveCampaign().catch(console.error); }, 12 * 60 * 1000);
-            } else {
-              if (!campaignAccount) throw Error("Cần kết nối lại trận xuất chinh.");
-              { const _m=await guildDb.get("guild_members",campaignAccount.$id); campaignAccount.heroLevels=normalizeHeroLevels(_m?.heroLevels); }
-              const reply = await campaignRuntime.action(campaignAccount, { ...payload, action: "campaign_act" });
-              socket.send(JSON.stringify({ type: "CAMPAIGN_STATE", reply, actionComplete: true }));
-            }
-          } catch (error) {
-            let reply;
-            if (action === "CAMPAIGN_ACTION" && campaignAccount) {
-              reply = await campaignRuntime.action(campaignAccount, { action:"campaign_view", activeBattle:true }).catch(() => null);
-            }
-            socket.send(JSON.stringify({ type: "CAMPAIGN_ERROR", error: error.message, reply }));
-          }
-          return;
-        }
-
-        if (isCampaignMode(modeId) || isCampaignMode(payload.mode) ||
-            isCampaignMode(rooms.get(roomId)?.draft?.modeId) || isCampaignMode(rooms.get(roomId)?.state?.modeId)) {
-          return socket.send(JSON.stringify({ type: "ERROR", error: CAMPAIGN_DISABLED_ERROR, code: CAMPAIGN_DISABLED_CODE, campaignEnabled: false }));
+        if ([modeId, payload.mode].some((mode) => mode && !getModeRules(mode))) {
+          return socket.send(JSON.stringify({ type: "ERROR", error: "Chế độ chơi không hợp lệ" }));
         }
         if (action === "CLIENT_CAPS") {
           const ack = clientCapsPolicy(payload, { CLIENT_MIN_VERSION: envGet("CLIENT_MIN_VERSION"),
@@ -3302,7 +3239,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
         let room = rooms.get(roomId);
         if (!room && isJoinAction) room = await restoreBattleRoom(roomId);
-        if(action!=="ABANDON_MATCH"&&action!=="CHECK_ACTIVE_MATCH"&&(isCampaignMode(room?.draft?.modeId)||isCampaignMode(room?.state?.modeId)||isCampaignMode(room?.modeId))) return socket.send(JSON.stringify({type:"ERROR",...campaignDisabledReply()}));
 
         // A. KHỞI TẠO HOẶC THAM GIA PHÒNG CHỌN TƯỚNG
         if (action === "JOIN_DRAFT") {
@@ -3672,7 +3608,7 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           const _allOwners=[...(existingRoom?.draft?.slots||[]),...(existingRoom?.state?.players||[])].map(e=>String(e?.userId||"")).filter(x=>x&&x!=="empty"&&!/^(bot_|ai_)/i.test(x)); const ownerMatches = _allOwners.some(x=>x===claimedId||x.startsWith(claimedId+"_")) || (!existingRoom && ownerKnown===false);
           const inDraft = !!existingRoom?.draft && !existingRoom.draft.isCompleted && !!draftSlot && !draftSlot.isAI;
           const inBattle = existingRoom?.state?.status === "PLAYING" && !!player && player.abandoned !== true;
-          const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle) && !(isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId));
+          const hasActive = !!existingRoom && ownerMatches && (inDraft || inBattle);
           if (action === "CHECK_ACTIVE_MATCH") {
             return socket.send(JSON.stringify({
               type: "ACTIVE_MATCH_STATUS",
@@ -3692,8 +3628,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
           // abandoned; a live seat becomes AI-controlled (same rule as a
           // disconnect) and is marked abandoned + disconnected so it earns
           // no stay-in-match reward, while teammates/opponents keep playing.
-          if ((!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) && ownerMatches) { if(existingRoom)rooms.delete(roomId); else await battleStore.remove(roomId); battleStore.cancel?.(roomId); return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true })); }
-          if (!existingRoom || existingRoom.state?.status === "FINISHED" || isCampaignMode(existingRoom?.draft?.modeId)||isCampaignMode(existingRoom?.state?.modeId)||isCampaignMode(existingRoom?.modeId)) { if(!ownerMatches) return socket.send(JSON.stringify({type:"ERROR",error:"Trận dang dở không thuộc tài khoản này"})); if(existingRoom)rooms.delete(roomId);
+          if ((!existingRoom || existingRoom.state?.status === "FINISHED") && ownerMatches) { if(existingRoom)rooms.delete(roomId); else await battleStore.remove(roomId); battleStore.cancel?.(roomId); return socket.send(JSON.stringify({ type: "MATCH_ABANDONED", roomId, seat, alreadyGone: true })); }
+          if (!existingRoom || existingRoom.state?.status === "FINISHED") { if(!ownerMatches) return socket.send(JSON.stringify({type:"ERROR",error:"Trận dang dở không thuộc tài khoản này"})); if(existingRoom)rooms.delete(roomId);
             
             else await battleStore.remove(roomId); battleStore.cancel?.(roomId);
             let penalty = null;
@@ -3876,7 +3812,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
     socket.onclose = () => {
       if (socket.capsConnId) { capsSockets.delete(socket.capsConnId); try { capsMeter.disconnect(socket.capsConnId); } catch {} }
-      void leaveCampaign().catch(error => console.error("[Campaign disconnect]", error.message));
       unregisterMatchmakingSocket(socket);
       const leftCustom = customRoomStore.handleDisconnect(socket);
       if ((leftCustom?.removed || leftCustom?.held) && leftCustom.room) broadcastCustomRoomState(leftCustom.room); // G06 DD211: bao ca ghe dang giu cho an han
@@ -3968,8 +3903,8 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
 
       let room = rooms.get(roomId);
       if (!room) room = await restoreBattleRoom(roomId);
-      if (isCampaignMode(modeId) || isCampaignMode(payload.mode) || isCampaignMode(room?.draft?.modeId) || isCampaignMode(room?.state?.modeId)) {
-        return new Response(JSON.stringify({ success: false, ...campaignDisabledReply() }), { status: 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+      if ([modeId, payload.mode].some((mode) => mode && !getModeRules(mode))) {
+        return new Response(JSON.stringify({ success: false, error: "Chế độ chơi không hợp lệ" }), { status: 400, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
       }
       const httpAccount = payload.accountJwt ? await guildAccount(payload.accountJwt).catch(() => null) : null;
               if(httpAccount?.$id) if(guildDb) await backfillDisplayName(guildDb,httpAccount,accountIsAdmin(httpAccount));
@@ -4063,7 +3998,6 @@ Deno.serve({ hostname: Deno.env.get("BIND_HOST") || "0.0.0.0", port: Number(Deno
     commit: healthCommit({ RENDER_GIT_COMMIT: envGet("RENDER_GIT_COMMIT"), HEALTH_HIDE_COMMIT: envGet("HEALTH_HIDE_COMMIT") }),
     activeRooms: rooms.size,
     activeConnections: totalConnections,
-    campaignEnabled: CAMPAIGN_ENABLED,
     features: DETACHED_FEATURES,
     battlePersistence: STAGING_TEST ? "staging-ram" : (guildDb ? "appwrite-private-v1" : (battleStore.enabled ? "local-file-fallback" : "disabled-no-key")),
     ...(STAGING_TEST ? { stagingTest: true, stagingDbStats: guildDb.stats } : {}),

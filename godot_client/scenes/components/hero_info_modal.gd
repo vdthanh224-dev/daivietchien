@@ -139,7 +139,6 @@ func display_general(g: Dictionary, my_seat: int = 1, context: Dictionary = {}) 
 	var hp := int(g.get("hp", 4))
 	var max_hp := int(g.get("max_hp", 4))
 	var alive := bool(g.get("is_alive", true))
-	var soldier := bool(g.get("is_campaign_soldier", false))
 	var hero: Dictionary = g.get("hero_data", {})
 	var hero_id := int(g.get("hero_id", hero.get("id", str(g.get("heroId", "")).trim_prefix("HERO_"))))
 	var avatar = g.get("avatar_node")
@@ -152,18 +151,18 @@ func display_general(g: Dictionary, my_seat: int = 1, context: Dictionary = {}) 
 	%Identity.text = " · ".join(identity.filter(func(part): return not part.is_empty()))
 	%Identity.add_theme_color_override("font_color", accent)
 	%Faction.text = str(g.get("faction", hero.get("faction", "Đại Việt")))
-	%Level.visible = hero_id > 0 and not soldier
+	%Level.visible = hero_id > 0
 	if %Level.visible:
 		level_badge.set_level(true, int(g.get("hero_level", 1)))
 	%PortraitBg.texture = BG_NEUTRAL if bool(context.get("neutral", false)) else BG_DRAGON if dragon else BG_PHOENIX
 	var frame := _surface(INK, accent.darkened(0.35), 2, 2)
 	frame.set_border_width_all(2)
 	portrait_card.add_theme_stylebox_override("panel", frame)
-	# The avatar is the authoritative portrait for campaign units, bosses and equipped skins.
+	# The avatar is the authoritative portrait for bosses and equipped skins.
 	hero_portrait.texture = avatar.portrait_rect.texture if is_instance_valid(avatar) else null
 	if not hero_portrait.texture:
 		var skin := str(g.get("skin_id", g.get("skinId", "default")))
-		hero_portrait.texture = preload("res://assets/ui/campaign_soldier.svg") if soldier else HeroDatabase.get_avatar_texture_for_skin(str(hero.get("avatar", "")), hero_id, skin)
+		hero_portrait.texture = HeroDatabase.get_avatar_texture_for_skin(str(hero.get("avatar", "")), hero_id, skin)
 	hero_portrait.self_modulate = Color.WHITE if alive else Color("#a5aaa6")
 
 	_populate_stats(g, context, hp, max_hp, own, alive)
@@ -363,8 +362,6 @@ func _populate_stats(g: Dictionary, context: Dictionary, hp: int, max_hp: int, o
 func _populate_skills(g: Dictionary, context: Dictionary, hero_id: int) -> void:
 	_clear(%SkillsList)
 	var skills: Array = context.get("skills", HeroDatabase.get_hero_skills(hero_id) if hero_id > 0 else [])
-	if bool(g.get("is_campaign_soldier", false)) and bool(g.get("elite", false)) and skills.is_empty():
-		skills = [{"name": "Lính tinh anh", "desc": "Mỗi giai đoạn Rút Bài, rút thêm 1 lá."}]
 	for skill in skills:
 		if skill is Dictionary:
 			%SkillsList.add_child(_entry(str(skill.get("name", "Kỹ năng")), str(skill.get("desc", "")), str(skill.get("type", ""))))

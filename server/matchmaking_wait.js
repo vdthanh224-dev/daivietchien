@@ -5,7 +5,7 @@ export const MATCHMAKING_WAIT_PER_PLAYER_SEC = 8;
 export const MATCHMAKING_WAIT_MAX_SEC = 32;
 
 export function matchmakingRequiredHumans(modeId) {
-  if (modeId === "campaign_1v1" || modeId === "guild_boss_solo") return 1; if (modeId === "1v1") return 2;
+  if (modeId === "guild_boss_solo") return 1; if (modeId === "1v1") return 2;
   if (modeId === "boss_coop") return 3;
   if (modeId === "dynasty_5") return 5;
   if (["dynasty_8","quoc_chien","4v4","ffa_8"].includes(modeId)) return 8;

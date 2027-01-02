@@ -2550,7 +2550,7 @@ func expedition_action(input: Dictionary) -> Dictionary:
 	var uid := current_user_id
 	if _guild_busy: return {"error":"Đang xử lý giao dịch trước."}
 	_guild_busy = true
-	if input.get("action") in ["donate", "estate_build"]:
+	if input.get("action") == "donate":
 		var saved := [false]
 		_profile_last_save_ok = false
 		save_profile_to_appwrite(func(): saved[0] = true,true)

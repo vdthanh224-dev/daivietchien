@@ -86,14 +86,12 @@ func _check() -> void:
 	battle.is_waiting_dodge = true
 	battle.current_reaction_required_type = "Diệu Kế Phá Mưu"
 	battle.selected_dodge_card_ui = battle.hand_container.get_child(0)
-	net.campaign_mode = true
-	net._campaign_request_busy = true
+	net.set_meta("test_outbox", [])
 	battle._on_dodge_confirmed()
-	assert(net._campaign_action_queue.back().cardId == "nullify-104")
+	assert(net.get_meta("test_outbox").back().cardId == "nullify-104")
 	assert(battle.showcase_entries.back().node == before, "Unconfirmed response was presented twice")
-	net._campaign_action_queue.clear()
-	net._campaign_request_busy = false
-	net.campaign_mode = false
+	net.get_meta("test_outbox").clear()
+	net.remove_meta("test_outbox")
 	state.players[0].hand = []
 	state.phase = "PLAY"
 	state.waitingTargetSeat = 0

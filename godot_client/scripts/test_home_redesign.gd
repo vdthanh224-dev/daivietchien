@@ -143,7 +143,6 @@ func _run_2v2_matchmaking_loop(_status_lbl: Label, _timer_lbl: Label, _slot_node
 	await _settle()
 	assert(home._active_hero_id == 22 and home._home_hero_name.text == "Ngô Quyền")
 	assert(home.hero_sprite.texture == home._top_avatar_rect.texture)
-	assert(home._home_campaign_status.text.contains("Lv.8"))
 	account.current_profile_bg = 9
 	account.profile_updated.emit()
 	assert(home._active_hero_id == 9 and home._home_hero_name.text == "Triệu Thị Trinh")
@@ -167,16 +166,12 @@ func _run_2v2_matchmaking_loop(_status_lbl: Label, _timer_lbl: Label, _slot_node
 			root.size = dimensions
 			await _settle()
 			var bounds := Rect2(Vector2.ZERO, root.get_visible_rect().size)
-			for control in [home._home_profile, home._home_utilities, home._home_campaign, home.battle_cta_btn, home._home_footer, home._home_avatar_button, home.hero_sprite]:
+			for control in [home._home_profile, home._home_utilities, home.battle_cta_btn, home._home_footer, home._home_avatar_button, home.hero_sprite]:
 				_inside(control, bounds, control.name)
 			assert(not home._home_profile.get_global_rect().intersects(home._home_utilities.get_global_rect()), "Profile overlaps currencies")
 			assert(not home._battle_card_title_lbl.get_global_rect().intersects(home.battle_cta_btn.get_global_rect()), "Title overlaps the 2v2 button")
 			if home._home_battle_subtitle.visible:
 				assert(not home._home_battle_subtitle.get_global_rect().intersects(home.battle_cta_btn.get_global_rect()), "Subtitle overlaps the 2v2 button")
-			for label in [home._home_campaign_title, home._home_campaign_name, home._home_campaign_status]:
-				_inside(label, home._home_campaign.get_global_rect(), "Campaign card text")
-			assert(not home._home_campaign_title.get_global_rect().intersects(home._home_campaign_name.get_global_rect()), "Campaign title overlaps name")
-			assert(not home._home_campaign_name.get_global_rect().intersects(home._home_campaign_status.get_global_rect()), "Campaign name overlaps status")
 			assert(not home.battle_cta_btn.get_global_rect().intersects(home._home_mode_row.get_global_rect()), "CTA overlaps mode buttons")
 			assert(not home._home_avatar_button.get_global_rect().intersects(home._home_chat.toggle_button.get_global_rect()), "Avatar button overlaps chat")
 			home._show_profile_bg_selection_modal()
@@ -216,24 +211,7 @@ func _run_2v2_matchmaking_loop(_status_lbl: Label, _timer_lbl: Label, _slot_node
 		return
 	root.size = Vector2i(640, 360)
 	await _settle()
-	home._home_campaign.pressed.emit()
-	await create_timer(0.25).timeout
-	assert(home.modal_overlay.visible and current_scene == home)
-	assert(home._campaign_intro_status.text.contains("Lv.7") and home._campaign_intro_status.text.contains("Lv.8"))
-	_inside(home._campaign_intro_action, home.modal_scroll.get_global_rect(), "Campaign introduction action")
-	await _capture("campaign-intro-640x360")
-	account.profile_sync = account.ProfileSync.FAILED
-	account.profile_updated.emit()
-	assert(home._campaign_intro_action.text == "Tải lại hồ sơ")
-	account.current_level = 8
-	account.profile_sync = account.ProfileSync.LOADING
-	account.profile_updated.emit()
-	assert(home._home_campaign_status.text == "Đang tải hồ sơ…")
-	assert(home._campaign_intro_action.disabled)
-	account.profile_sync = account.ProfileSync.READY
-	account.profile_updated.emit()
-	assert(home._home_campaign_status.text.contains("Vào chiến dịch"))
-	assert(not home._campaign_intro_action.disabled and home._campaign_intro_action.text.contains("Vào chiến dịch"))
+	assert(home.find_child("CampaignButton", true, false) == null, "Removed mode must not appear on the home screen")
 	account.is_logged_in = false
 	home.queue_free()
 	await _settle()
@@ -298,5 +276,5 @@ func is_dev_machine() -> bool:
 	_inside(auth.submit_btn, auth.center_auth_card.get_global_rect(), "Keyboard submit")
 	auth.queue_free()
 	await _settle()
-	print("PASS home avatar/skin sync, fallback, modes, minimized matchmaking, Lv.8, mobile/PC bounds, reward navigation and auth/recovery/keyboard")
+	print("PASS home avatar/skin sync, fallback, modes, minimized matchmaking, mobile/PC bounds, reward navigation and auth/recovery/keyboard")
 	quit()

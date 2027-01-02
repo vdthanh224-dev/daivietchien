@@ -20,7 +20,6 @@ const COLOR_TEXT_GOLD = Color(0.96, 0.82, 0.32, 1.0)
 const COLOR_SHADOW = Color(0.0, 0.0, 0.0, 0.45)
 const COLOR_SHADOW_DEEP = Color(0.0, 0.0, 0.0, 0.65)
 
-const CAMPAIGN_MIN_LEVEL := 8
 const MATCHMAKING_TITLES := {
 	"2v2": "2v2 Xếp hạng",
 	"dynasty_5": "Vương Triều 5 người",
@@ -44,12 +43,6 @@ var _home_deck: Control
 var _home_battle_panel: Panel
 var _home_battle_subtitle: Label
 var _home_mode_row: HBoxContainer
-var _home_campaign: Button
-var _home_campaign_title: Label
-var _home_campaign_name: Label
-var _campaign_intro_status: Label
-var _campaign_intro_action: Button
-var _home_campaign_status: Label
 var _home_hero_name: Label
 var _home_avatar_button: Button
 var _home_kicker: Label
@@ -376,8 +369,7 @@ func _layout_home() -> void:
 	var deck_y := header_h + (view.y - header_h - footer_h - deck_height) * 0.5
 	_home_deck.position = Vector2(left + width - deck_width, deck_y)
 	_home_deck.size = Vector2(deck_width, deck_height)
-	var campaign_h := 72.0 if view.y < 390 else (90.0 if compact else 132.0)
-	var battle_h := deck_height - campaign_h - 12
+	var battle_h := deck_height
 	_home_battle_panel.size = Vector2(deck_width, battle_h)
 	var inset := 14.0 if compact else 20.0
 	_battle_card_title_lbl.position = Vector2(inset, 10 if compact else 20)
@@ -400,21 +392,6 @@ func _layout_home() -> void:
 	battle_cta_btn.size = Vector2(deck_width - inset * 2, cta_height)
 	_home_mode_row.position = Vector2(inset, mode_y)
 	_home_mode_row.size = Vector2(deck_width - inset * 2, mode_height)
-	_home_campaign.position = Vector2(0, battle_h + 12)
-	_home_campaign.size = Vector2(deck_width, campaign_h)
-	UIScaleManager.scale_node_font(_home_campaign_title, 16 if compact else 25)
-	UIScaleManager.scale_node_font(_home_campaign_name, 12 if compact else 17)
-	UIScaleManager.scale_node_font(_home_campaign_status, 11 if compact else 15)
-	var campaign_lines := [_home_campaign_title, _home_campaign_name, _home_campaign_status]
-	var text_height := 0.0
-	for label in campaign_lines:
-		label.size = Vector2(deck_width - inset * 2, label.get_combined_minimum_size().y)
-		text_height += label.size.y
-	var gap := 0.0 if view.y < 390 else (1.0 if compact else 4.0)
-	var campaign_y := maxf(2, (campaign_h - text_height - gap * 2) * 0.5)
-	for label in campaign_lines:
-		label.position = Vector2(inset, campaign_y)
-		campaign_y += label.size.y + gap
 	mode_drawer_panel.position = _home_deck.position + Vector2(0, 4)
 	mode_drawer_panel.size = Vector2(deck_width, minf(available, 390))
 	var portrait_h := minf(318.0, deck_height - 76)
@@ -481,45 +458,6 @@ func _open_reward_hub() -> void:
 	_show_modal("NHẬN THƯỞNG", content)
 	_update_checkin_button_status()
 	_update_quest_nav_indicator()
-
-func _campaign_entry_status() -> String:
-	if not AuthManager.is_logged_in:
-		return "Cần đăng nhập"
-	match AuthManager.profile_sync:
-		AuthManager.ProfileSync.IDLE, AuthManager.ProfileSync.LOADING:
-			return "Đang tải hồ sơ…"
-		AuthManager.ProfileSync.FAILED:
-			return "Chưa tải được hồ sơ"
-	if AuthManager.current_level < CAMPAIGN_MIN_LEVEL:
-		return "Mở ở Lv.%d" % CAMPAIGN_MIN_LEVEL
-	return ""
-
-func _update_campaign_entry() -> void:
-	var status := _campaign_entry_status()
-	_home_campaign_status.text = status if not status.is_empty() else "Vào chiến dịch  →"
-	_home_campaign.accessibility_name = "Chiến Dịch Trịnh–Nguyễn. " + _home_campaign_status.text
-	if not is_instance_valid(_campaign_intro_action):
-		return
-	if not AuthManager.is_logged_in:
-		_campaign_intro_status.text = "Đăng nhập để xác nhận cấp tài khoản và vào Chiến Dịch."
-		_campaign_intro_action.text = "Đăng nhập"
-		_campaign_intro_action.disabled = false
-	elif AuthManager.profile_sync == AuthManager.ProfileSync.FAILED:
-		_campaign_intro_status.text = "Chưa tải được cấp tài khoản. Kiểm tra kết nối rồi thử lại."
-		_campaign_intro_action.text = "Tải lại hồ sơ"
-		_campaign_intro_action.disabled = false
-	elif AuthManager.profile_sync != AuthManager.ProfileSync.READY:
-		_campaign_intro_status.text = "Đang tải hồ sơ để kiểm tra cấp tài khoản."
-		_campaign_intro_action.text = "Đang tải hồ sơ…"
-		_campaign_intro_action.disabled = true
-	elif not status.is_empty():
-		_campaign_intro_status.text = "Bạn đang ở Lv.%d. Đạt Lv.%d tài khoản để tham gia." % [AuthManager.current_level, CAMPAIGN_MIN_LEVEL]
-		_campaign_intro_action.text = "Đã hiểu"
-		_campaign_intro_action.disabled = false
-	else:
-		_campaign_intro_status.text = "Tài khoản đã đủ cấp tham gia."
-		_campaign_intro_action.text = "Vào chiến dịch  →"
-		_campaign_intro_action.disabled = false
 
 func _update_home_rewards() -> void:
 	if is_instance_valid(_home_reward_dot):
@@ -707,46 +645,6 @@ func _build_left_character_column() -> void:
 func _refresh_left_character_cards() -> void:
 	pass
 
-func _open_north_map() -> void:
-	if _campaign_entry_status().is_empty():
-		get_tree().change_scene_to_file("res://scenes/north_map.tscn")
-		return
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 10)
-	var banner := TextureRect.new()
-	banner.texture = preload("res://assets/ui/campaign_frontline.webp")
-	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	banner.custom_minimum_size.y = 86 if size.y < 480 else 142
-	banner.mouse_filter = MOUSE_FILTER_IGNORE
-	content.add_child(banner)
-	var inset := MarginContainer.new()
-	inset.add_theme_constant_override("margin_left", 16)
-	inset.add_theme_constant_override("margin_right", 16)
-	content.add_child(inset)
-	var details := VBoxContainer.new()
-	details.add_theme_constant_override("separation", 9)
-	inset.add_child(details)
-	var description := _home_label(details, "Chọn phe Trịnh hoặc Nguyễn. Điều quân trên bản đồ, đánh chiếm và bảo vệ các tỉnh cho phe mình.", 16)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_campaign_intro_status = _home_label(details, "", 15, Color("#f2d9aa"))
-	_campaign_intro_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_campaign_intro_action = _home_button(details, "", func():
-		if _campaign_entry_status().is_empty():
-			_open_north_map()
-		elif not AuthManager.is_logged_in:
-			_request_campaign_login()
-		elif AuthManager.is_logged_in and AuthManager.profile_sync == AuthManager.ProfileSync.FAILED:
-			AuthManager.fetch_account_info()
-		else:
-			_hide_modal()
-	, true)
-	_update_campaign_entry()
-	_show_modal("TRỊNH–NGUYỄN PHÂN TRANH", content)
-
-func _request_campaign_login() -> void:
-	get_tree().change_scene_to_file("res://scenes/auth_login.tscn")
-
 func _on_left_hero_prev_page() -> void:
 	pass
 
@@ -843,43 +741,6 @@ func _build_right_action_deck() -> void:
 	_custom_room_nav_btn.custom_minimum_size.y = 32
 	_custom_room_nav_btn.size_flags_horizontal = SIZE_EXPAND_FILL
 	UIScaleManager.scale_node_font(_custom_room_nav_btn, 14)
-	_home_campaign = _home_button(_home_deck, "", _open_north_map)
-	_home_campaign.name = "CampaignButton"
-	_home_campaign.clip_contents = true
-	var art := TextureRect.new()
-	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	art.texture = preload("res://assets/ui/campaign_frontline.webp")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = MOUSE_FILTER_IGNORE
-	_home_campaign.add_child(art)
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.56, 1.0])
-	gradient.colors = PackedColorArray([Color("#0b1c23f5"), Color("#0b1c23ad"), Color("#0b1c232b")])
-	var fade := GradientTexture2D.new()
-	fade.gradient = gradient
-	fade.width = 256
-	fade.height = 1
-	var shade := TextureRect.new()
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	shade.texture = fade
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.mouse_filter = MOUSE_FILTER_IGNORE
-	_home_campaign.add_child(shade)
-	var frame := Panel.new()
-	frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	var border := _home_style(Color.TRANSPARENT, Color("#a78c6399"), 0)
-	frame.add_theme_stylebox_override("panel", border)
-	_home_campaign.add_child(frame)
-	_home_campaign.mouse_entered.connect(func(): border.border_color = Color("#eed1a4"))
-	_home_campaign.mouse_exited.connect(func(): border.border_color = Color("#a78c6399"))
-	_home_campaign_title = _home_label(_home_campaign, "CHIẾN DỊCH", 24)
-	_home_campaign_title.add_theme_font_override("font", preload("res://assets/fonts/main_font_bold.ttf"))
-	_home_campaign_name = _home_label(_home_campaign, "Trịnh–Nguyễn phân tranh", 16)
-	_home_campaign_status = _home_label(_home_campaign, "", 14, Color("#f2d9aa"))
-	_home_campaign_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_update_campaign_entry()
 	mode_drawer_panel = PanelContainer.new()
 	mode_drawer_panel.name = "ModeDrawer"
 	mode_drawer_panel.visible = false
@@ -1673,7 +1534,6 @@ func _refresh_user_profile_ui() -> void:
 	_load_user_data()
 
 func _load_user_data() -> void:
-	_update_campaign_entry()
 	_layout_home.call_deferred()
 	if AuthManager:
 		_update_tutorial_mode_visibility()
@@ -6267,11 +6127,6 @@ func _start_boss_practice(boss: String) -> void:
 		return
 	if not _active_custom_room.is_empty():
 		_open_custom_room_hub_modal()
-		return
-	if NetworkClient.campaign_mode or NetworkClient.campaign_queue_minimized:
-		var notice := _collection_label("Hãy về bản đồ Chiến Dịch để tiếp tục lần xuất chinh đang mở.", 16, Color("#ffe2ac"))
-		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_show_modal("CHIẾN DỊCH ĐANG DIỄN RA", notice)
 		return
 	load("res://scenes/battle_2v2.gd").open_boss_practice(get_tree(), boss, _active_hero_id)
 

@@ -2,7 +2,6 @@
 // Mọi thao tác qua JWT: danh tính/rank lấy từ server, client chỉ đề xuất phòng/ghế.
 // Party vào phòng nguyên tử trong một action; thành viên party được đánh dấu
 // verified khi chính họ poll/heartbeat bằng JWT của mình, trước khi STARTED.
-// campaign_1v1 đã tách khỏi game (campaign_gate.js): không xếp trận được nữa.
 // CT0006 (DD75/DD78/DD211/DD239/DD241/DD242/DD243): NPC tu lap ghe khong
 // hoi (khong modal/nut cho them chan tran), ten rieng + lai lich + huy hieu
 // NPC do server cap tu npc_pool; an han giu cho 60s khi mat ket noi o hang
@@ -10,7 +9,7 @@
 import { assignNpcIdentities, npcSeatIdentity, pickNpcs } from "./npc_pool.js";
 import { dynastyRequired, dynastyRewardPreview, DYNASTY_GRACE_CONFIG } from "./dynasty_reward.js";
 export const MM_MODES = new Set(["2v2","1v1","brawl_weekly","boss_coop","guild_boss_solo","dynasty_5","dynasty_8","quoc_chien","4v4","ffa_8","ffa_4"]);
-export function mmSeatCount(modeId){return ["guild_boss_solo","1v1","campaign_1v1"].includes(modeId)?2:modeId==="dynasty_5"?5:(["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId)?8:4);}
+export function mmSeatCount(modeId){return ["guild_boss_solo","1v1"].includes(modeId)?2:modeId==="dynasty_5"?5:(["dynasty_8","4v4","ffa_8","quoc_chien"].includes(modeId)?8:4);}
 const clean=(v,max=60)=>String(v??"").replace(/[|:,]/g,"_").trim().slice(0,max);
 export const mmMatchesAccount=(account,userId)=>{const uid=String(userId||"");return !!account?.$id&&(uid===account.$id||(uid.startsWith(account.$id+"_")&&/^\d+$/.test(uid.slice(account.$id.length+1))));};
 const isBot=uid=>String(uid||"").startsWith("bot_");

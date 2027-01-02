@@ -25,7 +25,6 @@ export function seededRandom(text) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 }
 export const BIG_BOUNTY_TARGETS = { BOUNTY_DMG_4: 280, BOUNTY_HEAL_2: 140, BOUNTY_REBEL_KING: 140 };
-export function isBigBountyMode(modeId) { return modeId !== "campaign_1v1"; } // boss V2 thang lớn cùng lượt
 function bountyDef(id, bigStats) {
   const def = BOUNTIES.find(b => b.id === id); if (!def) return null;
   if (!bigStats || !BIG_BOUNTY_TARGETS[id]) return def;
@@ -33,7 +32,7 @@ function bountyDef(id, bigStats) {
   const label = id === "BOUNTY_DMG_4" ? `Gây ${target} sát thương thật` : id === "BOUNTY_HEAL_2" ? `Hồi phục ${target} máu thật` : `Gây ${target} sát thương thật lên Vua hoặc Phản Tặc`;
   return { ...def, target, label };
 }
-export function createBounty(matchId, seat, modeId, bigStats = isBigBountyMode(modeId)) {
+export function createBounty(matchId, seat, modeId, bigStats = true) {
   const pool = BOUNTIES.filter(b => b.stat !== "roleDamage" || String(modeId).startsWith("dynasty_"));
   const picked = pool[Math.floor(seededRandom(matchId + ":" + seat + ":bounty")() * pool.length)];
   const bounty = bountyDef(picked.id, bigStats);
@@ -61,7 +60,7 @@ export function evaluateBounty(bounty, stats, context = {}) {
   return { id: def.id, label: def.label, target: def.target, progress, completed: progress >= def.target };
 }
 export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinner, isAlive, isDisconnected, isMvp, finishedAt, rewardFactor = 1 }) {
-  const supported = ["2v2","1v1","dynasty_5","dynasty_8","brawl_weekly","boss_coop","quoc_chien","4v4","ffa_8","ffa_4","guild_boss_solo","campaign_1v1"].includes(modeId); if (["quoc_chien","4v4","ffa_8"].includes(modeId)) rewardFactor = Math.max(rewardFactor, 2); if (modeId==="1v1") rewardFactor = Math.min(rewardFactor, 0.7);
+  const supported = ["2v2","1v1","dynasty_5","dynasty_8","brawl_weekly","boss_coop","quoc_chien","4v4","ffa_8","ffa_4","guild_boss_solo"].includes(modeId); if (["quoc_chien","4v4","ffa_8"].includes(modeId)) rewardFactor = Math.max(rewardFactor, 2); if (modeId==="1v1") rewardFactor = Math.min(rewardFactor, 0.7);
   const eligible = supported && !isDisconnected && (stats.cardsPlayed >= 2 || stats.damageDealt >= 1 || stats.turnsSurvived >= 2);
   const random = seededRandom(matchId + ":" + seat);
   const count = (min, max) => Math.max(1, Math.ceil((min + Math.floor(random() * (max - min + 1))) * rewardFactor));
@@ -75,12 +74,12 @@ export function buildMatchRewards({ matchId, seat, modeId, stats, bounty, isWinn
     }
     if (isWinner && random() < (isMvp ? 0.35 : 0.20)) lootDrops.push({ itemId: "ngoc_ty", count: 1 });
   }
-  const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp, bigStats: isBigBountyMode(modeId) });
+  const evaluated = evaluateBounty(bounty, stats, { finished: true, isWinner, isAlive, isMvp, bigStats: true });
   const rewarded = eligible && evaluated?.completed;
   const bountyResult = evaluated ? { ...evaluated, rewardSilver: rewarded ? Math.ceil(({BOUNTY_DMG_4:120,BOUNTY_CARDS_8:80,BOUNTY_KILL_1:150,BOUNTY_HEAL_2:100,BOUNTY_DODGE_2:80,BOUNTY_SCROLL_2:80,BOUNTY_SURVIVE_WIN:150,BOUNTY_EQUIP_2:60,BOUNTY_MVP:200,BOUNTY_REBEL_KING:150}[evaluated.id]||100) * rewardFactor) : 0,
     rewardItem: rewarded ? { itemId: random() < 0.5 ? "tram_huong" : "go_lim", count: Math.max(1, Math.ceil(rewardFactor)) } : null } : null;
   const masteryXP = eligible ? Math.ceil((15 + (isWinner ? 20 : 0)
-    + (stats.damageDealt >= (isBigBountyMode(modeId) ? 280 : 4) ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0)) * rewardFactor) : 0;
+    + (stats.damageDealt >= 280 ? 10 : 0) + (stats.kills >= 1 ? 10 : 0) + (rewarded ? 10 : 0)) * rewardFactor) : 0;
   const lootReason = !eligible ? "Chưa đủ cống hiến trận đấu để nhận Túi Quân Nhu" : "";
   return { masteryXP, lootDrops, lootEligible: eligible, lootReason,
     bountyResult, finishedAt };

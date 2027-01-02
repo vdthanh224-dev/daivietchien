@@ -23,8 +23,7 @@ func _check() -> void:
 	root.add_child(battle)
 	await process_frame
 	battle.is_network_mode = true
-	net.campaign_mode = true
-	net._campaign_request_busy = true
+	net.set_meta("test_outbox", [])
 	var state := {"version":1, "status":"PLAYING", "phase":"PLAY", "turnSeat":1, "modeId":"2v2", "players":[]}
 	for seat in range(1, 5):
 		state.players.append({"seat":seat, "heroId":"HERO_6" if seat == 1 else "HERO_1", "hp":4 if seat != 1 else 3,
@@ -54,16 +53,15 @@ func _check() -> void:
 		if scenario.subType == 6:
 			_expect(battle._calculate_distance(1, scenario.target) > battle._get_attack_range(1), "Weapon regression needs a distant target")
 			_expect(not battle._skill_target_cue(scenario.target).is_empty(), "Bát Nạ weapon must allow a distant target")
-		net._campaign_action_queue.clear()
+		net.get_meta("test_outbox").clear()
 		battle._on_card_play_btn_clicked()
-		_expect(net._campaign_action_queue.size() == 1, "Bát Nạ submission did not reach the server action queue")
-		if not net._campaign_action_queue.is_empty():
-			var action: Dictionary = net._campaign_action_queue.back()
+		_expect(net.get_meta("test_outbox").size() == 1, "Bát Nạ submission did not reach the server action queue")
+		if not net.get_meta("test_outbox").is_empty():
+			var action: Dictionary = net.get_meta("test_outbox").back()
 			_expect(action.get("skillId") == "Bát Nạ" and action.get("cardId") == cost.id and action.get("targetSeat") == scenario.target,
 				"Bát Nạ must send the original equipment id and chosen target")
-	net._campaign_action_queue.clear()
-	net.campaign_mode = false
-	net._campaign_request_busy = false
+	net.get_meta("test_outbox").clear()
+	net.remove_meta("test_outbox")
 	battle._stop_test_audio()
 	battle.queue_free()
 	await process_frame

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { DETACHED_FEATURES, ESTATE_ENABLED, MARKET_ENABLED, ATTR_TRAINING_ENABLED, isDetachedHttpAction } from "./campaign_gate.js";
+import { DETACHED_FEATURES, ESTATE_ENABLED, MARKET_ENABLED, ATTR_TRAINING_ENABLED, isDetachedHttpAction } from "./detached_features.js";
 import { GUILD_TASKS, recordGuildTaskEvent } from "./guild_store.js";
 let n=0; const ok=(c,m)=>{assert(c,m);n++;console.log("PASS",m);};
 ok(!ESTATE_ENABLED&&!MARKET_ENABLED&&!ATTR_TRAINING_ENABLED,"cờ Dinh/chợ/Thống-Trí tắt");
 ok(Object.values(DETACHED_FEATURES).every(v=>v===false),"features contract đều false");
-for(const a of ["campaign_view","estate_view","estate_harvest","market_view","market_trade","attr_upgrade","campaign_attr_upgrade"]) ok(isDetachedHttpAction(a),`chặn ${a}`);
+for(const a of ["estate_view","estate_harvest","market_view","market_trade","attr_upgrade"]) ok(isDetachedHttpAction(a),`chặn ${a}`);
 ok(!isDetachedHttpAction("guild_view")&&!isDetachedHttpAction("mm_enqueue"),"không chặn action thường");
 const srv=readFileSync(new URL("./server.js",import.meta.url),"utf8");
 ok(!srv.includes("estate_store.js")&&!srv.includes("market_store.js"),"server không import Dinh/chợ chạy ngầm");

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createCard,createDeck80} from './functions/game-engine/src/deck.js';
 import {initGame,handlePlayCard,handleRespondAction,handleAIReaction,hydrateGameState,applyDamageToPlayer,
-  sanitizeGameStateForClient,executeFallbackReactionForSeat,applyCampaignFatigue} from './functions/game-engine/src/gameEngine.js';
+  sanitizeGameStateForClient,executeFallbackReactionForSeat} from './functions/game-engine/src/gameEngine.js';
 const weapon = createDeck80().find(c=>c.id==='D80_VK_C5_HoaMai');
 assert.equal(weapon.name,'Thủy Kích Bạch Đằng');
 assert(weapon.desc.includes('Trảm Thủy') && !weapon.desc.includes('Trảm Hỏa'));
@@ -89,7 +89,5 @@ for(const element of ['NORMAL','FIRE','WATER']) {
  const s=fresh();s.players[1].isChained=true;s.players[3].isChained=true;
  applyDamageToPlayer(s,2,1,'chain','FIRE');
  assert(s.damageEvents.some(e=>e.targetSeat===4 && e.element==='FIRE'));
- s.modeId="campaign_1v1";s.campaignFatigueSeats=[3];applyCampaignFatigue(s);
- assert.equal(s.damageEvents.at(-1).element,'NORMAL');
 }
 console.log('PASS optional water weapon: accept/decline, armor, reconnect, timeout/AI, multi-target; exact ordinary/fire/water/lethal/chain damage feedback');

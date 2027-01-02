@@ -19,17 +19,14 @@ jobs:
           node-version: 20
 
       - name: Run Hero Skill Tests
-        run: node server/test_heroes_29_40.mjs
+        run: |
+          node server/test_heroes_29_40.mjs
+          node server/test_heroes_41_50.mjs
 
       - name: Run Card Resolution Tests
         run: |
           node server/test_table_cards.mjs
           node server/test_water_weapon.mjs
 
-      - name: Run Campaign Tests
-        run: |
-          node server/test_campaign.mjs
-          node server/test_campaign_runtime.mjs
-          node server/test_campaign_progress.mjs
-          node server/test_estate.mjs
-          node server/test_heroes_41_50.mjs
+      - name: Verify removed campaign mode
+        run: node server/test_tach_chien_dich.mjs

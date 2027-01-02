@@ -74,7 +74,6 @@ function findCardByIdInDeck(cardId) {
   const card = getDeckCache()[rawId] || getDeckCache()[cleanId];
   if (card) {
     const suffix = rawId.slice(cleanId.length);
-    if (/^:campaign:[12]:[0-9]+$/.test(suffix)) return { ...card, id: rawId };
     if (suffix === ":weekly") return { ...card, id: rawId };
     if (suffix.startsWith(":") && Object.prototype.hasOwnProperty.call(WEEKLY_VARIANT_COLORS, suffix.slice(1))) {
       return { ...card, id: rawId, suit: WEEKLY_VARIANT_COLORS[suffix.slice(1)] };
@@ -738,7 +737,7 @@ export function hydrateGameState(rawState, roomId = "") {
     const suppliedMaxHp = Number(rawPlayer.maxHp);
     const role = rawPlayer.role || (modeRules.roleDistribution || [])[seat - 1] || "REBEL";
     const baseMaxHp = Number.isFinite(suppliedMaxHp)
-      ? Math.max(modeRules.id === "campaign_1v1" || state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
+      ? Math.max(state.mutatorId === "KHO_BAU_HOANG_THANH" || state.mutatorId === "HUYET_CHIEN" ? 1 : 3, suppliedMaxHp)
       : (hero?.maxHp || 4);
     const maxHp = baseMaxHp;
     const hp = Number(rawPlayer.hp);
@@ -759,10 +758,9 @@ export function hydrateGameState(rawState, roomId = "") {
       // The hero ID is authoritative. Older snapshots may retain the name of
       // a previously selected hero, which can make the client render the
       // wrong skill buttons (for example Trao Bào on Ỷ Lan).
-      generalName: state.bossId && seat === bossSeatOf(state) ? (BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).name : (modeRules.id === "campaign_1v1" && seat === 2 ? rawPlayer.generalName || hero?.name : hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
+      generalName: state.bossId && seat === bossSeatOf(state) ? (BOSSES[state.bossId]||GUILD_BOSSES[state.bossId]).name : (hero?.name || rawPlayer.generalName) || `Tướng Ghế ${seat}`,
       heroId,
       heroLevel,
-      elite: modeRules.id === "campaign_1v1" && seat === 2 && rawPlayer.elite === true,
       ...masteryDisplay(rawPlayer),
       skinId: normalizeHeroSkinId(rawPlayer.skinId ?? rawPlayer.skin_id, heroId),
       maxHp: Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 4,
@@ -1232,7 +1230,6 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
       teamId: resolveRoleTeamId(modeRules, role, p.seat || index + 1) || resolvePlayerTeamId(modeRules, p, p.seat || index + 1),
       isAlly: modeRules.victory === "DYNASTY_ROLES" ? (role === "KING" || role === "LOYALIST") : resolvePlayerIsAlly(modeRules, p, p.seat || index + 1),
       isAI: !!p.isAI,
-      elite: modeRules.id === "campaign_1v1" && p.seat === 2 && p.elite === true,
       isAlive: true,
       isWineBuffActive: false,
       wineUsedThisTurn: false,
@@ -1323,8 +1320,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   }
 
   const bossSeatInit = modeId==="guild_boss_solo" ? 2 : 4;
-  const bigStats = modeRules.id !== "campaign_1v1"
-    && players.length >= 2
+  const bigStats = players.length >= 2
     && players.filter((player) => !bossId || player.seat !== bossSeatInit).every((player) => heroStatsById(player.heroId));
   if (bigStats) {
     for (const player of players) {
@@ -1341,57 +1337,6 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     }
   }
 
-  // Only campaign callers pass these server-owned snapshots. Ordinary modes
-  // keep their existing starting hands, HP and skill setup.
-  const carriedSeats = new Set();
-  if (modeRules.id === "campaign_1v1") {
-    for (const player of players) {
-      const carry = options.campaignCarryBySeat?.[player.seat];
-      const health = options.campaignHealthBySeat?.[player.seat];
-      if (carry) {
-        const identity = Object.fromEntries(["seat", "userId", "heroId", "heroLevel", "teamId", "isAlly", "isAI"].map(key => [key, player[key]]));
-        Object.assign(player, structuredClone(carry), identity, { isAlive: true, isDisconnected: false, isAiTakeover: false });
-        player.usedSlashInOwnTurn = false;
-        player.oaiNhuocUsedThisTurn = false;
-        player.khoiBinhUsedThisTurn = false;
-        player.wineUsedThisTurn = false;
-        player.isWineBuffActive = false;
-        player.usedSkills = player.hichNghiaRevived ? { HichNghiaLost: true } : {};
-        player.turnPlayedColors = [];
-        carriedSeats.add(player.seat);
-      } else if (health) {
-        player.hp = health.hp;
-        player.maxHp = health.maxHp;
-        if (health.hichNghiaRevived) {
-          player.hichNghiaRevived = player.hichNghiaLost = true;
-          player.lostSkills = ["HICH_NGHIA"];
-          player.usedSkills = { HichNghiaLost: true };
-          player.permanentHandLimit = 4;
-        }
-      }
-    }
-    const held = new Set(), unique = new Set();
-    for (const player of players) for (const card of [...player.hand, ...player.equipments, ...player.judgements, ...(player.anTichCards || [])]) {
-      held.add(card.campaignBaseId || card.id);
-      // Saved opponents can hold a copy of the same deck card. Keep every
-      // physical instance addressable without changing its name or effects.
-      if (unique.has(card.id)) {
-        card.campaignBaseId ||= card.id;
-        let copy = unique.size;
-        do { card.id = card.campaignBaseId + ":campaign:" + player.seat + ":" + copy++; } while (unique.has(card.id));
-      }
-      unique.add(card.id);
-    }
-    for (let i = deck.length - 1; i >= 0; i--) if (held.has(deck[i].id)) deck.splice(i, 1);
-  }
-
-  if (modeRules.id === "campaign_1v1") for(const player of players) {
-    const attributes=options.campaignAttributesBySeat?.[player.seat];
-    player.campaignAttributes=attributes || player.campaignAttributes || {force:0,intellect:0,command:75};
-    player.campaignCommandBonus=options.campaignHealthBySeat?.[player.seat]?.commandBonus || player.campaignCommandBonus || 0;
-    player.campaignMilestone=options.campaignMilestoneBySeat?.[player.seat] || player.campaignMilestone || null;
-  }
-  const campaignFirstSeat=modeRules.id==="campaign_1v1" && (players[1].campaignAttributes.force||0)>(players[0].campaignAttributes.force||0)?2:1;
   const initialState = {
     version: 1,
     roomId,
@@ -1402,7 +1347,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
     mutatorId,
     bossId,
     status: "PLAYING", // "PLAYING" | "FINISHED"
-    turnSeat: campaignFirstSeat,
+    turnSeat: 1,
     phase: "PLAY", // "PLAY" | "AWAIT_NULLIFY" | "AWAIT_TARGET_CARD" | "AWAIT_SLASH_DEFENSE" | "AWAIT_AOE" | "AWAIT_DUEL" | "AWAIT_NEAR_DEATH" | "DISCARD"
     turnTimer: 40,
     waitingTargetSeat: 0,
@@ -1499,14 +1444,12 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   }
   if (mutatorId) prepareBrawlPlayers(initialState);
   for (const player of players) {
-    if (carriedSeats.has(player.seat)) continue;
-    const count = Math.max(0, (modeRules.id==="campaign_1v1" && !player.isAI ? Math.max(0,Math.min(1,Number(player.campaignMilestone?.intellect?.bonusStartingCards)||0)) : 0) + (!["boss_coop","guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4));
+    const count = !["boss_coop", "guild_boss_solo"].includes(modeRules.id) && modeRules.victory === "LAST_TEAM_STANDING" && players.length === 4 && player === players.at(-1) ? 5 : 4;
     for (let i = 0; i < count && deck.length; i++) player.hand.push(deck.pop());
   }
   // Con Rồng Cháu Tiên (Âu Cơ v12): nếu cả Lạc Long Quân & Âu Cơ có mặt trên bàn, cả bàn rút 1 lá, riêng LLQ & Âu Cơ rút 2 lá.
   if (bigStats && players.some((pl) => heroHasSkill(pl, "BACH_VIET")) && players.some((pl) => heroHasSkill(pl, "TRAM_TRUNG"))) {
     for (const pl of players) {
-      if (carriedSeats.has(pl.seat)) continue;
       const bonusDraw = (heroHasSkill(pl, "BACH_VIET") || heroHasSkill(pl, "TRAM_TRUNG")) ? 2 : 1;
       for (let i = 0; i < bonusDraw && deck.length; i++) pl.hand.push(deck.pop());
     }
@@ -1521,7 +1464,7 @@ export function initGame(roomId, playersInput, modeId = "2v2", options = {}) {
   c1Init(initialState);
   for (const player of players) player.bounty = createBounty(initialState.matchId, player.seat, modeRules.id);
   const firstPlayer = initialState.players.find((player) => player.seat === initialState.turnSeat);
-  if (firstPlayer && !carriedSeats.has(firstPlayer.seat)) {
+  if (firstPlayer) {
     const is2v2Mode = modeRules.id === "2v2" || modeRules.id === "brawl_weekly";
     const initialDrawCount = Math.max(0, (mutatorId === "VAN_TIEN" ? 2 : 2) - 1);
     const gameStartAction = initialState.actionHistory[0];
@@ -13202,53 +13145,6 @@ export function applyDamageToPlayer(state, targetSeat, damage, sourceDescription
   return withCamLac(state, () => applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription, damageElement, isDirectSlashDamage, options));
 }
 
-// Skill lính đồn trú tỉnh thành cấp cao (chiến dịch): Phó Tướng Uy Áp,
-// Đại Tướng Luyện Binh. Kích hoạt khi lính gây hoặc nhận sát thương thật
-// và còn sống sau đòn đó; mỗi sự kiện sát thương chỉ kích hoạt một lần.
-function triggerGarrisonSoldierSkills(state, attacker, target, finalDamage) {
-  if (state.modeId !== "campaign_1v1" || finalDamage <= 0) return;
-  const soldiers = [...new Set([attacker, target].filter(Boolean))];
-  for (const soldier of soldiers) {
-    if (!isLivingPlayer(soldier) || soldier.hp <= 0) continue;
-    if (heroHasSkill(soldier, "UY_AP")) {
-      const victim = state.players.find(p => p.seat !== soldier.seat && isLivingPlayer(p) && (p.hand || []).length > 0);
-      if (victim) {
-        const discarded = victim.hand.splice(Math.floor(Math.random() * victim.hand.length), 1)[0];
-        discardCard(state, discarded);
-        recordAction(state, {
-          type: "PHO_TUONG_UY_AP",
-          casterSeat: soldier.seat,
-          targetSeat: victim.seat,
-          skillActivations: [{ name: "Uy Áp", seat: soldier.seat }],
-          description: `⚔️ <b>${soldier.generalName}</b> kích hoạt [Uy Áp], ${victim.generalName} tự hủy 1 lá bài trên tay!`
-        });
-      }
-    }
-    if (heroHasSkill(soldier, "LUYEN_BINH")) {
-      drawCards(state, soldier.seat, 1, true);
-      const deck = state._deck || [];
-      const equipmentIndexes = deck.map((card, index) => ({ card, index }))
-        .filter(({ card }) => Number(card?.category) === CARD_CATEGORIES.EQUIPMENT)
-        .map(({ index }) => index);
-      let equipped = null;
-      if (equipmentIndexes.length) {
-        const pick = equipmentIndexes[Math.floor(Math.random() * equipmentIndexes.length)];
-        equipped = deck.splice(pick, 1)[0];
-        state.deckCount = deck.length;
-        equipCard(state, soldier, equipped);
-      }
-      recordAction(state, {
-        type: "DAI_TUONG_LUYEN_BINH",
-        casterSeat: soldier.seat,
-        targetSeat: soldier.seat,
-        skillActivations: [{ name: "Luyện Binh", seat: soldier.seat }],
-        description: equipped
-          ? `🛡️ <b>${soldier.generalName}</b> kích hoạt [Luyện Binh], rút 1 lá và đeo ${formatCardText(equipped)} từ chồng bài rút!`
-          : `🛡️ <b>${soldier.generalName}</b> kích hoạt [Luyện Binh], rút 1 lá bài!`
-      });
-    }
-  }
-}
 
 function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescription = "", damageElement = "NORMAL", isDirectSlashDamage = false, options = {}) {
   damageElement = damageElement === "LIGHTNING" ? "WATER" : ["FIRE","WATER"].includes(damageElement) ? damageElement : "NORMAL";
@@ -13751,7 +13647,6 @@ function applyDamageToPlayerWithSkills(state, targetSeat, damage, sourceDescript
       if (String(state.modeId).startsWith("dynasty_") && ["KING", "REBEL"].includes(target.role)) recordSeatMatchStat(state, attackerSeat, "roleDamage", statDamage);
     }
   }
-  triggerGarrisonSoldierSkills(state, attacker, target, finalDamage);
     s6170OnDamage(state, attackerSeat, targetSeat, finalDamage);
     s7180OnDamage(state, attackerSeat, targetSeat, finalDamage, damageElement, isDirectSlashDamage);
     s91100OnDamage(state, attackerSeat, targetSeat, finalDamage, isDirectSlashDamage);
@@ -15225,7 +15120,7 @@ function executeDrawPhaseDrawsInner(state, player, rawDrawCount, options = {}) {
   const level2FirstTurn = Number(player.heroLevel) >= 2 && firstHeroTurn;
   player.turnsTaken = Math.max(0, Number(player.turnsTaken) || 0) + 1;
   player.level2HandLimitBonus = level2FirstTurn ? 1 : 0;
-  const drawCount = Math.max(0, Number(rawDrawCount) || 0) + (state.modeId === "campaign_1v1" && !player.isAI ? Math.max(Number(player.campaignMilestone?.intellect?.bonusDrawPerTurnNpc)||0, firstHeroTurn ? (Number(player.campaignMilestone?.intellect?.bonusFirstTurnDraw)||0) : 0) : 0);
+  const drawCount = Math.max(0, Number(rawDrawCount) || 0);
   const livingPlayers = state.players.filter((candidate) => isLivingPlayer(candidate));
   const mostCards = livingPlayers.every((candidate) => (player.hand || []).length >= (candidate.hand || []).length);
   const leastCards = livingPlayers.every((candidate) => (player.hand || []).length <= (candidate.hand || []).length);
@@ -15281,8 +15176,7 @@ function executeDrawPhaseDrawsInner(state, player, rawDrawCount, options = {}) {
         });
       }
     }
-    const eliteDraw = state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0;
-    const coreDraw = drawCount + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich + eliteDraw;
+    const coreDraw = drawCount + extraLevel2 + extraThaiBinh + extraDraw43to48 + extraLucDich;
     const coreDrawn = drawCards(state, player.seat, coreDraw);
     if (heroHasSkill(player, "TRANG_LUONG_TINH") && coreDrawn.length) {
       drawCards(state, player.seat, 1); // rút thêm 1
@@ -15314,7 +15208,7 @@ function executeDrawPhaseDrawsInner(state, player, rawDrawCount, options = {}) {
   }
   const totalDrawn = skipDraw
     ? 0
-    : drawCount + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + extraCheNo + (state.modeId === "campaign_1v1" && player.seat === 2 && player.elite === true ? 1 : 0);
+    : drawCount + extraLevel2 + extraDaTrach + extraThaiBinh + extraDraw43to48 + extraLucDich + extraXungVuong + extraCheNo;
   if (allowInteractivePrompts && !skipDraw && heroHasSkill(player, "XUNG_VUONG") && leastCards) {
     const eligible = state.players.some((candidate) => isLivingPlayer(candidate) && candidate.seat !== player.seat && ((candidate.hand || []).length + (candidate.equipments || []).length > 0));
     if (eligible) {
@@ -15517,7 +15411,6 @@ export function getMatchResult(state, requestingSeat) {
   const player = state.players.find((p) => p.seat === Number(requestingSeat));
   if (!player) return null;
   const isWinner = state.result.winningSeats.includes(player.seat);
-  if (state.modeId === "campaign_1v1") return { ...state.result, isWinner, silver: 0, exp: isWinner?20:12, lootEligible: !player.abandoned && !state.rewardDisconnectedSeats?.includes(player.seat), masteryXP: isWinner?35:15, lootDrops: [] };
   const modeRewardFactor = state.modeId === "dynasty_5" ? 1.5 : state.modeId === "dynasty_8" ? 2 : 1;
   const allStats = Object.values(ensureMatchStatsBySeat(state));
   const own = ensureMatchStatsBySeat(state)[player.seat] || {};
@@ -15592,7 +15485,6 @@ function checkGameOver(state) {
 function shouldFastForwardAiBattle(state) {
   if (!state || state.status === "FINISHED") return false;
   if (state.fastForwardAiRequested === true) return true;
-  if (state.modeId === "campaign_1v1") return false;
   const allInitialPlayersAI = state.players.length > 0 && state.players.every((player) => isAiPlayerSlot(player));
   return allInitialPlayersAI;
 }
@@ -16837,47 +16729,7 @@ export function executeFallbackReactionForSeat(state, waitingSeat, waitingPlayer
   return { error: "Không có phản ứng dự phòng cho giai đoạn đang chờ" };
 }
 
-// Campaign exhaustion is HP loss, not damage: armor cannot prevent it.
-// Resolve one queued loss at a time so resurrection/rescue prompts stay intact.
-export function applyCampaignFatigue(state) {
-  return withCamLac(state, () => applyCampaignFatigueWithSkills(state));
-}
-
-function applyCampaignFatigueWithSkills(state) {
-  if (state.modeId !== "campaign_1v1" || state.status !== "PLAYING" || state.phase !== "PLAY") return;
-  while (state.campaignFatigueSeats?.length && state.phase === "PLAY" && state.status === "PLAYING") {
-    const seat = state.campaignFatigueSeats.shift();
-    const target = state.players.find(p => p.seat === seat);
-    if (!target || target.isAlive === false) continue;
-    const cards = [];
-    for (let i = 0; i < 2 && target.hand.length + target.equipments.length > 0; i++) {
-      const index = Math.floor(Math.random() * (target.hand.length + target.equipments.length));
-      const zone = index < target.hand.length ? target.hand : target.equipments;
-      const card = zone.splice(zone === target.hand ? index : index - target.hand.length, 1)[0];
-      discardCard(state, card);
-      cards.push(cardSummary(card));
-    }
-    target.hp--;
-    recordDamageFeedback(state, target.seat, 1);
-    recordAction(state,{type:"CAMPAIGN_FATIGUE",casterSeat:seat,targetSeat:seat,discardedCount:cards.length,cards,
-      description:`${target.generalName} · Liên Trảm: tự mất 1 máu và mất ngẫu nhiên ${cards.length} lá trên tay hoặc trang bị khi bắt đầu trận.`});
-    triggerHichNghiaHpLoss(state,seat);
-    if (target.hp > 0) continue;
-    const loss = {targetSeat:seat,attackerSeat:0,finalDamage:1};
-    if (state.phase !== "PLAY") {state.pendingAfterNearDeath={type:"TARGET_NEAR_DEATH",...loss};return;}
-    if (startHichNghiaRevivePrompt(state,target,loss)) return;
-    if (target.hp > 0) continue;
-    if (enterNearDeathFlow(state,target,loss)) return;
-    target.hp=0;
-    state.campaignFatigueDeathSeat=seat;
-    const summary=finalizePlayerDeath(state,target);
-    recordAction(state,{type:"PLAYER_DIED",casterSeat:0,targetSeat:seat,description:target.generalName+" kiệt sức."+summary});
-    checkGameOver(state);
-  }
-}
-
 export function tickGameState(state, connectedSeats = null) {
-  if (state?.modeId === "campaign_1v1") applyCampaignFatigue(state);
   return withCamLac(state, () => tickGameStateWithSkills(state, connectedSeats));
 }
 
@@ -17506,7 +17358,6 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       soldiersTemp: state.bigStats === true ? soldiersTempOf(p) : 0,
       bigStats: state.bigStats === true,
       turnsTaken: Math.max(0, Number(p.turnsTaken) || 0),
-      ...(state.modeId === "campaign_1v1" ? { hichNghiaLost: p.hichNghiaLost === true, permanentHandLimit: p.permanentHandLimit ?? null } : {}),
       level2HandLimitBonus: Math.max(0, Number(p.level2HandLimitBonus) || 0),
       extraSlashLimit: Math.max(0, Number(p.extraSlashLimit) || 0),
       dienHongBuff: Math.max(0, Number(p.dienHongBuff) || 0),
@@ -17528,7 +17379,6 @@ export function sanitizeGameStateForClient(state, requestingSeat = 0) {
       lai_lich: p.isAI ? (p.lai_lich || null) : null,
       disclaimer: p.isAI ? (p.disclaimer || null) : null,
       social: p.isAI ? null : undefined,
-      ...(state.modeId === "campaign_1v1" ? { elite: p.elite === true, campaignAttributes:p.campaignAttributes, campaignCommandBonus:p.campaignCommandBonus||0, campaignMilestone:p.campaignMilestone||null } : {}),
       isDisconnected: p.isDisconnected === true,
       isAiTakeover: p.isAiTakeover === true,
       isAlive: p.isAlive !== false,

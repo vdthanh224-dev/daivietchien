@@ -79,12 +79,10 @@ assert.ok(dragonFirst > 140 && dragonFirst < 260, `dragon first ${dragonFirst}/4
   assert.ok(!s.actionHistory.some((a) => a.type === "ALLY_DEATH_DRAW"));
 }
 
-// 7) Other modes untouched: boss seat 4, campaign 1v1.
+// 7) Other modes untouched: boss seat 4.
 {
   const boss = initGame("abba-boss", mk(), "boss_coop");
   assert.equal(boss.players.find((p) => p.seat === 4).teamId, "boss");
-  const camp = initGame("abba-camp", mk().slice(0, 2), "campaign_1v1");
-  assert.deepEqual(camp.players.map((p) => p.teamId), ["attacker", "garrison"]);
 }
 
 console.log("test_ghe_abba PASS");

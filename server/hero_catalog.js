@@ -43,7 +43,7 @@ export function candidateIdsForSlot(slot, modeId = "2v2") {
 export const HERO_UNFINISHED_MODES = Object.freeze({});
 export function heroModeGroup(modeId = "2v2") {
   const id = String(modeId || "2v2");
-  if (id === "1v1" || id === "campaign_1v1" || id === "guild_boss_solo") return "1v1";
+  if (id === "1v1" || id === "guild_boss_solo") return "1v1";
   if (id.startsWith("dynasty_") || id === "vuong_trieu") return "vuong_trieu";
   if (id === "quoc_chien" || id === "4v4" || id === "ffa_8") return "quoc_chien";
   return "goc";

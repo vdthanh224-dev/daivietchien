@@ -602,7 +602,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.88, 0.38, 1)
 theme_override_font_sizes/font_size = 16
-text = "📢 BẢNG VÀNG THÔNG BÁO CHIẾN DỊCH"
+text = "📢 THÔNG BÁO ĐẠI VIỆT CHIẾN"
 
 [node name="CloseNoticeBtn" type="Button" parent="ModalsLayer/NoticeModal/VBox/Header"]
 custom_minimum_size = Vector2(32, 32)

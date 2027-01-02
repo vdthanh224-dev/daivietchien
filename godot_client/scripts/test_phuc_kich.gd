@@ -54,14 +54,13 @@ func _check() -> void:
 	_expect(battle.selected_card_ui == card, "Black sword could not be selected")
 	battle._on_general_avatar_clicked(2)
 	_expect(not battle.card_play_btn.disabled, "Phục Kích confirmation is disabled for black sword")
-	net.campaign_mode = true
-	net._campaign_request_busy = true
+	net.set_meta("test_outbox", [])
 	battle._on_card_play_btn_clicked()
-	_expect(net._campaign_action_queue.size() == 1, "Phục Kích click did not submit")
-	if net._campaign_action_queue.size() == 1:
-		var sent: Dictionary = net._campaign_action_queue.back()
+	_expect(net.get_meta("test_outbox").size() == 1, "Phục Kích click did not submit")
+	if net.get_meta("test_outbox").size() == 1:
+		var sent: Dictionary = net.get_meta("test_outbox").back()
 		_expect(sent.action == "USE_SKILL" and sent.skillId == "Phục Kích" and sent.cardId == sword.id and sent.targetSeat == 2, "Phục Kích sent equipment play instead of conversion")
-	net._campaign_action_queue.clear()
+	net.get_meta("test_outbox").clear()
 	# Dragging the same card must follow the skill target rules and submit it.
 	battle._on_general_skill_clicked(1, "phuc_kich")
 	battle._on_hand_card_drag_started(card, info, card.get_global_rect().get_center())
@@ -69,12 +68,11 @@ func _check() -> void:
 	_expect(not battle._drag_target_issue(3).is_empty(), "Phục Kích drag accepted out-of-range target")
 	if battle.drag_active_card == card:
 		battle._on_hand_card_drag_released(card, battle._get_seat_ray_anchor(2))
-	_expect(net._campaign_action_queue.size() == 1, "Phục Kích drag did not submit")
-	if net._campaign_action_queue.size() == 1:
-		_expect(net._campaign_action_queue.back().get("skillId") == "Phục Kích", "Dragging black sword lost Phục Kích conversion")
-	net._campaign_action_queue.clear()
-	net.campaign_mode = false
-	net._campaign_request_busy = false
+	_expect(net.get_meta("test_outbox").size() == 1, "Phục Kích drag did not submit")
+	if net.get_meta("test_outbox").size() == 1:
+		_expect(net.get_meta("test_outbox").back().get("skillId") == "Phục Kích", "Dragging black sword lost Phục Kích conversion")
+	net.get_meta("test_outbox").clear()
+	net.remove_meta("test_outbox")
 	battle._stop_test_audio()
 	await create_timer(0.45).timeout
 	battle.queue_free()
