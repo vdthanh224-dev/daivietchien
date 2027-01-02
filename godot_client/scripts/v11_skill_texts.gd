@@ -7,17 +7,23 @@ const BY_NAME: Dictionary = {
 			{
 				"slot": 1,
 				"name": "Bách Việt",
-				"desc": "Giai đoạn ra bài, mỗi 2 vòng 1 lần, bỏ 1 lá: mọi người cùng đội trong khoảng cách 2 làm con cháu Bách Việt tới đầu lượt sau, được +1 Thống tạm thời. Binh lính của họ đánh kẻ vừa gây sát thương cho Lạc Long Quân thì gây thêm 74 sát thương. Lạc Long Quân miễn sát thương Thủy.",
+				"desc": "Miễn sát thương Thủy. Đầu lượt, chọn tối đa 2 người: khi họ gây sát thương trong giai đoạn ra bài, tích 1 dấu Việt (tối đa 4). Một lần mỗi giai đoạn ra bài, tiêu 2 dấu Việt hoặc bỏ 1 lá Đen để ban dấu Người Bách Việt cho tối đa 2 người. Đến đầu lượt sau của bạn, họ được +10 Thống Soái tạm thời; khi họ gây sát thương lên người có dấu Yêu Tinh, bạn rút 1 lá.",
 				"origin": "Tổ tiên Bách Việt, diệt yêu quái cứu dân."
 			},
 			{
 				"slot": 2,
 				"name": "Diệt Yêu",
-				"desc": "mỗi 2 vòng 1 lần, khi 1 người gây sát thương cho người Bách Việt, Lạc Long Quân có thể bỏ 1 lá để Trảm người đó, không tính khoảng cách, gây thêm 69 sát thương. Đặc tính: bài khởi đầu −1; giới hạn trữ bài −2; mỗi 2 vòng rút bài đầu lượt −1.",
+				"desc": "Một lần mỗi vòng, dùng 1 lá Đen như Trảm - Thủy không tính khoảng cách. Khi Người Bách Việt chịu sát thương không phải từ lính, bạn có thể gắn 1 dấu Yêu Tinh chưa có lên nguồn sát thương chưa mang dấu. Ngư Tinh: một lần mỗi vòng, khi chịu Trảm hoặc sát thương Thủy từ Người Bách Việt, bỏ 1 lá tay hoặc chịu thêm 5 sát thương Thủy. Hồ Tinh: trữ bài −1, chịu thêm 5 sát thương từ Trảm. Mộc Tinh: chịu thêm 5 sát thương từ lính cuối lượt.",
+				"origin": "Tổ tiên Bách Việt, diệt yêu quái cứu dân."
+			},
+			{
+				"slot": 3,
+				"name": "Trừ Yêu",
+				"desc": "Một lần mỗi vòng, khi người mang dấu Yêu Tinh gây sát thương hoặc trong giai đoạn ra bài, bỏ 1 lá để xóa dấu trên 1 người và gây 5 sát thương Thủy lên họ. Nếu hạ gục họ, hồi 17 máu và rút 2 lá.",
 				"origin": "Tổ tiên Bách Việt, diệt yêu quái cứu dân."
 			}
 		],
-		"trait": "bài khởi đầu −1; giới hạn trữ bài −2; mỗi 2 vòng rút bài đầu lượt −1.",
+		"trait": "",
 		"origin": "Tổ tiên Bách Việt, diệt yêu quái cứu dân."
 	},
 	"Âu Cơ": {

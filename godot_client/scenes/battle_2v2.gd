@@ -188,11 +188,9 @@ const HERO_SKILL_ACTIONS := {
 	,"GIAP_DONG_WATER_PENALTY": {"name": "Giáp Đồng Sơn Ngự Chúng"}
 	,"BACH_VIET_ACTIVATED": {"name": "Bách Việt"}
 	,"BACH_VIET_WATER_IMMUNE": {"name": "Bách Việt"}
-	,"BACH_VIET_DRAW_PENALTY": {"name": "Bách Việt"}
-	,"DIET_YEU_PROMPT": {"name": "Diệt Yêu"}
-	,"DIET_YEU_ACTIVATED": {"name": "Diệt Yêu"}
-	,"DIET_YEU_DECLINED": {"name": "Diệt Yêu"}
-	,"DIET_YEU_SLASH": {"name": "Diệt Yêu"}
+	,"DIET_YEU_WATER_SLASH": {"name": "Diệt Yêu"}
+	,"DIET_YEU_MARK": {"name": "Diệt Yêu"}
+	,"TRU_YEU_ACTIVATED": {"name": "Trừ Yêu"}
 	,"TRAM_TRUNG_HATCH": {"name": "Trăm Trứng"}
 	,"TRAM_TRUNG_BLOCK": {"name": "Trăm Trứng"}
 	,"AU_CO_AWAKENED": {"name": "Trăm Trứng"}
@@ -460,7 +458,12 @@ var is_targeting_dan_cau: bool = false
 var is_targeting_thuy_chien: bool = false
 var is_targeting_coc_ngam: bool = false
 var is_targeting_son_chien: bool = false
-var is_targeting_bach_viet: bool = false
+const LLQ_PROMPTS := {
+	"AWAIT_BACH_VIET_WATCH": "Bách Việt",
+	"AWAIT_YEU_TINH_TYPE": "Diệt Yêu",
+	"AWAIT_TRU_YEU": "Trừ Yêu",
+}
+var llq_dialog: ConfirmationDialog
 var is_targeting_len_nui: bool = false
 var is_targeting_van_lang: bool = false
 var selected_van_lang_extra_seat: int = -1
@@ -3104,7 +3107,7 @@ func _hero_has_skill(g: Dictionary, skill_id: String) -> bool:
 		return hero_id == 43
 	if s_id == "nhiep_chinh":
 		return hero_id == 36
-	if s_id in ["bach_viet", "diet_yeu"]:
+	if s_id in ["bach_viet", "diet_yeu", "tru_yeu"]:
 		return hero_id == 101
 	if s_id in ["tram_trung", "len_nui"]:
 		return hero_id == 102
@@ -3289,10 +3292,13 @@ func _refresh_local_skill_buttons(seat: int) -> void:
 			buttons.append({"id": "doi_do", "text": "🏯 ĐÃ DÙNG DỜI ĐÔ", "description": "Dời Đô chỉ dùng 1 lần mỗi lượt.", "disabled": true})
 		else:
 			buttons.append({"id": "doi_do", "text": "🏯 DỜI ĐÔ", "description": "Bỏ toàn bộ bài trên tay: rút lại + 1 lá, chọn tối đa 4 người mỗi người rút 1 lá."})
-	if seat == my_seat and _hero_has_skill(g, "bach_viet"):
-		var bv_last := int(g.get("llq_last_bach_viet_round", 0))
-		var bv_ready := bv_last <= 0 or current_round_number - bv_last >= 2
-		buttons.append({"id": "bach_viet", "text": "🌊 BÁCH VIỆT" if bv_ready else "🌊 BÁCH VIỆT (V%d)" % (bv_last + 2), "description": "Bỏ 1 lá: đồng đội trong KC 2 làm con cháu Bách Việt (+1 Thống tạm thời, binh lính +74 ST vào kẻ vừa đánh LLQ).", "selected": is_targeting_bach_viet, "disabled": not bv_ready})
+	if seat == my_seat and is_network_mode and _hero_has_skill(g, "bach_viet"):
+		var ready := current_server_phase == "PLAY" and current_turn_seat == my_seat
+		var marks := int(g.get("llq_viet_marks", 0))
+		var used_bv := not str(g.get("llq_bv_turn_key", "")).is_empty()
+		buttons.append({"id": "bach_viet", "text": "BÁCH VIỆT (%d/4)" % marks, "description": "Tiêu 2 dấu Việt hoặc bỏ 1 lá Đen. Ban dấu Người Bách Việt cho tối đa 2 người.", "disabled": not ready or used_bv})
+		buttons.append({"id": "diet_yeu", "text": "DIỆT YÊU", "description": "Dùng 1 lá Đen như Trảm - Thủy, không tính khoảng cách.", "disabled": not ready or int(g.get("llq_last_diet_yeu_round", 0)) == current_round_number})
+		buttons.append({"id": "tru_yeu", "text": "TRỪ YÊU", "description": "Bỏ 1 lá, xóa dấu Yêu Tinh và gây 5 sát thương Thủy.", "disabled": not ready or int(g.get("llq_last_tru_yeu_round", 0)) == current_round_number})
 	if seat == my_seat and _hero_has_skill(g, "len_nui"):
 		var ln_last := int(g.get("au_co_last_len_nui_round", 0))
 		var ln_ready := ln_last <= 0 or current_round_number - ln_last >= 3
@@ -3403,6 +3409,89 @@ func _set_local_che_no_hand(active: bool) -> void:
 				card_ui.remove_meta("che_no_original")
 				card_ui.setup_card_data(str(original.get("id", "")), str(original.get("name", "Bài")), original.get("rank", 0), str(original.get("suit", "Spade")), int(original.get("cat", 0)), str(original.get("desc", "")), int(original.get("subType", -1)), true)
 
+func _open_llq_dialog(action: String) -> void:
+	if is_instance_valid(llq_dialog) and not llq_dialog.is_queued_for_deletion():
+		return
+	var titles := {"bach_viet": "Bách Việt", "diet_yeu": "Diệt Yêu", "tru_yeu": "Trừ Yêu"}
+	var title := str(LLQ_PROMPTS.get(action, titles.get(action, "")))
+	var watching := action == "AWAIT_BACH_VIET_WATCH"
+	var marking := action == "AWAIT_YEU_TINH_TYPE"
+	var reacting := action == "AWAIT_TRU_YEU"
+	var granting := action == "bach_viet"
+	var reactive_targets: Array = latest_server_state.get("pendingTruYeu", {}).get("validTargets", []) if reacting else []
+	var dialog := ConfirmationDialog.new()
+	llq_dialog = dialog
+	dialog.title = title
+	dialog.ok_button_text = "Xác nhận"
+	dialog.cancel_button_text = "Đóng"
+	dialog.dialog_hide_on_ok = false
+	add_child(dialog)
+	var box := VBoxContainer.new()
+	dialog.add_child(box)
+	var hint := Label.new()
+	hint.text = "Chọn tối đa 2 người theo dõi." if watching else ("Chọn loại dấu Yêu Tinh." if marking else ("Chọn 1–2 người nhận dấu và chi phí." if granting else "Chọn mục tiêu và 1 lá bài."))
+	box.add_child(hint)
+	var targets := ItemList.new()
+	targets.select_mode = ItemList.SELECT_MULTI if watching or granting else ItemList.SELECT_SINGLE
+	targets.custom_minimum_size = Vector2(330, 160)
+	box.add_child(targets)
+	if marking:
+		var mark_names := {"NGU": "Ngư Tinh", "HO": "Hồ Tinh", "MOC": "Mộc Tinh"}
+		for mark in latest_server_state.get("pendingYeuTinhType", {}).get("validTypes", []):
+			targets.set_item_metadata(targets.add_item(mark_names.get(mark, mark)), mark)
+	else:
+		for p in latest_server_state.get("players", []):
+			var seat := int(p.get("seat", 0))
+			if int(p.get("hp", 0)) <= 0 or (action == "diet_yeu" and seat == my_seat):
+				continue
+			var mark := str(p.get("yeuTinhType", ""))
+			if (reacting and seat not in reactive_targets) or (action == "tru_yeu" and mark.is_empty()):
+				continue
+			var label := str(p.get("generalName", "Ghế %d" % seat))
+			targets.set_item_metadata(targets.add_item(label if mark.is_empty() else "%s [%s]" % [label, {"NGU": "Ngư Tinh", "HO": "Hồ Tinh", "MOC": "Mộc Tinh"}.get(mark, mark)]), seat)
+	var costs := OptionButton.new()
+	box.add_child(costs)
+	costs.visible = not watching and not marking
+	if costs.visible:
+		if granting and int(generals_data.get(my_seat, {}).get("llq_viet_marks", 0)) >= 2:
+			costs.add_item("Tiêu 2 dấu Việt")
+			costs.set_item_metadata(0, "")
+		for p in latest_server_state.get("players", []):
+			if int(p.get("seat", 0)) != my_seat:
+				continue
+			for card in p.get("hand", []):
+				var suit := str(card.get("suit", "")).strip_edges()
+				if (granting or action == "diet_yeu") and _get_card_color(suit) != "BLACK":
+					continue
+				costs.add_item("%s · %s %s" % [card.get("name", ""), suit, card.get("rank", "")])
+				costs.set_item_metadata(costs.item_count - 1, str(card.get("id", "")))
+		if costs.item_count == 0:
+			hint.text = "Không có lá bài hoặc dấu Việt hợp lệ."
+	dialog.confirmed.connect(func():
+		var selected := targets.get_selected_items()
+		if selected.size() > (2 if watching or granting else 1) or (selected.is_empty() and not watching):
+			hint.text = "Chọn tối đa 2 người." if watching else ("Chọn 1 hoặc 2 người." if granting else "Cần chọn 1 mục tiêu.")
+			return
+		if not watching and not marking and costs.selected < 0:
+			return
+		var values: Array = []
+		for index in selected:
+			values.append(targets.get_item_metadata(index))
+		if watching:
+			NetworkClient.send_respond_action(true, "", "", [], 0, {"targetSeats": values})
+		elif marking:
+			NetworkClient.send_respond_action(true, str(values[0]))
+		else:
+			var cost_id := str(costs.get_selected_metadata())
+			if reacting:
+				NetworkClient.send_respond_action(true, cost_id, "", [], int(values[0]))
+			else:
+				NetworkClient.send_use_skill(title, int(values[0]), cost_id, {"targetSeats": values} if granting else null)
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
 func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 	if NetworkClient.campaign_mode and bool(NetworkClient.campaign_state.get("spectating", false)):
 		return
@@ -3417,15 +3506,9 @@ func _on_general_skill_clicked(s_num: int, skill_key: String = "") -> void:
 		is_targeting_dinh_trieu = false
 	if s_num == my_seat and skill_key != "chuyen_che" and is_targeting_chuyen_che:
 		is_targeting_chuyen_che = false
-	if s_num == my_seat and skill_key == "bach_viet":
-		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
-			desc_text.text = "⚠️ [BÁCH VIỆT] chỉ dùng trong lượt của bạn."
-			return
-		var was_bv := is_targeting_bach_viet
-		_clear_all_skill_targeting()
-		is_targeting_bach_viet = not was_bv
-		desc_text.text = "🌊 [BÁCH VIỆT] Chọn 1 lá trên tay để bỏ, sau đó nhấn XÁC NHẬN." if is_targeting_bach_viet else ""
-		_refresh_local_skill_buttons(my_seat)
+	if s_num == my_seat and skill_key in ["bach_viet", "diet_yeu", "tru_yeu"]:
+		if is_network_mode and current_server_phase == "PLAY" and current_turn_seat == my_seat and _hero_has_skill(generals_data.get(my_seat, {}), skill_key):
+			_open_llq_dialog(skill_key)
 		return
 	if s_num == my_seat and skill_key == "len_nui":
 		if current_server_phase != "PLAY" or current_turn_seat != my_seat:
@@ -4097,7 +4180,6 @@ func _clear_all_skill_targeting() -> void:
 	is_targeting_coc_ngam = false
 	is_targeting_son_chien = false
 	is_targeting_than_chinh = false
-	is_targeting_bach_viet = false
 	is_targeting_len_nui = false
 	is_targeting_van_lang = false
 	selected_van_lang_extra_seat = -1
@@ -7303,14 +7385,8 @@ func _on_card_play_btn_clicked() -> void:
 			_add_log("📜 [DIÊN HỒNG] Bạn bỏ [%s] tăng +1 sát thương Trảm kế tiếp cho %s, sau đó xem như sử dụng [Mở Kho Cứu Tế]!" % [str(dh_card.get("name", "Cẩm Nang")), dh_tgt["name"]])
 			await _execute_harvest(my_seat)
 		return
-	if is_targeting_bach_viet and current_server_phase == "PLAY" and current_turn_seat == my_seat:
-		if not selected_card_ui or not is_instance_valid(selected_card_ui):
-			desc_text.text = "⚠️ Hãy chọn 1 lá bài trên tay để bỏ cho [Bách Việt]."
-			return
-		NetworkClient.send_use_skill("Bách Việt", 0, str(selected_card_ui.card_info.get("id", "")))
-		_clear_all_skill_targeting()
-		_clear_normal_hand_selection()
-		card_play_btn.disabled = true
+	if LLQ_PROMPTS.has(current_server_phase) and current_waiting_seat == my_seat:
+		_open_llq_dialog(current_server_phase)
 		return
 	if is_targeting_len_nui and current_server_phase == "PLAY" and current_turn_seat == my_seat:
 		if not selected_card_ui or not is_instance_valid(selected_card_ui) or selected_target_seat <= 0:
@@ -7385,7 +7461,7 @@ func _on_card_play_btn_clicked() -> void:
 		_clear_normal_hand_selection()
 		card_play_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_DANG_NUI", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"] and current_waiting_seat == my_seat:
+	if current_server_phase in ["AWAIT_DANG_NUI", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"] and current_waiting_seat == my_seat:
 		if not selected_card_ui or not is_instance_valid(selected_card_ui):
 			desc_text.text = "⚠️ Hãy chọn 1 lá bài trên tay để bỏ."
 			return
@@ -9009,6 +9085,8 @@ func _on_network_player_joined(joined_seat: int, active_seats: Array) -> void:
 		_add_log("👋 Tướng Ghế %d đã tham gia phòng qua Local Server!" % joined_seat)
 
 func _on_network_error_received(err_msg: String) -> void:
+	if err_msg.contains("Bách Việt") or err_msg.contains("Diệt Yêu") or err_msg.contains("Trừ Yêu") or err_msg.contains("Yêu Tinh"):
+		desc_text.text = err_msg
 	if not pending_target_scroll.is_empty():
 		pending_target_scroll.clear()
 		_update_action_btn()
@@ -9793,8 +9871,10 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		g["extra_slash_limit"] = max(0, int(p.get("extraSlashLimit", g.get("extra_slash_limit", 0))))
 		g["level2_hand_limit_bonus"] = max(0, int(p.get("level2HandLimitBonus", g.get("level2_hand_limit_bonus", 0))))
 		g["bach_viet_active"] = bool(p.get("bachVietActive", false))
-		g["llq_last_bach_viet_round"] = int(p.get("llqLastBachVietRound", 0))
+		g["llq_viet_marks"] = int(p.get("llqVietMarks", 0))
+		g["llq_bv_turn_key"] = str(p.get("llqBvTurnKey", ""))
 		g["llq_last_diet_yeu_round"] = int(p.get("llqLastDietYeuRound", 0))
+		g["llq_last_tru_yeu_round"] = int(p.get("llqLastTruYeuRound", 0))
 		g["au_co_eggs"] = int(p.get("auCoEggs", 0))
 		g["au_co_hatched"] = int(p.get("auCoHatched", 0))
 		g["au_co_awakened"] = bool(p.get("auCoAwakened", false))
@@ -10031,6 +10111,8 @@ func _apply_network_game_state(state: Dictionary) -> void:
 	var server_waiting_timer = int(state.get("waitingTimer", 0))
 
 	current_server_phase = server_phase
+	if is_instance_valid(llq_dialog) and (server_phase != previous_server_phase or (server_turn_seat != my_seat if server_phase == "PLAY" else server_waiting_seat != my_seat)):
+		llq_dialog.queue_free()
 	if server_phase != "AWAIT_NULLIFY":
 		var waiting_judgement := get_node_or_null("JudgementRevealRoot")
 		if waiting_judgement and waiting_judgement.has_meta("judgement_waiting_card_id"):
@@ -10170,9 +10252,9 @@ func _apply_network_game_state(state: Dictionary) -> void:
 		_clear_nam_quoc_son_ha_selection()
 	if server_phase != "AWAIT_BON_PHAN" or server_waiting_seat != my_seat:
 		_clear_bon_phan_equipped_previews()
-	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"])
+	var keep_reaction_hand_selection = server_waiting_seat == my_seat and (is_waiting_dodge or is_waiting_thuy_trieu_rut_give or is_waiting_song_cung or server_phase in ["AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON"])
 	keep_reaction_hand_selection = keep_reaction_hand_selection or (server_phase == "AWAIT_TARGET_CARD" and server_waiting_seat == my_seat and is_targeting_tau_vi)
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"] or (server_phase == "DISCARD" and server_turn_seat != my_seat):
 		if not keep_reaction_hand_selection:
 			card_play_btn.visible = false
 			_clear_normal_hand_selection()
@@ -10180,7 +10262,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			_set_reaction_hand_focus(false)
 			if dodge_card_selector_scroll and is_instance_valid(dodge_card_selector_scroll):
 				dodge_card_selector_scroll.visible = false
-	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"]:
+	if server_phase not in ["PLAY", "DISCARD", "AWAIT_HUYNH_TRUONG", "AWAIT_DA_TRACH_DISCARD", "AWAIT_VAN_SACH", "AWAIT_THU_PHAP_DISCARD", "AWAIT_NGHICH_Y", "AWAIT_XUNG_VUONG_TARGET", "AWAIT_NHIEP_CHINH", "AWAIT_NHIEP_CHINH_DUEL_OPPONENT", "AWAIT_NHIEP_CHINH_HEAL", "AWAIT_TRAO_BAO_EQUIP", "AWAIT_THAN_CHINH_LE_HOAN", "AWAIT_BON_PHAN", "AWAIT_NAM_QUOC_SON_HA", "AWAIT_HICH_NGHIA_REVIVE", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_THONG_SOAI_TARGET", "AWAIT_PHU_DONG_AWAKEN", "AWAIT_GAY_NON"]:
 		is_player_turn = false
 		is_discard_phase = false
 		if not keep_reaction_hand_selection:
@@ -10650,7 +10732,19 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			var wait_name_ts = str(wait_gen_ts.get("name", "Ghế %d" % server_waiting_seat)) if wait_gen_ts is Dictionary else "Ghế %d" % server_waiting_seat
 			turn_indicator.text = "⚔️ ĐANG CHỜ %s CHỌN MỤC TIÊU LÍNH (%ds)..." % [wait_name_ts.to_upper(), server_waiting_timer]
 			desc_text.text = "⚔️ %s đang chọn mục tiêu cho binh lính cuối lượt..." % wait_name_ts
-	elif server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"]:
+	elif LLQ_PROMPTS.has(server_phase):
+		is_player_turn = false
+		card_play_btn.visible = server_waiting_seat == my_seat
+		card_play_btn.disabled = false
+		card_play_btn.text = "CHỌN: %s" % LLQ_PROMPTS[server_phase]
+		end_turn_btn.visible = server_waiting_seat == my_seat
+		end_turn_btn.disabled = false
+		end_turn_btn.text = "BỎ QUA"
+		turn_indicator.text = "%s (%ds)" % [LLQ_PROMPTS[server_phase], server_waiting_timer]
+		desc_text.text = "Chờ Lạc Long Quân chọn hoặc bỏ qua."
+		if server_waiting_seat == my_seat and previous_server_phase != server_phase:
+			_open_llq_dialog(server_phase)
+	elif server_phase in ["AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"]:
 		is_player_turn = false
 		if server_waiting_seat == my_seat:
 			card_play_btn.visible = true
@@ -10658,11 +10752,7 @@ func _apply_network_game_state(state: Dictionary) -> void:
 			end_turn_btn.visible = true
 			end_turn_btn.disabled = false
 			end_turn_btn.text = "BỎ QUA"
-			if server_phase == "AWAIT_DIET_YEU":
-				card_play_btn.text = "🐉 KÍCH HOẠT DIỆT YÊU"
-				turn_indicator.text = "🐉 DIỆT YÊU (%ds)" % server_waiting_timer
-				desc_text.text = "🐉 [Diệt Yêu]: Chọn 1 lá bỏ để Trảm kẻ vừa đánh người Bách Việt (+69 ST, không tính KC) hoặc Bỏ qua."
-			elif server_phase == "AWAIT_VAN_LANG_SCROLL":
+			if server_phase == "AWAIT_VAN_LANG_SCROLL":
 				card_play_btn.text = "🥁 THÊM MỤC TIÊU VĂN LANG"
 				turn_indicator.text = "🥁 VĂN LANG (%ds)" % server_waiting_timer
 				desc_text.text = "🥁 [Văn Lang]: Chọn 1 lá bỏ + 1 tướng hợp lệ để thêm mục tiêu Cẩm Nang hoặc Bỏ qua."
@@ -17999,7 +18089,7 @@ func _on_end_turn_btn_clicked() -> void:
 		card_play_btn.disabled = true
 		end_turn_btn.disabled = true
 		return
-	if current_server_phase in ["AWAIT_DIET_YEU", "AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"] and current_waiting_seat == my_seat:
+	if (LLQ_PROMPTS.has(current_server_phase) or current_server_phase in ["AWAIT_VAN_LANG_SCROLL", "AWAIT_DANG_NUI", "AWAIT_DANG_LU", "AWAIT_TRANH_HON", "AWAIT_GAY_NON"]) and current_waiting_seat == my_seat:
 		selected_van_lang_extra_seat = -1
 		NetworkClient.send_respond_action(false, "")
 		card_play_btn.disabled = true

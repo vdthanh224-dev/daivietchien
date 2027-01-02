@@ -6,6 +6,7 @@ import {
   handleRespondAction,
   handleUseSkill,
   handleEndTurn,
+  tickGameState,
   getHandLimit,
   getDistance,
   applyDamageToPlayer,
@@ -15,6 +16,7 @@ import {
 } from './functions/game-engine/src/gameEngine.js';
 import { CARD_CATEGORIES, CARD_SUBTYPES, createDeck104 } from './functions/game-engine/src/deck.js';
 import { HEROES, heroHasSkill } from './functions/game-engine/src/heroes.js';
+import { ENABLED_MODE_IDS, getModeRules } from './functions/game-engine/src/modeRegistry.js';
 import { heroSkillTabsView } from './hero_catalog.js';
 
 const origRandom = Math.random;
@@ -144,6 +146,7 @@ try {
   // 7. HERO_101 Lạc Long Quân (v12 thuần kỹ năng — 3 kỹ năng, 0 Đặc tính)
   test('HERO_101 Lạc Long Quân v12: Bách Việt (2 dấu Việt / lá Đen, +10 Thống), Diệt Yêu (Trảm-Thủy & Yêu Tinh), Trừ Yêu, 0 đặc tính', () => {
     const s = initGame('llq', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    assert.equal(handleRespondAction(s, 1, false, null).success, true);
     const p1 = s.players[0]; // LLQ
     assert.equal(p1.hand.length, 5, 'LLQ seat 1: 4 starting hand + 1 turn-1 draw = 5');
     assert.equal(heroHasSkill(p1, 'TRU_YEU'), true, 'LLQ must expose 3rd skill TRU_YEU');
@@ -362,19 +365,18 @@ try {
     p1.equipments = [...(Array.isArray(p1.equipments) ? p1.equipments : []).filter((e) => e.subType !== 6), { id: 'w_r2_ts', name: 'Đoản Đao Lam Sơn', category: 1, subType: 6, range: 2 }];
     p1.bachVietActive = true;
     p1.bachVietSourceSeat = 1;
-    p1.llqLastDamagerSeat = 3;
     const p2 = s.players[1]; // Team B (seat 2)
     const p3 = s.players[2]; // Team B (seat 3)
     const hp2Before = p2.hp;
     const hp3Before = p3.hp;
     p1.hand = [];
-    s.phase = 'PLAY'; s.turnSeat = 1;
+    assert.equal(handleRespondAction(s, 1, false, null).success, true);
     const endRes = handleEndTurn(s, 1);
     assert.equal(endRes.success, true);
     assert.equal(s.phase, 'AWAIT_THONG_SOAI_TARGET');
     assert.equal(s.waitingTargetSeat, 1);
     assert.deepEqual(s.pendingThongSoai.options.sort(), [2, 3]);
-    assert.equal(s.pendingThongSoai.prioritySeat, 3);
+    assert.equal(s.pendingThongSoai.prioritySeat, undefined, 'Bách Việt no longer targets the last attacker');
     const snap = sanitizeGameStateForClient(hydrateGameState(JSON.parse(JSON.stringify(s)), 'ts_2v2'), 1);
     assert.deepEqual(snap.pendingThongSoai.options.sort(), [2, 3]);
     assert.equal(sanitizeGameStateForClient(s, 2).pendingThongSoai, null);
@@ -390,9 +392,8 @@ try {
   // 13. LLQ/AuCo v12 choice validation: no cost paid on invalid choices
   test('Bách Việt watch/grant, Phát Trứng amount, Mẫu Nghi mode validate before cost', () => {
     const s = initGame('choice_validate', make4(['HERO_101', 'HERO_102', 'HERO_105', 'HERO_106']), '2v2');
-    s.phase = 'PLAY'; s.turnSeat = 1;
     const llq = s.players[0];
-    const watch = handleUseSkill(s, 1, 'Bách Việt Theo Dõi', 3, '', { targetSeats: [3, 4] });
+    const watch = handleRespondAction(s, 1, true, null, null, null, null, { targetSeats: [3, 4] });
     assert.equal(watch.success, true);
     assert.deepEqual(llq.llqBvWatchSeats, [3, 4]);
     assert.ok(handleUseSkill(s, 1, 'Bách Việt Theo Dõi', 2, '', { targetSeats: [2] }).error);
@@ -415,9 +416,66 @@ try {
     assert.equal(mn.success, true);
   });
 
+  test('Bách Việt: start-of-turn selection, resume, skills and ownership in every enabled mode', () => {
+    for (const mode of ENABLED_MODE_IDS) {
+      const seats = getModeRules(mode).minPlayers;
+      const players = make4([101, 109, 105, 106, 107, 108, 111, 110].slice(0, seats).map(id => `HERO_${id}`));
+      for (const p of players) { delete p.teamId; delete p.isAlly; }
+      let s = initGame(mode, players, mode);
+      assert.equal(s.phase, 'AWAIT_BACH_VIET_WATCH', mode);
+      assert.equal(s.waitingTargetSeat, 1, mode);
+      const reply = targetSeats => handleRespondAction(s, 1, true, null, null, null, null, { targetSeats });
+      for (const invalid of [[99], [1, 1], [1, 2, 3]]) assert.ok(reply(invalid).error, mode);
+      assert.ok(handleRespondAction(s, 2, false, null).error, mode);
+      s = hydrateGameState(JSON.parse(JSON.stringify(s)), mode);
+      assert.equal(reply([1, 2]).success, true, mode);
+      assert.deepEqual(s.players[0].llqBvWatchSeats, [1, 2], mode);
+      assert.equal(s.phase, 'PLAY', mode);
+      applyDamageToPlayer(s, 2, 20, 'test', 'NORMAL', false, { attackerSeat: 1, bigScaled: true });
+      assert.equal(s.players[0].llqVietMarks, 1, mode);
+      s.players[0].llqVietMarks = 2;
+      assert.equal(handleUseSkill(s, 1, 'Bách Việt', 2, '', { targetSeats: [2] }).success, true, mode);
+      assert.ok(handleUseSkill(s, 1, 'Bách Việt', 1, '', { targetSeats: [1] }).error, mode);
+      const black = card('dy-black', 'Đỡ', CARD_SUBTYPES.DODGE, CARD_CATEGORIES.BASIC, 'Đen');
+      s.players[0].hand.push(black);
+      assert.equal(handleUseSkill(s, 1, 'Diệt Yêu', 2, black.id).success, true, mode);
+      assert.equal(s.players[0].llqLastDietYeuRound, s.roundNumber || 1, mode);
+      assert.ok(handleUseSkill(s, 2, 'Trừ Yêu', 1, 'bogus').error, mode);
+    }
+    const s = initGame('llq_timeout', make4(), '2v2');
+    s.timerStartAt = Date.now() - 40_000;
+    tickGameState(s);
+    assert.equal(s.phase, 'PLAY');
+    assert.deepEqual(s.players[0].llqBvWatchSeats, [1], 'timeout uses the bot fallback');
+  });
+
+  test('Trừ Yêu rewards the kill once after the rescue window and survives hydration', () => {
+    const seats = make4(['HERO_101', 'HERO_109']).map(({ seat, userId, heroId }) => ({ seat, userId, heroId }));
+    let s = initGame('llq_kill', seats, '1v1');
+    handleRespondAction(s, 1, false, null);
+    const [llq, target] = s.players;
+    llq.hp -= 100;
+    const hp = llq.hp;
+    const hand = llq.hand.length;
+    target.hp = 1;
+    target.yeuTinhType = 'HO';
+    assert.equal(handleUseSkill(s, 1, 'Trừ Yêu', 2, llq.hand[0].id).success, true);
+    assert.equal(s.phase, 'AWAIT_NEAR_DEATH');
+    assert.equal(llq.hp, hp, 'No reward before the rescue window closes');
+    s = hydrateGameState(JSON.parse(JSON.stringify(s)), 'llq_kill');
+    for (let i = 0; i < 4 && s.phase === 'AWAIT_NEAR_DEATH'; i++) {
+      assert.equal(handleRespondAction(s, s.waitingTargetSeat, false, null).success, true);
+    }
+    assert.equal(s.players[1].isAlive, false);
+    assert.equal(s.players[0].hp, hp + 17);
+    assert.equal(s.players[0].hand.length, hand - 1 + 2);
+    assert.equal(s.actionHistory.filter(a => a.type === 'TRU_YEU_KILL_BONUS').length, 1);
+  });
+
   // 14. Reactive Trừ Yêu prompt, decline/cooldown and soldier-damage mark rule
   test('Reactive Trừ Yêu prompts once, executes 5 Water, cooldown blocks repeat; soldier dmg attaches no mark', () => {
     const s = initGame('tru_reactive', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    assert.equal(handleRespondAction(s, 1, false, null).success, true);
     s.phase = 'PLAY'; s.turnSeat = 3;
     const llq = s.players[0];
     const marked = s.players[2];
@@ -443,6 +501,7 @@ try {
     assert.equal(s.phase, 'PLAY');
     // Soldier damage to Người Bách Việt attaches no new mark and opens no type prompt
     const s2 = initGame('yeu_soldier', make4(['HERO_101', 'HERO_105', 'HERO_106', 'HERO_107']), '2v2');
+    assert.equal(handleRespondAction(s2, 1, false, null).success, true);
     s2.phase = 'PLAY'; s2.turnSeat = 3;
     s2.players[0].bachVietActive = true; s2.players[0].bachVietSourceSeat = 1;
     applyDamageToPlayer(s2, 1, 40, 'Binh lính', 'NORMAL', false, { attackerSeat: 3, bigScaled: true, hbSoldier: true });
